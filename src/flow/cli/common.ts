@@ -110,7 +110,7 @@ export const formatProblem = (file: string, p: Problem) =>
 
 export function pickFlow(flows: LoadedFlow[], name: string): LoadedFlow {
   const flow = flows.find((f) => f.name === name)
-  if (!flow) throw new CliError(`no flow ${name}${didYouMean(name, flows.map((f) => f.name))}`)
+  if (!flow) throw new CliError(`no flow ${name}${didYouMean(name, flows.map((f) => f.name)) || ": openflow list shows them"}`)
   return flow
 }
 
@@ -141,6 +141,17 @@ export function span(ms: number): string {
   const minutes = Math.floor(ms / 60_000)
   if (minutes < 60) return `${minutes}m${Math.floor((ms % 60_000) / 1000)}s`
   return minutes < 1440 ? `${Math.floor(minutes / 60)}h${minutes % 60}m` : `${Math.floor(minutes / 1440)}d${Math.floor(minutes / 60) % 24}h`
+}
+
+/** A schedule's interval as it would be written: `1d`, `1h30m`, without the parts that are zero. */
+export function interval(ms: number): string {
+  let rest = ms
+  const parts = ([["d", 86_400_000], ["h", 3_600_000], ["m", 60_000], ["s", 1000], ["ms", 1]] as const).map(([unit, size]) => {
+    const n = Math.floor(rest / size)
+    rest -= n * size
+    return n ? `${n}${unit}` : ""
+  })
+  return parts.join("") || "0s"
 }
 
 /** Text from agents, scripts and people goes to the terminal without control characters. */

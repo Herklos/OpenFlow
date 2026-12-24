@@ -70,6 +70,7 @@ test("inputs as name=value, the usage of a flow, and suggestions", (t) => {
   assert.match(missing.err, /inputs\.issue: is required\nusage: openflow run review issue=<string> \[rounds=<number>\]\n +issue +string, required +What is broken/)
   assert.equal(p.cli(["run", "review", "issue=crash"]).code, 3)
   assert.match(p.cli(["run", "reveiw"]).err, /no flow reveiw, did you mean "review"\?/)
+  assert.match(p.cli(["run", "zzzz"]).err, /no flow zzzz: openflow list shows them/)
   assert.match(p.cli(["show", "reviw"]).err, /did you mean "review"/)
   assert.match(p.cli(["statsu"]).err, /unknown command: statsu, did you mean "status"\?/)
   const help = p.cli(["decide", "--help"])
@@ -134,4 +135,10 @@ test("a question inside a subflow is offered and answered from the parent", (t) 
   assert.equal(done.code, 0, done.err)
   assert.match(done.out, new RegExp(`${id} succeeded`))
   assert.equal(readRun(p.root, id)!.status, "succeeded")
+})
+
+test("schedules read as they are written, and a part of a flow name is enough to be offered it", (t) => {
+  const p = project(t, { "ticket-triage": "version: 1\ntriggers: [{ type: schedule, every: 1d }]\nnodes:\n  a: { type: set, values: {} }\n" })
+  assert.match(p.cli(["list"]).out, /every 1d$/m)
+  assert.match(p.cli(["show", "triage"]).err, /did you mean "ticket-triage"\?/)
 })

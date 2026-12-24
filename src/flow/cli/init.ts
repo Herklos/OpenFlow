@@ -128,11 +128,12 @@ function choose(context: Context, flag: string | undefined, existing: string | u
   return name
 }
 
-function advise(context: Context, name: string) {
+function advise(context: Context, root: string, name: string) {
   if (UNCHECKED.has(name)) context.err(`warning: the flags of the ${name} provider are NOT CHECKED: see its comment in .flows/config.yaml`)
-  if (name !== "opencode" && name !== "mock") {
-    context.err(`warning: \`models:\` in .flows/config.yaml names opencode models; change them for ${name}, and give the reviewer one of another family`)
-  }
+  if (name === "opencode" || name === "mock") return
+  const foreign = Object.entries(loadConfig(root).config.models ?? {}).filter(([, refs]) => refs[0]!.includes("/"))
+  if (!foreign.length) return
+  context.err(`warning: ${name} cannot run the opencode models that \`models:\` in .flows/config.yaml names (${foreign.map(([role, refs]) => `${role}: ${refs[0]}`).join(", ")}). Change them to models ${name} knows${name === "claude" ? ", such as sonnet" : ""} before the first run (a reviewer needs another family than the author), or pick --provider opencode, or mock to try the flows with no model`)
 }
 
 /** Asked for by name on the command line and shipped with openflow, so it is not asked again. */
@@ -226,12 +227,13 @@ export const init: Command = async (context, argv) => {
   for (const path of report.updated) context.out(`updated   ${path}`)
   for (const { path, reason } of report.skipped) context.out(`skipped   ${path}: ${reason.replace("OpenBoard", "OpenFlow").replace("; use --force to replace", "")}`)
   context.out(`openflow ${version()} in ${dir}: ${report.created.length} created, ${report.updated.length} updated, ${report.unchanged.length} unchanged, ${report.skipped.length} skipped`)
-  if (chosen) advise(context, chosen)
   if (models?.picked) for (const [role, model] of Object.entries(models.picked)) context.out(`model     ${role.padEnd(9)} ${model.ref}`)
   for (const note of models?.notes ?? []) context.err(`warning: ${note}`)
   if (sandboxStatus(loadConfig(dir).config.sandbox) === "unavailable") {
     context.err(`warning: no usable sandbox, so script nodes fail with sandbox_unavailable: ${sandboxAdvice()}, or set "sandbox: false" on them`)
   }
   if (pack !== undefined) addBuiltin(context, dir, pack)
+  // Last, so that it is not lost above the list of what a pack wrote.
+  if (chosen) advise(context, dir, chosen)
   return 0
 }

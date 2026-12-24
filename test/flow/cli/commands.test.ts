@@ -88,11 +88,12 @@ test("init picks or takes a provider and keeps an edited config", (t) => {
     "version: 1", "default_provider: opencode", "providers:", "  opencode:", "    type: opencode", "  mock:", "    type: mock", "",
     "  # claude:", "  #   type: command", "  #   command: [claude, -p]", "",
     "  # codex:", "  #   type: command", "  #   command: [codex, exec]", "",
+    "models:", "  writer: xai/grok-4.5", "",
   ].join("\n"))
   const done = cli(["init", dir, "--provider", "claude"])
   assert.equal(done.code, 0, done.err)
   assert.match(read(".flows/config.yaml"), /^default_provider: claude$[\s\S]*^ {2}claude:\n {4}type: command\n[\s\S]*^ {2}# codex:/m)
-  assert.match(done.err, /names opencode models/)
+  assert.match(done.err, /cannot run the opencode models that `models:`.*such as sonnet/)
   cli(["init", dir])
   assert.match(read(".flows/config.yaml"), /^default_provider: claude$/m)
 

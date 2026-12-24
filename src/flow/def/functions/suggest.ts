@@ -20,5 +20,8 @@ export const closest = (word: string, names: readonly string[]) => names.map((na
 /** `, did you mean "x"?` for a mistyped command or name, or nothing. */
 export function didYouMean(word: string, names: readonly string[]): string {
   const best = closest(word, names)
-  return best && best.d <= Math.max(1, Math.floor(word.length / 3)) ? `, did you mean "${best.name}"?` : ""
+  if (best && best.d <= Math.max(1, Math.floor(word.length / 3))) return `, did you mean "${best.name}"?`
+  // `triage` for `ticket-triage`: a word that only one name holds.
+  const holding = word.length >= 4 ? names.filter((name) => name.includes(word)) : []
+  return holding.length === 1 ? `, did you mean "${holding[0]}"?` : ""
 }
