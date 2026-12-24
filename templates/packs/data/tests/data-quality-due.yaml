@@ -1,0 +1,17 @@
+version: 1
+cases:
+  - name: only datasets that are due are checked
+    now: 2026-03-10T07:00
+    records:
+      dataset:
+        - { title: A, file: a.csv, refresh: weekly, last_checked: 2026-03-01 }
+        - { title: B, file: b.csv, refresh: monthly, last_checked: 2026-03-01 }
+        - { title: C, file: c.csv }
+    nodes:
+      check: { output: { verdict: pass } }
+    expect:
+      path: [due, check]
+      outputs: { due: 1 }
+  - name: nothing due
+    expect:
+      outputs: { due: 0 }

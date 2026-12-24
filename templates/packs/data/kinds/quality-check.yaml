@@ -1,0 +1,15 @@
+version: 1
+title: Quality checks
+prefix: DQC
+statuses:
+  - { id: open, title: Problem open }
+  - { id: passed, done: true }
+  - { id: accepted, title: Used despite problems, done: true }
+fields:
+  dataset: { type: link, kind: dataset }
+  file: { type: string }
+  verdict: { type: string, enum: [unclear, pass, fail] }
+  rows: { type: number }
+  failures: { type: string, format: multiline }
+  checked_on: { type: string, format: date }
+  note: { type: string, format: multiline }

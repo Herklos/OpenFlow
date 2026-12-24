@@ -1,0 +1,34 @@
+version: 1
+cases:
+  - name: a pass asks nobody
+    inputs: { dataset: DSET-1 }
+    records:
+      dataset: [ { title: Sales, file: sales.csv } ]
+    nodes:
+      check: { output: { verdict: pass, failures: none, rows: 10 } }
+    expect:
+      path: [get, check, save, mark]
+      skipped: [decide]
+      outputs: { verdict: pass }
+  - name: a failure is accepted by a person
+    inputs: { dataset: DSET-1 }
+    records:
+      dataset: [ { title: Sales, file: sales.csv } ]
+    nodes:
+      check: { output: { verdict: fail, failures: 3 duplicates } }
+      decide: { choice: accept, fields: { note: Known } }
+    expect:
+      path: [mark, decide, accepted, usable]
+  - name: a failure is held by default
+    inputs: { dataset: DSET-1 }
+    records:
+      dataset: [ { title: Sales } ]
+    expect:
+      path: [decide]
+      skipped: [accepted, usable]
+  - name: an unknown dataset is not checked
+    inputs: { dataset: DSET-9 }
+    records:
+      dataset: [ { title: Sales } ]
+    expect:
+      skipped: [check, save]

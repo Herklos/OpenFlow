@@ -1,0 +1,74 @@
+version: 1
+title: Check a dataset
+description: Check a dataset's file against its rules and record the result. When it does not pass, its owner decides whether it may be used.
+inputs:
+  dataset: { type: string, title: Dataset id, required: true }
+  path: { type: string, title: File, default: "", description: "Empty means the file of the dataset" }
+nodes:
+  get: { type: record, action: get, kind: dataset, record: "{{ inputs.dataset }}" }
+  check:
+    type: agent
+    model: writer
+    prompt_file: data-check.md
+    output:
+      type: object
+      required: [verdict, failures]
+      properties:
+        verdict: { type: string, enum: [unclear, pass, fail] }
+        failures: { type: string }
+        rows: { type: number }
+  save:
+    type: record
+    action: create
+    kind: quality-check
+    fields:
+      title: "{{ nodes.get.output.title }} {{ today() }}"
+      dataset: "{{ inputs.dataset }}"
+      file: "{{ inputs.path ? inputs.path : nodes.get.output.fields.file }}"
+      verdict: "{{ nodes.check.output.verdict }}"
+      rows: "{{ nodes.check.output.rows }}"
+      failures: "{{ nodes.check.output.failures }}"
+      checked_on: "{{ today() }}"
+      status: "{{ nodes.check.output.verdict == 'pass' ? 'passed' : 'open' }}"
+  mark:
+    type: record
+    action: update
+    kind: dataset
+    record: "{{ inputs.dataset }}"
+    fields: { last_checked: "{{ today() }}", status: "{{ nodes.check.output.verdict == 'pass' ? 'good' : 'problem' }}" }
+  decide:
+    type: human
+    assignee: "{{ nodes.get.output.fields.owner }}"
+    due: 3d
+    prompt: |
+      {{ inputs.dataset }}, {{ nodes.get.output.title }}: {{ nodes.check.output.verdict }} ({{ nodes.save.output.id }}).
+
+      {{ nodes.check.output.failures }}
+
+      May it be used as it is?
+    fields:
+      note: { type: string, title: Why, format: multiline }
+    options:
+      - { id: accept, label: Use it as it is }
+      - { id: hold, label: Do not use until fixed, recommended: true }
+  accepted:
+    type: record
+    action: update
+    kind: quality-check
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: accepted, note: "{{ nodes.decide.output.fields.note }}" }
+  usable:
+    type: record
+    action: update
+    kind: dataset
+    record: "{{ inputs.dataset }}"
+    fields: { status: good }
+edges:
+  - { from: get, to: check, when: "output.id" }
+  - check -> save -> mark
+  - { from: mark, to: decide, when: "nodes.check.output.verdict != 'pass'" }
+  - { from: decide, to: accepted, when: "output.choice == 'accept'" }
+  - accepted -> usable
+outputs:
+  check: nodes.save.output.id
+  verdict: nodes.check.output.verdict

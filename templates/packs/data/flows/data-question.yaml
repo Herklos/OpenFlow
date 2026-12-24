@@ -1,0 +1,62 @@
+version: 1
+title: Answer a question from a table
+description: Compute an answer from a data file, have a second model recompute it, and let a person judge it before it is used.
+inputs:
+  question: { type: string, title: Question, format: multiline, required: true }
+  path: { type: string, title: Data file, required: true }
+  dataset: { type: string, title: Dataset id, default: "" }
+nodes:
+  about:
+    type: record
+    action: find
+    kind: dataset
+    where: "record.id == inputs.dataset"
+  analyse:
+    type: agent
+    model: writer
+    prompt_file: data-question.md
+    output:
+      type: object
+      required: [answer, method, assumptions, confidence]
+      properties:
+        answer: { type: string, format: markdown }
+        method: { type: string, format: multiline }
+        assumptions: { type: string }
+        confidence: { type: string, enum: [low, medium, high] }
+  recompute:
+    type: agent
+    model: reviewer
+    prompt_file: data-recompute.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [cannot_tell, agrees, differs] }
+        notes: { type: string }
+  review:
+    type: human
+    prompt: |
+      {{ inputs.question }}
+      {{ len(nodes.about.output) > 0 && nodes.about.output[0].status == 'problem' ? 'WARNING: ' + nodes.about.output[0].id + ' has an open quality problem.' : '' }}
+
+      {{ nodes.analyse.output.answer }}
+
+      Confidence: {{ nodes.analyse.output.confidence }}. Assumed: {{ nodes.analyse.output.assumptions }}
+      Recomputed: {{ nodes.recompute.output.verdict }}. {{ nodes.recompute.output.notes }}
+      How it was computed:
+      {{ nodes.analyse.output.method }}
+    options:
+      - { id: accept, label: Use this answer }
+      - { id: redo, label: Compute again, description: Say what in a note. }
+      - { id: discard, label: Do not use it, recommended: true }
+  gave_up:
+    type: human
+    prompt: Three answers to "{{ inputs.question }}" were sent back. Narrow the question or check the data, then ask again.
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - about -> analyse -> recompute -> review
+  - { from: review, to: analyse, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: review, to: gave_up, on: exhausted }
+outputs:
+  answer: "{{ nodes.review.output.choice == 'accept' ? nodes.analyse.output.answer : '' }}"

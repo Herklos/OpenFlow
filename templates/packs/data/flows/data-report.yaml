@@ -1,0 +1,39 @@
+version: 1
+title: Weekly data report
+description: A page on the week's quality checks and the datasets with a problem. Nothing is written when there is nothing, and nothing is sent.
+triggers:
+  - { type: schedule, cron: "0 9 * * 5" }
+nodes:
+  since:
+    type: set
+    values: { day: "{{ add_days(today(), -7) }}" }
+  checks:
+    type: record
+    action: find
+    kind: quality-check
+    where: "record.checked_on && record.checked_on >= nodes.since.output.day"
+    limit: 1000
+  problems:
+    type: record
+    action: find
+    kind: dataset
+    where: "record.status == 'problem'"
+    limit: 500
+  figures:
+    type: set
+    values:
+      checks: "{{ len(nodes.checks.output) }}"
+      passed: "{{ len(where(nodes.checks.output, 'fields.verdict', 'pass')) }}"
+      failed: "{{ len(where(nodes.checks.output, 'fields.verdict', 'fail')) }}"
+      unclear: "{{ len(where(nodes.checks.output, 'fields.verdict', 'unclear')) }}"
+      used_despite_problems: "{{ len(where(nodes.checks.output, 'status', 'accepted')) }}"
+      datasets_with_problem: "{{ len(nodes.problems.output) }}"
+  write:
+    type: agent
+    model: writer
+    prompt_file: data-report.md
+edges:
+  - since -> checks -> problems -> figures
+  - { from: figures, to: write, when: "nodes.figures.output.checks > 0 || nodes.figures.output.datasets_with_problem > 0" }
+outputs:
+  report: nodes.write.output.text

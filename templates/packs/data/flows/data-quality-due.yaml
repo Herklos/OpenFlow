@@ -1,0 +1,20 @@
+version: 1
+title: Check the datasets that are due
+description: Each weekday, check every dataset whose next check has come, going by its "Check every" field.
+triggers:
+  - { type: schedule, cron: "0 7 * * 1-5" }
+nodes:
+  due:
+    type: record
+    action: find
+    kind: dataset
+    where: "record.status != 'retired' && record.file && record.refresh != 'none' && (!record.last_checked || days_between(record.last_checked, today()) >= (record.refresh == 'daily' ? 1 : record.refresh == 'weekly' ? 7 : 30))"
+  check:
+    type: flow
+    flow: data-quality
+    for_each: { items: nodes.due.output, max_parallel: 4, on_error: continue, once: "item.id + ' ' + default(item.fields.last_checked, 'never')" }
+    inputs: { dataset: "{{ item.id }}" }
+edges:
+  - due -> check
+outputs:
+  due: len(nodes.due.output)

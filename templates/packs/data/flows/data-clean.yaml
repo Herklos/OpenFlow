@@ -1,0 +1,88 @@
+version: 1
+title: Clean a file
+description: Look at a data file, propose cleaning steps, and after a person approves them write a cleaned copy to data/clean/. The original is not changed.
+inputs:
+  path: { type: string, title: Data file, required: true }
+  dataset: { type: string, title: Dataset id, default: "", description: "Its rules say what a good file is" }
+nodes:
+  rules:
+    type: record
+    action: find
+    kind: dataset
+    where: "record.id == inputs.dataset"
+  target:
+    type: set
+    values: { file: "data/clean/{{ split(inputs.path, '/')[len(split(inputs.path, '/')) - 1] }}" }
+  profile:
+    type: agent
+    model: writer
+    prompt_file: data-profile.md
+    output:
+      type: object
+      required: [profile, steps, losses]
+      properties:
+        profile: { type: string, format: markdown }
+        steps: { type: string, format: markdown }
+        losses: { type: string }
+  approve:
+    type: human
+    prompt: |
+      {{ inputs.path }}
+
+      {{ nodes.profile.output.profile }}
+
+      Proposed steps:
+      {{ nodes.profile.output.steps }}
+
+      Lost or altered: {{ nodes.profile.output.losses }}
+      A cleaned copy goes to {{ nodes.target.output.file }}.
+    options:
+      - { id: apply, label: Apply these steps }
+      - { id: redo, label: Propose again, description: Say what in a note. }
+      - { id: stop, label: Change nothing, recommended: true }
+  apply:
+    type: agent
+    model: writer
+    prompt_file: data-apply.md
+    artifacts: ["data/clean/**"]
+    output:
+      type: object
+      required: [rows_in, rows_out, log]
+      properties:
+        rows_in: { type: number }
+        rows_out: { type: number }
+        log: { type: string, format: markdown }
+  verify:
+    type: agent
+    model: reviewer
+    prompt_file: data-verify.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [problem, ok] }
+        notes: { type: string }
+  accept:
+    type: human
+    prompt: |
+      {{ nodes.target.output.file }}: {{ nodes.apply.output.rows_in }} rows in, {{ nodes.apply.output.rows_out }} out.
+      {{ nodes.apply.output.log }}
+
+      Independent check: {{ nodes.verify.output.verdict }}. {{ nodes.verify.output.notes }}
+      Open the file before you use it.
+    options:
+      - { id: use, label: Use the cleaned copy }
+      - { id: discard, label: Do not use it, recommended: true }
+  gave_up:
+    type: human
+    prompt: Three proposals for {{ inputs.path }} were sent back. Write the rules on the dataset record, then run data-clean again.
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - rules -> target -> profile -> approve
+  - { from: approve, to: apply, when: "output.choice == 'apply'" }
+  - { from: approve, to: profile, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: gave_up, on: exhausted }
+  - apply -> verify -> accept
+outputs:
+  file: "{{ nodes.accept.output.choice == 'use' ? nodes.target.output.file : '' }}"
