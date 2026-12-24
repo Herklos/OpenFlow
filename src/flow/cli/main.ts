@@ -46,7 +46,7 @@ const COMMANDS: Record<string, Entry> = {
   retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or the one named; --all redoes items that succeeded, --yes sends again writes the run already sent." },
   kinds: { run: kinds, usage: USAGE.kinds, summary: "The kinds of records in .flows/kinds/." },
   records: { run: records, usage: USAGE.records, summary: "The records, or those of one kind; `records check` finds what is wrong." },
-  record: { run: record, usage: USAGE.record, summary: "Show one record, or add, change or delete one." },
+  record: { run: record, usage: USAGE.record, summary: "Show one record, or add, change, delete or note one." },
   search: { run: search, usage: USAGE.search, summary: "Records that have the words, and runs by id, flow and title." },
   domains: { run: domains, usage: USAGE.domains, summary: "The groups of flows in .flows/domains/." },
   domain: { run: domain, usage: USAGE.domain, summary: "One domain: its screens and flows." },

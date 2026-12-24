@@ -1,4 +1,4 @@
-// Creating, changing, reading, finding and deleting records of a kind.
+// Creating, changing, reading, finding, deleting and noting records of a kind.
 import type { KindsPayload } from "../../../../../../src/flow/web/contract.ts"
 import { useFlow } from "../../../api/live.tsx"
 import { useResource } from "../../../api/use-resource.ts"
@@ -12,7 +12,7 @@ import { asText, LongSetting, More, NumberSetting, Setting, TextSetting, type Bo
 import { PairsEditor } from "../lists"
 import { Pick, TypedSetting } from "./parts"
 
-const ACTIONS: Record<(typeof RECORD_ACTIONS)[number], string> = { create: "Create a record", update: "Change a record", get: "Read one record", find: "Find records", delete: "Delete a record" }
+const ACTIONS: Record<(typeof RECORD_ACTIONS)[number], string> = { create: "Create a record", update: "Change a record", get: "Read one record", find: "Find records", delete: "Delete a record", note: "Add a note to a record" }
 
 export function RecordForm({ bound }: { bound: Bound }) {
   const id = bound.target.kind === "node" ? bound.target.id : ""
@@ -57,6 +57,7 @@ export function RecordForm({ bound }: { bound: Bound }) {
       ) : null}
       {uses(action, "fields") && (!kind || extra) ? <PairsEditor bound={bound} path={["fields"]} hide={known} title={kind ? "Other fields" : "Fields"} add="Add a field" empty="Such as title and status." base="field" /> : null}
       {uses(action, "body") ? <LongSetting bound={bound} path={["body"]} label="Text of the record" rows={4} refs={refs} hint="Markdown." /> : null}
+      {uses(action, "text") ? <LongSetting bound={bound} path={["text"]} label="Note" rows={3} refs={refs} hint="Markdown. It is added to the history of the record." /> : null}
       {uses(action, "where") ? <LongSetting bound={bound} path={["where"]} label="Only those where" rows={2} mono bare refs={[...["id", "title", "status", "created_at", "updated_at", ...(kind ? Object.keys(kind.fields) : [])].map((name) => ({ value: `record.${name}`, hint: "" })), ...refs]} hint="An expression, such as record.status == 'approved'. Empty finds all." /> : null}
       {uses(action, "sort") ? <TextSetting bound={bound} path={["sort"]} label="Sort by" placeholder={specs[0]?.[0] ?? "created_at"} mono /> : null}
       {uses(action, "limit") ? <NumberSetting bound={bound} path={["limit"]} label="At most" placeholder="100" /> : null}

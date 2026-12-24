@@ -8,6 +8,7 @@ import type { Json, KindDef, LoadedKind } from "../types.ts"
 import { checkValue, isEmpty, linksOf } from "./fields.ts"
 import { changedFile, newFile, readBody, storedBody, type Source } from "./format.ts"
 import { backlinks, linkProblem } from "./links.ts"
+import { appendLog, changesBetween, logPath, MAX_NOTE, readLog, type LogEntry } from "./log.ts"
 import { fileNames, fit, getRecord, idNumber, kindDir, listRecords, MAX_RECORD_BYTES, pickKind, readRecordFile, recordPath, RecordError, relativeFile, type StoredRecord } from "./store.ts"
 
 export type Writer = { root: string; kinds: LoadedKind[]; by: string; now: Date }
@@ -70,6 +71,11 @@ function publish(path: string, text: string, replace: boolean): boolean {
   }
 }
 
+/** After the record, so a crash loses an entry and never a change. A log that cannot be written does not undo it. */
+function logChange(writer: Writer, kind: string, id: string, entry: Pick<LogEntry, "type" | "changes">) {
+  try { appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, ...entry }) } catch { /* reading the log says what is wrong with it */ }
+}
+
 /** What an earlier visit of this node, item and run made: the latest one from `since` on. */
 function madeBefore(records: StoredRecord[], at: Source, since: number): StoredRecord | undefined {
   const same = records.filter(({ source: s }) => s && s.run === at.run && s.node === at.node && s.index === at.index && s.visit >= since && s.visit <= at.visit)
@@ -112,11 +118,14 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   const status = isEmpty(given.status) ? def.statuses[0]!.id : checkStatus(def, given.status!)
   const text = newFile({ title, status, now: writer.now.toISOString(), by: writer.by, source, fields, body: values.body ?? "" })
   kindDir(writer.root, kind)
-  const taken = fileNames(writer.root, kind).filter((name) => name.startsWith(`${def.prefix}-`)).map((name) => idNumber(name.slice(0, -".md".length)))
+  // A history left without its record keeps its id, so that no record takes over another's past.
+  const taken = fileNames(writer.root, kind, true).filter((name) => name.startsWith(`${def.prefix}-`)).map((name) => idNumber(name.split(".")[0]!))
   let number = Math.max(0, ...taken.filter(Number.isSafeInteger))
   for (;;) {
     const id = `${def.prefix}-${++number}`
-    if (publish(recordPath(writer.root, kind, id), text, false)) return read(writer.root, def, id)
+    if (!publish(recordPath(writer.root, kind, id), text, false)) continue
+    logChange(writer, kind, id, { type: "created" })
+    return read(writer.root, def, id)
   }
 }
 
@@ -157,7 +166,25 @@ export function updateRecord(writer: Writer, kind: string, id: string, values: V
   const path = recordPath(writer.root, kind, id)
   const current = readRecordFile(path) as { parts: Parameters<typeof changedFile>[0] }
   publish(path, changedFile(current.parts, { ...change, now: writer.now.toISOString(), by: writer.by }, def), true)
-  return read(writer.root, def, id)
+  const after = read(writer.root, def, id)
+  const changes = changesBetween(record, after)
+  if (Object.keys(changes).length) logChange(writer, kind, id, { type: "changed", changes })
+  return after
+}
+
+/**
+ * A note leaves the record as it is, so it needs no `base`. With `source`, one node and item of a run writes it once:
+ * not again for the same visit, nor with the same text for a visit from `since` on (a retried run).
+ */
+export function addNote(writer: Writer, kind: string, id: string, text: Json | undefined, source?: Source, since = source?.visit ?? 1): StoredRecord {
+  const record = read(writer.root, pickKind(writer.kinds, kind), id)
+  const note = typeof text === "string" ? text.replace(/^\s*\n/, "").trimEnd() : ""
+  if (!note.trim()) throw bad("a note needs text")
+  if (note.length > MAX_NOTE) throw bad(`a note is at most ${MAX_NOTE} characters, this one has ${note.length}`)
+  const written = source && readLog(writer.root, kind, id).entries.some(({ type, source: s, text: t }) =>
+    type === "note" && s && s.run === source.run && s.node === source.node && s.index === source.index && (s.visit === source.visit || (s.visit >= since && s.visit < source.visit && t === note)))
+  if (!written) appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, type: "note", text: note, ...(source ? { source } : {}) })
+  return record
 }
 
 /** False when there was nothing to delete. A record that others link to stays, so that no link is left dangling. */
@@ -170,5 +197,6 @@ export function deleteRecord(writer: Writer, kind: string, id: string, base?: st
   const from = backlinks(writer.root, writer.kinds, kind, id).filter((link) => link.id !== id)
   if (from.length) throw new RecordError("linked", `${id} is linked from ${from.slice(0, 5).map((l) => `${l.id} (${l.field})`).join(", ")}${from.length > 5 ? ` and ${from.length - 5} more` : ""}: change or delete those first`)
   rmSync(path)
+  rmSync(logPath(writer.root, kind, id), { force: true })
   return true
 }

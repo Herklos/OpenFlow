@@ -77,6 +77,8 @@ export type RecordProblemItem = Problem & { file: string; kind: string; id?: str
 /** GET /api/flow/records?kind=&where=&q=&sort=&limit= : without bodies; `total` counts what matches. */
 export type RecordsPayload = { records: (Omit<FlowRecord, "body"> & { broken?: boolean })[]; total: number; refs: Record<string, RecordRef>; problems: RecordProblemItem[] }
 export type RecordRun = { id: string; flow: string; title?: string; status: RunStatus; created_at: string }
+/** `by` is `owner`, a run id, or empty when the record is older than its history. `flow` is the flow of that run. */
+export type RecordHistoryItem = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Record<string, [Json, Json]>; text?: string; flow?: string }
 /** GET /api/flow/records/:id : `links` are the records that point at it, `runs` the runs that wrote it. */
 /** A flow that takes a record of this kind: starting it with `input` set to the id. */
 export type RecordFlow = { name: string; title?: string; description?: string; input: string }
@@ -87,6 +89,9 @@ export type RecordPayload = {
   /** The targets of its own link fields, by id. */
   refs: Record<string, RecordRef>
   runs: RecordRun[]
+  /** Notes and changes, newest first: at most 100 of `history_total`. `refs` also names what they link to. */
+  history: RecordHistoryItem[]
+  history_total: number
   /** Flows this record can start now: valid, and their `when` holds for it. */
   flows: RecordFlow[]
   problems: RecordProblemItem[]

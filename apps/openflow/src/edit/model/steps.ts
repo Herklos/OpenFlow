@@ -54,17 +54,18 @@ export function bodyValue(text: string): Plain | undefined {
 /** Status codes typed with commas. */
 export const codes = (text: string): number[] => text.split(",").map((s) => s.trim()).filter((s) => /^[1-5]\d\d$/.test(s)).map(Number)
 
-export const RECORD_ACTIONS = ["create", "update", "get", "find", "delete"] as const
+export const RECORD_ACTIONS = ["create", "update", "get", "find", "delete", "note"] as const
 const USES: Record<string, string[]> = {
   create: ["fields", "body"],
   update: ["record", "fields", "body"],
   get: ["record"],
   find: ["where", "sort", "limit"],
   delete: ["record"],
+  note: ["record", "text"],
 }
 export const uses = (action: string, key: string): boolean => (USES[action] ?? []).includes(key)
 /** The keys an action has no use for, to take out when the action changes. */
-export const unused = (action: string): string[] => ["record", "fields", "body", "where", "sort", "limit"].filter((key) => !uses(action, key))
+export const unused = (action: string): string[] => ["record", "fields", "body", "text", "where", "sort", "limit"].filter((key) => !uses(action, key))
 
 /** Functions that expressions know, offered beside the values of earlier steps. */
 export const FUNCTIONS = [

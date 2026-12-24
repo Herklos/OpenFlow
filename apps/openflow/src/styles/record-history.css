@@ -1,0 +1,12 @@
+/* Notes and changes of a record. */
+.of-hist, .of-hist-add { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; }
+.of-hist-add { gap: 8px; }
+.of-hist-add, .of-hist-add .of-field, .of-hist > .of-list { align-self: stretch; }
+.of-hist-add textarea { width: 100%; box-sizing: border-box; }
+.of-hist > .of-list > li { display: flex; flex-direction: column; gap: 4px; padding: 10px 16px; min-width: 0; overflow-wrap: anywhere; }
+.of-hist-meta { font-size: 13px; line-height: 18px; color: var(--ink2); }
+@media (max-width: 599px) {
+  /* A tall touch area that takes no room, so the line keeps its height. */
+  .of-hist-meta .of-link { position: relative; }
+  .of-hist-meta .of-link::after { content: ""; position: absolute; inset: -13px -8px; }
+}

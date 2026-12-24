@@ -1,6 +1,7 @@
 // `kinds`, `records` and `search`.
 import { brokenLinks } from "../../records/links.ts"
 import { queryRecords } from "../../records/list.ts"
+import { readLog } from "../../records/log.ts"
 import { matcher } from "../../records/query.ts"
 import { fileNames, listRecords } from "../../records/store.ts"
 import { readRun } from "../../run/index.ts"
@@ -44,7 +45,8 @@ export const records: Command = (context, argv) => {
   if (first === "check") {
     if (second !== undefined) defOf(all, second)
     const listed = listRecords(root, second, all)
-    const problems = [...listed.problems, ...brokenLinks(root, all).filter((p) => second === undefined || p.kind === second)]
+    const logs = listed.records.flatMap((record) => readLog(root, record.kind, record.id).problems)
+    const problems = [...listed.problems, ...logs, ...brokenLinks(root, all).filter((p) => second === undefined || p.kind === second)]
     const errors = problems.filter((p) => p.severity === "error").length
     if (args.flag("json")) context.out(JSON.stringify({ ok: !errors, records: listed.records.length, problems }, null, 2))
     else {

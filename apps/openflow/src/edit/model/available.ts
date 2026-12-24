@@ -12,7 +12,7 @@ function outputsOf(raw: Record<string, Plain>): string[] {
   // What `output` checks on a web request is the body of the reply.
   if (raw.type === "http") return ["status", "headers", "body", ...properties(raw.output).map(([name]) => `body.${name}`)]
   // A search gives a list, so it has no fields of its own; a deletion is not promised anything.
-  if (raw.type === "record") return raw.action === "create" || raw.action === "update" || raw.action === "get" ? ["id", "title", "status"] : []
+  if (raw.type === "record") return raw.action === "create" || raw.action === "update" || raw.action === "get" || raw.action === "note" ? ["id", "title", "status"] : []
   if (isRaw(raw.output)) return properties(raw.output).map(([name]) => name)
   if (raw.type === "agent") return ["text"]
   if (raw.type === "script") return raw.output_as === "json" ? [] : ["stdout", "stderr", "exit_code"]

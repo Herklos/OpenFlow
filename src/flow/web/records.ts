@@ -4,6 +4,7 @@ import { loadConfig, loadFlows } from "../def/index.ts"
 import { RECORD_ID } from "../records/fields.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { backlinks, refsOf } from "../records/links.ts"
+import { historyOf, readLog, type HistoryEntry } from "../records/log.ts"
 import { queryRecords } from "../records/list.ts"
 import { recordView } from "../records/query.ts"
 import { listRecords, getRecord, kindOfId, RecordError, type StoredRecord } from "../records/store.ts"
@@ -16,6 +17,7 @@ import type { RunIndex } from "./runs.ts"
 const LIST_MAX = 1000
 const RUNS_SEARCHED = 500
 const RUNS_SHOWN = 20
+const HISTORY_SHOWN = 100
 
 const view = ({ source, broken, ...record }: StoredRecord) => ({ ...record, ...(broken ? { broken } : {}) })
 
@@ -65,14 +67,23 @@ function holds(when: string | undefined, record: StoredRecord): boolean {
   }
 }
 
+/** The values a change had before and after, as records, so that their links are named too. */
+const past = (kind: string, history: HistoryEntry[]) => history.flatMap((entry) => Object.entries(entry.changes ?? {}).flatMap(([name, pair]) =>
+  pair.map((value) => ({ kind, fields: { [name]: Array.isArray(value) ? value.filter((one) => one !== "…") : value } }))))
+
 function one(root: string, runs: RunIndex, id: string): RecordPayload {
   if (!RECORD_ID.test(id)) throw new HttpError(404, "unknown_record", "No such record.")
   const kinds = loadKinds(root)
   const def = kindOfId(kinds, id)
   const found = getRecord(root, def, id)
   if (!found) throw new HttpError(404, "unknown_record", `There is no record ${id}.`)
+  const log = readLog(root, def.name, id)
+  const history = historyOf(found.record, log.entries)
+  const shown = history.slice(0, HISTORY_SHOWN)
+  const flows = new Map(runs.list().map((run) => [run.id, run.flow]))
   return {
-    record: view(found.record), kind: def, problems: found.problems, links: backlinks(root, kinds, def.name, id), refs: refsOf(root, kinds, [found.record]),
+    record: view(found.record), kind: def, problems: [...found.problems, ...log.problems], links: backlinks(root, kinds, def.name, id), refs: refsOf(root, kinds, [found.record, ...past(def.name, shown)]),
+    history: shown.map((entry) => (flows.has(entry.by) ? { ...entry, flow: flows.get(entry.by) } : entry)), history_total: history.length,
     runs: writers(root, runs, id, [found.record.source?.run, found.record.updated_by]),
     flows: found.record.broken ? [] : startable(root, found.record),
   }

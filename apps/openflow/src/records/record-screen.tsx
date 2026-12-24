@@ -23,6 +23,7 @@ import { untouched } from "../model/inputs.ts"
 import { errorFields, meanwhile, startDraft, updateGesture, type Draft, type Errors } from "./model/form.ts"
 import { conflictText, fieldTitle, fieldValue, kindTitle, orderedStatuses, recordHref, statusTitle } from "./model/records.ts"
 import { RecordForm } from "./record-form"
+import { RecordHistory } from "./record-history"
 import { useRecordGesture } from "./use-record-gesture.ts"
 import "../styles/records.css"
 
@@ -189,6 +190,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
           </>
         )}
         {linked_from.length ? <Section title="Linked from"><Related label="Linked from" items={linked_from.map((r) => ({ ...r, field: fieldTitle(kind, r.field) }))} /></Section> : null}
+        <RecordHistory payload={payload} />
         {runs.length ? (
           <Section title="Runs">
             <ul className="of-list">
