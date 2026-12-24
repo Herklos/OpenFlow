@@ -15,6 +15,9 @@ const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
   set: ["output", "fail"],
   human: ["choice"],
   wait: [],
+  http: ["output", "fail"],
+  tool: ["output", "fail"],
+  record: ["output", "fail"],
 }
 const SCRIPT_TEXT = ["stdout", "stderr", "exit_code"]
 

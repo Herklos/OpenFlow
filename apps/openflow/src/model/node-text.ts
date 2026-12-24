@@ -3,7 +3,7 @@ import { clip, duration } from "./format.ts"
 
 export const nodeTitle = (node: FlowNode): string => node.title ?? node.id
 
-export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait" }
+export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record" }
 
 /** The one line under a node title: what will do the work. */
 export function nodeDetail(node: FlowNode, model?: string): string {
@@ -15,7 +15,10 @@ export function nodeDetail(node: FlowNode, model?: string): string {
   if (node.type === "script") return (node.run ?? node.file ?? "").split("\n")[0] ?? ""
   if (node.type === "human") return node.prompt.split("\n")[0] ?? ""
   if (node.type === "flow") return `Runs ${node.flow}`
-  if (node.type === "wait") return `Waits ${duration(node.duration_ms)}`
+  if (node.type === "wait") return node.until ? `Waits until ${node.until}` : `Waits ${duration(node.duration_ms ?? 0)}`
+  if (node.type === "http") return `${node.method} ${node.url}`
+  if (node.type === "tool") return `${node.tool} on ${node.connection}`
+  if (node.type === "record") return `${node.action} ${node.kind}`
   return Object.keys(node.values).join(", ")
 }
 
@@ -26,7 +29,9 @@ export function stopDetail(node: FlowNode, model?: string): string {
     return used ? used.slice(used.lastIndexOf("/") + 1) : "Agent"
   }
   if (node.type === "flow") return `Flow ${node.flow}`
-  if (node.type === "wait") return `Wait ${duration(node.duration_ms)}`
+  if (node.type === "wait") return node.until ? "Wait until" : `Wait ${duration(node.duration_ms ?? 0)}`
+  if (node.type === "tool") return node.tool
+  if (node.type === "record") return `${node.action} ${node.kind}`
   return TYPE_NAMES[node.type]
 }
 

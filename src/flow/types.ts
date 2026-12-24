@@ -15,7 +15,7 @@ export type Retry = { max: number; delay_ms: number; backoff: number }
 export type OnInterrupt = "rerun" | "ask" | "fail"
 
 /** `key` and `needs` are expressions over `item`. An item starts once the items it needs succeeded; it is skipped when one of them did not. */
-export type ForEach = { items: string; max_parallel: number; on_error?: "continue" | "stop"; key?: string; needs?: string }
+export type ForEach = { items: string; max_parallel: number; on_error?: "continue" | "stop"; /** Succeeds with null for the items that failed. */ allow_failed?: boolean; key?: string; needs?: string; /** Expression over `item`. An item whose value this flow already finished in an earlier run is left out. */ once?: string }
 
 export type NodeBase = {
   id: string
@@ -28,6 +28,10 @@ export type NodeBase = {
   on_interrupt: OnInterrupt
   /** Run the node once per item. The output becomes an array in item order. `item` and `index` are in scope. */
   for_each?: ForEach
+  /** Globs of files, relative to the node's folder, copied into the run when the node succeeds. */
+  artifacts?: string[]
+  /** No output from the process or agent for this long is a failure with code `idle`. */
+  idle_timeout_ms?: number
   /** Canvas position written by the editor. Never read by the engine. */
   ui?: { x: number; y: number }
 }
@@ -88,14 +92,27 @@ export type HumanNode = NodeBase & {
   /** Default: approve and reject. The output is {choice, note, fields, by}. */
   options: HumanOption[]
   fields: Record<string, InputSpec>
+  /** Who is asked: a name shown and sent in notifications. OpenFlow has one owner and does not check it. */
+  assignee?: string
+  /** A duration such as `2d`, or a template giving a date. */
+  due?: string
+  remind?: string
+  /** Taken by itself when `due` passes. Without it a request stays open and is shown as late. */
+  on_due?: string
 }
 
 export type SubflowNode = NodeBase & { type: "flow"; flow: string; inputs: Record<string, Json> }
 /** Computes values from templates. The output is the resolved map. */
-export type SetNode = NodeBase & { type: "set"; values: Record<string, Json> }
-export type WaitNode = NodeBase & { type: "wait"; duration_ms: number }
+export type SetNode = NodeBase & { type: "set"; values: Record<string, Json>; /** Keys kept for later runs of this flow, read as `state.<key>`. */ save?: string[] }
+/** Exactly one of `duration_ms` and `until` (a template giving a date or datetime). */
+export type WaitNode = NodeBase & { type: "wait"; duration_ms?: number; until?: string }
+export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; url: string; query: Record<string, Json>; headers: Record<string, string>; body?: Json; output_as: "json" | "text" | "file"; output?: OutputSchema; ok_status?: number[] }
+/** Calls one tool of an MCP server. */
+export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; effect: "read" | "write"; output?: OutputSchema }
+export type RecordAction = "create" | "update" | "get" | "find" | "delete"
+export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; id?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number }
 
-export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode
+export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode
 export type NodeType = FlowNode["type"]
 
 export type EdgeOn = "success" | "failure" | "always" | "exhausted"
@@ -119,10 +136,14 @@ export type ScheduleTrigger = { type: "schedule"; every_ms?: number; cron?: stri
 export type FlowTrigger = { type: "flow"; flows: string[]; on: "succeeded" | "failed" | "finished"; when?: string; inputs: Record<string, Json> }
 /** Starts when `branch` (default: the checked out one) moves. `inputs` see `git.{branch,before,after}`. */
 export type GitTrigger = { type: "git"; branch?: string; paths?: string[]; inputs: Record<string, Json> }
-export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger
+/** Starts one run per new or changed file. `inputs` see `file.{path,name}`. */
+export type FilesTrigger = { type: "files"; paths: string[]; on: "added" | "changed"; inputs: Record<string, Json> }
+/** Starts on POST /hook/<flow>. `inputs` see `request.{body,query}`. `secret` names an entry of `secrets`. */
+export type WebhookTrigger = { type: "webhook"; secret: string; inputs: Record<string, Json> }
+export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger
 
-/** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. */
-export type Budget = { cost_usd?: number; tokens?: number }
+/** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. `day_cost_usd` covers every run of the flow since local midnight. */
+export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number }
 
 // ---- screens: ways to follow work, on a flow or on a domain (.flows/domains/<name>.yaml) ---------------------
 export type BoardColumn = { id: string; title?: string; status?: RunStatus[]; nodes?: string[]; when?: string }
@@ -134,9 +155,19 @@ export type Screen = { id: string; title?: string; flows?: string[] } & (
   | { type: "needs" }
   | { type: "connectors" }
   | { type: "metrics"; days: number }
+  | { type: "records"; kind: string; view: RecordView; group_by?: string; date_field?: string; columns?: string[]; where?: string }
 )
+export type RecordView = "board" | "table" | "calendar" | "tree"
+
+// ---- records: .flows/kinds/<kind>.yaml describes them, .flows/records/<kind>/<id>.md holds one each -----------
+export type FieldSpec = InputSpec | { type: "link"; kind: string; many?: boolean; description?: string; required?: boolean }
+export type RecordStatus = { id: string; title?: string; done?: boolean }
+export type KindDef = { version: 1; name: string; title?: string; description?: string; prefix: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec>; title_field: string }
+export type LoadedKind = { name: string; file: string; def?: KindDef; problems: Problem[]; hash: string }
+export type FlowRecord = { id: string; kind: string; title: string; status: string; fields: Record<string, Json>; body: string; created_at: string; updated_at: string; /** The run, or `owner`, that wrote it last. */ updated_by: string; hash: string }
+
 export type ScreenType = Screen["type"]
-export type DomainDef = { version: 1; name: string; title?: string; description?: string; color?: string; flows: string[]; screens: Screen[] }
+export type DomainDef = { version: 1; name: string; title?: string; description?: string; color?: string; flows: string[]; screens: Screen[]; budget?: { day_cost_usd?: number } }
 export type LoadedDomain = { name: string; file: string; def?: DomainDef; problems: Problem[]; hash: string }
 
 export type FlowDef = {
@@ -182,9 +213,17 @@ export type FlowsConfig = {
   /** Names usable as an agent node's `model`. The first is the model, the others its fallbacks. */
   models?: Record<string, string[]>
   /** `day_cost_usd` counts every run started or resumed since local midnight. */
-  limits?: { run_cost_usd?: number; run_tokens?: number; day_cost_usd?: number }
+  limits?: { run_cost_usd?: number; run_tokens?: number; day_cost_usd?: number; /** Per provider id, such as `xai`. */ day_cost_by_provider?: Record<string, number>; unpriced?: "ask" | "allow" }
   notify?: Notify[]
+  connections?: Record<string, Connection>
+  /** A secret comes from the environment or from .flows/secrets.env, which git ignores. It is read as `secret.<name>`. */
+  secrets?: Record<string, { env: string }>
 }
+export type Connection = { title?: string; timeout_ms?: number } & (
+  | { type: "http"; base_url: string; headers: Record<string, string> }
+  | { type: "mcp"; url: string; headers: Record<string, string> }
+  | { type: "mcp"; command: string[]; env: Record<string, string>; sandbox: boolean }
+)
 export type NotifyOn = "needs" | "failed" | "succeeded" | "paused"
 export type Notify = { on: NotifyOn[]; flows?: string[] } & ({ command: string[] } | { url: string; secret_env?: string })
 
@@ -198,7 +237,10 @@ export type NodeError = { code: string; message: string; retryable?: boolean }
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number }
 
 export type Attempt = { n: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; usage?: Usage; exit_code?: number }
-export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted" }
+export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted"; assignee?: string; due?: string; remind?: string; on_due?: string }
+
+/** `path` is relative to the run folder. */
+export type Artifact = { name: string; path: string; size: number; type: string; visit: number; index?: number }
 
 export type NodeState = {
   id: string
@@ -213,6 +255,8 @@ export type NodeState = {
   children: string[]
   items?: { total: number; done: number; failed: number; skipped?: number }
   worktree?: { path: string; branch: string; base: string }
+  artifacts?: Artifact[]
+  failed?: { index: number; error: NodeError }[]
   model?: string
   started_at?: string
   ended_at?: string
@@ -228,7 +272,7 @@ export type RunState = {
   outputs?: Json
   error?: NodeError & { node?: string }
   parent?: { run: string; node: string; index?: number }
-  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git"
+  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook"
   /** The run whose end started this one, and how many such steps led here. */
   cause?: { run: string; depth: number }
   pause?: { reason: "owner" | "budget"; message?: string }
@@ -301,3 +345,5 @@ export type Gesture =
   | { type: "resume"; run: string }
   /** Restart a finished or failed run from `node`; upstream outputs are kept. */
   | { type: "retry"; run: string; node?: string }
+  /** A person's change to a record. `base` is the hash they saw. */
+  | { type: "record"; action: "create" | "update" | "delete"; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }

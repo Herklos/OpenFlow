@@ -39,6 +39,7 @@ export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, me
     case "table": return { ...base, ...table(data, screen, scope, report) }
     case "needs": return { ...base, ...needs(data, scope) }
     case "connectors": return { ...base, ...connectors(data, scope) }
+    case "records": throw new Error("not built yet")
     case "metrics": return { ...base, ...metrics(data, screen, scope) }
   }
 }

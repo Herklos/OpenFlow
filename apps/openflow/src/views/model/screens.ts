@@ -3,7 +3,7 @@ import type { ScreenType } from "../../../../../src/flow/types.ts"
 import type { ConnectorItem, ConnectorKind, ConnectorState, DomainGraphEdge, FlowGraphNode, NeedItem, ScreenCard, ScreenNeed, ScreenPayload, ScreenRef } from "../../../../../src/flow/web/contract.ts"
 import { duration, plural } from "../../model/format.ts"
 
-export const SCREEN_NAMES: Record<ScreenType, string> = { board: "Board", graph: "Graph", timeline: "Timeline", table: "Table", needs: "Needs you", connectors: "Connectors", metrics: "Metrics" }
+export const SCREEN_NAMES: Record<ScreenType, string> = { board: "Board", graph: "Graph", timeline: "Timeline", table: "Table", needs: "Needs you", connectors: "Connectors", metrics: "Metrics", records: "Records" }
 
 export const domainHref = (name: string, screen?: string) => `/domain?name=${encodeURIComponent(name)}${screen ? `&screen=${encodeURIComponent(screen)}` : ""}` as const
 export const runHref = (run: string) => `/run?id=${encodeURIComponent(run)}` as const

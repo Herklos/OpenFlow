@@ -61,6 +61,7 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
       return finishAttempt(host, live, at, fail("subflow_failed", messageOf(e)))
     }
   }
+  if (node.type !== "agent" && node.type !== "script") return finishAttempt(host, live, at, fail("not_built", `${node.type} nodes are not built yet`, false))
   startProcess(host, live, node, at, worktree)
 }
 
