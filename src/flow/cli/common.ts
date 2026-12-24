@@ -39,7 +39,7 @@ export const USAGE = {
   board: "board [domain|flow] [--json]",
   test: "test [flow] [--case name] [--json] | test --init <flow>",
   stats: "stats [--days n] [--flow name] [--json]",
-  decide: "decide <run> <node> <choice> [--note t] [--field k=v]... [--index n] [--detach]",
+  decide: "decide <run> [node] <choice> [--note t] [--field k=v]... [--index n] [--detach]",
   cancel: "cancel <run> [--note t] [--detach]",
   pause: "pause <run> [--detach]",
   resume: "resume <run> [--detach]",

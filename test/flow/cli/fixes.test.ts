@@ -32,6 +32,7 @@ test("decide answers a question of a subflow through its parent", (t) => {
   assert.match(refused.err, /2 questions wait below call/)
   assert.match(refused.err, /openflow decide r-\S+ one approve/)
   assert.match(refused.err, /openflow decide r-\S+ other approve/)
+  assert.match(p.cli(["decide", both, "approve"]).err, /2 questions wait in r-\S+: answer one/)
 })
 
 test("doctor fails only for providers in use, list counts one node, a silent exit has no colon", (t) => {

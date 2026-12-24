@@ -131,11 +131,14 @@ test("a question inside a subflow is offered and answered from the parent", (t) 
   const id = runIdOf(p.cli(["run", "outer"]).out)
   const command = /openflow decide (r-\S+) ask approve/.exec(p.cli(["status", id]).out)!
   assert.notEqual(command[1], id)
-  assert.match(p.cli(["decide", id, "ask", "approve"]).err, new RegExp(`asked in a subflow:\\n {2}openflow decide ${command[1]} ask approve`))
-  const done = p.cli(["decide", command[1]!, "ask", "approve"])
+  const done = p.cli(["decide", "last", "approve"])
   assert.equal(done.code, 0, done.err)
-  assert.match(done.out, new RegExp(`${id} succeeded`))
+  assert.match(done.out, new RegExp(`${command[1]} ask: approve`))
   assert.equal(readRun(p.root, id)!.status, "succeeded")
+
+  const again = runIdOf(p.cli(["run", "outer"]).out)
+  assert.equal(p.cli(["decide", again, "ask", "approve"]).code, 0, "the node of a subflow is found from the parent")
+  assert.match(p.cli(["decide", again, "approve"]).err, /nothing in r-\S+ waits for a decision/)
 })
 
 test("schedules read as they are written, and a part of a flow name is enough to be offered it", (t) => {
