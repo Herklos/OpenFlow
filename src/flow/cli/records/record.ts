@@ -23,7 +23,8 @@ function show(context: Context, root: string, id: string, json: boolean): number
   }
   context.out(`${record.id}  ${oneLine(record.title)}`)
   context.out(`  kind: ${def.name}   status: ${record.status}   hash: ${record.hash.slice(0, 12)}`)
-  context.out(`  created ${record.created_at}, updated ${record.updated_at} by ${record.updated_by}`)
+  const dates = [record.created_at && `created ${record.created_at}`, record.updated_at && `updated ${record.updated_at}`, record.updated_by && `by ${record.updated_by}`].filter(Boolean)
+  if (dates.length) context.out(`  ${dates.join("  ")}`)
   context.out(`  file: ${relativeFile(def.name, id)}`)
   for (const [name, value] of Object.entries(record.fields)) context.out(`  ${name}: ${clean(valueText(value))}`)
   for (const link of links) context.out(`  linked from ${link.id} (${link.field}): ${oneLine(link.title, 80)}`)
@@ -34,6 +35,8 @@ function show(context: Context, root: string, id: string, json: boolean): number
 
 /** `name=value` as typed, read with the type of the field. An empty value clears it. */
 function values(def: KindDef, list: string[]): Record<string, Json> {
+  const bare = list.find((item) => item.indexOf("=") < 1)
+  if (bare !== undefined) throw new CliError(`give values as name=value, such as title=${JSON.stringify(bare)}: got ${bare}`)
   return Object.fromEntries(Object.entries(pairs(list, "record")).map(([name, text]) => {
     const spec = Object.hasOwn(def.fields, name) ? def.fields[name] : undefined
     return [name, spec ? fromText(spec, text) : text]
@@ -63,9 +66,11 @@ export const record: Command = async (context, argv) => {
   const status = args.text("status")
   const base = args.text("base")
 
+  /** Ids are written in capitals; typing them so is not required. */
+  const typed = (id: string) => id.toUpperCase()
   if (!ACTIONS.includes(first)) {
     if (second !== undefined) throw new CliError(`usage: openflow ${USAGE.record}`)
-    return show(context, root, first, args.flag("json"))
+    return show(context, root, typed(first), args.flag("json"))
   }
   if (second === undefined) throw new CliError(`usage: openflow ${USAGE.record}`)
   const all = kindsOf(context, root)
@@ -74,8 +79,9 @@ export const record: Command = async (context, argv) => {
     const fields = { ...values(def, rest), ...(status === undefined ? {} : { status }) }
     return apply(context, root, { type: "record", action: "create", kind: def.name, fields, ...(body === undefined ? {} : { body }) })
   }
-  const def = kindOfId(all, second)
-  const common = { type: "record" as const, kind: def.name, id: second, ...(base === undefined ? {} : { base }) }
+  const id = typed(second)
+  const def = kindOfId(all, id)
+  const common = { type: "record" as const, kind: def.name, id, ...(base === undefined ? {} : { base }) }
   if (first === "delete") {
     if (rest.length || body !== undefined || status !== undefined) throw new CliError(`usage: openflow ${USAGE.record}`)
     return apply(context, root, { ...common, action: "delete" })

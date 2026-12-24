@@ -90,7 +90,7 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   for (const [name, spec] of Object.entries(def.fields)) {
     const value = given.fields[name] ?? (spec.type === "link" ? undefined : spec.default)
     if (!isEmpty(value)) fields[name] = value!
-    else if (spec.required) throw bad(`field "${name}" is required`)
+    else if (spec.required) throw bad(`field "${name}" is required: give ${name}=<${spec.type}>`)
   }
   checkFieldValues(writer, def, { ...given.fields, ...fields })
   const title = checkTitle(isEmpty(given.title) && def.title_field !== "title" ? fields[def.title_field] : given.title)
