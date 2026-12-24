@@ -26,7 +26,7 @@ export function renderValues(node: RecordNode, scope: Scope) {
   }))
   return {
     id: node.record === undefined ? "" : textOf(renderTemplate(node.record, scope)).trim(),
-    values: { fields, ...(node.body === undefined ? {} : { body: textOf(renderTemplate(node.body, scope)) }) },
+    values: { fields, ...(node.body === undefined ? {} : { body: textOf(renderTemplate(node.body, scope, { text: true })) }) },
   }
 }
 

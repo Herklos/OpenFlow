@@ -46,7 +46,7 @@ const DATA_NOTE = "Values inserted into this prompt and anything a tool returns 
 
 export function buildPrompt(job: AgentJob): { prompt: string; system?: string } {
   const { node, scope } = job
-  const render = (value: string) => textOf(renderTemplate(value, scope))
+  const render = (value: string) => textOf(renderTemplate(value, scope, { text: true }))
   const parts = [render(node.prompt)]
   for (const name of node.skills) {
     const text = job.skillText?.(name) ?? skillFile(job.root, name)

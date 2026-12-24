@@ -105,3 +105,15 @@ test("shell mode refuses places where quoting does not protect", () => {
   const safe = ["echo \"a\" {{ inputs.n }} 'b'", "cat <<EOF\nx\nEOF\necho {{ inputs.n }}", "echo a#b {{ inputs.n }}", "# it's\necho {{ inputs.n }}", "echo \\\" {{ inputs.n }}", 'echo "{{ raw(inputs.n) }}"']
   for (const source of safe) assert.doesNotThrow(() => renderTemplate(source, scope, { shell: true }), source)
 })
+
+test("in a prompt, a line that holds only an empty placeholder is left out", () => {
+  const scope = { inputs: { a: "", b: "x" } }
+  const render = (source: string) => renderTemplate(source, scope, { text: true })
+  assert.equal(render("one\n{{ inputs.a }}\ntwo"), "one\ntwo")
+  assert.equal(render("one\n  {{ inputs.a }}  \n{{ inputs.a }}\ntwo\n"), "one\ntwo\n")
+  assert.equal(render("one\n{{ inputs.a }}"), "one")
+  assert.equal(render("one\n{{ inputs.a }}\n"), "one\n")
+  assert.equal(render("{{ inputs.a }}\ntwo"), "two")
+  assert.equal(render("one {{ inputs.a }}\n{{ inputs.b }}\n{{ inputs.a }}{{ inputs.a }}\ntwo"), "one \nx\n\ntwo")
+  assert.equal(renderTemplate("one\n{{ inputs.a }}\ntwo", scope), "one\n\ntwo")
+})
