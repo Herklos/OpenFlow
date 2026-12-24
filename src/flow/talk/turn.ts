@@ -21,7 +21,7 @@ function readable(value: Json, indent = ""): string {
 /** What the person is shown when it is their turn. */
 function question(node: ChatNode, chat: ChatState | undefined): string {
   if (chat?.error) return `${chat.ending ? "Writing the result" : "The reply"} failed: ${chat.error.message}`
-  if (chat?.draft !== undefined) return `The result:\n${readable(chat.draft, "  ")}\nConfirm it with a choice, or say what to change.`
+  if (chat?.draft !== undefined) return `The result:\n${readable(chat.draft, "  ")}\nConfirm it with a choice${isFull(node, chat) ? "." : ", or say what to change."}`
   const last = chat?.messages.findLast((m) => m.by === "agent")?.text
   if (chat && isFull(node, chat)) return `${last ?? ""}\nThe conversation reached its ${node.max_turns} replies: choose how it ends.`.trim()
   return last ?? `${node.title ?? node.id}: say something to begin.`

@@ -9,7 +9,7 @@ import { gestureResult, sendGesture } from "../host/inbox.ts"
 import { readNeeds, readRun } from "../run/index.ts"
 import type { ChatState, Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
-import { chatAnswer } from "./answer.ts"
+import { chatAnswer, commandsOf } from "./answer.ts"
 import { chatOf } from "./transcript.ts"
 
 type Found = { run: RunState; node: string; index?: number; chat?: ChatState }
@@ -21,7 +21,7 @@ function openChats(root: string, id: string, node: string | undefined, index: nu
     if (def.type !== "chat" || !["running", "waiting", "retrying", "interrupted"].includes(state.status)) return []
     const via = run.parent ? run.parent.node : undefined
     const items: (number | undefined)[] = def.for_each ? (state.chat ?? []).map((c) => c.index) : [undefined]
-    return items.map((i) => ({ run, node: def.id, via, ...(i === undefined ? {} : { index: i }), chat: chatOf(state, i) }))
+    return items.filter((i) => !chatOf(state, i)?.done).map((i) => ({ run, node: def.id, via, ...(i === undefined ? {} : { index: i }), chat: chatOf(state, i) }))
   }))
   const named = node === undefined ? all : all.filter((c) => c.node === node)
   const found = named.length || node === undefined ? named : all.filter((c) => c.via === node)
@@ -40,17 +40,42 @@ function pick(root: string, id: string, node: string | undefined, index: number 
 
 const target = (found: Found) => ({ run: found.run.id, node: found.node, ...(found.index === undefined ? {} : { index: found.index }) })
 
-export const say: Command = (context, argv) => {
+const seqs = (root: string, id: string) => new Map(treeOf(root, id).map((r) => [r.id, r.seq]))
+
+/** Where the run got to, and what to type next. */
+function ending(context: Context, root: string, id: string, status: string): number {
+  context.out(`${id} ${status}`)
+  const tree = new Set(treeOf(root, id).map((r) => r.id))
+  for (const need of readNeeds(root).filter((n) => tree.has(n.run))) context.out(`${need.request.chat ? "go on" : "decide"} with: ${decideCommand(need)}`)
+  if (status === "paused") context.out(`resume with: openflow resume ${id}`)
+  return status === "succeeded" ? 0 : status === "failed" || status === "cancelled" ? 1 : 3
+}
+
+async function deliver(root: string, gesture: Gesture): Promise<string | undefined> {
+  const result = await gestureResult(root, sendGesture(root, gesture).id, 15_000)
+  return result ? (result.ok ? undefined : result.message) : "the host has not answered"
+}
+
+export const say: Command = async (context, argv) => {
   const args = parse(argv, { index: "string", detach: "boolean" }, 2, 3, USAGE.say)
   const root = projectRoot(context.cwd)
   const run = findRun(root, args.args[0]!)
   const found = pick(root, run.id, args.args.length === 3 ? args.args[1] : undefined, whole(args.text("index"), "--index"))
   const gesture = { type: "say" as const, ...target(found), text: args.args.at(-1)! }
-  return move(context, root, run, gesture, `said to ${found.node}`, args.flag("detach"))
+  const done = `said to ${found.node}`
+  if (args.flag("detach") || !hostStatus(root).running) return move(context, root, run, gesture, done, args.flag("detach"))
+  // Another process runs the flow: wait here for the reply all the same.
+  const since = seqs(root, run.id)
+  const refused = await deliver(root, gesture)
+  if (refused) throw new CliError(refused)
+  context.out(done)
+  const outcome = await follow(context, { root, id: run.id, since, print: context.out, signal: new AbortController().signal, alive: () => hostStatus(root).running })
+  return ending(context, root, run.id, outcome.run?.status ?? "queued")
 }
 
 function history(context: Context, found: Found) {
-  for (const message of found.chat?.messages ?? []) context.out(`${message.by === "agent" ? found.node : "you"}: ${clean(message.text).replace(/\n/g, "\n    ")}`)
+  const name = found.index === undefined ? found.node : `${found.node}[${found.index}]`
+  for (const message of found.chat?.messages ?? []) context.out(`${message.by === "agent" ? name : "you"}: ${clean(message.text).replace(/\n/g, "\n    ")}`)
 }
 
 export const talk: Command = async (context, argv) => {
@@ -76,12 +101,11 @@ export const talk: Command = async (context, argv) => {
       const result = await host.engine.apply(gesture)
       return result.ok ? undefined : result.message
     }
-    const result = await gestureResult(root, sendGesture(root, gesture).id, 15_000)
-    return result ? (result.ok ? undefined : result.message) : "the host has not answered"
+    return deliver(root, gesture)
   }
   try {
     history(context, found)
-    const since = new Map(treeOf(root, top.id).map((r) => [r.id, r.seq]))
+    const since = seqs(root, top.id)
     let left = false
     const answer = async (need: NeedItem) => {
       const gesture = await chatAnswer(need, line, context.out)
@@ -91,7 +115,8 @@ export const talk: Command = async (context, argv) => {
     // What the person was already asked is in the history; a result or a failure is shown again.
     const now = readNeeds(root).find(mine)
     if (now) {
-      const { error, draft, full } = now.request.chat!
+      const { error, draft, full, turns } = now.request.chat!
+      if (turns >= 2 || error || draft !== undefined) context.out(`  type a message, or ${commandsOf(now)}`)
       if (error || draft !== undefined || full) context.out(clean(now.request.prompt))
       const gesture = await answer(now)
       const refused = gesture && await send(gesture)
@@ -102,12 +127,7 @@ export const talk: Command = async (context, argv) => {
       // Once this conversation is over, the others are left to `decide` and `talk`.
       ask: async (needs) => { const need = needs.find(mine); return need && answer(need) },
     })
-    const status = outcome.run?.status ?? "queued"
-    context.out(`${top.id} ${status}`)
-    const waiting = readNeeds(root).filter((need) => treeOf(root, top.id).some((r) => r.id === need.run))
-    for (const need of waiting) context.out(`${need.request.chat ? "go on" : "decide"} with: ${decideCommand(need)}`)
-    if (status === "paused") context.out(`resume with: openflow resume ${top.id}`)
-    return status === "succeeded" ? 0 : status === "failed" || status === "cancelled" ? 1 : 3
+    return ending(context, root, top.id, outcome.run?.status ?? "queued")
   } finally {
     reader.close()
     await host?.close()

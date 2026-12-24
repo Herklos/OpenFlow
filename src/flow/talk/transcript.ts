@@ -96,6 +96,8 @@ export function foldChat(fold: Fold, event: FlowEvent, state: NodeState, meta: N
   } else if (event.type === "chat_retried") {
     delete chat.error
     goOn(unit)
+  } else if (event.type === "node_decided") {
+    chat.done = true
   } else if (event.type === "node_reminded") {
     chat.reminded = true
   } else if (event.type === "node_interrupted") {

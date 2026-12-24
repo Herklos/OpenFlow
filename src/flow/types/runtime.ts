@@ -37,6 +37,8 @@ export type ChatState = {
   /** The agent is at work: what is said now is answered in its next turn. */
   replying: boolean
   turns: number
+  /** Ended: the person chose, and confirmed the output when there is one. */
+  done?: boolean
   /** The option chosen, while the output is written or waits for confirmation. */
   ending?: { choice: string; note: string; by: string }
   /** The written output that waits for the person to confirm it. */

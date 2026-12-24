@@ -37,7 +37,7 @@ export type LogPayload = { text: string; next: number; size: number }
 /**
  * `chat` nodes. `run.nodes[id].chat` (one `ChatState`, or one per item) has the messages, `replying` while the agent is at
  * work, `draft` while the written output waits for confirmation and `error` after a failed turn. A need with `request.chat`
- * is the person's turn: answer with the gesture `say {run, node, index?, text}` or end it with `decide`.
+ * is the person's turn (`done` marks a finished conversation): answer with the gesture `say {run, node, index?, text}` or end it with `decide`.
  */
 export type { ChatMessage, ChatState, ChatTurn } from "../types.ts"
 

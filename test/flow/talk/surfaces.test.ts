@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { test } from "node:test"
 import { errors, parse } from "../def/fixture.ts"
 import { testFlow, validFlows } from "../../../src/flow/testing/index.ts"
@@ -66,6 +66,17 @@ test("run, say and talk hold one conversation from the terminal", () => {
   assert.equal(talked.status, 0, talked.stderr + talked.stdout)
   assert.match(talked.stdout, /you: a report[\s\S]*you said "by Friday"[\s\S]*commands: \/done[\s\S]*summary: mock[\s\S]*succeeded/)
   assert.equal(cli(p.root, ["say", "last", "more"]).status, 1)
+})
+
+test("with a host already running, say still waits and prints the reply", async (t) => {
+  const p = project({ f: FLOW })
+  assert.equal(cli(p.root, ["run", "f"]).status, 3)
+  const host = spawn(process.execPath, [MAIN, "up", "--port", "0"], { cwd: p.root, stdio: ["ignore", "pipe", "ignore"] })
+  t.after(() => host.kill())
+  await new Promise<void>((done) => host.stdout.on("data", (d) => { if (String(d).includes("host running")) done() }))
+  const said = cli(p.root, ["say", "last", "a report"])
+  assert.equal(said.status, 3, said.stderr)
+  assert.match(said.stdout, /said to talk[\s\S]*you said "a report"[\s\S]*go on with/)
 })
 
 test("the web takes `say` and shows the conversation", async () => {
