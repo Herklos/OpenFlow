@@ -1,6 +1,8 @@
 // Runs one case on the real engine: agents answer through a test provider, people through `decide`,
 // scripts and subflows through the engine's stub hook. Time is moved by hand.
 import { loadConfig, renderTemplate } from "../def/index.ts"
+import { loadKinds } from "../records/kinds.ts"
+import { createRecord } from "../records/write.ts"
 import { prepareChild } from "../run/exec/flow.ts"
 import { renderValues } from "../run/exec/record.ts"
 import { fail, messageOf, type Outcome } from "../run/exec/outcome.ts"
@@ -43,7 +45,7 @@ function renderCall(root: string, config: FlowsConfig, node: HttpNode | ToolNode
 
 type Look = (run: string, node: string) => { key: string; node: FlowNode } | undefined
 
-function scripted(look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>, starts: () => void, root: string, config: () => FlowsConfig) {
+function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<string, FlowDef>, starts: () => void, root: string, config: () => FlowsConfig) {
   return (node: FlowNode, visit: number, scope: Scope): Outcome | undefined => {
     starts()
     const found = look((scope.run as { id: string }).id, node.id)
@@ -61,7 +63,7 @@ function scripted(look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>,
         renderCall(root, config(), node, scope)
       } else if (node.type === "record") {
         // For real it reads and writes the records of the scratch copy, never those of the project.
-        if (step?.kind === "run") return
+        if (step ? step.kind === "run" : live) return
         renderValues(node, scope)
       } else if (node.type === "flow") {
         // The inputs of a subflow are checked even when the child does not run.
@@ -106,6 +108,13 @@ function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map
   }
 }
 
+/** Ids follow the order of the file, from 1. */
+function seed(root: string, test: Case) {
+  if (!test.records) return
+  const writer = { root, kinds: loadKinds(root), by: "test", now: new Date(test.now ?? Date.now()) }
+  for (const { kind, values: { body, ...fields } } of test.records) createRecord(writer, kind, { fields, ...(typeof body === "string" ? { body } : {}) })
+}
+
 export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>): Promise<CaseRun> {
   const config = loadConfig(project).config
   // A record node runs on the copy of .flows/; only a script or a subflow needs the files of the project.
@@ -114,6 +123,11 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
   const space = scratch(project, whole, branch)
   const { root } = space
   const settings = (): FlowsConfig => ({ ...loadConfig(root).config, worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch })
+
+  try { seed(root, test) } catch (e) {
+    space.remove()
+    return { path: [], taken: [], trouble: `records: ${messageOf(e)}` }
+  }
 
   let engine: Engine
   let skew = test.now === undefined ? 0 : test.now - Date.now()
@@ -135,7 +149,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     trouble = `the case did not end after ${MAX_STARTS} node starts: a loop never leaves. Give a node in it a step that ends it`
     throw new Error(trouble)
   }
-  const answer = scripted(look, test.nodes, flows, count, root, settings)
+  const answer = scripted(look, test.nodes, !!test.records, flows, count, root, settings)
   const options: EngineOptions = {
     root,
     config: settings,

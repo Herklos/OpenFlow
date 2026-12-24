@@ -1,5 +1,6 @@
 // State is a pure fold of the journal. RunState is what others see; `Fold.nodes` is the scheduler's bookkeeping.
-import type { Attempt, FlowDef, FlowEvent, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
+import { remember, restore, type Previous } from "./items/remember.ts"
+import type { Artifact, Attempt, FlowDef, FlowEvent, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
 
 export type Worktree = { path: string; branch: string; base: string }
 
@@ -20,6 +21,7 @@ export type Unit = {
   childWaiting?: boolean
   /** This attempt let a write leave: it is never made again without a person or a new run. */
   sent?: boolean
+  artifacts?: Artifact[]
   /** The reminder of its question went out. */
   reminded?: boolean
 }
@@ -34,6 +36,8 @@ export type NodeMeta = {
   worktrees: Record<string, Worktree>
   /** for_each with `needs`: for each item, the indices it waits for. */
   needs?: number[][]
+  /** After a retry: the items of the last visit, until the node starts again. */
+  previous?: Previous
   /** When the node started: what `now()` and `today()` read. */
   now?: string
   /** for_each with `once`: the kept key of each item. */
@@ -160,7 +164,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     fold.paused = true
     fold.dayPause = d.day
     // Journals before 0.15 give no reason: their state keeps no `pause`.
-    if (d.reason) run.pause = { reason: d.reason, ...(d.message ? { message: d.message } : {}) }
+    if (d.reason) run.pause = { reason: d.reason, ...(d.message ? { message: d.message } : {}), ...(d.providers ? { providers: d.providers } : {}) }
   } else if (event.type === "run_resumed") {
     fold.paused = false
     fold.dayPause = undefined
@@ -195,6 +199,12 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     fold.dayPause = undefined
     delete run.pause
     fold.exhausted = undefined
+    for (const id of d.reset as string[]) {
+      const m = fold.nodes[id]
+      if (!m) continue
+      if (d.all) delete m.previous
+      else remember(m, run.nodes[id]!.visit, run.nodes[id]!.children)
+    }
     resetNodes(fold, d.reset, ts)
     for (const edge of run.def.edges) if (d.reset.includes(edge.from)) run.edges[edge.id]!.loops = 0
     fold.forced = [...d.forced]
@@ -215,6 +225,10 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     meta.now = d.now ?? ts
     meta.once = d.once
     node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0 } : undefined
+    delete node.failed
+    delete node.artifacts
+    const kept = restore(meta, d.kept, node.children)
+    if (kept.length) node.artifacts = kept
     fold.forced = fold.forced.filter((id) => id !== node.id)
   } else if (event.type === "attempt_started" && node && meta && current) {
     const next: Unit = unit ?? { index: d.index, state: "running", attempts: 0, failures: 0 }
@@ -233,6 +247,11 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     if (d.model) node.model = d.model
     if (d.session) meta.sessions[unitKey(d.index)] ??= d.session
     settle(unit, d.status === "succeeded", ts, d.output, d.error)
+    if (d.artifacts) unit.artifacts = d.artifacts
+    if (d.suspended) {
+      unit.failures--
+      unit.state = "approved"
+    }
   } else if (event.type === "node_waiting" && node && meta && current && unit) {
     if (d.request) {
       unit.request = d.request
@@ -262,6 +281,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     node.status = d.status
     if (d.output !== undefined) node.output = d.output
     node.error = d.error
+    if (d.failed) node.failed = d.failed
     if (d.skipped && node.items) node.items.skipped = d.skipped
     node.ended_at = ts
     node.request = undefined
@@ -277,6 +297,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       run.edges[d.loop.edge]!.loops++
       for (const id of d.loop.renew ?? []) run.edges[id]!.loops = 0
       resetNodes(fold, d.loop.reset, ts)
+      // Work sent back by a loop is done again, every item of it.
+      for (const id of d.loop.reset as string[]) delete fold.nodes[id]?.previous
       const target = run.def.edges.find((e) => e.id === d.loop.edge)!.to
       fold.forced = [...fold.forced.filter((id) => !d.loop.reset.includes(id)), target]
     }
@@ -304,6 +326,8 @@ function deriveNode(node: NodeState, meta: NodeMeta) {
     node.items.done = units.filter((u) => u.state === "done").length
     node.items.failed = units.filter((u) => u.state === "failed").length
   }
+  const artifacts = units.flatMap((u) => u.artifacts ?? []).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+  if (artifacts.length) node.artifacts = artifacts
   if (!meta.active) return
   node.request = units.find((u) => u.request)?.request
   if (units.some((u) => u.state === "running" && !waits(u))) node.status = "running"

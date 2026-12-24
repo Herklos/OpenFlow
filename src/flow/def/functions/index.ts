@@ -145,6 +145,10 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   today: (_, scope) => dayText(dayOf(clockOf(scope))),
   now: (_, scope) => timeText(clockOf(scope)),
   date: ([x]) => (x === null || x === "" ? null : dayText(readWhen("date", x).day)),
+  is_date: ([x]) => {
+    if (typeof x !== "string" || x === "") return false
+    try { return !!readWhen("is_date", x) } catch { return false }
+  },
   add_days: ([x, n]) => (x === null ? null : addDays(readWhen("add_days", x), num("add_days", n!))),
   days_between: ([a, b]) => (a === null || b === null ? null : daysBetween(readWhen("days_between", a), readWhen("days_between", b))),
   format_date: ([x, pattern]) => (x === null || x === "" ? null : formatDate(readWhen("format_date", x), format(pattern!))),

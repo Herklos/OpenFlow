@@ -35,7 +35,7 @@ test("connections, call, doctor and test from the command line", (t) => {
 
   const list = made.cli(["connections"], env)
   assert.equal(list.code, 0, list.err)
-  assert.match(list.out, /notes +mcp +ok/)
+  assert.match(list.out, /notes +mcp +unchecked/)
   assert.match(list.out, /secret "other" is not set: put CLI_TEST_UNSET/)
 
   const tools = made.cli(["connections", "tools", "notes"], env)
@@ -67,5 +67,5 @@ test("GET /api/flow/connections names what is missing and never a value", async 
   const reply = await handleRead({ root: made.root } as Parameters<typeof handleRead>[0], ["connections"], new URLSearchParams())
   const body = JSON.stringify(reply)
   absent(body, TOKEN)
-  assert.match(body, /"name":"notes","type":"mcp".*"state":"ok".*"secret":"other","env":"CLI_TEST_UNSET"/)
+  assert.match(body, /"name":"notes","type":"mcp".*"state":"unchecked".*"secret":"other","env":"CLI_TEST_UNSET"/)
 })

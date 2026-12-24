@@ -7,6 +7,8 @@ import { childOutcome } from "./exec/flow.ts"
 import { checkFields, interruptedRequest } from "./exec/human.ts"
 import { fail, messageOf } from "./exec/outcome.ts"
 import { unitKey } from "./fold.ts"
+import { matchKept } from "./items/kept.ts"
+import type { Kept } from "./items/remember.ts"
 import { createChild, finishAttempt, launch } from "./launch.ts"
 import type { Host, Live, Position } from "./live.ts"
 import type { Action } from "./scheduler.ts"
@@ -50,7 +52,7 @@ function dependencies(each: ForEach, items: Json[], scope: Scope): number[][] {
   return needs
 }
 
-function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Expanded> & { invalid?: NodeError } {
+function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Expanded> & { invalid?: NodeError; kept?: Kept } {
   if (!node.for_each) return {}
   const bad = (message: string) => ({ items: [], invalid: { code: "invalid_items", message, retryable: false } })
   try {
@@ -58,14 +60,19 @@ function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Ex
     const items = evaluate(node.for_each.items, scope)
     if (!Array.isArray(items)) return bad(`for_each.items is not a list: ${node.for_each.items}`)
     const needs = node.for_each.key === undefined ? undefined : dependencies(node.for_each, items, scope)
-    if (node.for_each.once !== undefined) return onceOnly(host.options.root, live.fold.run.flow, node.id, live.id, node.for_each, items, needs, scope)
-    return needs ? { items, needs } : { items }
+    const once = node.for_each.once === undefined ? undefined : onceOnly(host.options.root, live.fold.run.flow, node.id, live.id, node.for_each, items, needs, scope)
+    const list: Partial<Expanded> & { items: Json[] } = once ?? (needs ? { items, needs } : { items })
+    // Items already kept by this run stay in the list: `once` only leaves out what other runs finished.
+    const previous = live.fold.nodes[node.id]!.previous
+    const isolated = node.type === "agent" && node.isolation === "worktree"
+    const kept = previous && matchKept(node.for_each, previous, list.items, list.needs, scope, isolated)
+    return kept ? { ...list, kept } : list
   } catch (e) {
     return bad(messageOf(e))
   }
 }
 
-function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed"; output?: Json; error?: NodeError; skipped?: number } {
+function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed"; output?: Json; error?: NodeError; skipped?: number; failed?: { index: number; error: NodeError }[] } {
   const meta = live.fold.nodes[node.id]!
   if (meta.invalid) return { status: "failed", error: meta.invalid }
   if (!node.for_each) {
@@ -77,9 +84,12 @@ function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed
   const bad = units.filter((u) => u !== undefined && u.state !== "done")
   const skipped = units.filter((u) => !u).length
   if (!bad.length && !skipped) return { status: "succeeded", output }
+  const failed = bad.map((u) => ({ index: u.index!, error: u.error ?? { code: "failed", message: "failed" } }))
+  const counted = { ...(failed.length ? { failed } : {}), ...(skipped ? { skipped } : {}) }
+  if (node.for_each.allow_failed) return { status: "succeeded", output, ...counted }
   const rest = skipped ? `, ${skipped} skipped` : ""
   const message = `${bad.length} of ${units.length} items failed${rest}; item ${bad[0]?.index}: ${bad[0]?.error?.message ?? ""}`
-  return { status: "failed", output, error: { code: "items_failed", message }, ...(skipped ? { skipped } : {}) }
+  return { status: "failed", output, error: { code: "items_failed", message }, ...counted }
 }
 
 export function act(host: Host, live: Live, action: Action) {

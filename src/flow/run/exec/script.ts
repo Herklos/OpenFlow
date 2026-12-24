@@ -10,6 +10,7 @@ import { nodeDir } from "../journal.ts"
 import { byteMask, mask, maskCut } from "../../connect/mask.ts"
 import { secretsPath } from "../../connect/secrets.ts"
 import { textOf, type Scope } from "../scope.ts"
+import { idleGuard } from "./idle.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
 
 const CAPTURE = 8 * 1024 * 1024
@@ -126,6 +127,7 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
   if (signal.aborted) return Promise.resolve(fail("aborted", "stopped before it started"))
   const { argv, cwd, env, dir, stdin } = ready
   return new Promise((done) => {
+    const guard = idleGuard(job.node.idle_timeout_ms, signal)
     const log = createWriteStream(join(dir, "log.txt"), { flags: "a" })
     const stdout = new Tail()
     const stderr = new Tail()
@@ -146,21 +148,23 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
       finished = true
       clearTimeout(linger)
       clearTimeout(hard)
-      if (signal.aborted) kill("SIGKILL")
-      signal.removeEventListener("abort", stop)
+      guard.done()
+      if (guard.signal.aborted) kill("SIGKILL")
+      guard.signal.removeEventListener("abort", stop)
       for (const one of [out, err]) log.write(one.flush())
-      log.end(() => done(outcome))
+      log.end(() => done(guard.failed(outcome)))
     }
-    signal.addEventListener("abort", stop, { once: true })
+    guard.signal.addEventListener("abort", stop, { once: true })
     const out = byteMask()
     const err = byteMask()
-    child.stdout.on("data", (c: Buffer) => { stdout.add(c); if (!finished) log.write(out.push(c)) })
-    child.stderr.on("data", (c: Buffer) => { stderr.add(c); if (!finished) log.write(err.push(c)) })
+    child.stdout.on("data", (c: Buffer) => { guard.touch(); stdout.add(c); if (!finished) log.write(out.push(c)) })
+    child.stderr.on("data", (c: Buffer) => { guard.touch(); stderr.add(c); if (!finished) log.write(err.push(c)) })
     child.stdin.on("error", () => { /* the script closed stdin early */ })
     child.stdin.end(stdin ?? "")
     child.on("error", (e) => end(fail("spawn_failed", e.message)))
     // A background child that keeps the pipes open would hold the node for ever.
     child.on("exit", () => {
+      guard.done()
       linger = setTimeout(() => {
         kill("SIGKILL")
         child.stdout.destroy()

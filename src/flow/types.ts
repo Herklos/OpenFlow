@@ -296,7 +296,7 @@ export type RunState = {
   trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook"
   /** The run whose end started this one, and how many such steps led here. */
   cause?: { run: string; depth: number }
-  pause?: { reason: "owner" | "budget"; message?: string }
+  pause?: { reason: "owner" | "budget" | "provider"; message?: string; /** With `provider`: the suspended ones it waits for. */ providers?: string[] }
   nodes: Record<string, NodeState>
   edges: Record<string, { status: EdgeStatus; loops: number }>
   usage: Usage
@@ -334,7 +334,8 @@ export type AgentRequest = {
   readonly?: boolean
 }
 export type AgentResult = { text: string; session?: string; model?: string; usage?: Usage }
-export type AgentEvent = { kind: "text" | "tool" | "status"; text: string; session?: string }
+/** `activity` only says the agent is alive, for `idle_timeout`. */
+export type AgentEvent = { kind: "text" | "tool" | "status" | "activity"; text: string; session?: string }
 /** Throw ProviderError for failures. Honour `signal`: stop the work and reject. */
 export interface AgentProvider {
   readonly name: string
@@ -365,6 +366,6 @@ export type Gesture =
   | { type: "pause"; run: string }
   | { type: "resume"; run: string }
   /** Restart a finished or failed run from `node`; upstream outputs are kept. */
-  | { type: "retry"; run: string; node?: string }
+  | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean }
   /** A person's change to a record. `base` is the hash they saw. */
   | { type: "record"; action: "create" | "update" | "delete"; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }

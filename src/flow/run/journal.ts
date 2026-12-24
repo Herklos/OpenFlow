@@ -72,7 +72,7 @@ export class Journal {
 const isRef = (v: unknown): v is { $file: string } =>
   !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 1 && "$file" in v
 
-const SPILLABLE = ["output", "outputs", "items"]
+const SPILLABLE = ["output", "outputs", "items", "item"]
 
 /** Big values move to a file beside the journal. A literal {$file} value is moved too, so every ref in a journal is ours. */
 export function spill(root: string, run: string, data: Record<string, unknown>): Record<string, unknown> {

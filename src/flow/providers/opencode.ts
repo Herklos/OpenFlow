@@ -160,6 +160,7 @@ export class OpencodeProvider implements AgentProvider {
       if (type === "session.created" && mine.has(data?.parentID)) mine.add(data.sessionID)
       const sid = data?.sessionID ?? data?.form?.sessionID
       if (!mine.has(sid)) return
+      onEvent({ kind: "activity", text: "" })
       if (sid === session && /^session\.execution\.(succeeded|failed|interrupted)$/.test(type)) finish()
       else if (type === "session.text.ended" && data.text) onEvent({ kind: "text", text: data.text, session })
       else if (type === "session.tool.input.started") names.set(data.id, data.name)

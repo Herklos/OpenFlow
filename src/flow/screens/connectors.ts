@@ -77,8 +77,8 @@ function nodesOf(raw: Record<string, Json>): [string, Record<string, Json>][] {
 function connection(data: ScreenData, name: string): Found {
   const item = connectionList(data.root, data.config).find((c) => c.name === name)
   if (!item) return { state: "missing", note: "not in the config" }
-  const why = [...item.missing.map((m) => `${m.env} is not set`), ...(item.note ? [item.note] : [])]
-  return why.length ? { state: "missing", note: cut(why.join(", ")) } : OK
+  if (item.missing.length) return { state: "missing", note: cut(item.missing.map((m) => `${m.env} is not set`).join(", ")) }
+  return item.note ? { state: item.state === "failed" ? "problem" : "missing", note: cut(item.note) } : OK
 }
 
 function node(data: ScreenData, add: Add, id: string, value: Record<string, Json>): void {

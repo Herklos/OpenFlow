@@ -40,6 +40,8 @@ export type NeedsPayload = { needs: NeedItem[] }
 export type ProvidersPayload = {
   providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]
   skills: string[]
+  /** Providers not used until a person lifts them with `openflow providers resume`. */
+  suspended?: { provider: string; since: string; code: string; message: string }[]
   catalog?: { at: string; source: "server" | "cli" }
   offered: { id: string; name: string; signed_in: boolean; how?: string; next?: string; /** Flows whose agents call it. */ flows: string[]; models: { ref: string; context?: number; price?: { input: number; output: number } }[] }[]
 }
@@ -151,13 +153,20 @@ export type DomainGraphNode = { id: string; title?: string; valid: boolean; exte
 export type DomainGraphEdge = { from: string; to: string; kind: "call" | "trigger"; on?: string; count: number }
 export type ConnectorState = "ok" | "missing" | "problem"
 export type ConnectorKind = "provider" | "command" | "skill" | "script" | "prompt" | "subflow" | "trigger" | "notify" | "connection"
-/** One entry of GET /api/flow/connections. Never a secret's value: only its name and where to set it. */
+export type ConnectionState = "ok" | "unchecked" | "missing" | "failed"
+export type ConnectionTool = { name: string; title?: string; description?: string; effect: "read" | "write" | "unknown"; arguments: { name: string; type?: string; required: boolean; description?: string }[] }
+/** `unchecked` until it was tried with `connections test`. Never a secret's value: only its name and where to set it. */
 export type ConnectionItem = {
-  name: string; type: "http" | "mcp"; title: string; target: string; state: "ok" | "missing"
-  missing: { secret: string; env: string; problem: string }[]; note?: string
-  /** The tools seen the last time the server was asked (`connections test` or `tools`). */
-  tools?: string[]
+  name: string; type: "http" | "mcp"; title: string; target: string; state: ConnectionState
+  missing: { secret: string; env: string; problem: string }[]; secrets: { name: string; env: string; set: boolean }[]
+  /** Why it is not ok. */
+  note?: string
+  checked_at?: string
+  tools?: ConnectionTool[]
 }
+export type ConnectionRow = ConnectionItem & { used_by: { flow: string; title?: string; nodes: string[] }[] }
+/** GET /api/flow/connections. POST /api/flow/connections/:name/test (write mode) tries one and answers with its row. */
+export type ConnectionsPayload = { connections: ConnectionRow[] }
 export type ConnectorItem = { kind: ConnectorKind; name: string; state: ConnectorState; note?: string; models?: string[]; nodes: string[] }
 export type TableCell = string | number | boolean | null
 export type ValueHead = Look & { title: string }

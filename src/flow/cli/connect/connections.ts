@@ -1,18 +1,14 @@
 // `connections`, `connections test`, `connections tools`.
-import { ConnectError } from "../../connect/error.ts"
 import { mask, maskData } from "../../connect/mask.ts"
-import { connectMcp, type Tool } from "../../connect/mcp/client.ts"
-import { open, readBody } from "../../connect/request.ts"
+import type { Tool } from "../../connect/mcp/client.ts"
+import { askTools, reach } from "../../connect/reach.ts"
 import { SECRETS_FILE, secretStates } from "../../connect/secrets.ts"
-import { connectionList, rememberTools } from "../../connect/status.ts"
-import { renderSecret } from "../../connect/template.ts"
+import { connectionList } from "../../connect/status.ts"
 import { didYouMean } from "../../def/check.ts"
 import { isObject } from "../../def/expr-eval.ts"
 import type { Connection, FlowsConfig, Json } from "../../types.ts"
 import type { ConnectionItem } from "../../web/contract.ts"
 import { clean, CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
-
-const TIMEOUT = 60_000
 
 export function pickConnection(config: FlowsConfig, name: string): Connection {
   const all = config.connections ?? {}
@@ -37,38 +33,10 @@ export async function interruptible<T>(work: (signal: AbortSignal) => Promise<T>
 export async function listTools(root: string, config: FlowsConfig, name: string): Promise<{ revision: string; tools: Tool[] }> {
   const connection = pickConnection(config, name)
   if (connection.type !== "mcp") throw new CliError(`"${name}" is an http connection: it has no tools, use it in an http node`)
-  return interruptible(async (signal) => {
-    const client = await connectMcp(connection, { root, config, signal, timeoutMs: connection.timeout_ms ?? TIMEOUT })
-    try {
-      const tools = await client.tools()
-      rememberTools(root, name, connection, tools.map((t) => t.name))
-      return { revision: client.revision, tools }
-    } finally {
-      await client.close()
-    }
-  })
+  return interruptible((signal) => askTools(root, config, name, connection, signal))
 }
 
-async function reach(root: string, config: FlowsConfig, name: string): Promise<string> {
-  const connection = pickConnection(config, name)
-  if (connection.type === "mcp") {
-    const { revision, tools } = await listTools(root, config, name)
-    return `revision ${revision}, ${tools.length} tool${tools.length === 1 ? "" : "s"}`
-  }
-  const states = secretStates(root, config)
-  const headers = Object.fromEntries(Object.entries(connection.headers).map(([key, value]) => [key, String(renderSecret(value, {}, states))]))
-  return interruptible(async (signal) => {
-    const opened = await open({ url: new URL(connection.base_url), method: "GET", headers, signal, timeoutMs: connection.timeout_ms ?? TIMEOUT, pinned: true })
-    const { status } = opened.response
-    await readBody(opened.response).catch(() => {})
-    opened.done()
-    if (status === 401 || status === 403) throw new ConnectError("auth", `${connection.base_url} refused the credentials (${status}): check the headers and secrets`)
-    if (status >= 500) throw new ConnectError("http_status", `${connection.base_url} answered ${status}`)
-    return `answered ${status}${status >= 400 ? " to a GET of base_url (reachable; that path may simply not exist)" : ""}`
-  })
-}
-
-const missingLines = (item: ConnectionItem) => [...item.missing.map((m) => `secret "${m.secret}" ${m.problem}`), ...(item.note ? [item.note] : [])]
+const missingLines = (item: ConnectionItem) => (item.missing.length ? item.missing.map((m) => `secret "${m.secret}" ${m.problem}`) : item.note ? [item.note] : [])
 
 function list(context: Context, root: string, config: FlowsConfig, json: boolean): number {
   const items = connectionList(root, config)
@@ -82,7 +50,7 @@ function list(context: Context, root: string, config: FlowsConfig, json: boolean
   if (!items.length) context.out("no connections: add `connections:` to .flows/config.yaml")
   const wide = Math.max(0, ...items.map((i) => i.name.length))
   for (const item of items) {
-    context.out(`${item.name.padEnd(wide)}  ${item.type.padEnd(4)}  ${item.state.padEnd(7)}  ${oneLine(item.target, 80)}`)
+    context.out(`${item.name.padEnd(wide)}  ${item.type.padEnd(4)}  ${item.state.padEnd(9)}  ${oneLine(item.target, 80)}`)
     for (const line of missingLines(item)) context.out(`${" ".repeat(wide)}  ${line}`)
   }
   for (const line of others) context.out(line)
@@ -96,11 +64,9 @@ async function test(context: Context, root: string, config: FlowsConfig, name?: 
   if (!names.length) throw new CliError("no connections: add `connections:` to .flows/config.yaml")
   let failed = false
   for (const one of names) {
-    pickConnection(config, one)
-    const item = connectionList(root, config).find((i) => i.name === one)!
+    const connection = pickConnection(config, one)
     try {
-      if (item.missing.length) throw new ConnectError("secret_missing", missingLines(item).join("; "))
-      context.out(`ok    ${one}: ${await reach(root, config, one)}`)
+      context.out(`ok    ${one}: ${await interruptible((signal) => reach(root, config, one, connection, signal))}`)
     } catch (e) {
       failed = true
       context.out(`fail  ${one}: ${oneLine(mask((e as Error).message), 500)}`)

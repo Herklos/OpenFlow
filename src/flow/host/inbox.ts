@@ -55,14 +55,14 @@ export async function gestureResult(root: string, id: string, timeoutMs: number)
   }
 }
 
-type Kind = "string" | "text" | "run" | "count" | "map" | "trigger" | "action" | "body"
+type Kind = "string" | "text" | "run" | "count" | "map" | "trigger" | "flag" | "action" | "body"
 const SHAPES: Record<string, { required: Record<string, Kind>; optional: Record<string, Kind> }> = {
   start: { required: { flow: "string", inputs: "map" }, optional: { run: "run", title: "string", trigger: "trigger" } },
   decide: { required: { run: "run", node: "string", choice: "string" }, optional: { index: "count", visit: "count", note: "text", fields: "map", by: "string" } },
   cancel: { required: { run: "run" }, optional: { note: "text" } },
   pause: { required: { run: "run" }, optional: {} },
   resume: { required: { run: "run" }, optional: {} },
-  retry: { required: { run: "run" }, optional: { node: "string" } },
+  retry: { required: { run: "run" }, optional: { node: "string", all: "flag" } },
   record: { required: { action: "action", kind: "string" }, optional: { id: "string", title: "string", status: "string", fields: "map", body: "body", base: "string" } },
 }
 
@@ -74,6 +74,7 @@ const CHECKS: Record<Kind, (v: unknown) => boolean> = {
   run: (v) => typeof v === "string" && ID.test(v),
   count: (v) => Number.isSafeInteger(v) && (v as number) >= 0,
   map: isMap,
+  flag: (v) => typeof v === "boolean",
   trigger: (v) => v === "manual" || v === "agent" || v === "webhook",
   action: (v) => v === "create" || v === "update" || v === "delete",
   body: (v) => typeof v === "string" && v.length <= 200_000,

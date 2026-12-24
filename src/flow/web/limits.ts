@@ -6,6 +6,7 @@ import { LimitError, setLimit, type Change } from "../limits/edit.ts"
 import { openProviders } from "../limits/cover.ts"
 import { limitTable, providersUsed } from "../limits/table.ts"
 import type { LimitsPayload, ProvidersPayload } from "./contract.ts"
+import { resume } from "../run/suspend/index.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 
 const STATUS = { invalid: 422, unknown: 404, conflict: 409 }
@@ -54,4 +55,10 @@ export async function offered(root: string): Promise<Pick<ProvidersPayload, "off
       }
     }),
   }
+}
+
+/** POST /api/flow/providers/:id/resume: the host lets the runs that waited go on. */
+export function resumeProvider(root: string, id: string): Reply {
+  if (!resume(root, id)) throw new HttpError(404, "not_suspended", "This provider is not suspended.")
+  return ok({ resumed: id })
 }

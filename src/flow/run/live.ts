@@ -39,7 +39,7 @@ export type Host = {
   emit(live: Live, type: string, data: Record<string, unknown>): void
   create(id: string, data: Record<string, unknown>): Live
   lookup(id: string): RunState | undefined
-  /** Pauses the run tree instead of starting an agent attempt when a budget is used up. */
+  /** Pauses the run tree instead of starting an agent attempt: a budget is used up, or its providers are suspended. */
   hold(live: Live, node: AgentNode): boolean
   /** Why a daily cap keeps this node from a fallback model. */
   refusal(live: Live, node: AgentNode, model: string): string | undefined

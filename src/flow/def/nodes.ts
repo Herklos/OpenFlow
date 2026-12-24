@@ -1,4 +1,5 @@
 import { HTTP_KEYS, parseConnectNode, TOOL_KEYS } from "../connect/nodes.ts"
+import { globProblem } from "../run/artifacts/glob.ts"
 import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
 import { saved, timing, waiting } from "./auto/timing.ts"
@@ -13,9 +14,11 @@ export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "h
 type NodeType = (typeof NODE_TYPES)[number]
 
 const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", "timeout_ms", "on_interrupt", "for_each", "ui"]
+/** Keys of the nodes that run something: agent and script. */
+const WORK = ["artifacts", "idle_timeout", "idle_timeout_ms"]
 export const NODE_KEYS: Record<NodeType, string[]> = {
-  agent: [...BASE, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options"],
-  script: [...BASE, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
+  agent: [...BASE, ...WORK, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options"],
+  script: [...BASE, ...WORK, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
   human: [...BASE, "prompt", "prompt_file", "options", "fields", "assignee", "due", "remind", "on_due"],
   flow: [...BASE, "flow", "inputs"],
   set: [...BASE, "values", "save"],
@@ -26,7 +29,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
 }
 
 /** Keys that replace each other: a default for one must not collide with the node's own other. */
-const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until"], ["isolation", "worktree_of"]]
+const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until"], ["idle_timeout", "idle_timeout_ms"], ["isolation", "worktree_of"]]
 
 export function withDefaults(node: Record<string, Json>, defaults: Record<string, Json>): Record<string, Json> {
   const type = node.type
@@ -54,6 +57,14 @@ const set = <T extends object>(target: T, values: Record<string, unknown>): T =>
   return target
 }
 
+function artifactGlobs(ctx: NodeContext, path: string, globs: string[] | undefined): string[] | undefined {
+  globs?.forEach((glob, i) => {
+    const problem = globProblem(glob)
+    if (problem) ctx.problems.error(at(path, i), problem)
+  })
+  return globs
+}
+
 export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json>): FlowNode | undefined {
   const { problems, config } = ctx
   const path = `nodes.${id}`
@@ -78,15 +89,19 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     const where = at(path, "for_each")
     let items: string | undefined
     let parallel = 4
-    const extra: { on_error?: "continue" | "stop"; key?: string; needs?: string; once?: string } = {}
+    const extra: { on_error?: "continue" | "stop"; allow_failed?: boolean; key?: string; needs?: string; once?: string } = {}
     if (typeof spec === "string") items = spec
     else if (isObject(spec)) {
-      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "key", "needs", "once"])
+      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "allow_failed", "key", "needs", "once"])
       const inner = new Reader(problems, where, spec)
       items = inner.string("items")
       parallel = inner.int("max_parallel", 1) ?? 4
       const onError = inner.oneOf("on_error", ["continue", "stop"] as const)
       if (onError) extra.on_error = onError
+      if (inner.boolean("allow_failed")) {
+        if (onError === "stop") problems.error(at(where, "allow_failed"), "goes with `on_error: continue`: with `stop` the node fails at the first item that fails")
+        extra.allow_failed = true
+      }
       for (const key of ["key", "needs", "once"] as const) {
         const text = inner.string(key)
         if (text === undefined) continue
@@ -115,6 +130,10 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
   const required = (key: string, value: string | undefined): string => {
     if (value === undefined && reader.get(key) === undefined) problems.error(at(path, key), "is required")
     return value ?? ""
+  }
+
+  if (type === "agent" || type === "script") {
+    set(base, { idle_timeout_ms: duration(reader, "idle_timeout"), artifacts: template("artifacts", artifactGlobs(ctx, at(path, "artifacts"), reader.strings("artifacts"))) })
   }
 
   if (type === "agent") {

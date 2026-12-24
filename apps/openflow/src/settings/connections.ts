@@ -1,5 +1,5 @@
 // What the connections list works out before it draws. Pure, so it is tested without a page.
-import type { ConnectionRow, ConnectionState, ConnectionTool } from "../../../../src/flow/web/contract-settings.ts"
+import type { ConnectionRow, ConnectionState, ConnectionTool } from "../../../../src/flow/web/contract.ts"
 
 export const CONNECTION_STATES: Record<ConnectionState, { word: string; mark: string }> = {
   ok: { word: "Works", mark: "succeeded" },

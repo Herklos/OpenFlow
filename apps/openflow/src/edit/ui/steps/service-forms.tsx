@@ -1,5 +1,5 @@
 // Calling a web service, and using one tool of a connected server.
-import type { ConnectionRow, ConnectionsPayload } from "../../../../../../src/flow/web/contract-settings.ts"
+import type { ConnectionRow, ConnectionsPayload } from "../../../../../../src/flow/web/contract.ts"
 import { useFlow } from "../../../api/live.tsx"
 import { useResource } from "../../../api/use-resource.ts"
 import { references } from "../../model/available.ts"

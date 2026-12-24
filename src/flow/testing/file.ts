@@ -30,6 +30,8 @@ export type Case = {
   nodes: Record<string, Step[]>
   /** What the clock says when the run starts, in milliseconds. */
   now?: number
+  /** Records there before the run, by kind. With this, record nodes without a step run for real on them. */
+  records?: { kind: string; values: Record<string, Json> }[]
   expect: Expect
 }
 
@@ -79,7 +81,7 @@ function expectation(problems: Problems, path: string, def: FlowDef, raw: Record
 
 function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, raw: Json): Case | undefined {
   if (!isObject(raw)) return void problems.error(path, "must be a map")
-  knownKeys(problems, path, raw, ["name", "inputs", "now", "nodes", "expect"])
+  knownKeys(problems, path, raw, ["name", "inputs", "now", "records", "nodes", "expect"])
   const reader = new Reader(problems, path, raw)
   const name = reader.string("name")
   if (!name) problems.error(at(path, "name"), "is required")
@@ -100,7 +102,14 @@ function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>,
   const given = reader.get("now")
   const now = typeof given === "string" ? parseWhen(given)?.at.getTime() : undefined
   if (given !== undefined && now === undefined) problems.error(at(path, "now"), 'must be a date or a datetime, such as "2026-01-31T09:00"')
-  return { name: name ?? "", inputs, now, nodes, expect: expectation(problems, at(path, "expect"), def, reader.object("expect") ?? {}) }
+  const kinds = reader.object("records")
+  const records = kinds && Object.entries(kinds).flatMap(([kind, list]) => {
+    const where = at(at(path, "records"), kind)
+    if (Array.isArray(list) && list.every(isObject)) return list.map((values) => ({ kind, values }))
+    problems.error(where, "must be a list of records, each a map of its fields")
+    return []
+  })
+  return { name: name ?? "", inputs, now, ...(records ? { records } : {}), nodes, expect: expectation(problems, at(path, "expect"), def, reader.object("expect") ?? {}) }
 }
 
 export function parseTestFile(source: string, flow: string, flows: Map<string, FlowDef>): TestFile {

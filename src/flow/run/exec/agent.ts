@@ -7,6 +7,8 @@ import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { promptSchema } from "../../def/value/look.ts"
 import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type FlowsConfig, type Json, type Usage } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
+import { isSuspended, providerOf, strike, succeeded } from "../suspend/index.ts"
+import { idleGuard } from "./idle.ts"
 import { changes, snapshot, type Snapshot } from "./access.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { lastJson } from "./last-json.ts"
@@ -29,6 +31,8 @@ export type AgentJob = {
   /** Models already used by the nodes named in independent_of. */
   others: Record<string, string | undefined>
   skillText?: (name: string) => string | undefined
+  /** Set for `idle_timeout`: called on any sign of life from the provider. */
+  touch?: () => void
   /** Why a fallback model may not be used now. */
   refusal?: (model: string) => string | undefined
 }
@@ -75,6 +79,11 @@ function sum(a: Usage | undefined, b: Usage | undefined): Usage | undefined {
 
 /** Runs the node. With `access: read` it fails when the checkout changed meanwhile; nothing is reverted. */
 export async function runAgent(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
+  const guard = idleGuard(job.node.idle_timeout_ms, signal)
+  try { return guard.failed(await checked({ ...job, touch: guard.touch }, guard.signal)) } finally { guard.done() }
+}
+
+async function checked(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   if (job.node.access !== "read") return converse(job, signal)
   let before: Snapshot
   try { before = snapshot(job.cwd) } catch (e) { return fail("not_read_only", messageOf(e), false) }
@@ -112,7 +121,12 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
     if (rest) log(`[${kind}] ${rest}`)
   }
   const configured = job.config.providers[node.provider]?.model
-  const models = [node.model ?? configured, ...node.fallback_models]
+  const all = [node.model ?? configured, ...node.fallback_models]
+  const idOf = (model: string | undefined) => providerOf(model, node.provider)
+  // Models of a suspended provider are passed over; with none left the attempt waits.
+  const waiting = () => all.every((model) => isSuspended(job.root, idOf(model)))
+  const models = all.filter((model) => !isSuspended(job.root, idOf(model)))
+  if (!models.length) return { ...fail("provider_suspended", `provider ${idOf(all[0])} is suspended`), suspended: true }
   let session = job.session
   let usage: Usage | undefined
   const call = async (prompt: string, model: string | undefined): Promise<AgentResult> => {
@@ -122,13 +136,15 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
       env: { ...env, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: job.root },
       options: node.options, isolated: job.isolated, ...(node.access === "read" ? { readonly: true } : {}),
     }, (event) => {
-      if (signal.aborted) return
+      job.touch?.()
+      if (signal.aborted || event.kind === "activity") return
       session = event.session ?? session
       if (event.kind !== kind) release()
       kind = event.kind
       const text = stream.push(event.text)
       if (text || !event.text) log(`[${kind}] ${text}`)
     }, signal).finally(release)
+    succeeded(job.root, idOf(model))
     session = result.session ?? session
     usage = sum(usage, result.usage)
     return result
@@ -139,7 +155,8 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
     let result: AgentResult | undefined
     for (let i = 0; result === undefined; i++) {
       model = models[i]
-      const capped = i > 0 && model ? job.refusal?.(model) : undefined
+      // The caps were checked for the first model only, which a suspension may have left out.
+      const capped = model && model !== all[0] ? job.refusal?.(model) : undefined
       if (capped && i + 1 < models.length) {
         log(`[status] ${model} skipped: ${capped}`)
         continue
@@ -150,6 +167,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
       try {
         result = await call(built.prompt, model)
       } catch (e) {
+        if (e instanceof ProviderError && !signal.aborted) strike(job.root, idOf(model), e, new Date())
         const next = e instanceof ProviderError && e.kind === "provider" && !signal.aborted && i + 1 < models.length
         if (!next) throw e
         log(`[status] ${model ?? "default"} failed (${messageOf(e)}), trying ${models[i + 1]}`)
@@ -173,6 +191,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   } catch (e) {
     log(`[status] ${messageOf(e)}`)
     const known = e instanceof ProviderError ? e : undefined
-    return { ...fail(known?.code ?? "agent_failed", messageOf(e), known?.retryable ?? true), session, model, usage }
+    const out = { ...fail(known?.code ?? "agent_failed", messageOf(e), known?.retryable ?? true), session, model, usage }
+    return (known?.code === "auth" || known?.code === "quota") && waiting() ? { ...out, suspended: true } : out
   }
 }

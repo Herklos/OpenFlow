@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { ConnectionRow, ConnectionsPayload } from "../../../../src/flow/web/contract-settings.ts"
+import type { ConnectionRow, ConnectionsPayload } from "../../../../src/flow/web/contract.ts"
 import type { ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"

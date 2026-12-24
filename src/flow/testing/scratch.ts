@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, sep } from "node:path"
 import { gitBin, gitEnv } from "../../root.ts"
 
-const HOST_FILES = ["runs", "inbox", "state", ".lock", "tests", "secrets.env"].map((name) => join(".flows", name))
+const HOST_FILES = ["runs", "inbox", "state", ".lock", "tests", "records", "secrets.env"].map((name) => join(".flows", name))
 
 function git(cwd: string, args: string[]) {
   const done = spawnSync(gitBin(), args, { cwd, encoding: "utf8", env: gitEnv(), timeout: 60_000 })

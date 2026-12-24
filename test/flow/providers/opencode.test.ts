@@ -52,7 +52,7 @@ test("attaches, creates a session, follows events and reads the result", async (
   assert.deepEqual(create.body.location, { directory: root })
   assert.deepEqual(create.body.metadata, { openflow: { run: "r-20260101-000000-abcd", node: "build" } })
   assert.ok(create.body.permissions.length)
-  assert.deepEqual(events.filter((e) => e.kind !== "status").map((e) => `${e.kind}:${e.text}`), ["tool:shell ls", "text:working"])
+  assert.deepEqual(events.filter((e) => e.kind !== "status" && e.kind !== "activity").map((e) => `${e.kind}:${e.text}`), ["tool:shell ls", "text:working"])
   assert.deepEqual(seen.find((s) => s.path.endsWith("/per_1/reply"))?.body.decision, "reject")
 })
 

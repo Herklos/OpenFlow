@@ -9,6 +9,7 @@ import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { askedLine } from "../run/state/due.ts"
 import { createRunIndex } from "../web/runs.ts"
+import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, findRun, oneLine, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
@@ -37,14 +38,27 @@ function figures(node: NodeState, below: Usage[]): string {
   return [took(node.started_at, node.ended_at), node.model ?? "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ")
 }
 
+const logOf = (run: string, node: string, index?: number) => `openflow log ${run} ${node}${index === undefined ? "" : ` --index ${index}`}`
+
+/** The items of a fan-out that failed, each with the command that shows why. */
+function failedItems(run: string, node: NodeState): string[] {
+  const failed = node.failed ?? []
+  const lines = failed.slice(0, 5).map((f) => `item ${f.index} failed: ${oneLine(f.error.message, 200)}  (${logOf(run, node.id, f.index)})`)
+  return failed.length > 5 ? [...lines, `and ${failed.length - 5} more failed items`] : lines
+}
+
 /** What the owner can do now, as commands. */
 function ways(root: string, run: RunState, needs: NeedItem[]): string[] {
   const out = needs.map(decideCommand)
   const failed = run.error?.node
+  const retry = `openflow retry ${run.parent?.run ?? run.id}`
   if (run.status === "failed" || run.status === "cancelled") {
-    if (failed) out.push(`openflow log ${run.id} ${failed}`)
-    out.push(`openflow retry ${run.parent?.run ?? run.id}`)
-  } else if (run.status === "paused") out.push(`openflow resume ${run.id}`)
+    if (failed) out.push(logOf(run.id, failed, run.nodes[failed]?.failed?.[0]?.index))
+    out.push(retry)
+  } else if (run.status === "succeeded" && Object.values(run.nodes).some((n) => n.failed?.length)) {
+    out.push(`${retry}   # runs the failed items again`)
+  } else if (run.pause?.reason === "provider") out.push(`openflow providers resume ${run.pause.providers?.[0]}`)
+  else if (run.status === "paused") out.push(`openflow resume ${run.id}`)
   else if (run.status !== "succeeded" && !needs.length && !hostStatus(root).running) out.push("openflow up   # no host is running")
   return out
 }
@@ -63,7 +77,8 @@ export const status: Command = (context, argv) => {
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
     const detail = figures(node, summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total))
-    context.out(`  ${node.id.padEnd(16)} ${node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}`)
+    context.out(`  ${node.id.padEnd(16)} ${run.status === "paused" && node.status === "running" && !node.attempts.some((a) => a.status === "running") ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}`)
+    for (const line of failedItems(run.id, node)) context.out(`      ${line}`)
   }
   // A question asked inside a subflow is answered there.
   const tree = new Set(treeOf(root, run.id).map((r) => r.id))
@@ -79,8 +94,11 @@ export const status: Command = (context, argv) => {
 
 export const needs: Command = (context, argv) => {
   parse(argv, {}, 0, 0, USAGE.needs)
-  const found = readNeeds(projectRoot(context.cwd))
-  if (!found.length) context.out("nothing waits for you")
+  const root = projectRoot(context.cwd)
+  const found = readNeeds(root)
+  const waiting = suspendedNeeds(root)
+  if (!found.length && !waiting.length) context.out("nothing waits for you")
+  for (const line of waiting) context.out(line)
   for (const need of found) {
     context.out(`${need.run}  ${need.flow}  ${need.node}${need.index === undefined ? "" : ` --index ${need.index}`}  (${need.request.options.map((o) => o.id).join("|")})`)
     if (askedLine(need.request)) context.out(`  ${oneLine(askedLine(need.request))}`)
@@ -89,6 +107,8 @@ export const needs: Command = (context, argv) => {
     for (const [name, spec] of Object.entries(need.request.fields)) {
       context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : ""].filter(Boolean).join(", ")}`)
     }
+    const run = readRun(root, need.run)
+    for (const node of Object.values(run?.nodes ?? {})) for (const line of failedItems(need.run, node)) context.out(`  ${node.id} ${line}`)
     context.out(`  > ${decideCommand(need)}`)
   }
   return 0

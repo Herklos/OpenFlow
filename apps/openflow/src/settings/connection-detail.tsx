@@ -1,4 +1,4 @@
-import type { ConnectionRow, ConnectionTool } from "../../../../src/flow/web/contract-settings.ts"
+import type { ConnectionRow, ConnectionTool } from "../../../../src/flow/web/contract.ts"
 import { DataTable } from "../data/table"
 import { EFFECTS } from "./connections.ts"
 import { CopyLine } from "./kit/copy-line"

@@ -8,6 +8,9 @@ import { act, finishRun } from "./act.ts"
 import { Budgets } from "./budget.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
 import { applyEvent, foldAll, TERMINAL, unitKey } from "./fold.ts"
+import { copyKeptFiles } from "./items/kept.ts"
+import type { Kept } from "./items/remember.ts"
+import { holdSuspended, releaseSuspended, type GateHost } from "./suspend/gate.ts"
 import { applyGesture, type Applied, type GestureHost } from "./gestures.ts"
 import { hydrate, Journal, journalPath, nodeDir, spill } from "./journal.ts"
 import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
@@ -51,6 +54,13 @@ export class Engine {
       }
     }
     for (const live of this.runs.values()) this.interrupt(live)
+    this.release()
+  }
+
+  /** Lets the runs go on whose provider is no longer suspended. The host asks now and then. */
+  release(): void {
+    if (this.closed) return
+    releaseSuspended(this.gate(), this.runs.values())
     this.pump()
   }
 
@@ -133,10 +143,15 @@ export class Engine {
       live: (id) => this.runs.get(id),
       reopen: (id) => this.reopen(id),
       children: (id) => [...this.runs.values()].filter((l) => l.fold.run.parent?.run === id),
-      hold: (live, node) => this.budgets.hold(live, node),
+      hold: (live, node) => this.budgets.hold(live, node) || (!this.options.stub && holdSuspended(this.gate(), live, node)),
       refusal: (live, node, model) => this.budgets.refusal(live, node, model),
       allowance: (live) => this.budgets.allowance(live),
     }
+  }
+
+  private gate(): GateHost {
+    const { root, config } = this.options
+    return { root, config, live: (id) => this.runs.get(id), children: (id) => this.host().children(id), emit: (live, type, data) => this.emit(live, type, data) }
   }
 
   private emit(live: Live, type: string, data: Record<string, unknown>) {
@@ -146,6 +161,7 @@ export class Engine {
     this.budgets.note(live.id, written)
     keep(root, live.fold, type, maskData(data))
     this.dirty.add(live.id)
+    if (type === "node_started" && data.kept) copyKeptFiles(root, live.id, data.node as string, data.visit as number, data.kept as Kept)
     if ((type === "attempt_finished" || type === "node_decided") && typeof data.node === "string") this.saveOutput(live, data)
   }
 

@@ -3,7 +3,7 @@ import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, join } from "node:path"
 import { parse as yaml } from "yaml"
 import { isObject } from "../def/expr-eval.ts"
-import { secretValue } from "../host/triggers/secret.ts"
+import { secretValue } from "../connect/secrets.ts"
 import type { FlowsConfig, Json } from "../types.ts"
 import type { Pack } from "./manifest.ts"
 
@@ -32,7 +32,7 @@ export function needsOf(root: string, config: FlowsConfig, pack: Pack): Need[] {
     }),
     ...needs.secrets.map((name): Need => {
       const env = config.secrets && Object.hasOwn(config.secrets, name) ? config.secrets[name]!.env : undefined
-      const ok = !!secretValue(config, name)
+      const ok = !!secretValue(root, config, name)
       return { kind: "secret", name, ok, note: ok ? "set" : env ? `set the variable ${env}` : `add "${name}: { env: NAME }" under secrets: in .flows/config.yaml` }
     }),
     ...needs.scripts.map((name): Need => {
