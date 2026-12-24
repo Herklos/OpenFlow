@@ -7,9 +7,9 @@ import { checkValue } from "./fields.ts"
 import { loadKinds } from "./kinds.ts"
 import { sortProblem, unknownFields } from "./query.ts"
 
-export const RECORD_KEYS = ["action", "kind", "id", "fields", "body", "where", "sort", "limit"]
+export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "where", "sort", "limit"]
 const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete"]
-const USED: Record<RecordAction, string[]> = { create: ["fields", "body"], update: ["id", "fields", "body"], get: ["id"], find: ["where", "sort", "limit"], delete: ["id"] }
+const USED: Record<RecordAction, string[]> = { create: ["fields", "body"], update: ["record", "fields", "body"], get: ["record"], find: ["where", "sort", "limit"], delete: ["record"] }
 
 const literal = (value: Json) => !JSON.stringify(value).includes("{{")
 
@@ -43,8 +43,8 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   const kind = reader.string("kind")
   if (kind === undefined && reader.get("kind") === undefined) problems.error(at(path, "kind"), "is required")
   const node: RecordNode = { ...base, type: "record", action: action ?? "find", kind: kind ?? "", fields: reader.object("fields") ?? {} }
-  const id = reader.string("id")
-  if (id !== undefined) node.id = id
+  const record = reader.string("record")
+  if (record !== undefined) node.record = record
   const body = reader.string("body")
   if (body !== undefined) node.body = body
   const where = reader.string("where")
@@ -55,12 +55,12 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   if (limit !== undefined) node.limit = limit
 
   if (action) {
-    for (const key of ["id", "fields", "body", "where", "sort", "limit"]) {
+    for (const key of ["record", "fields", "body", "where", "sort", "limit"]) {
       if (reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
     }
-    if (USED[action].includes("id") && reader.get("id") === undefined) problems.error(at(path, "id"), `\`${action}\` needs the id of the record`)
+    if (USED[action].includes("record") && reader.get("record") === undefined) problems.error(at(path, "record"), `\`${action}\` needs \`record\`, the id of the record such as INV-1`)
   }
-  for (const [key, value] of [["id", id], ["body", body], ["fields", node.fields]] as const) {
+  for (const [key, value] of [["record", record], ["body", body], ["fields", node.fields]] as const) {
     if (value !== undefined) checkTemplate(ctx, at(path, key), value, { item })
   }
   if (where !== undefined) checkExpression(ctx, at(path, "where"), where, { item, record: true })

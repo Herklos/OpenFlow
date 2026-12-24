@@ -25,7 +25,7 @@ export function renderValues(node: RecordNode, scope: Scope) {
     return rendered === null && value !== null ? [] : [[name, rendered]]
   }))
   return {
-    id: node.id === undefined ? "" : textOf(renderTemplate(node.id, scope)).trim(),
+    id: node.record === undefined ? "" : textOf(renderTemplate(node.record, scope)).trim(),
     values: { fields, ...(node.body === undefined ? {} : { body: textOf(renderTemplate(node.body, scope)) }) },
   }
 }
@@ -50,7 +50,7 @@ function perform(job: RecordJob): Json {
   }
   const { id, values } = renderValues(node, scope)
   if (node.action === "create") return output(createRecord(writer, node.kind, values, { run: job.run, node: node.id, index: job.index, visit: job.visit }))
-  if (!id) throw new RecordError("unknown_record", `"id" is empty: ${node.id} needs the id of a record`)
+  if (!id) throw new RecordError("unknown_record", `"record" is empty: node "${node.id}" needs the id of a record`)
   if (node.action === "update") return output(updateRecord(writer, node.kind, id, values))
   if (node.action === "delete") return { id, deleted: deleteRecord(writer, node.kind, id) }
   const found = getRecord(root, def, id)
