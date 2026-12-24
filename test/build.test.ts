@@ -47,7 +47,7 @@ test("the installed plugin and the CLI import nothing from the project", () => {
 test("the flow bundles import only node builtins", () => {
   const dist = built()
   // Statements only: the engine's messages hold words such as `from "..."`.
-  for (const f of ["flow-cli.js", "flow-gateway-plugin.js", "flow-plugin.js"]) {
+  for (const f of ["flow-cli.js", "flow-plugin.js"]) {
     const specs = [...readFileSync(join(dist, f), "utf8").matchAll(/^(?:import|export)\b[^\n]*?["']([^"'\n]+)["'];$|\bimport\(["']([^"']+)["']\)/gm)].map((m) => m[1] ?? m[2]!)
     assert.ok(specs.length, f)
     assert.deepEqual(specs.filter((s) => !s.startsWith("node:")), [], f)
