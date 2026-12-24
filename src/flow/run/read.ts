@@ -1,5 +1,5 @@
 // Read-only views of the journals, for the CLI and the web server.
-import { existsSync, readdirSync, statSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { EventLog } from "../../events.ts"
 import type { FlowEvent, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
@@ -34,6 +34,16 @@ export function readRun(root: string, id: string): RunState | undefined {
   return structuredClone(fold.run)
 }
 
+/** The flow and title of a run from its first line alone, for a search that must not fold every journal. */
+export function runHead(root: string, id: string): { id: string; flow: string; title?: string; created_at: string } | undefined {
+  try {
+    const text = readFileSync(journalPath(root, id), "utf8")
+    const first = JSON.parse(text.slice(0, text.indexOf("\n"))) as FlowEvent
+    const { flow, title } = first.data as { flow: string; title?: string }
+    return { id, flow, title, created_at: first.ts }
+  } catch { return }
+}
+
 /** Newest first. A journal that cannot be read is left out; `verifyRun` says why. */
 export function listRuns(root: string): RunState[] {
   const out: RunState[] = []
@@ -57,6 +67,9 @@ function runNeeds(root: string, id: string): NeedItem[] {
   const { size, mtimeMs: mtime } = statSync(path)
   const hit = needsCache.get(path)
   if (hit && hit.size === size && hit.mtime === mtime) return hit.needs
+  // A run already read and found ended asks nothing: its journal is not folded a second time.
+  const read = cache.get(path)
+  if (read && read.size === size && read.mtime === mtime && TERMINAL.has(read.run.status)) return []
   const fold = foldAll(readEvents(root, id).map((e) => hydrate(root, id, e)), id)
   const needs: NeedItem[] = []
   if (fold && !TERMINAL.has(fold.run.status)) {
