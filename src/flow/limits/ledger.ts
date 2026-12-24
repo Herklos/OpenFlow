@@ -3,6 +3,7 @@ import { statSync } from "node:fs"
 import { hydrate, journalPath } from "../run/journal.ts"
 import { readEvents, runIds } from "../run/read.ts"
 import type { FlowDef, FlowEvent, Usage } from "../types.ts"
+import { spentSince } from "./spent.ts"
 
 export type Entry = { flows: string[]; node: string; adapter: string; model?: string; cost?: number }
 type Meta = { flows: string[]; adapters: Map<string, string> }
@@ -84,7 +85,8 @@ export class Ledger {
   }
 
   entries(): Entry[] {
-    return [...this.day().runs.values()].flatMap((run) => run.entries)
+    const day = this.day()
+    return [...[...day.runs.values()].flatMap((run) => run.entries), ...spentSince(this.root, day.since)]
   }
 }
 

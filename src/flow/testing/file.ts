@@ -92,7 +92,7 @@ function recordLists(problems: Problems, path: string, kinds: Record<string, Jso
   })
 }
 
-function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, raw: Json): Case | undefined {
+export function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, raw: Json): Case | undefined {
   if (!isObject(raw)) return void problems.error(path, "must be a map")
   knownKeys(problems, path, raw, ["name", "inputs", "now", "records", "nodes", "expect"])
   const reader = new Reader(problems, path, raw)
