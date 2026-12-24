@@ -58,7 +58,7 @@ nodes:
     prompt: |
       {{ nodes.save.output.id }}: {{ nodes.read.output.type }} with {{ nodes.read.output.counterparty }}. File: {{ inputs.path }}
 
-      Against our list: {{ nodes.read.output.blockers ? nodes.read.output.blockers : 'nothing named' }}
+      Against our list: {{ or(nodes.read.output.blockers, 'nothing named') }}
 
       Second reading: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
 
@@ -69,8 +69,8 @@ nodes:
       remark: { type: string, title: What to change or why, format: multiline }
     options:
       - { id: sign, label: Approve for signature, description: Someone with authority to sign does so outside this flow. }
-      - { id: changes, label: Ask for changes }
-      - { id: reject, label: Do not sign }
+      - { id: changes, label: Ask for changes, requires: [remark] }
+      - { id: reject, label: Do not sign, requires: [remark] }
       - { id: wait, label: Not yet, recommended: true }
   signing:
     type: record

@@ -51,7 +51,7 @@ test("exit codes: success, failure, and bad input", (t) => {
   assert.match(p.cli(["run", "need"]).err, /inputs\.n: is required/)
   assert.equal(p.cli(["run", "need", "--input", "n=2"]).code, 0)
   p.write("in.json", '{"n": 5}')
-  assert.match(p.cli(["run", "need", "--input-file", "in.json"]).out, /"x": 5/)
+  assert.match(p.cli(["run", "need", "--input-file", "in.json"]).out, /^a: \{"x":5\}$/m)
   assert.match(p.cli(["run", "nothing"]).err, /no flow nothing/)
   assert.equal(p.cli(["run", "ok", "--yes-to-all"]).code, 1)
 })

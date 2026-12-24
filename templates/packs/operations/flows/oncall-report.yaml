@@ -25,10 +25,10 @@ nodes:
     type: set
     values:
       incidents_total: "{{ len(nodes.incidents.output) }}"
-      sev1_or_2: "{{ len(where(nodes.incidents.output, 'fields.severity', 'sev1')) + len(where(nodes.incidents.output, 'fields.severity', 'sev2')) }}"
-      still_open: "{{ len(where(nodes.incidents.output, 'status', 'open')) }}"
-      rolled_back: "{{ len(where(nodes.changes.output, 'status', 'rolled_back')) }}"
-      waiting_for_approval: "{{ len(where(nodes.changes.output, 'status', 'proposed')) }}"
+      sev1_or_2: "{{ count(nodes.incidents.output, 'fields.severity', 'sev1') + count(nodes.incidents.output, 'fields.severity', 'sev2') }}"
+      still_open: "{{ count(nodes.incidents.output, 'status', 'open') }}"
+      rolled_back: "{{ count(nodes.changes.output, 'status', 'rolled_back') }}"
+      waiting_for_approval: "{{ count(nodes.changes.output, 'status', 'proposed') }}"
   write:
     type: agent
     model: writer

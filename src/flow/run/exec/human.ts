@@ -1,14 +1,45 @@
-import { renderTemplate } from "../../def/index.ts"
+import { evaluate, renderTemplate } from "../../def/index.ts"
+import { isTemplated } from "../../def/spec.ts"
 import { formatProblem } from "../../def/value/look.ts"
-import type { HumanNode, HumanRequest, InputSpec, Json } from "../../types.ts"
+import type { HumanNode, HumanOption, HumanRequest, InputSpec, Json } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { asked } from "../state/due.ts"
 
 const DEFAULTS = [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }]
 
+/** Fills in templated defaults. One that fails or does not fit its field is left out: the question still opens. */
+function prefill(specs: Record<string, InputSpec>, scope: Scope): Record<string, InputSpec> {
+  return Object.fromEntries(Object.entries(specs).map(([name, spec]) => {
+    if (!isTemplated(spec.default)) return [name, spec]
+    const { default: template, ...rest } = spec
+    let value: Json = null
+    try { value = renderTemplate(template!, scope) } catch { /* left out */ }
+    const fits = value !== null && value !== "" && !("problem" in checkFields({ [name]: rest }, { [name]: value }))
+    return [name, fits ? { ...rest, default: value } : rest]
+  }))
+}
+
+/** The fields as a check without a run sees them: a templated default counts as filled in. */
+export function unrendered(specs: Record<string, InputSpec>): Record<string, InputSpec> {
+  return Object.fromEntries(Object.entries(specs).map(([name, { default: value, ...rest }]) =>
+    [name, isTemplated(value) ? { ...rest, required: false } : { ...rest, ...(value === undefined ? {} : { default: value }) }]))
+}
+
+/** Every option has a `when` that is false. */
+export class NoOptions extends Error {}
+
+function offered(options: HumanOption[], scope: Scope): HumanOption[] {
+  const open = options.flatMap(({ when, ...option }) => (when === undefined || evaluate(when, scope) ? [option] : []))
+  if (!open.length) throw new NoOptions(`no option can be chosen: every \`when\` is false (${options.map((o) => o.id).join(", ")}). Give one option no \`when\``)
+  return open
+}
+
 export function humanRequest(node: HumanNode, scope: Scope, since: string): HumanRequest {
-  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options: node.options.length ? node.options : DEFAULTS, fields: node.fields, since, kind: "human" }
-  return { ...request, ...asked(node, scope, since) }
+  const options = offered(node.options.length ? node.options : DEFAULTS, scope)
+  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options, fields: prefill(node.fields, scope), since, kind: "human" }
+  const { on_due, ...dates } = asked(node, scope, since)
+  // A due date can not take an option that is not offered: the question then stays open and is shown as late.
+  return { ...request, ...dates, ...(on_due && options.some((o) => o.id === on_due) ? { on_due } : {}) }
 }
 
 export function interruptedRequest(node: string, since: string): HumanRequest {
@@ -21,8 +52,10 @@ export function interruptedRequest(node: string, since: string): HumanRequest {
 
 const matches = (spec: InputSpec, value: Json) => spec.type === "json" || typeof value === spec.type
 
-/** The accepted fields, or why not. */
-export function checkFields(specs: Record<string, InputSpec>, given: Record<string, Json>): { fields: Record<string, Json> } | { problem: string } {
+const unfilled = (value: Json | undefined) => value === undefined || value === "" || (Array.isArray(value) && !value.length)
+
+/** The accepted fields, or why not. `option` is the one chosen: what it requires must be filled in. */
+export function checkFields(specs: Record<string, InputSpec>, given: Record<string, Json>, option?: HumanOption): { fields: Record<string, Json> } | { problem: string } {
   const fields: Record<string, Json> = {}
   for (const name of Object.keys(given)) if (!Object.hasOwn(specs, name)) return { problem: `unknown field "${name}"` }
   for (const [name, spec] of Object.entries(specs)) {
@@ -37,5 +70,7 @@ export function checkFields(specs: Record<string, InputSpec>, given: Record<stri
     if (unfit) return { problem: `field "${name}" ${unfit}` }
     fields[name] = value
   }
+  const missing = option?.requires?.find((name) => Object.hasOwn(specs, name) && unfilled(fields[name]))
+  if (missing !== undefined) return { problem: `"${option!.id}" needs the field "${missing}" filled in` }
   return { fields }
 }

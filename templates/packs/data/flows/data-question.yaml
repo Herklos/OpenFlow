@@ -4,7 +4,7 @@ description: Compute an answer from a data file, have a second model recompute i
 inputs:
   question: { type: string, title: Question, format: multiline, required: true }
   path: { type: string, title: Data file, required: true }
-  dataset: { type: string, title: Dataset id, default: "" }
+  dataset: { type: string, title: Dataset, kind: dataset, default: "" }
 nodes:
   about:
     type: record

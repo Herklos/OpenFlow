@@ -16,7 +16,7 @@ cases:
     nodes:
       asset: { output: { id: AST-1, fields: {} } }
       approve: { choice: approve }
-      result: { choice: rolled_back }
+      result: { choice: rolled_back, fields: { what: Errors rose } }
     expect:
       path: [result, undone]
       skipped: [done, incident]
@@ -25,7 +25,7 @@ cases:
     nodes:
       asset: { output: { id: AST-1, fields: {} } }
       approve: { choice: approve }
-      result: { choice: broke }
+      result: { choice: broke, fields: { what: Logins failed } }
       incident: { output: { incident: INC-1, severity: sev2 } }
     expect:
       path: [result, undone, incident]
@@ -40,7 +40,7 @@ cases:
     inputs: { change: x, asset: AST-1 }
     nodes:
       asset: { output: { id: AST-1, fields: {} } }
-      approve: { choice: reject }
+      approve: { choice: reject, fields: { remark: No rollback } }
     expect:
       path: [rejected]
   - name: an unknown asset stops it

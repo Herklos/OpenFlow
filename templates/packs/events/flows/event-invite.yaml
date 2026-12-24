@@ -2,13 +2,13 @@ version: 1
 title: Send invitations
 description: Draft the invitation for a person to send, then set the reminder and headcount deadlines as tasks.
 inputs:
-  event: { type: string, title: Event id, required: true }
+  event: { type: string, title: Event, kind: event, when: "record.status == 'planning' || record.status == 'invited'", required: true }
   audience: { type: string, title: Who is invited, required: true }
   rsvp_by: { type: string, title: Answer by, format: date, required: true }
   details: { type: string, title: "Time, address, link to register", format: multiline, default: "" }
 # To send or count answers through a mail or registration tool, add an `http` (or `tool`) node after `send`.
 nodes:
-  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}" }
+  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}", required: true }
   draft:
     type: agent
     model: writer

@@ -12,8 +12,3 @@ cases:
     records: { deal: [ { title: Globex } ] }
     expect:
       skipped: [update]
-  - name: an unknown deal stops at once
-    inputs: { deal: DEAL-9 }
-    records: { deal: [ { title: Globex } ] }
-    expect:
-      skipped: [prepare]

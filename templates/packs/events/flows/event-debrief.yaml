@@ -2,12 +2,12 @@ version: 1
 title: Debrief an event
 description: Set results against the goal and the budget, and list follow-ups. A person saves it or not.
 inputs:
-  event: { type: string, title: Event id, required: true }
+  event: { type: string, title: Event, kind: event, when: "record.status == 'planning' || record.status == 'invited'", required: true }
   attended: { type: number, title: People who came, required: true }
   spent: { type: number, title: Spent, required: true }
   feedback: { type: string, title: "What people said, what went wrong", format: multiline, default: "" }
 nodes:
-  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}" }
+  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}", required: true }
   open:
     type: record
     action: find
@@ -40,7 +40,8 @@ nodes:
     prompt: |
       {{ nodes.draft.output.summary }}
 
-      Follow-ups (days from today): {{ nodes.draft.output.follow_ups }}
+      Follow-ups:
+      {{ lines(nodes.draft.output.follow_ups, '- {title}, in {days} days') }}
     options:
       - { id: save, label: Save and create the follow-ups }
       - { id: redo, label: Draft it again }
@@ -62,7 +63,7 @@ nodes:
     kind: event-task
     for_each: { items: nodes.draft.output.follow_ups }
     fields:
-      title: "{{ item.title ? item.title : 'Follow up' }}"
+      title: "{{ or(item.title, 'Follow up') }}"
       event: "{{ inputs.event }}"
       category: comms
       due: "{{ add_days(today(), item.days) }}"

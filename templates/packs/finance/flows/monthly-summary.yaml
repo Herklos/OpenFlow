@@ -8,7 +8,7 @@ triggers:
 nodes:
   period:
     type: set
-    values: { month: "{{ inputs.month ? inputs.month : slice(add_days(today(), -1), 0, 7) }}" }
+    values: { month: "{{ or(inputs.month, slice(add_days(today(), -1), 0, 7)) }}" }
   invoices:
     type: record
     action: find

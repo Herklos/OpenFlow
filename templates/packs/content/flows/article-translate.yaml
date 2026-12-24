@@ -2,11 +2,11 @@ version: 1
 title: Translate an article
 description: Translate and adapt an approved article. Someone who reads the language approves it before it can be published.
 inputs:
-  article: { type: string, title: Article id, required: true }
+  article: { type: string, title: Article, kind: article, when: "record.status == 'ready' || record.status == 'published'", required: true }
   language: { type: string, title: Target language, required: true, description: "Such as fr or pt-BR" }
   notes: { type: string, title: Market and glossary notes, format: multiline, default: "" }
 nodes:
-  get: { type: record, action: get, kind: article, record: "{{ inputs.article }}" }
+  get: { type: record, action: get, kind: article, record: "{{ inputs.article }}", required: true }
   translate:
     type: agent
     model: writer
@@ -26,8 +26,8 @@ nodes:
 
       {{ nodes.translate.output.body }}
 
-      Adapted: {{ default(nodes.translate.output.adapted, 'nothing noted') }}
-      Unsure: {{ default(nodes.translate.output.unsure, 'nothing noted') }}
+      Adapted: {{ or(nodes.translate.output.adapted, 'nothing noted') }}
+      Unsure: {{ or(nodes.translate.output.unsure, 'nothing noted') }}
       Approve only if you, or a reader of {{ inputs.language }}, have read it.
     options:
       - { id: approve, label: Approve }
@@ -38,7 +38,7 @@ nodes:
     action: create
     kind: article
     fields:
-      title: "{{ nodes.translate.output.title ? nodes.translate.output.title : inputs.article + ' ' + inputs.language }}"
+      title: "{{ or(nodes.translate.output.title, inputs.article + ' ' + inputs.language) }}"
       status: ready
       language: "{{ inputs.language }}"
       original: "{{ inputs.article }}"

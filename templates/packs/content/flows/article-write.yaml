@@ -38,7 +38,7 @@ nodes:
 
       {{ nodes.outline.output.outline }}
 
-      Still missing: {{ default(nodes.outline.output.missing, 'nothing noted') }}
+      Still missing: {{ or(nodes.outline.output.missing, 'nothing noted') }}
     options:
       - { id: write, label: Write it }
       - { id: redo, label: Outline it again }
@@ -48,7 +48,7 @@ nodes:
     action: create
     kind: article
     fields:
-      title: "{{ nodes.outline.output.title ? nodes.outline.output.title : inputs.topic }}"
+      title: "{{ or(nodes.outline.output.title, inputs.topic) }}"
       audience: "{{ inputs.audience }}"
       goal: "{{ inputs.goal }}"
       publish_on: "{{ inputs.publish_on }}"
@@ -59,7 +59,7 @@ nodes:
     kind: content-asset
     for_each: { items: nodes.outline.output.assets }
     fields:
-      title: "{{ item.description ? item.description : 'Asset' }}"
+      title: "{{ or(item.description, 'Asset') }}"
       article: "{{ nodes.article.output.id }}"
       type: "{{ item.type }}"
       alt_text: "{{ item.alt_text }}"
@@ -105,10 +105,10 @@ nodes:
       {{ nodes.draft.output.body }}
 
       Fact check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
-      To verify: {{ default(nodes.draft.output.to_check, 'nothing noted') }}
+      To verify: {{ or(nodes.draft.output.to_check, 'nothing noted') }}
       {{ len(nodes.uncleared.output) > 0 ? 'ASSETS NOT CLEARED: ' + join(pluck(nodes.uncleared.output, 'title'), '; ') : '' }}
     fields:
-      publish_on: { type: string, title: Publish on, format: date }
+      publish_on: { type: string, title: Publish on, format: date, default: "{{ inputs.publish_on }}" }
     options:
       - { id: ready, label: Approve for publishing }
       - { id: redo, label: Send it back }

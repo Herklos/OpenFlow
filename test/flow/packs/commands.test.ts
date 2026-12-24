@@ -35,6 +35,7 @@ describe("openflow add", () => {
     assert.equal(p.read(".flows/flows/one.yaml"), flow("one"))
     assert.match(p.cli("add", from.dir, "--yes").err, /already installed/)
     assert.match(p.cli("packs").out, /installed:\n {2}demo +1\.0\.0/)
+    assert.match(p.cli("packs").out, /^  finance +Check and approve the invoices that land in inbox\/invoices\/, chase late payers and sum up the month\.$/m)
   })
 
   test("update replaces what you did not change and writes .new beside what you did; remove keeps changed files", (t) => {

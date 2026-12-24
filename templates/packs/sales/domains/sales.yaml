@@ -4,6 +4,7 @@ description: Leads and deals, each with a next step. A salesperson decides and s
 color: "#15803d"
 flows: [lead-qualify, call-prep, sales-proposal, sales-follow-ups, sales-follow-up]
 screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: next, width: half }, { screen: pipeline } ] }
   - { id: pipeline, type: records, title: Pipeline, kind: deal, view: board }
   - { id: next, type: records, title: Next steps, kind: deal, view: calendar, date_field: next_step_on, where: "record.status != 'won' && record.status != 'lost'" }
   - { id: stuck, type: records, title: No next step, kind: deal, view: table, columns: [status, company, amount, last_touch], where: "record.status != 'won' && record.status != 'lost' && !record.next_step_on" }
@@ -13,4 +14,3 @@ screens:
   - { id: needs, type: needs }
   - { id: calls, type: documents, title: Call briefs, flows: [call-prep], value: nodes.prepare.output.brief, name: nodes.get.output.title, format: markdown }
   - { id: proposals, type: documents, title: Proposals, flows: [sales-proposal], value: nodes.draft.output.proposal, name: nodes.draft.output.title, format: markdown }
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: next, width: half }, { screen: pipeline } ] }

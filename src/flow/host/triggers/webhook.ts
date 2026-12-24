@@ -1,4 +1,5 @@
 // POST /hook/<flow>. The caller proves it holds the secret; the start itself goes through the inbox.
+import { missingRecord } from "../../records/inputs.ts"
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto"
 import type { IncomingMessage } from "node:http"
 import { checkInputs, loadConfig, loadFlows } from "../../def/index.ts"
@@ -67,6 +68,9 @@ export async function handleHook(root: string, req: IncomingMessage, name: strin
   }
   const problem = checkInputs(def!, inputs).problems[0]
   if (problem) throw new HttpError(400, "invalid_inputs", `${problem.path}: ${problem.message}`)
+
+  const missing = missingRecord(root, def!.inputs, inputs)
+  if (missing) throw new HttpError(400, "unknown_record", `inputs.${missing.name}: ${missing.message}`)
 
   // Nothing below awaits, so two equal deliveries cannot both pass.
   const state = stateFile<State>(root, "hooks.json", { flows: {} })

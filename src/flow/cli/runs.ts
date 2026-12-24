@@ -5,6 +5,7 @@ import { hostStatus } from "../host/index.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
 import { runDir } from "../run/journal.ts"
 import { runIds } from "../run/read.ts"
+import { itemLabel } from "../run/items/label.ts"
 import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { askedLine } from "../run/state/due.ts"
@@ -43,7 +44,7 @@ const logOf = (run: string, node: string, index?: number) => `openflow log ${run
 /** The items of a fan-out that failed, each with the command that shows why. */
 function failedItems(run: string, node: NodeState): string[] {
   const failed = node.failed ?? []
-  const lines = failed.slice(0, 5).map((f) => `item ${f.index} failed: ${oneLine(f.error.message, 200)}  (${logOf(run, node.id, f.index)})`)
+  const lines = failed.slice(0, 5).map((f) => `${itemLabel(f.index, f.name)} failed: ${oneLine(f.error.message, 200)}  (${logOf(run, node.id, f.index)})`)
   return failed.length > 5 ? [...lines, `and ${failed.length - 5} more failed items`] : lines
 }
 
@@ -86,10 +87,16 @@ export const status: Command = (context, argv) => {
   for (const need of needs) context.out(`needs: ${need.run === run.id ? "" : `${need.run} `}${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${oneLine(need.request.prompt)}${askedLine(need.request) ? `  (${askedLine(need.request)})` : ""}`)
   if (run.pause?.message) context.out(`paused: ${oneLine(run.pause.message, 500)}`)
   if (run.error) context.out(`error: ${oneLine(run.error.message, 500)}`)
+  if (run.note) context.out(`note: ${oneLine(run.note, 500)}`)
   if (run.outputs !== undefined) context.out(`outputs: ${JSON.stringify(run.outputs, null, 2)}`)
   const next = ways(root, run, needs)
   if (next.length) context.out(["next:", ...next.map((line) => `  ${line}`)].join("\n"))
   return 0
+}
+
+const neededFor = (need: NeedItem, field: string) => {
+  const options = need.request.options.filter((o) => o.requires?.includes(field)).map((o) => o.id)
+  return options.length ? `needed for ${options.join(", ")}` : ""
 }
 
 export const needs: Command = (context, argv) => {
@@ -105,7 +112,7 @@ export const needs: Command = (context, argv) => {
     const prompt = clean(need.request.prompt).trim()
     for (const line of (prompt.length > 4000 ? `${prompt.slice(0, 4000)}...` : prompt).split("\n")) context.out(`  ${line}`.trimEnd())
     for (const [name, spec] of Object.entries(need.request.fields)) {
-      context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : ""].filter(Boolean).join(", ")}`)
+      context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : neededFor(need, name)].filter(Boolean).join(", ")}`)
     }
     const run = readRun(root, need.run)
     for (const node of Object.values(run?.nodes ?? {})) for (const line of failedItems(need.run, node)) context.out(`  ${node.id} ${line}`)

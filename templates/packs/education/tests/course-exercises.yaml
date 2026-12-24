@@ -10,12 +10,6 @@ cases:
     expect:
       path: [get, write, solve, compare, approve, save]
       skipped: [stop]
-  - name: a lesson that does not exist gets none
-    inputs: { lesson: LSN-9 }
-    nodes:
-      get: { output: null }
-    expect:
-      skipped: [write]
   - name: not used unless the teacher says so
     inputs: { lesson: LSN-1 }
     expect:

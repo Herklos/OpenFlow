@@ -6,6 +6,7 @@ import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { KIND_NAME, loadKinds } from "../records/kinds.ts"
 import { listRuns } from "../run/index.ts"
+import { cronWords } from "../host/cron-words.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
 import { CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, type Command, type Context } from "./common.ts"
 
@@ -45,7 +46,7 @@ export const validate: Command = async (context, argv) => {
 }
 
 function triggerText(trigger: Trigger): string {
-  if (trigger.type === "schedule") return trigger.cron === undefined ? `every ${interval(trigger.every_ms!)}` : `cron "${trigger.cron}"`
+  if (trigger.type === "schedule") return trigger.cron === undefined ? `every ${interval(trigger.every_ms!)}` : cronWords(trigger.cron)
   if (trigger.type === "flow") return `after ${trigger.flows.join("|")} ${trigger.on}`
   if (trigger.type === "git") return `git ${trigger.branch ?? "HEAD"}`
   return trigger.type === "files" ? `files ${trigger.paths.join(" ")}` : "webhook"

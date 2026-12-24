@@ -3,13 +3,13 @@ title: Read and check a source
 description: Read one source you saved in the project, record its findings with the words that support them, have a second model check them against the text, and ask a person whether the source counts. Files put in research/sources/<question id>/ are read by themselves.
 inputs:
   path: { type: string, title: Source file, required: true, description: "A file of the project, such as research/sources/RQ-1/smith-2021.pdf" }
-  question: { type: string, title: Question id, default: "", description: Empty takes it from the folder name }
+  question: { type: string, title: Question, kind: question, default: "", description: Empty takes it from the folder name }
 triggers:
   - { type: files, paths: ["research/sources/**"], inputs: { path: "{{ file.path }}" } }
 nodes:
   which:
     type: set
-    values: { id: "{{ inputs.question ? inputs.question : default(split(inputs.path, '/')[2], '') }}" }
+    values: { id: "{{ or(inputs.question, default(split(inputs.path, '/')[2], '')) }}" }
   question:
     type: record
     action: find
@@ -54,7 +54,7 @@ nodes:
     action: create
     kind: source
     fields:
-      title: "{{ nodes.read.output.title ? nodes.read.output.title : inputs.path }}"
+      title: "{{ or(nodes.read.output.title, inputs.path) }}"
       question: "{{ nodes.question.output[0].id }}"
       authors: "{{ nodes.read.output.authors }}"
       year: "{{ nodes.read.output.year }}"
@@ -85,15 +85,17 @@ nodes:
 
       {{ nodes.read.output.findings }}
 
-      Limits: {{ default(nodes.read.output.limits, 'none noted') }}
+      Limits: {{ or(nodes.read.output.limits, 'none noted') }}
       Check against the text: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
       {{ nodes.read.output.concerns }}
 
       Does it meet this?
       {{ nodes.question.output[0].fields.include }}
+    fields:
+      reason: { type: string, title: "Why it is screened out" }
     options:
       - { id: include, label: Include it }
-      - { id: exclude, label: Screen it out (say why) }
+      - { id: exclude, label: Screen it out (say why), requires: [reason] }
       - { id: later, label: Decide later, recommended: true }
   included:
     type: record
@@ -106,7 +108,7 @@ nodes:
     action: update
     kind: source
     record: "{{ nodes.save.output.id }}"
-    fields: { status: excluded, reason: "{{ nodes.screen.output.note }}" }
+    fields: { status: excluded, reason: "{{ nodes.screen.output.fields.reason }}" }
 edges:
   - which -> question -> read -> check -> same -> save -> screen
   - { from: screen, to: included, when: "output.choice == 'include'" }

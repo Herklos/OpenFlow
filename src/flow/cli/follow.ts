@@ -20,7 +20,19 @@ export type Follow = {
   decide?: (gesture: Gesture) => Promise<string | undefined>
 }
 
-export type Outcome = { run?: RunState; needs: NeedItem[]; lost?: boolean }
+export type Outcome = { run?: RunState; needs: NeedItem[]; lost?: boolean; /** Only a date this far off moves the run. */ until?: string }
+
+/** A command does not sit and wait for longer than this: `openflow up` carries the run on. */
+const FAR_MS = 5 * 60_000
+
+/** The next date the waiting nodes of a run and its subflows wait for. */
+function nextDate(root: string, tree: RunState[], now: number): string | undefined {
+  const dates = tree.flatMap((run) => readEvents(root, run.id).flatMap((event) => {
+    const { node, until } = event.data as { node?: string; until?: string }
+    return event.type === "node_waiting" && until && run.nodes[node!]?.status === "waiting" && Date.parse(until) > now ? [until] : []
+  }))
+  return dates.sort()[0]
+}
 
 const ENDED = new Set(["succeeded", "failed", "cancelled"])
 
@@ -44,7 +56,7 @@ function describe(type: string, data: any): string | undefined {
   if (type === "attempt_finished" && data.status === "failed") return `${at} attempt ${data.attempt} failed${why}`
   if (type === "run_paused") return `run paused${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
   if (type === "run_resumed") return "run resumed"
-  if (type === "run_finished") return `run ${data.status}${why}`
+  if (type === "run_finished") return `run ${data.status}${why}${data.note ? `: ${oneLine(data.note, 500)}` : ""}`
 }
 
 async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promise<Gesture | undefined> {
@@ -126,9 +138,12 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
     const needs = readNeeds(root).filter((need) => ids.has(need.run))
     // Twice in a row, so that a journal read in the middle of a step does not count.
     const stamp = tree.map((r) => r.seq).join(",")
-    steady = run && (run.status === "paused" || (run.status === "waiting" && needs.length)) && stamp === settled ? steady + 1 : 0
+    const date = run?.status === "waiting" && !needs.length ? nextDate(root, tree, Date.now()) : undefined
+    const far = date !== undefined && Date.parse(date) - Date.now() > FAR_MS
+    steady = run && (run.status === "paused" || (run.status === "waiting" && (needs.length || far))) && stamp === settled ? steady + 1 : 0
     settled = stamp
     if (steady >= 2) {
+      if (far) return { run, needs, until: date }
       const gesture = options.decide && needs[0] ? await ask(context, needs[0], signal) : undefined
       if (!gesture) return { run, needs }
       const refused = await options.decide!(gesture)

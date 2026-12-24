@@ -14,6 +14,7 @@ import type { DomainPayload, DomainsPayload, FlowPayload, FlowSummary, InfoPaylo
 import { connectionRows } from "./connections.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import { limits, offered } from "./limits.ts"
+import { packList, packPlan } from "./packs.ts"
 import { handleRecords } from "./records.ts"
 import type { RunIndex } from "./runs.ts"
 
@@ -190,6 +191,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
   const records = handleRecords(ctx.root, ctx.runs, parts, query)
   if (records) return records
   if (parts.length === 1) {
+    if (head === "packs") return ok(packList(ctx.root))
     if (head === "info") {
       const host = await hostStatus(ctx.root)
       const info: InfoPayload = { project: basename(ctx.root), root: ctx.root, version: ctx.version, write: ctx.write, host }
@@ -204,6 +206,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "connections") return ok(connectionRows(ctx.root))
     if (head === "providers") return ok(await providersPayload(ctx.root))
   }
+  if (parts.length === 3 && head === "packs" && tail === "plan") return packPlan(ctx.root, id!)
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
   if (parts.length === 2 && head === "domains") return ok(domainPayload(ctx, id!))
   if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!, query))

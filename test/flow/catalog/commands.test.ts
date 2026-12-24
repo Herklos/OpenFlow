@@ -40,6 +40,14 @@ test("providers and models show what opencode offers and the next step", (t) => 
   assert.match(p.cli(["models", "anthropc"]).err, /did you mean "anthropic"/)
 })
 
+test("opencode 1.x is refused with the command that installs a working one", (t) => {
+  const p = project(t, {})
+  const bin = fakeOpencode(p.root, OFFER, "1.19.6")
+  p.write(".flows/config.yaml", "version: 1\ndefault_provider: opencode\nproviders:\n  opencode: { type: opencode }\n")
+  const { out, err } = p.cli(["providers"], { OPENFLOW_OPENCODE_BIN: bin })
+  assert.match(out + err, /found opencode 1\.19\.6, and OpenFlow needs 2\.4 or later\. Install it with: npm install -g @opencode\/cli/)
+})
+
 test("an unknown model is a warning with the nearest name; a gateway's name is known", (t) => {
   const p = setup(t, { work: WORK })
   const result = p.cli(["validate"])

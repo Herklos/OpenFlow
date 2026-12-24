@@ -1,6 +1,6 @@
 // The throwaway project a case runs in. Nothing here writes to the user's project.
 import { spawnSync } from "node:child_process"
-import { appendFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync } from "node:fs"
+import { appendFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, sep } from "node:path"
 import { gitBin, gitEnv } from "../../root.ts"
@@ -12,11 +12,13 @@ function git(cwd: string, args: string[]) {
   if (done.status !== 0) throw new Error(`git ${args[0]} in the scratch copy failed: ${done.stderr || done.error?.message}`)
 }
 
+export type Space = { root: string; remove: () => void }
+
 /**
- * A git repository holding `.flows/`, or all of the project when a script runs for real.
+ * A copy of `.flows/`, or all of the project when a script runs for real, as a git repository when `repo`.
  * Its worktrees go beside it, inside the same temp folder.
  */
-export function scratch(project: string, whole: boolean, branch: string) {
+export function scratch(project: string, whole: boolean, branch: string, repo: boolean): Space {
   const base = mkdtempSync(join(tmpdir(), "openflow-test-"))
   const root = join(base, "repo")
   const remove = () => rmSync(base, { recursive: true, force: true })
@@ -35,17 +37,40 @@ export function scratch(project: string, whole: boolean, branch: string) {
     }
     const from = whole ? project : join(project, ".flows")
     cpSync(from, whole ? root : join(root, ".flows"), { recursive: true, verbatimSymlinks: true, filter: (source) => !skip(source) })
-    if (!ownGit) git(root, ["init", "-q", "-b", branch])
-    const user = ownGit ? "" : "[user]\n\tname = openflow test\n\temail = test@openflow.invalid\n"
-    appendFileSync(join(root, ".git", "config"), `${user}[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[core]\n\thooksPath = /dev/null\n`)
-    if (!ownGit) {
-      appendFileSync(join(root, ".git", "info", "exclude"), ".flows/runs/\n")
-      if (whole) git(root, ["add", "-A"])
-      git(root, ["commit", "-q", "--allow-empty", "-m", "scratch"])
+    if (repo || ownGit) {
+      if (!ownGit) git(root, ["init", "-q", "-b", branch])
+      const user = ownGit ? "" : "[user]\n\tname = openflow test\n\temail = test@openflow.invalid\n"
+      appendFileSync(join(root, ".git", "config"), `${user}[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[core]\n\thooksPath = /dev/null\n`)
+      if (!ownGit) {
+        appendFileSync(join(root, ".git", "info", "exclude"), ".flows/runs/\n")
+        if (whole) git(root, ["add", "-A"])
+        git(root, ["commit", "-q", "--allow-empty", "-m", "scratch"])
+      }
     }
   } catch (e) {
     remove()
     throw e
   }
   return { root, remove }
+}
+
+/**
+ * Scratch projects of one test command. Cases that need neither git nor the project's files share
+ * one copy of `.flows/`, emptied of what a case left behind.
+ */
+export function scratches(project: string, branch: string) {
+  let shared: (Space & { kept: Set<string> }) | undefined
+  const entries = (root: string) => [...readdirSync(root), ...readdirSync(join(root, ".flows")).map((name) => join(".flows", name))]
+  return {
+    open(whole: boolean, repo: boolean): Space {
+      if (whole || repo) return scratch(project, whole, branch, repo)
+      if (!shared) {
+        const made = scratch(project, false, branch, false)
+        shared = { ...made, kept: new Set(entries(made.root)) }
+      }
+      const { root, kept } = shared
+      return { root, remove: () => { for (const path of entries(root)) if (!kept.has(path)) rmSync(join(root, path), { recursive: true, force: true }) } }
+    },
+    close: () => shared?.remove(),
+  }
 }

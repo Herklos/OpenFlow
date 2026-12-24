@@ -20,7 +20,7 @@ export type Changes = {
 export const hashOf = (data: Buffer) => createHash("sha256").update(data).digest("hex")
 
 /** The content of a file under .flows/, or undefined. A link on the way could lead a write out of the project. */
-function current(root: string, path: string): Buffer | undefined {
+export function current(root: string, path: string): Buffer | undefined {
   const parts = [".flows", ...path.split("/")]
   for (let i = 1; i <= parts.length; i++) {
     const so = parts.slice(0, i).join("/")

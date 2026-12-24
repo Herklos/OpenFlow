@@ -19,7 +19,7 @@ function listPacks(context: Context) {
   context.out("built in:")
   for (const name of builtinNames(packsDir())) {
     const { manifest } = readPack(join(packsDir(), name))
-    context.out(`  ${name.padEnd(12)} ${manifest.version.padEnd(8)} ${oneLine(manifest.title)}${lock.has(name) ? "  (installed)" : ""}`)
+    context.out(`  ${name.padEnd(12)} ${oneLine(manifest.description.split(/(?<=\.)\s/)[0]!, 200)}${lock.has(name) ? "  (installed)" : ""}`)
   }
   context.out(lock.size ? "installed:" : "installed: none (openflow add <name|folder|git address>)")
   for (const [name, one] of lock) context.out(`  ${name.padEnd(12)} ${oneLine(one.version).padEnd(8)} from ${one.source.type === "builtin" ? "openflow" : oneLine(one.source.location)}`)

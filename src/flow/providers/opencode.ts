@@ -25,6 +25,8 @@ function toolLine(name: string, input: any): string {
   return name
 }
 
+const INSTALL = "Install it with: npm install -g @opencode/cli"
+
 export class OpencodeProvider implements AgentProvider {
   readonly name: string
   private config: Config
@@ -64,7 +66,10 @@ export class OpencodeProvider implements AgentProvider {
       catch (e) { return [`${this.name}: no opencode server at ${this.config.url}: ${clean((e as Error).message)}`] }
     }
     const r = spawnSync(this.bin(), ["--version"], { env: this.opts.env, encoding: "utf8", timeout: 20_000 })
-    return r.status === 0 ? [] : [`${this.name}: cannot run ${this.bin()}`]
+    if (r.status !== 0) return [`${this.name}: cannot run ${this.bin()}. ${INSTALL}`]
+    // 1.x has another server API: it would start and then fail the first agent node.
+    const version = /(\d+)\.\d+\.\d+/.exec(r.stdout)
+    return version && Number(version[1]) < 2 ? [`${this.name}: found opencode ${version[0]}, and OpenFlow needs 2.4 or later. ${INSTALL}`] : []
   }
 
   async close(): Promise<void> {

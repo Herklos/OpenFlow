@@ -3,7 +3,7 @@ title: Handle an incident
 description: Record an incident with a severity a person sets, follow it until it is closed and draft the review of a serious one.
 inputs:
   report: { type: string, title: What is happening, format: multiline, required: true }
-  asset: { type: string, title: Asset id, default: "" }
+  asset: { type: string, title: Asset, kind: it-asset, default: "" }
   reporter: { type: string, title: Reported by, default: "" }
   started: { type: string, title: Since, format: datetime, default: "" }
 # To open incidents from your monitoring, point its webhook at this flow.
@@ -43,11 +43,11 @@ nodes:
     action: create
     kind: incident
     fields:
-      title: "{{ nodes.assess.output.title ? nodes.assess.output.title : slice(inputs.report, 0, 80) }}"
+      title: "{{ or(nodes.assess.output.title, slice(inputs.report, 0, 80)) }}"
       severity: "{{ nodes.severity.output.choice }}"
-      asset: "{{ inputs.asset ? inputs.asset : null }}"
+      asset: "{{ or(inputs.asset, null) }}"
       reporter: "{{ inputs.reporter }}"
-      started: "{{ inputs.started ? inputs.started : now() }}"
+      started: "{{ or(inputs.started, now()) }}"
       impact: "{{ nodes.assess.output.impact }}"
     body: "{{ inputs.report }}"
   resolve:

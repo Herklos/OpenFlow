@@ -4,6 +4,7 @@ import { loadConfig, renderTemplate } from "../def/index.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { listRecords } from "../records/store.ts"
 import { didYouMean } from "../def/check.ts"
+import { makerOf } from "../catalog/families.ts"
 import { createRecord } from "../records/write.ts"
 import { prepareChild } from "../run/exec/flow.ts"
 import { renderValues } from "../run/exec/record.ts"
@@ -15,7 +16,7 @@ import type { EngineOptions } from "../run/index.ts"
 import { textOf, type Scope } from "../run/scope.ts"
 import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowRecord, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
 import { nodeAt, type Case, type Step } from "./file.ts"
-import { scratch } from "./scratch.ts"
+import { scratches } from "./scratch.ts"
 import { defaultChoice, defaultOutput, pick } from "./steps.ts"
 
 const MAX_STARTS = 300
@@ -71,7 +72,7 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
         renderValues(node, scope)
       } else if (node.type === "flow") {
         // The inputs of a subflow are checked even when the child does not run.
-        const prepared = prepareChild(root, config(), node, scope)
+        const prepared = prepareChild(root, config(), node, scope, !live)
         if (!prepared.ok) return fail(prepared.error, prepared.message, false)
       }
     } catch (e) {
@@ -112,6 +113,28 @@ function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map
   }
 }
 
+/** Whether a node of the flow, or of one it calls, asks git for something. */
+function usesGit(flows: Map<string, FlowDef>, flow: string, seen = new Set<string>()): boolean {
+  if (seen.has(flow)) return false
+  seen.add(flow)
+  return !!flows.get(flow)?.nodes.some((node) =>
+    ("isolation" in node && node.isolation === "worktree") || ("worktree_of" in node && node.worktree_of !== undefined) ||
+    ("access" in node && node.access === "read") || (node.type === "flow" && usesGit(flows, node.flow, seen)))
+}
+
+/**
+ * No model is asked, so the names flows use (`builder`, `reviewer`) each stand for a maker of their own:
+ * a case is not about which models this project can reach.
+ */
+function standIns(config: FlowsConfig, flows: Map<string, FlowDef>): Pick<FlowsConfig, "models" | "families"> {
+  const used = [...flows.values()].flatMap((def) => def.nodes.flatMap((node) => (node.type === "agent" && node.model && !makerOf(node.model, config) && !node.model.includes("/") ? [node.model] : [])))
+  const names = [...new Set([...Object.keys(config.models ?? {}), ...used])]
+  return {
+    models: Object.fromEntries(names.map((name) => [name, [`openflow-test/${name}/`]])),
+    families: [...names.map((name) => ({ contains: `openflow-test/${name}/`, family: `test-${name}` })), ...config.families],
+  }
+}
+
 /** Ids follow the order of the file, from 1. */
 function seed(root: string, test: Case) {
   if (!test.records) return
@@ -119,17 +142,22 @@ function seed(root: string, test: Case) {
   for (const { kind, values: { body, ...fields } } of test.records) createRecord(writer, kind, { fields, ...(typeof body === "string" ? { body } : {}) })
 }
 
-export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>): Promise<CaseRun> {
+export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>, shared?: ReturnType<typeof scratches>): Promise<CaseRun> {
   const config = loadConfig(project).config
   // A record node runs on the copy of .flows/; only a script or a subflow needs the files of the project.
   const whole = Object.entries(test.nodes).some(([key, steps]) => steps.some((s) => s.kind === "run") && nodeAt(flows, flows.get(flow)!, key)?.type !== "record")
   const branch = config.base_branch ?? "main"
-  const space = scratch(project, whole, branch)
+  const pool = shared ?? scratches(project, branch)
+  const space = pool.open(whole, whole || usesGit(flows, flow))
+  const remove = () => { space.remove(); if (!shared) pool.close() }
   const { root } = space
-  const settings = (): FlowsConfig => ({ ...loadConfig(root).config, worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch })
+  const settings = (): FlowsConfig => {
+    const now = loadConfig(root).config
+    return { ...now, ...standIns(now, flows), worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch }
+  }
 
   try { seed(root, test) } catch (e) {
-    space.remove()
+    remove()
     return { path: [], taken: [], trouble: `records: ${messageOf(e)}` }
   }
 
@@ -164,6 +192,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     killGraceMs: 200,
     stub: (node, at, scope) => answer(node, at.visit, scope),
     holdDue: true,
+    anyRecord: !test.records,
   }
   engine = new Engine(options)
 
@@ -205,7 +234,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
       const visit = engine.get(need.run)!.nodes[need.node]!.visit
       const step = pick(test.nodes[key], visit)
       const given = step?.kind === "choice" ? step : undefined
-      let choice = given?.choice ?? (node.type === "human" ? defaultChoice(node) : "")
+      let choice = given?.choice ?? defaultChoice(need.request)
       count()
       let by: string | undefined
       let note = given?.note
@@ -251,6 +280,6 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     return { path: [], taken: [], trouble: trouble ?? messageOf(e) }
   } finally {
     await engine.close()
-    space.remove()
+    remove()
   }
 }

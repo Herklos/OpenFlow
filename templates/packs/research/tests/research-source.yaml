@@ -15,7 +15,7 @@ cases:
   - name: a person screens it out
     inputs: { path: research/sources/blog.txt }
     nodes:
-      screen: { choice: exclude, note: Opinion only }
+      screen: { choice: exclude, fields: { reason: Opinion only } }
     expect:
       path: [screen, excluded]
   - name: left to screen later

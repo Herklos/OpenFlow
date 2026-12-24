@@ -2,9 +2,9 @@ version: 1
 title: Write a literature review
 description: Answer a question from the sources a person included, and nothing else. Every citation is matched to a record, a second model checks the claims, and a person decides what the answer is.
 inputs:
-  question: { type: string, title: Question id, required: true }
+  question: { type: string, title: Question, kind: question, required: true }
 nodes:
-  get: { type: record, action: get, kind: question, record: "{{ inputs.question }}" }
+  get: { type: record, action: get, kind: question, record: "{{ inputs.question }}", required: true }
   sources:
     type: record
     action: find
@@ -32,8 +32,7 @@ nodes:
         gaps: { type: string }
   cited:
     type: set
-    for_each: { items: nodes.write.output.cited }
-    values: { bad: "{{ item in pluck(nodes.sources.output, 'id') ? '' : item }}" }
+    values: { unknown: "{{ difference(nodes.write.output.cited, pluck(nodes.sources.output, 'id')) }}" }
   check:
     type: agent
     model: reviewer
@@ -49,20 +48,20 @@ nodes:
     prompt: |
       {{ inputs.question }}: {{ nodes.get.output.title }}, from {{ len(nodes.sources.output) }} included source(s).
       {{ len(nodes.unscreened.output) > 0 ? 'NOT SCREENED YET: ' + join(pluck(nodes.unscreened.output, 'id'), ', ') + '.' : '' }}
-      {{ len(nodes.cited.output) == len(where(nodes.cited.output, 'bad', '')) ? '' : 'CITES WHAT IS NOT AN INCLUDED SOURCE: ' + join(pluck(nodes.cited.output, 'bad'), ' ') }}
-      {{ len(nodes.cited.output) == 0 ? 'CITES NOTHING.' : '' }}
+      {{ len(nodes.cited.output.unknown) ? 'CITES WHAT IS NOT AN INCLUDED SOURCE: ' + join(nodes.cited.output.unknown, ' ') : '' }}
+      {{ len(nodes.write.output.cited) == 0 ? 'CITES NOTHING.' : '' }}
 
       {{ nodes.write.output.answer }}
 
-      Not answered: {{ default(nodes.write.output.gaps, 'nothing noted') }}
+      Not answered: {{ or(nodes.write.output.gaps, 'nothing noted') }}
       Second reading: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
 
       How sure are you of this answer?
     fields:
       confidence: { type: string, title: Confidence, enum: [low, moderate, high] }
     options:
-      - { id: accept, label: Accept as the answer }
-      - { id: watch, label: Accept and keep watching }
+      - { id: accept, label: Accept as the answer, requires: [confidence] }
+      - { id: watch, label: Accept and keep watching, requires: [confidence] }
       - { id: redo, label: Write it again (say what is wrong) }
       - { id: leave, label: Leave the question open, recommended: true }
   answered:

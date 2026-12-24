@@ -69,7 +69,7 @@ export function createStream(options: { root: string; runs: RunIndex; pingMs?: n
     }
     const removed = [...seen.keys()].some((id) => !next.has(id))
     seen = next
-    const files = `${signature(join(flowsDir, "flows"))}|${signature(join(flowsDir, "domains"))}|${signature(join(flowsDir, "config.yaml"))}|${signature(join(flowsDir, "state", "suspended.json"))}`
+    const files = `${signature(join(flowsDir, "flows"))}|${signature(join(flowsDir, "domains"))}|${signature(join(flowsDir, "config.yaml"))}|${signature(join(flowsDir, "packs.lock"))}|${signature(join(flowsDir, "state", "suspended.json"))}`
     if (announce && (files !== flows || removed)) broadcast({ type: "flows" })
     flows = files
     const kept = `${signature(join(flowsDir, "kinds"))}|${signature(join(flowsDir, "records"))}`

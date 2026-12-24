@@ -10,7 +10,7 @@ import { Button } from "../ui/button"
 import { Input } from "../ui/field"
 import { bringsText, findPacks, missing, orderPacks } from "./model.ts"
 import { PackDetail } from "./pack-detail"
-import type { PackRow, PacksPayload } from "./types.ts"
+import type { PackRow, PacksPayload } from "../../../../src/flow/web/contract.ts"
 import "../styles/settings.css"
 import "../styles/packs.css"
 

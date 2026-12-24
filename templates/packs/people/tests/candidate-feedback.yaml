@@ -5,7 +5,7 @@ cases:
     nodes:
       get: { output: { id: CAND-1, title: Ana, status: interview, fields: { role: ROLE-1 } } }
       ask: { choice: given, fields: { evidence: Built a parser } }
-      decide: { choice: offer }
+      decide: { choice: offer, fields: { reason: Meets every criterion } }
     expect:
       path: [get, role, ask, together, notes, decide, offer]
       skipped: [declined]
@@ -14,7 +14,8 @@ cases:
     inputs: { candidate: CAND-1, interviewers: [Sam] }
     nodes:
       get: { output: { id: CAND-1, title: Ana, status: interview, fields: { role: ROLE-1 } } }
-      decide: { choice: decline }
+      ask: { choice: given, fields: { evidence: Built a parser } }
+      decide: { choice: decline, fields: { reason: No parser experience } }
       tell: { output: { choice: sent } }
     expect:
       path: [decide, declined, tell]
@@ -22,6 +23,7 @@ cases:
     inputs: { candidate: CAND-1, interviewers: [Sam] }
     nodes:
       get: { output: { id: CAND-1, title: Ana, status: interview, fields: { role: ROLE-1 } } }
+      ask: { choice: given, fields: { evidence: Built a parser } }
     expect:
       skipped: [offer, declined]
   - name: only a candidate in interview gets feedback

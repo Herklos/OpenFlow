@@ -2,9 +2,9 @@ version: 1
 title: Remind one customer
 description: Draft a reminder for one late invoice. A person sends it, or not.
 inputs:
-  invoice: { type: string, title: Invoice id, required: true }
+  invoice: { type: string, title: Invoice, kind: invoice, when: "record.status == 'sent'", required: true }
 nodes:
-  get: { type: record, action: get, kind: invoice, record: "{{ inputs.invoice }}" }
+  get: { type: record, action: get, kind: invoice, record: "{{ inputs.invoice }}", required: true }
   draft:
     type: agent
     model: writer

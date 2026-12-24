@@ -38,7 +38,7 @@ const SAMPLES: [string, string][] = [
   ["email", "mock@example.com"], ["url", "https://example.com"], ["http or https URL", "https://example.com"],
 ]
 
-export function minimal(schema: OutputSchema): Json {
+export function minimal(schema: OutputSchema, items = 0): Json {
   if (schema.enum?.length) return schema.enum[0]!
   if (schema.type === "string") {
     // The schema read back from a prompt has no `format`, only the words that stand for it.
@@ -48,8 +48,8 @@ export function minimal(schema: OutputSchema): Json {
   }
   if (schema.type === "number") return 0
   if (schema.type === "boolean") return false
-  if (schema.type === "array") return []
-  return Object.fromEntries((schema.required ?? []).map((key) => [key, minimal(schema.properties?.[key] ?? { type: "string" })]))
+  if (schema.type === "array") return schema.items ? Array.from({ length: Math.min(items, 100) }, () => minimal(schema.items!, items)) : []
+  return Object.fromEntries((schema.required ?? []).map((key) => [key, minimal(schema.properties?.[key] ?? { type: "string" }, items)]))
 }
 
 const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, reject) => {
@@ -94,7 +94,7 @@ export class MockProvider implements AgentProvider {
       throw new ProviderError(f.code ?? "mock_failure", f.message ?? "scripted failure", f.kind ?? "agent", f.retryable ?? true)
     }
     const schema = step.reply === undefined ? findSchema(request.prompt) : undefined
-    const reply = step.reply ?? (schema ? minimal(schema) : `mock reply for ${request.node} (visit ${request.visit})`)
+    const reply = step.reply ?? (schema ? minimal(schema, this.config.items) : `mock reply for ${request.node} (visit ${request.visit})`)
     const text = typeof reply === "string" ? reply : JSON.stringify(reply)
     const session = request.session ?? `mock-${request.run}-${request.node}-${++this.count}`
     onEvent({ kind: "text", text, session })

@@ -29,6 +29,8 @@ export type EngineOptions = {
   killGraceMs?: number
   /** Due dates and reminders do not act by themselves. */
   holdDue?: boolean
+  /** Inputs may name records that do not exist (`openflow test`, for a case that gives none). */
+  anyRecord?: boolean
   /** `openflow test` answers an attempt here, before any work is done. `undefined` runs the node for real. */
   stub?: (node: FlowNode, at: Position, scope: Scope) => Outcome | undefined
 }

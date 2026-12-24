@@ -1,0 +1,50 @@
+// What an agent provider is given and gives back.
+import type { Json } from "./json.ts"
+import type { Usage } from "./runtime.ts"
+
+// ---- provider adapter --------------------------------------------------------------------------------------
+export type AgentRequest = {
+  run: string
+  node: string
+  visit: number
+  attempt: number
+  title: string
+  cwd: string
+  /** Project root; `.flows/` lives here and must stay read-only to the agent. */
+  root: string
+  model?: string
+  agent?: string
+  system?: string
+  /** Final prompt: templates resolved, skills and the output contract already appended by the engine. */
+  prompt: string
+  session?: string
+  env: Record<string, string>
+  options: { [key: string]: Json }
+  isolated: boolean
+  /** `access: read`: the provider passes what it can to keep the agent from writing. */
+  readonly?: boolean
+}
+export type AgentResult = { text: string; session?: string; model?: string; usage?: Usage }
+/** `activity` only says the agent is alive, for `idle_timeout`. */
+export type AgentEvent = { kind: "text" | "tool" | "status" | "activity"; text: string; session?: string }
+/** Throw ProviderError for failures. Honour `signal`: stop the work and reject. */
+export interface AgentProvider {
+  readonly name: string
+  run(request: AgentRequest, onEvent: (event: AgentEvent) => void, signal: AbortSignal): Promise<AgentResult>
+  /** One line per problem; empty when the provider is usable. */
+  check?(): Promise<string[]>
+  close?(): Promise<void>
+}
+export class ProviderError extends Error {
+  readonly code: string
+  /** `provider` failures move on to the next fallback model. */
+  readonly kind: "provider" | "agent"
+  readonly retryable: boolean
+  constructor(code: string, message: string, kind: "provider" | "agent" = "agent", retryable = true) {
+    super(message)
+    this.name = "ProviderError"
+    this.code = code
+    this.kind = kind
+    this.retryable = retryable
+  }
+}

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import { evaluate } from "../../def/index.ts"
 import { canonical } from "../../def/functions/index.ts"
 import type { ForEach, Json } from "../../types.ts"
+import { itemLabel, itemName } from "../items/label.ts"
 import type { Scope } from "../scope.ts"
 import { doneElsewhere } from "./store.ts"
 
@@ -18,7 +19,7 @@ export function onceOnly(root: string, flow: string, node: string, run: string, 
   const done = doneElsewhere(root, flow, node, run)
   const keys = items.map((item, index) => {
     const value = evaluate(each.once!, Object.assign({ ...scope }, { item, index }))
-    if (value === null || value === "") throw new Error(`for_each.once of item ${index} is empty: ${each.once}`)
+    if (value === null || value === "") throw new Error(`for_each.once of ${itemLabel(index, itemName(each, item, index, scope))} is empty: ${each.once}`)
     return keyOf(value)
   })
   const kept: number[] = []

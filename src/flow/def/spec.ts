@@ -4,8 +4,11 @@ import { equal, isObject } from "./expr-eval.ts"
 import { matchesType } from "./output.ts"
 import { formatProblem, looks } from "./value/look.ts"
 
-/** `inputs` and human `fields`. */
-export function inputSpecs(problems: Problems, path: string, value: Record<string, Json>): Record<string, InputSpec> {
+/** A default that is rendered when a question is asked. */
+export const isTemplated = (value: Json | undefined): boolean => value !== undefined && JSON.stringify(value).includes("{{")
+
+/** `inputs` and human `fields`. With `template`, a default may be a template, which it checks. */
+export function inputSpecs(problems: Problems, path: string, value: Record<string, Json>, template?: (path: string, value: Json) => void): Record<string, InputSpec> {
   return Object.fromEntries(Object.entries(value).map(([name, raw]): [string, InputSpec] => {
     const where = at(path, name)
     if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name) || name === "__proto__") problems.error(where, `invalid name "${name}"`)
@@ -13,7 +16,7 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       problems.error(where, "must be a map such as {type: string}")
       return [name, { type: "string" }]
     }
-    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum"])
+    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when"])
     const reader = new Reader(problems, where, raw)
     const type = reader.oneOf("type", ["string", "number", "boolean", "json"] as const) ?? "string"
     if (reader.get("type") === undefined) problems.error(at(where, "type"), "is required")
@@ -23,6 +26,16 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       if (spec.format !== "list") problems.error(at(where, "items"), "only goes with `format: list`")
       else if (!items.length) problems.error(at(where, "items"), "must be a non-empty list of strings")
       else spec.items = items
+    }
+    const kind = reader.string("kind")
+    if (kind !== undefined) {
+      if (type !== "string" || spec.format || reader.get("enum") !== undefined) problems.error(at(where, "kind"), "goes with `type: string` alone: the value is the id of a record")
+      spec.kind = kind
+    }
+    const when = reader.string("when")
+    if (when !== undefined) {
+      if (kind === undefined) problems.error(at(where, "when"), "only goes with `kind`")
+      spec.when = when
     }
     const description = reader.string("description")
     if (description !== undefined) spec.description = description
@@ -38,7 +51,10 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       }
     }
     const fallback = reader.get("default")
-    if (fallback !== undefined) {
+    if (template && isTemplated(fallback)) {
+      template(at(where, "default"), fallback!)
+      spec.default = fallback
+    } else if (fallback !== undefined) {
       if (!matchesType(type, fallback)) problems.error(at(where, "default"), `must be a ${type}`)
       else if (spec.enum && !spec.enum.some((option) => equal(option, fallback))) problems.error(at(where, "default"), "must be one of the enum values")
       else if (formatProblem(spec, fallback)) problems.error(at(where, "default"), formatProblem(spec, fallback)!)
@@ -114,7 +130,7 @@ export function humanOptions(reader: Reader): HumanOption[] {
     let option: HumanOption | undefined
     if (typeof item === "string") option = { id: item, label: item }
     else if (isObject(item)) {
-      knownKeys(reader.problems, where, item, ["id", "label", "description", "recommended"])
+      knownKeys(reader.problems, where, item, ["id", "label", "description", "recommended", "when", "requires"])
       const inner = new Reader(reader.problems, where, item)
       const id = inner.string("id")
       if (id !== undefined) {
@@ -123,6 +139,10 @@ export function humanOptions(reader: Reader): HumanOption[] {
         if (description !== undefined) option.description = description
         const recommended = inner.boolean("recommended")
         if (recommended !== undefined) option.recommended = recommended
+        const when = inner.string("when")
+        if (when !== undefined) option.when = when
+        const requires = inner.strings("requires")
+        if (requires !== undefined) option.requires = requires
       }
     }
     if (!option?.id) reader.problems.error(where, "needs a string, or a map with an id")

@@ -60,13 +60,29 @@ export function offers(providers: unknown, integrations: unknown, models: ModelI
   return [...out.values()].sort((a, b) => a.id.localeCompare(b.id))
 }
 
-async function fromServer(root: string, target: Target): Promise<Omit<Catalog, "at" | "bin" | "source">> {
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+/** opencode answers before it has read its catalog: the lists are empty, then fill up. Read until they hold still. */
+async function settled<T>(read: () => Promise<T>, size: (value: T) => number, timeoutMs: number): Promise<T> {
+  const end = Date.now() + timeoutMs
+  for (let last = -1; ;) {
+    const value = await read()
+    const now = size(value)
+    if ((now > 0 && now === last) || Date.now() >= end) return value
+    last = now
+    await sleep(now ? 300 : 150)
+  }
+}
+
+async function fromServer(root: string, target: Target, settleMs: number): Promise<Omit<Catalog, "at" | "bin" | "source">> {
   const where = `?location[directory]=${encodeURIComponent(root)}`
   const get = (path: string) => call(target, "GET", `${path}${where}`, undefined, AbortSignal.timeout(30_000)).then((r: any) => r?.data)
-  const [providers, raw, integrations, fallback] = await Promise.all([
-    get("/api/provider"), get("/api/model"), get("/api/integration").catch(() => []), get("/api/model/default").catch(() => undefined),
-  ])
+  const [providers, raw, integrations] = await settled(
+    () => Promise.all([get("/api/provider"), get("/api/model"), get("/api/integration").catch(() => [])]),
+    (lists) => lists.reduce((sum, l) => sum + list(l).length, 0), settleMs,
+  )
   if (!Array.isArray(raw)) throw new Error("opencode listed no models")
+  const fallback = await get("/api/model/default").catch(() => undefined)
   const models = raw.flatMap((m) => model(m) ?? []).sort((a, b) => a.ref.localeCompare(b.ref))
   const chosen = model(fallback)?.ref
   return { providers: offers(providers, integrations, models), models, ...(chosen ? { default: chosen } : {}) }
@@ -85,17 +101,18 @@ async function fromCli(bin: string, env: NodeJS.ProcessEnv): Promise<Omit<Catalo
   return { providers, models }
 }
 
-export type ReadOptions = { env?: NodeJS.ProcessEnv; timeoutMs?: number }
+export type ReadOptions = { env?: NodeJS.ProcessEnv; timeoutMs?: number; /** How long opencode may take to fill its lists. */ settleMs?: number }
 
 /** Undefined when no opencode can be asked. */
 export async function readCatalog(root: string, config: FlowsConfig, options: ReadOptions = {}): Promise<Catalog | undefined> {
   const env = options.env ?? process.env
   const own = opencodeOf(config, env)
+  const settleMs = options.settleMs ?? 10_000
   const done = (source: Catalog["source"], found: Omit<Catalog, "at" | "bin" | "source">): Catalog => ({ at: new Date().toISOString(), bin: own.url ?? own.bin, source, ...found })
   try {
-    if (own.url) return done("server", await fromServer(root, { url: own.url, password: own.password }))
+    if (own.url) return done("server", await fromServer(root, { url: own.url, password: own.password }, settleMs))
     const server = await serve({ bin: own.bin, root, env, log: () => {}, timeoutMs: options.timeoutMs ?? 30_000 })
-    try { return done("server", await fromServer(root, server)) } finally { await server.stop() }
+    try { return done("server", await fromServer(root, server, settleMs)) } finally { await server.stop() }
   } catch {
     const found = own.url ? undefined : await fromCli(own.bin, env)
     return found && done("cli", found)

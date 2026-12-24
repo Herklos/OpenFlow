@@ -1,6 +1,8 @@
+import { checkRecordSpecs } from "../records/inputs.ts"
 import { createHash } from "node:crypto"
 import type { Budget, FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow } from "../types.ts"
 import { duration, ID, knownKeys, type Locate, Problems, Reader, readYaml } from "./check.ts"
+import { sharedArtifacts } from "./auto/shared.ts"
 import { parseTriggers } from "./auto/triggers.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { parseScreens } from "./domain/screens.ts"
@@ -62,6 +64,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   if (top.get("version") !== 1) problems.error("version", top.get("version") === undefined ? 'add "version: 1"' : "must be 1")
   if (top.get("name") !== undefined && top.get("name") !== name) problems.error("name", `the file name is the flow name, "${name}"`)
   const inputs = inputSpecs(problems, "inputs", top.object("inputs") ?? {})
+  checkRecordSpecs(problems, "inputs", inputs, ctx.root)
   const defaults = nodeDefaults(problems, top.object("defaults") ?? {})
   const entries = rawNodes(problems, top.get("nodes"))
   const keys = entries.flatMap(([, node]) => (Array.isArray(node.save) ? node.save.filter((key) => typeof key === "string") : []))
@@ -72,6 +75,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   if (nodes.length === entries.length) {
     checkStructure(problems, nodes, edges)
     checkWrites(problems, nodes, edges)
+    sharedArtifacts(problems, nodes)
   }
 
   for (const node of nodes) {

@@ -87,17 +87,39 @@ function parse(source: string, name: string): { kind: LoadedKind; problems: Prob
   return { kind, problems, def: raw && build(problems, raw, name) }
 }
 
+let held: Map<string, LoadedKind[]> | undefined
+
+/** Every record node of every flow asks for the kinds: within `read`, which must not wait, they are read once. */
+export function holdingKinds<T>(read: () => T): T {
+  if (held) return read()
+  held = new Map()
+  try { return read() } finally { held = undefined }
+}
+
+/** Unchanged files are not parsed again. */
+let last: { key: string; kinds: LoadedKind[] } | undefined
+
 /** Every kind file, the broken ones with their problems and no `def`. */
 export function loadKinds(root: string): LoadedKind[] {
+  const known = held?.get(root)
+  if (known) return known
+  const kinds = readKinds(root)
+  held?.set(root, kinds)
+  return kinds
+}
+
+function readKinds(root: string): LoadedKind[] {
   let files: string[]
   try {
     files = readdirSync(join(root, ".flows", "kinds")).filter((file) => file.endsWith(".yaml")).sort()
   } catch {
     return []
   }
-  const all = files.map((file) => {
+  const sources = files.map((file) => ({ file, read: readFlowFile(root, "kinds", file) }))
+  const key = JSON.stringify([root, sources])
+  if (last?.key === key) return last.kinds
+  const all = sources.map(({ file, read }) => {
     const name = file.slice(0, -".yaml".length)
-    const read = readFlowFile(root, "kinds", file)
     if ("text" in read) return parse(read.text, name)
     const problems = new Problems()
     problems.error("", read.error)
@@ -118,5 +140,6 @@ export function loadKinds(root: string): LoadedKind[] {
     problems.place()
     if (def && !problems.failed) kind.def = def
   }
-  return all.map((one) => one.kind)
+  last = { key, kinds: all.map((one) => one.kind) }
+  return last.kinds
 }

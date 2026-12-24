@@ -38,10 +38,6 @@ nodes:
       properties:
         verdict: { type: string, enum: [problem, ok] }
         notes: { type: string }
-  lines:
-    type: set
-    for_each: { items: nodes.plan.output.lessons }
-    values: { text: "{{ index + 1 }}. {{ item.title }}: {{ item.objective }}" }
   approve:
     type: human
     prompt: |
@@ -55,7 +51,7 @@ nodes:
       Rubric:
       {{ nodes.plan.output.rubric }}
 
-      {{ join(pluck(nodes.lines.output, 'text'), '\n') }}
+      {{ lines(nodes.plan.output.lessons, '- {title}: {objective}') }}
 
       Alignment: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
     options:
@@ -67,7 +63,7 @@ nodes:
     action: create
     kind: course
     fields:
-      title: "{{ nodes.plan.output.title ? nodes.plan.output.title : inputs.subject }}"
+      title: "{{ or(nodes.plan.output.title, inputs.subject) }}"
       learners: "{{ inputs.learners }}"
       outcomes: "{{ nodes.plan.output.outcomes }}"
       assessment: "{{ nodes.plan.output.assessment }}"
@@ -78,14 +74,14 @@ nodes:
     kind: lesson
     for_each: { items: nodes.plan.output.lessons, max_parallel: 1 }
     fields:
-      title: "{{ item.title ? item.title : 'Lesson ' + (index + 1) }}"
+      title: "{{ or(item.title, 'Lesson ' + (index + 1)) }}"
       course: "{{ nodes.save.output.id }}"
       number: "{{ index + 1 }}"
       objective: "{{ item.objective }}"
       minutes: "{{ inputs.minutes }}"
   stop: { type: set, values: { created: false } }
 edges:
-  - plan -> check -> lines -> approve
+  - plan -> check -> approve
   - { from: approve, to: save, when: "output.choice == 'create'" }
   - save -> lessons
   - { from: approve, to: plan, when: "output.choice == 'redo'", loop: { max: 3 } }

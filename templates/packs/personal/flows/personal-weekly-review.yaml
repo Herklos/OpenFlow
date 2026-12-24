@@ -60,7 +60,7 @@ nodes:
     record: "{{ item.id }}"
     fields:
       status: "{{ nodes.ask.output[index].choice == 'pause' ? 'paused' : nodes.ask.output[index].choice == 'done' ? 'done' : nodes.ask.output[index].choice == 'drop' ? 'dropped' : 'active' }}"
-      next_step: "{{ nodes.ask.output[index].fields.next_step ? nodes.ask.output[index].fields.next_step : null }}"
+      next_step: "{{ or(nodes.ask.output[index].fields.next_step, null) }}"
 edges:
   - period -> goals -> done -> open
   - { from: open, to: reflect, when: "len(nodes.goals.output) + len(nodes.done.output) + len(output) > 0" }
