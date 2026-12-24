@@ -1,0 +1,128 @@
+// What adding, updating and removing a pack would do to the files. Nothing here writes until `apply`.
+import { createHash } from "node:crypto"
+import { lstatSync, readFileSync, rmdirSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { applyPlan, type Plan } from "../../install.ts"
+import { LOCK, lockText, type Installed, type Lock } from "./lock.ts"
+import { PackError, type Pack } from "./manifest.ts"
+import type { Source } from "./source.ts"
+
+export type Changes = {
+  writes: { path: string; data: Buffer; how: "create" | "replace" | "new" }[]
+  deletes: string[]
+  /** Files that are there with other content: nothing is written while there is one. */
+  conflicts: { path: string; why: string }[]
+  /** Said to the person: files of theirs that are left as they are. */
+  kept: { path: string; why: string }[]
+  lock: Lock
+}
+
+export const hashOf = (data: Buffer) => createHash("sha256").update(data).digest("hex")
+
+/** The content of a file under .flows/, or undefined. A link on the way could lead a write out of the project. */
+function current(root: string, path: string): Buffer | undefined {
+  const parts = [".flows", ...path.split("/")]
+  for (let i = 1; i <= parts.length; i++) {
+    const so = parts.slice(0, i).join("/")
+    const stat = lstatSync(join(root, so), { throwIfNoEntry: false })
+    if (!stat) return undefined
+    if (stat.isSymbolicLink()) throw new PackError(`${so} is a link: packs do not write through links; replace it with a real file or folder`)
+    if (i < parts.length ? !stat.isDirectory() : !stat.isFile()) throw new PackError(`${so} is in the way: it should be a ${i < parts.length ? "folder" : "file"}`)
+  }
+  return readFileSync(join(root, ".flows", path))
+}
+
+const others = (lock: Lock, name: string) => [...lock].filter(([other]) => other !== name)
+
+export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, replace: string[]): Changes {
+  const { name, version, title } = pack.manifest
+  if (lock.has(name)) throw new PackError(`${name} is already installed: openflow packs update ${name}`)
+  const changes: Changes = { writes: [], deletes: [], conflicts: [], kept: [], lock: new Map(lock) }
+  const files: Record<string, string> = {}
+  const replaced = new Set<string>()
+  for (const [path, data] of pack.files) {
+    const have = current(root, path)
+    files[path] = hashOf(data)
+    if (have === undefined) changes.writes.push({ path, data, how: "create" })
+    else if (hashOf(have) !== files[path]) {
+      const owner = others(lock, name).find(([, one]) => one.files[path] !== undefined)?.[0]
+      if (replace.includes(path)) {
+        replaced.add(path)
+        changes.writes.push({ path, data, how: "replace" })
+      } else changes.conflicts.push({ path, why: owner ? `installed by the pack ${owner}, with other content` : "is already there, with other content" })
+    }
+  }
+  const unused = replace.filter((path) => !replaced.has(path))
+  if (unused.length) throw new PackError(`--replace ${unused[0]}: that file is not in conflict`)
+  changes.lock.set(name, { version, title, source, files })
+  // A replaced file is no longer the one the other pack wrote.
+  for (const [other, one] of others(lock, name)) {
+    if ([...replaced].some((path) => one.files[path] !== undefined)) changes.lock.set(other, { ...one, files: Object.fromEntries(Object.entries(one.files).filter(([path]) => !replaced.has(path))) })
+  }
+  return changes
+}
+
+export function planUpdate(root: string, lock: Lock, name: string, pack: Pack): Changes {
+  const installed = lock.get(name)!
+  if (pack.manifest.name !== name) throw new PackError(`the source of ${name} now holds a pack named ${pack.manifest.name}: remove ${name} and add that one`)
+  const changes: Changes = { writes: [], deletes: [], conflicts: [], kept: [], lock: new Map(lock) }
+  const files: Record<string, string> = {}
+  for (const [path, data] of pack.files) {
+    const have = current(root, path)
+    const want = hashOf(data)
+    const was = installed.files[path]
+    files[path] = want
+    if (have === undefined) {
+      if (was === undefined) changes.writes.push({ path, data, how: "create" })
+      else changes.kept.push({ path, why: "you deleted it: not written again" })
+      continue
+    }
+    const now = hashOf(have)
+    if (now === want) continue
+    if (now === was) changes.writes.push({ path, data, how: "replace" })
+    else if (was !== want) changes.writes.push({ path: `${path}.new`, data, how: "new" })
+  }
+  for (const [path, was] of Object.entries(installed.files)) {
+    if (pack.files.has(path)) continue
+    const have = current(root, path)
+    if (have === undefined || others(lock, name).some(([, one]) => one.files[path] !== undefined)) continue
+    if (hashOf(have) === was) changes.deletes.push(path)
+    else changes.kept.push({ path, why: "no longer in the pack; you changed it, so it stays" })
+  }
+  const { version, title } = pack.manifest
+  changes.lock.set(name, { version, title, source: installed.source, files })
+  return changes
+}
+
+export function planRemove(root: string, lock: Lock, name: string): Changes {
+  const changes: Changes = { writes: [], deletes: [], conflicts: [], kept: [], lock: new Map(lock) }
+  for (const [path, was] of Object.entries(lock.get(name)!.files)) {
+    const have = current(root, path)
+    if (have === undefined) continue
+    const owner = others(lock, name).find(([, one]) => one.files[path] !== undefined)?.[0]
+    if (owner) changes.kept.push({ path, why: `also part of the pack ${owner}` })
+    else if (hashOf(have) === was) changes.deletes.push(path)
+    else changes.kept.push({ path, why: "you changed it" })
+  }
+  changes.lock.delete(name)
+  return changes
+}
+
+export const changed = (lock: Lock, name: string, changes: Changes) =>
+  changes.writes.length > 0 || changes.deletes.length > 0 || JSON.stringify(lock.get(name)) !== JSON.stringify(changes.lock.get(name) as Installed | undefined)
+
+export function apply(root: string, changes: Changes): void {
+  if (changes.conflicts.length) throw new PackError("nothing written: there are conflicts")
+  const plan: Plan = [
+    ...changes.writes.map(({ path, data }) => ({ path: `.flows/${path}`, data })),
+    ...changes.deletes.map((path) => ({ path: `.flows/${path}` })),
+    { path: LOCK, data: lockText(changes.lock) },
+  ]
+  applyPlan(root, plan)
+  // Folders the pack leaves empty go too, the top ones of .flows/ included.
+  for (const path of changes.deletes) {
+    for (let dir = dirname(path); dir !== "."; dir = dirname(dir)) {
+      try { rmdirSync(join(root, ".flows", dir)) } catch { break }
+    }
+  }
+}
