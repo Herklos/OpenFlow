@@ -232,7 +232,8 @@ export class Engine {
     let executingHere = 0
     for (const other of this.runs.values()) {
       const { fold } = other
-      if (!fold.run.parent && fold.started && !TERMINAL.has(fold.run.status)) activeRuns++
+      // A run that only waits, or is paused, holds no slot. One that moves again may go over max_runs for a while.
+      if (!fold.run.parent && fold.run.status === "running") activeRuns++
       for (const node of fold.run.def.nodes) {
         const meta = fold.nodes[node.id]!
         if (!meta.active || !executes(node)) continue

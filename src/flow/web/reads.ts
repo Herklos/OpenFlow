@@ -4,7 +4,7 @@ import { basename, join } from "node:path"
 import { loadConfig, loadDomains, loadFlow, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
-import { nodeDir } from "../run/journal.ts"
+import { hydrateUpTo, nodeDir } from "../run/journal.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData } from "../screens/index.ts"
@@ -16,6 +16,8 @@ import type { RunIndex } from "./runs.ts"
 export const FLOW_NAME = /^[a-z][a-z0-9_-]{0,127}$/
 export const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
 const LOG_CHUNK = 256 * 1024
+/** Spilled values put back into one /events reply. */
+const EVENT_FILES_MAX = 8 * 1024 * 1024
 const PROVIDERS_TTL_MS = 60_000
 
 export type ReadContext = { root: string; write: boolean; version: string; runs: RunIndex }
@@ -186,10 +188,13 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
   if (parts.length === 2 && head === "domains") return ok(domainPayload(ctx, id!))
   if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!))
-  if (parts.length === 2 && head === "runs") return ok({ run: existingRun(ctx, id!) })
+  if (parts.length === 2 && head === "runs") {
+    const run = existingRun(ctx, id!)
+    return ok({ run, usage_total: ctx.runs.list().find((r) => r.id === run.id)?.usage_total ?? run.usage })
+  }
   if (parts.length === 3 && head === "runs" && tail === "events") {
     existingRun(ctx, id!)
-    return ok({ events: readEvents(ctx.root, id!, count(query.get("after"), 0)) })
+    return ok({ events: hydrateUpTo(ctx.root, id!, readEvents(ctx.root, id!, count(query.get("after"), 0)), EVENT_FILES_MAX) })
   }
   if (parts.length === 3 && head === "runs" && tail === "log") return ok(logPayload(ctx, id!, query))
 }

@@ -46,7 +46,7 @@ export async function testFlow(root: string, flow: string, flows: Map<string, Fl
   if (!flows.has(flow)) {
     // Why the flow is not valid says more than the fact that it is not.
     const loaded = loadFlows(root, loadConfig(root).config).find((f) => f.name === flow)
-    if (loaded) result.problems = loaded.problems.map((p) => ({ ...p, path: `${loaded.file}: ${p.path}` }))
+    if (loaded) Object.assign(result, { file: loaded.file, problems: loaded.problems })
   }
   if (result.problems.length) return result
   const runs: CaseRun[] = []

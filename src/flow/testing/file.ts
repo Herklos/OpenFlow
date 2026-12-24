@@ -97,6 +97,12 @@ function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>,
 
 export function parseTestFile(source: string, flow: string, flows: Map<string, FlowDef>): TestFile {
   const problems = new Problems()
+  const result = readTestFile(problems, source, flow, flows)
+  problems.place()
+  return result
+}
+
+function readTestFile(problems: Problems, source: string, flow: string, flows: Map<string, FlowDef>): TestFile {
   const result: TestFile = { flow, cases: [], problems: problems.list }
   const def = flows.get(flow)
   if (!def) {

@@ -1,11 +1,16 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
-import type { FlowEvent, FlowNode, Gesture, HumanRequest, Json, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { EdgeStatus, FlowEvent, FlowNode, Gesture, HumanRequest, Json, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
 
-export type RunSummary = { id: string; flow: string; title?: string; status: RunStatus; trigger: RunState["trigger"]; parent?: RunState["parent"]; created_at: string; started_at?: string; ended_at?: string; usage: Usage; nodes: Partial<Record<NodeStatus, number>>; active: string[]; error?: RunState["error"] }
+export type RunSummary = { id: string; flow: string; title?: string; status: RunStatus; trigger: RunState["trigger"]; parent?: RunState["parent"]; created_at: string; started_at?: string; first_started_at?: string; ended_at?: string; usage: Usage; nodes: Partial<Record<NodeStatus, number>>; active: string[]; error?: RunState["error"]
+  /** `usage` of the run and of every subflow run it started. Do not add it up over a run and its children. */
+  usage_total: Usage
+  /** From the definition the run pinned. `def_hash` is equal for runs of the same pinned definition. */
+  flow_title?: string; def_hash: string
+  steps: Record<string, NodeStatus>; track: Record<string, EdgeStatus> }
 export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary }
 
 /** GET /api/flow/flows */
@@ -21,7 +26,7 @@ export type ValidatePayload = { flow: LoadedFlow }
 /** GET /api/flow/runs?flow=&status=&limit= (newest first) */
 export type RunsPayload = { runs: RunSummary[] }
 /** GET /api/flow/runs/:id */
-export type RunPayload = { run: RunState }
+export type RunPayload = { run: RunState; usage_total: Usage }
 /** GET /api/flow/runs/:id/events?after=<seq> */
 export type EventsPayload = { events: FlowEvent[] }
 /** GET /api/flow/runs/:id/log?node=&visit=&index=&offset= : bytes from offset, at most 256 KB. */
@@ -72,10 +77,12 @@ export type ScreenCard = {
   /** A person has to act: a decision, an interrupted node or a run paused over its budget. */
   waiting: boolean
   created_at: string
+  /** The first start, also after a retry. */
   started_at?: string
   ended_at?: string
   /** Up to now for a run that has not ended. */
   duration_ms?: number
+  /** Subflows included. */
   cost_usd?: number
   error?: string
 }

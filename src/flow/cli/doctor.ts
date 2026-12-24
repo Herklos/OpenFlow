@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { gitBin } from "../../root.ts"
 import { sandboxStatus } from "../../sandbox.ts"
+import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { rejectedDir } from "../host/inbox.ts"
@@ -13,7 +14,6 @@ import { verifyRun } from "../run/index.ts"
 import { runIds } from "../run/read.ts"
 import type { FlowsConfig } from "../types.ts"
 import { formatProblem, oneLine, parse, projectConfig, projectRoot, USAGE, version, type Command } from "./common.ts"
-import { commitWarnings, problemsOf } from "./flows.ts"
 import { INSTALL } from "./init.ts"
 import { spawnSync } from "node:child_process"
 
@@ -60,8 +60,11 @@ export const doctor: Command = async (context, argv) => {
   for (const flow of flows) for (const p of [...problemsOf(root, flow), ...commitWarnings(root, flows, flow)]) row(p.severity === "error" ? "fail" : "warn", "flow", formatProblem(flow.file, p))
   row("ok", "flows", `${flows.length} found`)
   if (!problems.some((p) => p.severity === "error")) {
+    // A provider that no agent node names does not stop a run.
+    const used = new Set(flows.flatMap((f) => (f.def?.nodes ?? []).flatMap((n) => (n.type === "agent" ? [n.provider] : []))))
     for (const p of await checks(root, config)) {
-      for (const problem of p.problems) row("fail", "provider", `${p.name}: ${oneLine(problem, 500)}`)
+      const unused = used.has(p.name) ? "" : " (no flow uses it)"
+      for (const problem of p.problems) row(unused ? "warn" : "fail", "provider", `${p.name}: ${oneLine(problem, 500)}${unused}`)
       if (!p.problems.length) row("ok", "provider", p.name)
     }
   }

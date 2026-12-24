@@ -5,8 +5,9 @@ import { hostStatus } from "../host/index.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
 import { runDir } from "../run/journal.ts"
 import { runIds } from "../run/read.ts"
-import type { NodeState, RunState } from "../types.ts"
+import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
+import { createRunIndex } from "../web/runs.ts"
 import { clean, CliError, findRun, oneLine, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
@@ -22,17 +23,17 @@ export const runs: Command = (context, argv) => {
 
 const took = (from?: string, to?: string) => (from ? span((to ? Date.parse(to) : Date.now()) - Date.parse(from)) : "")
 
-function spent(usage: { input_tokens?: number; output_tokens?: number; cost_usd?: number }[]): string {
+function spent(usage: Usage[]): string {
   const sum = (key: "input_tokens" | "output_tokens" | "cost_usd") => usage.reduce((total, u) => total + (u?.[key] ?? 0), 0)
   const tokens = sum("input_tokens") + sum("output_tokens")
   const cost = sum("cost_usd")
   return [tokens ? `${tokens} tokens` : "", cost ? `$${cost.toFixed(4)}` : ""].filter(Boolean).join("  ")
 }
 
-/** Duration, model, tokens and cost, over all attempts of the node. */
-function figures(node: NodeState): string {
+/** Duration, model, tokens and cost, over all attempts of the node. `below`: what the subflows of a flow node used. */
+function figures(node: NodeState, below: Usage[]): string {
   if (!node.started_at) return ""
-  return [took(node.started_at, node.ended_at), node.model ?? "", spent(node.attempts.map((a) => a.usage!))].filter(Boolean).join("  ")
+  return [took(node.started_at, node.ended_at), node.model ?? "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ")
 }
 
 /** What the owner can do now, as commands. */
@@ -52,13 +53,15 @@ export const status: Command = (context, argv) => {
   const root = projectRoot(context.cwd)
   const run = findRun(root, args.args[0]!)
   context.out(`${run.id}  ${run.flow}  ${run.status}${run.title ? `  ${oneLine(run.title)}` : ""}`)
-  const total = [took(run.started_at, run.ended_at), spent([run.usage])].filter(Boolean).join("  ")
+  const summaries = createRunIndex(root).list()
+  const own = summaries.find((s) => s.id === run.id)
+  const total = [took(run.first_started_at ?? run.started_at, run.ended_at), spent([own?.usage_total ?? run.usage])].filter(Boolean).join("  ")
   if (total) context.out(`  took ${total}`)
   for (const node of Object.values(run.nodes)) {
     const items = node.items ? `  ${node.items.done}/${node.items.total} items` : ""
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
-    const detail = figures(node)
+    const detail = figures(node, summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total))
     context.out(`  ${node.id.padEnd(16)} ${node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}`)
   }
   // A question asked inside a subflow is answered there.

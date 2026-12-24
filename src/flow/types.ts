@@ -236,7 +236,10 @@ export type RunState = {
   edges: Record<string, { status: EdgeStatus; loops: number }>
   usage: Usage
   created_at: string
+  /** The start of the current execution: a retry resets it, and timeouts count from it. */
   started_at?: string
+  /** Set by a retry: the first start. Elapsed times shown to a person count from `first_started_at ?? started_at`. */
+  first_started_at?: string
   ended_at?: string
   seq: number
 }

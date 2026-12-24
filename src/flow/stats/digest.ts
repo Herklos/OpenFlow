@@ -80,7 +80,7 @@ export function digest(events: FlowEvent[], id: string): RunFacts | undefined {
   const ended = (run.status === "succeeded" || run.status === "failed") && run.ended_at && run.started_at
   return {
     id: run.id, flow: run.flow, parent: run.parent?.run, status: run.status, created: Date.parse(run.created_at),
-    duration: ended ? Date.parse(run.ended_at!) - Date.parse(run.started_at!) : undefined,
+    duration: ended ? Date.parse(run.ended_at!) - Date.parse(run.first_started_at ?? run.started_at!) : undefined,
     visits, attempts, waits, loops, first_pass: firstPass,
   }
 }

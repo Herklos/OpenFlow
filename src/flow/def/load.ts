@@ -35,18 +35,18 @@ function crossCheck(all: Map<string, Parsed>): void {
   for (const { flow } of all.values()) if (flow.problems.some((problem) => problem.severity === "error")) delete flow.def
 }
 
-export function loadFlows(root: string, config: FlowsConfig): LoadedFlow[] {
+/** `draft` is a flow text not yet saved: it is read in place of its file. */
+export function loadFlows(root: string, config: FlowsConfig, draft?: { name: string; source: string }): LoadedFlow[] {
   const dir = join(root, ".flows", "flows")
-  let files: string[]
+  let files: string[] = []
   try {
-    files = readdirSync(dir).filter((file) => file.endsWith(".yaml")).sort()
-  } catch {
-    return []
-  }
-  const flowNames = files.map((file) => file.slice(0, -".yaml".length))
+    files = readdirSync(dir).filter((file) => file.endsWith(".yaml"))
+  } catch { /* no flows yet */ }
+  const flowNames = [...new Set([...files.map((file) => file.slice(0, -".yaml".length)), ...(draft ? [draft.name] : [])])].sort()
   const all = new Map(flowNames.map((name): [string, Parsed] => {
     try {
-      return [name, parseSource(readFileSync(join(dir, `${name}.yaml`), "utf8"), name, { root, config, flowNames })]
+      const source = name === draft?.name ? draft.source : readFileSync(join(dir, `${name}.yaml`), "utf8")
+      return [name, parseSource(source, name, { root, config, flowNames })]
     } catch (error) {
       const problem = { path: "", message: `cannot read the file: ${(error as Error).message}`, severity: "error" as const }
       return [name, { flow: { name, file: `.flows/flows/${name}.yaml`, problems: [problem], hash: "" }, nodes: [] }]

@@ -20,7 +20,7 @@ export function figures(data: ScreenData, runs: RunSummary[]): MetricFigures {
     // A cancelled run says nothing about the flow.
     success_rate: succeeded + failed ? succeeded / (succeeded + failed) : null,
     median_duration_ms: median(runs.flatMap((run) => (run.ended_at ? duration(data, run) ?? [] : []))),
-    cost_usd: round(runs.reduce((sum, run) => sum + (run.usage.cost_usd ?? 0), 0)),
+    cost_usd: round(runs.reduce((sum, run) => sum + (run.usage_total.cost_usd ?? 0), 0)),
   }
 }
 

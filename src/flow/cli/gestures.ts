@@ -5,9 +5,10 @@ import { gestureResult, sendGesture } from "../host/inbox.ts"
 import { checkFields } from "../run/exec/human.ts"
 import { readNeeds, readRun } from "../run/index.ts"
 import type { Gesture, RunState } from "../types.ts"
+import type { NeedItem } from "../web/contract.ts"
 import { CliError, findRun, pairs, parse, projectConfig, projectRoot, QUEUED, USAGE, whole, type Command, type Context } from "./common.ts"
-import { fieldValue } from "./follow.ts"
-import { applyHere, carry, openHost } from "./hosting.ts"
+import { fieldValue, treeOf } from "./follow.ts"
+import { applyHere, carry, decideCommand, openHost } from "./hosting.ts"
 
 type Owned = Exclude<Gesture, { type: "start" }>
 
@@ -37,16 +38,29 @@ async function move(context: Context, root: string, run: RunState, gesture: Owne
   return carry(context, { root, id: top.id, host, gesture, header: done })
 }
 
+/** Questions asked in the subflows of a flow node. `index` picks an item of the node when it fans out, else of the question. */
+function below(root: string, run: RunState, node: string, index?: number): NeedItem[] {
+  const found = run.def.nodes.find((n) => n.id === node)
+  if (found?.type !== "flow") return []
+  const children = run.nodes[node]!.children
+  const picked = found.for_each && index !== undefined ? [children[index]] : children
+  const ids = new Set(picked.filter((id): id is string => !!id).flatMap((id) => treeOf(root, id).map((r) => r.id)))
+  return readNeeds(root).filter((need) => ids.has(need.run) && (found.for_each || index === undefined || need.index === index))
+}
+
 export const decide: Command = (context, argv) => {
   const args = parse(argv, { note: "string", field: "list", index: "string", detach: "boolean" }, 3, 3, USAGE.decide)
   const root = projectRoot(context.cwd)
   const [ref, node, choice] = args.args as [string, string, string]
   const run = findRun(root, ref)
   const index = whole(args.text("index"), "--index")
-  const asking = readNeeds(root).filter((need) => need.run === run.id && need.node === node && (index === undefined || need.index === index))
-  if (!asking.length) throw new CliError(`${node} in ${run.id} is not waiting for a decision`)
+  let asking = readNeeds(root).filter((need) => need.run === run.id && need.node === node && (index === undefined || need.index === index))
   if (asking.length > 1) throw new CliError(`${node} asks for ${asking.length} items: name one with --index`)
+  if (!asking.length) asking = below(root, run, node, index)
+  if (!asking.length) throw new CliError(`${node} in ${run.id} is not waiting for a decision`)
+  if (asking.length > 1) throw new CliError([`${asking.length} questions wait below ${node}: answer one of them`, ...asking.map((n) => `  ${decideCommand(n)}`)].join("\n"))
   const need = asking[0]!
+  const target = need.run === run.id ? run : findRun(root, need.run)
   const options = need.request.options.map((o) => o.id)
   if (!options.includes(choice)) throw new CliError(`choose one of: ${options.join(", ")}`)
   const fields = Object.fromEntries(Object.entries(pairs(args.list("field"), "--field"))
@@ -55,10 +69,11 @@ export const decide: Command = (context, argv) => {
   if ("problem" in checked) throw new CliError(checked.problem)
   // The visit makes a late answer stale instead of answering a question not yet asked.
   const gesture: Owned = {
-    type: "decide", run: run.id, node, choice, visit: run.nodes[node]!.visit, by: "owner", fields,
+    type: "decide", run: need.run, node: need.node, choice, visit: target.nodes[need.node]!.visit, by: "owner", fields,
     ...(need.index === undefined ? {} : { index: need.index }), ...(args.text("note") === undefined ? {} : { note: args.text("note")! }),
   }
-  return move(context, root, run, gesture, `${node}: ${choice}`, args.flag("detach"))
+  const done = `${target === run ? "" : `${need.run} `}${need.node}: ${choice}`
+  return move(context, root, run, gesture, done, args.flag("detach"))
 }
 
 type Control = "cancel" | "pause" | "resume" | "retry"

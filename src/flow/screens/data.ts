@@ -118,9 +118,10 @@ export function waitingRuns(data: ScreenData): Set<string> {
 }
 
 export function duration(data: ScreenData, run: RunSummary): number | undefined {
-  if (!run.started_at) return undefined
+  const from = run.first_started_at ?? run.started_at
+  if (!from) return undefined
   const end = run.ended_at ? Date.parse(run.ended_at) : DONE.has(run.status) ? undefined : data.now
-  return end === undefined ? undefined : Math.max(0, end - Date.parse(run.started_at))
+  return end === undefined ? undefined : Math.max(0, end - Date.parse(from))
 }
 
 export function card(data: ScreenData, run: RunSummary, active = activeNodes(data, run)): ScreenCard {
@@ -130,11 +131,12 @@ export function card(data: ScreenData, run: RunSummary, active = activeNodes(dat
     waiting: waitingRuns(data).has(run.id), created_at: run.created_at,
   }
   if (run.title) out.title = cut(run.title)
-  if (run.started_at) out.started_at = run.started_at
+  const started = run.first_started_at ?? run.started_at
+  if (started) out.started_at = started
   if (run.ended_at) out.ended_at = run.ended_at
   const ms = duration(data, run)
   if (ms !== undefined) out.duration_ms = ms
-  if (run.usage.cost_usd !== undefined) out.cost_usd = run.usage.cost_usd
+  if (run.usage_total.cost_usd !== undefined) out.cost_usd = run.usage_total.cost_usd
   if (run.error) out.error = cut(run.error.message)
   return out
 }
@@ -161,8 +163,8 @@ export function runScope(data: ScreenData, summary: RunSummary, run: RunState): 
   }]))
   const about = {
     id: run.id, flow: run.flow, title: run.title ?? null, status: run.status, trigger: run.trigger, inputs: run.inputs, outputs: run.outputs ?? null,
-    error: (run.error as Json | undefined) ?? null, created_at: run.created_at, started_at: run.started_at ?? null, ended_at: run.ended_at ?? null,
-    duration_ms: duration(data, summary) ?? null, cost_usd: run.usage.cost_usd ?? null,
+    error: (run.error as Json | undefined) ?? null, created_at: run.created_at, started_at: run.first_started_at ?? run.started_at ?? null, ended_at: run.ended_at ?? null,
+    duration_ms: duration(data, summary) ?? null, cost_usd: summary.usage_total.cost_usd ?? null,
   }
   return { run: about, nodes, inputs: run.inputs }
 }

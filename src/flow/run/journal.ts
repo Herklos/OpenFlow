@@ -1,6 +1,6 @@
 // One hash-chained NDJSON journal per run. The host holds .flows/.lock, so runs are not locked one by one.
 import { createHash } from "node:crypto"
-import { appendFileSync, closeSync, fsyncSync, mkdirSync, openSync, readFileSync, truncateSync, writeSync } from "node:fs"
+import { appendFileSync, closeSync, fsyncSync, mkdirSync, openSync, readFileSync, statSync, truncateSync, writeSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { EventLog, hashEvent } from "../../events.ts"
 import type { FlowEvent, Json } from "../types.ts"
@@ -111,4 +111,23 @@ export function hydrate(root: string, run: string, event: FlowEvent): FlowEvent 
     data = { ...data, [key]: loaded }
   }
   return data === event.data ? event : { ...event, data }
+}
+
+/**
+ * `hydrate` over a list, loading at most `max` bytes of files; later references stay as they are.
+ * The first one is always loaded, so every value can be read by asking from the event before it.
+ */
+export function hydrateUpTo(root: string, run: string, events: FlowEvent[], max: number): FlowEvent[] {
+  let used = 0
+  return events.map((event) => {
+    let size = 0
+    for (const key of SPILLABLE) {
+      const value = event.data[key]
+      if (!isRef(value)) continue
+      try { size += statSync(resolve(runDir(root, run), String(value.$file))).size } catch { /* hydrate gives null */ }
+    }
+    if (!size || (used && used + size > max)) return event
+    used += size
+    return hydrate(root, run, event)
+  })
 }

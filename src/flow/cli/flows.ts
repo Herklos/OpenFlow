@@ -1,52 +1,11 @@
 // `validate`, `list`, `show` and `new`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { locate } from "../def/check.ts"
+import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
-import { parseCron } from "../host/cron.ts"
 import { listRuns } from "../run/index.ts"
-import type { FlowDef, FlowNode, LoadedFlow, Problem, Trigger } from "../types.ts"
+import type { FlowDef, FlowNode, Trigger } from "../types.ts"
 import { CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, span, USAGE, type Command } from "./common.ts"
-
-/** What the loader found, and cron expressions it does not read into. */
-export function problemsOf(root: string, flow: LoadedFlow): Problem[] {
-  const cron = (flow.def?.triggers ?? []).flatMap((trigger, i): Problem[] => {
-    if (trigger.type !== "schedule" || trigger.cron === undefined) return []
-    try { parseCron(trigger.cron) } catch (e) {
-      const path = `triggers.${i}.cron`
-      return [{ path, message: (e as Error).message, severity: "error", ...locate(readFileSync(join(root, flow.file), "utf8"))(path) }]
-    }
-    return []
-  })
-  return [...flow.problems, ...cron]
-}
-
-const COMMITS = /\bgit\b[^\n]*?\s(commit|merge|push|rebase|cherry-pick)(\s|$)/
-
-/** Whether a script of the flow, or of a subflow, runs a git command that can move a branch. A guess from the text. */
-function commits(root: string, flows: LoadedFlow[], name: string, seen = new Set<string>()): boolean {
-  if (seen.has(name)) return false
-  seen.add(name)
-  return (flows.find((f) => f.name === name)?.def?.nodes ?? []).some((node) => {
-    if (node.type === "flow") return commits(root, flows, node.flow, seen)
-    if (node.type !== "script") return false
-    let text = node.run ?? ""
-    // `run` may call a script of the project by path.
-    const files = [...(node.file ? [node.file] : []), ...[...text.matchAll(/\.flows\/scripts\/([\w./-]+)/g)].map((m) => m[1]!)]
-    for (const file of files) {
-      try { text += `\n${readFileSync(join(root, ".flows", "scripts", file), "utf8")}` } catch { /* the loader reports it */ }
-    }
-    return text.split("\n").some((line) => !/^\s*(#|\/\/|echo )/.test(line) && COMMITS.test(line))
-  })
-}
-
-/** A git trigger without `paths` on a flow that commits sets itself off again. */
-export function commitWarnings(root: string, flows: LoadedFlow[], flow: LoadedFlow): Problem[] {
-  return (flow.def?.triggers ?? []).flatMap((trigger, i): Problem[] =>
-    trigger.type === "git" && !trigger.paths && commits(root, flows, flow.name)
-      ? [{ path: `triggers.${i}`, message: "this flow commits, so its own commits set off this trigger again: add `paths`", severity: "warning" }]
-      : [])
-}
 
 export const validate: Command = (context, argv) => {
   const args = parse(argv, {}, 0, 1, USAGE.validate)

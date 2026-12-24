@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { scaffold, testDir, testedFlows, testFlow, validFlows, type CaseResult, type FlowResult } from "../testing/index.ts"
-import { clean, CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "./common.ts"
+import { clean, CliError, formatProblem, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "./common.ts"
 
 
 const show = (value: unknown) => oneLine(typeof value === "string" ? value : JSON.stringify(value), 300)
@@ -21,7 +21,7 @@ function printCase(context: Context, test: CaseResult) {
 
 function print(context: Context, result: FlowResult) {
   context.out(result.flow)
-  for (const p of result.problems) context.out(`  ${result.file}: ${p.severity}: ${p.path ? `${p.path}: ` : ""}${clean(p.message)}`)
+  for (const p of result.problems) context.out(`  ${clean(formatProblem(result.file, p))}`)
   for (const test of result.cases) printCase(context, test)
   const cover = result.coverage
   if (!cover) return

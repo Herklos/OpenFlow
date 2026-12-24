@@ -1,6 +1,7 @@
 // Prints the node transitions of a run and its subflows until it ends or needs a person. Reads only the journals.
 import { createInterface } from "node:readline/promises"
-import { readEvents, readNeeds, readRun } from "../run/index.ts"
+import { loadConfig } from "../def/index.ts"
+import { listRuns, readEvents, readNeeds, readRun } from "../run/index.ts"
 import type { Gesture, Json, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { clean, oneLine, type Context } from "./common.ts"
@@ -84,6 +85,8 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
   const names = new Map<string, string>([[id, ""]])
   let settled = ""
   let steady = 0
+  let queued = false
+  const { max_runs } = loadConfig(root).config
   const flush = () => {
     const tree = treeOf(root, id)
     const found: { ts: string; rank: number; line: string }[] = []
@@ -106,6 +109,10 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
     const tree = flush()
     const run = tree[0]
     if (run && ENDED.has(run.status)) return { run, needs: [] }
+    if (!queued && run?.status === "queued") {
+      const active = listRuns(root).filter((r) => !r.parent && r.status === "running").length
+      if ((queued = active >= max_runs)) print(`queued: ${active} of ${max_runs} runs are active`)
+    }
     const ids = new Set(tree.map((r) => r.id))
     const needs = readNeeds(root).filter((need) => ids.has(need.run))
     // Twice in a row, so that a journal read in the middle of a step does not count.

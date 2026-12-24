@@ -21,7 +21,7 @@ export type Action =
 export type World = {
   now: number
   config: FlowsConfig
-  /** Top-level runs that hold a run slot. */
+  /** Top-level runs that hold a run slot: started, and neither waiting nor paused. */
   activeRuns: number
   /** Script and agent attempts running now, everywhere and in this run. */
   executing: number

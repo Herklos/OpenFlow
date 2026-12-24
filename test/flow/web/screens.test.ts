@@ -139,7 +139,7 @@ test("a failing expression is reported in the payload and the screen still shows
 test("hundreds of finished runs: capped cards, exact counts and figures", () => {
   const p = project({ build: BUILD })
   const runs: RunSummary[] = Array.from({ length: 400 }, (_, i) => ({
-    id: `r-${i}`, flow: "build", status: i % 4 ? "succeeded" : "failed", trigger: "manual", usage: { cost_usd: 0.5 }, nodes: {}, active: [],
+    id: `r-${i}`, flow: "build", status: i % 4 ? "succeeded" : "failed", trigger: "manual", usage: { cost_usd: 0.5 }, usage_total: { cost_usd: 0.5 }, def_hash: "", steps: {}, track: {}, nodes: {}, active: [],
     created_at: "2026-01-01T00:00:00Z", started_at: "2026-01-01T00:00:00Z", ended_at: `2026-01-01T00:00:0${i % 2 ? 2 : 4}Z`,
     error: i % 4 ? undefined : { code: "x", message: "boom ".repeat(100), node: "build" },
   }))

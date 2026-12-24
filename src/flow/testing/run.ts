@@ -67,7 +67,7 @@ function stubbed(node: FlowNode, step: Step | undefined, flows: Map<string, Flow
     if (node.type !== "script") return fail(String(step.code ?? "test_failure"), step.message)
     const code = typeof step.code === "string" ? step.code : "exit_code"
     const output = { stdout: "", stderr: step.message, exit_code: exit }
-    return { ...fail(code, `exit code ${exit}: ${step.message}`), output, exit_code: exit }
+    return { ...fail(code, step.message ? `exit code ${exit}: ${step.message}` : `exit code ${exit}`), output, exit_code: exit }
   }
   let output = step?.kind === "output" ? step.output : defaultOutput(node, flows)
   const text = node.type === "script" && node.output_as !== "json"

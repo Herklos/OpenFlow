@@ -84,7 +84,7 @@ export function foldRun(events: FlowEvent[]): RunState {
   return fold.run
 }
 
-function addUsage(total: Usage, add?: Usage) {
+export function addUsage(total: Usage, add?: Usage) {
   if (!add) return
   for (const key of ["input_tokens", "output_tokens", "cost_usd"] as const) {
     if (add[key] !== undefined) total[key] = (total[key] ?? 0) + add[key]!
@@ -170,6 +170,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     run.outputs = undefined
     run.error = undefined
     run.ended_at = undefined
+    run.first_started_at ??= run.started_at
     run.started_at = undefined
     fold.started = false
     fold.paused = false

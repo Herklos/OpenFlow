@@ -9,6 +9,7 @@ import { loadConfig, loadFlows } from "./def/index.ts"
 import { writeGesture } from "./host/inbox.ts"
 import { listRuns, readRun } from "./run/index.ts"
 import type { RunState } from "./types.ts"
+import { createRunIndex } from "./web/runs.ts"
 
 const str = (description: string) => ({ type: "string", description })
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false })
@@ -83,7 +84,7 @@ export default {
         run: (i) => {
           const run = findRun(root, i.run)
           return {
-            ...brief(run), inputs: run.inputs, outputs: run.outputs, error: run.error, usage: run.usage, needs: needs(run),
+            ...brief(run), inputs: run.inputs, outputs: run.outputs, error: run.error, usage: run.usage, usage_total: createRunIndex(root).list().find((r) => r.id === run.id)?.usage_total, needs: needs(run),
             nodes: Object.values(run.nodes).map((n) => ({ id: n.id, status: n.status, visit: n.visit, error: n.error, output: n.output, model: n.model, items: n.items, children: n.children.length ? n.children : undefined })),
           }
         },

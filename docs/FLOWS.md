@@ -99,6 +99,8 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 6. A node that fails, after its retries, with no taken `failure` or `always` edge (loop included) fails the run; other running nodes are cancelled.
 7. The run succeeds when nothing is running, waiting or startable.
 
+`max_runs` in the config limits the top-level runs that are at work: a later one stays `queued` until a slot is free, and `openflow run` says `queued: 4 of 4 runs are active`. A run holds no slot while it is `waiting` (every active node waits for a person or a timer) or paused. When it moves again it does not queue a second time, so the number at work can exceed `max_runs` until runs end or wait. `max_executions` still bounds the scripts and agents running at once.
+
 Retries use `delay_ms * backoff^(n-1)`. A timeout is a failure with code `timeout`. Status `waiting` on a run means every active node is waiting for a person or a timer.
 
 `for_each` runs items with `max_parallel`; one failed item fails the node once the others end. The per-item outputs are journaled, so a restart does not repeat finished items.
@@ -160,7 +162,7 @@ A step is for one visit (every attempt and every `for_each` item of that visit g
 
 `expect.status` is `succeeded` when not given. `visits` counts node starts. `path` is an ordered subsequence of the node starts. `skipped` names nodes that did not run: skipped, or never reached. `outputs` compares the run's outputs, one key at a time. A failed case prints the path taken and the first difference; the exit code is 1.
 
-The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless.
+A mistake in a test file is printed with its line and column. The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless.
 
 When every case of a file runs, a coverage line names the nodes and edges none of them took.
 
@@ -178,7 +180,7 @@ A run is named by its id, by a unique start or end of it, or by `last` (the newe
 
 With no host running, `decide`, `resume` and `retry` start one for that run (it fires no schedules), apply the gesture, follow the run from its top to its end or to the next question, and exit with the codes of `run`: 0 succeeded, 1 failed, 3 waiting for a person. Like `run`, that host also carries the other unfinished runs and waits for them. `pause` and `cancel` apply and return without starting any node. `--detach` queues the gesture for the next host instead (exit 2). With a host running, gestures go to it as before. A gesture the run cannot take is refused before anything is queued: `retry` of a run that has not ended, `resume` of one that is not paused, `pause` or `cancel` of a finished one. With no host, a subflow run cannot be paused: pause its parent.
 
-`status` shows the duration, model, tokens and cost of each node, and under `next:` the commands that move the run on, those of questions asked in its subflows included. `log <run> <node>` prints the log, or with `--prompt` or `--output` what the agent was asked and what the node returned; `--visit n` picks an earlier visit. `needs` prints each question in full with its command. `list` shows required inputs, triggers and the last run of each flow. `show <flow> --mermaid` prints the graph as Mermaid.
+When the question was asked inside a subflow, `decide <parent run> <flow node> <choice>` answers it if exactly one waits below that node (`--index` picks the item of a `for_each` node), and otherwise prints the command of each. `status` shows the duration, model, tokens and cost of each node (subflows included, and in the total of the run; the duration counts from the first start, also after a retry), and under `next:` the commands that move the run on, those of questions asked in its subflows included. `log <run> <node>` prints the log, or with `--prompt` or `--output` what the agent was asked and what the node returned; `--visit n` picks an earlier visit. `needs` prints each question in full with its command. `list` shows required inputs, triggers and the last run of each flow. `show <flow> --mermaid` prints the graph as Mermaid.
 
 `new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows.
 
@@ -225,6 +227,12 @@ A run goes to the first column whose keys all match: `when` (an expression over 
 
 Connectors are read from the files and `PATH` only: no provider is run and nothing goes over the network. Of a notify URL only the host is shown.
 
+The `cost_usd` of a card and of metrics includes subflows, and each run is counted once. A card's `started_at` and duration count from the first start, also after a retry.
+
+A run summary (`RunSummary`) has `usage` (the run's own attempts) and `usage_total` (subflows included; `GET /api/flow/runs/:id` answers it beside `run`), `first_started_at` (only after a retry), `flow_title`, `def_hash` (of the pinned definition), `steps` (node id to status) and `track` (edge id to status). `GET /api/flow/runs/:id/events` puts values stored beside the journal back, up to 8 MB per reply; past that they stay `{"$file": path}`. The first one of a reply is always put back, so `after=<seq - 1>` reads any event whole.
+
+Saving a flow and `POST /api/flow/validate` run the checks of `openflow validate` with the unsaved text in place of the file: subflow inputs, cycles, flow triggers, cron expressions and the commit warning. Only errors of that flow refuse a save; errors it would cause in other flows are warnings that name them.
+
 Payloads (`DomainsPayload`, `DomainPayload`, `ScreenPayload` in `web/contract.ts`) hold titles, statuses, ids, times and counts, never prompts, outputs or logs; table cells are what the table asked for. `GET /api/flow/domains`, `/api/flow/domains/:name`, `/api/flow/screens/<flow|domain>/:owner/:id`. A change to a domain file sends the `flows` stream event.
 
 `openflow domains`, `openflow domain <name>` and `openflow board [domain|flow]` show the same in a terminal; `--json` prints the payload. `board` with no name covers every flow.
@@ -232,6 +240,8 @@ Payloads (`DomainsPayload`, `DomainPayload`, `ScreenPayload` in `web/contract.ts
 ## Safety
 
 Agents and sandboxed scripts cannot write `.flows/`. Gestures come from the CLI, the web page in write mode, or the owner agent; an agent node cannot decide a human node. Text from inputs, outputs and people is data.
+
+`openflow doctor` fails on a problem of a provider that an agent node names, and only warns about one no flow uses.
 
 ## Triggers
 
@@ -283,7 +293,7 @@ Delivery never holds up a run. Each event gets up to three tries per target, and
 - `total` counts top-level runs, or with `--flow` the runs of that flow. A flow row counts every run of that flow, also those started as a subflow.
 - Cost, tokens, waiting time, loop rounds and reviews of a row include the subflows of its runs. So the rows of the flows do not add up to the total.
 - `success rate` is succeeded / (succeeded + failed). Cancelled and unfinished runs are left out.
-- `median` and `p90` duration are nearest-rank percentiles of `ended_at - started_at` over succeeded and failed runs, waiting for people included; after a retry, of the last execution.
+- `median` and `p90` duration are nearest-rank percentiles of `ended_at - started_at` over succeeded and failed runs, waiting for people included; after a retry, from the first start. A retry resets `started_at`, which timeouts count from, and keeps the first one in `first_started_at`.
 - `waiting` adds up, for every question to a person (interrupted nodes too), the time from `node_waiting` to `node_decided`, or to the end of the run or the reset of the node, or to now while it is open. Questions open at the same time count each.
 - `cost` and `tokens` add up what providers reported on attempts, retries and loop visits included.
 - `loops` counts loop edges taken.

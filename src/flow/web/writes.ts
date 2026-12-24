@@ -1,10 +1,11 @@
 // Saving a flow file, validating one, and owner gestures handed to the host.
 import { createHash, randomBytes } from "node:crypto"
-import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { loadConfig, parseFlow } from "../def/index.ts"
+import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
+import { loadConfig, loadFlows } from "../def/index.ts"
 import { gestureResult, hostStatus, sendGesture } from "../host/index.ts"
-import type { Gesture, Json, LoadedFlow } from "../types.ts"
+import type { Gesture, Json, LoadedFlow, Problem } from "../types.ts"
 import type { GesturePayload } from "./contract.ts"
 import { errorReply, HttpError, ok, type Reply } from "./http.ts"
 import { FLOW_NAME, flowPath, RUN_ID } from "./reads.ts"
@@ -15,11 +16,20 @@ const CLICKS_MAX = 500
 function parse(root: string, name: unknown, source: unknown): LoadedFlow {
   if (typeof name !== "string" || !FLOW_NAME.test(name)) throw new HttpError(400, "invalid_name", "A flow name is lower-case letters, digits, - and _, starting with a letter.")
   if (typeof source !== "string") throw new HttpError(400, "invalid_body", "`source` must be a string.")
-  return parseFlow(source, name, { root, config: loadConfig(root).config, flowNames: [...new Set([...flowNames(root), name])] })
+  const { config } = loadConfig(root)
+  const all = loadFlows(root, config, { name, source })
+  const flow = all.find((f) => f.name === name)!
+  const problems = [...problemsOf(root, flow, source), ...commitWarnings(root, all, flow)]
+  return { ...flow, problems: [...problems, ...elsewhere(loadFlows(root, config), all, name)] }
 }
 
-function flowNames(root: string): string[] {
-  try { return readdirSync(join(root, ".flows", "flows")).filter((f) => f.endsWith(".yaml")).map((f) => f.slice(0, -5)) } catch { return [] }
+/** Errors that saving this text would bring to other flows: warnings here, since this flow is not at fault. */
+function elsewhere(before: LoadedFlow[], after: LoadedFlow[], name: string): Problem[] {
+  return after.filter((flow) => flow.name !== name).flatMap((flow) => {
+    const had = new Set(before.find((f) => f.name === flow.name)?.problems.map((p) => `${p.path}\0${p.message}`))
+    return flow.problems.filter((p) => p.severity === "error" && !had.has(`${p.path}\0${p.message}`))
+      .map((p): Problem => ({ path: "", message: `flow "${flow.name}" would be invalid: ${p.path}: ${p.message}`, severity: "warning" }))
+  })
 }
 
 export const validate = (root: string, body: Record<string, unknown>): Reply => ok({ flow: parse(root, body.name, body.source) })

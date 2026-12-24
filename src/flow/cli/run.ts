@@ -1,12 +1,12 @@
 // `openflow run`: with its own host when none is running, else through the inbox.
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { problemsOf } from "../def/auto/warnings.ts"
 import { checkInputs, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, newId, sendGesture } from "../host/inbox.ts"
 import type { FlowDef, Gesture, InputSpec, Json } from "../types.ts"
 import { CliError, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, USAGE, type Command, type Context } from "./common.ts"
-import { problemsOf } from "./flows.ts"
 import { carry, openHost } from "./hosting.ts"
 
 function inputsOf(context: Context, file: string | undefined, flags: string[]): Record<string, Json> {
