@@ -21,7 +21,7 @@ function request(node: string, call: { connection: string; tool: string; argumen
   }
 }
 
-export function journalHooks(host: Host & { poke(): void }, live: Live, at: Position, signal: AbortSignal): GrantJournal {
+export function journalHooks(host: Host, live: Live, at: Position, signal: AbortSignal): GrantJournal {
   // A journal that closed, or an attempt that moved on, takes no further line.
   const current = () => !signal.aborted && live.fold.nodes[at.node]?.units[at.index === undefined ? "" : String(at.index)]?.attempts === at.attempt
   const write = (type: string, data: Record<string, unknown>) => {

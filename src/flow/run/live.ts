@@ -11,9 +11,9 @@ export type Live = {
   id: string
   fold: Fold
   journal: Journal
-  /** Keyed by node, visit, item and attempt, so a late result finds nothing to write to. */
   /** Attempts waiting for the answer to a `tool` request, by job key. */
   asks?: Map<string, (answer: { allow: boolean; note?: string }) => void>
+  /** Keyed by node, visit, item and attempt, so a late result finds nothing to write to. */
   jobs: Map<string, Job>
   blocked: boolean
 }
@@ -48,6 +48,8 @@ export type Host = {
   /** Why a daily cap keeps this node from a fallback model. */
   refusal(live: Live, node: AgentNode, model: string): string | undefined
   start(live: Live, at: Position, work: (signal: AbortSignal) => Promise<Outcome>): void
+  /** Schedules again: something changed outside a job, such as a question an attempt asked. */
+  poke(): void
 }
 
 export type Position = { node: string; visit: number; index?: number; attempt: number }

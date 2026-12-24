@@ -2,7 +2,7 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { mask, streamMask } from "../../connect/mask.ts"
-import { openGrant, type Grant, type GrantJournal } from "../../gateway/grant.ts"
+import { openGrant, type Grant, type GrantJournal, type ToolCall } from "../../gateway/grant.ts"
 import { makerOf } from "../../catalog/families.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { promptSchema } from "../../def/value/look.ts"
@@ -84,7 +84,13 @@ function sum(a: Usage | undefined, b: Usage | undefined): Usage | undefined {
 /** Runs the node. With `access: read` it fails when the checkout changed meanwhile; nothing is reverted. */
 export async function runAgent(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   const guard = idleGuard(job.node.idle_timeout_ms, signal)
-  try { return guard.failed(await checked({ ...job, touch: guard.touch, hold: guard.hold }, guard.signal)) } finally { guard.done() }
+  // An attempt that has written is not made again by itself, whatever stopped it.
+  let wrote = false
+  const journal = job.journal && { ...job.journal, sending: (call: ToolCall) => { job.journal!.sending(call); wrote = true } }
+  try {
+    const outcome = guard.failed(await checked({ ...job, journal, touch: guard.touch, hold: guard.hold }, guard.signal))
+    return wrote && outcome.status === "failed" ? { ...outcome, error: { ...outcome.error!, retryable: false } } : outcome
+  } finally { guard.done() }
 }
 
 async function checked(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
@@ -200,12 +206,12 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
       result = await call(session ? ask : `${built.prompt}\n\n## Your previous reply\n\n${result.text}\n\n${ask}`, model)
       verdict = judge(result.text)
     }
-    if (verdict.problems.length) return { ...fail("invalid_output", verdict.problems.join("; "), !grant?.wrote), output: { text: result.text }, session, model: result.model ?? model, usage }
+    if (verdict.problems.length) return { ...fail("invalid_output", verdict.problems.join("; ")), output: { text: result.text }, session, model: result.model ?? model, usage }
     return done(verdict.value)
   } catch (e) {
     log(`[status] ${messageOf(e)}`)
     const known = e instanceof ProviderError ? e : undefined
-    const out = { ...fail(known?.code ?? "agent_failed", messageOf(e), (known?.retryable ?? true) && !grant?.wrote), session, model, usage }
+    const out = { ...fail(known?.code ?? "agent_failed", messageOf(e), known?.retryable ?? true), session, model, usage }
     return (known?.code === "auth" || known?.code === "quota") && waiting() ? { ...out, suspended: true } : out
   } finally {
     await grant?.close()
