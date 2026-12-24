@@ -9,7 +9,7 @@ The templates in `templates/flows/` are what `openflow init` copies to `.flows/`
 | coding-task (engineering, security) | `build-task` | `build` (worktree), `commit`, `test`, `review`, `approve`, `merge` |
 | bug-fix | `bug-fix` | calls `build-task` with the repro, expected, actual and failing test |
 | chore | `chore` | calls `build-task` |
-| spec-change | `spec-change` | `spec` (calls `decision-record`), `split`, `order`, `tasks` (`build-task` per task) |
+| spec-change | `spec-change` | `spec` (calls `decision-record`), `split`, `order`, `tasks` (`build-task` per task, by `depends_on`) |
 | decision-record | `decision-record` | `draft`, `check`, `critique`, `approve`, `save` |
 | spike | `spike` | `investigate` in a throwaway worktree, `approve`, `save` |
 | product-change (product) | `decision-record` | pass `kind` (idea, brief, persona, vision, goal, experience) and `dir` |
@@ -59,12 +59,9 @@ Cards that OpenBoard kept as records are Markdown files that a script writes and
 
 ## Limits of the format met while porting
 
-- **No read-only agent.** An agent node has no permission setting. The reviewer shares the builder's worktree and could edit it; its uncommitted edits are not merged, but it is not a clean checkout. Draft and audit agents run in the main checkout. With opencode, an `agent:` profile that denies edits can be set on those nodes.
-- **`for_each` does not stop at the first failure.** When one task of `spec-change` fails, the later ones still run, without the work they depend on. The same happens after `keep` or `reject` on a task. Each still needs a person's approval.
-- **No dependency-aware fan-out.** `spec-change` runs tasks one at a time (`max_parallel: 1`) in dependency order, even tasks that are independent.
+- **`access: read` detects, it does not prevent.** The reviewer still shares the builder's worktree; a change to it fails the review (`wrote_files`), and only a sandboxed command provider or opencode's edit permission stops the write itself. A check command that leaves files git does not ignore fails a review that runs it. Draft, critique and audit agents run in the main checkout, where someone else's change during a read-only node is counted against it.
+- **A task that is not merged still counts as done.** `spec-change` skips the tasks that depend on a failed one, but `build-task` succeeds after `keep` or `reject`, so a dependent task then starts without that work. It is told to stop, and still needs a person's approval.
 - **A loop that runs out without an `exhausted` edge fails the run**, and an `exhausted` edge cannot lead back into a loop. This applies to the `changes` choice (five times in `build-task`) and to a task list that stays wrong.
-- **Loop counts last for the whole run.** After a person sends work back, the review rounds already used are not given back.
-- **Models are written in each flow.** Switching to a `command` provider means editing the `model:` lines too. A config-level model per role does not exist.
 
 ## Engine bug found
 
@@ -78,7 +75,7 @@ Also: `openflow init --template` finds a script's helper only when the path is n
 - Screens: board, roadmap timeline, lists per domain, saved views, the "Needs me" grouping of cards with a shared cause, and the context page.
 - Domains as installable bundles with their own roles and screens. (Saved in the backlog: a group of flows as a domain, each with its own ways to follow the work.)
 - Remote pairing of a phone or another machine, push notifications, desktop app.
-- Usage statistics (`openboard stats`) and spending or session limits (`max_sessions_per_day`, repeat budgets). Runs record usage; `max_runs`, `max_executions` and node `timeout` are the only limits. There is no step or idle limit.
+- Usage statistics (`openboard stats`) and session limits (`max_sessions_per_day`, repeat budgets). Spending is limited by `budget` and `limits` (cost and tokens); there is no step or idle limit.
 - Provider suspension after repeated failures, pause on authentication errors, and switching a model from a banner. `fallback_models` covers provider failures within a run.
 - Delegated approvals (`approvals.delegate` and `keep`).
 - Per-role shell and edit permissions, and the hooks that refused writes to protected paths. Script and command-provider nodes are sandboxed; opencode agents follow their own permissions.

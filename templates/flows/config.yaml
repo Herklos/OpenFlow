@@ -15,8 +15,8 @@ providers:
     type: mock
 
   # Command providers run a CLI once per turn. To use one, uncomment it, set
-  # default_provider to its name, and change the `model:` lines in flows/*.yaml:
-  # they name opencode models (provider/model). A review node must use a model of
+  # default_provider to its name, and change `models:` below: they are opencode
+  # models (provider/model). A review node must use a model of
   # another family than the author (independent_of), so one vendor alone is refused
   # with same_family.
   #
@@ -49,6 +49,17 @@ providers:
   #   command: [gemini, --model, "{model}"]
   #   prompt: stdin
   #   result: text
+
+# The names the flows use as `model:`. A list gives the model and then its
+# fallbacks, such as [openai/gpt-6.2-sol, google/gemini-3-pro].
+models:
+  builder: xai/grok-4.7
+  reviewer: openai/gpt-6.2-sol
+  writer: xai/grok-4.5
+
+# A run pauses before the next agent attempt when it is over one of these;
+# `openflow resume` allows as much again. A flow can also set `budget:`.
+# limits: { run_cost_usd: 5, run_tokens: 2000000, day_cost_usd: 20 }
 
 # model reference (provider/model) -> family; the independence rule compares families, never model names
 families:
