@@ -1,0 +1,79 @@
+version: 1
+title: Run an internal audit
+description: Prepare a checklist from the area and its history, then record what the auditor found. Each finding becomes a nonconformity to contain.
+inputs:
+  area: { type: string, title: Area or process, required: true }
+  auditor: { type: string, title: Auditor, required: true }
+  audit_on: { type: string, title: Date, format: date, required: true }
+  scope: { type: string, title: What the audit covers, format: multiline, default: "" }
+nodes:
+  open: { type: record, action: find, kind: nonconformity, where: "record.status != 'closed' && record.status != 'void'", limit: 50 }
+  prepare:
+    type: agent
+    model: writer
+    prompt_file: quality-checklist.md
+  save:
+    type: record
+    action: create
+    kind: quality-audit
+    fields:
+      title: "Audit of {{ inputs.area }}"
+      area: "{{ inputs.area }}"
+      auditor: "{{ inputs.auditor }}"
+      audit_on: "{{ inputs.audit_on }}"
+    body: "{{ nodes.prepare.output.text }}"
+  findings:
+    type: human
+    assignee: "{{ inputs.auditor }}"
+    prompt: |
+      {{ nodes.save.output.id }}: audit of {{ inputs.area }} on {{ inputs.audit_on }}. Checklist:
+
+      {{ nodes.prepare.output.text }}
+
+      After the audit, write the findings, one per line, with the evidence seen.
+    fields:
+      findings: { type: string, format: multiline }
+    options:
+      - { id: found, label: Record findings, requires: [findings] }
+      - { id: clean, label: No findings }
+      - { id: later, label: Not done yet, recommended: true }
+  split:
+    type: agent
+    model: writer
+    prompt_file: quality-findings.md
+    output:
+      type: object
+      required: [findings]
+      properties:
+        findings:
+          type: array
+          items:
+            type: object
+            required: [title, detail]
+            properties:
+              title: { type: string }
+              detail: { type: string }
+  raise:
+    type: record
+    action: create
+    kind: nonconformity
+    for_each: { items: nodes.split.output.findings, max_parallel: 1 }
+    fields:
+      title: "{{ or(item.title, 'Audit finding') }}"
+      found_at: "{{ inputs.area }} ({{ nodes.save.output.id }})"
+      found_on: "{{ inputs.audit_on }}"
+    body: "{{ item.detail }}"
+  done:
+    type: record
+    action: update
+    kind: quality-audit
+    join: any
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: done }
+edges:
+  - open -> prepare -> save -> findings
+  - { from: findings, to: split, when: "output.choice == 'found'" }
+  - { from: findings, to: done, when: "output.choice == 'clean'" }
+  - split -> raise -> done
+outputs:
+  audit: nodes.save.output.id

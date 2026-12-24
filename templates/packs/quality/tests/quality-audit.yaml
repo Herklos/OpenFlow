@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: each finding becomes a nonconformity
+    inputs: { area: Press shop, auditor: Mo, audit_on: "2027-02-01" }
+    records: { quality-audit: [] }
+    nodes:
+      findings: { choice: found, fields: { findings: No gauge label } }
+      split: { output: { findings: [ { title: Gauge unlabelled, detail: Gauge 4 } ] } }
+    expect:
+      path: [open, prepare, save, findings, split, raise, done]
+      records: { nonconformity: [ { id: NCR-1, title: Gauge unlabelled } ], quality-audit: [ { id: QAUD-1, status: done } ] }
+  - name: a clean audit closes
+    inputs: { area: Press shop, auditor: Mo, audit_on: "2027-02-01" }
+    records: { quality-audit: [] }
+    nodes:
+      findings: { choice: clean }
+    expect:
+      skipped: [split, raise]
+      records: { quality-audit: [ { id: QAUD-1, status: done } ] }
+  - name: stays planned until the audit is done
+    inputs: { area: Press shop, auditor: Mo, audit_on: "2027-02-01" }
+    records: { quality-audit: [] }
+    expect:
+      skipped: [done]
+      records: { quality-audit: [ { id: QAUD-1, status: planned } ] }

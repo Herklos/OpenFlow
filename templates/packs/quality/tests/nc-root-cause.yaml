@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: cause and actions are set
+    inputs: { nonconformity: NCR-1 }
+    records: { nonconformity: [ { title: Burr, status: contained } ] }
+    nodes:
+      why: { says: [The tool was worn], choice: done, output: { root_cause: No tool life limit, actions: [ { action: Set a tool life limit } ] } }
+      assign: { choice: create, fields: { owner: Mo, due_on: "2027-02-01" } }
+    expect:
+      path: [get, why, assign, actions, save]
+      records:
+        corrective-action: [ { id: CAPA-1, owner: Mo, due_on: "2027-02-01", status: open } ]
+        nonconformity: [ { id: NCR-1, status: analysed, root_cause: No tool life limit } ]
+  - name: no actions until someone owns them
+    inputs: { nonconformity: NCR-1 }
+    records: { nonconformity: [ { title: Burr } ] }
+    nodes:
+      why: { output: { root_cause: Unknown, actions: [] } }
+    expect:
+      skipped: [actions, save]
+  - name: stopped without a cause
+    inputs: { nonconformity: NCR-1 }
+    records: { nonconformity: [ { title: Burr } ] }
+    nodes:
+      why: { choice: drop, output: { root_cause: x, actions: [] } }
+    expect:
+      skipped: [assign]

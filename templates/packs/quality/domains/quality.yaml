@@ -1,0 +1,14 @@
+version: 1
+title: Quality
+description: Nonconformities, corrective actions and audits. No flow releases, scraps or reworks anything.
+color: "#b91c1c"
+flows: [nc-report, nc-root-cause, capa-follow-up, quality-audit]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: due, width: half }, { screen: trend }, { screen: ncs } ] }
+  - { id: ncs, type: records, title: Nonconformities, kind: nonconformity, view: board }
+  - { id: actions, type: records, title: Corrective actions, kind: corrective-action, view: board }
+  - { id: due, type: records, title: Actions due, kind: corrective-action, view: calendar, date_field: due_on, where: "record.status == 'open'" }
+  - { id: audits, type: records, title: Audits, kind: quality-audit, view: calendar, date_field: audit_on }
+  - { id: trend, type: figures, title: Nonconformities by month, kind: nonconformity, figures: [ { title: Recorded }, { title: Still open, where: "record.status == 'open' || record.status == 'contained'" }, { title: Critical, where: "record.severity == 'critical'" } ], by: { field: found_on, every: month } }
+  - { id: new, type: form, title: Report a problem, flow: nc-report, submit: Report it }
+  - { id: needs, type: needs }

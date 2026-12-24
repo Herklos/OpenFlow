@@ -1,0 +1,7 @@
+name: quality
+version: "1.0.0"
+title: Manufacturing quality
+description: Record nonconformities, find root causes by asking why, follow corrective actions to their date and their effect, and run audits. People set severity, disposition and verdicts.
+field: manufacturing quality
+needs:
+  models: [writer]
