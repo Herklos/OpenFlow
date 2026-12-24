@@ -106,3 +106,11 @@ test("search finds a run by its title", (t) => {
   assert.equal(run("run", "say", "what=Purple chairs").code, 0)
   assert.match(run("search", "purple").out, /^r-\S+\s+succeeded\s+say\s+Purple chairs\n$/)
 })
+
+test("kinds names the format of a field, with its unit", (t) => {
+  const p = project(t, {})
+  const write = p.write
+  const ok = (...args: string[]) => p.cli(args).out
+  write(".flows/kinds/loan.yaml", "version: 1\nprefix: LOAN\nstatuses: [ { id: open } ]\nfields:\n  due: { type: string, format: date }\n  fee: { type: number, format: money, unit: EUR }\n")
+  assert.match(ok("kinds"), /fields: due \(date\), fee \(money EUR\)/)
+})
