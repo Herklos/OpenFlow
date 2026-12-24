@@ -3,6 +3,9 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path"
 import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Document } from "yaml"
 import type { Json, Problem } from "../types.ts"
 import { isObject } from "./expr-eval.ts"
+import { closest, didYouMean } from "./functions/suggest.ts"
+
+export { didYouMean }
 
 export const ID = /^[a-z][a-z0-9_-]*$/
 
@@ -29,30 +32,6 @@ export class Problems {
 }
 
 export const at = (path: string, key: string | number): string => (path ? `${path}.${key}` : String(key))
-
-/** Edit distance; two swapped neighbours count as one. */
-function distance(a: string, b: string): number {
-  let before: number[] = []
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i]
-    for (let j = 1; j <= b.length; j++) {
-      next.push(Math.min(next[j - 1]! + 1, row[j]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)))
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) next[j] = Math.min(next[j]!, before[j - 2]! + 1)
-    }
-    before = row
-    row = next
-  }
-  return row[b.length]!
-}
-
-const closest = (word: string, names: readonly string[]) => names.map((name) => ({ name, d: distance(word.slice(0, 40), name) })).sort((a, b) => a.d - b.d)[0]
-
-/** `, did you mean "x"?` for a mistyped command or name, or nothing. */
-export function didYouMean(word: string, names: readonly string[]): string {
-  const best = closest(word, names)
-  return best && best.d <= Math.max(1, Math.floor(word.length / 3)) ? `, did you mean "${best.name}"?` : ""
-}
 
 export function knownKeys(problems: Problems, path: string, value: Record<string, Json>, allowed: readonly string[]): void {
   for (const key of Object.keys(value)) {

@@ -1,8 +1,8 @@
 import type { Json } from "../types.ts"
-import { didYouMean } from "./check.ts"
 import { ExprError, tokenize } from "./expr-tokens.ts"
 import type { Token } from "./expr-tokens.ts"
 import { ARITY } from "./functions/arity.ts"
+import { didYouMean } from "./functions/suggest.ts"
 
 export type Expr =
   | { type: "lit"; value: Json }
