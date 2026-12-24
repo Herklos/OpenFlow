@@ -63,7 +63,8 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   const inputs = inputSpecs(problems, "inputs", top.object("inputs") ?? {})
   const defaults = nodeDefaults(problems, top.object("defaults") ?? {})
   const entries = rawNodes(problems, top.get("nodes"))
-  const nodeContext: NodeContext = { problems, inputs, nodes: new Set(entries.map(([id]) => id)), root: ctx.root, config: ctx.config, refs: [] }
+  const keys = entries.flatMap(([, node]) => (Array.isArray(node.save) ? node.save.filter((key) => typeof key === "string") : []))
+  const nodeContext: NodeContext = { problems, inputs, saved: new Set(keys), nodes: new Set(entries.map(([id]) => id)), root: ctx.root, config: ctx.config, refs: [] }
   const nodes = entries.flatMap(([id, node]) => parseNode(nodeContext, id, withDefaults(node, defaults)) ?? [])
   const edges = parseEdges(nodeContext, top.get("edges"))
   // A node that could not be read would only add misleading graph errors.

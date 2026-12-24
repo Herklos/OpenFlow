@@ -1,6 +1,7 @@
 // Decides the next step from the folded state alone. It changes nothing: the engine journals, then acts.
 import { forwardIn, out, startNodes } from "../def/index.ts"
 import type { AgentNode, FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
+import { duePlan } from "./state/due.ts"
 import { TERMINAL, unitKey, type Fold, type NodeMeta, type Unit } from "./fold.ts"
 
 export type Action =
@@ -14,6 +15,8 @@ export type Action =
   | { t: "fail_unit"; node: string; index?: number; error: NodeError }
   | { t: "ask"; node: string; index?: number }
   | { t: "wait_done"; node: string; index?: number }
+  | { t: "expire"; node: string; index?: number }
+  | { t: "remind"; node: string; index?: number }
   | { t: "child_missing"; node: string; index?: number }
   | { t: "child_done"; node: string; index?: number; child: RunState }
   | { t: "child_waiting"; node: string; index?: number; waiting: boolean }
@@ -29,6 +32,8 @@ export type World = {
   child(id: string): RunState | undefined
   /** A daily cap leaves no room for this agent node until a running attempt ends. */
   waits?(node: AgentNode): boolean
+  /** No due date or reminder acts by itself (`openflow test`). */
+  holdDue?: boolean
 }
 
 export type Plan = { action?: Action; wake?: number; blocked: boolean }
@@ -106,6 +111,11 @@ export function plan(fold: Fold, world: World): Plan {
           const deadline = Date.parse(unit.started_at!) + node.timeout_ms
           if (deadline <= world.now) return give({ t: "fail_unit", ...at, error: { code: "timeout", message: `timed out after ${node.timeout_ms} ms` } })
           wake(deadline)
+        }
+        if (unit.request?.kind === "human" && !fold.paused && !world.holdDue) {
+          const due = duePlan(unit.request, !!unit.reminded, world.now)
+          if (due.act) return give({ t: due.act, ...at })
+          if (due.wake !== undefined) wake(due.wake)
         }
         if (unit.until) {
           if (Date.parse(unit.until) <= world.now) return give({ t: "wait_done", ...at })

@@ -1,5 +1,6 @@
 import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
+import { saved, timing, waiting } from "./auto/timing.ts"
 import { at, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
@@ -14,15 +15,15 @@ const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", 
 export const NODE_KEYS: Record<NodeType, string[]> = {
   agent: [...BASE, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options"],
   script: [...BASE, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
-  human: [...BASE, "prompt", "prompt_file", "options", "fields"],
+  human: [...BASE, "prompt", "prompt_file", "options", "fields", "assignee", "due", "remind", "on_due"],
   flow: [...BASE, "flow", "inputs"],
-  set: [...BASE, "values"],
-  wait: [...BASE, "duration", "duration_ms"],
+  set: [...BASE, "values", "save"],
+  wait: [...BASE, "duration", "duration_ms", "until"],
   record: [...BASE, ...RECORD_KEYS],
 }
 
 /** Keys that replace each other: a default for one must not collide with the node's own other. */
-const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms"], ["isolation", "worktree_of"]]
+const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until"], ["isolation", "worktree_of"]]
 
 export function withDefaults(node: Record<string, Json>, defaults: Record<string, Json>): Record<string, Json> {
   const type = node.type
@@ -74,16 +75,16 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     const where = at(path, "for_each")
     let items: string | undefined
     let parallel = 4
-    const extra: { on_error?: "continue" | "stop"; key?: string; needs?: string } = {}
+    const extra: { on_error?: "continue" | "stop"; key?: string; needs?: string; once?: string } = {}
     if (typeof spec === "string") items = spec
     else if (isObject(spec)) {
-      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "key", "needs"])
+      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "key", "needs", "once"])
       const inner = new Reader(problems, where, spec)
       items = inner.string("items")
       parallel = inner.int("max_parallel", 1) ?? 4
       const onError = inner.oneOf("on_error", ["continue", "stop"] as const)
       if (onError) extra.on_error = onError
-      for (const key of ["key", "needs"] as const) {
+      for (const key of ["key", "needs", "once"] as const) {
         const text = inner.string(key)
         if (text === undefined) continue
         checkExpression(ctx, at(where, key), text, { item: true })
@@ -181,21 +182,15 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
   if (type === "human") {
     const prompt = inline(ctx, reader, "prompt")
     if (prompt === undefined && reader.get("prompt") === undefined) problems.error(at(path, "prompt"), "is required")
-    return {
-      ...base,
-      type,
-      prompt: template("prompt", prompt ?? ""),
-      options: humanOptions(reader),
-      fields: inputSpecs(problems, at(path, "fields"), reader.object("fields") ?? {}),
-    }
+    const asked = { options: humanOptions(reader), fields: inputSpecs(problems, at(path, "fields"), reader.object("fields") ?? {}) }
+    return { ...base, type, prompt: template("prompt", prompt ?? ""), ...asked, ...timing(ctx, reader, item, asked) }
   }
   if (type === "flow") return { ...base, type, flow: required("flow", reader.string("flow")), inputs: template("inputs", reader.object("inputs") ?? {}) }
   if (type === "set") {
     if (reader.get("values") === undefined) problems.error(at(path, "values"), "is required")
-    return { ...base, type, values: template("values", reader.object("values") ?? {}) }
+    const values = template("values", reader.object("values") ?? {})
+    return { ...base, type, values, ...saved(ctx, reader, values, item) }
   }
   if (type === "record") return parseRecordNode(ctx, reader, base, item)
-  const wait = duration(reader, "duration")
-  if (reader.get("duration") === undefined && reader.get("duration_ms") === undefined) problems.error(at(path, "duration"), "is required")
-  return { ...base, type, duration_ms: wait ?? 0 }
+  return { ...base, type, ...waiting(ctx, reader, item) }
 }

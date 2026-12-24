@@ -104,7 +104,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
   const settings = (): FlowsConfig => ({ ...loadConfig(root).config, worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch })
 
   let engine: Engine
-  let skew = 0
+  let skew = test.now === undefined ? 0 : test.now - Date.now()
   let starts = 0
   let trouble: string | undefined
   let timer: { at: number; fn: () => void } | undefined
@@ -133,6 +133,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     clearTimer: (handle) => { if (handle === timer) timer = undefined },
     killGraceMs: 200,
     stub: (node, at, scope) => answer(node, at.visit, scope),
+    holdDue: true,
   }
   engine = new Engine(options)
 
@@ -174,9 +175,22 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
       const visit = engine.get(need.run)!.nodes[need.node]!.visit
       const step = pick(test.nodes[key], visit)
       const given = step?.kind === "choice" ? step : undefined
-      const choice = given?.choice ?? (node.type === "human" ? defaultChoice(node) : "")
+      let choice = given?.choice ?? (node.type === "human" ? defaultChoice(node) : "")
       count()
-      const decided = await engine.apply({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note: given?.note, fields: given?.fields })
+      let by: string | undefined
+      let note = given?.note
+      if (step?.kind === "due") {
+        const { due, on_due } = need.request
+        if (!due || !on_due) {
+          trouble = `"${key}" has no due date in this case, so it cannot pass`
+          break
+        }
+        skew = Math.max(skew, Date.parse(due) - Date.now())
+        choice = on_due
+        by = "due"
+        note = "the due date passed"
+      }
+      const decided = await engine.apply({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note, fields: given?.fields, by })
       if (!decided.ok) trouble = `cannot answer "${key}": ${decided.message}${given ? "" : " (give it a step with choice and fields)"}`
     }
     const events = readEvents(root, TOP)

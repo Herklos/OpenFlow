@@ -8,11 +8,11 @@ import { runRecord } from "./exec/record.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
 import { runScript } from "./exec/script.ts"
 import { runSet } from "./exec/set.ts"
-import { waitUntil } from "./exec/wait.ts"
 import { ensureTree, planWorktree } from "./exec/worktree.ts"
 import { unitKey, type Fold, type Worktree } from "./fold.ts"
 import { newRunId, type Host, type Live, type Position } from "./live.ts"
 import { scopeOf } from "./scope.ts"
+import { waitUntil } from "./state/due.ts"
 
 export function finishAttempt(host: Host, live: Live, at: Position, outcome: Outcome) {
   host.emit(live, "attempt_finished", { ...at, ...outcome })
@@ -45,7 +45,13 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
   if (stubbed) return finishAttempt(host, live, at, stubbed)
 
   if (node.type === "set") return finishAttempt(host, live, at, runSet(node, scope))
-  if (node.type === "wait") return host.emit(live, "node_waiting", { ...at, until: waitUntil(node, host.now().getTime()) })
+  if (node.type === "wait") {
+    try {
+      return host.emit(live, "node_waiting", { ...at, until: waitUntil(node, scope, host.now().getTime()) })
+    } catch (e) {
+      return finishAttempt(host, live, at, fail("template_failed", messageOf(e)))
+    }
+  }
   if (node.type === "human") {
     try {
       return host.emit(live, "node_waiting", { ...at, request: humanRequest(node, scope, host.now().toISOString()) })
