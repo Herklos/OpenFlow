@@ -321,7 +321,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
 
 function derive(fold: Fold, touched?: string) {
   const run = fold.run
-  if (touched) deriveNode(run.nodes[touched]!, fold.nodes[touched]!)
+  // A pause or a resume names no node and changes how every node at work reads.
+  for (const id of touched ? [touched] : Object.keys(fold.nodes)) deriveNode(run.nodes[id]!, fold.nodes[id]!, fold.paused)
   if (TERMINAL.has(run.status) && run.ended_at) return
   if (!fold.started) run.status = "queued"
   else if (fold.paused) run.status = "paused"
@@ -333,7 +334,8 @@ function derive(fold: Fold, touched?: string) {
 
 const waits = (u: Unit) => !!u.request || (u.state === "running" && (!!u.until || !!u.childWaiting))
 
-function deriveNode(node: NodeState, meta: NodeMeta) {
+function deriveNode(node: NodeState, meta: NodeMeta, paused: boolean) {
+  delete node.held
   const units = Object.values(meta.units)
   if (node.items) {
     node.items.done = units.filter((u) => u.state === "done").length
@@ -348,4 +350,10 @@ function deriveNode(node: NodeState, meta: NodeMeta) {
   else if (units.some((u) => u.state === "failed") && !node.items) node.status = "retrying"
   else if (units.some((u) => u.state === "interrupted")) node.status = "interrupted"
   else node.status = "running"
+  // Under a pause nothing new starts: a node with no attempt of its own at work is held, not running.
+  const busy = units.some((u) => u.state === "running" && !waits(u) && !u.child)
+  if (paused && !busy && (node.status === "running" || node.status === "retrying")) {
+    node.status = "waiting"
+    node.held = true
+  }
 }

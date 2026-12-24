@@ -10,7 +10,9 @@ export type RunSummary = { id: string; flow: string; title?: string; status: Run
   usage_total: Usage
   /** From the definition the run pinned. `def_hash` is equal for runs of the same pinned definition. */
   flow_title?: string; def_hash: string
-  steps: Record<string, NodeStatus>; track: Record<string, EdgeStatus> }
+  steps: Record<string, NodeStatus>; track: Record<string, EdgeStatus>
+  /** Steps a pause holds: their status is `waiting`. */
+  held?: string[] }
 export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary }
 
 /** GET /api/flow/flows */
@@ -117,7 +119,7 @@ export type ScreenCard = {
   status: RunStatus
   trigger: RunState["trigger"]
   /** The nodes at work, in child runs where the node is a subflow. At most 10; `active_count` has them all. */
-  active: { run: string; node: string; title: string; status: NodeStatus }[]
+  active: { run: string; node: string; title: string; status: NodeStatus; held?: boolean }[]
   active_count: number
   /** A person has to act: a decision, an interrupted node or a run paused over its budget. */
   waiting: boolean

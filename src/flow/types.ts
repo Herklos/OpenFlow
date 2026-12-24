@@ -266,6 +266,8 @@ export type Artifact = { name: string; path: string; size: number; type: string;
 export type NodeState = {
   id: string
   status: NodeStatus
+  /** The run is paused and this node has nothing at work: its `status` is `waiting`, and no person is asked about it. */
+  held?: boolean
   /** Times the node was started, loops included. The first is 1. */
   visit: number
   attempts: Attempt[]

@@ -256,3 +256,25 @@ nodes:
   assert.equal(e.get(gone)!.nodes.a!.status, "cancelled")
   assert.deepEqual(await e.apply({ type: "cancel", run: gone }), { ok: false, error: "finished", message: `run ${gone} has finished` })
 })
+
+test("a paused run shows its nodes as held, not running; an attempt at work stays running", async () => {
+  const p = project({ f: `
+version: 1
+nodes:
+  many: { type: agent, provider: fake, prompt: x, for_each: { items: "[1, 2]", max_parallel: 1 } }
+` })
+  p.fake.script = () => "hang"
+  const engine = await p.engine()
+  const id = await start(engine, "f")
+  await until(() => p.fake.held.length)
+  await send(engine, { type: "pause", run: id })
+  assert.equal(engine.get(id)!.nodes.many!.status, "running")
+  p.fake.release("many")
+  await until(() => engine.get(id)!.nodes.many!.held)
+  assert.equal(engine.get(id)!.nodes.many!.status, "waiting")
+  await send(engine, { type: "resume", run: id })
+  assert.equal(engine.get(id)!.nodes.many!.held, undefined)
+  await until(() => p.fake.held.length)
+  p.fake.release("many")
+  assert.equal((await finished(engine, id)).status, "succeeded")
+})

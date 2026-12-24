@@ -21,8 +21,9 @@ export function summarize(run: RunState): RunSummary {
   const { id, flow, title, status, trigger, parent, created_at, started_at, first_started_at, ended_at, usage, error } = run
   const steps = Object.fromEntries(Object.values(run.nodes).map((n) => [n.id, n.status]))
   const track = Object.fromEntries(Object.entries(run.edges).map(([edge, state]) => [edge, state.status]))
+  const held = Object.values(run.nodes).filter((n) => n.held).map((n) => n.id)
   const def_hash = createHash("sha256").update(JSON.stringify(run.def)).digest("hex").slice(0, 16)
-  return { id, flow, title, status, trigger, parent, created_at, started_at, first_started_at, ended_at, usage, usage_total: usage, nodes, active, error, flow_title: run.def.title, def_hash, steps, track }
+  return { id, flow, title, status, trigger, parent, created_at, started_at, first_started_at, ended_at, usage, usage_total: usage, nodes, active, error, flow_title: run.def.title, def_hash, steps, track, ...(held.length ? { held } : {}) }
 }
 
 /** Every child run counts once, under its own parent; the cached summaries are not changed. */

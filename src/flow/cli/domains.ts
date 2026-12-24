@@ -65,7 +65,7 @@ export function age(ms: number | undefined): string {
 
 function cardLines(card: ScreenCard, heads: Board["card"]): string[] {
   const more = card.active_count > 1 ? ` +${card.active_count - 1}` : ""
-  const at = card.active[0] ? `${card.active[0].title}${more}` : card.status
+  const at = card.active[0] ? `${card.active[0].title}${card.active[0].held ? " (held)" : ""}${more}` : card.status
   const facts = [at, age(card.duration_ms), card.cost_usd ? `$${card.cost_usd.toFixed(2)}` : ""].filter(Boolean).join("  ")
   return [
     `${card.waiting ? "! " : ""}${card.title ?? card.flow}`,
