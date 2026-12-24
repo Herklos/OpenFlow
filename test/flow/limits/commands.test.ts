@@ -48,6 +48,17 @@ test("limits set and off edit the file that holds the cap and keep its comments"
   assert.match(p.cli(["limits", "set", "nothing"]).err, /above zero/)
 })
 
+test("a run held by a cap says which one, and resume lets an unpriced model run", (t) => {
+  const p = project(t, { work: "version: 1\nnodes:\n  work: { type: agent, provider: cmd, model: local/x, prompt: go }\n" })
+  p.write(".flows/config.yaml", "version: 1\nproviders:\n  cmd: { type: command, command: [node, -e, '0'], sandbox: false }\nlimits: { day_cost_usd: 1 }\n")
+  const held = p.cli(["run", "work"])
+  assert.equal(held.code, 3, held.out + held.err)
+  assert.match(held.out, /run paused: local\/x has no known price, .* the daily limit/)
+  assert.match(p.cli(["status", "last"]).out, /paused: local\/x has no known price/)
+  assert.equal(p.cli(["resume", "last"]).code, 0)
+  assert.match(p.cli(["limits"]).out, /everything +\$1\.00 +\$0\.00 \+ 1 unknown/)
+})
+
 test("GET and PUT /api/flow/limits, with a base that must be current", async (t) => {
   const p = project(t, { work: FLOW })
   p.write(".flows/config.yaml", CONFIG)

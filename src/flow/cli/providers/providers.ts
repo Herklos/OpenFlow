@@ -50,7 +50,7 @@ export async function check(context: Context, root: string, id: string | undefin
   const config = projectConfig(root)
   const catalog = await catalogOf(root, config)
   const signed = catalog?.providers.filter((p) => p.signed_in).map((p) => p.id) ?? []
-  const used = providersUsed(config, loadFlows(root, config)).filter((u) => config.providers[u.adapter]?.type === "opencode").map((u) => u.provider)
+  const used = providersUsed(config, loadFlows(root, config), catalog?.default).filter((u) => u.provider && config.providers[u.adapter]?.type === "opencode").map((u) => u.provider)
   const ids = id ? [id] : [...new Set([...signed, ...used])].sort()
   if (!ids.length) {
     context.out(catalog ? `no provider is signed in: ${nextStep("anthropic")}` : NO_CATALOG)
@@ -65,7 +65,8 @@ export async function check(context: Context, root: string, id: string | undefin
     if (found) {
       failed ||= found.level === "warn"
       context.out(`${found.level.padEnd(4)}  ${found.detail}`)
-    } else if (offer?.signed_in) context.out(`info  ${name} credential not checked: opencode holds this sign-in (${offer.how}) and there is no free check for it`)
+    } else if (offer?.how === "no sign-in") context.out(`info  ${name} needs no sign-in`)
+    else if (offer?.signed_in) context.out(`info  ${name} credential not checked: opencode holds this sign-in (${offer.how}) and there is no free check for it`)
     else {
       failed = true
       context.out(`warn  ${name} is not signed in: ${nextStep(name, offer)}`)

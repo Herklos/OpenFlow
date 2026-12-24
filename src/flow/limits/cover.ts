@@ -10,7 +10,7 @@ export function uncovered(root: string, config: FlowsConfig, flows: LoadedFlow[]
   if (caps.day !== undefined) return []
   const catalog = cachedCatalog(root)
   const open = new Map<string, Set<string>>()
-  for (const use of providersUsed(config, flows)) {
+  for (const use of providersUsed(config, flows, catalog?.default)) {
     if (kindOf(config, use.adapter, use.model, catalog) === "free") continue
     if (caps.providers[use.provider] !== undefined || caps.flows[use.flow] !== undefined) continue
     if (caps.domains.some((d) => d.cap !== undefined && d.flows.includes(use.flow))) continue
@@ -19,6 +19,7 @@ export function uncovered(root: string, config: FlowsConfig, flows: LoadedFlow[]
   return [...open].map(([provider, names]) => {
     const list = [...names].sort()
     const shown = list.length > 4 ? `${list.slice(0, 4).join(", ")} and ${list.length - 4} more` : list.join(", ")
-    return `no daily cap covers ${provider} (${shown}): set one with \`openflow limits set <dollars> --provider ${provider}\``
+    const open = `no daily cap covers ${provider || "opencode's default model"} (${shown}): set one with`
+    return `${open} \`openflow limits set <dollars>${provider ? ` --provider ${provider}` : ""}\``
   })
 }

@@ -32,7 +32,8 @@ export function fakeOpencode(dir: string, offer: Offer = OFFER): string {
 import { createServer } from "node:http"
 const offer = ${JSON.stringify({ ...offer, providers })}
 const args = process.argv.slice(2)
-if (args[0] === "models") console.log(offer.models.map((m) => m.providerID + "/" + m.id).join("\\n"))
+if (args[0] === "--version") console.log("2.0.0")
+else if (args[0] === "models") console.log(offer.models.map((m) => m.providerID + "/" + m.id).join("\\n"))
 else if (args[0] === "serve") {
   const data = { "/api/provider": offer.providers, "/api/model": offer.models, "/api/integration": offer.integrations }
   createServer((req, res) => {

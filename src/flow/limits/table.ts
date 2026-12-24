@@ -23,13 +23,17 @@ export function hashOf(path: string): string {
   try { return createHash("sha256").update(readFileSync(path)).digest("hex") } catch { return "" }
 }
 
-/** The providers that the agent nodes of each flow call, fallbacks included. */
-export function providersUsed(config: FlowsConfig, flows: LoadedFlow[]): { flow: string; provider: string; adapter: string; model?: string }[] {
+/** The providers that the agent nodes of each flow call, fallbacks included. `provider` is "" when it is opencode's own choice. */
+export function providersUsed(config: FlowsConfig, flows: LoadedFlow[], fallback?: string): { flow: string; provider: string; adapter: string; model?: string }[] {
   return flows.flatMap((flow) => (flow.def?.nodes ?? []).flatMap((node) => {
     if (node.type !== "agent") return []
     const own = node.model ?? config.providers[node.provider]?.model
     const names = [own, ...node.fallback_models].flatMap((m) => (m !== undefined && config.models && Object.hasOwn(config.models, m) ? config.models[m]! : [m]))
-    return names.map((model) => ({ flow: flow.name, provider: providerOf(config, node.provider, model), adapter: node.provider, model }))
+    const type = config.providers[node.provider]?.type
+    return names.map((name) => {
+      const model = name ?? (type === "opencode" ? fallback : undefined)
+      return { flow: flow.name, provider: model === undefined && type === "opencode" ? "" : providerOf(config, node.provider, model), adapter: node.provider, model }
+    })
   }))
 }
 
@@ -43,7 +47,7 @@ export function limitTable(root: string, now: () => Date = () => new Date()): Li
   const priced = { config, catalog: cachedCatalog(root) }
   const providers = [...new Set([
     ...Object.keys(caps.providers),
-    ...providersUsed(config, flows).filter((u) => config.providers[u.adapter]?.type !== "mock" || u.model?.includes("/")).map((u) => u.provider),
+    ...providersUsed(config, flows, priced.catalog?.default).filter((u) => u.provider && config.providers[u.adapter]?.type !== "mock" || u.model?.includes("/")).map((u) => u.provider),
     ...entries.map((e) => providerOf(config, e.adapter, e.model)),
   ])].sort()
   const row = (level: LevelKind, name: string, cap: number | undefined): LimitRow => {
