@@ -92,8 +92,10 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
   const { max_runs } = loadConfig(root).config
   const flush = () => {
     const tree = treeOf(root, id)
-    const found: { ts: string; rank: number; line: string }[] = []
+    const found: { ts: string; rank: number; line: string }[][] = []
     for (const run of tree) {
+      const own: (typeof found)[number] = []
+      found.push(own)
       if (!names.has(run.id)) names.set(run.id, `${names.get(run.parent?.run ?? "") ?? ""}${run.parent?.node}/`)
       for (const event of readEvents(root, run.id, seen.get(run.id) ?? 0)) {
         seen.set(run.id, event.seq)
@@ -101,10 +103,14 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
         if (!line) continue
         const depth = names.get(run.id)!.split("/").length
         // Within one millisecond a parent starts before its subflow and ends after it.
-        found.push({ ts: event.ts, rank: event.type.endsWith("finished") ? -depth : depth, line: `  ${names.get(run.id)}${line}` })
+        own.push({ ts: event.ts, rank: event.type.endsWith("finished") ? -depth : depth, line: `  ${names.get(run.id)}${line}` })
       }
     }
-    for (const { line } of found.sort((a, b) => a.ts.localeCompare(b.ts) || a.rank - b.rank)) print(line)
+    // Merged, not sorted: the lines of one run stay in the order of its journal.
+    const before = (a: (typeof found)[number][number], b: typeof a) => a.ts.localeCompare(b.ts) || a.rank - b.rank
+    for (let left = found.filter((own) => own.length); left.length; left = left.filter((own) => own.length)) {
+      print(left.reduce((first, own) => (before(own[0]!, first[0]!) < 0 ? own : first)).shift()!.line)
+    }
     return tree
   }
   for (;;) {

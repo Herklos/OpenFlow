@@ -131,6 +131,7 @@ test("a question inside a subflow is offered and answered from the parent", (t) 
   const id = runIdOf(p.cli(["run", "outer"]).out)
   const command = /openflow decide (r-\S+) ask approve/.exec(p.cli(["status", id]).out)!
   assert.notEqual(command[1], id)
+  assert.match(p.cli(["decide", id, "ask", "approve"]).err, new RegExp(`asked in a subflow:\\n {2}openflow decide ${command[1]} ask approve`))
   const done = p.cli(["decide", command[1]!, "ask", "approve"])
   assert.equal(done.code, 0, done.err)
   assert.match(done.out, new RegExp(`${id} succeeded`))
@@ -141,4 +142,9 @@ test("schedules read as they are written, and a part of a flow name is enough to
   const p = project(t, { "ticket-triage": "version: 1\ntriggers: [{ type: schedule, every: 1d }]\nnodes:\n  a: { type: set, values: {} }\n" })
   assert.match(p.cli(["list"]).out, /every 1d$/m)
   assert.match(p.cli(["show", "triage"]).err, /did you mean "ticket-triage"\?/)
+})
+
+test("a node with nothing to do is printed as started before it succeeded", (t) => {
+  const p = project(t, { none: "version: 1\nnodes:\n  a: { type: set, values: {} }\n  b: { type: set, for_each: '[]', values: {} }\nedges: [ a -> b ]\n" })
+  assert.match(p.cli(["run", "none"]).out, /a started\n {2}a succeeded\n {2}b started\n {2}b succeeded/)
 })

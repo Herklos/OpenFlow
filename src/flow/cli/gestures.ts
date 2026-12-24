@@ -57,7 +57,13 @@ export const decide: Command = (context, argv) => {
   let asking = readNeeds(root).filter((need) => need.run === run.id && need.node === node && (index === undefined || need.index === index))
   if (asking.length > 1) throw new CliError(`${node} asks for ${asking.length} items: name one with --index`)
   if (!asking.length) asking = below(root, run, node, index)
-  if (!asking.length) throw new CliError(`${node} in ${run.id} is not waiting for a decision`)
+  if (!asking.length) {
+    // `last` names the top run, and the question may be asked in one of its subflows.
+    const tree = new Set(treeOf(root, run.id).map((r) => r.id))
+    const elsewhere = readNeeds(root).filter((need) => tree.has(need.run) && need.node === node && (index === undefined || need.index === index))
+    const where = elsewhere.length ? [". It is asked in a subflow:", ...elsewhere.map((need) => `  ${decideCommand(need)}`)].join("\n") : ""
+    throw new CliError(`${node} in ${run.id} is not waiting for a decision${where}`)
+  }
   if (asking.length > 1) throw new CliError([`${asking.length} questions wait below ${node}: answer one of them`, ...asking.map((n) => `  ${decideCommand(n)}`)].join("\n"))
   const need = asking[0]!
   const target = need.run === run.id ? run : findRun(root, need.run)
