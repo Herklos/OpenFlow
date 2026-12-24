@@ -5,6 +5,7 @@ import { hostStatus } from "../host/index.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
 import { runDir } from "../run/journal.ts"
 import { runIds } from "../run/read.ts"
+import { itemLabel } from "../run/items/label.ts"
 import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { askedLine } from "../run/state/due.ts"
@@ -43,7 +44,7 @@ const logOf = (run: string, node: string, index?: number) => `openflow log ${run
 /** The items of a fan-out that failed, each with the command that shows why. */
 function failedItems(run: string, node: NodeState): string[] {
   const failed = node.failed ?? []
-  const lines = failed.slice(0, 5).map((f) => `item ${f.index} failed: ${oneLine(f.error.message, 200)}  (${logOf(run, node.id, f.index)})`)
+  const lines = failed.slice(0, 5).map((f) => `${itemLabel(f.index, f.name)} failed: ${oneLine(f.error.message, 200)}  (${logOf(run, node.id, f.index)})`)
   return failed.length > 5 ? [...lines, `and ${failed.length - 5} more failed items`] : lines
 }
 

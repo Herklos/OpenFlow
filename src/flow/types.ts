@@ -281,7 +281,7 @@ export type NodeState = {
   artifacts?: Artifact[]
   /** The writes of an `http` or `tool` node that left, in any visit, by item: what `retry` may send again. */
   sent?: { index?: number; ok: boolean }[]
-  failed?: { index: number; error: NodeError }[]
+  failed?: { index: number; error: NodeError; name?: string }[]
   model?: string
   started_at?: string
   ended_at?: string

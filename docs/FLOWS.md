@@ -182,7 +182,7 @@ While a run is paused, a node with no attempt at work has `held: true` and statu
 
 Retries use `delay_ms * backoff^(n-1)`. A timeout is a failure with code `timeout`. Status `waiting` on a run means every active node is waiting for a person or a timer.
 
-`for_each` runs items with `max_parallel`; one failed item fails the node once the others end. The per-item outputs are journaled, so a restart does not repeat finished items.
+`for_each` runs items with `max_parallel`; one failed item fails the node once the others end. Messages name an item by its index, as `--index` takes it, and by its `key` or value in short form: `item 2 (report.csv)`. `nodes.<id>.failed` holds that as `name`. The per-item outputs are journaled, so a restart does not repeat finished items.
 
 `for_each: { items, max_parallel, on_error: continue|stop, key, needs }`. With `on_error: stop`, no further item starts after one has failed (its retries used up); items already running finish. `key` and `needs` go together: expressions over `item` (and `index`) giving an item's name and the list of names it waits for. They are read once, when the node starts, and journaled. An item starts when everything it needs succeeded, in parallel with others where it can, and is skipped when one of them failed or was skipped. An unknown need, a repeated key or a cycle fails the node with `invalid_items` before anything runs. Skipped items are counted in `items.skipped` when the node ends, and the output holds `null` for them.
 

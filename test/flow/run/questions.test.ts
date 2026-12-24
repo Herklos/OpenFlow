@@ -113,3 +113,16 @@ test("validate checks what an option requires", () => {
   assert.match(errors(parse(NEEDS.replace("[reason]", "[resaon]"))).join("\n"), /no field "resaon", did you mean "reason"/)
   assert.match(errors(parse(NEEDS.replace("    fields", "    due: 1d\n    on_due: reject\n    fields"))).join("\n"), /"reject" requires "reason"/)
 })
+
+test("a failed item is named by its key or value, with the index as --index takes it", async () => {
+  const p = project({ f: `version: 1
+nodes:
+  a: { type: script, run: 'test {{ index }} = 0', sandbox: false, for_each: { items: "[{ name: 'x' }, 'inbox/report.csv']" } }
+`.replace("[{ name: 'x' }, ", "['ok', ") })
+  const engine = await p.engine()
+  const id = await start(engine, "f")
+  await engine.idle(id)
+  const run = engine.get(id)!
+  assert.match(run.error!.message, /^1 of 2 items failed; item 1 \(inbox\/report\.csv\): /)
+  assert.equal(run.nodes.a!.failed![0]!.name, "inbox/report.csv")
+})

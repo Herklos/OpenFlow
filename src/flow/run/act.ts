@@ -8,6 +8,7 @@ import { checkFields, interruptedRequest } from "./exec/human.ts"
 import { fail, messageOf } from "./exec/outcome.ts"
 import { unitKey } from "./fold.ts"
 import { matchKept } from "./items/kept.ts"
+import { itemLabel, itemName } from "./items/label.ts"
 import type { Kept } from "./items/remember.ts"
 import { createChild, finishAttempt, launch } from "./launch.ts"
 import type { Host, Live, Position } from "./live.ts"
@@ -32,18 +33,19 @@ function dependencies(each: ForEach, items: Json[], scope: Scope): number[][] {
   const read = (expr: string, item: Json, index: number) => evaluate(expr, { ...scope, item, index })
   const isKey = (v: Json): v is string | number => typeof v === "string" || typeof v === "number"
   const at = new Map<string, number>()
+  const named = (i: number) => itemLabel(i, itemName(each, items[i]!, i, scope))
   items.forEach((item, i) => {
     const key = read(each.key!, item, i)
-    if (!isKey(key) || key === "") throw new Error(`for_each.key of item ${i} is not a name`)
+    if (!isKey(key) || key === "") throw new Error(`for_each.key of ${named(i)} is not a name`)
     if (at.has(String(key))) throw new Error(`for_each.key "${key}" is used twice`)
     at.set(String(key), i)
   })
   const needs = items.map((item, i) => {
     const list = read(each.needs!, item, i) ?? []
-    if (!Array.isArray(list) || !list.every(isKey)) throw new Error(`for_each.needs of item ${i} is not a list of keys`)
+    if (!Array.isArray(list) || !list.every(isKey)) throw new Error(`for_each.needs of ${named(i)} is not a list of keys`)
     return list.map((key) => {
       const j = at.get(String(key))
-      if (j === undefined) throw new Error(`item ${i} needs "${key}", which no item has`)
+      if (j === undefined) throw new Error(`${named(i)} needs "${key}", which no item has`)
       return j
     })
   })
@@ -72,7 +74,7 @@ function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Ex
   }
 }
 
-function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed"; output?: Json; error?: NodeError; skipped?: number; failed?: { index: number; error: NodeError }[] } {
+function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed"; output?: Json; error?: NodeError; skipped?: number; failed?: { index: number; error: NodeError; name?: string }[] } {
   const meta = live.fold.nodes[node.id]!
   if (meta.invalid) return { status: "failed", error: meta.invalid }
   if (!node.for_each) {
@@ -84,11 +86,15 @@ function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed
   const bad = units.filter((u) => u !== undefined && u.state !== "done")
   const skipped = units.filter((u) => !u).length
   if (!bad.length && !skipped) return { status: "succeeded", output }
-  const failed = bad.map((u) => ({ index: u.index!, error: u.error ?? { code: "failed", message: "failed" } }))
+  const scope = scopeOf(live.fold, undefined, undefined, meta.now)
+  const failed = bad.map((u) => {
+    const name = itemName(node.for_each!, meta.items![u.index!] ?? null, u.index!, scope)
+    return { index: u.index!, ...(name === undefined ? {} : { name }), error: u.error ?? { code: "failed", message: "failed" } }
+  })
   const counted = { ...(failed.length ? { failed } : {}), ...(skipped ? { skipped } : {}) }
   if (node.for_each.allow_failed) return { status: "succeeded", output, ...counted }
   const rest = skipped ? `, ${skipped} skipped` : ""
-  const message = `${bad.length} of ${units.length} items failed${rest}; item ${bad[0]?.index}: ${bad[0]?.error?.message ?? ""}`
+  const message = `${bad.length} of ${units.length} items failed${rest}${failed.length ? `; ${itemLabel(failed[0]!.index, failed[0]!.name)}: ${bad[0]?.error?.message ?? ""}` : ""}`
   return { status: "failed", output, error: { code: "items_failed", message }, ...counted }
 }
 
