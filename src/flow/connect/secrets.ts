@@ -11,7 +11,7 @@ export const secretsPath = (root: string) => join(root, ".flows", "secrets.env")
 /** `NAME=value` lines; `#` starts a comment line; matching quotes around a value are dropped. */
 export function parseEnvFile(text: string): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const line of text.split("\n")) {
+  for (const line of text.split(/\r?\n/)) {
     const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/.exec(line)
     if (!match) continue
     const value = match[2]!.trim()
