@@ -95,7 +95,7 @@ export type ScriptNode = NodeBase & {
   sandbox: boolean
 }
 
-export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean }
+export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string }
 export type HumanNode = NodeBase & {
   type: "human"
   prompt: string

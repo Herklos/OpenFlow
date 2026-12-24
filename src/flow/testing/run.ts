@@ -205,7 +205,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
       const visit = engine.get(need.run)!.nodes[need.node]!.visit
       const step = pick(test.nodes[key], visit)
       const given = step?.kind === "choice" ? step : undefined
-      let choice = given?.choice ?? (node.type === "human" ? defaultChoice(node) : "")
+      let choice = given?.choice ?? defaultChoice(need.request)
       count()
       let by: string | undefined
       let note = given?.note

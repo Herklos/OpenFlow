@@ -8,7 +8,7 @@ import type { AgentNode, FlowNode, HttpNode, ScriptNode, SubflowNode, ToolNode }
 import { runAgent } from "./exec/agent.ts"
 import { prepareChild } from "./exec/flow.ts"
 import { runHttp } from "./exec/http.ts"
-import { humanRequest } from "./exec/human.ts"
+import { humanRequest, NoOptions } from "./exec/human.ts"
 import { runRecord } from "./exec/record.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
 import { runScript } from "./exec/script.ts"
@@ -63,7 +63,8 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
     try {
       return host.emit(live, "node_waiting", { ...at, request: humanRequest(node, scope, host.now().toISOString()) })
     } catch (e) {
-      return finishAttempt(host, live, at, fail("template_failed", messageOf(e)))
+      const closed = e instanceof NoOptions
+      return finishAttempt(host, live, at, fail(closed ? "no_options" : "template_failed", messageOf(e), closed ? false : undefined))
     }
   }
   if (node.type === "flow") {

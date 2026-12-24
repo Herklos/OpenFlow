@@ -1,7 +1,7 @@
-import { renderTemplate } from "../../def/index.ts"
+import { evaluate, renderTemplate } from "../../def/index.ts"
 import { isTemplated } from "../../def/spec.ts"
 import { formatProblem } from "../../def/value/look.ts"
-import type { HumanNode, HumanRequest, InputSpec, Json } from "../../types.ts"
+import type { HumanNode, HumanOption, HumanRequest, InputSpec, Json } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { asked } from "../state/due.ts"
 
@@ -25,9 +25,21 @@ export function unrendered(specs: Record<string, InputSpec>): Record<string, Inp
     [name, isTemplated(value) ? { ...rest, required: false } : { ...rest, ...(value === undefined ? {} : { default: value }) }]))
 }
 
+/** Every option has a `when` that is false. */
+export class NoOptions extends Error {}
+
+function offered(options: HumanOption[], scope: Scope): HumanOption[] {
+  const open = options.flatMap(({ when, ...option }) => (when === undefined || evaluate(when, scope) ? [option] : []))
+  if (!open.length) throw new NoOptions(`no option can be chosen: every \`when\` is false (${options.map((o) => o.id).join(", ")}). Give one option no \`when\``)
+  return open
+}
+
 export function humanRequest(node: HumanNode, scope: Scope, since: string): HumanRequest {
-  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options: node.options.length ? node.options : DEFAULTS, fields: prefill(node.fields, scope), since, kind: "human" }
-  return { ...request, ...asked(node, scope, since) }
+  const options = offered(node.options.length ? node.options : DEFAULTS, scope)
+  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options, fields: prefill(node.fields, scope), since, kind: "human" }
+  const { on_due, ...dates } = asked(node, scope, since)
+  // A due date can not take an option that is not offered: the question then stays open and is shown as late.
+  return { ...request, ...dates, ...(on_due && options.some((o) => o.id === on_due) ? { on_due } : {}) }
 }
 
 export function interruptedRequest(node: string, since: string): HumanRequest {

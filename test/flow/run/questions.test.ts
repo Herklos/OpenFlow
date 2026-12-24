@@ -45,3 +45,40 @@ nodes:
   assert.match(errors(flow).join("\n"), /unknown node "gone"/)
   assert.match(errors(flow).join("\n"), /give it a default written out/)
 })
+
+const WHEN = `
+version: 1
+inputs: { amount: { type: number } }
+nodes:
+  ask:
+    type: human
+    prompt: "pay?"
+    due: 1d
+    on_due: pay
+    options:
+      - { id: pay, when: inputs.amount < 100, recommended: true }
+      - { id: hold, when: inputs.amount < 1000 }
+`
+
+test("an option whose when is false is not offered, not even to on_due", async () => {
+  const p = project({ f: WHEN })
+  const engine = await p.engine()
+  const small = await start(engine, "f", { amount: 5 })
+  const large = await start(engine, "f", { amount: 500 })
+  await engine.idle()
+  const of = (id: string) => engine.needs().find((n) => n.run === id)!.request
+  assert.deepEqual(of(small).options, [{ id: "pay", label: "pay", recommended: true }, { id: "hold", label: "hold" }])
+  assert.deepEqual([of(large).options.map((o) => o.id), of(large).on_due], [["hold"], undefined])
+  const refused = await engine.apply({ type: "decide", run: large, node: "ask", choice: "pay" })
+  assert.ok(!refused.ok && refused.message === "choose one of: hold", JSON.stringify(refused))
+  await p.clock.advance(48 * 3_600_000)
+  assert.equal(engine.get(small)!.status, "succeeded")
+  assert.equal(engine.get(large)!.status, "waiting")
+  const none = await start(engine, "f", { amount: 5000 })
+  await engine.idle(none)
+  assert.equal(engine.get(none)!.error?.code, "no_options")
+})
+
+test("validate checks the expression of an option", () => {
+  assert.match(errors(parse(WHEN.replace("inputs.amount < 100,", "inputs.amout <,"))).join("\n"), /options\.0\.when/)
+})

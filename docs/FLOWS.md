@@ -155,6 +155,8 @@ A `human` node also takes:
 
 A field's `default` may be a template, rendered when the question is asked, so the person edits a proposed value instead of typing it again: `amount: { type: number, default: "{{ nodes.read.output.amount }}" }`. A value that does not fit the field (wrong type, format or `enum`), is empty or cannot be computed is left out, and the question still opens. `on_due` does not accept a templated default as filling a `required` field.
 
+An option may have `when`, an expression read when the question is asked (with `item` and `index` under `for_each`): `{ id: pay, when: nodes.read.output.amount < 1000 }`. One whose `when` is false is not offered, to a person, to `on_due` (the question then stays open and is shown as late) or to a flow test. With none left the node fails with `no_options`.
+
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
 
 ## How a run moves

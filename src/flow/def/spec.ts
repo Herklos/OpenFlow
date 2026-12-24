@@ -120,7 +120,7 @@ export function humanOptions(reader: Reader): HumanOption[] {
     let option: HumanOption | undefined
     if (typeof item === "string") option = { id: item, label: item }
     else if (isObject(item)) {
-      knownKeys(reader.problems, where, item, ["id", "label", "description", "recommended"])
+      knownKeys(reader.problems, where, item, ["id", "label", "description", "recommended", "when"])
       const inner = new Reader(reader.problems, where, item)
       const id = inner.string("id")
       if (id !== undefined) {
@@ -129,6 +129,8 @@ export function humanOptions(reader: Reader): HumanOption[] {
         if (description !== undefined) option.description = description
         const recommended = inner.boolean("recommended")
         if (recommended !== undefined) option.recommended = recommended
+        const when = inner.string("when")
+        if (when !== undefined) option.when = when
       }
     }
     if (!option?.id) reader.problems.error(where, "needs a string, or a map with an id")

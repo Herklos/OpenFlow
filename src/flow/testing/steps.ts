@@ -108,7 +108,7 @@ export function pick(steps: Step[] | undefined, visit: number): Step | undefined
   }
 }
 
-export function defaultChoice(node: HumanNode): string {
+export function defaultChoice(node: Pick<HumanNode, "options">): string {
   return (node.options.find((o) => o.recommended) ?? node.options[0])?.id ?? "approve"
 }
 
