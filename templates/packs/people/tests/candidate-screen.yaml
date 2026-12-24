@@ -1,0 +1,37 @@
+# Records are stubbed: a real one would depend on what the project already holds.
+version: 1
+cases:
+  - name: a person invites to interview
+    inputs: { path: inbox/applications/ROLE-1/ana.pdf, role: ROLE-1 }
+    nodes:
+      role: { output: { id: ROLE-1, title: Developer, fields: { criteria: TypeScript } } }
+      save: { output: { id: CAND-1 } }
+      decide: { choice: interview, fields: { reason: Shows TypeScript work } }
+    expect:
+      path: [role, read, save, decide, interview]
+      skipped: [no_criteria, declined, tell]
+      outputs: { candidate: CAND-1, decision: interview }
+  - name: a decline is recorded and a message is drafted
+    inputs: { path: inbox/applications/ROLE-1/bo.pdf, role: ROLE-1 }
+    nodes:
+      role: { output: { id: ROLE-1, title: Developer, fields: { criteria: TypeScript } } }
+      save: { output: { id: CAND-2 } }
+      decide: { choice: decline, fields: { reason: No TypeScript } }
+      tell: { output: { choice: skip } }
+    expect:
+      path: [decide, declined, tell]
+      skipped: [interview]
+  - name: nothing is decided unless a person says so
+    inputs: { path: inbox/applications/ROLE-1/cy.pdf, role: ROLE-1 }
+    nodes:
+      role: { output: { id: ROLE-1, title: Developer, fields: { criteria: TypeScript } } }
+    expect:
+      path: [decide]
+      skipped: [interview, declined]
+  - name: without criteria nothing is read
+    inputs: { path: inbox/applications/ROLE-9/x.pdf, role: ROLE-9 }
+    nodes:
+      role: { output: { id: ROLE-9, fields: {} } }
+    expect:
+      path: [role, no_criteria]
+      skipped: [read, save]

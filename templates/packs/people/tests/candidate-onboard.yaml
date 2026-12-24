@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: a signed offer starts every step
+    inputs: { candidate: CAND-1, start_date: 2026-03-02, manager: Sam }
+    nodes:
+      get: { output: { id: CAND-1, title: Ana, status: offer, fields: {} } }
+      signed: { choice: yes }
+    expect:
+      path: [get, signed, plan, hired]
+      visits: { accounts: 1, papers: 1, welcome: 1, check_in: 1 }
+  - name: nothing starts before it is signed
+    inputs: { candidate: CAND-1, start_date: 2026-03-02 }
+    nodes:
+      get: { output: { id: CAND-1, title: Ana, status: offer, fields: {} } }
+    expect:
+      skipped: [plan, hired, accounts]
+  - name: no offer, no onboarding
+    inputs: { candidate: CAND-1, start_date: 2026-03-02 }
+    nodes:
+      get: { output: { id: CAND-1, status: applied, fields: {} } }
+    expect:
+      skipped: [signed]

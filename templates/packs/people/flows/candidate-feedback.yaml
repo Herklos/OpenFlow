@@ -1,0 +1,82 @@
+version: 1
+title: Collect interview feedback
+description: Ask each interviewer separately, set the answers side by side by criterion, then a person decides. Nobody is scored or ranked.
+inputs:
+  candidate: { type: string, title: Candidate id, required: true }
+  interviewers: { type: json, title: Interviewers, format: list, required: true }
+nodes:
+  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}" }
+  role: { type: record, action: get, kind: role, record: "{{ nodes.get.output.fields.role }}" }
+  ask:
+    type: human
+    for_each: { items: inputs.interviewers, max_parallel: 20 }
+    assignee: "{{ item }}"
+    due: 2d
+    remind: 1d
+    prompt: |
+      {{ item }}: your feedback on {{ nodes.get.output.title }} for {{ nodes.role.output.title }}. Write it before you hear the others.
+      Criteria:
+      {{ nodes.role.output.fields.criteria }}
+    fields:
+      evidence: { type: string, title: "What they said or did, per criterion", format: multiline }
+      concerns: { type: string, title: Gaps and concerns, format: multiline }
+    options:
+      - { id: given, label: Here is my feedback }
+      - { id: absent, label: I did not interview them }
+  together:
+    type: agent
+    model: writer
+    prompt_file: people-feedback.md
+    output:
+      type: object
+      required: [summary]
+      properties:
+        summary: { type: string, format: markdown }
+  decide:
+    type: human
+    assignee: "{{ nodes.role.output.fields.hiring_manager }}"
+    due: 3d
+    prompt: |
+      {{ inputs.candidate }}, {{ nodes.get.output.title }} for {{ nodes.role.output.title }}.
+
+      {{ nodes.together.output.summary }}
+
+      Your decision, and the job-related reason.
+    fields:
+      reason: { type: string, title: Your job-related reason, format: multiline }
+    options:
+      - { id: offer, label: Make an offer, description: You agree the terms and send it yourself. }
+      - { id: again, label: Another interview }
+      - { id: decline, label: Decline }
+      - { id: hold, label: Not yet, recommended: true }
+  notes:
+    type: record
+    action: update
+    kind: candidate
+    record: "{{ inputs.candidate }}"
+    fields: { feedback: "{{ nodes.together.output.summary }}" }
+  offer:
+    type: record
+    action: update
+    kind: candidate
+    record: "{{ inputs.candidate }}"
+    fields: { status: offer, decision_reason: "{{ nodes.decide.output.fields.reason }}" }
+  declined:
+    type: record
+    action: update
+    kind: candidate
+    record: "{{ inputs.candidate }}"
+    fields: { status: declined, decision_reason: "{{ nodes.decide.output.fields.reason }}", keep_until: "{{ add_days(today(), 180) }}" }
+  tell:
+    type: flow
+    flow: candidate-decline
+    inputs: { candidate: "{{ inputs.candidate }}" }
+edges:
+  - { from: get, to: role, when: "output.status == 'interview' && output.fields.role" }
+  - role -> ask -> together -> notes -> decide
+  - { from: decide, to: offer, when: "output.choice == 'offer'" }
+  - { from: decide, to: declined, when: "output.choice == 'decline'" }
+  - declined -> tell
+outputs:
+  decision: nodes.decide.output.choice
+  note: "{{ nodes.together.output ? '' : 'Nobody asked: ' + inputs.candidate + ' is not a candidate in status interview with a role.' }}"

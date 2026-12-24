@@ -1,0 +1,9 @@
+version: 1
+title: Roles
+prefix: ROLE
+statuses:
+  - { id: open }
+  - { id: closed, done: true }
+fields:
+  criteria: { type: string, format: multiline, title: "What the job needs (job-related, one per line)" }
+  hiring_manager: { type: string }

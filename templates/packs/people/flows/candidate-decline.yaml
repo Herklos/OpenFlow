@@ -1,0 +1,44 @@
+version: 1
+title: Tell a candidate no
+description: Draft the message to a declined candidate. A person sends it, or not.
+inputs:
+  candidate: { type: string, title: Candidate id, required: true }
+nodes:
+  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: people-decline.md
+    output:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string, format: multiline }
+  send:
+    type: human
+    prompt: |
+      Message for {{ inputs.candidate }} ({{ nodes.get.output.title }}), to {{ default(nodes.get.output.fields.email, 'no address on the record') }}:
+
+      Subject: {{ nodes.draft.output.subject }}
+
+      {{ nodes.draft.output.body }}
+
+      Change what you like, send it yourself, then say what you did.
+    options:
+      - { id: sent, label: I sent it }
+      - { id: skip, label: Not sent yet, recommended: true }
+  # To send from here instead, add an `http` (or `tool`) node that sends, between `send` and `told`.
+  told:
+    type: record
+    action: update
+    kind: candidate
+    record: "{{ inputs.candidate }}"
+    fields: { told_on: "{{ today() }}" }
+edges:
+  - { from: get, to: draft, when: "output.status == 'declined'" }
+  - draft -> send
+  - { from: send, to: told, when: "output.choice == 'sent'" }
+outputs:
+  choice: nodes.send.output.choice
+  note: "{{ nodes.draft.output ? '' : 'Nothing drafted: ' + inputs.candidate + ' is not a declined candidate.' }}"
