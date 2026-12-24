@@ -1,9 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { asCsv, asTabs } from "../../../apps/openflow/src/data/sheet.ts"
-import { bulkGestures, sharedFields, sheetRows } from "../../../apps/openflow/src/records/model/bulk.ts"
-import type { RecordRow } from "../../../apps/openflow/src/records/model/records.ts"
-import type { KindDef } from "../../../src/flow/types.ts"
+import { asCsv, asTabs } from "../../../../apps/openflow/src/data/sheet.ts"
+import { bulkGestures, sharedFields, sheetRows } from "../../../../apps/openflow/src/records/model/bulk.ts"
+import type { RecordRow } from "../../../../apps/openflow/src/records/model/records.ts"
+import type { KindDef } from "../../../../src/flow/types.ts"
 
 const kind: KindDef = {
   version: 1, name: "bill", prefix: "B", title_field: "name", statuses: [{ id: "open" }, { id: "paid", done: true }],

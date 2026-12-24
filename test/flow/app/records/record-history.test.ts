@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { changeText, entrySentences } from "../../../apps/openflow/src/records/model/history.ts"
-import type { KindDef } from "../../../src/flow/types.ts"
+import { changeText, entrySentences } from "../../../../apps/openflow/src/records/model/history.ts"
+import type { KindDef } from "../../../../src/flow/types.ts"
 
 const kind: KindDef = {
   version: 1, name: "deal", prefix: "DEAL", title_field: "title",

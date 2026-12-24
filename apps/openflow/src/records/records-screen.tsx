@@ -23,7 +23,7 @@ import { dateField, kindTitle, selfLink, tableColumns } from "./model/records.ts
 import { NewRecord } from "./new-record"
 import { RecordsView } from "./list/records-view"
 import { askedWhere, useAskedFilters, useRecordFilters } from "./list/use-record-filters.ts"
-import "../styles/records.css"
+import "../styles/records/records.css"
 
 const VIEW_NAMES: Record<RecordView, string> = { board: "Board", table: "Table", calendar: "Calendar", tree: "Tree" }
 

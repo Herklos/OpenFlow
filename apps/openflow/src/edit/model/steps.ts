@@ -69,9 +69,9 @@ export const unused = (action: string): string[] => ["record", "fields", "body",
 
 /** Functions that expressions know, offered beside the values of earlier steps. */
 export const FUNCTIONS = [
-  "today()", "now()", "date(x)", "add_days(date, n)", "days_between(a, b)", "format_date(date, pattern)",
+  "today()", "now()", "date(x)", "is_date(x)", "add_days(date, n)", "days_between(a, b)", "format_date(date, pattern)",
   "sum(list)", "min(list)", "max(list)", "avg(list)", "round(x)", "abs(x)", "number(x)",
   "pluck(list, key)", "where(list, key, value)", "unique(list)", "sort_by(list, key)", "group_by(list, key)",
-  "range(n)", "concat(a, b)", "merge(a, b)", "keys(map)", "values(map)", "slice(list, from, to)",
+  "count(list, key, value)", "difference(a, b)", "lines(list, text)", "money(x, currency)", "or(a, b)", "range(n)", "concat(a, b)", "merge(a, b)", "keys(map)", "values(map)", "slice(list, from, to)",
   "split(text, separator)", "replace(text, from, to)", "trim(text)", "slug(text)",
 ]

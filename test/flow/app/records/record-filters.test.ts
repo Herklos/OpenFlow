@@ -1,10 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { filterables, filterText, readFilters, startValues, whereOf, writeFilters } from "../../../apps/openflow/src/records/model/filters.ts"
-import { daysLate, tableColumns, totalText, type RecordRow } from "../../../apps/openflow/src/records/model/records.ts"
-import { startWith } from "../../../apps/openflow/src/records/model/form.ts"
-import { evaluate, truthy } from "../../../src/flow/def/expr-eval.ts"
-import type { Json, KindDef } from "../../../src/flow/types.ts"
+import { filterables, filterText, readFilters, startValues, whereOf, writeFilters } from "../../../../apps/openflow/src/records/model/filters.ts"
+import { daysLate, tableColumns, totalText, type RecordRow } from "../../../../apps/openflow/src/records/model/records.ts"
+import { startWith } from "../../../../apps/openflow/src/records/model/form.ts"
+import { evaluate, truthy } from "../../../../src/flow/def/expr-eval.ts"
+import type { Json, KindDef } from "../../../../src/flow/types.ts"
 
 const kind: KindDef = {
   version: 1, name: "deal", prefix: "DEAL", title_field: "title", statuses: [{ id: "open" }, { id: "won", done: true }],

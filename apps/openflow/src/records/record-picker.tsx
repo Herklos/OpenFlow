@@ -3,7 +3,7 @@ import type { RecordPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
 import { LinkPicker } from "./link-picker"
-import "../styles/records.css"
+import "../styles/records/records.css"
 
 export function RecordPicker({ kind, where, label, value, onChange }: {
   kind: string

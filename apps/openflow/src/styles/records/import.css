@@ -1,0 +1,21 @@
+/* Records from a file. */
+.of-import { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.of-import .of-section > * + * { margin-top: 12px; }
+.of-import textarea { width: 100%; box-sizing: border-box; }
+.of-match > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 240px; align-items: center; gap: 4px 16px; padding: 8px 16px; font-size: 13px; }
+.of-match .name { font-weight: 800; overflow-wrap: anywhere; }
+.of-match .sample { color: var(--ink2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.of-match .out .name { font-weight: 400; }
+.of-match-key { max-width: 420px; }
+.of-import .of-data { max-height: 440px; }
+.of-import-id { display: block; color: var(--ink2); font-size: 12px; }
+.of-import-action { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.of-import-action.refuse { font-weight: 800; }
+.of-import-action .of-mark { color: var(--failed); }
+.of-import-why { display: block; min-width: 260px; max-width: 72ch; white-space: normal; }
+.of-import-foot { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--groove); background: var(--panel); }
+@media (max-width: 599px) {
+  .of-match > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .of-match .of-select { grid-column: 1 / -1; }
+  .of-import .keys { display: none; }
+}

@@ -12,7 +12,7 @@ import { TextLink } from "../ui/text"
 import { runHref } from "../views/model/screens.ts"
 import { entrySentences, HISTORY_FIRST } from "./model/history.ts"
 import { useRecordGesture } from "./use-record-gesture.ts"
-import "../styles/record-history.css"
+import "../styles/records/record-history.css"
 
 function AddNote({ kind, id }: { kind: string; id: string }) {
   const { blocked } = useFlow()

@@ -96,6 +96,7 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - `blocks/board`: columns of cards of any kind, with drag, a drop hint, narrow empty columns and one column at a time on a phone. Runs and records both use it.
 - `blocks/figures` and `blocks/bars`: headline numbers, and bars across or upright. Metrics and Figures both use them.
 - `blocks/filters`: a choice per field and the filters in use. It knows nothing of records.
+- `blocks/conversation`: a talk as a log, who and when at the side, with a box to answer. `blocks/compare`: two to five values with a row per field, and a switch for only what differs. `blocks/tool-call`: what would be sent to a service, before it is.
 - `blocks/month`: a month of days, or an agenda on a phone. Runs and records both use it.
 - `records/record-picker`: one record of a kind, held as its id. `records/link-picker` is the same for the link fields of a record, one or many.
 - `forms/resend-dialog`: what a retry would send again, for any button that retries.

@@ -26,7 +26,7 @@ import { Late } from "./late"
 import { RecordForm } from "./record-form"
 import { RecordHistory } from "./record-history"
 import { useRecordGesture } from "./use-record-gesture.ts"
-import "../styles/records.css"
+import "../styles/records/records.css"
 
 function Related({ label, items }: { label: string; items: (RecordRef & { field: string })[] }) {
   return (

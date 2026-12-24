@@ -7,7 +7,7 @@ import { startValues } from "../model/filters.ts"
 import type { RecordsData } from "../model/records.ts"
 import { NewRecord } from "../new-record"
 import { useRecordFilters } from "./use-record-filters.ts"
-import "../../styles/records.css"
+import "../../styles/records/records.css"
 
 export function RecordsTools({ data }: { data: RecordsData }) {
   const { blocked } = useFlow()

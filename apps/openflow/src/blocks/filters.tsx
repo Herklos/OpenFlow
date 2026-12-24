@@ -2,7 +2,7 @@
 import { useId, useState } from "react"
 import { Button } from "../ui/button"
 import { Select } from "../ui/select"
-import "../styles/filters.css"
+import "../styles/records/filters.css"
 
 export type FilterField = { name: string; title: string; choices: { value: string; label: string }[] }
 

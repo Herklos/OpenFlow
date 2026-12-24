@@ -8,7 +8,7 @@ import { RecordBoard } from "./record-board"
 import { RecordCalendar } from "./record-calendar"
 import { RecordTable } from "./record-table"
 import { RecordTree } from "./record-tree"
-import "../../styles/records.css"
+import "../../styles/records/records.css"
 
 export type { RecordsData }
 
