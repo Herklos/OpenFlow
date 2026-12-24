@@ -2,8 +2,8 @@ version: 1
 title: Build a task
 description: Implement a task in its own worktree, test it, have another model family review it, then a person decides on the merge.
 inputs:
-  task: { type: string, required: true, description: What to build and how to know it is done }
-  check: { type: string, default: npm test, description: The command that must pass }
+  task: { type: string, format: multiline, required: true, description: What to build and how to know it is done }
+  check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
 nodes:
   build:
     type: agent
@@ -44,7 +44,7 @@ nodes:
       required: [verdict, notes]
       properties:
         verdict: { type: string, enum: [accept, reject, blocked] }
-        notes: { type: string }
+        notes: { type: string, format: markdown }
   stuck:
     type: human
     title: The task needs a person

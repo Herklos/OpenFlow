@@ -1,5 +1,8 @@
 // `up`: the host and the web page. `web`: the page alone.
+import { loadConfig, loadFlows } from "../def/index.ts"
 import { HostRunning, startHost, type Host } from "../host/index.ts"
+import { uncovered } from "../limits/cover.ts"
+import { hookFlows } from "../host/triggers/webhook.ts"
 import { startFlowWeb } from "../web/server.ts"
 import { CliError, parse, projectConfig, projectRoot, USAGE, version, whole, type Command, type Context } from "./common.ts"
 
@@ -23,6 +26,8 @@ async function serve(context: Context, argv: string[], name: "up" | "web"): Prom
     try { host = await startHost({ root, log: context.out }) } catch (e) {
       throw e instanceof HostRunning ? new CliError(e.message) : e
     }
+    const { config } = loadConfig(root)
+    for (const warning of uncovered(root, config, loadFlows(root, config))) context.err(`warning: ${warning}`)
   }
   const signal = stopped()
   let web: Awaited<ReturnType<typeof startFlowWeb>> | undefined
@@ -30,6 +35,10 @@ async function serve(context: Context, argv: string[], name: "up" | "web"): Prom
     if (!args.flag("no-web")) {
       web = await startFlowWeb({ root, port, write: !args.flag("read-only"), version: version(), log: context.out })
       context.out(web.url)
+    }
+    for (const flow of hookFlows(root)) {
+      if (!web) context.out(`hook ${flow}: not reachable with --no-web`)
+      else context.out(`hook ${flow}: POST http://127.0.0.1:${web.port}/hook/${flow}${port ? "" : "   (set web.port in config.yaml to keep this address)"}`)
     }
     context.out(`${name === "up" ? "host" : "page"} running, Ctrl+C stops it`)
     // A page alone or a host alone must keep the process up until the signal.

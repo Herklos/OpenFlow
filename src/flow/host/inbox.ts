@@ -5,7 +5,8 @@ import { join } from "node:path"
 import type { Applied } from "../run/index.ts"
 import type { Gesture } from "../types.ts"
 
-const MAX_BYTES = 1024 * 1024
+// A webhook body of 1 MB, escaped again as inputs.
+const MAX_BYTES = 4 * 1024 * 1024
 const RESULT_TTL_MS = 60 * 60 * 1000
 const REJECTED_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/
@@ -54,7 +55,7 @@ export async function gestureResult(root: string, id: string, timeoutMs: number)
   }
 }
 
-type Kind = "string" | "text" | "run" | "count" | "map" | "trigger"
+type Kind = "string" | "text" | "run" | "count" | "map" | "trigger" | "action" | "body"
 const SHAPES: Record<string, { required: Record<string, Kind>; optional: Record<string, Kind> }> = {
   start: { required: { flow: "string", inputs: "map" }, optional: { run: "run", title: "string", trigger: "trigger" } },
   decide: { required: { run: "run", node: "string", choice: "string" }, optional: { index: "count", visit: "count", note: "text", fields: "map", by: "string" } },
@@ -62,6 +63,7 @@ const SHAPES: Record<string, { required: Record<string, Kind>; optional: Record<
   pause: { required: { run: "run" }, optional: {} },
   resume: { required: { run: "run" }, optional: {} },
   retry: { required: { run: "run" }, optional: { node: "string" } },
+  record: { required: { action: "action", kind: "string" }, optional: { id: "string", title: "string", status: "string", fields: "map", body: "body", base: "string" } },
 }
 
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)
@@ -72,7 +74,9 @@ const CHECKS: Record<Kind, (v: unknown) => boolean> = {
   run: (v) => typeof v === "string" && ID.test(v),
   count: (v) => Number.isSafeInteger(v) && (v as number) >= 0,
   map: isMap,
-  trigger: (v) => v === "manual" || v === "agent",
+  trigger: (v) => v === "manual" || v === "agent" || v === "webhook",
+  action: (v) => v === "create" || v === "update" || v === "delete",
+  body: (v) => typeof v === "string" && v.length <= 200_000,
 }
 
 export function checkGesture(value: unknown): { gesture: Gesture } | { reason: string } {

@@ -2,8 +2,8 @@ version: 1
 title: Release
 description: Check the tree, write release notes, have them reviewed, get approval, save them and optionally tag.
 inputs:
-  version: { type: string, required: true, description: "Tag name, such as v1.2.0" }
-  check: { type: string, default: npm test }
+  version: { type: string, title: Version, required: true, description: "Tag name, such as v1.2.0" }
+  check: { type: string, title: Check command, format: code, default: npm test }
 nodes:
   checks:
     type: script

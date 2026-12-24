@@ -2,7 +2,17 @@
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 
 // ---- definition: .flows/flows/<name>.yaml ------------------------------------------------------------------
-export type InputSpec = {
+/**
+ * How a value is shown and asked for. It does not change which values are valid, with one rule: a `date`, `datetime`,
+ * `email` or `url` given as a run input or by a person must be written as one. Agent outputs are never rejected for it.
+ */
+export type Format = "multiline" | "markdown" | "code" | "diff" | "date" | "datetime" | "duration" | "email" | "url" | "money" | "percent" | "list"
+/** `unit`: a currency code with `money` (EUR), else a word after the number (kg, pages). `duration` is in seconds. */
+export type Look = { title?: string; format?: Format; unit?: string }
+
+export type InputSpec = Look & {
+  /** With `format: list` (type json): the choices offered. Without it the person types the entries. */
+  items?: string[]
   type: "string" | "number" | "boolean" | "json"
   description?: string
   required?: boolean
@@ -37,7 +47,7 @@ export type NodeBase = {
 }
 
 /** A small JSON-schema subset: type, properties, required, items, enum. */
-export type OutputSchema = { type: "object" | "array" | "string" | "number" | "boolean"; properties?: Record<string, OutputSchema>; required?: string[]; items?: OutputSchema; enum?: Json[]; description?: string }
+export type OutputSchema = Look & { type: "object" | "array" | "string" | "number" | "boolean"; properties?: Record<string, OutputSchema>; required?: string[]; items?: OutputSchema; enum?: Json[]; description?: string }
 
 export type AgentNode = NodeBase & {
   type: "agent"
@@ -110,7 +120,7 @@ export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "
 /** Calls one tool of an MCP server. */
 export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; effect: "read" | "write"; output?: OutputSchema }
 export type RecordAction = "create" | "update" | "get" | "find" | "delete"
-export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; id?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number }
+export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number }
 
 export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode
 export type NodeType = FlowNode["type"]
@@ -149,14 +159,25 @@ export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number
 export type BoardColumn = { id: string; title?: string; status?: RunStatus[]; nodes?: string[]; when?: string }
 export type Screen = { id: string; title?: string; flows?: string[] } & (
   | { type: "graph"; flow?: string }
-  | { type: "board"; columns: BoardColumn[] }
+  | { type: "board"; columns: BoardColumn[]; card?: ValueColumn[] }
   | { type: "timeline"; days: number }
-  | { type: "table"; columns: { title: string; value: string }[] }
+  | { type: "table"; columns: ValueColumn[] }
   | { type: "needs" }
   | { type: "connectors" }
   | { type: "metrics"; days: number }
+  /** A page to start a flow from. `flow` is needed in a domain with more than one flow. */
+  | { type: "form"; flow?: string; intro?: string; submit?: string }
+  /** What runs wrote, read as pages. `value` is an expression; runs where it is null or fails are left out. */
+  | { type: "documents"; value: string; name?: string; format?: Format }
+  /** Runs on the day `date` gives (default: the day they were created), and what schedules will start. */
+  | { type: "calendar"; date?: string }
+  /** Other screens of the same owner side by side. A dashboard cannot hold a dashboard or a form. */
+  | { type: "dashboard"; blocks: DashboardBlock[] }
   | { type: "records"; kind: string; view: RecordView; group_by?: string; date_field?: string; columns?: string[]; where?: string }
 )
+/** `value` is an expression over run, nodes and inputs. */
+export type ValueColumn = Look & { title: string; value: string }
+export type DashboardBlock = { screen: string; width: "full" | "half" | "third" }
 export type RecordView = "board" | "table" | "calendar" | "tree"
 
 // ---- records: .flows/kinds/<kind>.yaml describes them, .flows/records/<kind>/<id>.md holds one each -----------
@@ -338,7 +359,7 @@ export class ProviderError extends Error {
 
 // ---- owner gestures: files in .flows/inbox/, applied by the process that holds .flows/.lock ----------------
 export type Gesture =
-  | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" }
+  | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" | "webhook" }
   | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string }
   | { type: "cancel"; run: string; note?: string }
   | { type: "pause"; run: string }

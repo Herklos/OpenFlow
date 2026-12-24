@@ -6,6 +6,9 @@ import { parse as yaml } from "yaml"
 import { sandboxStatus } from "../../sandbox.ts"
 import { applyPlan, planFiles } from "../../install.ts"
 import { boardRoot, isLinkedWorktree } from "../../root.ts"
+import { catalogOf } from "../catalog/cache.ts"
+import { CHOICES, pickModels, type Choice } from "../catalog/pick.ts"
+import { editModels, hasModels, templateModels } from "../catalog/write.ts"
 import { loadConfig } from "../def/index.ts"
 import { sandboxAdvice } from "../run/exec/script.ts"
 import { CliError, packageRoot, parse, USAGE, version, type Command, type Context } from "./common.ts"
@@ -103,6 +106,13 @@ function withProvider(text: string, template: string, name: string): string {
   return /^default_provider:.*$/m.test(out) ? out.replace(/^default_provider:.*$/m, line) : `${out}${out.endsWith("\n") ? "" : "\n"}${line}\n`
 }
 
+async function choiceOfModels(dir: string, choice: Choice, text: string | undefined) {
+  // Before the first init there is no config yet: the defaults ask `opencode` on PATH.
+  const { config } = loadConfig(dir)
+  if (text === undefined) return
+  return pickModels(await catalogOf(dir, config), choice, config)
+}
+
 /** The one asked for, else the one already set, else the first CLI found on PATH. */
 function choose(context: Context, flag: string | undefined, existing: string | undefined, template: string): string | undefined {
   if (flag !== undefined) return flag
@@ -120,10 +130,12 @@ function advise(context: Context, name: string) {
   }
 }
 
-export const init: Command = (context, argv) => {
-  const args = parse(argv, { force: "boolean", template: "string", provider: "string", list: "boolean" }, 0, 1, USAGE.init)
+export const init: Command = async (context, argv) => {
+  const args = parse(argv, { force: "boolean", template: "string", provider: "string", models: "string", list: "boolean" }, 0, 1, USAGE.init)
   const flag = args.text("provider")
   if (flag !== undefined && !(PROVIDERS as readonly string[]).includes(flag)) throw new CliError(`--provider takes one of ${PROVIDERS.join(", ")}, got ${flag}`)
+  const asked = args.text("models")
+  if (asked !== undefined && !(CHOICES as readonly string[]).includes(asked)) throw new CliError(`--models takes one of ${CHOICES.join(", ")}, got ${asked}`)
   const all = templateFiles(templatesDir())
   if (args.flag("list")) {
     for (const line of list(all)) context.out(line)
@@ -151,16 +163,29 @@ export const init: Command = (context, argv) => {
   let chosen: string | undefined
   if (packaged !== undefined) {
     const current = existing === undefined ? undefined : /^default_provider:[ \t]*([A-Za-z0-9_-]+)/m.exec(existing)?.[1]
-    chosen = choose(context, flag, existing === undefined ? undefined : current ?? "", packaged)
+    // `--models` writes opencode model names.
+    chosen = choose(context, flag ?? (asked && existing === undefined ? "opencode" : undefined), existing === undefined ? undefined : current ?? "", packaged)
     const keep = chosen ?? current
     if (keep && offers(packaged, keep)) wanted[CONFIG] = Buffer.from(withProvider(packaged, packaged, keep))
   }
+
+  const models = asked === undefined ? undefined : await choiceOfModels(dir, asked as Choice, existing ?? wanted[CONFIG]?.toString("utf8"))
+  if (models && wanted[CONFIG]) wanted[CONFIG] = Buffer.from(templateModels(wanted[CONFIG]!.toString("utf8"), models.picked, models.notes[0] ?? ""))
 
   const { plan, files: hashes, report } = planFiles(dir, wanted, previous, args.flag("force"))
   // An edited config is left alone, except for the provider that was asked for.
   if (flag !== undefined && existing !== undefined && report.skipped.some((s) => s.path === CONFIG)) {
     plan.push({ path: CONFIG, data: withProvider(existing, packaged!, flag) })
     context.out(`provider  default_provider set to ${flag} in ${CONFIG}`)
+  }
+  // An edited config keeps everything but the three roles.
+  if (models && existing !== undefined && report.skipped.some((s) => s.path === CONFIG)) {
+    const planned = plan.find((p) => p.path === CONFIG)
+    const text = planned ? String(planned.data) : existing
+    const next = models.picked ? editModels(text, models.picked) : hasModels(text) ? text : templateModels(text, undefined, models.notes[0] ?? "")
+    if (next === text && !models.picked) models.notes.push(`models: in ${CONFIG} is left as it is`)
+    else if (planned) planned.data = next
+    else if (next !== text) plan.push({ path: CONFIG, data: next })
   }
   // A file already identical to the template is ours too.
   for (const path of report.unchanged) hashes[path] = createHash("sha256").update(wanted[path]!).digest("hex")
@@ -178,6 +203,8 @@ export const init: Command = (context, argv) => {
   for (const { path, reason } of report.skipped) context.out(`skipped   ${path}: ${reason.replace("OpenBoard", "OpenFlow").replace("; use --force to replace", "")}`)
   context.out(`openflow ${version()} in ${dir}: ${report.created.length} created, ${report.updated.length} updated, ${report.unchanged.length} unchanged, ${report.skipped.length} skipped`)
   if (chosen) advise(context, chosen)
+  if (models?.picked) for (const [role, model] of Object.entries(models.picked)) context.out(`model     ${role.padEnd(9)} ${model.ref}`)
+  for (const note of models?.notes ?? []) context.err(`warning: ${note}`)
   if (sandboxStatus(loadConfig(dir).config.sandbox) === "unavailable") {
     context.err(`warning: no usable sandbox, so script nodes fail with sandbox_unavailable: ${sandboxAdvice()}, or set "sandbox: false" on them`)
   }

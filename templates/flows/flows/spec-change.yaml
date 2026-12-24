@@ -2,8 +2,8 @@ version: 1
 title: Specification change
 description: Write and approve a specification, split it into tasks, then build the tasks in dependency order, side by side where they are independent.
 inputs:
-  request: { type: string, required: true }
-  check: { type: string, default: npm test }
+  request: { type: string, format: multiline, required: true }
+  check: { type: string, title: Check command, format: code, default: npm test }
 nodes:
   spec:
     type: flow

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type KeyboardEvent } from "react"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
@@ -9,6 +9,7 @@ import { Markdown } from "../ui/markdown.ts"
 import { Row, Stack } from "../ui/row"
 import { Text } from "../ui/text"
 import { InputsForm } from "./inputs-form"
+import "../styles/data.css"
 
 /** A long question is folded, so the choices stay within reach. */
 function Prompt({ text }: { text: string }) {
@@ -23,7 +24,7 @@ function Prompt({ text }: { text: string }) {
 }
 
 /** A waiting request: what is asked, the choices, a note and any fields. */
-export function DecideForm({ need }: { need: NeedItem }) {
+export function DecideForm({ need, onDone }: { need: NeedItem; onDone?: () => void }) {
   const { blocked } = useFlow()
   const { send, busy, error } = useGesture()
   const [note, setNote] = useState("")
@@ -40,14 +41,21 @@ export function DecideForm({ need }: { need: NeedItem }) {
     if (strict && Object.keys(result.errors).length) return
     setPicked(choice)
     const done = await send({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note: note.trim() || undefined, fields: result.inputs }, `Sent: ${label}.`)
-    if (done) setSent(label)
+    if (!done) return
+    setSent(label)
+    onDone?.()
   }
   if (sent) return <Text size={13} tone="ink2" alert>You chose {sent}. Waiting for the run to pick it up.</Text>
   const options = need.request.options
   const hints = options.filter((o) => o.description)
   const main = options.find((o) => o.recommended) ?? options[0]
+  const keys = (e: KeyboardEvent) => {
+    if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.repeat || !main || blocked || busy) return
+    e.preventDefault()
+    void decide(main.id, main.label)
+  }
   return (
-    <Stack gap={12}>
+    <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
       <Prompt text={need.request.prompt} />
       <InputsForm specs={need.request.fields} values={values} errors={errors} onChange={setValues} />
       {noting ? (
@@ -71,6 +79,6 @@ export function DecideForm({ need }: { need: NeedItem }) {
       </Row>
       {blocked ? <Text size={12} tone="ink2">{blocked}</Text> : null}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
-    </Stack>
+    </div>
   )
 }

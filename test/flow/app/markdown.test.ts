@@ -37,3 +37,18 @@ test("a log is worth showing only when it says more than the output", () => {
   assert.equal(logAdds("a\na\n", { stdout: "a\n", stderr: "" }), true)
   assert.equal(logAdds("", { n: 1 }), false)
 })
+
+test("tables, quotes, rules, nesting and emphasis", () => {
+  assert.equal(show(markdown("a | b\n--|:-:\n1 | x\\|y\n\nafter")),
+    "<div><table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>x|y</td></tr></tbody></table></div><p>after</p>")
+  assert.equal(show(markdown("> said\n> - so\n\n---")), "<blockquote><p>said</p><ul><li>so</li></ul></blockquote><hr></hr>")
+  assert.equal(show(markdown("- one\n  - inner\n    1. deeper\n- two")), "<ul><li>one<ul><li>inner</li><li>deeper</li></ul></li><li>two</li></ul>")
+  assert.equal(show(markdown("*a* and _b_, not snake_case_name or 2 * 3 * 4")), "<p><em>a</em> and <em>b</em>, not snake_case_name or 2 * 3 * 4</p>")
+  assert.equal(show(markdown("![pic](https://example.com/p.png) ![](http://x.test/p.png)")), "<p><a https://example.com/p.png>pic</a> ![](http://x.test/p.png)</p>")
+})
+
+test("hostile text is read in little time", () => {
+  const started = Date.now()
+  for (const text of [">".repeat(20_000), "*a ".repeat(20_000), "_a ".repeat(20_000), "[".repeat(20_000), "|".repeat(20_000) + "\n" + "|-".repeat(20_000), "- ".repeat(20_000) + "x", "`".repeat(20_000)]) markdown(text)
+  assert.ok(Date.now() - started < 3000)
+})

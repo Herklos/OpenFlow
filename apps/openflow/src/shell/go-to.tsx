@@ -26,13 +26,15 @@ function Finder({ onClose }: { onClose: () => void }) {
   const entries: Entry[] = []
   const add = (entry: Entry, run: () => void) => { entries.push(entry); actions.set(entry.id, run) }
   add({ id: "create", group: "Actions", label: "Create a flow" }, shell.create)
+  add({ id: "create-domain", group: "Actions", label: "Create a domain" }, shell.createDomain)
   add({ id: "theme", group: "Actions", label: `Switch to ${scheme === "dark" ? "light" : "dark"} theme` }, () => setPreference(scheme === "dark" ? "light" : "dark"))
   add({ id: "overview", group: "Actions", label: "Open Overview" }, () => router.push("/"))
   add({ id: "all-runs", group: "Actions", label: "Open Runs" }, () => router.push("/runs"))
   for (const domain of sortByTitle(domains.data?.domains ?? [])) {
     const title = domain.title ?? domain.name
     add({ id: `domain:${domain.name}`, group: "Domains", label: title, detail: domain.name }, () => router.push(domainHref(domain.name)))
-    // Screens are offered once something is typed.
+    // Editing and the screens are offered once something is typed.
+    if (query) add({ id: `edit:${domain.name}`, group: "Actions", label: `Edit ${title}`, detail: domain.name }, () => router.push(`${domainHref(domain.name)}&edit=1`))
     if (query) for (const screen of domain.screens) add({ id: `screen:${domain.name}:${screen.id}`, group: "Domains", label: `${title}: ${screen.title}`, detail: domain.name }, () => router.push(domainHref(domain.name, screen.id)))
   }
   for (const item of sortByTitle(flows.data?.flows ?? [])) {

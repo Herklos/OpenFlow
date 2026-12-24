@@ -25,6 +25,10 @@ export type Notification = {
   status: RunState["status"]
   reason?: "owner" | "budget"
   options?: { id: string; label: string }[]
+  assignee?: string
+  due?: string
+  /** The question was already sent once. */
+  reminder?: boolean
   hint: string
 }
 
@@ -34,12 +38,13 @@ function payload(root: string, run: RunState, event: FlowEvent): Notification | 
     id: `n-${run.id}-${event.seq}`, at: event.ts, project: basename(resolve(root)), run: run.id, flow: run.flow,
     flow_title: run.def.title, title: run.title,
   }
-  if (event.type === "node_waiting" && d.request) {
+  if ((event.type === "node_waiting" || event.type === "node_reminded") && d.request) {
+    const { assignee, due } = d.request
     const node = d.node!
     const options = d.request.options.map(({ id, label }) => ({ id, label }))
     const index = d.index === undefined ? "" : ` --index ${d.index}`
     return {
-      ...base, event: "needs", node, node_title: run.def.nodes.find((n) => n.id === node)?.title, index: d.index, status: "waiting", options,
+      ...base, ...(assignee ? { assignee } : {}), ...(due ? { due } : {}), ...(event.type === "node_reminded" ? { reminder: true } : {}), event: "needs", node, node_title: run.def.nodes.find((n) => n.id === node)?.title, index: d.index, status: "waiting", options,
       hint: `openflow decide ${run.id} ${node} ${options.map((o) => o.id).join("|")}${index}`,
     }
   }

@@ -1,0 +1,75 @@
+/* Values, the one table and the one form (docs/UI.md, "Reusable parts"). Monochrome: a hue is only ever run state. */
+.of-value, .of-capped, .of-fold, .of-item-open { display: flex; flex-direction: column; gap: 6px; min-width: 0; align-items: stretch; }
+.of-value { font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.of-capped > .of-more, .of-fold > .of-more { align-self: flex-start; }
+.of-none { color: var(--ink2); }
+.of-num { font-variant-numeric: tabular-nums; }
+.of-value-text { white-space: pre-wrap; }
+.of-value-link { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; overflow-wrap: anywhere; }
+.of-value-list { list-style: disc; padding-left: 20px; }
+.of-value .of-values dd { margin-top: 2px; white-space: normal; }
+.of-value .of-values .of-values { padding-left: 10px; border-left: 2px solid var(--groove); }
+.of-fold-box { min-width: 0; }
+.of-fold-box.cut { overflow: hidden; -webkit-mask-image: linear-gradient(black 70%, transparent); mask-image: linear-gradient(black 70%, transparent); }
+
+.of-md { display: flex; flex-direction: column; gap: 8px; }
+.of-md p, .of-md li { white-space: pre-wrap; }
+.of-md h4 { margin: 0; font-size: 15px; font-weight: 800; }
+.of-md ul, .of-md ol { margin: 0; padding-left: 20px; list-style: disc; }
+.of-md ol { list-style: decimal; }
+.of-md li > ul { list-style: circle; }
+.of-md code { font-family: var(--mono); font-size: 12px; padding: 0 4px; border-radius: 4px; background: var(--panel); }
+.of-md pre code { padding: 0; background: none; }
+.of-md a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.of-md blockquote, .of-prompt-text blockquote { display: flex; flex-direction: column; gap: 8px; margin: 0; padding-left: 10px; border-left: 3px solid var(--groove); color: var(--ink2); }
+.of-md hr, .of-prompt-text hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--groove); }
+.of-md-table { max-width: 100%; overflow-x: auto; }
+.of-md-table table { border-collapse: collapse; font-size: 13px; line-height: 18px; }
+.of-md-table th, .of-md-table td { padding: 4px 10px; border: 1px solid var(--groove); text-align: left; vertical-align: top; overflow-wrap: normal; min-width: 6ch; }
+
+/* Added is heavier and barred, removed is faint and struck: the sign and the weight say it, not a hue. */
+.of-code.of-diff { margin: 0; max-height: none; white-space: pre; overflow-wrap: normal; overflow-x: auto; padding: 10px 0; }
+.of-diff span { display: block; width: max-content; min-width: 100%; box-sizing: border-box; padding: 0 12px 0 9px; border-left: 3px solid transparent; height: 18px; }
+.of-diff span.add { font-weight: 700; background: var(--hover); border-left-color: var(--ink); }
+.of-diff span.remove { color: var(--ink2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.of-diff span.hunk { color: var(--ink2); background: var(--groove); }
+.of-diff span.file { font-weight: 700; color: var(--ink2); }
+
+.of-data { max-width: 100%; max-height: min(60vh, 520px); overflow: auto; border: 1px solid var(--groove); border-radius: 6px; background: var(--plate); }
+.of-data table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.of-data th, .of-data td { padding: 6px 10px; border-bottom: 1px solid var(--groove); text-align: left; vertical-align: middle; font-weight: 400; }
+.of-data tbody tr:last-child > * { border-bottom: 0; }
+.of-data tbody th { font-weight: 600; }
+.of-data thead th { position: sticky; top: 0; z-index: 1; background: var(--plate); padding: 0; white-space: nowrap; }
+.of-data thead button { display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--control); padding: 0 10px; border: 0; background: transparent; font-size: 12px; font-weight: 800; color: var(--ink2); cursor: pointer; }
+.of-data thead button:hover, .of-data thead th[aria-sort] button { color: var(--ink); }
+.of-data thead button:focus-visible { outline-offset: -2px; }
+.of-data thead svg { opacity: 0; }
+.of-data thead button:hover svg { opacity: 0.45; }
+.of-data thead svg.on { opacity: 1; }
+.of-data .num { text-align: right; }
+.of-data thead .num button { justify-content: flex-end; }
+.of-compact { display: block; max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.of-data .num .of-compact { margin-left: auto; }
+.of-data .of-value-link { display: block; max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.of-item { min-height: 24px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; cursor: pointer; }
+.of-item .name { text-decoration: underline; text-underline-offset: 3px; }
+.of-item[aria-expanded="true"] { font-weight: 800; text-decoration-thickness: 2px; }
+.of-item-open .of-compact, .of-panel-body .of-compact { max-width: 26ch; }
+.of-item-open { gap: 8px; padding-left: 10px; border-left: 2px solid var(--ink); }
+.of-item-open > section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+@media (max-width: 599px) { .of-item { min-height: 44px; } }
+
+.of-unit { display: flex; align-items: center; gap: 8px; }
+.of-unit > span { flex: none; font-size: 13px; font-weight: 600; color: var(--ink2); }
+textarea.of-input.of-grow { field-sizing: content; min-height: 76px; max-height: 40vh; }
+.of-choices { display: flex; min-width: 0; }
+.of-checks { display: flex; flex-direction: column; }
+.of-checks label { display: flex; align-items: center; gap: 8px; min-height: var(--control); font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.of-checks input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+.of-entries { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.of-entries > div { display: flex; align-items: center; gap: 6px; width: 100%; }
+
+/* Short choices sit in a row. */
+.of-ed-block .of-ed-checks { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.of-ed-block .of-ed-checks > legend, .of-ed-block .of-ed-checks > p { flex: 1 0 100%; }

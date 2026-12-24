@@ -93,7 +93,7 @@ test("screens show a parent run as one card, at the node of its child", async ()
 
   assert.equal(show<"timeline">(d, "time").bars.length, 2)
   const table = show<"table">(d, "table")
-  assert.deepEqual(table.columns, ["Bug", "Said"])
+  assert.deepEqual(table.columns, [{ title: "Bug" }, { title: "Said" }])
   assert.equal(table.rows.find((r) => r.run === waiting)!.cells[0], "moths")
 
   const links = show<"connectors">(d, "links").items.find((f) => f.flow === "build")!

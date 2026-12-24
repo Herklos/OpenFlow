@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { Budget, FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow } from "../types.ts"
 import { duration, ID, knownKeys, type Locate, Problems, Reader, readYaml } from "./check.ts"
 import { parseTriggers } from "./auto/triggers.ts"
+import { loadKinds } from "../records/kinds.ts"
 import { parseScreens } from "./domain/screens.ts"
 import { amount } from "./config.ts"
 import { checkStructure, parseEdges } from "./edges.ts"
@@ -45,12 +46,13 @@ function nodeDefaults(problems: Problems, raw: Record<string, Json>): Record<str
 }
 
 function budget(problems: Problems, raw: Record<string, Json>): Budget {
-  knownKeys(problems, "budget", raw, ["cost_usd", "tokens"])
+  knownKeys(problems, "budget", raw, ["cost_usd", "tokens", "day_cost_usd"])
   const reader = new Reader(problems, "budget", raw)
   const cost = amount(reader, "cost_usd")
   const tokens = reader.int("tokens", 1)
-  if (raw.cost_usd === undefined && raw.tokens === undefined) problems.error("budget", "needs cost_usd or tokens")
-  return { ...(cost === undefined ? {} : { cost_usd: cost }), ...(tokens === undefined ? {} : { tokens }) }
+  const day = amount(reader, "day_cost_usd")
+  if (raw.cost_usd === undefined && raw.tokens === undefined && raw.day_cost_usd === undefined) problems.error("budget", "needs cost_usd, tokens or day_cost_usd")
+  return { ...(cost === undefined ? {} : { cost_usd: cost }), ...(tokens === undefined ? {} : { tokens }), ...(day === undefined ? {} : { day_cost_usd: day }) }
 }
 
 function build(problems: Problems, raw: Record<string, Json>, name: string, ctx: ParseContext): Omit<Parsed, "flow"> & { def: FlowDef } {
@@ -61,7 +63,8 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   const inputs = inputSpecs(problems, "inputs", top.object("inputs") ?? {})
   const defaults = nodeDefaults(problems, top.object("defaults") ?? {})
   const entries = rawNodes(problems, top.get("nodes"))
-  const nodeContext: NodeContext = { problems, inputs, nodes: new Set(entries.map(([id]) => id)), root: ctx.root, config: ctx.config, refs: [] }
+  const keys = entries.flatMap(([, node]) => (Array.isArray(node.save) ? node.save.filter((key) => typeof key === "string") : []))
+  const nodeContext: NodeContext = { problems, inputs, saved: new Set(keys), nodes: new Set(entries.map(([id]) => id)), root: ctx.root, config: ctx.config, refs: [] }
   const nodes = entries.flatMap(([id, node]) => parseNode(nodeContext, id, withDefaults(node, defaults)) ?? [])
   const edges = parseEdges(nodeContext, top.get("edges"))
   // A node that could not be read would only add misleading graph errors.
@@ -84,7 +87,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   const limit = top.object("budget")
   if (limit) def.budget = budget(problems, limit)
   const screens = top.get("screens")
-  if (screens !== undefined) def.screens = parseScreens(problems, "screens", screens, { kind: "flow", refs: nodeContext, flowNames: ctx.flowNames })
+  if (screens !== undefined) def.screens = parseScreens(problems, "screens", screens, { kind: "flow", refs: nodeContext, flowNames: ctx.flowNames, kinds: () => loadKinds(ctx.root) })
   const outputs = top.object("outputs")
   if (outputs) {
     for (const [key, value] of Object.entries(outputs)) {

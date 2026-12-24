@@ -2,6 +2,7 @@ import type { Json } from "../types.ts"
 import { parseExpression } from "./expr-parse.ts"
 import type { Expr } from "./expr-parse.ts"
 import { ExprError } from "./expr-tokens.ts"
+import { applyFunction } from "./functions/index.ts"
 
 const MAX_STRING = 4 * 1024 * 1024
 
@@ -102,7 +103,7 @@ function call(fn: string, args: Expr[], scope: Record<string, unknown>): Json {
       return x.slice(typeof start === "number" ? start : 0, typeof end === "number" ? end : undefined)
     }
   }
-  throw new ExprError(`unknown function "${fn}"`)
+  return applyFunction(fn, args.map((_, i) => arg(i)), scope)
 }
 
 export function run(node: Expr, scope: Record<string, unknown>): Json {

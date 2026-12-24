@@ -5,6 +5,8 @@ flows: [roadmap-plan, roadmap-review, release, decision-record]
 screens:
   - { id: work, type: board, title: Work }
   - { id: history, type: timeline, title: Last two weeks, days: 14 }
+  # The weekly review shows on the days its schedule will start it.
+  - { id: calendar, type: calendar }
   - { id: map, type: graph }
   - { id: needs, type: needs }
   - { id: links, type: connectors }

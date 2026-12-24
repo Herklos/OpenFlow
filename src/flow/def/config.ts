@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { FlowsConfig, Json, Problem, ProviderConfig } from "../types.ts"
 import { notifyTargets } from "./auto/notify.ts"
+import { secretEntries } from "./auto/secrets.ts"
 import { at, knownKeys, Problems, Reader, readYaml } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 
@@ -62,7 +63,7 @@ export function amount(reader: Reader, key: string): number | undefined {
 
 function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const config = defaults()
-  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify"])
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "secrets"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
   config.max_runs = top.int("max_runs", 1) ?? config.max_runs
@@ -116,11 +117,21 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
     }))
   }
   if (top.get("limits") !== undefined) {
-    const limits = section("limits", ["run_cost_usd", "run_tokens", "day_cost_usd"])
-    config.limits = present({ run_cost_usd: amount(limits, "run_cost_usd"), run_tokens: limits.int("run_tokens", 1), day_cost_usd: amount(limits, "day_cost_usd") })
+    const limits = section("limits", ["run_cost_usd", "run_tokens", "day_cost_usd", "day_cost_by_provider", "unpriced"])
+    const caps = limits.object("day_cost_by_provider")
+    const byProvider = caps && Object.fromEntries(Object.keys(caps).flatMap((id) => {
+      const cap = amount(new Reader(problems, "limits.day_cost_by_provider", caps), id)
+      return cap === undefined ? [] : [[id, cap]]
+    }))
+    config.limits = present({
+      run_cost_usd: amount(limits, "run_cost_usd"), run_tokens: limits.int("run_tokens", 1), day_cost_usd: amount(limits, "day_cost_usd"),
+      day_cost_by_provider: byProvider, unpriced: limits.oneOf("unpriced", ["ask", "allow"] as const),
+    })
   }
   const port = section("web", ["port"]).int("port", 0)
   if (port !== undefined) config.web.port = port
+  const secrets = secretEntries(problems, top.object("secrets"))
+  if (secrets) config.secrets = secrets
   const notify = notifyTargets(problems, top.get("notify"))
   if (notify) config.notify = notify
   return config
