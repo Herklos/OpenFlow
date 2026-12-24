@@ -69,8 +69,9 @@ test("a new domain and every new screen are files the engine reads", () => {
   assert.deepEqual(errors(made), [])
   for (const { type } of SCREENS) {
     const found = errors(addScreen(made, type))
-    // These need an expression from the person; the editor shows the problem at its field.
+    // These need a value from the person; the editor shows the problem at its field.
     if (type === "documents") assert.ok(found.every((f) => /value/.test(f)), found.join("\n"))
+    else if (type === "records") assert.deepEqual(found.map((f) => f.split(".")[2]), ["kind: is required"])
     else assert.deepEqual(found, [], type)
   }
 })

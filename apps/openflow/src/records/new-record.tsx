@@ -4,7 +4,8 @@ import type { KindDef } from "../../../../src/flow/types.ts"
 import { useFlow } from "../api/live.tsx"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
-import { createGesture, startDraft, type Errors } from "./model/form.ts"
+import { untouched } from "../model/inputs.ts"
+import { createGesture, errorFields, startDraft, type Draft, type Errors } from "./model/form.ts"
 import { recordHref } from "./model/records.ts"
 import { RecordForm } from "./record-form"
 import { useRecordGesture } from "./use-record-gesture.ts"
@@ -15,6 +16,7 @@ function NewForm({ kind, onClose }: { kind: KindDef; onClose: () => void }) {
   const send = useRecordGesture()
   const [draft, setDraft] = useState(() => startDraft(kind))
   const [errors, setErrors] = useState<Errors>({})
+  const change = (next: Draft) => { setErrors((last) => untouched(last, errorFields(draft), errorFields(next))); setDraft(next) }
   const [refused, setRefused] = useState("")
   const [busy, setBusy] = useState(false)
   const create = async () => {
@@ -31,7 +33,7 @@ function NewForm({ kind, onClose }: { kind: KindDef; onClose: () => void }) {
   }
   return (
     <div className="of-stack" style={{ gap: 16 }}>
-      <RecordForm kind={kind} draft={draft} errors={errors} refs={{}} onChange={setDraft} />
+      <RecordForm kind={kind} draft={draft} errors={errors} refs={{}} onChange={change} />
       {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
       {blocked ? <p className="of-note">{blocked}</p> : null}
       <div className="of-rec-actions">

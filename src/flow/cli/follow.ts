@@ -5,6 +5,7 @@ import { listRuns, readEvents, readNeeds, readRun } from "../run/index.ts"
 import type { Gesture, Json, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { clean, oneLine, type Context } from "./common.ts"
+import { askedLine } from "../run/state/due.ts"
 
 export type Follow = {
   root: string
@@ -32,15 +33,16 @@ export function treeOf(root: string, id: string): RunState[] {
 function describe(type: string, data: any): string | undefined {
   const at = data.index === undefined ? data.node : `${data.node}[${data.index}]`
   const why = data.error ? `: ${oneLine(data.error.message ?? data.error.code)}` : ""
-  if (type === "node_started") return `${data.node} started${data.visit > 1 ? ` (visit ${data.visit})` : ""}`
+  if (type === "node_started") return `${data.node} started${data.visit > 1 ? ` (visit ${data.visit})` : ""}${data.left_out ? `, ${data.left_out} done in earlier runs left out` : ""}`
   if (type === "node_finished") return `${data.node} ${data.status}${why}`
   if (type === "node_skipped") return `${data.node} skipped`
   if (type === "node_interrupted") return `${at} interrupted`
-  if (type === "node_waiting" && data.request) return `${at} waits for a person`
+  if (type === "node_waiting" && data.request) return [`${at} waits for a person`, askedLine(data.request)].filter(Boolean).join(", ")
+  if (type === "node_reminded") return `${at} reminder sent`
   if (type === "node_waiting" && data.until) return `${at} waits until ${data.until}`
-  if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}`
+  if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}${data.by === "due" ? " (the due date passed)" : ""}`
   if (type === "attempt_finished" && data.status === "failed") return `${at} attempt ${data.attempt} failed${why}`
-  if (type === "run_paused") return "run paused"
+  if (type === "run_paused") return `run paused${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
   if (type === "run_resumed") return "run resumed"
   if (type === "run_finished") return `run ${data.status}${why}`
 }
@@ -54,6 +56,7 @@ async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promi
   try {
     const { options, fields, prompt } = need.request
     context.out(`\n${need.node}: ${clean(prompt)}`)
+    if (askedLine(need.request)) context.out(`  ${oneLine(askedLine(need.request))}`)
     options.forEach((o, i) => context.out(`  ${i + 1}) ${o.id}  ${oneLine(o.label)}`))
     let choice: string | undefined
     while (!choice) {

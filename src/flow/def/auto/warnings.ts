@@ -1,9 +1,12 @@
 // Checks of a loaded flow that the parser does not make: cron expressions and self-firing git triggers.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { cachedCatalog } from "../../catalog/cache.ts"
+import { modelWarnings } from "../../catalog/check.ts"
 import { parseCron } from "../../host/cron.ts"
-import type { LoadedFlow, Problem } from "../../types.ts"
+import type { LoadedFlow, Problem, ScriptNode } from "../../types.ts"
 import { locate } from "../check.ts"
+import { loadConfig } from "../config.ts"
 
 /** What the loader found, and cron expressions it does not read into. */
 export function problemsOf(root: string, flow: LoadedFlow, source?: string): Problem[] {
@@ -15,26 +18,31 @@ export function problemsOf(root: string, flow: LoadedFlow, source?: string): Pro
     }
     return []
   })
-  return [...flow.problems, ...cron]
+  const models = modelWarnings(root, loadConfig(root).config, flow, cachedCatalog(root), source)
+  return [...flow.problems, ...cron, ...models]
 }
 
 const COMMITS = /\bgit\b[^\n]*?\s(commit|merge|push|rebase|cherry-pick)(\s|$)/
 
-/** Whether a script of the flow, or of a subflow, runs a git command that can move a branch. A guess from the text. */
+/** Whether a script of the flow, or of a subflow, can move a branch. */
 function commits(root: string, flows: LoadedFlow[], name: string, seen = new Set<string>()): boolean {
   if (seen.has(name)) return false
   seen.add(name)
   return (flows.find((f) => f.name === name)?.def?.nodes ?? []).some((node) => {
     if (node.type === "flow") return commits(root, flows, node.flow, seen)
-    if (node.type !== "script") return false
-    let text = node.run ?? ""
-    // `run` may call a script of the project by path.
-    const files = [...(node.file ? [node.file] : []), ...[...text.matchAll(/\.flows\/scripts\/([\w./-]+)/g)].map((m) => m[1]!)]
-    for (const file of files) {
-      try { text += `\n${readFileSync(join(root, ".flows", "scripts", file), "utf8")}` } catch { /* the loader reports it */ }
-    }
-    return text.split("\n").some((line) => !/^\s*(#|\/\/|echo )/.test(line) && COMMITS.test(line))
+    return node.type === "script" && movesBranch(root, node)
   })
+}
+
+/** Whether a script runs a git command that can move a branch. A guess from the text. */
+export function movesBranch(root: string, node: ScriptNode): boolean {
+  let text = node.run ?? ""
+  // `run` may call a script of the project by path.
+  const files = [...(node.file ? [node.file] : []), ...[...text.matchAll(/\.flows\/scripts\/([\w./-]+)/g)].map((m) => m[1]!)]
+  for (const file of files) {
+    try { text += `\n${readFileSync(join(root, ".flows", "scripts", file), "utf8")}` } catch { /* the loader reports it */ }
+  }
+  return text.split("\n").some((line) => !/^\s*(#|\/\/|echo )/.test(line) && COMMITS.test(line))
 }
 
 /** A git trigger without `paths` on a flow that commits sets itself off again. */

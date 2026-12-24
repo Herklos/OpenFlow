@@ -1,6 +1,6 @@
 // Picks the record or records a link field points to, by searching the records of that kind.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
-import type { RecordsPayload } from "../../../../src/flow/web/contract-records.ts"
+import type { RecordsPayload } from "../../../../src/flow/web/contract.ts"
 import { query } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"

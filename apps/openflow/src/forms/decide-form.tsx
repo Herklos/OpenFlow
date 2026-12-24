@@ -3,7 +3,7 @@ import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
-import { coerceForm, initialForm, type FormValues } from "../model/inputs.ts"
+import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
 import { Field, TextArea } from "../ui/field"
@@ -47,6 +47,7 @@ export function DecideForm({ need, onDone }: { need: NeedItem; onDone?: () => vo
   const [noting, setNoting] = useState(false)
   const [values, setValues] = useState<FormValues>(() => initialForm(need.request.fields))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
   const [picked, setPicked] = useState("")
   const [sent, setSent] = useState("")
   const decide = async (choice: string, label: string) => {
@@ -74,7 +75,7 @@ export function DecideForm({ need, onDone }: { need: NeedItem; onDone?: () => vo
     <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
       <RequestFacts request={need.request} />
       <Prompt text={need.request.prompt} />
-      <InputsForm specs={need.request.fields} values={values} errors={errors} onChange={setValues} />
+      <InputsForm specs={need.request.fields} values={values} errors={errors} onChange={change} />
       {noting ? (
         <Field label="Note (optional)">
           <TextArea autoFocus value={note} onChange={setNote} rows={2} label="Note" />

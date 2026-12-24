@@ -4,7 +4,7 @@ import { durationWords, isNumeric, plainName, valueText } from "../../../apps/op
 import { itemLine, itemOrder, itemRows } from "../../../apps/openflow/src/data/items.ts"
 import { alikeObjects, diffLines, isDiff, isHttps, looksMarkdown } from "../../../apps/openflow/src/data/shape.ts"
 import { nextSorting, sortRows } from "../../../apps/openflow/src/data/sort.ts"
-import { coerceForm, durationInput, initialForm, listEntries, parseDuration } from "../../../apps/openflow/src/model/inputs.ts"
+import { coerceForm, durationInput, initialForm, listEntries, parseDuration, parseNumber, untouched } from "../../../apps/openflow/src/model/inputs.ts"
 import type { FlowEvent, InputSpec } from "../../../src/flow/types.ts"
 
 test("names read in plain words", () => {
@@ -111,4 +111,11 @@ test("a moment is sent with the reader's offset and keeps its instant", () => {
   const sent = coerceForm(specs, { at: form.at!, names: '["x"]' }).inputs.at as string
   assert.match(sent, /[+-]\d\d:\d\d$/)
   assert.equal(Date.parse(sent), Date.parse("2026-03-05T10:00:00Z"))
+})
+
+test("numbers take one decimal comma, and an error goes once its field is typed in", () => {
+  assert.deepEqual(["12,5", "12.5", "-3", "0,125", "1,500", "1.000,5", "x", ""].map(parseNumber), [12.5, 12.5, -3, 0.125, undefined, undefined, undefined, undefined])
+  const errors = { a: "Required", b: "Required" }
+  assert.deepEqual(untouched(errors, { a: "", b: "" }, { a: "x", b: "" }), { b: "Required" })
+  assert.equal(untouched(errors, { c: 1 }, { c: 2 }), errors)
 })

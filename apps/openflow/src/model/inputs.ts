@@ -91,6 +91,19 @@ export function enumOptions(spec: InputSpec): { value: string; label: string }[]
   return options
 }
 
+/** A typed number, or undefined. One comma before one or two digits is a decimal point; "1,500" could mean two amounts and is refused. */
+export function parseNumber(text: string): number | undefined {
+  const plain = text.trim()
+  const n = plain ? Number(/^-?(\d+,\d{1,2}|0,\d+)$/.test(plain) ? plain.replace(",", ".") : plain) : NaN
+  return Number.isFinite(n) ? n : undefined
+}
+
+/** The errors of the fields that were not touched since: typing in a field takes its error away. */
+export function untouched(errors: Record<string, string>, before: Record<string, unknown>, after: Record<string, unknown>): Record<string, string> {
+  const left = Object.entries(errors).filter(([name]) => before[name] === after[name])
+  return left.length === Object.keys(errors).length ? errors : Object.fromEntries(left)
+}
+
 export function coerceForm(specs: Record<string, InputSpec>, form: FormValues): Coerced {
   const inputs: Record<string, Json> = {}
   const errors: Record<string, string> = {}
@@ -113,9 +126,9 @@ export function coerceForm(specs: Record<string, InputSpec>, form: FormValues): 
       if (seconds === undefined) errors[name] = "Enter a time such as 1h 30m, 45s or 2d"
       else inputs[name] = seconds
     } else if (spec.type === "number") {
-      const n = Number(raw)
-      if (Number.isFinite(n)) inputs[name] = n
-      else errors[name] = "Enter a number"
+      const n = parseNumber(String(raw))
+      if (n !== undefined) inputs[name] = n
+      else errors[name] = "Enter a number such as 1250 or 12.5"
     } else if (isList(spec)) {
       const entries = listEntries(raw).map((item) => item.trim()).filter(Boolean)
       if (entries.length) inputs[name] = entries

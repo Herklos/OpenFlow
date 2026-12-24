@@ -12,7 +12,7 @@ export function useRecordGesture() {
       const result = await flow.client.gesture(gesture)
       flow.say(result.queued ? "Queued. It applies when a host is running." : done)
       flow.refresh()
-      return { ok: true, record: result.record, queued: result.queued }
+      return { ok: true, record: (result.data as { id?: string } | undefined)?.id, queued: result.queued }
     } catch (problem) {
       const failed = problem as ApiError
       const conflict = failed.code === "conflict"

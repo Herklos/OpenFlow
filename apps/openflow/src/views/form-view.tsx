@@ -8,7 +8,7 @@ import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
 import { InputsForm } from "../forms/inputs-form"
 import { ago } from "../model/format.ts"
-import { coerceForm, initialForm, type FormValues } from "../model/inputs.ts"
+import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { Button } from "../ui/button"
 import { markdown } from "../ui/markdown.ts"
 import { Status } from "../ui/status"
@@ -21,6 +21,7 @@ function Intake({ screen, again }: { screen: Form; again: boolean }) {
   const { send, busy, error } = useGesture()
   const [values, setValues] = useState<FormValues>(() => initialForm(screen.inputs))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
   const [sent, setSent] = useState<{ run?: string; queued: boolean } | null>(null)
   const [round, setRound] = useState(0)
   const done = useRef<HTMLDivElement>(null)
@@ -55,7 +56,7 @@ function Intake({ screen, again }: { screen: Form; again: boolean }) {
   }
   return (
     <form key={round} className="of-intake" noValidate onSubmit={(e) => { void submit(e) }}>
-      <InputsForm autoFocus={again || round > 0} specs={screen.inputs} values={values} errors={errors} onChange={setValues} />
+      <InputsForm autoFocus={again || round > 0} specs={screen.inputs} values={values} errors={errors} onChange={change} />
       {error ? <p className="error" role="alert">{error}</p> : null}
       {blocked ? <p className="why">{blocked}</p> : null}
       <button type="submit" className="of-btn primary" disabled={Boolean(blocked) || Boolean(busy)} aria-busy={Boolean(busy) || undefined}>{screen.submit ?? "Start"}</button>

@@ -1,21 +1,21 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { CONNECTION_STATES, EXAMPLE_YAML, orderConnections, replaceConnection, testedText } from "../../../apps/openflow/src/settings/connections.ts"
-import { findModels, nextStep, providerLine, providerState, shownProviders } from "../../../apps/openflow/src/settings/providers.ts"
+import { findModels, nextStep, providerLine, providerState, shownProviders , type Offer } from "../../../apps/openflow/src/settings/providers.ts"
 import { capReached, capShare, dollars, flowRows, idleFlow, leftText, parseCap, todayText, uncoveredText, unpricedText } from "../../../apps/openflow/src/settings/spending.ts"
-import type { CatalogProvider, ConnectionRow, LimitRow, LimitsPayload } from "../../../src/flow/web/contract-settings.ts"
+import type { ConnectionRow } from "../../../src/flow/web/contract-settings.ts"
+import type { LimitRow, LimitsPayload } from "../../../src/flow/web/contract.ts"
 
-const row = (more: Partial<LimitRow> = {}): LimitRow => ({ level: "flow", name: "a", spent_usd: 0, unpriced: 0, paused: 0, base: "x", ...more })
+const row = (more: Partial<LimitRow> = {}): LimitRow => ({ level: "flow", name: "a", day_cost_usd: null, spent: 0, left: null, unknown: 0, base: "x", ...more })
 
 test("what is left of a cap is said in words", () => {
   assert.equal(leftText(row()), "No cap")
-  assert.equal(leftText(row({ day_cost_usd: 5, spent_usd: 2 })), "$3.00 left")
-  assert.equal(leftText(row({ day_cost_usd: 5, spent_usd: 5.02, paused: 2 })), "Reached, 2 runs paused")
-  assert.equal(leftText(row({ day_cost_usd: 5, spent_usd: 5 })), "Reached")
+  assert.equal(leftText(row({ day_cost_usd: 5, spent: 2 })), "$3.00 left")
+  assert.equal(leftText(row({ day_cost_usd: 5, spent: 5 })), "Reached, runs wait")
   assert.equal(capReached(row({ day_cost_usd: 0 })), true)
   assert.equal(capShare(row({ day_cost_usd: 0 })), 1)
-  assert.equal(capShare(row({ day_cost_usd: 4, spent_usd: 1 })), 0.25)
-  assert.equal(capShare(row({ spent_usd: 1 })), 0)
+  assert.equal(capShare(row({ day_cost_usd: 4, spent: 1 })), 0.25)
+  assert.equal(capShare(row({ spent: 1 })), 0)
   assert.equal(unpricedText(0), "")
   assert.equal(unpricedText(1), "1 call has no known price and is not counted")
   assert.equal(unpricedText(3), "3 calls have no known price and are not counted")
@@ -29,25 +29,25 @@ test("a cap is typed as money", () => {
   assert.equal(parseCap("2,50"), 2.5)
   assert.equal(parseCap(".5"), 0.5)
   assert.equal(parseCap("0"), 0)
-  for (const bad of ["", "-1", "1e3", "five", "1.000,5", "Infinity"]) assert.equal(parseCap(bad), null)
+  for (const bad of ["", "-1", "1e3", "five", "1.000,5", "1,500", "Infinity"]) assert.equal(parseCap(bad), null)
 })
 
 test("flows with nothing to say are folded, and search finds them", () => {
-  const rows = [row({ level: "all", name: "" }), row({ name: "idle", title: "Idle one" }), row({ name: "spent", spent_usd: 1 }), row({ name: "capped", day_cost_usd: 2 })]
+  const rows = [row({ level: "all", name: "" }), row({ name: "idle", title: "Idle one" }), row({ name: "spent", spent: 1 }), row({ name: "capped", day_cost_usd: 2 })]
   assert.equal(idleFlow(rows[1]!), true)
   assert.deepEqual(flowRows(rows, false, "").map((r) => r.name), ["spent", "capped"])
   assert.deepEqual(flowRows(rows, true, " idle ").map((r) => r.name), ["idle"])
 })
 
 test("today and the providers no cap covers", () => {
-  const data: LimitsPayload = { unpriced: "ask", resets_at: "nonsense", uncovered: ["mistral", "xai"], rows: [row({ level: "all", name: "", spent_usd: 6.42 }), row({ level: "provider", name: "mistral", title: "Mistral" })] }
+  const data: LimitsPayload = { since: "", unpriced: "ask", resets_at: "nonsense", uncovered: ["mistral", "xai"], rows: [row({ level: "all", name: "", spent: 6.42 }), row({ level: "provider", name: "mistral", title: "Mistral" })] }
   assert.equal(todayText(data), "$6.42 spent today.")
   assert.match(todayText({ ...data, resets_at: new Date(2026, 0, 2).toISOString() }), /ends at 00:00 your time/)
   assert.equal(uncoveredText(data), "No cap covers Mistral, xai, so they can spend without limit.")
   assert.equal(uncoveredText({ ...data, uncovered: [] }), "")
 })
 
-const provider = (id: string, more: Partial<CatalogProvider> = {}): CatalogProvider => ({ id, name: id, signed_in: false, models: [], flows: [], ...more })
+const provider = (id: string, more: Partial<Offer> = {}): Offer => ({ id, name: id, signed_in: false, models: [], flows: [], ...more })
 
 test("providers: signed in first, a long list folded and searched", () => {
   const few = [provider("b"), provider("a", { flows: ["f"] }), provider("c", { signed_in: true })]
@@ -59,13 +59,12 @@ test("providers: signed in first, a long list folded and searched", () => {
 })
 
 test("a provider says its state and its next step", () => {
-  assert.equal(providerState(provider("a", { signed_in: true, suspended: { since: "", message: "" } })).word, "Stopped after errors")
   assert.equal(providerState(provider("a")).word, "Not signed in")
-  assert.equal(nextStep(provider("a", { next: { env: "A_KEY" } })).copy, "A_KEY")
-  assert.equal(nextStep(provider("a", { next: { command: "opencode auth login a" } })).copy, "opencode auth login a")
-  assert.equal(nextStep(provider("a")).copy, "opencode auth login")
-  assert.equal(providerLine(provider("a", { models: [{ id: "m" }], flows: ["x", "y"] })), "1 model, used by 2 flows")
-  assert.deepEqual(findModels([{ id: "m-large" }, { id: "s", name: "Small" }], "small").map((m) => m.id), ["s"])
+  assert.equal(nextStep(provider("a", { next: "set A_KEY in the environment of openflow" })).copy, "A_KEY")
+  assert.equal(nextStep(provider("a", { next: "opencode auth login a, or set A_KEY in the environment of openflow" })).copy, "opencode auth login a")
+  assert.equal(nextStep(provider("a", { next: "add the provider a to opencode.json" })).say, "Add the provider a to opencode.json.")
+  assert.equal(providerLine(provider("a", { models: [{ ref: "a/m" }], flows: ["x", "y"] })), "1 model, used by 2 flows")
+  assert.deepEqual(findModels([{ ref: "a/large" }, { ref: "a/Small" }], "small").map((m) => m.ref), ["a/Small"])
 })
 
 test("connections: what needs a person comes first, and a test replaces its row", () => {

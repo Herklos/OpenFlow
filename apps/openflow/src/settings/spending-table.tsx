@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import type { LimitRow } from "../../../../src/flow/web/contract-settings.ts"
+import type { LimitRow } from "../../../../src/flow/web/contract.ts"
 import { Button } from "../ui/button"
 import { StatusMark } from "../ui/status"
 import { Meter } from "./kit/meter"
@@ -19,28 +19,28 @@ export function SpendingTable({ label, rows, editing, editor, onEdit }: Props) {
       <tbody role="rowgroup">
         {rows.map((row) => {
           const reached = capReached(row)
-          const cap = row.day_cost_usd === undefined ? "No cap" : dollars(row.day_cost_usd)
+          const cap = row.day_cost_usd === null ? "No cap" : dollars(row.day_cost_usd)
           return (
             <tr role="row" key={rowKey(row)} className={editing === rowKey(row) ? "editing" : undefined}>
               <th role="rowheader" scope="row" className="name">{rowTitle(row)}</th>
               <td role="cell" className="spent" data-label="Spent today">
-                <span>{dollars(row.spent_usd)}</span>
-                {row.unpriced ? <span className="sub">{unpricedText(row.unpriced)}</span> : null}
+                <span>{dollars(row.spent)}</span>
+                {row.unknown ? <span className="sub">{unpricedText(row.unknown)}</span> : null}
               </td>
               <td role="cell" className="cap" data-label="Daily cap">
                 {editing === rowKey(row) ? editor(row) : (
                   <span className="value">
                     <span>{cap}</span>
-                    <Button small label={`${row.day_cost_usd === undefined ? "Set" : "Change"} the daily cap for ${rowTitle(row)}`} onPress={() => onEdit(row)}>{row.day_cost_usd === undefined ? "Set cap" : "Change"}</Button>
+                    <Button small label={`${row.day_cost_usd === null ? "Set" : "Change"} the daily cap for ${rowTitle(row)}`} onPress={() => onEdit(row)}>{row.day_cost_usd === null ? "Set cap" : "Change"}</Button>
                   </span>
                 )}
               </td>
-              <td role="cell" className={row.day_cost_usd === undefined && !row.paused ? "left none" : "left"}>
-                <span className={reached || row.paused ? "said strong" : "said"}>
-                  {reached || row.paused ? <StatusMark status="paused" /> : null}
+              <td role="cell" className={row.day_cost_usd === null ? "left none" : "left"}>
+                <span className={reached ? "said strong" : "said"}>
+                  {reached ? <StatusMark status="paused" /> : null}
                   {leftText(row)}
                 </span>
-                {row.day_cost_usd === undefined ? null : <Meter share={capShare(row)} full={reached} />}
+                {row.day_cost_usd === null ? null : <Meter share={capShare(row)} full={reached} />}
               </td>
             </tr>
           )

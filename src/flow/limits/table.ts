@@ -1,0 +1,69 @@
+// Every level with its cap and what it has spent today: for `openflow limits` and the web page.
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { cachedCatalog } from "../catalog/cache.ts"
+import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
+import type { FlowsConfig, LoadedFlow } from "../types.ts"
+import { readCaps } from "./caps.ts"
+import { Ledger } from "./ledger.ts"
+import type { LevelKind } from "./levels.ts"
+import { providerOf } from "./price.ts"
+import { totalOf } from "./totals.ts"
+
+/** `base` is the hash of the file that holds the cap: a change is refused when it is stale. */
+export type LimitRow = { level: LevelKind; name: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string }
+export type LimitTable = { since: string; unpriced: "ask" | "allow"; rows: LimitRow[] }
+
+/** The file that holds the cap of a level, from the project root. */
+export const fileOf = (level: LevelKind, name: string): string =>
+  level === "domain" ? `.flows/domains/${name}.yaml` : level === "flow" ? `.flows/flows/${name}.yaml` : ".flows/config.yaml"
+
+export function hashOf(path: string): string {
+  try { return createHash("sha256").update(readFileSync(path)).digest("hex") } catch { return "" }
+}
+
+/** The providers that the agent nodes of each flow call, fallbacks included. `provider` is "" when it is opencode's own choice. */
+export function providersUsed(config: FlowsConfig, flows: LoadedFlow[], fallback?: string): { flow: string; provider: string; adapter: string; model?: string }[] {
+  return flows.flatMap((flow) => (flow.def?.nodes ?? []).flatMap((node) => {
+    if (node.type !== "agent") return []
+    const own = node.model ?? config.providers[node.provider]?.model
+    const names = [own, ...node.fallback_models].flatMap((m) => (m !== undefined && config.models && Object.hasOwn(config.models, m) ? config.models[m]! : [m]))
+    const type = config.providers[node.provider]?.type
+    return names.map((name) => {
+      const model = name ?? (type === "opencode" ? fallback : undefined)
+      return { flow: flow.name, provider: model === undefined && type === "opencode" ? "" : providerOf(config, node.provider, model), adapter: node.provider, model }
+    })
+  }))
+}
+
+export function limitTable(root: string, now: () => Date = () => new Date()): LimitTable {
+  const { config } = loadConfig(root)
+  const flows = loadFlows(root, config)
+  const caps = readCaps(root)
+  const ledger = new Ledger(root, now)
+  const { since } = ledger.day()
+  const entries = ledger.entries()
+  const priced = { config, catalog: cachedCatalog(root) }
+  const providers = [...new Set([
+    ...Object.keys(caps.providers),
+    ...providersUsed(config, flows, priced.catalog?.default).filter((u) => u.provider && config.providers[u.adapter]?.type !== "mock" || u.model?.includes("/")).map((u) => u.provider),
+    ...entries.map((e) => providerOf(config, e.adapter, e.model)),
+  ])].sort()
+  const row = (level: LevelKind, name: string, cap: number | undefined): LimitRow => {
+    const { spent, unknown } = totalOf(caps, { kind: level, name }, entries, priced)
+    return { level, name, day_cost_usd: cap ?? null, spent, left: cap === undefined ? null : Math.max(0, cap - spent), unknown, base: hashOf(join(root, fileOf(level, name))) }
+  }
+  const domains = loadDomains(root, flows).map((d) => d.name)
+  return {
+    since,
+    unpriced: caps.unpriced,
+    rows: [
+      row("all", "", caps.day),
+      ...providers.map((id) => row("provider", id, caps.providers[id])),
+      ...domains.map((name) => row("domain", name, caps.domains.find((d) => d.name === name)?.cap)),
+      ...flows.map((f) => row("flow", f.name, caps.flows[f.name])),
+    ],
+  }
+}
+

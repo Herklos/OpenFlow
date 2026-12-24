@@ -57,14 +57,14 @@ export const codes = (text: string): number[] => text.split(",").map((s) => s.tr
 export const RECORD_ACTIONS = ["create", "update", "get", "find", "delete"] as const
 const USES: Record<string, string[]> = {
   create: ["fields", "body"],
-  update: ["id", "fields", "body"],
-  get: ["id"],
+  update: ["record", "fields", "body"],
+  get: ["record"],
   find: ["where", "sort", "limit"],
-  delete: ["id"],
+  delete: ["record"],
 }
 export const uses = (action: string, key: string): boolean => (USES[action] ?? []).includes(key)
 /** The keys an action has no use for, to take out when the action changes. */
-export const unused = (action: string): string[] => ["id", "fields", "body", "where", "sort", "limit"].filter((key) => !uses(action, key))
+export const unused = (action: string): string[] => ["record", "fields", "body", "where", "sort", "limit"].filter((key) => !uses(action, key))
 
 /** Functions that expressions know, offered beside the values of earlier steps. */
 export const FUNCTIONS = [

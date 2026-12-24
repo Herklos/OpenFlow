@@ -2,16 +2,15 @@
 // or a flow both draw through this.
 import { Link, type Href } from "expo-router"
 import type { DashboardBlock } from "../../../../src/flow/types.ts"
-import type { RecordsScreen } from "../../../../src/flow/web/contract-records.ts"
 import { Empty } from "../ui/banner"
-import { kindTitle } from "./model/records.ts"
+import { kindTitle, type RecordsData } from "./model/records.ts"
 import { RecordBoard } from "./record-board"
 import { RecordCalendar } from "./record-calendar"
 import { RecordTable } from "./record-table"
 import { RecordTree } from "./record-tree"
 import "../styles/records.css"
 
-export type RecordsData = Omit<RecordsScreen, "type">
+export type { RecordsData }
 
 export function RecordsView({ data, month, embedded, more }: { data: RecordsData; month?: string; embedded?: DashboardBlock["width"]; more?: Href }) {
   const name = kindTitle(data.kind).toLowerCase()

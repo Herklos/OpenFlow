@@ -1,7 +1,7 @@
 // A record as the form holds it, and the gesture that saves it. Pure.
 import type { FieldSpec, FlowRecord, Gesture, InputSpec, Json, KindDef } from "../../../../../src/flow/types.ts"
 import { coerceForm, initialForm, type FormValues } from "../../model/inputs.ts"
-import { fieldValue, isLink, linkIds } from "./records.ts"
+import { fieldTitle, fieldValue, isLink, linkIds } from "./records.ts"
 
 type LinkSpec = Extract<FieldSpec, { type: "link" }>
 export type Draft = { title: string; status: string; values: FormValues; links: Record<string, string[]>; body: string }
@@ -35,6 +35,9 @@ export function startDraft(kind: KindDef, record?: FlowRecord): Draft {
     body: record?.body ?? "",
   }
 }
+
+/** What each error is about, by the names errors have. */
+export const errorFields = (draft: Draft): Record<string, unknown> => ({ ...draft.values, ...draft.links, title: draft.title })
 
 const linkValue = (spec: LinkSpec, ids: string[]): Json => (spec.many ? ids : ids[0] ?? null)
 
@@ -74,4 +77,14 @@ export function updateGesture(kind: KindDef, id: string, start: Draft, draft: Dr
   if (Object.keys(changed).length) gesture.fields = changed
   const empty = gesture.title === undefined && gesture.status === undefined && gesture.body === undefined && !gesture.fields
   return { errors, gesture: empty ? undefined : gesture }
+}
+
+/** What changed in a record since a person opened it, by the names on the form, and which of those the person changed as well. */
+export function meanwhile(kind: KindDef, before: FlowRecord, now: FlowRecord, mine?: Gesture): { theirs: string[]; both: string[] } {
+  const title = (name: string) => (name === "title" ? "Title" : name === "status" ? "Status" : name === "body" ? "Text" : fieldTitle(kind, name))
+  const names = ["title", "status", "body", ...Object.keys(kind.fields).filter((name) => name !== "title" && name !== "status")]
+  const at = (record: FlowRecord, name: string) => JSON.stringify(name === "title" ? record.title : name === "status" ? record.status : name === "body" ? record.body ?? "" : fieldValue(record, name))
+  const theirs = names.filter((name) => at(before, name) !== at(now, name))
+  const own = mine?.type === "record" ? [...Object.keys(mine.fields ?? {}), ...["title", "status", "body"].filter((name) => mine[name as "title"] !== undefined)] : []
+  return { theirs: theirs.map(title), both: theirs.filter((name) => own.includes(name)).map(title) }
 }

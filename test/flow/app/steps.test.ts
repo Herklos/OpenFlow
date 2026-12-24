@@ -21,7 +21,7 @@ nodes:
   fetch: { type: http, method: GET, url: "https://example.com/a", output: { type: object, properties: { total: { type: number } } } }
   check: { type: human, prompt: ok, assignee: Ana, due: 2d }
   send: { type: http, method: POST, url: "https://example.com/b" }
-  note: { type: record, action: get, kind: invoice, id: INV-1 }
+  note: { type: record, action: get, kind: invoice, record: INV-1 }
   keep: { type: set, values: { seen: "1" }, save: [seen] }
   later: { type: wait, until: "2027-01-01" }
 edges:
@@ -84,11 +84,11 @@ test("typed text keeps the type it is asked for, and templates stay text", () =>
   assert.deepEqual(unused("delete"), ["fields", "body", "where", "sort", "limit"])
 })
 
-test("renaming a step leaves a record's own id and follows references", () => {
+test("renaming a step leaves the record it names and follows references", () => {
   const source = flow.replace("url: \"https://example.com/b\"", "url: \"https://example.com/{{ nodes.fetch.output.status }}\"")
-  const next = read(renameNode(source, "fetch", "load"))!.nodes as Record<string, { url?: string; id?: string }>
+  const next = read(renameNode(source, "fetch", "load"))!.nodes as Record<string, { url?: string; record?: string }>
   assert.match(next.send!.url!, /nodes\.load\.output/)
-  assert.equal((read(renameNode(source, "note", "get"))!.nodes as typeof next).get!.id, "INV-1")
+  assert.equal((read(renameNode(source, "note", "get"))!.nodes as typeof next).get!.record, "INV-1")
 })
 
 test("an emptied argument list goes away", () => {

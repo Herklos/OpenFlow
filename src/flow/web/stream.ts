@@ -33,6 +33,7 @@ export function createStream(options: { root: string; runs: RunIndex; pingMs?: n
   let debounce: ReturnType<typeof setTimeout> | undefined
   let seen = new Map<string, number>()
   let flows = ""
+  let records = ""
   let host = false
   let scanning: Promise<void> | undefined
 
@@ -71,6 +72,9 @@ export function createStream(options: { root: string; runs: RunIndex; pingMs?: n
     const files = `${signature(join(flowsDir, "flows"))}|${signature(join(flowsDir, "domains"))}|${signature(join(flowsDir, "config.yaml"))}`
     if (announce && (files !== flows || removed)) broadcast({ type: "flows" })
     flows = files
+    const kept = `${signature(join(flowsDir, "kinds"))}|${signature(join(flowsDir, "records"))}`
+    if (announce && kept !== records) broadcast({ type: "records" })
+    records = kept
     const { running } = await hostStatus(root)
     if (announce && running !== host) broadcast({ type: "host", running })
     host = running

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import type { KindDef, RecordView } from "../../../../src/flow/types.ts"
-import type { KindsPayload, RecordsPayload } from "../../../../src/flow/web/contract-records.ts"
+import type { KindsPayload, RecordsPayload } from "../../../../src/flow/web/contract.ts"
 import { query } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
@@ -82,7 +82,7 @@ function KindScreen({ kind }: { kind: KindDef }) {
 export function RecordsScreen() {
   const flow = useFlow()
   const { kind: wanted = "" } = useLocalSearchParams<{ kind?: string }>()
-  const found = useResource<KindsPayload>(flow.client, "/kinds", `${recordsKey(flow.live)}.${flow.live.flows}`)
+  const found = useResource<KindsPayload>(flow.client, "/kinds?counts=1", `${recordsKey(flow.live)}.${flow.live.flows}`)
   const kinds = found.data?.kinds
   const chosen = kinds?.find((k) => k.name === wanted)
   if (chosen?.def) return <KindScreen key={chosen.name} kind={chosen.def} />

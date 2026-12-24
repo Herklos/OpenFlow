@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { LimitBody, LimitRow, LimitsPayload } from "../../../../src/flow/web/contract-settings.ts"
+import type { SaveLimitBody, LimitRow, LimitsPayload } from "../../../../src/flow/web/contract.ts"
 import type { ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
@@ -25,11 +25,11 @@ export function SpendingSection() {
   const [search, setSearch] = useState("")
   if (!data) return found.error ? <LoadError error={found.error} /> : <Loading />
 
-  const edit = (row: LimitRow) => setDraft({ key: rowKey(row), text: row.day_cost_usd === undefined ? "" : String(row.day_cost_usd), base: row.base, error: "" })
+  const edit = (row: LimitRow) => setDraft({ key: rowKey(row), text: row.day_cost_usd === null ? "" : String(row.day_cost_usd), base: row.base, error: "" })
   const send = async (row: LimitRow, cap: number | null) => {
     setBusy(true)
     // After a refused save the base is empty: the table has been reloaded, and its row is what the person sees now.
-    const body: LimitBody = { level: row.level, name: row.name, day_cost_usd: cap, base: draft?.base ?? row.base }
+    const body: SaveLimitBody = { level: row.level, name: row.name, day_cost_usd: cap, base: draft?.base ?? row.base }
     try {
       setData(await flow.client.put<LimitsPayload>("/limits", body))
       setDraft(null)
@@ -37,7 +37,7 @@ export function SpendingSection() {
       flow.refresh()
     } catch (problem) {
       const failed = problem as ApiError
-      const changed = failed.status === 409 && failed.code === "changed"
+      const changed = failed.status === 409 && failed.code === "limits_changed"
       const error = changed
         ? "The file changed meanwhile, so nothing was saved. The table is up to date now. Check it, then try again."
         : [failed.message, failed.next].filter(Boolean).join(" ")
@@ -56,7 +56,7 @@ export function SpendingSection() {
       blocked={flow.blocked}
       onText={(text) => setDraft({ ...draft, text, error: "" })}
       onClose={() => setDraft(null)}
-      onRemove={row.day_cost_usd === undefined ? undefined : () => void send(row, null)}
+      onRemove={row.day_cost_usd === null ? undefined : () => void send(row, null)}
       onSave={() => {
         const cap = parseCap(draft.text)
         if (cap === null) setDraft({ ...draft, error: "Type an amount in dollars, like 5 or 2.50." })
@@ -70,7 +70,7 @@ export function SpendingSection() {
   const flows = data.rows.filter((row) => row.level === "flow")
   const hidden = flows.filter(idleFlow).length
   const searching = (all || !hidden) && flows.length > 12
-  const unpriced = data.rows.some((row) => row.unpriced)
+  const unpriced = data.rows.some((row) => row.unknown)
   return (
     <>
       <div className="of-settings-intro">

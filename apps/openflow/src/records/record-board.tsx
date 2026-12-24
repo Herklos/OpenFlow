@@ -19,7 +19,9 @@ export function RecordBoard({ data, limit }: { data: RecordsData; limit?: number
   const [refused, setRefused] = useState("")
   const [moved, setMoved] = useState("")
   const root = useRef<HTMLDivElement>(null)
-  const columns = groupColumns(kind, by, applyPending(data.records, pending), refs)
+  const sent = new Map(data.counts ? groupColumns(kind, by, data.records, refs).map((c) => [c.id, c.count]) : [])
+  // A long column arrives cut: what was left out still counts.
+  const columns = groupColumns(kind, by, applyPending(data.records, pending), refs).map((c) => ({ ...c, count: c.count + Math.max(0, (data.counts?.[c.id] ?? 0) - (sent.get(c.id) ?? 0)) }))
   const shown = limit ? columns.map((c) => ({ ...c, cards: c.cards.slice(0, limit) })) : columns
   const moves = !blocked && movable(kind, by)
   // The card is drawn anew in its column: the keyboard follows it there.

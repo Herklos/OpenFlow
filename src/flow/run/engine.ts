@@ -10,6 +10,7 @@ import { applyEvent, foldAll, TERMINAL, unitKey } from "./fold.ts"
 import { applyGesture, type Applied, type GestureHost } from "./gestures.ts"
 import { hydrate, Journal, journalPath, nodeDir, spill } from "./journal.ts"
 import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
+import { keep } from "./state/keep.ts"
 import { listRuns, readRun, runIds } from "./read.ts"
 import { executes, exhaustedUnit, plan, type World } from "./scheduler.ts"
 
@@ -32,6 +33,8 @@ export class Engine {
       config: () => options.config(),
       now: () => this.now(),
       live: (id) => this.runs.get(id),
+      lives: () => this.runs.values(),
+      testing: !!options.stub,
       children: (id) => this.host().children(id),
       emit: (live, type, data) => this.emit(live, type, data),
     })
@@ -129,7 +132,8 @@ export class Engine {
       live: (id) => this.runs.get(id),
       reopen: (id) => this.reopen(id),
       children: (id) => [...this.runs.values()].filter((l) => l.fold.run.parent?.run === id),
-      hold: (live) => this.budgets.hold(live),
+      hold: (live, node) => this.budgets.hold(live, node),
+      refusal: (live, node, model) => this.budgets.refusal(live, node, model),
       allowance: (live) => this.budgets.allowance(live),
     }
   }
@@ -139,6 +143,7 @@ export class Engine {
     const written = live.journal.append(type, spill(root, live.id, data), this.now().toISOString())
     applyEvent(live.fold, hydrate(root, live.id, written))
     this.budgets.note(live.id, written)
+    keep(root, live.fold, type, data)
     this.dirty.add(live.id)
     if ((type === "attempt_finished" || type === "node_decided") && typeof data.node === "string") this.saveOutput(live, data)
   }
@@ -243,7 +248,7 @@ export class Engine {
       }
     }
     const child = (id: string) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id)
-    return { now: this.now().getTime(), config: this.options.config(), activeRuns, executing, executingHere, child }
+    return { now: this.now().getTime(), config: this.options.config(), activeRuns, executing, executingHere, child, holdDue: this.options.holdDue, waits: (node) => this.budgets.waits(live, node) }
   }
 
   private step(live: Live): { acted: boolean; wake?: number } {
@@ -253,10 +258,12 @@ export class Engine {
         finishRun(host, live, "cancelled", { code: "cancelled", message: "the parent run moved on" })
         return { acted: true }
       }
+      if (this.budgets.dawn(live)) return { acted: true }
       const next = plan(live.fold, this.world(live))
       live.blocked = next.blocked
       if (next.action) act(host, live, next.action)
-      return { acted: !!next.action, wake: next.wake }
+      const dawn = this.budgets.nextDawn(live)
+      return { acted: !!next.action, wake: dawn === undefined ? next.wake : Math.min(dawn, next.wake ?? dawn) }
     } catch (e) {
       if (TERMINAL.has(live.fold.run.status)) throw e
       finishRun(host, live, "failed", { code: "engine_error", message: messageOf(e) })

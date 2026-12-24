@@ -5,7 +5,7 @@ import type { FlowPayload, SaveFlowBody, ValidateBody, ValidatePayload } from ".
 import type { ApiError } from "../../api/client.ts"
 import { useFlow } from "../../api/live.tsx"
 import type { Selection } from "../../graph/contract.ts"
-import { dropDraft, findDraft, saveDraft } from "../model/draft.ts"
+import { dropDraft, findDraft, saveDraft } from "./draft.ts"
 import { parses } from "../model/doc.ts"
 import { modelOf, type Model } from "../model/graph.ts"
 import { canRedo, canUndo, push, redo, redoLabel, seal, start, textOf, undo, undoLabel } from "../model/history.ts"

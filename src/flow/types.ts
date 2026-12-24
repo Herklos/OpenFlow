@@ -120,7 +120,7 @@ export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "
 /** Calls one tool of an MCP server. */
 export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; effect: "read" | "write"; output?: OutputSchema }
 export type RecordAction = "create" | "update" | "get" | "find" | "delete"
-export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; id?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number }
+export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number }
 
 export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode
 export type NodeType = FlowNode["type"]
@@ -359,7 +359,7 @@ export class ProviderError extends Error {
 
 // ---- owner gestures: files in .flows/inbox/, applied by the process that holds .flows/.lock ----------------
 export type Gesture =
-  | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" }
+  | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" | "webhook" }
   | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string }
   | { type: "cancel"; run: string; note?: string }
   | { type: "pause"; run: string }

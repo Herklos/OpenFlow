@@ -6,6 +6,7 @@ import type { ScreenPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
 import { flowsKey, recordsKey } from "../model/stream.ts"
+import { fromScreen } from "../records/model/records.ts"
 import { RecordsView } from "../records/records-view"
 import { Loading, LoadError } from "../ui/banner"
 import { TextLink } from "../ui/text"
@@ -49,7 +50,7 @@ function Body({ screen, block, stale, run, month }: { screen: ScreenPayload; blo
     case "connectors": return <ConnectorsView screen={screen} />
     case "metrics": return <MetricsView screen={screen} />
     case "form": return <FormView screen={screen} />
-    case "records": return <RecordsView data={screen} month={month} embedded={block?.width} more={block ? screenHref(screen.owner, block) : undefined} />
+    case "records": return <RecordsView data={fromScreen(screen)} month={month} embedded={block?.width} more={block ? screenHref(screen.owner, block) : undefined} />
     case "documents": return <DocumentsView screen={screen} wanted={run} stale={stale} href={block ? screenHref(screen.owner, block) : undefined} />
     case "calendar": return <CalendarView screen={screen} wanted={month} embedded={block?.width} />
     // A dashboard holds no dashboard, so a block never gets here.

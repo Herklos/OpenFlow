@@ -59,7 +59,7 @@ export function SelectField({ editor, path, label, hint, options }: Common & { o
 }
 
 /** An expression, with a menu that puts an input or a step's output at the cursor. */
-export function ExprField({ editor, path, label, hint, placeholder, refs }: Common & { refs: Ref[] }) {
+export function ExprField({ editor, path, label, hint, placeholder, refs, from }: Common & { refs: Ref[]; from?: string }) {
   const box = useRef<HTMLDivElement>(null)
   const value = textAt(editor, path)
   const insert = (ref: string) => {
@@ -75,7 +75,7 @@ export function ExprField({ editor, path, label, hint, placeholder, refs }: Comm
       <Setting label={label} hint={hint} problems={problemsAt(editor, path)} onBlur={editor.seal}>
         <Input mono value={value} onChange={(v) => write(editor, path, v)} placeholder={placeholder} />
       </Setting>
-      <RefPicker refs={refs} onPick={insert} />
+      <RefPicker refs={refs} onPick={insert} from={from} />
     </div>
   )
 }

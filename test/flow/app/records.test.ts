@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { createGesture, startDraft, updateGesture } from "../../../apps/openflow/src/records/model/form.ts"
+import { createGesture, meanwhile, startDraft, updateGesture } from "../../../apps/openflow/src/records/model/form.ts"
 import { applyPending, buildTree, columnId, dayOf, defaultColumns, groupColumns, moveChange, moveGesture, recordDays, selfLink, type TreeNode } from "../../../apps/openflow/src/records/model/records.ts"
-import type { FlowRecord, KindDef } from "../../../src/flow/types.ts"
+import type { FlowRecord, Gesture, KindDef } from "../../../src/flow/types.ts"
 
 const kind: KindDef = {
   version: 1, name: "task", prefix: "T", title_field: "title",
@@ -61,5 +61,13 @@ test("a new record needs a title, and a save sends only what changed", () => {
   assert.equal(updateGesture(kind, "B", start, start, "B-1").gesture, undefined)
   const changed = updateGesture(kind, "B", start, { ...start, values: { ...start.values, size: "" }, links: { parent: [] }, body: "x" }, "B-1")
   assert.deepEqual(changed.gesture, { type: "record", action: "update", kind: "task", id: "B", base: "B-1", body: "x", fields: { size: null, parent: null } })
-  assert.equal(updateGesture(kind, "B", start, { ...start, values: { ...start.values, size: "many" } }, "B-1").errors.size, "Enter a number")
+  assert.equal(updateGesture(kind, "B", start, { ...start, values: { ...start.values, size: "many" } }, "B-1").errors.size, "Enter a number such as 1250 or 12.5")
+})
+
+test("a save that meets a newer file tells which fields others changed and which clash", () => {
+  const kind = { name: "invoice", title_field: "title", statuses: [{ id: "new" }], fields: { amount: { type: "number" }, note: { type: "string" } } } as unknown as KindDef
+  const record = (title: string, fields: Record<string, unknown>) => ({ id: "INV-1", kind: "invoice", title, status: "new", fields }) as unknown as FlowRecord
+  const mine = { type: "record", action: "update", kind: "invoice", id: "INV-1", title: "Mine" } as Gesture
+  assert.deepEqual(meanwhile(kind, record("A", { amount: 1 }), record("A", { amount: 2 }), mine), { theirs: ["Amount"], both: [] })
+  assert.deepEqual(meanwhile(kind, record("A", { amount: 1 }), record("B", { amount: 1 }), mine), { theirs: ["Title"], both: ["Title"] })
 })

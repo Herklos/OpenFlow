@@ -103,7 +103,13 @@ function trigger(data: ScreenData, add: Add, value: Record<string, Json>): void 
   } else if (value.type === "git") {
     const paths = texts(value.paths)
     add("trigger", `git ${text(value.branch) ?? "(checked out branch)"}${paths.length ? ` ${paths.join(" ")}` : ""}`, onPath(data.root, "git"))
-  } else add("trigger", String(value.type), { state: "problem", note: "unknown trigger type" })
+  } else if (value.type === "files") add("trigger", `files ${texts(value.paths).join(" ")}`, OK)
+  else if (value.type === "webhook") {
+    const secret = text(value.secret) ?? ""
+    const known = !!data.config.secrets && Object.hasOwn(data.config.secrets, secret)
+    add("trigger", "webhook", known ? OK : { state: "missing", note: `no secret "${cut(secret)}" in config.yaml` })
+  }
+  else add("trigger", String(value.type), { state: "problem", note: "unknown trigger type" })
 }
 
 /** Only the host of a URL is shown: the rest may hold a secret. */

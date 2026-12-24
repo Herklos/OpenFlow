@@ -1,0 +1,57 @@
+// PUT /api/flow/limits, and the providers as opencode offers them.
+import { cachedCatalog, catalogOf } from "../catalog/cache.ts"
+import { nextStep } from "../catalog/check.ts"
+import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
+import { LimitError, setLimit, type Change } from "../limits/edit.ts"
+import { openProviders } from "../limits/cover.ts"
+import { limitTable, providersUsed } from "../limits/table.ts"
+import type { LimitsPayload, ProvidersPayload } from "./contract.ts"
+import { HttpError, ok, type Reply } from "./http.ts"
+
+const STATUS = { invalid: 422, unknown: 404, conflict: 409 }
+const LEVELS = ["all", "provider", "domain", "flow"]
+
+export function saveLimit(root: string, body: Record<string, unknown>): Reply {
+  const { level, name = "", day_cost_usd: value, base } = body
+  if (typeof level !== "string" || !LEVELS.includes(level) || typeof name !== "string" || typeof base !== "string" || (value !== null && typeof value !== "number")) {
+    throw new HttpError(400, "invalid_body", "Send {level, name, day_cost_usd: number or null, base}, as GET /api/flow/limits gives them.")
+  }
+  try { setLimit(root, { level, name, day_cost_usd: value, base } as Change) } catch (e) {
+    if (e instanceof LimitError) throw new HttpError(STATUS[e.code], e.code === "conflict" ? "limits_changed" : `${e.code}_limit`, e.message)
+    throw e
+  }
+  return ok(limits(root))
+}
+
+/** The table with the names people gave, when the day ends, and what no cap covers. */
+export function limits(root: string): LimitsPayload {
+  const { config } = loadConfig(root)
+  const flows = loadFlows(root, config)
+  const table = limitTable(root)
+  const end = new Date(table.since)
+  end.setDate(end.getDate() + 1)
+  const providers = new Map(cachedCatalog(root)?.providers.map((p) => [p.id, p.name]))
+  const titles = { all: new Map<string, string>(), provider: providers, flow: new Map(flows.map((f) => [f.name, f.def?.title])), domain: new Map(loadDomains(root, flows).map((d) => [d.name, d.def?.title])) }
+  return {
+    ...table, resets_at: end.toISOString(), uncovered: [...openProviders(root, config, flows).keys()],
+    rows: table.rows.map((row) => { const title = titles[row.level].get(row.name); return title ? { ...row, title } : row }),
+  }
+}
+
+export async function offered(root: string): Promise<Pick<ProvidersPayload, "offered" | "catalog">> {
+  const { config } = loadConfig(root)
+  const catalog = await catalogOf(root, config, { maxAgeMs: 5 * 60_000, timeoutMs: 10_000 }).catch(() => undefined)
+  if (!catalog) return { offered: [] }
+  const used = providersUsed(config, loadFlows(root, config), catalog.default)
+  return {
+    catalog: { at: catalog.at, source: catalog.source },
+    offered: catalog.providers.map((p) => {
+      const models = catalog.models.filter((m) => m.provider === p.id)
+      return {
+        id: p.id, name: p.name, signed_in: p.signed_in, ...(p.how ? { how: p.how } : {}), ...(p.signed_in ? {} : { next: nextStep(p.id, p) }),
+        flows: [...new Set(used.filter((u) => u.provider === p.id).map((u) => u.flow))].sort(),
+        models: models.map((m) => ({ ref: m.ref, context: m.context, price: m.price })),
+      }
+    }),
+  }
+}

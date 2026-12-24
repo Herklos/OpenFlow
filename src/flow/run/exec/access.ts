@@ -7,8 +7,8 @@ import { gitBin, gitEnv } from "../../../root.ts"
 
 export type Snapshot = { head: string; files: Map<string, string> }
 
-/** The engine's own files, which it writes while the node runs. */
-const RUNTIME = /(^|\/)\.flows\/(runs\/|inbox\/|state\/|\.lock)/
+/** The engine's own files, which it writes while the node runs; records too, written by other nodes and by people. */
+const RUNTIME = /(^|\/)\.flows\/(runs\/|inbox\/|records\/|state\/|\.lock)/
 
 function git(cwd: string, args: string[]) {
   return spawnSync(gitBin(), ["--no-optional-locks", ...args], { cwd, encoding: "utf8", env: gitEnv(), timeout: 60_000, maxBuffer: 64 * 1024 * 1024 })

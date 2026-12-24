@@ -1,0 +1,100 @@
+// Dates are calendar days of the host's time zone. Nothing here reads the clock.
+import { ExprError } from "../expr-tokens.ts"
+
+export type Day = { y: number; m: number; d: number }
+/** `at` of a plain date is local midnight at its start. */
+export type When = { day: Day; at: Date; dateOnly: boolean }
+
+const PATTERN = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,9}))?)?(Z|[+-]\d\d:?\d\d)?)?$/
+const DAY_MS = 86_400_000
+
+/** Days since 1970-01-01, free of time zones. */
+const serial = ({ y, m, d }: Day): number => {
+  const date = new Date(0)
+  date.setUTCFullYear(y, m - 1, d)
+  return Math.round(date.getTime() / DAY_MS)
+}
+
+const fromSerial = (n: number): Day => {
+  const date = new Date(n * DAY_MS)
+  return { y: date.getUTCFullYear(), m: date.getUTCMonth() + 1, d: date.getUTCDate() }
+}
+
+function local(day: Day, h = 0, min = 0, s = 0, ms = 0): Date {
+  const date = new Date(2000, 0, 1)
+  date.setFullYear(day.y, day.m - 1, day.d)
+  date.setHours(h, min, s, ms)
+  return date
+}
+
+export const dayOf = (at: Date): Day => ({ y: at.getFullYear(), m: at.getMonth() + 1, d: at.getDate() })
+
+const pad = (n: number, width = 2) => String(n).padStart(width, "0")
+export const dayText = (day: Day): string => `${pad(day.y, 4)}-${pad(day.m)}-${pad(day.d)}`
+
+/** Local time with its offset, such as 2026-01-31T09:00:00+01:00. */
+export function timeText(at: Date): string {
+  const offset = -at.getTimezoneOffset()
+  const zone = `${offset < 0 ? "-" : "+"}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
+  return `${dayText(dayOf(at))}T${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}${zone}`
+}
+
+/** Undefined when `text` is not a date or a datetime that exists. */
+export function parseWhen(text: string): When | undefined {
+  const match = PATTERN.exec(text.trim())
+  if (!match) return
+  const [, y, m, d, h, min, s, fraction, zone] = match
+  const day = { y: Number(y), m: Number(m), d: Number(d) }
+  if (day.y < 1 || dayText(fromSerial(serial(day))) !== `${y}-${m}-${d}`) return
+  if (h === undefined) return { day, at: local(day), dateOnly: true }
+  if (Number(h) > 23 || Number(min) > 59 || Number(s ?? 0) > 59) return
+  const ms = Number((fraction ?? "").padEnd(3, "0").slice(0, 3))
+  if (zone === undefined) {
+    const at = local(day, Number(h), Number(min), Number(s ?? 0), ms)
+    return { day: dayOf(at), at, dateOnly: false }
+  }
+  const sign = zone.startsWith("-") ? -1 : 1
+  const shift = zone === "Z" ? 0 : sign * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(-2)))
+  const at = new Date(serial(day) * DAY_MS + ((Number(h) * 60 + Number(min) - shift) * 60 + Number(s ?? 0)) * 1000 + ms)
+  return { day: dayOf(at), at, dateOnly: false }
+}
+
+const shown = (value: unknown) => JSON.stringify(value)?.slice(0, 60) ?? "nothing"
+
+export function readWhen(fn: string, value: unknown): When {
+  const found = typeof value === "string" ? parseWhen(value) : undefined
+  if (!found) throw new ExprError(`${fn}() cannot read ${shown(value)} as a date: use YYYY-MM-DD or YYYY-MM-DDTHH:MM`)
+  return found
+}
+
+function inRange(fn: string, day: Day): void {
+  if (!(day.y >= 1 && day.y <= 9999)) throw new ExprError(`${fn}() leaves the years 1 to 9999`)
+}
+
+/** A date stays a date; a datetime keeps its local time of day across daylight saving changes. */
+export function addDays(when: When, n: number): string {
+  if (!Number.isSafeInteger(n) || Math.abs(n) > 4_000_000) throw new ExprError("add_days() needs a whole number of days")
+  const day = fromSerial(serial(when.day) + n)
+  inRange("add_days", day)
+  if (when.dateOnly) return dayText(day)
+  return timeText(local(day, when.at.getHours(), when.at.getMinutes(), when.at.getSeconds(), when.at.getMilliseconds()))
+}
+
+export const daysBetween = (a: When, b: When): number => serial(b.day) - serial(a.day)
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+const TOKENS = /\[([^\]]*)\]|yyyy|yy|MMMM|MMM|MM|M|EEEE|EEE|dd|d|HH|H|mm|ss/g
+
+export function formatDate(when: When, pattern: string): string {
+  if (pattern.length > 200) throw new ExprError("format_date() takes a pattern of at most 200 characters")
+  const { day, at } = when
+  const month = MONTHS[day.m - 1]!
+  const weekday = WEEKDAYS[((serial(day) + 4) % 7 + 7) % 7]!
+  const values: Record<string, string> = {
+    yyyy: pad(day.y, 4), yy: pad(day.y % 100), MMMM: month, MMM: month.slice(0, 3), MM: pad(day.m), M: String(day.m),
+    EEEE: weekday, EEE: weekday.slice(0, 3), dd: pad(day.d), d: String(day.d),
+    HH: pad(at.getHours()), H: String(at.getHours()), mm: pad(at.getMinutes()), ss: pad(at.getSeconds()),
+  }
+  return pattern.replace(TOKENS, (token, literal: string | undefined) => literal ?? values[token]!)
+}

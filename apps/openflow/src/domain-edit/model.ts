@@ -12,6 +12,7 @@ export const SCREENS: { type: ScreenType; name: string; hint: string }[] = [
   { type: "needs", name: "Needs you", hint: "What waits for a person" },
   { type: "table", name: "Table", hint: "A row per run, your own columns" },
   { type: "timeline", name: "Timeline", hint: "Runs on a time axis" },
+  { type: "records", name: "Records", hint: "Invoices, tickets and such: board, table, calendar or tree" },
   { type: "calendar", name: "Calendar", hint: "Runs by day, and what is scheduled" },
   { type: "documents", name: "Documents", hint: "What runs wrote, read as pages" },
   { type: "form", name: "Form", hint: "A page to start a flow from" },

@@ -1,9 +1,10 @@
 // /record?id=: one record, what it links to, what links to it and the runs that wrote it.
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useLocalSearchParams, useRouter } from "expo-router"
-import type { RecordPayload, RecordRef } from "../../../../src/flow/web/contract-records.ts"
+import type { RecordPayload, RecordRef } from "../../../../src/flow/web/contract.ts"
 import type { ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
+import { useFlowTitles } from "../api/use-graphs.ts"
 import { useResource } from "../api/use-resource.ts"
 import { Section } from "../blocks/section"
 import { recordsKey } from "../model/stream.ts"
@@ -16,7 +17,8 @@ import { Status } from "../ui/status"
 import { TextLink } from "../ui/text"
 import { runHref } from "../views/model/screens.ts"
 import { FieldValue } from "./field-value"
-import { startDraft, updateGesture, type Errors } from "./model/form.ts"
+import { untouched } from "../model/inputs.ts"
+import { errorFields, meanwhile, startDraft, updateGesture, type Draft, type Errors } from "./model/form.ts"
 import { conflictText, fieldTitle, fieldValue, kindTitle, orderedStatuses, recordHref, statusTitle } from "./model/records.ts"
 import { RecordForm } from "./record-form"
 import { useRecordGesture } from "./use-record-gesture.ts"
@@ -38,6 +40,23 @@ function Related({ label, items }: { label: string; items: (RecordRef & { field:
   )
 }
 
+/** Only what the person changed is sent, so a change to another field is never lost. */
+function Conflict({ id, theirs, both, busy, onMine, onTheirs }: { id: string; theirs: string[]; both: string[]; busy: boolean; onMine: () => void; onTheirs: () => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => { box.current?.scrollIntoView({ block: "nearest" }) }, [])
+  const apart = theirs.length > 0 && !both.length
+  return (
+    <div ref={box} className="of-rec-conflict" role="alert">
+      <p>Someone changed {theirs.length ? `${theirs.join(", ")} in ${id}` : id} meanwhile. Your changes are not saved yet.</p>
+      {apart ? <p className="more">Saving yours keeps that change too.</p> : both.length ? <p className="more">You both changed {both.join(", ")}.</p> : null}
+      <div>
+        <Button busy={busy} onPress={onMine}>{apart ? "Save mine too" : "Keep mine"}</Button>
+        <Button disabled={busy} onPress={onTheirs}>Drop my changes</Button>
+      </div>
+    </div>
+  )
+}
+
 /** A save that meets a newer file asks which version stays. */
 function RecordEdit({ payload, onDone }: { payload: RecordPayload; onDone: () => void }) {
   const flow = useFlow()
@@ -46,6 +65,7 @@ function RecordEdit({ payload, onDone }: { payload: RecordPayload; onDone: () =>
   const [seen] = useState(() => ({ kind: payload.kind, record: payload.record, draft: startDraft(payload.kind, payload.record) }))
   const [draft, setDraft] = useState(seen.draft)
   const [errors, setErrors] = useState<Errors>({})
+  const change = (next: Draft) => { setErrors((last) => untouched(last, errorFields(draft), errorFields(next))); setDraft(next) }
   const [refused, setRefused] = useState("")
   const [conflict, setConflict] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -76,15 +96,9 @@ function RecordEdit({ payload, onDone }: { payload: RecordPayload; onDone: () =>
   }
   return (
     <div className="of-stack" style={{ gap: 16 }}>
-      <RecordForm kind={seen.kind} draft={draft} errors={errors} refs={payload.links} onChange={setDraft} />
+      <RecordForm kind={seen.kind} draft={draft} errors={errors} refs={payload.refs} onChange={change} />
       {conflict ? (
-        <div className="of-rec-conflict" role="alert">
-          <p>Someone changed {id} meanwhile. Your changes are not saved yet.</p>
-          <div>
-            <Button busy={busy} onPress={() => { void keepMine() }}>Keep my version</Button>
-            <Button disabled={busy} onPress={onDone}>Use the other version</Button>
-          </div>
-        </div>
+        <Conflict id={id} {...meanwhile(seen.kind, seen.record, payload.record, updateGesture(seen.kind, id, seen.draft, draft, "").gesture)} busy={busy} onMine={() => { void keepMine() }} onTheirs={onDone} />
       ) : null}
       {refused ? <p className="of-rec-error" role="alert">{id} was not saved. {refused}</p> : null}
       {flow.blocked ? <p className="of-note">{flow.blocked}</p> : null}
@@ -101,8 +115,10 @@ function RecordEdit({ payload, onDone }: { payload: RecordPayload; onDone: () =>
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
 function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiError }) {
-  const { record, kind, links, linked_from, runs } = payload
+  const { record, kind, links: linked_from, refs, runs } = payload
   const { blocked } = useFlow()
+  const titles = useFlowTitles()
+  const flowOf = (name?: string) => name && (titles[name] ?? name)
   const router = useRouter()
   const send = useRecordGesture()
   const [editing, setEditing] = useState(false)
@@ -137,7 +153,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
         <header>
           <TextLink href={list}>All {kindTitle(kind).toLowerCase()}</TextLink>
           <h1>{record.title || record.id}</h1>
-          <p className="of-note">{record.id}. Changed {when(record.updated_at)} by {record.updated_by === "owner" ? "you" : /^r-/.test(record.updated_by) ? <>a run of <TextLink href={runHref(record.updated_by)}>{runs.find((r) => r.run === record.updated_by)?.title ?? "a flow"}</TextLink></> : record.updated_by}.</p>
+          <p className="of-note">{record.id}. Changed {when(record.updated_at)} by {record.updated_by === "owner" ? "you" : /^r-/.test(record.updated_by) ? <>a run of <TextLink href={runHref(record.updated_by)}>{flowOf(runs.find((r) => r.id === record.updated_by)?.flow) ?? "a flow"}</TextLink></> : record.updated_by}.</p>
           {editing ? null : (
             <div className="tools">
               <div className="status"><Select label="Status" value={shown} disabled={Boolean(blocked)} onChange={(value) => { void save(value) }} options={[...orderedStatuses(kind).map((s) => ({ value: s.id, label: statusTitle(kind, s.id) })), ...(kind.statuses.some((s) => s.id === shown) ? [] : [{ value: shown, label: statusTitle(kind, shown) }])]} /></div>
@@ -151,7 +167,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
           <>
             {fields.length ? (
               <dl className="of-rec-fields">
-                {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={links} /></dd></div>)}
+                {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} /></dd></div>)}
               </dl>
             ) : null}
             {record.body.trim() ? <div className="of-md of-rec-body">{markdown(record.body)}</div> : null}
@@ -162,8 +178,8 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
           <Section title="Runs">
             <ul className="of-list">
               {runs.map((run) => (
-                <li key={run.run}>
-                  <Link href={runHref(run.run)} className="of-rec-kind"><span className="title">{run.title ?? run.flow}</span><span className="sub">{when(run.at)}</span><span className="count"><Status status={run.status} /></span></Link>
+                <li key={run.id}>
+                  <Link href={runHref(run.id)} className="of-rec-kind"><span className="title">{run.title ?? flowOf(run.flow)}</span><span className="sub">{run.title ? `${flowOf(run.flow)}, ` : ""}{when(run.created_at)}</span><span className="count"><Status status={run.status} /></span></Link>
                 </li>
               ))}
             </ul>

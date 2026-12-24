@@ -1,0 +1,96 @@
+// The records screen: the rows of one kind, placed for a board, a table, a calendar or a tree.
+import { queryRecords } from "../records/list.ts"
+import { loadKinds } from "../records/kinds.ts"
+import { refsOf } from "../records/links.ts"
+import { treeFields } from "../records/screen.ts"
+import { problemText, type StoredRecord } from "../records/store.ts"
+import type { Json, KindDef, Screen } from "../types.ts"
+import type { RecordGroup, RecordRow } from "../web/contract.ts"
+import { cut, type Report, type ScreenData } from "./data.ts"
+
+const ROWS_MAX = 1000
+/** Cards sent per column of a board; `count` has them all. */
+const CARDS_MAX = 100
+
+type RecordsScreen = Screen & { type: "records" }
+
+const valueOf = (record: StoredRecord, name: string): Json =>
+  (name === "id" || name === "title" || name === "status" || name === "created_at" || name === "updated_at" || name === "updated_by" ? record[name] : record.fields[name] ?? null)
+
+const short = (value: Json): Json => (typeof value === "string" ? cut(value) : value)
+
+const groupId = (value: Json): string => (value === null || value === "" ? "" : typeof value === "string" ? value : JSON.stringify(value))
+
+/** Declared values first, so an empty column can still take a card; then whatever else the records hold. */
+function groupsOf(def: KindDef, by: string, records: StoredRecord[]): RecordGroup[] {
+  const spec = Object.hasOwn(def.fields, by) ? def.fields[by]! : undefined
+  const declared: Omit<RecordGroup, "count">[] = by === "status"
+    ? def.statuses.map((s) => ({ id: s.id, title: s.title ?? s.id, value: s.id, done: s.done }))
+    : spec && spec.type !== "link" && spec.enum ? spec.enum.map((v) => ({ id: groupId(v), title: groupId(v), value: v }))
+    : spec?.type === "boolean" ? [false, true].map((v) => ({ id: String(v), title: v ? "Yes" : "No", value: v }))
+    : []
+  const groups = new Map(declared.map((g) => [g.id, { ...g, count: 0 }]))
+  for (const record of records) {
+    const value = valueOf(record, by)
+    const id = groupId(value)
+    let group = groups.get(id)
+    if (!group) groups.set(id, (group = { id, title: id === "" ? "None" : cut(id), value, count: 0 }))
+    group.count++
+  }
+  return [...groups.values()]
+}
+
+export function records(data: ScreenData, screen: RecordsScreen, report: Report) {
+  const kinds = loadKinds(data.root)
+  const def = kinds.find((k) => k.name === screen.kind)?.def
+  const empty = { type: "records" as const, view: screen.view, columns: [], total: 0, rows: [] as RecordRow[], refs: {} }
+  if (!def) {
+    report.add("kind", `kind "${screen.kind}" is missing or invalid: openflow validate`)
+    return { ...empty, kind: { name: screen.kind, title: screen.kind, statuses: [], fields: {} } }
+  }
+  const kind = { name: def.name, title: def.title ?? def.name, statuses: def.statuses, fields: def.fields }
+  let found: ReturnType<typeof queryRecords>
+  try {
+    found = queryRecords(data.root, kinds, { kind: def.name, where: screen.where })
+  } catch (error) {
+    report.add("where", (error as Error).message)
+    return { ...empty, kind }
+  }
+  for (const problem of found.problems) if (problem.severity === "error") report.add(problem.file, problemText(problem))
+
+  const names = screen.columns ?? Object.keys(def.fields)
+  const groupBy = screen.view === "board" ? screen.group_by ?? "status" : screen.view === "tree" ? screen.group_by ?? treeFields(def)[0] : undefined
+  const dateField = screen.view === "calendar" ? screen.date_field ?? "created_at" : undefined
+  const groups = screen.view === "board" ? groupsOf(def, groupBy!, found.records) : undefined
+  const ids = new Set(found.records.map((r) => r.id))
+  const taken = new Map<string, number>()
+  const rows: RecordRow[] = []
+  for (const record of found.records) {
+    if (rows.length >= ROWS_MAX) break
+    const row: RecordRow = {
+      id: record.id, title: cut(record.title), status: record.status, updated_at: record.updated_at, updated_by: record.updated_by, hash: record.hash,
+      values: Object.fromEntries(names.map((name) => [name, short(valueOf(record, name))])),
+    }
+    if (record.broken) row.broken = true
+    if (screen.view === "board") {
+      row.group = groupId(valueOf(record, groupBy!))
+      const n = taken.get(row.group) ?? 0
+      if (n >= CARDS_MAX) continue
+      taken.set(row.group, n + 1)
+    }
+    if (dateField) {
+      const date = valueOf(record, dateField)
+      if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}/.test(date)) row.date = date
+    }
+    if (screen.view === "tree") {
+      const parent = valueOf(record, groupBy!)
+      if (typeof parent === "string" && ids.has(parent) && parent !== record.id) row.parent = parent
+    }
+    rows.push(row)
+  }
+  return {
+    ...empty, kind, total: found.total, rows, refs: refsOf(data.root, kinds, found.records.slice(0, ROWS_MAX)),
+    columns: names.map((name) => ({ id: name, title: `${name[0]!.toUpperCase()}${name.slice(1).replace(/_/g, " ")}` })),
+    ...(groupBy ? { group_by: groupBy } : {}), ...(dateField ? { date_field: dateField } : {}), ...(groups ? { groups } : {}),
+  }
+}

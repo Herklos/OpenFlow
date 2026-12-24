@@ -1,6 +1,7 @@
 // `.flows/tests/<flow>.yaml`: the shape of a test file and how it is read.
 import { at, knownKeys, Problems, Reader, readYaml } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
+import { parseWhen } from "../def/functions/dates.ts"
 import { checkInputs } from "../def/index.ts"
 import type { FlowDef, FlowNode, Json, Problem, RunStatus } from "../types.ts"
 import { checkStep } from "./steps.ts"
@@ -10,6 +11,8 @@ export type Step = { times?: number } & (
   | { kind: "fail"; message: string; code?: string | number }
   | { kind: "choice"; choice: string; note?: string; fields?: Record<string, Json> }
   | { kind: "run" }
+  /** The due date passes before anyone answers. */
+  | { kind: "due" }
 )
 
 export type Expect = {
@@ -25,6 +28,8 @@ export type Case = {
   inputs: Record<string, Json>
   /** Keyed by node id, or `parent.child` for a node of a subflow that runs for real. */
   nodes: Record<string, Step[]>
+  /** What the clock says when the run starts, in milliseconds. */
+  now?: number
   expect: Expect
 }
 
@@ -33,7 +38,7 @@ export type TestFile = { flow: string; cases: Case[]; problems: Problem[] }
 const STATUSES = ["succeeded", "failed", "cancelled", "paused"] as const
 
 /** The node a key of `nodes` names, following subflows for `a.b`. */
-function nodeAt(flows: Map<string, FlowDef>, def: FlowDef, key: string): FlowNode | undefined {
+export function nodeAt(flows: Map<string, FlowDef>, def: FlowDef, key: string): FlowNode | undefined {
   const [head, ...rest] = key.split(".")
   const node = def.nodes.find((n) => n.id === head)
   if (!node || !rest.length) return node
@@ -74,7 +79,7 @@ function expectation(problems: Problems, path: string, def: FlowDef, raw: Record
 
 function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, raw: Json): Case | undefined {
   if (!isObject(raw)) return void problems.error(path, "must be a map")
-  knownKeys(problems, path, raw, ["name", "inputs", "nodes", "expect"])
+  knownKeys(problems, path, raw, ["name", "inputs", "now", "nodes", "expect"])
   const reader = new Reader(problems, path, raw)
   const name = reader.string("name")
   if (!name) problems.error(at(path, "name"), "is required")
@@ -92,7 +97,10 @@ function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>,
     if (!list.length) problems.error(where, "needs at least one step")
     nodes[key] = list.flatMap((step, i) => checkStep(problems, Array.isArray(value) ? at(where, i) : where, node, flows, step) ?? [])
   }
-  return { name: name ?? "", inputs, nodes, expect: expectation(problems, at(path, "expect"), def, reader.object("expect") ?? {}) }
+  const given = reader.get("now")
+  const now = typeof given === "string" ? parseWhen(given)?.at.getTime() : undefined
+  if (given !== undefined && now === undefined) problems.error(at(path, "now"), 'must be a date or a datetime, such as "2026-01-31T09:00"')
+  return { name: name ?? "", inputs, now, nodes, expect: expectation(problems, at(path, "expect"), def, reader.object("expect") ?? {}) }
 }
 
 export function parseTestFile(source: string, flow: string, flows: Map<string, FlowDef>): TestFile {

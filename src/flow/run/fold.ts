@@ -18,6 +18,8 @@ export type Unit = {
   until?: string
   child?: string
   childWaiting?: boolean
+  /** The reminder of its question went out. */
+  reminded?: boolean
 }
 
 export type NodeMeta = {
@@ -30,6 +32,10 @@ export type NodeMeta = {
   worktrees: Record<string, Worktree>
   /** for_each with `needs`: for each item, the indices it waits for. */
   needs?: number[][]
+  /** When the node started: what `now()` and `today()` read. */
+  now?: string
+  /** for_each with `once`: the kept key of each item. */
+  once?: string[]
 }
 
 export type Fold = {
@@ -44,8 +50,14 @@ export type Fold = {
   children: string[]
   /** What the run and its children had used at the last resume: the budget counts from there. */
   baseline: Usage
-  /** The day total at the last resume, for `limits.day_cost_usd`. */
-  day?: { day: string; cost: number }
+  /** What daily caps had counted when a person resumed, per level, and the models let through. */
+  day?: { day: string; cost?: number; at?: Record<string, number>; allow?: string[] }
+  /** Set while a daily cap holds the run. */
+  dayPause?: { since: string; level: string; model?: string }
+  /** The time of the last event. */
+  at: string
+  /** `state.<key>` as it was when the run first started. */
+  state?: Record<string, Json>
 }
 
 export const TERMINAL = new Set(["succeeded", "failed", "cancelled"])
@@ -61,7 +73,7 @@ export function createFold(first: FlowEvent, id: string): Fold {
     trigger: d.trigger ?? "manual", nodes: {}, edges: {}, usage: {}, created_at: first.ts, seq: first.seq,
   }
   if (d.cause) run.cause = d.cause
-  const fold: Fold = { run, nodes: {}, forced: [], started: false, paused: false, children: [], baseline: {} }
+  const fold: Fold = { run, nodes: {}, forced: [], started: false, paused: false, children: [], baseline: {}, at: first.ts }
   for (const node of d.def.nodes) {
     run.nodes[node.id] = freshNode(node.id)
     fold.nodes[node.id] = freshMeta()
@@ -137,15 +149,19 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   const unit: Unit | undefined = meta?.units[unitKey(d.index)]
   const current = !!node && node.visit === d.visit && !!meta?.active
   run.seq = event.seq
+  fold.at = ts
   if (event.type === "run_started") {
+    fold.state ??= d.state ?? {}
     fold.started = true
     run.started_at = ts
   } else if (event.type === "run_paused") {
     fold.paused = true
+    fold.dayPause = d.day
     // Journals before 0.15 give no reason: their state keeps no `pause`.
     if (d.reason) run.pause = { reason: d.reason, ...(d.message ? { message: d.message } : {}) }
   } else if (event.type === "run_resumed") {
     fold.paused = false
+    fold.dayPause = undefined
     delete run.pause
     if (d.spent) fold.baseline = d.spent
     if (d.day) fold.day = d.day
@@ -174,6 +190,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     run.started_at = undefined
     fold.started = false
     fold.paused = false
+    fold.dayPause = undefined
     delete run.pause
     fold.exhausted = undefined
     resetNodes(fold, d.reset, ts)
@@ -192,6 +209,9 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     meta.invalid = d.invalid
     meta.items = Array.isArray(d.items) ? d.items : undefined
     meta.needs = d.needs
+    // Journals before 0.16 have no `now`: the event says when.
+    meta.now = d.now ?? ts
+    meta.once = d.once
     node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0 } : undefined
     fold.forced = fold.forced.filter((id) => id !== node.id)
   } else if (event.type === "attempt_started" && node && meta && current) {
@@ -214,9 +234,12 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "node_waiting" && node && meta && current && unit) {
     if (d.request) {
       unit.request = d.request
+      unit.reminded = false
       if (d.request.kind === "human") unit.state = "running"
     } else if (d.until) unit.until = d.until
     else unit.childWaiting = d.child === true
+  } else if (event.type === "node_reminded" && unit && current) {
+    unit.reminded = true
   } else if (event.type === "node_decided" && node && meta && current && unit?.request) {
     const kind = unit.request.kind
     unit.request = undefined

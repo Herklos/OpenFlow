@@ -5,7 +5,7 @@ import type { FlowPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useResource } from "../api/use-resource.ts"
-import { coerceForm, initialForm, type FormValues } from "../model/inputs.ts"
+import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
@@ -18,6 +18,7 @@ function RunForm({ def, onClose }: { def: FlowDef; onClose: () => void }) {
   const { blocked } = useFlow()
   const [values, setValues] = useState<FormValues>(() => initialForm(def.inputs))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
   const { send, busy, error } = useGesture()
   const start = async () => {
     const result = coerceForm(def.inputs, values)
@@ -30,7 +31,7 @@ function RunForm({ def, onClose }: { def: FlowDef; onClose: () => void }) {
   }
   return (
     <div className="of-stack" style={{ gap: 16 }} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.repeat && !blocked && !busy) void start() }}>
-      {Object.keys(def.inputs).length ? <InputsForm autoFocus specs={def.inputs} values={values} errors={errors} onChange={setValues} /> : <Text tone="ink2">This flow takes no inputs.</Text>}
+      {Object.keys(def.inputs).length ? <InputsForm autoFocus specs={def.inputs} values={values} errors={errors} onChange={change} /> : <Text tone="ink2">This flow takes no inputs.</Text>}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
       {blocked ? <Text size={13} tone="ink2">{blocked}</Text> : null}
       <Row justify="end">

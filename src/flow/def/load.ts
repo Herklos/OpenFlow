@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { FlowsConfig, LoadedFlow, SubflowNode } from "../types.ts"
+import { dueProblems } from "./auto/due.ts"
 import { findCycle } from "./graph.ts"
 import { parseSource, type Parsed } from "./parse.ts"
 
-function crossCheck(all: Map<string, Parsed>): void {
+function crossCheck(root: string, all: Map<string, Parsed>): void {
   const calls = (name: string): SubflowNode[] => (all.get(name)?.nodes ?? []).filter((node): node is SubflowNode => node.type === "flow")
   const next = (name: string) => calls(name).map((node) => node.flow).filter((flow) => all.has(flow))
   for (const [name, parsed] of all) {
@@ -32,6 +33,11 @@ function crossCheck(all: Map<string, Parsed>): void {
       for (const name of trigger.flows.filter((name) => !all.has(name))) flow.problems.push({ path: `triggers.${i}.flows`, message: `unknown flow "${name}"`, severity: "error" })
     }
   }
+  const defs = new Map([...all].flatMap(([name, { flow }]) => (flow.def ? [[name, flow.def] as const] : [])))
+  for (const [name, def] of defs) {
+    const { flow, locate } = all.get(name)!
+    for (const found of dueProblems(root, defs, def)) flow.problems.push({ ...found, severity: "error", ...locate?.(found.path) })
+  }
   for (const { flow } of all.values()) if (flow.problems.some((problem) => problem.severity === "error")) delete flow.def
 }
 
@@ -52,7 +58,7 @@ export function loadFlows(root: string, config: FlowsConfig, draft?: { name: str
       return [name, { flow: { name, file: `.flows/flows/${name}.yaml`, problems: [problem], hash: "" }, nodes: [] }]
     }
   }))
-  crossCheck(all)
+  crossCheck(root, all)
   return [...all.values()].map((parsed) => parsed.flow)
 }
 

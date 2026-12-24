@@ -75,11 +75,11 @@ function insertion(box: HTMLElement | null, value: string, text: string): { next
 
 const functions = FUNCTIONS.map((call) => ({ value: call, label: `Function: ${call}` }))
 
-export function RefPicker({ refs, onPick }: { refs: Ref[]; onPick: (ref: string) => void }) {
+export function RefPicker({ refs, onPick, from = "an input or a step" }: { refs: Ref[]; onPick: (ref: string) => void; from?: string }) {
   if (!refs.length) return null
   return (
     <div className="of-ed-refs">
-      <Select label="Insert a reference at the cursor" value="" onChange={(v) => { if (v) onPick(v) }} options={[{ value: "", label: "Insert a value from an input or a step" }, ...refs.map((r) => ({ value: r.value, label: r.value })), ...functions]} />
+      <Select label="Insert a reference at the cursor" value="" onChange={(v) => { if (v) onPick(v) }} options={[{ value: "", label: `Insert a value from ${from}` }, ...refs.map((r) => ({ value: r.value, label: r.value })), ...functions]} />
     </div>
   )
 }

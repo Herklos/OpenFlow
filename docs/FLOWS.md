@@ -9,12 +9,14 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | `.flows/config.yaml` | providers, named models, model families, limits, sandbox | yes |
 | `.flows/flows/<name>.yaml` | one flow per file; the file name is the flow name | yes |
 | `.flows/domains/<name>.yaml` | a group of flows and its screens | yes |
+| `.flows/kinds/<kind>.yaml` | what a record of a kind holds, see Records | yes |
+| `.flows/records/<kind>/<id>.md` | one record | yes |
 | `.flows/prompts/`, `.flows/scripts/`, `.flows/skills/<name>/SKILL.md` | what nodes refer to | yes |
 | `.flows/tests/<flow>.yaml` | the test cases of a flow, see Testing a flow | yes |
 | `.flows/runs/<run-id>/events.ndjson` | hash-chained journal of one run, the source of truth | no |
 | `.flows/runs/<run-id>/nodes/<node>/<visit>[.<index>]/` | `prompt.md`, `output.json`, `log.txt` | no |
 | `.flows/inbox/` | gestures waiting for the host | no |
-| `.flows/state/` | what triggers have seen and what notifications were sent | no |
+| `.flows/state/` | what triggers have seen, what notifications were sent, and what flows keep (`state/flows/<flow>.json`) | no |
 | `.flows/.lock` | the one process that runs flows | no |
 
 A run id is `r-<yyyymmdd>-<hhmmss>-<4 hex>`. A run pins the definition it started with (in its `run_created` event), so editing a flow never changes a run in progress. Prompt files, script files and skills are read when the node starts.
@@ -106,11 +108,50 @@ A list is the model and then its fallbacks, which go before the node's own `fall
 
 `{{ expr }}` inside a string is replaced; a string that is exactly one `{{ expr }}` keeps the value's type. `when`, `for_each.items` and `outputs` strings take a bare expression (`outputs` also takes templates).
 
-Scope: `inputs`, `nodes.<id>.output|status|error|visit|worktree`, `run.id|flow`, `item` and `index` under `for_each`, and on an edge `output`, `status` and `error` of the source node.
+Scope: `inputs`, `nodes.<id>.output|status|error|visit|worktree`, `run.id|flow`, `state.<key>` (see Keeping things between runs), `item` and `index` under `for_each`, and on an edge `output`, `status` and `error` of the source node.
 
-Grammar: literals (`'x'`, `"x"`, numbers, `true`, `false`, `null`, `[a, b]`), paths with `.name`, `[0]`, `['key']`, operators `|| && ! == != < <= > >= in + - * / %`, ternary, and the functions `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice`. No assignment, no host access. A missing path is `null`, never an error. A template prints `null` as an empty string and objects as JSON.
+Grammar: literals (`'x'`, `"x"`, numbers, `true`, `false`, `null`, `[a, b]`), paths with `.name`, `[0]`, `['key']`, operators `|| && ! == != < <= > >= in + - * / %`, ternary, and the functions `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice` and those below. No assignment, no host access. A missing path is `null`, never an error. A template prints `null` as an empty string and objects as JSON.
 
 Template values are data. Values placed into a script's `run` are shell-quoted, so write `{{ x }}` bare: inside quotes, a comment or a heredoc, or right after `$` or `\`, it is an error. `{{ raw(expr) }}` opts out. `a-b` is one name, so subtraction needs spaces. A literal `{{` is written `{{ '{{' }}`. Agent prompts state that inserted values and tool output are data, not instructions.
+
+### Functions
+
+| Function | Gives |
+| --- | --- |
+| `sum(list)`, `avg(list)`, `min(list or a, b, ...)`, `max(...)` | nulls are left out; `avg`, `min` and `max` of nothing are `null`; `min` and `max` also take texts |
+| `round(x, places)`, `abs(x)`, `number(text)` | `round` goes half away from zero, 0 to 10 places; `number` of empty text is `null` |
+| `pluck(list, key)`, `where(list, key, value)`, `sort_by(list, key)`, `group_by(list, key)` | `key` may be a dotted path; `group_by` gives a map of lists; `sort_by` without a key sorts the items, nulls last |
+| `unique(list)`, `concat(a, b, ...)`, `range(n)`, `merge(a, b, ...)`, `values(map)` | a later map wins in `merge`; `range(3)` is `[0, 1, 2]` |
+| `replace(text, from, to)`, `slug(text)` | every occurrence; `slug` gives `deja-vu-again` |
+| `today()`, `now()`, `date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, and the day of a date or datetime |
+| `add_days(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
+
+A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
+
+## Keeping things between runs
+
+```yaml
+- { id: mark, type: set, values: { last_seen: "{{ now() }}" }, save: [last_seen] }
+```
+
+`save` keeps those keys of the node's output when it succeeds, in `.flows/state/flows/<flow>.json`; later runs read them as `state.last_seen` (`null` when unset). A run reads the file when it starts and keeps that view, also after a retry; what it saves itself is seen by the next run. `save` cannot go with `for_each`.
+
+`for_each: { items, once: "item.id" }` leaves out the items whose value an earlier run of this flow already finished, so a schedule that polls a list handles each entry one time. Only items that succeeded count, and equal values count once. Up to 5,000 values per node are kept, the oldest dropped. Two runs that are at work at the same moment can both take a new item. Delete the file to start over.
+
+## Waiting for a time or a person
+
+`wait` takes `duration`, or `until`: a date or datetime, as written or from a template (`"{{ add_days(today(), 3) }}"`). A plain date means its start. A time already past goes on at once.
+
+A `human` node also takes:
+
+| Key | Meaning |
+| --- | --- |
+| `assignee` | who is asked, a template; shown and sent in notifications, never checked |
+| `due` | a duration from the question (`2d`), or a date; a plain date is due when that day is over |
+| `remind` | a duration or a date; sends one more `needs` notification with `reminder: true` |
+| `on_due` | the option taken by itself when `due` passes, with `by: due` and the fields' defaults. Without it the question stays open and is shown as late |
+
+Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
 
 ## How a run moves
 
@@ -135,9 +176,39 @@ Retries use `delay_ms * backoff^(n-1)`. A timeout is a failure with code `timeou
 
 ## Budgets
 
-A flow may set `budget: { cost_usd, tokens }`, and the config `limits: { run_cost_usd, run_tokens, day_cost_usd }`. Tokens are input plus output. They are checked before an agent attempt starts; attempts already running are not cut, so a run can end up over its budget by what they spend. When a limit is reached the run is paused, `pause` is `{reason: budget, message}`, and `resume` starts a new allowance of the same size: usage counts from the last resume.
+A flow may set `budget: { cost_usd, tokens, day_cost_usd }`, and the config `limits: { run_cost_usd, run_tokens, day_cost_usd, day_cost_by_provider, unpriced }`. Tokens are input plus output. They are checked before an agent attempt starts; attempts already running are not cut, so a run can end up over its budget by what they spend. When a limit is reached the run is paused, `pause` is `{reason: budget, message}`, and `resume` starts a new allowance of the same size: usage counts from the last resume (for the daily caps below, see there).
 
-A run's usage for this purpose includes every subflow run it started. A flow's `budget` applies to each run of that flow; `run_cost_usd` and `run_tokens` apply to top-level runs, subflows included. A child over its own budget pauses the top run and everything under it. `day_cost_usd` adds up the cost of every run started or resumed since local midnight; a resumed run may spend that much again on top of what the day held when it was resumed, and other runs stay over the limit until midnight or their own resume. Only providers that report usage can be limited; a command provider reports cost only, through `cost_path`.
+A run's usage for this purpose includes every subflow run it started. A flow's `budget` applies to each run of that flow; `run_cost_usd` and `run_tokens` apply to top-level runs, subflows included. A child over its own budget pauses the top run and everything under it. Only providers that report usage can be limited; a command provider reports cost only, through `cost_path`.
+
+### Daily caps
+
+The lowest cap that is reached stops the run.
+
+| Level | Where | Counts |
+| --- | --- | --- |
+| Everything | `limits.day_cost_usd` in `config.yaml` | every attempt |
+| A provider | `limits.day_cost_by_provider.<id>` | attempts on that provider |
+| A domain | `budget.day_cost_usd` in the domain's file | its flows, and what they call |
+| A flow | `budget.day_cost_usd` in the flow's file | the flow, and what it calls |
+
+- What counts is the cost of the agent attempts that ended since local midnight. A flow in two domains counts in both; a subflow counts once in each level it belongs to. The provider of an attempt is the first part of its `provider/model`; the `claude`, `codex` and `gemini` command providers count as `anthropic`, `openai` and `google`.
+- The files on disk are read at each check, not the definition a run pinned, so a change applies at once to runs under way. While a file cannot be read, its last readable caps hold.
+- Before an attempt, what running attempts are likely to cost is added (the node's average today, else the model's): one that would go over waits for them. A paid model with no figure yet runs one at a time.
+- Over a cap, the run pauses with reason `budget` and names the cap. `resume` grants that level as much again, to that run only. After midnight a run paused by a daily cap goes on by itself (while a host runs); one you paused stays paused.
+- A model with no known price (a command provider, or a model the catalog has no price for) is counted as `unknown`, and is said so beside totals; a cost the provider does report is added. Under a cap, `limits.unpriced: ask` (the default) pauses before its first attempt of the day and `resume` lets the model run until midnight; `allow` does not ask. A fallback model that a cap rules out is skipped.
+- `openflow limits` shows every level with what was spent today and what is left. `limits set 5 [--domain d | --flow f | --provider p]` and `limits off [...]` edit the file that holds the cap and keep its comments. `doctor` and `up` warn about a paid provider that no cap covers. `openflow test` ignores daily caps.
+- Web: `GET /api/flow/limits` gives the same table, each row with the hash of its file as `base`; `PUT /api/flow/limits` takes `{level, name, day_cost_usd|null, base}` and refuses a stale `base` with 409.
+
+## Providers and models
+
+OpenFlow runs opencode, so every provider opencode supports works as `provider/model`. What this machine offers is asked from `opencode serve` (no model is called) and kept, without any key, in `.flows/state/catalog.json`; prices and context sizes come from it.
+
+- `openflow providers` lists the providers in `config.yaml` with their problems, then what opencode offers: signed in or not, how many models, whether prices are known, and the next step (`opencode auth login <id>`, or the environment variable). `--all` shows every provider.
+- `openflow providers check [id]` asks the provider whether the key works, by listing its models, which costs nothing. A sign-in that opencode holds without a readable key (OAuth) is reported as not checked.
+- `openflow models [provider] [--json]`: each model with its price per million tokens and context size.
+- A model in a flow that opencode does not offer is a validation warning with the nearest name. Only providers whose models the catalog lists are judged, and nothing is said without a catalog.
+- `openflow init --models claude|xai|openai|mistral|mixed` writes `models:` for `builder`, `reviewer` and `writer` from the newest priced, tool-capable models offered; `mixed` gives builder and reviewer different families. When nothing can be chosen, a new config gets the block commented out.
+- Families (who may review whom, `independent_of`) are those of `families:` in the config, then the known makers; a gateway such as OpenRouter or Bedrock takes the family of the model behind it.
 
 ## Read-only agents
 
@@ -150,6 +221,49 @@ After a crash the host replays the journals. A node that was running is `interru
 Agent output: with `output`, the engine appends the contract to the prompt, takes the last JSON value in the reply (fenced or bare), validates it, and on a mismatch makes one repair turn in the same session before failing with `invalid_output`. Without `output` the node output is `{text}`.
 
 `independent_of` compares model families from `families` in the config; the same family, or a model that is not known, refuses the node with `same_family`. A provider failure moves to the next `fallback_models` entry.
+
+## Records
+
+A record is something that outlives a run: a ticket, an invoice, a candidate, a decision. A kind says what it holds; the file name is the kind name (not `check`).
+
+```yaml
+# .flows/kinds/invoice.yaml
+version: 1
+title: Invoices
+prefix: INV
+statuses: [ { id: received }, { id: approved }, { id: paid, done: true }, { id: refused, done: true } ]
+fields:
+  supplier: { type: string, required: true }
+  amount: { type: number }
+  due: { type: string }
+  order: { type: link, kind: order }          # many: true for a list of ids
+```
+
+A field is declared like an input, or is a `link`. `id`, `kind`, `title`, `status`, `body`, `created_at`, `updated_at`, `updated_by`, `fields` and `hash` are taken. A new record gets the first status. With `title_field: name`, a record without a `title` takes that field. `openflow validate` checks kinds, with line numbers.
+
+A record is `.flows/records/<kind>/<id>.md`: front matter with `title`, `status`, `created_at`, `updated_at`, `updated_by` and `fields`, then the body in Markdown. Ids are `INV-1`, `INV-2`: the next free number. A change edits only what changed, so key order, comments and the body stay as they were. Links are checked when written, and a record that others link to cannot be deleted. A file edited by hand that no longer fits its kind is listed as a problem with its line and is never repaired in silence; the others are still read. A flow does not get such a record from `get` or `find`. Symbolic links are not followed.
+
+Only the host writes them: through a `record` node, or through the `record` gesture of a command or of the web page. With no host running, a command writes by itself under the same lock. A gesture's `base` is the hash the person saw; when the file differs it is refused with `conflict`, saying what is there now, and nothing is written. `updated_by` is the run id, or `owner`.
+
+```yaml
+- { id: save, type: record, action: create, kind: invoice, fields: { title: "{{ item.supplier }}", supplier: "{{ item.supplier }}", amount: "{{ item.amount }}" } }
+- { id: late, type: record, action: find, kind: invoice, where: "record.status == 'approved' && record.amount > 100", sort: due, limit: 50 }
+- { id: pay, type: record, action: update, kind: invoice, record: "{{ inputs.invoice }}", fields: { status: paid } }
+```
+
+| `action` | Keys | Output |
+| --- | --- | --- |
+| `create` | `fields`, `body` | the record |
+| `update` | `record`, `fields`, `body` | the record; `fields` are merged, a written `null` removes one, a template that gives nothing changes nothing |
+| `get` | `record` | the record, or `null` when there is none |
+| `find` | `where`, `sort`, `limit` (100) | a list |
+| `delete` | `record` | `{id, deleted}` |
+
+`record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` is done once per attempt: the file's `source` keeps run, node, item and visit, so a node that runs again after a crash returns the same record. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
+
+`openflow kinds`, `records [kind]` (`--where`, `--sort`, `--limit`, `--json`), `records check` (files that do not fit and broken links; exit 1), `record <id>`, `record new <kind> name=value...`, `record set <id> name=value... [--status s]`, `record delete <id>`. `name=` clears a field; `--body` or `--body-file` writes the text; `--base <hash>` (printed by `record <id>`) refuses the change if the record moved on. `search <words>` looks through records and through run ids, flows and titles.
+
+`GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more) and `GET /api/flow/records/:id` (with what links to it and the runs that wrote it). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
 
 ## Testing a flow
 
@@ -177,22 +291,23 @@ cases:
 
 | Step | For | Meaning |
 | --- | --- | --- |
-| `{output}` | agent, script, subflow, set | the node's output. It must fit the output schema; an agent without one gives `{text}`; a text script gives `{stdout, stderr, exit_code}`, missing keys filled in; a subflow gives its `outputs` |
+| `{output}` | agent, script, subflow, set, record | the node's output. It must fit the output schema; an agent without one gives `{text}`; a text script gives `{stdout, stderr, exit_code}`, missing keys filled in; a subflow gives its `outputs` |
 | `{fail, code}` | the same | the attempt fails with this message. A number as `code` is a script's exit code, a string the error code. A failed script has the message as `stderr` |
 | `{choice, note, fields}` | human | the answer |
-| `{run: true}` | script, subflow | run it for real |
+| `{due: true}` | human with `on_due` | nobody answers and the date passes |
+| `{run: true}` | script, subflow, record | run it for real |
 
-A step is for one visit (every attempt and every `for_each` item of that visit gets it); in a list the last one repeats. With `times: n` it covers `n` visits, and after the last step's `n` visits the node gives its default answer again. The default answer is: for an agent, the smallest value that fits its output schema (or `{text}`); for a script, `{stdout: "", stderr: "", exit_code: 0}`, or the smallest value for its schema with `output_as: json`; for a subflow, each of the child's outputs as `null`; for a person, the recommended option, else the first. `set` nodes compute their values as usual. Waits, retry delays and node timeouts take no time.
+A step is for one visit (every attempt and every `for_each` item of that visit gets it); in a list the last one repeats. With `times: n` it covers `n` visits, and after the last step's `n` visits the node gives its default answer again. The default answer is: for an agent, the smallest value that fits its output schema (or `{text}`); for a script, `{stdout: "", stderr: "", exit_code: 0}`, or the smallest value for its schema with `output_as: json`; for a subflow, each of the child's outputs as `null`; for a person, the recommended option, else the first; for a record node, an empty list (`find`) or an empty record `TEST-1`. `set` nodes compute their values as usual. Waits, retry delays and node timeouts take no time. A case takes `now: 2026-01-31T09:00` to set the clock at its start. Due dates and reminders never act by themselves in a test: only a `{due: true}` step lets a date pass. A case starts with nothing saved by `save` or `once`.
 
 `expect.status` is `succeeded` when not given. `visits` counts node starts. `path` is an ordered subsequence of the node starts. `skipped` names nodes that did not run: skipped, or never reached. `outputs` compares the run's outputs, one key at a time. A failed case prints the path taken and the first difference; the exit code is 1.
 
-A mistake in a test file is printed with its line and column. The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless.
+A mistake in a test file is printed with its line and column. The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project; a record node that runs for real works on the records of that copy. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless.
 
 When every case of a file runs, a coverage line names the nodes and edges none of them took.
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message), `run_resumed` (spent, day: where budgets count from), `run_finished` (status, outputs, error), `run_retried` (node), `node_started` (node, visit), `attempt_started` (node, visit, index?, attempt, model?, worktree?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node), `node_started` (node, visit), `attempt_started` (node, visit, index?, attempt, model?, worktree?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
 
@@ -242,6 +357,7 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 | `timeline` | `days` (7) | runs that are still going or ended in the window, at most 200 |
 | `table` | `columns: [{title, value, format, unit}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
 | `needs` | | decisions, interrupted nodes and runs paused over their budget, in child runs too |
+| `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, at most 1000 rows. A board groups by `group_by` (`status`), at most 100 rows a column; a calendar uses `date_field` (`created_at`); a tree hangs on a link to the same kind |
 | `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |
 | `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow |
 | `form` | `flow`, `intro`, `submit` | a page to start `flow` from: its inputs, a button labelled `submit`, the 10 latest runs of it |
@@ -315,6 +431,24 @@ A git trigger compares the commit the branch points at with the last one seen. W
 
 The first time a trigger is seen it only records a baseline: runs that ended and commits made before never fire it. Changing what a trigger watches (`flows`, `on`, `when`, `branch`, `paths`) makes it new; changing its `inputs` does not. `.flows/state/watch.json` holds the baselines and, before each start, the run that is about to be started under an id derived from its cause (`r-<date>-<time>-<8 hex>`), so a host that dies in between starts it exactly once on the next start.
 
+### Files
+
+```yaml
+- { type: files, paths: [inbox/**], on: added, inputs: { path: "{{ file.path }}" } }
+```
+
+One run per new file, or with `on: changed` per new or changed one. `inputs` see `file.{path,name}`, `path` relative to the project. A file is taken once its size and time have stayed the same for 2 seconds. Dot files, dot folders, links that lead out of the project and linked folders are not looked at. The first sight only records what is there; a file deleted and made again counts as new. At most 10,000 files per trigger are watched.
+
+### Webhook
+
+```yaml
+# .flows/config.yaml:  secrets: { hook: { env: MY_HOOK_SECRET } }   web: { port: 4400 }
+triggers:
+  - { type: webhook, secret: hook, inputs: { title: "{{ request.body.title }}" } }
+```
+
+`POST /hook/<flow>` on the server of `openflow up` (or `web`, which queues the start for the next host), loopback only; `up` prints the address. The body is JSON, at most 1 MB, with `content-type: application/json`. The caller sends `x-openflow-signature: sha256=<hex HMAC-SHA256 of the body>`, or `authorization: Bearer <secret>`; the page's token is not asked for, and `--read-only` refuses hooks. The answer is 202 with `{run}`. An unknown flow, a flow without a webhook and a wrong signature all get the same 401. `inputs` see `request.{body,query}`; the query is not covered by the signature. Missing or wrong inputs get 400. A repeated `x-openflow-delivery` id starts nothing and answers the first run with `repeated: true`, also after a restart. A flow has one webhook trigger. Reaching the server from another machine needs a tunnel that sends a local `Host` header.
+
 Templates come with no flow or git trigger switched on. `spec-change.yaml` has a commented one that takes over from `incident-triage`.
 
 ## Notifications
@@ -328,7 +462,7 @@ notify:
 
 Every host notifies, also the one of `openflow run`. A `command` is run without a shell in the project directory and gets one line of JSON on stdin; exit code 0 is success. A `url` gets it by POST; a 2xx answer is success and redirects are not followed. Both have 10 seconds. With `secret_env` the request carries `X-OpenFlow-Signature: sha256=<hex hmac of the body>`; while the variable is not set nothing is sent there (`validate` and `doctor` warn).
 
-The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget`, `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent.
+The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget`, `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent.
 
 Delivery never holds up a run. Each event gets up to three tries per target, and is delivered at least once: what was sent or given up is kept in `.flows/state/notify.json`, and a host that starts again sends what is missing, with the same `id`. A target seen for the first time (or changed) hears only what happens from then on. A host that closes gives each untried notification one try and leaves retries to the next one.
 

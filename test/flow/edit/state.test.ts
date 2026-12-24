@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { conditions, references } from "../../../apps/openflow/src/edit/model/available.ts"
-import { dropDraft, findDraft, saveDraft, type Store } from "../../../apps/openflow/src/edit/model/draft.ts"
+import { dropDraft, findDraft, saveDraft, type Store } from "../../../apps/openflow/src/edit/state/draft.ts"
 import { modelOf } from "../../../apps/openflow/src/edit/model/graph.ts"
 import { canRedo, push, redo, seal, start, textOf, undo, undoLabel } from "../../../apps/openflow/src/edit/model/history.ts"
 import { place } from "../../../apps/openflow/src/edit/model/problems.ts"

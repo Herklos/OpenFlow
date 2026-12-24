@@ -1,39 +1,45 @@
 // What the providers list works out before it draws. Pure, so it is tested without a page.
-import type { CatalogModel, CatalogProvider } from "../../../../src/flow/web/contract-settings.ts"
+import type { ProvidersPayload } from "../../../../src/flow/web/contract.ts"
 import { plural } from "../model/format.ts"
 
-export function providerState(p: CatalogProvider): { word: string; mark: string } {
-  if (p.suspended) return { word: "Stopped after errors", mark: "interrupted" }
+export type Offer = ProvidersPayload["offered"][number]
+export type OfferedModel = Offer["models"][number]
+
+export function providerState(p: Offer): { word: string; mark: string } {
   return p.signed_in ? { word: "Signed in", mark: "succeeded" } : { word: "Not signed in", mark: "pending" }
 }
 
 /** Signed in first, then those a flow uses, then by name. */
-export function orderProviders(list: CatalogProvider[]): CatalogProvider[] {
-  const rank = (p: CatalogProvider) => (p.signed_in ? 0 : 2) + (p.flows.length ? 0 : 1)
+export function orderProviders(list: Offer[]): Offer[] {
+  const rank = (p: Offer) => (p.signed_in ? 0 : 2) + (p.flows.length ? 0 : 1)
   return [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
 }
 
 /** A long list opens on the providers that matter here. */
 export const LONG_LIST = 8
 
-export function shownProviders(list: CatalogProvider[], all: boolean, search: string): CatalogProvider[] {
+export function shownProviders(list: Offer[], all: boolean, search: string): Offer[] {
   const ordered = orderProviders(list)
   if (list.length <= LONG_LIST) return ordered
-  if (!all) return ordered.filter((p) => p.signed_in || p.flows.length || p.suspended)
+  if (!all) return ordered.filter((p) => p.signed_in || p.flows.length)
   const needle = search.trim().toLowerCase()
   return needle ? ordered.filter((p) => `${p.name} ${p.id}`.toLowerCase().includes(needle)) : ordered
 }
 
-export const providerLine = (p: CatalogProvider): string =>
+export const providerLine = (p: Offer): string =>
   `${plural(p.models.length, "model")}, ${p.flows.length ? `used by ${plural(p.flows.length, "flow")}` : "not used by any flow"}`
 
-export function nextStep(p: CatalogProvider): { say: string; copy: string; label: string } {
-  if (p.next?.env && !p.next.command) return { say: "Set this environment variable where openflow runs, then start openflow again.", copy: p.next.env, label: "the variable name" }
-  const also = p.next?.env ? ` Or set the environment variable ${p.next.env}.` : ""
-  return { say: `Run this command in a terminal to sign in.${also}`, copy: p.next?.command ?? "opencode auth login", label: "the command" }
+/** The server says it in one sentence, as the command line does. A command or a variable in it is made easy to copy. */
+export function nextStep(p: Offer): { say: string; copy?: string; label: string } {
+  const text = p.next ?? ""
+  const command = /^opencode auth login \S+?(?=,|$)/.exec(text)?.[0]
+  const variable = /\bset ([A-Z][A-Z0-9_]*) in the environment/.exec(text)?.[1]
+  if (command) return { say: `Run this command in a terminal to sign in.${variable ? ` Or set ${variable} in the environment of openflow and start it again.` : ""}`, copy: command, label: "the command" }
+  if (variable) return { say: "Set this environment variable where openflow runs, then start openflow again.", copy: variable, label: "the variable name" }
+  return { say: text ? `${text[0]!.toUpperCase()}${text.slice(1)}.` : "Sign in to it with opencode.", label: "" }
 }
 
-export function findModels(models: CatalogModel[], search: string): CatalogModel[] {
+export function findModels(models: OfferedModel[], search: string): OfferedModel[] {
   const needle = search.trim().toLowerCase()
-  return needle ? models.filter((m) => `${m.name ?? ""} ${m.id}`.toLowerCase().includes(needle)) : models
+  return needle ? models.filter((m) => m.ref.toLowerCase().includes(needle)) : models
 }

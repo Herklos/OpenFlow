@@ -1,25 +1,26 @@
-// Flow and git triggers. .flows/state/watch.json holds what was seen and what still has to be started.
+// Flow, git and files triggers. .flows/state/watch.json holds what was seen and what still has to be started.
 import { readRun, type Applied } from "../run/index.ts"
-import type { FlowTrigger, GitTrigger, Json, LoadedFlow, RunState } from "../types.ts"
+import type { FilesTrigger, FlowTrigger, GitTrigger, Json, LoadedFlow, RunState } from "../types.ts"
 import { matchRun, renderInputs, triggeredId } from "./flow-trigger.ts"
 import { branchHead, currentBranch, movedPaths } from "./git-trigger.ts"
 import { hasJournal, journalScanner, stateFile } from "./state.ts"
+import { listFiles, settled, type Settling } from "./triggers/files.ts"
 
-export type Firing = { flow: string; inputs: Record<string, Json>; run: string; trigger: "flow" | "git"; cause?: RunState["cause"] }
+export type Firing = { flow: string; inputs: Record<string, Json>; run: string; trigger: "flow" | "git" | "files"; cause?: RunState["cause"] }
 export type Fire = (firing: Firing) => Promise<Applied>
 
-type Seen = { flow: string; since?: string; done?: Record<string, string>; heads?: Record<string, string>; moves?: number }
+type Seen = { flow: string; since?: string; done?: Record<string, string>; heads?: Record<string, string>; moves?: number; files?: Record<string, string> }
 type State = { triggers: Record<string, Seen>; pending: Record<string, Firing> }
-type Watched = { key: string; flow: string } & ({ trigger: FlowTrigger } | { trigger: GitTrigger })
+type Watched = { key: string; flow: string } & ({ trigger: FlowTrigger } | { trigger: GitTrigger } | { trigger: FilesTrigger })
 
 function watched(flows: LoadedFlow[]): Watched[] {
   const out: Watched[] = []
   const used = new Set<string>()
   for (const flow of flows) {
     for (const trigger of flow.def?.triggers ?? []) {
-      if (trigger.type !== "flow" && trigger.type !== "git") continue
+      if (trigger.type !== "flow" && trigger.type !== "git" && trigger.type !== "files") continue
       // By content, not position: reordering the list must not start the count again.
-      const content = trigger.type === "flow" ? [trigger.flows, trigger.on, trigger.when] : [trigger.branch, trigger.paths]
+      const content = trigger.type === "flow" ? [trigger.flows, trigger.on, trigger.when] : trigger.type === "git" ? [trigger.branch, trigger.paths] : [trigger.paths, trigger.on]
       let key = `${trigger.type}:${flow.name}:${JSON.stringify(content)}`
       while (used.has(key)) key += "+"
       used.add(key)
@@ -59,7 +60,10 @@ export function createWatch(root: string, log: (line: string) => void) {
     for (const { key, flow, trigger } of found) {
       if (triggers[key]) continue
       if (trigger.type === "flow") triggers[key] = { flow, since: now.toISOString(), done: {} }
-      else {
+      else if (trigger.type === "files") {
+        const files = Object.fromEntries(listFiles(root, trigger.paths).map((file) => [file.path, file.signature]))
+        triggers[key] = { flow, files, moves: 0 }
+      } else {
         const branch = trigger.branch ?? currentBranch(root)
         const head = branch ? branchHead(root, branch) : undefined
         triggers[key] = { flow, heads: head ? { [branch!]: head } : {}, moves: 0 }
@@ -123,11 +127,37 @@ export function createWatch(root: string, log: (line: string) => void) {
     }
   }
 
+  const settling = new Map<string, Settling>()
+
+  function afterFiles(found: Watched[], now: Date) {
+    for (const { key, flow, trigger } of found) {
+      if (trigger.type !== "files") continue
+      const seen = triggers[key]!
+      if (!settling.has(key)) settling.set(key, new Map())
+      try {
+        const { ready, changed } = settled(root, trigger.paths, trigger.on === "changed", seen.files!, settling.get(key)!, now.getTime())
+        for (const file of ready) {
+          seen.moves = (seen.moves ?? 0) + 1
+          const run = triggeredId(now.toISOString(), key, file.path, file.signature, seen.moves)
+          try {
+            pending[run] = { flow, inputs: renderInputs(trigger.inputs, { file: { path: file.path, name: file.name } }), run, trigger: "files" }
+          } catch (e) {
+            log(`trigger of ${flow}, ${file.path}: ${(e as Error).message}`)
+          }
+        }
+        if (changed) state.save()
+      } catch (e) {
+        once(`trigger of ${flow}: ${(e as Error).message}`)
+      }
+    }
+  }
+
   /** How many runs it asked for. Each is on disk as pending until the engine has answered. */
   async function fire(flows: LoadedFlow[], now: Date, start: Fire): Promise<number> {
     const found = see(flows, now)
     afterRuns(found)
     afterMoves(found, now)
+    afterFiles(found, now)
     let fired = 0
     for (const [run, firing] of Object.entries(pending)) {
       let result: Applied

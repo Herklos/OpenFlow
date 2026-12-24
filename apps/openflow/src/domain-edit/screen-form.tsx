@@ -6,6 +6,7 @@ import { Blocks, BoardColumns, ValueColumns } from "./columns"
 import { CommitField, ExprField, NumberField, problemsAt, Rest, SelectField, textAt, TextField, write } from "./fields"
 import type { Choice } from "./flow-picker"
 import { COMMON, FORMATS, idOf, KEYS, listOf, renameScreen, screenName, type Raw } from "./model.ts"
+import { RecordsForm } from "./records-form"
 import { screenRefs, steps, subflows } from "./refs.ts"
 import type { DomainEditor } from "./use-domain-editor.ts"
 
@@ -55,7 +56,9 @@ export function ScreenForm({ editor, index, screen, flows }: { editor: DomainEdi
       {type === "calendar" ? <ExprField editor={editor} path={[...path, "date"]} label="Day of a run" hint="Empty uses the day it was created." placeholder="inputs.due" refs={refs} /> : null}
       {type === "dashboard" ? <Blocks editor={editor} path={[...path, "blocks"]} own={idOf(screen)} /> : null}
 
-      {members.length > 1 ? (
+      {type === "records" ? <RecordsForm editor={editor} path={path} /> : null}
+
+      {members.length > 1 && type !== "records" ? (
         <CheckList label="Only these flows (none means all)" name="flows" options={members} chosen={own} empty="" problems={problemsAt(editor, [...path, "flows"])} onChange={(next) => write(editor, [...path, "flows"], next)} />
       ) : null}
     </div>

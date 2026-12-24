@@ -1,14 +1,13 @@
 import { useState } from "react"
-import type { CatalogModel } from "../../../../src/flow/web/contract-settings.ts"
 import { numberText } from "../data/format.ts"
 import { DataTable } from "../data/table"
 import { Input } from "../ui/field"
-import { findModels } from "./providers.ts"
+import { findModels, type OfferedModel } from "./providers.ts"
 import { dollars } from "./spending.ts"
 
 const price = (usd: number | undefined) => (usd === undefined ? <span className="of-none">Price not known</span> : dollars(usd))
 
-export function ModelTable({ provider, models }: { provider: string; models: CatalogModel[] }) {
+export function ModelTable({ provider, models }: { provider: string; models: OfferedModel[] }) {
   const [search, setSearch] = useState("")
   if (!models.length) return <p className="of-settings-note">This provider lists no models.</p>
   const searchable = models.length > 8
@@ -22,9 +21,9 @@ export function ModelTable({ provider, models }: { provider: string; models: Cat
             label={`Models of ${provider}`}
             columns={[{ title: "Model" }, { title: "Context, tokens" }, { title: "Price in" }, { title: "Price out" }]}
             rows={found.map((m) => ({
-              key: m.id,
-              cells: [m.name ?? m.id, m.context === undefined ? <span className="of-none">Not known</span> : numberText(m.context), price(m.input_usd), price(m.output_usd)],
-              sort: [m.name ?? m.id, m.context ?? null, m.input_usd ?? null, m.output_usd ?? null],
+              key: m.ref,
+              cells: [m.ref, m.context === undefined ? <span className="of-none">Not known</span> : numberText(m.context), price(m.price?.input), price(m.price?.output)],
+              sort: [m.ref, m.context ?? null, m.price?.input ?? null, m.price?.output ?? null],
             }))}
           />
           <p className="of-settings-note">Prices are for a million tokens.</p>

@@ -1,5 +1,5 @@
 // Creating, changing, reading, finding and deleting records of a kind.
-import type { KindsPayload } from "../../../../../../src/flow/web/contract-records.ts"
+import type { KindsPayload } from "../../../../../../src/flow/web/contract.ts"
 import { useFlow } from "../../../api/live.tsx"
 import { useResource } from "../../../api/use-resource.ts"
 import { references } from "../../model/available.ts"
@@ -21,8 +21,6 @@ export function RecordForm({ bound }: { bound: Bound }) {
   const kinds = useResource<KindsPayload>(client, "/kinds", "").data?.kinds ?? []
   const kind = kinds.find((k) => k.name === bound.get(["kind"]))?.def
   const action = asText(bound.get(["action"]))
-  // In a flow that lists its steps, `id` names the step itself, so it cannot also name the record.
-  const listed = Array.isArray(bound.editor.model!.data.nodes)
   const needed = (label: string, required?: boolean) => (required && action === "create" ? `${label} (required)` : label)
   const specs = kind ? Object.entries(kind.fields).filter(([name]) => name !== "title" && name !== "status") : []
   const known = kind ? ["title", "status", ...specs.map(([name]) => name)] : []
@@ -30,7 +28,7 @@ export function RecordForm({ bound }: { bound: Bound }) {
   const extra = isRaw(written) && Object.keys(written).some((name) => !known.includes(name))
   // What the new action has no use for would only be refused, so it goes with the change.
   const change = (next: string) => {
-    bound.editor.apply((text) => unused(next).filter((key) => key !== "id" || !listed).reduce((out, key) => setField(out, bound.target, [key], undefined), setField(text, bound.target, ["action"], next)), "Change what happens to the record")
+    bound.editor.apply((text) => unused(next).reduce((out, key) => setField(out, bound.target, [key], undefined), setField(text, bound.target, ["action"], next)), "Change what happens to the record")
     bound.editor.seal()
   }
   return (
@@ -39,8 +37,7 @@ export function RecordForm({ bound }: { bound: Bound }) {
         <Select value={action} options={RECORD_ACTIONS.map((a) => ({ value: a, label: ACTIONS[a] }))} onChange={change} />
       </Setting>
       <Pick bound={bound} path={["kind"]} label="Kind of record" hint="Described under .flows/kinds/." names={kinds.map((k) => ({ value: k.name, label: k.def?.title ? `${k.def.title} (${k.name})` : k.name }))} none="Choose a kind" />
-      {uses(action, "id") && listed ? <p className="of-ed-hint">This flow lists its steps, where `id` names the step. To name a record, write the steps as a map in the YAML tab.</p> : null}
-      {uses(action, "id") && !listed ? <TextSetting bound={bound} path={["id"]} label="Which record" hint="Its id, such as INV-1, or a value from an earlier step." placeholder="{{ item.id }}" mono /> : null}
+      {uses(action, "record") ? <TextSetting bound={bound} path={["record"]} label="Which record" hint="Its id, such as INV-1, or a value from an earlier step." placeholder="{{ item.id }}" mono /> : null}
       {uses(action, "fields") && kind ? (
         <>
           <TypedSetting bound={bound} path={["fields", "title"]} type="string" label={needed("Title", true)} />

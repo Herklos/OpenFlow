@@ -13,7 +13,8 @@
 @media (max-width: 599px) {
   .of-rec-board .of-menu-list { margin-top: 52px; }
   .of-rec-board .of-menu-list.up { margin-top: 0; }
-  .of-card dd .of-link { display: inline-block; min-height: 44px; line-height: 44px; }
+  /* A tall touch area that takes no room, so the name stays on the line of its label. */
+  .of-card dd .of-link::after { content: ""; position: absolute; inset: -13px -8px; }
 }
 
 .of-rec-bar .tools { align-items: center; }
@@ -62,6 +63,7 @@ a[dir].of-rec-kind, .of-rec-kind { display: grid; grid-template-columns: minmax(
 }
 .of-rec-error { color: var(--failed); font-size: 13px; line-height: 18px; font-weight: 600; }
 .of-rec-conflict { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--ink); border-radius: 10px; background: var(--plate); font-weight: 600; }
+.of-rec-conflict .more { font-weight: 400; }
 .of-rec-conflict > div, .of-rec-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .of-rec-actions { justify-content: flex-end; }
 

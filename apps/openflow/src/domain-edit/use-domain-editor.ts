@@ -6,7 +6,7 @@ import type { DomainPayload, SaveDomainBody, ValidateDomainPayload } from "../..
 import type { ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { parses } from "../edit/model/doc.ts"
-import { dropDraft, findDraft, saveDraft } from "../edit/model/draft.ts"
+import { dropDraft, findDraft, saveDraft } from "../edit/state/draft.ts"
 import { canRedo, canUndo, push, redo, redoLabel, seal, start, textOf, undo, undoLabel } from "../edit/model/history.ts"
 import { readDomain, type Raw } from "./model.ts"
 

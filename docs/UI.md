@@ -43,7 +43,7 @@ Stops are plates with a 6 px radius, stage tools and dialogs 10 px, buttons 6 px
 **Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *Running now*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Create a flow. Search filters flows. The recommended choice is the primary button, and the note is behind Add a note. `needs` keeps its own address for links and shows only the first section.
 
 **Flow** (`/flow?name=`). The stage fills the page, with a toolbar: Edit, YAML, Runs, Run. In Edit the graph is changed directly:
-- Add a step from a palette of the six types, or from the `+` on a stop and on track (which inserts between), in a list that opens beside the `+`.
+- Add a step from a palette of the nine types, in three groups (work, people and records, the outside world), or from the `+` on a stop and on track (which inserts between), in a list that opens beside the `+`.
 - Drag from the edge of a stop to another to connect. A connection backwards becomes a loop and asks for its limit.
 - Click a stop or a track to edit it in the inspector, with real fields: provider, model, skills, prompt, output shape, worktree, retries, conditions.
 - Drag a stop to place it. Tidy up restores the automatic layout.
@@ -70,7 +70,13 @@ A flow without inputs starts at once; one with inputs asks for them first.
 - **Calendar**: a month of days with runs on the day they belong to and, outlined, what a schedule will start. A phone shows an agenda.
 - **Dashboard**: other screens of the same owner as blocks, full, half or a third wide, each with a link to its own page. A phone stacks them.
 
+- **Records**: the records of one kind as a board, table, calendar or tree.
+
 What a screen could not work out is one line above it.
+
+**Records** (`/records?kind=&view=`, `/record?id=`). The entry shows only when the project has a kind. The list of kinds comes first when there are several. A board has a column per status or per value of another field: a card is dragged or moved with its Move to menu, moves at once and goes back with a reason if the save is refused. A record's status is not a run's state, so it has no colour. The page of a record shows its fields, its text, what links to it and the runs that touched it. Edit sends only the fields that changed. When someone else saved meanwhile, the form says which fields they changed, and whether both changed the same one, before it asks what to keep.
+
+**Settings** (`/settings?section=`). *Spending*: today's cost against the daily cap of everything, each provider, domain and flow, edited in the row. *Providers*: the ones that work, with their models, and the ones that can be connected with what to run in a terminal. *Connections*: outside services, their state, and the flows that use them. The page never asks for a key.
 
 ## Reusable parts
 
@@ -82,6 +88,11 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - `blocks/split`: a list and what is picked in it, side by side, or one after the other on a phone. Used by Documents and by the waiting list.
 - `blocks/section`: a titled block with an optional link and actions. Used by Overview and by dashboards.
 
+- `blocks/board`: columns of cards of any kind, with drag, a drop hint, narrow empty columns and one column at a time on a phone. Runs and records both use it.
+- `blocks/month`: a month of days, or an agenda on a phone. Runs and records both use it.
+- `settings/kit`: a meter against a limit, a line to copy, a fold, a state word with its mark, and links to the flows that use something.
+- `edit/ui/steps`: one form per step type, made of the settings controls. A new step type is a form here and an entry in `edit/model/steps.ts`.
+
 **Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, runs and actions (Run a flow, Create a flow, switch theme).
 
 ## Behaviour
@@ -89,4 +100,5 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - One moment of motion: when a stop finishes, its outgoing track fills towards the next stop in 400 ms. The running stop has a slow pulse on its mark. Both are off under reduced motion.
 - Everything works by keyboard: arrows walk the graph along the track, Enter opens the inspector, Escape closes it, Delete removes in Edit, `⌘Z` undoes, `⌘S` saves.
 - Phones: the stage runs top to bottom, the inspector is a sheet, touch targets are 44 px, and Edit supports adding, connecting by choosing a target from a list, and editing fields.
+- An error under a field goes as soon as the field is typed in. A comma before one or two digits is a decimal point.
 - Destructive actions name what they destroy. A button keeps its name in the message that follows it.
