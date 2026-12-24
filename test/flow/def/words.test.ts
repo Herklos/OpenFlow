@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { evaluate, renderTemplate } from "../../../src/flow/def/index.ts"
+import { errors, parse } from "./fixture.ts"
 
 const scope = {
   rows: [{ name: "Pen", price: 1234.5, currency: "JPY", due: "2026-03-05", note: "a\nb" }, { name: "Ink", price: "soon", due: null }],
@@ -28,4 +29,9 @@ test("or, difference and count", () => {
   is("difference(a, nothing)", [1, { x: 1 }, 2, 2])
   is("count(rows, 'name', 'Ink')", 1)
   is("count(nothing, 'name', 'Ink')", 0)
+})
+
+test("an unquoted comma in an inline map says to quote the text", () => {
+  const flow = parse("version: 1\ninputs:\n  name: { type: string, title: Name, as printed }\nnodes:\n  a: { type: set, values: {} }\n")
+  assert.deepEqual(errors(flow), ['inputs.name.as printed: unknown key "as printed": quote text that has a comma'])
 })
