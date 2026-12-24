@@ -54,6 +54,7 @@ export const USAGE = {
   backup: "backup [file]",
   restore: "restore <file> [--force]",
   repair: "repair <run>",
+  service: "service install [--yes] [--env-file f] | service status | service remove",
   digest: "digest [--days n] [--json]",
   rules: "rules | rules try | rules log [--days n] [--json]",
   up: "up [--port n] [--no-web] [--read-only]",
