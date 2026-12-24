@@ -1,0 +1,63 @@
+# OpenFlow interface
+
+The page is a control room for processes. The people who use it do three things: see what is moving, unblock what waits for them, and change how a flow works. Its reference is the railway control panel, a schematic of lines on which the state of the network is lit up.
+
+## The one idea: the line
+
+A flow is drawn as a line. Nodes are stops on it, edges are track, a loop is a siding that curves back. The same drawing appears at three sizes, so a flow is recognised by its shape everywhere:
+
+- **Stage**: the full canvas on the flow and run pages.
+- **Strip**: about 48 px high, one per run or flow in lists. Stops only, no text, coloured by state; the stop where work is happening is larger and is named beside the strip.
+- **Mark**: the logo.
+
+A run lights its route: track that was taken is solid and thick in ink, track not taken yet is thin and pale, track not taken is broken. Nothing else on the page is decorated.
+
+## Colour means state
+
+Chrome is monochrome. Buttons, selection, focus and links use ink. A hue on screen is always the state of a run, so a glance finds what matters.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| panel | `#E6EBE7` | `#18221E` | page and stage |
+| plate | `#FAFCFA` | `#212D28` | cards, stops, inspector |
+| groove | `#CBD4CE` | `#35443D` | borders, idle track |
+| ink | `#15201B` | `#E9F0EC` | text, primary buttons, lit track |
+| ink 2 | `#4A5852` | `#A9B8B0` | secondary text |
+| running | `#1557D6` | `#7FB0FF` | work in progress |
+| waiting | `#8F5A00` on `#FFD978` | `#FFD978` on `#4A3A10` | a person is needed; the only filled hue |
+| done | `#1B7446` | `#6CCB97` | succeeded |
+| failed | `#BE2A1C` | `#FF8E80` | failed |
+
+State is never colour alone: each has a mark and a word. Text meets 4.5:1.
+
+## Type
+
+Overpass, drawn from highway signs, for everything; Overpass Mono only for code, commands, YAML and logs. Sizes 12, 13, 15, 18, 24, 32. Weights 400, 600, 800. Sentence case. No all-caps, no letter-spaced labels, no middle dots, no arrows in button text.
+
+## Shape
+
+Stops are plates with a 6 px radius, stage tools and dialogs 10 px, buttons 6 px. No shadows on things that rest on the panel; only what floats (inspector on phones, menus, dialogs) has one. Lists are rows divided by a groove, not stacks of cards.
+
+## Screens
+
+**Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *Running now*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Create a flow. Search filters flows. `needs` keeps its own address for links and shows only the first section.
+
+**Flow** (`/flow?name=`). The stage fills the page, with a toolbar: Edit, YAML, Runs, Run. In Edit the graph is changed directly:
+- Add a step from a palette of the six types, or from the `+` that appears on a stop and on track (which inserts between).
+- Drag from the edge of a stop to another to connect. A connection backwards becomes a loop and asks for its limit.
+- Click a stop or a track to edit it in the inspector, with real fields: provider, model, skills, prompt, output shape, worktree, retries, conditions.
+- Drag a stop to place it. Tidy up restores the automatic layout.
+- Undo and redo. Problems appear on the stop they belong to while typing. Save is one action, and it writes the same YAML file: comments and key order survive.
+
+**Run** (`/run?id=`). The stage lit with the state of the run, the inspector on the right, and the **replay** bar along the bottom: every event on a time axis, one lane per stop, with bars for attempts. Dragging the head shows the run as it was at that moment; Live returns to now. Actions sit in the header.
+
+**Runs** (`/runs`). A dense table with strips, filters by flow and status, grouped by day.
+
+**Go to** (`⌘K` or `Ctrl K`). One field that finds flows, runs and actions (Run a flow, Create a flow, switch theme).
+
+## Behaviour
+
+- One moment of motion: when a stop finishes, its outgoing track fills towards the next stop in 400 ms. The running stop has a slow pulse on its mark. Both are off under reduced motion.
+- Everything works by keyboard: arrows walk the graph along the track, Enter opens the inspector, Escape closes it, Delete removes in Edit, `⌘Z` undoes, `⌘S` saves.
+- Phones: the stage runs top to bottom, the inspector is a sheet, touch targets are 44 px, and Edit supports adding, connecting by choosing a target from a list, and editing fields.
+- Destructive actions name what they destroy. A button keeps its name in the message that follows it.
