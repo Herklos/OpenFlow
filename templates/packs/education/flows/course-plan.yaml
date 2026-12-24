@@ -1,0 +1,90 @@
+version: 1
+title: Plan a course
+description: Design backwards, from what learners should be able to do, to how that is checked, to the lessons. A second model checks that they match, and the teacher decides before anything is recorded.
+inputs:
+  subject: { type: string, title: Subject, required: true }
+  learners: { type: string, title: "Who the learners are and what they already know", format: multiline, required: true }
+  sessions: { type: number, title: Number of lessons, default: 6 }
+  minutes: { type: number, title: Minutes per lesson, default: 60 }
+  constraints: { type: string, title: "Syllabus, exams and constraints", format: multiline, default: "" }
+nodes:
+  plan:
+    type: agent
+    model: writer
+    prompt_file: course-plan.md
+    output:
+      type: object
+      required: [title, outcomes, assessment, rubric, lessons]
+      properties:
+        title: { type: string }
+        outcomes: { type: string, format: markdown }
+        assessment: { type: string, format: markdown }
+        rubric: { type: string, format: markdown }
+        lessons:
+          type: array
+          items:
+            type: object
+            required: [title, objective]
+            properties:
+              title: { type: string }
+              objective: { type: string }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: course-check-plan.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [problem, ok] }
+        notes: { type: string }
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.plan.output.title }} ({{ len(nodes.plan.output.lessons) }} lessons of {{ inputs.minutes }} min; you asked for {{ inputs.sessions }})
+
+      {{ nodes.plan.output.outcomes }}
+
+      Assessment:
+      {{ nodes.plan.output.assessment }}
+
+      Rubric:
+      {{ nodes.plan.output.rubric }}
+
+      Lessons: {{ join(pluck(nodes.plan.output.lessons, 'title'), '; ') }}
+      Alignment: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+    options:
+      - { id: create, label: Create the course }
+      - { id: redo, label: Plan again (say what to change) }
+      - { id: drop, label: Drop it, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: course
+    fields:
+      title: "{{ nodes.plan.output.title ? nodes.plan.output.title : inputs.subject }}"
+      learners: "{{ inputs.learners }}"
+      outcomes: "{{ nodes.plan.output.outcomes }}"
+      assessment: "{{ nodes.plan.output.assessment }}"
+      rubric: "{{ nodes.plan.output.rubric }}"
+  lessons:
+    type: record
+    action: create
+    kind: lesson
+    for_each: { items: nodes.plan.output.lessons, max_parallel: 1 }
+    fields:
+      title: "{{ item.title ? item.title : 'Lesson ' + (index + 1) }}"
+      course: "{{ nodes.save.output.id }}"
+      number: "{{ index + 1 }}"
+      objective: "{{ item.objective }}"
+      minutes: "{{ inputs.minutes }}"
+  stop: { type: set, values: { created: false } }
+edges:
+  - plan -> check -> approve
+  - { from: approve, to: save, when: "output.choice == 'create'" }
+  - save -> lessons
+  - { from: approve, to: plan, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: stop, when: "output.choice == 'drop'" }
+  - { from: approve, to: stop, on: exhausted }
+outputs:
+  course: nodes.save.output.id

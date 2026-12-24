@@ -1,0 +1,13 @@
+# The body holds the outcomes, the assessments and the rubric a teacher approved.
+version: 1
+title: Courses
+prefix: CRS
+statuses:
+  - { id: planned }
+  - { id: running }
+  - { id: finished, done: true }
+fields:
+  learners: { type: string, format: multiline }
+  outcomes: { type: string, format: markdown }
+  assessment: { type: string, format: markdown }
+  rubric: { type: string, format: markdown }

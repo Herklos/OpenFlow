@@ -1,0 +1,30 @@
+version: 1
+cases:
+  - name: an approved lesson is ready
+    inputs: { lesson: LSN-1 }
+    records:
+      course: [ { title: Fractions } ]
+      lesson: [ { title: Halves, course: CRS-1, minutes: 60 } ]
+    nodes:
+      write: { output: { plan: "# Halves", steps: [ { activity: recall, minutes: 10 }, { activity: practise, minutes: 50 } ] } }
+      approve: { choice: use }
+    expect:
+      path: [get, course, write, approve, save]
+      skipped: [stop]
+  - name: a lesson that does not exist is not written
+    inputs: { lesson: LSN-9 }
+    nodes:
+      get: { output: null }
+    expect:
+      skipped: [write]
+  - name: not used unless the teacher says so
+    inputs: { lesson: LSN-1 }
+    expect:
+      path: [approve, stop]
+  - name: written again, then given up
+    inputs: { lesson: LSN-1 }
+    nodes:
+      approve: { choice: redo, note: Shorter }
+    expect:
+      visits: { write: 4, stop: 1 }
+      skipped: [save]

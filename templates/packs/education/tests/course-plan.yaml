@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: an approved plan makes the course and its lessons
+    inputs: { subject: Fractions, learners: Year 6 }
+    records: {}
+    nodes:
+      plan: { output: { title: Fractions, outcomes: O1, assessment: quiz, rubric: table, lessons: [ { title: Halves, objective: O1 }, { title: Quarters, objective: O1 } ] } }
+      approve: { choice: create }
+    expect:
+      path: [plan, check, approve, save, lessons]
+      skipped: [stop]
+      outputs: { course: CRS-1 }
+  - name: nothing is created unless the teacher says so
+    inputs: { subject: Fractions, learners: Year 6 }
+    expect:
+      skipped: [save, lessons]
+  - name: planned again, then given up
+    inputs: { subject: Fractions, learners: Year 6 }
+    nodes:
+      approve: { choice: redo, note: Slower }
+    expect:
+      visits: { plan: 4, stop: 1 }
