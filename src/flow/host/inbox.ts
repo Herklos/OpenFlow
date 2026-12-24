@@ -5,7 +5,8 @@ import { join } from "node:path"
 import type { Applied } from "../run/index.ts"
 import type { Gesture } from "../types.ts"
 
-const MAX_BYTES = 1024 * 1024
+// A webhook body of 1 MB, escaped again as inputs.
+const MAX_BYTES = 4 * 1024 * 1024
 const RESULT_TTL_MS = 60 * 60 * 1000
 const REJECTED_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/
@@ -72,7 +73,7 @@ const CHECKS: Record<Kind, (v: unknown) => boolean> = {
   run: (v) => typeof v === "string" && ID.test(v),
   count: (v) => Number.isSafeInteger(v) && (v as number) >= 0,
   map: isMap,
-  trigger: (v) => v === "manual" || v === "agent",
+  trigger: (v) => v === "manual" || v === "agent" || v === "webhook",
 }
 
 export function checkGesture(value: unknown): { gesture: Gesture } | { reason: string } {

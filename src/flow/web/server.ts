@@ -2,6 +2,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { resolve } from "node:path"
+import { handleHook } from "../host/triggers/webhook.ts"
 import { loadExpoBundle } from "../../web/expo/assets.ts"
 import { serveExpo } from "../../web/expo/serve.ts"
 import { isLocalRequest } from "../../web/remote/host.ts"
@@ -86,6 +87,11 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
       url = new URL(raw, "http://local")
       parts = url.pathname.split("/").map(decodeURIComponent)
     } catch { throw new HttpError(400, "bad_url", "The address cannot be read.") }
+    // Callers of a hook hold its secret, not the page's token, and their query is their own.
+    if (parts[1] === "hook") {
+      if (parts.length !== 3) throw new HttpError(404, "not_found", "Nothing is here.")
+      return void sendJson(res, await handleHook(root, req, parts[2]!, url.searchParams, { write, log: options.log }))
+    }
     if (TOKEN_PARAMS.some((name) => url.searchParams.has(name))) throw new HttpError(401, "token_in_query", "A token is never accepted in the address.")
     if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
       if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "method_not_allowed", "Not allowed here.")
