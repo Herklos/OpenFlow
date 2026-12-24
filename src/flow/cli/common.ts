@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { boardRoot } from "../../root.ts"
+import { boardRoot, isLinkedWorktree } from "../../root.ts"
 import { didYouMean } from "../def/check.ts"
 import { loadConfig } from "../def/index.ts"
 import { listRuns, readRun } from "../run/index.ts"
@@ -107,6 +107,20 @@ export function projectRoot(cwd: string): string {
     if (existsSync(join(dir, ".flows"))) return dir
     if (dirname(dir) === dir) throw new CliError(`no .flows/ in ${resolve(cwd)} or above: run openflow init`)
   }
+}
+
+/** For `validate` and `test`: a linked worktree with a `.flows/` of its own is checked as it is, not the main checkout. */
+export function checkedRoot(context: Context): string {
+  if (isLinkedWorktree(context.cwd)) {
+    for (let dir = resolve(context.cwd); ; dir = dirname(dir)) {
+      if (existsSync(join(dir, ".flows", "flows")) || existsSync(join(dir, ".flows", "config.yaml"))) {
+        context.err(`checking the .flows/ of this worktree: ${dir}`)
+        return dir
+      }
+      if (existsSync(join(dir, ".git")) || dirname(dir) === dir) break
+    }
+  }
+  return projectRoot(context.cwd)
 }
 
 export function projectConfig(root: string): FlowsConfig {

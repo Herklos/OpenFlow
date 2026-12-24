@@ -1,7 +1,10 @@
 // Reading commands and what they print for a program.
 import assert from "node:assert/strict"
+import { execFileSync, spawnSync } from "node:child_process"
+import { writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { test } from "node:test"
-import { ASK, project } from "./helpers.ts"
+import { ASK, MAIN, project } from "./helpers.ts"
 
 test("every reading command takes --json", (t) => {
   const p = project(t, { ask: ASK })
@@ -50,4 +53,19 @@ test("run <flow> --help shows its inputs, a waiting run its question, and digest
   const status = p.cli(["status", "last"]).out
   assert.match(status, /needs: ask: Send this to Ada\?\n/)
   assert.match(p.cli(["digest"]).out, /, ask \(r-.*\): Send this to Ada\?/)
+})
+
+test("validate and test in a worktree check that worktree", (t) => {
+  const p = project(t, { greet: GREET })
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t.invalid", ...args], { cwd: p.root, stdio: "pipe" })
+  git("init", "-q", "-b", "main")
+  git("add", ".flows")
+  git("commit", "-qm", "first")
+  git("worktree", "add", "-q", "wt", "-b", "other")
+  writeFileSync(join(p.root, "wt/.flows/flows/broken.yaml"), "version: 1\nnodes: {}\n")
+  assert.equal(p.cli(["validate"]).code, 0)
+  const inside = spawnSync(process.execPath, [MAIN, "validate"], { cwd: join(p.root, "wt"), encoding: "utf8" })
+  assert.equal(inside.status, 1, inside.stdout)
+  assert.match(inside.stdout, /broken\.yaml/)
+  assert.match(inside.stderr, /worktree/)
 })

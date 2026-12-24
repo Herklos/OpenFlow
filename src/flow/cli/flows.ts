@@ -14,11 +14,11 @@ import { cronWords } from "../host/cron-words.ts"
 import { summaries } from "../web/reads.ts"
 import { createRunIndex } from "../web/runs.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
-import { CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, type Command, type Context } from "./common.ts"
+import { checkedRoot, CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, type Command, type Context } from "./common.ts"
 
 export const validate: Command = async (context, argv) => {
   const args = parse(argv, {}, 0, 1, USAGE.validate)
-  const root = projectRoot(context.cwd)
+  const root = checkedRoot(context)
   const config = projectConfig(root)
   const [name] = args.args
   const all = loadFlows(root, config)
