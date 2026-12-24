@@ -1,18 +1,29 @@
 import assert from "node:assert/strict"
+import { spawn } from "node:child_process"
 import { test } from "node:test"
-import { ASK, project, SLOW, until } from "./helpers.ts"
+import { ASK, MAIN, project, SLOW, stop, until } from "./helpers.ts"
 
 const id = (out: string) => /^(r-\S+)/m.exec(out)![1]!
 
 test("run says once that it is queued", async (t) => {
-  const p = project(t, { slow: SLOW }, [{ delay_ms: 3000 }])
+  // The first run holds the only place until it is cancelled, so no timing decides whether the second waits.
+  const p = project(t, { slow: SLOW }, [{ delay_ms: 120_000 }])
   p.write(".flows/config.yaml", "version: 1\nmax_runs: 1\ndefault_provider: mock\nproviders:\n  mock: { type: mock, script: mock.json }\n")
   await p.up()
-  p.cli(["run", "slow", "--detach"])
+  const first = id(p.cli(["run", "slow", "--detach"]).out)
   await until(() => / running /.test(p.cli(["runs"]).out))
-  const second = p.cli(["run", "slow"])
-  assert.equal(second.code, 0, second.err)
-  assert.equal(second.out.match(/queued: 1 of 1 runs are active/g)?.length, 1, second.out)
+  const second = spawn(process.execPath, [MAIN, "run", "slow"], { cwd: p.root })
+  t.after(() => stop(second, "SIGKILL"))
+  let out = "", err = ""
+  second.stdout.on("data", (chunk) => (out += chunk))
+  second.stderr.on("data", (chunk) => (err += chunk))
+  const ended = new Promise((resolve) => second.once("close", resolve))
+  await until(() => out.includes("queued:"), 60_000)
+  // Several more looks at the journal, so that a second line would show.
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  p.cli(["cancel", first])
+  assert.equal(await ended, 0, err)
+  assert.equal(out.match(/queued: 1 of 1 runs are active/g)?.length, 1, out)
 })
 
 test("decide answers a question of a subflow through its parent", (t) => {
