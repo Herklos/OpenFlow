@@ -545,7 +545,7 @@ notify:
   - { on: [needs, failed, succeeded, paused], flows: [spec-change], url: "https://example.test/hook", secret_env: OPENFLOW_HOOK_SECRET }
 ```
 
-Every host notifies, also the one of `openflow run`. A `command` is run without a shell in the project directory and gets one line of JSON on stdin; exit code 0 is success. A `url` gets it by POST; a 2xx answer is success and redirects are not followed. Both have 10 seconds. With `secret_env` the request carries `X-OpenFlow-Signature: sha256=<hex hmac of the body>`; while the variable is not set nothing is sent there (`validate` and `doctor` warn).
+Every host notifies, also the one of `openflow run`. A `command` is run without a shell in the project directory and gets one line of JSON on stdin; exit code 0 is success. A `url` gets it by POST; a 2xx answer is success and redirects are not followed. Both have 10 seconds. With `secret_env` the request carries `X-OpenFlow-Signature: sha256=<hex hmac of the body>`; while the variable is not set nothing is sent there (`validate` and `doctor` warn). Its value is masked like a secret's.
 
 The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget` (a suspended provider asks as `needs` with reason `provider`), `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent.
 

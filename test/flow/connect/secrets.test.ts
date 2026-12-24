@@ -69,3 +69,10 @@ test("a templated url cannot leave its connection", () => {
     assert.throws(() => to(value, "{{ inputs.v }}"), { code: "bad_url" }, value)
   }
 })
+
+test("the value behind a notify secret_env is masked too", () => {
+  process.env.NOTIFY_MASK_TEST = "notify-signing-value-123"
+  const made = project({}, `notify:\n  - { on: [needs], url: "http://127.0.0.1:1/x", secret_env: NOTIFY_MASK_TEST }\n`)
+  loadConfig(made.root)
+  assert.equal(mask("sent with notify-signing-value-123."), "sent with ***.")
+})
