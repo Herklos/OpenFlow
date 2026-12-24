@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { USAGE } from "../../../src/flow/cli/common.ts"
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -77,7 +78,8 @@ test("validate, list, show, providers, version and help", (t) => {
   assert.equal(bad.code, 1)
   assert.match(bad.out, /triggers\.0\.cron: cron minute/)
   assert.match(p.cli(["--version"]).out, /^openflow \d+\.\d+\.\d+\n$/)
-  assert.match(p.cli(["--help"]).out, /openflow up/)
+  const help = p.cli(["--help"]).out
+  for (const name of Object.keys(USAGE)) assert.equal(help.match(new RegExp(`^  ${name.replace(/[A-Z]/g, "")} +\\S`, "gm"))?.length, 1, `one line for ${name}`)
   assert.equal(p.cli(["nope"]).code, 1)
   assert.match(p.cli(["needs"]).out, /nothing waits/)
 })

@@ -395,7 +395,7 @@ When every case of a file runs, a coverage line names the nodes and edges none o
 
 `status` and `needs` name the failed items of a fan-out, with the `log <run> <node> --index <n>` that shows why.
 
-`openflow --help` lists the commands and `openflow <command> --help` prints one. A mistyped command or flow name is answered with the nearest one.
+`openflow --help` lists the commands by what you want to do, one line each, and `openflow <command> --help` prints one. A mistyped command or flow name is answered with the nearest one.
 
 A run is named by its id, by a unique start or end of it, or by `last` (the newest top-level run).
 
