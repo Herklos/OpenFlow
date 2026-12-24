@@ -1,0 +1,96 @@
+version: 1
+title: Plan an event
+description: Draft the tasks, deadlines, costs and risks of an event, counted back from its date. A person adopts the plan or not. Nothing is booked.
+inputs:
+  name: { type: string, title: Name of the event, required: true }
+  date: { type: string, title: Date, format: date, required: true }
+  goal: { type: string, title: What it should achieve, required: true }
+  headcount: { type: number, title: Expected people, required: true }
+  budget: { type: number, title: Budget, required: true }
+  notes: { type: string, title: "Venue, format and constraints", format: multiline, default: "" }
+nodes:
+  time:
+    type: set
+    values: { days_left: "{{ days_between(today(), inputs.date) }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: event-plan.md
+    output:
+      type: object
+      required: [tasks, risks, questions]
+      properties:
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [title, category, days_before]
+            properties:
+              title: { type: string }
+              category: { type: string, enum: [other, venue, catering, speakers, comms, registration, logistics, safety] }
+              days_before: { type: number }
+              cost: { type: number }
+        risks: { type: string }
+        questions: { type: string }
+  costs:
+    type: set
+    values:
+      estimate: "{{ sum(pluck(nodes.draft.output.tasks, 'cost')) }}"
+  adopt:
+    type: human
+    prompt: |
+      {{ inputs.name }} on {{ inputs.date }} ({{ nodes.time.output.days_left }} days away), {{ inputs.headcount }} people.
+      Estimated cost {{ nodes.costs.output.estimate }} of {{ inputs.budget }}. {{ nodes.costs.output.estimate > inputs.budget ? 'OVER BUDGET.' : '' }} Lines without a cost are not in the sum.
+
+      Tasks (days before the event):
+      {{ nodes.draft.output.tasks }}
+
+      Risks: {{ nodes.draft.output.risks }}
+      To settle: {{ nodes.draft.output.questions }}
+    fields:
+      owner: { type: string, title: Who owns the event and its tasks }
+    options:
+      - { id: adopt, label: Adopt the plan }
+      - { id: redo, label: Draft it again }
+      - { id: drop, label: Drop it, recommended: true }
+  event:
+    type: record
+    action: create
+    kind: event
+    fields:
+      title: "{{ inputs.name }}"
+      date: "{{ inputs.date }}"
+      goal: "{{ inputs.goal }}"
+      headcount: "{{ inputs.headcount }}"
+      budget: "{{ inputs.budget }}"
+      estimate: "{{ nodes.costs.output.estimate }}"
+    body: |
+      {{ inputs.notes }}
+
+      Risks: {{ nodes.draft.output.risks }}
+      To settle: {{ nodes.draft.output.questions }}
+  # A deadline already past is set to today, so that it shows up at once.
+  tasks:
+    type: record
+    action: create
+    kind: event-task
+    for_each: { items: nodes.draft.output.tasks }
+    fields:
+      title: "{{ item.title ? item.title : 'Task' }}"
+      event: "{{ nodes.event.output.id }}"
+      category: "{{ item.category }}"
+      owner: "{{ nodes.adopt.output.fields.owner }}"
+      due: "{{ max(today(), add_days(inputs.date, 0 - item.days_before)) }}"
+      cost: "{{ item.cost }}"
+  dropped:
+    type: set
+    values: { adopted: false }
+edges:
+  - { from: time, to: draft, when: "output.days_left > 0" }
+  - draft -> costs -> adopt
+  - { from: adopt, to: event, when: "output.choice == 'adopt'" }
+  - event -> tasks
+  - { from: adopt, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: adopt, to: dropped, on: exhausted }
+outputs:
+  event: nodes.event.output.id

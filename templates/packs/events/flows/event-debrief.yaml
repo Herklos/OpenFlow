@@ -1,0 +1,80 @@
+version: 1
+title: Debrief an event
+description: Set results against the goal and the budget, and list follow-ups. A person saves it or not.
+inputs:
+  event: { type: string, title: Event id, required: true }
+  attended: { type: number, title: People who came, required: true }
+  spent: { type: number, title: Spent, required: true }
+  feedback: { type: string, title: "What people said, what went wrong", format: multiline, default: "" }
+nodes:
+  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}" }
+  open:
+    type: record
+    action: find
+    kind: event-task
+    where: "record.event == inputs.event && (record.status == 'todo' || record.status == 'doing')"
+  figures:
+    type: set
+    values:
+      budget_left: "{{ default(nodes.get.output.fields.budget, 0) - inputs.spent }}"
+      open_tasks: "{{ pluck(nodes.open.output, 'title') }}"
+  draft:
+    type: agent
+    model: writer
+    prompt_file: event-debrief.md
+    output:
+      type: object
+      required: [summary, follow_ups]
+      properties:
+        summary: { type: string, format: markdown }
+        follow_ups:
+          type: array
+          items:
+            type: object
+            required: [title, days]
+            properties:
+              title: { type: string }
+              days: { type: number }
+  review:
+    type: human
+    prompt: |
+      {{ nodes.draft.output.summary }}
+
+      Follow-ups (days from today): {{ nodes.draft.output.follow_ups }}
+    options:
+      - { id: save, label: Save and create the follow-ups }
+      - { id: redo, label: Draft it again }
+      - { id: discard, label: Discard, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: event
+    record: "{{ inputs.event }}"
+    fields: { status: closed, attended: "{{ inputs.attended }}", spent: "{{ inputs.spent }}" }
+    body: |
+      {{ nodes.get.output.body }}
+
+      ## Debrief
+      {{ nodes.draft.output.summary }}
+  follow:
+    type: record
+    action: create
+    kind: event-task
+    for_each: { items: nodes.draft.output.follow_ups }
+    fields:
+      title: "{{ item.title ? item.title : 'Follow up' }}"
+      event: "{{ inputs.event }}"
+      category: comms
+      due: "{{ add_days(today(), item.days) }}"
+  discarded:
+    type: set
+    values: { saved: false }
+edges:
+  - { from: get, to: open, when: "output.status == 'planning' || output.status == 'invited'" }
+  - open -> figures -> draft -> review
+  - { from: review, to: close, when: "output.choice == 'save'" }
+  - close -> follow
+  - { from: review, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: review, to: discarded, on: exhausted }
+outputs:
+  choice: nodes.review.output.choice

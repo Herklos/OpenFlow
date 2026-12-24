@@ -1,0 +1,75 @@
+version: 1
+title: Send invitations
+description: Draft the invitation for a person to send, then set the reminder and headcount deadlines as tasks.
+inputs:
+  event: { type: string, title: Event id, required: true }
+  audience: { type: string, title: Who is invited, required: true }
+  rsvp_by: { type: string, title: Answer by, format: date, required: true }
+  details: { type: string, title: "Time, address, link to register", format: multiline, default: "" }
+# To send or count answers through a mail or registration tool, add an `http` (or `tool`) node after `send`.
+nodes:
+  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: event-invite.md
+    output:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string, format: multiline }
+  send:
+    type: human
+    prompt: |
+      Invitation to {{ inputs.audience }}
+
+      Subject: {{ nodes.draft.output.subject }}
+
+      {{ nodes.draft.output.body }}
+
+      Send it yourself, then say what you did.
+    options:
+      - { id: sent, label: I sent it }
+      - { id: redo, label: Draft it again }
+      - { id: hold, label: Do not send, recommended: true }
+  invited:
+    type: record
+    action: update
+    kind: event
+    record: "{{ inputs.event }}"
+    fields: { status: invited, rsvp_by: "{{ inputs.rsvp_by }}" }
+  # Deadlines as tasks: "Chase late event tasks" asks about each when its day comes.
+  reminder:
+    type: record
+    action: create
+    kind: event-task
+    fields:
+      title: "Send the RSVP reminder"
+      event: "{{ inputs.event }}"
+      category: registration
+      due: "{{ max(today(), add_days(inputs.rsvp_by, -3)) }}"
+    body: |
+      To those who have not answered.
+      Subject: Reminder: {{ nodes.draft.output.subject }}
+
+      Please answer by {{ inputs.rsvp_by }}.
+
+      {{ nodes.draft.output.body }}
+  numbers:
+    type: record
+    action: create
+    kind: event-task
+    fields:
+      title: "Count the answers and confirm numbers, diet and access needs with venue and caterer"
+      event: "{{ inputs.event }}"
+      category: catering
+      due: "{{ add_days(inputs.rsvp_by, 1) }}"
+edges:
+  - { from: get, to: draft, when: "output.status == 'planning' || output.status == 'invited'" }
+  - draft -> send
+  - { from: send, to: invited, when: "output.choice == 'sent'" }
+  - { from: send, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - invited -> reminder -> numbers
+outputs:
+  event: inputs.event

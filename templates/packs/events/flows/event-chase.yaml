@@ -1,0 +1,21 @@
+version: 1
+title: Chase late event tasks
+description: Each weekday, ask about every task that has reached its deadline, again after three days. It sends nothing outside.
+triggers:
+  - { type: schedule, cron: "15 9 * * 1-5" }
+nodes:
+  late:
+    type: record
+    action: find
+    kind: event-task
+    where: "(record.status == 'todo' || record.status == 'doing') && record.due && record.due <= today() && (!record.reminded_on || days_between(record.reminded_on, today()) >= 3)"
+    sort: due
+  ask:
+    type: flow
+    flow: event-task-chase
+    for_each: { items: nodes.late.output, on_error: continue, once: "item.id + ' ' + default(item.fields.reminded_on, 'never')" }
+    inputs: { task: "{{ item.id }}" }
+edges:
+  - late -> ask
+outputs:
+  late: len(nodes.late.output)

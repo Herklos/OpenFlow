@@ -50,3 +50,5 @@ edges:
   - { from: get, to: lead, when: "output.id" }
   - lead -> prepare -> log
   - { from: log, to: update, when: "output.choice == 'logged'" }
+outputs:
+  deal: inputs.deal

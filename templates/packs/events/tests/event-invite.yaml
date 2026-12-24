@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: a sent invitation sets the follow-up deadlines
+    now: 2027-01-10T09:00
+    inputs: { event: EVNT-1, audience: Customers, rsvp_by: 2027-02-01 }
+    records: { event: [ { title: Summit, date: 2027-03-01 } ] }
+    nodes:
+      send: { choice: sent }
+    expect:
+      path: [get, draft, send, invited, reminder, numbers]
+  - name: nothing follows an invitation that was not sent
+    inputs: { event: EVNT-1, audience: Customers, rsvp_by: 2027-02-01 }
+    records: { event: [ { title: Summit } ] }
+    expect:
+      skipped: [invited, reminder]
+  - name: the invitation can be drafted again
+    inputs: { event: EVNT-1, audience: Customers, rsvp_by: 2027-02-01 }
+    records: { event: [ { title: Summit } ] }
+    nodes:
+      send: [ { choice: redo }, { choice: sent } ]
+    expect:
+      visits: { draft: 2 }
+      path: [send, draft, send, invited]
+  - name: a cancelled event is not invited
+    inputs: { event: EVNT-1, audience: Customers, rsvp_by: 2027-02-01 }
+    records: { event: [ { title: Summit, status: cancelled } ] }
+    expect:
+      skipped: [draft]

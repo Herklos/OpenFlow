@@ -1,0 +1,15 @@
+version: 1
+title: Event tasks
+prefix: ETSK
+statuses:
+  - { id: todo, title: To do }
+  - { id: doing }
+  - { id: done, done: true }
+  - { id: dropped, done: true }
+fields:
+  event: { type: link, kind: event }
+  category: { type: string, enum: [venue, catering, speakers, comms, registration, logistics, safety, other], default: other }
+  owner: { type: string }
+  due: { type: string, format: date }
+  cost: { type: number, title: Estimated cost, format: money, unit: EUR }
+  reminded_on: { type: string, title: Last asked about, format: date }

@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: only late open tasks are asked about
+    now: 2027-02-10T09:00
+    records: { event-task: [ { title: Late, due: 2027-02-01 }, { title: Done, status: done, due: 2027-02-01 }, { title: Asked, due: 2027-02-01, reminded_on: 2027-02-09 } ] }
+    nodes:
+      ask: { output: { choice: later } }
+    expect:
+      path: [late, ask]
+      outputs: { late: 1 }
