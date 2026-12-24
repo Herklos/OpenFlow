@@ -8,6 +8,9 @@ import { listen } from "./server.ts"
 
 export const MAX_RESULT = 100 * 1024
 export const MAX_CALLS = 100
+/** A token stays masked for a while after its attempt: the reply that may quote it is journaled later. */
+const ended: string[] = []
+const KEPT = 100
 
 export type ToolCall = { connection: string; tool: string; arguments_hash: string }
 export type GrantJournal = {
@@ -112,7 +115,7 @@ export async function openGrant({ root, config, grants, limit = MAX_CALLS, signa
     async close() {
       over.abort()
       await server.close()
-      forget(token)
+      if (ended.push(token) > KEPT) forget(ended.shift()!)
     },
   }
 }
