@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto"
 import { resolve } from "node:path"
 import { ConnectError } from "../connect/error.ts"
+import { journalHooks } from "../gateway/asks.ts"
 import { renderTemplate } from "../def/index.ts"
 import { withArtifacts } from "./artifacts/collect.ts"
 import type { AgentNode, FlowNode, HttpNode, ScriptNode, SubflowNode, ToolNode } from "../types.ts"
@@ -125,5 +126,5 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
     session: node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
     others: Object.fromEntries(node.independent_of.map((id) => [id, run.nodes[id]?.model])),
   }
-  start((signal) => runAgent(job, signal))
+  start((signal) => runAgent({ ...job, journal: journalHooks(host, live, at, signal) }, signal))
 }

@@ -32,7 +32,7 @@ export function retryPlan(run: RunState, node?: string): RetryPlan {
 
 export type Resend = { run: string; node: string; index?: number; request: string }
 
-const request = (node: FlowNode) => node.type === "http" ? `${node.method} ${node.connection ? `${node.connection} ` : ""}${node.url}` : node.type === "tool" ? `${node.connection} ${node.tool}` : node.type
+const request = (node: FlowNode) => node.type === "http" ? `${node.method} ${node.connection ? `${node.connection} ` : ""}${node.url}` : node.type === "tool" ? `${node.connection} ${node.tool}` : node.type === "agent" && node.connections ? `whatever its agent writes through ${node.connections.map((c) => c.name).join(", ")}` : node.type
 
 /** The sent writes of one node that run again. `all`: the items that succeeded are not kept. */
 function again(run: RunState, node: FlowNode, all: boolean): Resend[] {

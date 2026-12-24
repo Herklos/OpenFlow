@@ -6,9 +6,11 @@ export function idleGuard(ms: number | undefined, signal: AbortSignal) {
   let timer: NodeJS.Timeout | undefined
   let fired = false
   let over = false
+  let held = 0
   const touch = () => {
     if (ms === undefined || fired || over) return
     clearTimeout(timer)
+    if (held) return
     timer = setTimeout(() => { fired = true; own.abort() }, Math.min(ms, 2 ** 31 - 1))
   }
   touch()
@@ -16,6 +18,18 @@ export function idleGuard(ms: number | undefined, signal: AbortSignal) {
     /** Aborts when the attempt is cancelled, or goes quiet. */
     signal: ms === undefined ? signal : AbortSignal.any([signal, own.signal]),
     touch,
+    /** Stops the clock until the returned function is called: a tool call, or a person being asked, is not silence. */
+    hold() {
+      held++
+      clearTimeout(timer)
+      let released = false
+      return () => {
+        if (released) return
+        released = true
+        held--
+        touch()
+      }
+    },
     done() { over = true; clearTimeout(timer) },
     /** The outcome to report instead, when silence is what stopped it. */
     failed(outcome: Outcome): Outcome {

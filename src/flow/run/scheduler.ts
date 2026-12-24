@@ -112,8 +112,8 @@ export function plan(fold: Fold, world: World): Plan {
     for (const unit of units) {
       const at = { node: node.id, index: unit.index }
       if (unit.state === "running") {
-        if (node.timeout_ms !== undefined) {
-          const deadline = Date.parse(unit.started_at!) + node.timeout_ms
+        if (node.timeout_ms !== undefined && unit.request?.kind !== "tool") {
+          const deadline = Date.parse(unit.started_at!) + node.timeout_ms + (unit.waited ?? 0)
           if (deadline <= world.now) return give({ t: "fail_unit", ...at, error: { code: "timeout", message: `timed out after ${node.timeout_ms} ms` } })
           wake(deadline)
         }

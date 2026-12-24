@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { effectiveSandboxDirs, protectedPaths, readDenies, sandboxEnv, sandboxStatus, wrapShell } from "../../sandbox.ts"
 import { secretsPath } from "../connect/secrets.ts"
+import { mcpConfig } from "../gateway/inject.ts"
 import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, type AgentResult, type FlowsConfig, type ProviderConfig, type Usage } from "../types.ts"
 import { cancelled, clean, fromText, nodeSecrets } from "./errors.ts"
 import { killGroup, stopGroup } from "./process.ts"
@@ -11,7 +12,7 @@ type Config = Extract<ProviderConfig, { type: "command" }>
 type Options = { env: NodeJS.ProcessEnv; root: string; log: (line: string) => void; sandbox: FlowsConfig["sandbox"] }
 
 const OUTPUT_LIMIT = 32 * 1024 * 1024
-const PLACEHOLDER = /\{(model|cwd|session|prompt)\}/g
+const PLACEHOLDER = /\{(model|cwd|session|prompt|mcp_config)\}/g
 
 /** Fill the placeholders. An argument with no value is dropped, together with the separate flag before it. */
 export function fillArgs(args: string[], values: Record<string, string | undefined>): string[] {
@@ -92,12 +93,24 @@ export class CommandProvider implements AgentProvider {
   }
 
   private async spawn(request: AgentRequest, onEvent: (event: AgentEvent) => void, signal: AbortSignal): Promise<AgentResult> {
+    if (!request.gateway) return this.execute(request, undefined, onEvent, signal)
+    const tools = mcpConfig(request.root, request.gateway)
+    try {
+      // The tool timeout is long because a call may wait for a person.
+      const env = { ...request.env, OPENFLOW_MCP_URL: request.gateway.url, OPENFLOW_MCP_TOKEN: request.gateway.token, MCP_TOOL_TIMEOUT: "86400000" }
+      return await this.execute({ ...request, env }, tools.path, onEvent, signal)
+    } finally {
+      tools.remove()
+    }
+  }
+
+  private async execute(request: AgentRequest, mcp: string | undefined, onEvent: (event: AgentEvent) => void, signal: AbortSignal): Promise<AgentResult> {
     if (signal.aborted) throw cancelled()
     const config = this.config
     const model = request.model ?? config.model
     const prompt = request.system && !request.session ? `${request.system}\n\n${request.prompt}` : request.prompt
     const template = [...config.command, ...(request.session ? config.resume_args ?? [] : [])]
-    const args = fillArgs(template, { model, cwd: request.cwd, session: request.session, prompt })
+    const args = fillArgs(template, { model, cwd: request.cwd, session: request.session, prompt, mcp_config: mcp })
     if (config.prompt === "arg" && !template.some((a) => a.includes("{prompt}"))) args.push(prompt)
     if (!args.length) throw new ProviderError("spawn_failed", "command is empty", "provider", false)
     const env: NodeJS.ProcessEnv = { ...this.opts.env, ...config.env, ...request.env }

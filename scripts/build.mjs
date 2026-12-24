@@ -155,7 +155,7 @@ try {
     logLevel: "warning",
   })
   await build({
-    entryPoints: { "flow-cli": join(root, "src/flow/cli/main.ts"), "flow-plugin": join(root, "src/flow/plugin.ts") },
+    entryPoints: { "flow-cli": join(root, "src/flow/cli/main.ts"), "flow-plugin": join(root, "src/flow/plugin.ts"), "flow-gateway-plugin": join(root, "src/flow/gateway/plugin.ts") },
     outdir: stage,
     bundle: true,
     platform: "node",

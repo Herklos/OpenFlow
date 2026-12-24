@@ -12,6 +12,8 @@ export type Live = {
   fold: Fold
   journal: Journal
   /** Keyed by node, visit, item and attempt, so a late result finds nothing to write to. */
+  /** Attempts waiting for the answer to a `tool` request, by job key. */
+  asks?: Map<string, (answer: { allow: boolean; note?: string }) => void>
   jobs: Map<string, Job>
   blocked: boolean
 }

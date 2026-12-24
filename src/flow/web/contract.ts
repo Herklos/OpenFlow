@@ -142,7 +142,7 @@ export type ScreenCard = {
   values?: TableCell[]
 }
 export type ScreenNeed = {
-  kind: "human" | "interrupted" | "paused"
+  kind: "human" | "interrupted" | "tool" | "paused"
   run: string
   flow: string
   title?: string

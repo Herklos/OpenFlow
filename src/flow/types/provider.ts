@@ -21,6 +21,8 @@ export type AgentRequest = {
   env: Record<string, string>
   options: { [key: string]: Json }
   isolated: boolean
+  /** The tools of this attempt: an MCP server on loopback and its token, which must not be written down. */
+  gateway?: { url: string; token: string }
   /** `access: read`: the provider passes what it can to keep the agent from writing. */
   readonly?: boolean
 }

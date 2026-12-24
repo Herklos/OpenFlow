@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { isolatedSessionConfig } from "../../sandbox.ts"
+import { withGatewayPlugin } from "../gateway/inject.ts"
 import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, type AgentResult, type ProviderConfig } from "../types.ts"
 import { cancelled, clean, fromValue, nodeSecrets } from "./errors.ts"
 import { call, HttpError, subscribe, type Target } from "./http.ts"
@@ -24,6 +25,8 @@ function toolLine(name: string, input: any): string {
     if (typeof input?.[key] === "string") return `${name} ${input[key]}`.slice(0, 200)
   return name
 }
+
+const metadata = ({ run, node, gateway }: AgentRequest) => ({ openflow: { run, node, ...(gateway ? { gateway } : {}) } })
 
 const INSTALL = "Install it with: npm install -g @opencode/cli"
 
@@ -51,7 +54,9 @@ export class OpencodeProvider implements AgentProvider {
   private async target(): Promise<Target & { env?: NodeJS.ProcessEnv }> {
     if (this.config.url) return { url: this.config.url, password: this.password() }
     if (!this.served) {
-      const started = serve({ bin: this.bin(), root: this.opts.root, env: this.opts.env, log: this.opts.log })
+      // The server gets the gateway plugin, so that a worktree without the installed one has the tools too.
+      const env = withGatewayPlugin(this.opts.root, this.opts.env)
+      const started = serve({ bin: this.bin(), root: this.opts.root, env, log: this.opts.log })
       this.served = started
       const forget = () => { if (this.served === started) this.served = undefined }
       started.then((s) => s.child.once("exit", forget), forget)
@@ -98,6 +103,8 @@ export class OpencodeProvider implements AgentProvider {
       const model = request.model ?? this.config.model
       if (session) {
         if (model) await call(target, "POST", `/api/session/${enc(session)}/model`, { model: modelRef(model) }, stop)
+        // A continued session has the token of an attempt that is over.
+        if (request.gateway) await call(target, "PATCH", `/api/session/${enc(session)}`, { metadata: metadata(request) }, stop)
       } else session = await this.create(target, request, model, stop)
       if (Object.keys(request.env).length) await this.environment(target, session, request.env, stop)
       onEvent({ kind: "status", text: "session", session })
@@ -142,7 +149,7 @@ export class OpencodeProvider implements AgentProvider {
       location: { directory: request.cwd },
       permissions,
       // The openflow plugin reads this: a node's session cannot decide human nodes.
-      metadata: { openflow: { run: request.run, node: request.node } },
+      metadata: metadata(request),
     }, signal)
     return made.data.id as string
   }

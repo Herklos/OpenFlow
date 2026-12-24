@@ -13,7 +13,7 @@ export type NodeError = { code: string; message: string; retryable?: boolean; /*
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number }
 
 export type Attempt = { n: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; usage?: Usage; exit_code?: number }
-export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted"; assignee?: string; due?: string; remind?: string; on_due?: string }
+export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json> }; assignee?: string; due?: string; remind?: string; on_due?: string }
 
 /** `path` is relative to the run folder. */
 export type Artifact = { name: string; path: string; size: number; type: string; visit: number; index?: number }

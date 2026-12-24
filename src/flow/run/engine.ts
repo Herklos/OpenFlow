@@ -69,7 +69,7 @@ export class Engine {
     for (const [node, meta] of Object.entries(live.fold.nodes)) {
       if (!meta.active) continue
       for (const unit of Object.values(meta.units)) {
-        if (unit.state !== "running" || unit.request || unit.until || unit.child) continue
+        if (unit.state !== "running" || (unit.request && unit.request.kind !== "tool") || unit.until || unit.child) continue
         this.emit(live, "node_interrupted", { node, visit: live.fold.run.nodes[node]!.visit, index: unit.index, attempt: unit.attempts })
       }
     }
@@ -146,6 +146,7 @@ export class Engine {
       hold: (live, node) => this.budgets.hold(live, node) || (!this.options.stub && holdSuspended(this.gate(), live, node)),
       refusal: (live, node, model) => this.budgets.refusal(live, node, model),
       allowance: (live) => this.budgets.allowance(live),
+      poke: () => this.pump(),
     }
   }
 
@@ -259,7 +260,7 @@ export class Engine {
       for (const node of fold.run.def.nodes) {
         const meta = fold.nodes[node.id]!
         if (!meta.active || !executes(node)) continue
-        const n = Object.values(meta.units).filter((u) => u.state === "running").length
+        const n = Object.values(meta.units).filter((u) => u.state === "running" && u.request?.kind !== "tool").length
         executing += n
         if (other === live) executingHere += n
       }

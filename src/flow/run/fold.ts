@@ -16,6 +16,9 @@ export type Unit = {
   output?: Json
   error?: NodeError
   request?: HumanRequest
+  /** With a `tool` request: when it was asked, and how long this attempt has waited for such answers. */
+  asked_at?: string
+  waited?: number
   until?: string
   child?: string
   childWaiting?: boolean
@@ -237,7 +240,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "attempt_started" && node && meta && current) {
     const next: Unit = unit ?? { index: d.index, state: "running", attempts: 0, failures: 0 }
     const attempt: Attempt = { n: d.attempt, started_at: ts, status: "running", model: d.model }
-    Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false, sent: false })
+    Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false, sent: false, waited: 0 })
     meta.units[unitKey(d.index)] = next
     node.attempts.push(attempt)
     if (d.model) node.model = d.model
@@ -263,6 +266,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       unit.request = d.request
       unit.reminded = false
       if (d.request.kind === "human") unit.state = "running"
+      if (d.request.kind === "tool") unit.asked_at = ts
     } else if (d.until) unit.until = d.until
     else unit.childWaiting = d.child === true
   } else if (event.type === "node_reminded" && unit && current) {
@@ -270,7 +274,9 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "node_decided" && node && meta && current && unit?.request) {
     const kind = unit.request.kind
     unit.request = undefined
-    if (kind === "human") settle(unit, true, ts, { choice: d.choice, note: d.note, fields: d.fields, by: d.by })
+    // The attempt is still at work: only the time it waited is kept.
+    if (kind === "tool") unit.waited = (unit.waited ?? 0) + Date.parse(ts) - Date.parse(unit.asked_at!)
+    else if (kind === "human") settle(unit, true, ts, { choice: d.choice, note: d.note, fields: d.fields, by: d.by })
     else if (d.choice === "rerun") unit.state = "approved"
     else if (d.choice === "skip") settle(unit, true, ts, null)
     else settle(unit, false, ts, null, { code: "interrupted", message: d.note || "failed by a person after an interruption", retryable: false })
@@ -286,6 +292,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     else node.sent.push({ ...(d.index === undefined ? {} : { index: d.index as number }), ok: false })
   } else if (event.type === "node_interrupted" && node && current && unit) {
     endAttempt(unit, "interrupted", ts)
+    unit.request = undefined
     unit.state = "interrupted"
   } else if (event.type === "node_finished" && node && meta) {
     node.status = d.status
