@@ -4,6 +4,7 @@ import { loadConfig, renderTemplate } from "../def/index.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { listRecords } from "../records/store.ts"
 import { didYouMean } from "../def/check.ts"
+import { renderFile } from "../files/run.ts"
 import { makerOf } from "../catalog/families.ts"
 import { createRecord } from "../records/write.ts"
 import { prepareChild } from "../run/exec/flow.ts"
@@ -70,6 +71,10 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
         // For real it reads and writes the records of the scratch copy, never those of the project.
         if (step ? step.kind === "run" : live) return
         renderValues(node, scope)
+      } else if (node.type === "file") {
+        // For real it works in the copy of the project that `{run: true}` makes.
+        if (step?.kind === "run") return
+        renderFile(node, scope)
       } else if (node.type === "flow") {
         // The inputs of a subflow are checked even when the child does not run.
         const prepared = prepareChild(root, config(), node, scope, !live)

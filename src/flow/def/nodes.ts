@@ -2,6 +2,7 @@ import { checkRecordSpecs } from "../records/inputs.ts"
 import { HTTP_KEYS, parseConnectNode, TOOL_KEYS } from "../connect/nodes.ts"
 import { globProblem } from "../run/artifacts/glob.ts"
 import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
+import { FILE_KEYS, parseFileNode } from "../files/parse.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
 import { saved, timing, waiting } from "./auto/timing.ts"
 import { at, didYouMean, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
@@ -11,7 +12,7 @@ import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.t
 
 export type NodeContext = RefContext & { root: string; config: FlowsConfig }
 
-export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record"] as const
+export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file"] as const
 type NodeType = (typeof NODE_TYPES)[number]
 
 const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", "timeout_ms", "on_interrupt", "for_each", "ui"]
@@ -25,6 +26,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
   set: [...BASE, "values", "save"],
   wait: [...BASE, "duration", "duration_ms", "until"],
   record: [...BASE, ...RECORD_KEYS],
+  file: [...BASE, ...FILE_KEYS],
   http: [...BASE, ...HTTP_KEYS],
   tool: [...BASE, ...TOOL_KEYS],
 }
@@ -223,5 +225,6 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
   }
   if (type === "http" || type === "tool") return parseConnectNode(ctx, type, reader, base, item)
   if (type === "record") return parseRecordNode(ctx, reader, base, item)
+  if (type === "file") return parseFileNode(ctx, reader, base, item, schema())
   return { ...base, type, ...waiting(ctx, reader, item) }
 }

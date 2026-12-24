@@ -293,6 +293,36 @@ Sandboxed scripts, MCP servers and command providers cannot read `.flows/secrets
 
 **Commands.** `openflow connections` lists each connection and the secrets still missing. `connections test [name]` reaches it, `connections tools <name> [--json]` lists its tools and their arguments, and `call <connection> <tool> [name=value ...]` tries one (`--write` for one that may write). `doctor` warns about missing secrets. In `openflow test`, `http` and `tool` nodes send nothing: a step gives `{output}` (for `http`, the parts of `{status, headers, body}` that matter) or `{fail, code}`. `GET /api/flow/connections` gives `{connections: [{name, type, title, target, state, missing, note?, tools?}]}`.
 
+## Files and tables
+
+A `file` node reads and changes files, with no model.
+
+```yaml
+- { id: rows, type: file, action: read, path: inbox/orders.csv, columns: { item: string, amount: number, due: date } }
+- { id: out, type: file, action: write, path: "out/{{ run.id }}.csv", content: "{{ nodes.rows.output }}" }
+- { id: log, type: file, action: append, path: log.md, content: "- {{ today() }}: {{ len(nodes.rows.output) }} orders" }
+- { id: done, type: file, action: move, glob: "inbox/*.csv", to: processed/ }
+```
+
+| `action` | Keys | Output |
+| --- | --- | --- |
+| `read` | `path` or `glob`, `format`, `columns`, `header`, `delimiter`, `output` | what the file holds; with `glob` a list of `{path, name, content}` |
+| `write` | `path`, `content` | `{path, bytes, rows}` (`rows` for CSV) |
+| `append` | `path`, `content` (text, markdown or csv) | the same, for what was added |
+| `list` | `path` (a folder) or `glob` | a list of `{path, name, size, modified}`; empty when the folder is not there |
+| `move` | `path` or `glob`, `to` | `{from, path}`, or a list of them |
+
+`format` is `text`, `json`, `yaml`, `csv` or `markdown`, guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`; else text). Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
+
+- Paths and globs are relative to the project, or with `worktree_of: <node>` to that node's worktree, which is what a script with `worktree_of` sees. A value inside a glob matches only itself. `write` and `append` create folders and replace the file in one step. `move` with a `to` that ends in `/` (or is a folder, or with `glob`) moves into it, and never replaces a file.
+- Nothing leaves that folder, after links are followed. `.git`, `.flows/secrets.env` and `.flows/{state,runs,inbox}` are refused for reading and writing; `.flows/{config.yaml,records,packs.lock}` are not written. Globs skip `.flows`, `.git` and links.
+- CSV: the first row names the columns (`header: false` with `columns` for a file without one). `,`, `;` and tabs are recognized (`delimiter` sets one), as are quotes, line breaks in cells and a byte order mark. `columns` is a list of names, or a map of name to `string`, `number`, `boolean`, `date`, `datetime` or `json`; only those columns are given. A number is `1234.50`, or `1.234,50` in a file not separated by commas; a date is `YYYY-MM-DD`. A value that does not fit fails the node, naming row and column. An empty cell is `''` for a string and `null` otherwise.
+- A cell that begins with `=`, `+`, `-` or `@` and is not a number is written with a leading `'`, so a spreadsheet does not run it; reading takes it off.
+- A node run again after a crash, or by `retry`, does not append or move a second time. Each round of a loop appends.
+- A file is at most 10 MB, a `glob` read 25 MB together, a match list 10,000 files.
+
+In a flow test a `file` node touches nothing: it gives an empty result of its kind, or `{output}` or `{fail}`; `{run: true}` runs it in a copy of the project.
+
 ## Records
 
 A record is something that outlives a run: a ticket, an invoice, a candidate, a decision. A kind says what it holds; the file name is the kind name (not `check`).

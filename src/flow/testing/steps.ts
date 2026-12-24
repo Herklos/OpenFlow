@@ -2,6 +2,7 @@
 import { at, knownKeys, type Problems, Reader } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { validateOutput } from "../def/index.ts"
+import { fileDefault } from "../files/parse.ts"
 import { minimal } from "../providers/mock.ts"
 import { isTemplated } from "../def/spec.ts"
 import { checkFields, unrendered } from "../run/exec/human.ts"
@@ -19,6 +20,7 @@ const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
   http: ["output", "fail"],
   tool: ["output", "fail"],
   record: ["output", "fail", "run"],
+  file: ["output", "fail", "run"],
 }
 const SCRIPT_TEXT = ["stdout", "stderr", "exit_code"]
 
@@ -38,7 +40,7 @@ function checkOutput(problems: Problems, path: string, node: FlowNode, flows: Ma
     else knownKeys(problems, path, value, SCRIPT_TEXT)
   } else if ((node.type === "agent" || node.type === "script") && node.output) {
     for (const problem of validateOutput(node.output, value, { formats: node.type === "agent" })) problems.error(path, `does not fit the output schema of "${node.id}": ${problem}`)
-  } else if (node.type === "tool") {
+  } else if (node.type === "tool" || (node.type === "file" && node.output && node.action === "read" && node.glob === undefined)) {
     for (const problem of node.output ? validateOutput(node.output, value) : []) problems.error(path, `does not fit the output schema of "${node.id}": ${problem}`)
   } else if (node.type === "http") {
     if (!isObject(value)) return void problems.error(path, "an http node gives {status, headers, body}: write the parts the flow reads, such as {body: ...}")
@@ -126,6 +128,7 @@ export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json
     if (node.action === "delete") return { id: "TEST-1", deleted: true }
     return { id: "TEST-1", kind: node.kind, title: "", status: "", fields: {}, body: "", created_at: "", updated_at: "", updated_by: "" }
   }
+  if (node.type === "file") return fileDefault(node)
   if (node.type === "http") return { status: 200, headers: {}, body: node.output ? minimal(node.output) : node.output_as === "text" ? "" : null }
   if (node.type === "tool") return node.output ? minimal(node.output) : {}
   if (textScript(node)) return { stdout: "", stderr: "", exit_code: 0 }

@@ -125,7 +125,13 @@ export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: stri
 export type RecordAction = "create" | "update" | "get" | "find" | "delete"
 export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
 
-export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode
+export type FileAction = "read" | "write" | "append" | "list" | "move"
+export type FileFormat = "text" | "json" | "yaml" | "csv" | "markdown"
+export type FileColumn = { name: string; type: "string" | "number" | "boolean" | "date" | "datetime" | "json" }
+/** Reads and changes files under the run's folder: the project, or the worktree named by `worktree_of`. Exactly one of `path` and `glob`. */
+export type FileNode = NodeBase & { type: "file"; action: FileAction; path?: string; glob?: string; /** Left out: guessed from the name. */ format?: FileFormat; content?: Json; /** `move`: the new path, or with a `/` at the end the folder. */ to?: string; columns?: FileColumn[]; /** CSV without a first row of names. */ header?: boolean; delimiter?: string; worktree_of?: string; output?: OutputSchema }
+
+export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode | FileNode
 export type NodeType = FlowNode["type"]
 
 export type EdgeOn = "success" | "failure" | "always" | "exhausted"

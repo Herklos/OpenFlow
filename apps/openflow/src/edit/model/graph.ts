@@ -12,7 +12,7 @@ const millis = (raw: Raw, key = "duration"): number => {
   const match = /^(\d+)(ms|s|m|h|d)$/.exec(text(raw[key]).trim())
   return match ? Number(match[1]) * UNITS[match[2]!]! : Number(raw[`${key}_ms`]) || 0
 }
-const TYPES: NodeType[] = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record"]
+const TYPES: NodeType[] = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file"]
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [])
 const map = <T>(value: unknown): Record<string, T> => (isRaw(value) ? value : {}) as Record<string, T>
 
@@ -46,6 +46,7 @@ function flowNode({ id, effective: raw }: Entry): FlowNode {
   if (type === "http") return { ...base, type, connection: text(raw.connection) || undefined, method: text(raw.method, "GET") as "GET", url: text(raw.url), query: map(raw.query), headers: map(raw.headers), body: raw.body, output_as: raw.output_as === "file" || raw.output_as === "text" ? raw.output_as : "json" }
   if (type === "tool") return { ...base, type, connection: text(raw.connection), tool: text(raw.tool), arguments: map(raw.arguments), effect: raw.effect === "read" ? "read" : "write" }
   if (type === "record") return { ...base, type, action: text(raw.action, "find") as "find", kind: text(raw.kind), fields: map(raw.fields), where: text(raw.where) || undefined }
+  if (type === "file") return { ...base, type, action: text(raw.action, "read") as "read", path: text(raw.path) || undefined, glob: text(raw.glob) || undefined, to: text(raw.to) || undefined, worktree_of: worktree }
   return { ...base, type, values: map(raw.values), save: list(raw.save) }
 }
 

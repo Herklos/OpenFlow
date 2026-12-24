@@ -97,6 +97,7 @@ function detail(node: FlowNode): string {
   if (node.type === "http") return oneLine(`${node.method} ${node.url}`, 60)
   if (node.type === "tool") return `${node.connection}: ${node.tool}`
   if (node.type === "record") return `${node.action} ${node.kind}`
+  if (node.type === "file") return oneLine(`${node.action} ${node.path ?? node.glob}${node.to ? ` -> ${node.to}` : ""}`, 60)
   return Object.keys(node.values).join(" ")
 }
 
