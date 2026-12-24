@@ -18,6 +18,8 @@ export type StageProps = {
   def: FlowDef
   /** Live or replayed state. Without it the graph is drawn unlit. */
   run?: Pick<RunState, "nodes" | "edges" | "status">
+  /** What to say on a stop when there is no one run to light: counts of the runs that are there. */
+  marks?: Record<string, { status: "waiting" | "running" | "failed"; text: string }>
   selected: Selection
   onSelect: (selection: Selection) => void
   edit?: StageEdit

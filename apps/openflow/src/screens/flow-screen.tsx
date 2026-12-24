@@ -13,12 +13,15 @@ import { Empty, Loading, LoadError, Problems } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
 import { Segmented } from "../ui/segmented"
+import { flowTabs } from "../views/model/screens.ts"
+import { ScreenView } from "../views/screen-view"
 import { TextLink } from "../ui/text"
 import { FlowInspect, selectionTitle } from "./flow-inspect"
 import { RunTable } from "./run-table"
 import { YamlTab, type Draft } from "./yaml-tab"
 
-type Tab = "graph" | "yaml" | "runs"
+/** A declared screen is `s:<id>`. */
+type Tab = "graph" | "yaml" | "runs" | `s:${string}`
 
 function FlowView({ name }: { name: string }) {
   const { width } = useViewport()
@@ -26,9 +29,9 @@ function FlowView({ name }: { name: string }) {
   const router = useRouter()
   const shell = useShell()
   const flow = useFlow()
-  const { edit } = useLocalSearchParams<{ edit?: string }>()
+  const { edit, screen } = useLocalSearchParams<{ edit?: string; screen?: string }>()
   const found = useResource<FlowPayload>(flow.client, `/flows/${encodeURIComponent(name)}`, flowsKey(flow.live))
-  const [tab, setTab] = useState<Tab>("graph")
+  const [tab, setTab] = useState<Tab>(screen ? `s:${screen}` : "graph")
   const [editing, setEditing] = useState(edit === "1")
   const [selected, setSelected] = useState<Selection>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -40,6 +43,9 @@ function FlowView({ name }: { name: string }) {
   const unsaved = Boolean(draft && draft.source !== draft.original)
   if (!data) return <div className="of-page"><div className="of-column">{found.error ? <><LoadError error={found.error} /><TextLink href="/">See all flows</TextLink></> : <Loading />}</div></div>
   if (editing) return <EditScreen name={name} flow={data.flow} source={data.source} onSaved={flow.refresh} onExit={() => { setEditing(false); router.setParams({ edit: undefined }) }} />
+  const screens = flowTabs(name, def?.screens)
+  const shown = tab.startsWith("s:") ? screens.find((s) => `s:${s.id}` === tab) : undefined
+  const view: Tab = tab.startsWith("s:") && !shown ? "graph" : tab
   const own = selected ? problems.filter((p) => p.path.includes(selected.id)) : []
   const inspect = def && selected ? <FlowInspect def={def} selected={selected} problems={own} /> : null
   const heading = def && selected ? selectionTitle(def, selected) : ""
@@ -51,12 +57,12 @@ function FlowView({ name }: { name: string }) {
           {def?.description ? <div className="meta"><span>{def.description}</span></div> : null}
         </div>
         <div className="tools">
-          <Segmented<Tab> label="View" value={tab} onChange={setTab} options={[{ value: "graph", label: "Graph" }, { value: "yaml", label: unsaved ? "YAML, unsaved" : "YAML" }, { value: "runs", label: "Runs" }]} />
+          <Segmented<Tab> label="View" value={view} onChange={setTab} options={[{ value: "graph", label: "Graph" }, ...screens.map((s) => ({ value: `s:${s.id}` as const, label: s.title })), { value: "yaml", label: unsaved ? "YAML, unsaved" : "YAML" }, { value: "runs", label: "Runs" }]} />
           <Button disabled={unsaved} title={unsaved ? "Save or discard the YAML changes first." : undefined} onPress={() => setEditing(true)}>Edit</Button>
           <Button kind="primary" disabled={Boolean(why)} title={why || undefined} onPress={() => shell.run(name)}>Run</Button>
         </div>
       </div>
-      {tab === "graph" ? (
+      {view === "graph" ? (
         <>
           {problems.length ? <div className="of-problem-strip"><Problems problems={problems} /></div> : null}
           <div className="of-split">
@@ -75,8 +81,9 @@ function FlowView({ name }: { name: string }) {
           </div>
         </>
       ) : null}
-      {tab === "yaml" ? <YamlTab name={name} payload={data} draft={draft} setDraft={setDraft} /> : null}
-      {tab === "runs" ? (
+      {shown ? <ScreenView key={shown.id} owner="flow" name={name} id={shown.id} /> : null}
+      {view === "yaml" ? <YamlTab name={name} payload={data} draft={draft} setDraft={setDraft} /> : null}
+      {view === "runs" ? (
         <div className="of-page">
           <div className="of-column wide">
             {data.runs.length ? <RunTable runs={data.runs} showFlow={false} /> : <Empty title="No runs yet" body="Press Run to start the first one." />}
@@ -84,7 +91,7 @@ function FlowView({ name }: { name: string }) {
         </div>
       ) : null}
       {!side ? (
-        <Dialog open={Boolean(inspect) && tab === "graph"} onClose={() => setSelected(null)} title={heading} testID="definition">
+        <Dialog open={Boolean(inspect) && view === "graph"} onClose={() => setSelected(null)} title={heading} testID="definition">
           {inspect}
         </Dialog>
       ) : null}

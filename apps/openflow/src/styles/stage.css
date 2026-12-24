@@ -52,6 +52,8 @@
 .of-stop.run.st-running, .of-stop.run.st-retrying, .of-stop.run.st-failed { border: 2.5px solid var(--state); }
 .of-stop.run.st-waiting, .of-stop.run.st-interrupted { background: var(--waiting-fill); border: 2.5px solid var(--waiting); }
 .of-stop.run.st-waiting .of-type-icon, .of-stop.run.st-interrupted .of-type-icon { color: var(--ink); }
+/* The waiting hue is too pale for words on its own fill: they are ink, the mark keeps the hue. */
+.of-stop.run.st-waiting .of-status, .of-stop.run.st-interrupted .of-status { color: var(--ink); }
 .of-stop.selected { outline: 3px solid var(--ink); outline-offset: 3px; }
 .of-stop.target { outline: 3px dashed var(--ink); outline-offset: 3px; }
 .of-stop.has-error { border: 2.5px solid var(--failed); }

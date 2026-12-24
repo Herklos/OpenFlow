@@ -17,7 +17,7 @@ function focusOf(boxes: Box[], run: StageProps["run"]): Box | undefined {
   return at(["waiting", "interrupted"]) ?? at(["running", "retrying"]) ?? at(["failed"]) ?? [...boxes].sort((a, b) => a.rank - b.rank || a.row - b.row)[0]
 }
 
-export function GraphView({ def, run, selected, onSelect, edit, problems, inset = {} }: StageProps) {
+export function GraphView({ def, run, marks, selected, onSelect, edit, problems, inset = {} }: StageProps) {
   const { isPhone } = useViewport()
   const direction = isPhone ? "tb" : "lr"
   const layout = useMemo(() => layoutGraph(def.nodes, def.edges, direction), [def.nodes, def.edges, direction])
@@ -130,6 +130,7 @@ export function GraphView({ def, run, selected, onSelect, edit, problems, inset 
               key={box.id}
               node={node}
               state={run?.nodes[box.id]}
+              mark={marks?.[box.id]}
               lit={Boolean(run)}
               box={box}
               selected={selected?.kind === "node" && selected.id === box.id}

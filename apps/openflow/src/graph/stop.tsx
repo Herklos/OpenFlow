@@ -6,9 +6,11 @@ import { statusLook } from "../model/status.ts"
 import { Status } from "../ui/status"
 import { TypeIcon } from "./type-icon"
 
-export function Stop({ node, state, lit, box, selected, target, problems, editable, onSelect, onFocus, onGrab, onWire, onAdd }: {
+export function Stop({ node, state, mark, lit, box, selected, target, problems, editable, onSelect, onFocus, onGrab, onWire, onAdd }: {
   node: FlowNode
   state?: NodeState
+  /** A count of runs at this stop, shown in place of its detail. */
+  mark?: { status: "waiting" | "running" | "failed"; text: string }
   /** The graph is drawn with the state of a run. */
   lit: boolean
   box: Box
@@ -22,7 +24,7 @@ export function Stop({ node, state, lit, box, selected, target, problems, editab
   onWire?: (e: React.PointerEvent) => void
   onAdd?: (anchor: HTMLElement) => void
 }) {
-  const status = lit ? state?.status ?? "pending" : undefined
+  const status = lit ? state?.status ?? "pending" : mark?.status
   const items = state?.items
   const extra = [
     state && state.visit > 1 ? `visit ${state.visit}` : "",
@@ -30,7 +32,7 @@ export function Stop({ node, state, lit, box, selected, target, problems, editab
   ].filter(Boolean).join(", ")
   const title = nodeTitle(node)
   // A person's step says what they chose: "Succeeded" next to a rejection misleads.
-  const chosen = status === "succeeded" ? choiceLabel(node, state?.output) : undefined
+  const chosen = status === "succeeded" ? choiceLabel(node, state?.output) : mark?.text
   // A script says what it runs; the other kinds have something shorter to say.
   const command = node.type === "script" ? clip((node.run ?? node.file ?? "").trim().split("\n")[0] ?? "", 40) : ""
   const detail = [command || stopDetail(node, state?.model), node.for_each ? "each item" : ""].filter(Boolean).join(", ")

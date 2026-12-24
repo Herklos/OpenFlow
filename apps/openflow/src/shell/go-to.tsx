@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "expo-router"
 import { useTheme, useViewport } from "../../../openboard/src/theme"
-import type { FlowsPayload, RunsPayload } from "../../../../src/flow/web/contract.ts"
+import type { DomainsPayload, FlowsPayload, RunsPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
 import { findEntries, type Entry } from "../model/goto.ts"
 import { dayLabel, clock, sortByTitle } from "../model/groups.ts"
 import { statusLook } from "../model/status.ts"
 import { Dialog } from "../ui/dialog"
+import { domainHref } from "../views/model/screens.ts"
 import { useShell } from "./context.ts"
 
 function Finder({ onClose }: { onClose: () => void }) {
@@ -18,6 +19,7 @@ function Finder({ onClose }: { onClose: () => void }) {
   const { isPhone } = useViewport()
   const flows = useResource<FlowsPayload>(flow.client, "/flows", "")
   const runs = useResource<RunsPayload>(flow.client, "/runs?limit=40", "")
+  const domains = useResource<DomainsPayload>(flow.client, "/domains", "")
   const [query, setQuery] = useState("")
   const [at, setAt] = useState(0)
   const actions = new Map<string, () => void>()
@@ -27,6 +29,12 @@ function Finder({ onClose }: { onClose: () => void }) {
   add({ id: "theme", group: "Actions", label: `Switch to ${scheme === "dark" ? "light" : "dark"} theme` }, () => setPreference(scheme === "dark" ? "light" : "dark"))
   add({ id: "overview", group: "Actions", label: "Open Overview" }, () => router.push("/"))
   add({ id: "all-runs", group: "Actions", label: "Open Runs" }, () => router.push("/runs"))
+  for (const domain of sortByTitle(domains.data?.domains ?? [])) {
+    const title = domain.title ?? domain.name
+    add({ id: `domain:${domain.name}`, group: "Domains", label: title, detail: domain.name }, () => router.push(domainHref(domain.name)))
+    // Screens are offered once something is typed.
+    if (query) for (const screen of domain.screens) add({ id: `screen:${domain.name}:${screen.id}`, group: "Domains", label: `${title}: ${screen.title}`, detail: domain.name }, () => router.push(domainHref(domain.name, screen.id)))
+  }
   for (const item of sortByTitle(flows.data?.flows ?? [])) {
     add({ id: `flow:${item.name}`, group: "Flows", label: item.title ?? item.name, detail: item.name }, () => router.push(`/flow?name=${encodeURIComponent(item.name)}`))
     // Offered once something is typed, so the empty list stays short.
@@ -55,7 +63,7 @@ function Finder({ onClose }: { onClose: () => void }) {
         aria-controls="goto-list"
         aria-activedescendant={found.length ? `goto-${active}` : undefined}
         aria-label="Go to a flow, a run or an action"
-        placeholder="Flow, run or action"
+        placeholder={domains.data?.domains.length ? "Flow, domain, run or action" : "Flow, run or action"}
         value={query}
         autoFocus={!isPhone}
         onChange={(e) => { setQuery(e.target.value); setAt(0) }}
