@@ -37,6 +37,13 @@ const run = async (p: ReturnType<typeof setup>, flow = "f") => {
 const text = (p: { root: string }, path: string) => readFileSync(join(p.root, path), "utf8")
 
 describe("file nodes", () => {
+  test("list takes the project folder itself", async () => {
+    const p = setup("version: 1\nnodes:\n  all: { type: file, action: list, path: . }\noutputs: { names: \"pluck(nodes.all.output, 'path')\" }\n")
+    p.write("top.txt", "x")
+    const { run: done } = await run(p)
+    assert.ok((done.outputs!.names as string[]).includes("top.txt"), JSON.stringify(done.error))
+  })
+
   test("read, write, append, list and move", async () => {
     const p = setup()
     const { run: done } = await run(p)
