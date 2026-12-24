@@ -148,10 +148,11 @@ describe("knowledge files", () => {
 
 test("a source of records with `fields` gives only those", () => {
   const p = setup()
+  createRecord({ root: p.root, kinds: loadKinds(p.root), by: "owner", now: new Date() }, "ticket", { title: "Lost parcel", status: "solved", body: "Private note.", fields: { topic: "money" } })
   const read = (fields: string) => {
     p.write(".flows/config.yaml", `version: 1\nknowledge: { all: { kind: ticket${fields} } }\n`)
-    return ask(p, "late", ["all"])[0]!.text
+    return ask(p, "parcel", ["all"])[0]!.text
   }
-  assert.match(read(""), /money[\s\S]*bank holiday/)
-  assert.match(read(", fields: [topic]"), /^topic: money$/)
+  assert.match(read(""), /topic: money[\s\S]*Private note/)
+  assert.equal(read(", fields: [topic]").trim(), "topic: money")
 })

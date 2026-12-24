@@ -1,6 +1,6 @@
 # Step 3 of the roadmap: teams, knowledge and quality (0.17)
 
-The contract for the parts being built. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. The contract of 0.16 (any field) is in the history of this file. The web part of the plan is in `docs/WEB-NEXT.md`.
+The contract of 0.17, now built. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. The contract of 0.16 (any field) is in the history of this file. The web part of the plan is in `docs/WEB-NEXT.md`.
 
 Every key is optional, a flow without it behaves as before, and a journal of 0.16 still folds. No new dependency. Everything is tested without a paid model and without the network.
 

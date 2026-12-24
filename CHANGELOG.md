@@ -1,8 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 - 2026-12-24
 
 ### Added
+- `chat` nodes: a person and an agent talk until the person ends it, then the agent writes the result to confirm. `openflow talk` and `say`.
+- Roles in `.flows/roles/`: a model, skills and standing instructions shared by agents of several flows. `openflow roles`.
+- `proposals` on an agent: several attempts or models, and a judge, a check or a person picks one.
+- `connections` on an agent: it calls the tools it was granted through a gate that keeps the secrets, and a write is refused, asked for or allowed.
+- `file` nodes read and write text, JSON, YAML, Markdown and CSV. `openflow records import` and `export`.
+- Knowledge: files, records and past runs searched by words, for agents, in a `search` node and with `openflow search --in`.
+- `openflow up` can run as a service, `.flows/rules.yaml` answers low-risk questions, a daily digest and quiet hours, `backup`, `restore` and `repair`.
+- Packs: flow-maker, which writes, checks and tests a flow from a description, and marketing, ecommerce, procurement, journalism, laboratory, quality, hospitality, household, compliance, grants, property and community.
+- `key` on a record's `create`, `when` in `for_each`, `add_months()`, `{a,b}` in globs, `--json` on every list, and the inputs of a flow in `openflow run <flow> --help`.
 - `openflow eval`: cases for an agent node, compared by model and prompt, with the number of calls and an estimate shown first; `eval add` turns a real run into a case. The support pack has one.
 - A `figures` screen: counts, sums and averages over records, by status, another field or month, with bars. The sales, events and operations packs have one.
 - Notes and history of a record, kept in `<id>.log.jsonl` beside it: who changed what, `openflow record note` and `record log`, and a `note` action for the record node.

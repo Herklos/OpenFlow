@@ -2,17 +2,37 @@
 
 ## Where it stands
 
-OpenFlow 0.16 covers work in any field: outside services, records, dates, questions with an assignee and a due date, files and web calls that start flows, every provider opencode offers, daily spending caps at each level, and 13 packs. It works with opencode 2.6.7 and a scripted model. It has still never run with a real paid model or on a Mac.
+OpenFlow 0.17 covers work in any field, and agents that work as a team: conversations, roles, several proposals with a judge or a person choosing, agents that use outside services behind a gate, files and tables, knowledge, evaluation of prompts and models, rules and digests to run unattended, a flow that writes flows, and 26 packs. It works with opencode 2.6.7 and a scripted model. It has still never run with a real paid model or on a Mac.
 
 The work goes in seven steps.
 
 1. **Usable and flexible core (0.15, built).**
 2. **Any field (0.16, built).**
-3. **Teams, knowledge and quality (0.17, being built):** talking with agents, roles, several proposals, agents that use outside services, files and tables, import and export, knowledge, evaluation, running unattended, and flows that write flows. The contract is in `docs/NEXT.md`, the web part in `docs/WEB-NEXT.md`.
+3. **Teams, knowledge and quality (0.17, built):** talking with agents, roles, several proposals, agents that use outside services, files and tables, import and export, knowledge, evaluation, running unattended, and flows that write flows. The contract is in `docs/NEXT.md`, the web part in `docs/WEB-NEXT.md`.
 4. **Proven on real work (0.18):** real models, macOS, and OpenFlow building its own features through its own flows. It can start as soon as a spending cap is set, beside the other steps.
 5. **Away from the desk (0.19):** phone, pairing, push, a safe entry from outside.
 6. **More than one person (0.20):** sign-in, who may answer what, comments.
 7. **Stable (1.0):** migration from `.board`, a fixed format, a public list of packs.
+
+## The next step in detail (0.18, proven on real work)
+
+What building and using 0.17 left open, and how each would be built.
+
+| Part | What | How | Needs |
+| --- | --- | --- | --- |
+| A. Real models | The built-in evaluations and one run of each main flow, with Claude, xAI, OpenAI and Mistral | `openflow eval` with `--max-cost`, a small evaluation for the first agent step of each pack, prompts corrected from the results | a daily cap and sign-ins |
+| B. OpenFlow builds OpenFlow | One feature from idea to merge by its own flows, author and reviewer of two families | the software templates, `independent_of`, `proposals` for the design step | A |
+| C. macOS | Sandbox, service, file watching, opencode sessions | the flow tests on a Mac, a LaunchAgent that is really loaded | a Mac session |
+| D. Documents | PDF, Word and spreadsheet files as input; a document as output | the `file` node calls a converter named in the config (`converters: { pdf: [pdftotext, "{file}", "-"] }`), so no dependency is added; print styles are in `docs/WEB-NEXT.md` | |
+| E. Mail and calendar | A message that arrives starts a flow; a draft is put in the mailbox; dates go in a calendar | recipes over MCP connections, a `poll` trigger (a read tool, a schedule and a key already seen, kept in `state`), an `.ics` address per domain | |
+| F. Personal data | Records with names and addresses are kept as long as needed and no longer | `personal: true` on fields, left out of knowledge and exports unless named; `keep_for` per kind with a list to confirm before anything is deleted; `openflow records forget <id>` cleans the record, its history and the runs that hold it, and says what stays in git | |
+| G. Speed | A project with every pack stays quick | flows parsed once and kept by file hash, runs older than the kept ones summed in one file | |
+| H. Page | Rules and what they answered, tool calls in a step, starting an evaluation with its price, two results against each other, the settings of `GET/POST /api/flow/config` | a gesture `eval` that carries the limit the person agreed to; the rest has its routes | |
+| I. Isolation | An agent with an unsandboxed shell can read `.flows/secrets.env`, and the token of another attempt running at the same time | the shell of an opencode session wrapped as scripts are, on by default when a flow has connections | |
+| J. Engine | Subflows that run again make a second record; a person's data for one run is typed again in the next | an idempotency key passed to child runs; `for_each` over a table edited in the page | |
+| K. Fields | Health practice administration, public services, agriculture, logistics, translation, game and film production, architecture, insurance claims | packs as before, each tried by a person of the trade before it is called ready | |
+
+D, E, F, G, I and J do not depend on each other and can be built by separate agents, each in its own folder (`src/flow/files/convert/`, `src/flow/host/poll.ts`, `src/flow/records/privacy/`, `src/flow/def/cache.ts`, `src/flow/providers/shell.ts`, `src/flow/run/child.ts`). H belongs to the web part. A comes first as soon as a cap is set, because it decides which prompts and packs need work.
 
 ## What using it showed
 
