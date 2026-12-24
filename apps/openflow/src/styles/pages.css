@@ -121,3 +121,7 @@
   .of-bar .tools { width: 100%; }
   .of-bar .meta > span.id { display: none; }
 }
+.of-resend { display: flex; flex-direction: column; gap: 8px; max-height: 40vh; overflow: auto; font-size: 13px; line-height: 18px; }
+.of-resend li { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.of-resend span { font-weight: 600; }
+.of-resend code { font-family: var(--mono); font-size: 12px; color: var(--ink2); }

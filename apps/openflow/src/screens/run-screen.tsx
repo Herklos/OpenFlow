@@ -7,6 +7,7 @@ import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
 import { useResource } from "../api/use-resource.ts"
+import { ResendDialog } from "../forms/resend-dialog"
 import { GraphView } from "../graph/graph-view"
 import { elapsed } from "../model/format.ts"
 import { errorText, nodeTitle } from "../model/node-text.ts"
@@ -32,7 +33,8 @@ const ACTIONS: Record<RunAction, { label: string; done: string }> = {
 
 function Header({ run }: { run: RunState }) {
   const flow = useFlow()
-  const { send, busy, error } = useGesture()
+  const gesture = useGesture()
+  const { send, busy, error } = gesture
   const now = useNow(isLive(run.status))
   // Resuming before the provider is back would only pause again.
   const stopped = run.pause?.reason === "provider" && flow.suspended.some((s) => run.pause!.providers?.includes(s.provider))
@@ -68,6 +70,7 @@ function Header({ run }: { run: RunState }) {
           </Button>
         ))}
       </div>
+      <ResendDialog gesture={gesture} />
       <Dialog open={asking && actions.includes("cancel")} onClose={() => setAsking(false)} title="Cancel this run?" focusSelector="[data-testid=keep-run]">
         <Text size={15}>The steps at work are stopped. What finished is kept, and you can retry the run later.</Text>
         <Row gap={8} wrap>

@@ -13,10 +13,10 @@ import { Row } from "../ui/row"
 import { Text } from "../ui/text"
 import { InputsForm } from "./inputs-form"
 
-function RunForm({ def, onClose }: { def: FlowDef; onClose: () => void }) {
+function RunForm({ def, given, onClose }: { def: FlowDef; given?: FormValues; onClose: () => void }) {
   const router = useRouter()
   const { blocked } = useFlow()
-  const [values, setValues] = useState<FormValues>(() => initialForm(def.inputs))
+  const [values, setValues] = useState<FormValues>(() => ({ ...initialForm(def.inputs), ...given }))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
   const { send, busy, error } = useGesture()
@@ -64,7 +64,7 @@ function Start({ def, onClose, onFail }: { def: FlowDef; onClose: () => void; on
   return null
 }
 
-export function RunDialog({ name, onClose }: { name: string; onClose: () => void }) {
+export function RunDialog({ name, given, onClose }: { name: string; given?: FormValues; onClose: () => void }) {
   const flow = useFlow()
   const found = useResource<FlowPayload>(flow.client, name ? `/flows/${encodeURIComponent(name)}` : null, "")
   const def = found.data?.flow.def
@@ -75,7 +75,7 @@ export function RunDialog({ name, onClose }: { name: string; onClose: () => void
   if (name && def && direct && !failed) return <Start def={def} onClose={onClose} onFail={() => setFailed(true)} />
   return (
     <Dialog open={Boolean(name)} onClose={onClose} title={`Run ${def?.title ?? name}`} testID="run-dialog">
-      {found.error ? <LoadError error={found.error} /> : def ? <RunForm def={def} onClose={onClose} /> : found.loading ? <Loading /> : <Text tone="ink2">Fix the problems in this flow before running it.</Text>}
+      {found.error ? <LoadError error={found.error} /> : def ? <RunForm def={def} given={given} onClose={onClose} /> : found.loading ? <Loading /> : <Text tone="ink2">Fix the problems in this flow before running it.</Text>}
     </Dialog>
   )
 }

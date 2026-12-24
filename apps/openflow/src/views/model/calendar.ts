@@ -63,3 +63,9 @@ const at = (day: string, options: Intl.DateTimeFormatOptions) => new Date(utc(da
 export const monthName = (month: string) => at(`${month}-01`, { month: "long", year: "numeric" })
 export const longDay = (day: string) => at(day, { weekday: "long", day: "numeric", month: "long" })
 export const weekdayName = (day: string) => at(day, { weekday: "short" })
+
+/** The closest month with a day in it: the next one, else the last one before. */
+export function nearestMonth(days: string[], month: string): string | undefined {
+  const months = [...new Set(days.map(monthOf))].sort()
+  return months.find((m) => m > month) ?? months.filter((m) => m < month).at(-1)
+}

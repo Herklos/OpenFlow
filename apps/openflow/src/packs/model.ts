@@ -1,0 +1,36 @@
+// What a pack brings, needs and writes, in words.
+import { plural } from "../model/format.ts"
+import type { PackNeed, PackPlan, PackRow } from "./types.ts"
+
+/** "5 flows, 3 kinds of records and 1 domain" */
+export function bringsText(pack: PackRow): string {
+  const parts = [
+    pack.flows.length ? plural(pack.flows.length, "flow") : "",
+    pack.kinds.length ? plural(pack.kinds.length, "kind of records", "kinds of records") : "",
+    pack.domains.length ? plural(pack.domains.length, "domain") : "",
+  ].filter(Boolean)
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] ?? "Nothing that runs"
+}
+
+export const missing = (pack: PackRow): PackNeed[] => pack.needs.filter((need) => !need.ok)
+
+/** Packs in the project first, then the others, by title. */
+export const orderPacks = (packs: PackRow[]): PackRow[] =>
+  [...packs].sort((a, b) => Number(!a.installed) - Number(!b.installed) || a.title.localeCompare(b.title))
+
+export function findPacks(packs: PackRow[], text: string): PackRow[] {
+  const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  return packs.filter((p) => {
+    const all = [p.name, p.title, p.description, p.field, ...[...p.flows, ...p.kinds].flatMap((x) => [x.name, x.title ?? ""])].join(" ").toLowerCase()
+    return words.every((w) => all.includes(w))
+  })
+}
+
+/** Files in the way: a pack never writes over what is there. */
+export const inTheWay = (plan: PackPlan): string[] => plan.files.filter((f) => f.state === "changed").map((f) => f.path)
+
+export function filesText(plan: PackPlan): string {
+  const count = (state: PackPlan["files"][number]["state"]) => plan.files.filter((f) => f.state === state).length
+  const [fresh, same] = [count("new"), count("same")]
+  return [fresh ? `${plural(fresh, "new file")}` : "", same ? `${same} already there` : ""].filter(Boolean).join(", ") || "No new files"
+}

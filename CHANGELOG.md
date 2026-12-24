@@ -6,10 +6,15 @@
 - Web page: Settings with today's spending and daily caps, providers and their models, and connections that can be tested.
 - Web page: Records as a board, table, calendar and tree, a page per record, and forms to create and edit them. Records also work as a screen of a domain, which the domain editor can set up.
 - The flow editor has forms for the nine step types, for due dates and assignees of a person's step, and for file and webhook triggers.
+- Web page: Packs, to look through ready-made flows, boards and records for a field of work and add them.
+- Web page: an input that names a record is picked by its title, and the page of a record offers the flows that can start with it.
 - Web page: files of a run with small pictures, retry of only the failed items, and a provider that stopped can be used again from Overview.
 
 ### Changed
 - Waiting requests are grouped by flow, and a question of a subflow can be answered from the run that started it.
+- A retry that would send something outside again lists it and asks first. A choice that needs a field says which.
+- Overview groups flows under their domains when there are many, and a waiting request is headed by its run.
+- The page of a record puts its empty fields in one line. An empty calendar month links to the nearest one with records.
 - Run inputs and outputs are drawn as values, with the raw JSON one click away. Choices such as `to_pay` read as words.
 - An error under a field goes when the field is typed in, and numbers accept a decimal comma.
 

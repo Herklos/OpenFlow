@@ -6,7 +6,7 @@ import type { DashboardBlock } from "../../../../src/flow/types.ts"
 import { plural } from "../model/format.ts"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
-import { localDay, longDay, monthName, monthOf, monthWeeks, sameDay, shiftDay, shiftMonth, weekdayName, weekStart } from "../views/model/calendar.ts"
+import { localDay, longDay, monthName, monthOf, monthWeeks, nearestMonth, sameDay, shiftDay, shiftMonth, weekdayName, weekStart } from "../views/model/calendar.ts"
 
 const IN_CELL = 3
 const IN_AGENDA = 5
@@ -48,6 +48,7 @@ export function Month<E extends { key: string }>({ month, days, draw, onMonth, n
     else if ((e.key === "Enter" || e.key === " ") && at && days.get(at)) { e.preventDefault(); setOpened(at) }
   }
   const inMonth = [...days.keys()].filter((d) => monthOf(d) === month).sort()
+  const near = inMonth.length ? undefined : nearestMonth([...days.keys()], month)
   // A block has room for a few days: the ones from today on, else the last ones.
   const ahead = inMonth.filter((d) => d >= today)
   const listed = !embedded ? inMonth : ahead.length ? ahead.slice(0, 4) : inMonth.slice(-4)
@@ -62,7 +63,7 @@ export function Month<E extends { key: string }>({ month, days, draw, onMonth, n
           <Button small onPress={() => show(shiftMonth(month, 1))} label="Next month">Next</Button>
         </div>
         {note}
-        {!inMonth.length ? <p className="of-note" role="status">Nothing in {monthName(month)}.</p> : null}
+        {!inMonth.length ? <p className="of-note" role="status">Nothing in {monthName(month)}.{near ? <> <Button kind="quiet" small onPress={() => show(near)}>Go to {monthName(near)}</Button></> : null}</p> : null}
         {agenda ? (
           <ul className="of-agenda">
             {listed.map((d) => {

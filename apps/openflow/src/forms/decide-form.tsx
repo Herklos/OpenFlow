@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from "react"
+import type { HumanOption } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
@@ -28,6 +29,18 @@ function RequestFacts({ request }: { request: NeedItem["request"] }) {
   )
 }
 
+/** The fields a choice cannot do without. */
+const needed = (option: HumanOption | undefined): string[] => (option as { requires?: string[] } | undefined)?.requires ?? []
+
+/** The fields as the form shows them: one that only some choices need says which. */
+function marked(request: NeedItem["request"]): NeedItem["request"]["fields"] {
+  return Object.fromEntries(Object.entries(request.fields).map(([name, spec]) => {
+    const wants = request.options.filter((o) => needed(o).includes(name)).map((o) => o.label)
+    if (!wants.length || spec.required) return [name, spec]
+    return [name, { ...spec, description: [spec.description, `Needed for ${wants.join(", ")}.`].filter(Boolean).join(" ") }]
+  }))
+}
+
 /** A waiting request: what is asked, the choices, a note and any fields. `listed`: the row above says who and by when. */
 export function DecideForm({ need, listed, onDone }: { need: NeedItem; listed?: boolean; onDone?: () => void }) {
   const { blocked } = useFlow()
@@ -43,8 +56,10 @@ export function DecideForm({ need, listed, onDone }: { need: NeedItem; listed?: 
     // Rejecting or skipping does not need the fields an approval asks for.
     const result = coerceForm(need.request.fields, values)
     const strict = choice !== "reject" && choice !== "fail" && choice !== "skip"
-    setErrors(strict ? result.errors : {})
-    if (strict && Object.keys(result.errors).length) return
+    const missing = needed(need.request.options.find((o) => o.id === choice)).filter((name) => result.inputs[name] === undefined || result.inputs[name] === "")
+    const found = { ...(strict ? result.errors : {}), ...Object.fromEntries(missing.map((name) => [name, result.errors[name] ?? `Needed for ${label}`])) }
+    setErrors(found)
+    if (Object.keys(found).length) return
     setPicked(choice)
     const done = await send({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note: note.trim() || undefined, fields: result.inputs }, `Sent: ${label}.`)
     if (!done) return
@@ -64,7 +79,7 @@ export function DecideForm({ need, listed, onDone }: { need: NeedItem; listed?: 
     <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
       {listed ? null : <RequestFacts request={need.request} />}
       <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>
-      <InputsForm specs={need.request.fields} values={values} errors={errors} onChange={change} />
+      <InputsForm specs={marked(need.request)} values={values} errors={errors} onChange={change} />
       {noting ? (
         <Field label="Note (optional)">
           <TextArea autoFocus value={note} onChange={setNote} rows={2} label="Note" />

@@ -1,27 +1,28 @@
 import { useState } from "react"
-import { Link } from "expo-router"
-import type { DomainsPayload, FlowsPayload, RunsPayload, RunSummary } from "../../../../src/flow/web/contract.ts"
-import { useFlow } from "../api/live.tsx"
-import { useRunStates } from "../api/use-graphs.ts"
-import { useNow } from "../api/use-now.ts"
-import { useResource } from "../api/use-resource.ts"
-import { DomainMark } from "../domain-edit/mark"
-import { Strip } from "../graph/strip"
-import { elapsed } from "../model/format.ts"
-import { isMoving, sortByTitle } from "../model/groups.ts"
-import { asDrawn } from "../model/status.ts"
-import { flowsKey, runsKey } from "../model/stream.ts"
-import { useShell } from "../shell/context.ts"
-import { Empty, Loading, LoadError } from "../ui/banner"
-import { Button } from "../ui/button"
-import { Input } from "../ui/field"
-import { Section } from "../blocks/section"
-import { Status } from "../ui/status"
-import { domainHref } from "../views/model/screens.ts"
-import { StoppedProviders } from "../settings/kit/stopped-providers"
+import { Link, useRouter } from "expo-router"
+import type { DomainsPayload, FlowsPayload, RunsPayload, RunSummary } from "../../../../../src/flow/web/contract.ts"
+import { useFlow } from "../../api/live.tsx"
+import { useRunStates } from "../../api/use-graphs.ts"
+import { useNow } from "../../api/use-now.ts"
+import { useResource } from "../../api/use-resource.ts"
+import { DomainMark } from "../../domain-edit/mark"
+import { Strip } from "../../graph/strip"
+import { elapsed } from "../../model/format.ts"
+import { isMoving, sortByTitle } from "../../model/groups.ts"
+import { asDrawn } from "../../model/status.ts"
+import { flowsKey, runsKey } from "../../model/stream.ts"
+import { useShell } from "../../shell/context.ts"
+import { Empty, Loading, LoadError } from "../../ui/banner"
+import { Button } from "../../ui/button"
+import { Input } from "../../ui/field"
+import { Section } from "../../blocks/section"
+import { Status } from "../../ui/status"
+import { domainHref } from "../../views/model/screens.ts"
+import { StoppedProviders } from "../../settings/kit/stopped-providers"
+import { FlowGroups } from "./flow-groups"
 import { FlowRows } from "./flow-rows"
-import { runPlace } from "./run-table"
-import { WaitingList } from "./waiting-list"
+import { runPlace } from "../run-table"
+import { WaitingList } from "../waiting-list"
 
 function Running({ runs, titles }: { runs: RunSummary[]; titles: Record<string, string | undefined> }) {
   const states = useRunStates(runs)
@@ -51,14 +52,21 @@ function Running({ runs, titles }: { runs: RunSummary[]; titles: Record<string, 
   )
 }
 
+/** From here on, flows are folded under their domains. */
+const MANY = 8
+
 export function OverviewScreen() {
   const flow = useFlow()
   const shell = useShell()
+  const router = useRouter()
   const found = useResource<FlowsPayload>(flow.client, "/flows", flowsKey(flow.live))
   const recent = useResource<RunsPayload>(flow.client, "/runs?limit=100", runsKey(flow.live))
-  const domains = useResource<DomainsPayload>(flow.client, "/domains", flowsKey(flow.live)).data?.domains ?? []
+  const grouped = useResource<DomainsPayload>(flow.client, "/domains", flowsKey(flow.live))
   const [search, setSearch] = useState("")
-  const flows = found.data?.flows
+  const domains = grouped.data?.domains ?? []
+  // Without the domains yet, a long list would show flat for a moment.
+  const flows = grouped.data || grouped.error ? found.data?.flows : undefined
+  const many = domains.length > 0 && (flows?.length ?? 0) > MANY
   const moving = recent.data?.runs.filter((r) => isMoving(r.status)) ?? []
   const word = search.trim().toLowerCase()
   const shown = sortByTitle(flows?.filter((f) => `${f.name} ${f.title ?? ""} ${f.description ?? ""}`.toLowerCase().includes(word)) ?? [])
@@ -81,7 +89,7 @@ export function OverviewScreen() {
             <Running runs={moving} titles={titles} />
           </Section>
         ) : null}
-        {domains.length ? (
+        {domains.length && !many ? (
           <Section title="Domains" href="/domain">
             <div className="of-domain-links">
               {sortByTitle(domains).map((domain) => (
@@ -93,10 +101,10 @@ export function OverviewScreen() {
             </div>
           </Section>
         ) : null}
-        {flows && !flows.length ? <Empty title="No flows yet" body="A flow is a line of steps run by agents, scripts and people. Create one here, or add a YAML file under .flows/flows/." action={create} /> : null}
+        {flows && !flows.length ? <Empty title="No flows yet" body="A flow is a line of steps run by agents, scripts and people. Start from a pack for your field of work, or create one." action={<div className="of-actions"><Button kind="primary" onPress={() => router.push("/packs")}>Browse packs</Button>{create}</div>} /> : null}
         {flows?.length ? (
           <Section title="Flows" actions={<><div className="search"><Input value={search} onChange={setSearch} label="Search flows" placeholder="Search flows" /></div>{create}</>}>
-            {shown.length ? <FlowRows flows={shown} /> : <Empty title={`No flow matches "${search.trim()}"`} action={<Button onPress={() => setSearch("")}>Clear the search</Button>} />}
+            {many && !word ? <FlowGroups flows={shown} domains={domains} /> : shown.length ? <FlowRows flows={shown} /> : <Empty title={`No flow matches "${search.trim()}"`} action={<Button onPress={() => setSearch("")}>Clear the search</Button>} />}
           </Section>
         ) : null}
       </div>

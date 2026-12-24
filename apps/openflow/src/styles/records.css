@@ -56,6 +56,7 @@ a[dir].of-rec-kind, .of-rec-kind { display: grid; grid-template-columns: minmax(
 .of-rec-fields > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 16px; }
 .of-rec-fields dt { color: var(--ink2); }
 .of-rec-fields dd { margin: 0; min-width: 0; }
+.of-rec-fields .of-value { font-size: inherit; line-height: inherit; }
 @media (max-width: 599px) {
   .of-rec-fields > div { grid-template-columns: minmax(0, 1fr); }
   .of-rec .tools .status { width: 100%; }

@@ -10,6 +10,7 @@ import { useResource } from "../api/use-resource.ts"
 import { CreateDomain } from "../domain-edit/create-domain"
 import { recordsKey } from "../model/stream.ts"
 import { RunDialog } from "../forms/run-dialog"
+import type { FormValues } from "../model/inputs.ts"
 import { Banner } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Toast } from "../ui/toast"
@@ -21,7 +22,7 @@ import { GoTo } from "./go-to"
 const NAV: { href: Href & string; label: string; match: string[] }[] = [
   { href: "/", label: "Overview", match: ["/", "/flow", "/needs"] },
   { href: "/runs", label: "Runs", match: ["/runs", "/run"] },
-  { href: "/domain", label: "Domains", match: ["/domain"] },
+  { href: "/domain", label: "Domains", match: ["/domain", "/packs"] },
   { href: "/records", label: "Records", match: ["/records", "/record"] },
 ]
 
@@ -43,7 +44,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets()
   const pathname = usePathname()
   const flow = useFlow()
-  const [running, setRunning] = useState("")
+  const [running, setRunning] = useState<{ flow: string; inputs?: FormValues }>()
   const [creating, setCreating] = useState(false)
   const [finding, setFinding] = useState(false)
   const [grouping, setGrouping] = useState(false)
@@ -57,7 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", down)
     return () => window.removeEventListener("keydown", down)
   }, [])
-  const actions = useMemo<ShellActions>(() => ({ run: setRunning, create: () => setCreating(true), createDomain: () => setGrouping(true), goTo: () => setFinding(true) }), [])
+  const actions = useMemo<ShellActions>(() => ({ run: (name, inputs) => setRunning({ flow: name, inputs }), create: () => setCreating(true), createDomain: () => setGrouping(true), goTo: () => setFinding(true) }), [])
   const domains = useResource<DomainsPayload>(flow.client, "/domains", `${flow.live.all}.${flow.live.flows}`).data?.domains ?? []
   const kinds = useResource<KindsPayload>(flow.client, "/kinds", `${recordsKey(flow.live)}.${flow.live.flows}`).data?.kinds ?? []
   const waiting = flow.needs.length + flow.suspended.length
@@ -115,7 +116,7 @@ export function Shell({ children }: { children: ReactNode }) {
         ) : null}
       </View>
       <Toast>{flow.notice}</Toast>
-      <RunDialog key={running} name={running} onClose={() => setRunning("")} />
+      <RunDialog key={running?.flow} name={running?.flow ?? ""} given={running?.inputs} onClose={() => setRunning(undefined)} />
       <CreateFlow key={String(creating)} open={creating} onClose={() => setCreating(false)} />
       <CreateDomain key={`domain-${grouping}`} open={grouping} onClose={() => setGrouping(false)} />
       <GoTo open={finding} onClose={() => setFinding(false)} />

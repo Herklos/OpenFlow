@@ -1,11 +1,15 @@
 // GET /api/flow/kinds, /records and /records/:id.
+import { evaluate, truthy } from "../def/expr-eval.ts"
+import { loadConfig, loadFlows } from "../def/index.ts"
 import { RECORD_ID } from "../records/fields.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { backlinks, refsOf } from "../records/links.ts"
 import { queryRecords } from "../records/list.ts"
+import { recordView } from "../records/query.ts"
 import { listRecords, getRecord, kindOfId, RecordError, type StoredRecord } from "../records/store.ts"
 import { fullRun } from "../screens/data.ts"
-import type { KindsPayload, RecordsPayload, RecordPayload, RecordRun } from "./contract.ts"
+import type { InputSpec } from "../types.ts"
+import type { KindsPayload, RecordFlow, RecordsPayload, RecordPayload, RecordRun } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import type { RunIndex } from "./runs.ts"
 
@@ -39,6 +43,28 @@ function writers(root: string, runs: RunIndex, id: string, named: (string | unde
   return out
 }
 
+/** The flows that take a record of this kind and whose `when` holds for it. */
+function startable(root: string, record: StoredRecord): RecordFlow[] {
+  const out: RecordFlow[] = []
+  for (const { name, def, problems } of loadFlows(root, loadConfig(root).config)) {
+    if (!def || problems.some((p) => p.severity === "error")) continue
+    const specs = Object.entries(def.inputs) as [string, InputSpec & { kind?: string; when?: string }][]
+    const found = specs.find(([, spec]) => spec.kind === record.kind)
+    if (!found || !holds(found[1].when, record)) continue
+    out.push({ name, input: found[0], ...(def.title ? { title: def.title } : {}), ...(def.description ? { description: def.description } : {}) })
+  }
+  return out
+}
+
+function holds(when: string | undefined, record: StoredRecord): boolean {
+  if (when === undefined) return true
+  try {
+    return truthy(evaluate(when, { record: recordView(record) }))
+  } catch {
+    return false
+  }
+}
+
 function one(root: string, runs: RunIndex, id: string): RecordPayload {
   if (!RECORD_ID.test(id)) throw new HttpError(404, "unknown_record", "No such record.")
   const kinds = loadKinds(root)
@@ -48,6 +74,7 @@ function one(root: string, runs: RunIndex, id: string): RecordPayload {
   return {
     record: view(found.record), kind: def, problems: found.problems, links: backlinks(root, kinds, def.name, id), refs: refsOf(root, kinds, [found.record]),
     runs: writers(root, runs, id, [found.record.source?.run, found.record.updated_by]),
+    flows: found.record.broken ? [] : startable(root, found.record),
   }
 }
 

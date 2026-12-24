@@ -78,6 +78,8 @@ export type RecordProblemItem = Problem & { file: string; kind: string; id?: str
 export type RecordsPayload = { records: (Omit<FlowRecord, "body"> & { broken?: boolean })[]; total: number; refs: Record<string, RecordRef>; problems: RecordProblemItem[] }
 export type RecordRun = { id: string; flow: string; title?: string; status: RunStatus; created_at: string }
 /** GET /api/flow/records/:id : `links` are the records that point at it, `runs` the runs that wrote it. */
+/** A flow that takes a record of this kind: starting it with `input` set to the id. */
+export type RecordFlow = { name: string; title?: string; description?: string; input: string }
 export type RecordPayload = {
   record: FlowRecord & { broken?: boolean }
   kind: KindDef
@@ -85,6 +87,8 @@ export type RecordPayload = {
   /** The targets of its own link fields, by id. */
   refs: Record<string, RecordRef>
   runs: RecordRun[]
+  /** Flows this record can start now: valid, and their `when` holds for it. */
+  flows: RecordFlow[]
   problems: RecordProblemItem[]
 }
 
@@ -190,7 +194,9 @@ export type ScreenPayload = ScreenBase & (
   | { type: "table"; columns: ValueHead[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
   | { type: "needs"; needs: ScreenNeed[] }
   | { type: "records"; view: RecordView; kind: { name: string; title: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string
-      columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; rows: RecordRow[]; refs: Record<string, RecordRef> }
+      columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; rows: RecordRow[]; refs: Record<string, RecordRef>
+      /** Nothing matches the screen's `where`, and this many records of the kind exist. */
+      hidden?: number }
   | { type: "connectors"; items: { flow: string; title?: string; state: ConnectorState; note?: string; items: ConnectorItem[] }[] }
   | { type: "form"; flow: string; flow_title?: string; description?: string; intro?: string; submit?: string; inputs: Record<string, InputSpec>; recent: ScreenCard[] }
   /** Newest first, at most 100. `open` is the one asked for with `?run=`, else the newest. */

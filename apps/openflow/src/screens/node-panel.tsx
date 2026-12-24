@@ -4,6 +4,7 @@ import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
 import { DecideForm } from "../forms/decide-form"
+import { ResendDialog } from "../forms/resend-dialog"
 import { elapsed, plural, usageText } from "../model/format.ts"
 import { errorText, nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
 import { canRetryFrom } from "../model/status.ts"
@@ -29,7 +30,8 @@ function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: Nee
 export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowNode; state: NodeState; at: number | null }) {
   const past = at !== null
   const flow = useFlow()
-  const { send, busy, error } = useGesture()
+  const gesture = useGesture()
+  const { send, busy, error } = gesture
   const clock = useNow(!past && (state.status === "running" || state.status === "waiting"))
   const now = at ?? clock
   const waiting = state.status === "waiting" || state.status === "interrupted"
@@ -111,6 +113,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
             <Button disabled={Boolean(flow.blocked)} busy={busy === "retry"} onPress={() => { void send({ type: "retry", run: run.id, node: node.id, ...(eachItem ? { all: true } : {}) }, `Retrying from ${node.id}.`) }}>{eachItem ? "Run every item again" : "Retry from this step"}</Button>
           </Row>
           <Text size={12} tone="ink2">{flow.blocked || (failed ? "A retry keeps the items that finished. Either way, what follows runs again." : "Keeps the outputs before it and runs it and what follows again.")}</Text>
+      <ResendDialog gesture={gesture} />
           {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
         </section>
       ) : null}

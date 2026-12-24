@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { byDay, isMonth, monthWeeks, sameDay, shiftDay, shiftMonth, weekStart } from "../../../apps/openflow/src/views/model/calendar.ts"
+import { byDay, isMonth, monthWeeks, nearestMonth, sameDay, shiftDay, shiftMonth, weekStart } from "../../../apps/openflow/src/views/model/calendar.ts"
 import { screenHref, trimScreen } from "../../../apps/openflow/src/views/model/embed.ts"
 import type { ScreenCard, ScreenPayload } from "../../../src/flow/web/contract.ts"
 
@@ -21,6 +21,13 @@ test("months and days move across year ends and short months", () => {
   assert.equal(sameDay("2026-01-31", "2026-02"), "2026-02-28")
   assert.ok(isMonth("2026-09"))
   assert.ok(!isMonth("2026-13") && !isMonth(undefined))
+})
+
+test("an empty month points to the next one with something, else the last one before", () => {
+  const days = ["2026-01-03", "2027-03-20", "2027-05-01"]
+  assert.equal(nearestMonth(days, "2026-12"), "2027-03")
+  assert.equal(nearestMonth(days, "2027-06"), "2027-05")
+  assert.equal(nearestMonth([], "2027-06"), undefined)
 })
 
 test("the week starts by locale, on Monday when nothing says otherwise", () => {

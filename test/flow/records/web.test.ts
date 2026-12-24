@@ -13,6 +13,7 @@ nodes:
 screens:
   - { id: pay, type: records, kind: invoice, view: board, columns: [amount, supplier] }
   - { id: list, type: records, kind: invoice, where: "record.amount > 10", columns: [id, amount] }
+  - { id: large, type: records, kind: invoice, where: "record.amount > 1000" }
   - { id: dates, type: records, kind: invoice, view: calendar, date_field: due }
   - { id: orders, type: records, kind: order, view: tree }
 `
@@ -60,6 +61,8 @@ test("the records screen for a board, a table, a calendar and a tree", async () 
   assert.ok(!JSON.stringify(board).includes("secret body"))
   const table = await screen("list")
   assert.deepEqual([table.view, table.total, table.rows.map((r: { id: string }) => r.id)], ["table", 1, ["INV-1"]])
+  const large = await screen("large")
+  assert.deepEqual([large.total, large.hidden, table.hidden], [0, 2, undefined])
   assert.deepEqual((await screen("dates")).rows.map((r: { date?: string }) => r.date), [undefined, "2026-04-02"])
   const tree = await screen("orders")
   assert.deepEqual([tree.group_by, tree.rows.map((r: { parent?: string }) => r.parent)], ["parent", [undefined, "ORD-1"]])

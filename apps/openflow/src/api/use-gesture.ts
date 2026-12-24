@@ -4,11 +4,15 @@ import type { GesturePayload } from "../../../../src/flow/web/contract.ts"
 import type { ApiError } from "./client.ts"
 import { useFlow } from "./live.tsx"
 
+export type Asked = { gesture: Extract<Gesture, { type: "retry" }>; done: string; writes: ApiError["writes"] }
+
 /** Sends an owner gesture and reports what happened in the notice bar. */
 export function useGesture() {
   const flow = useFlow()
   const [busy, setBusy] = useState("")
   const [error, setError] = useState("")
+  // A retry that would send something again waits here for a yes.
+  const [asked, setAsked] = useState<Asked | null>(null)
   const send = async (gesture: Gesture, done: string): Promise<GesturePayload | null> => {
     setBusy(gesture.type)
     setError("")
@@ -19,11 +23,15 @@ export function useGesture() {
       return result
     } catch (problem) {
       const failed = problem as ApiError
+      if (failed.code === "resends_writes" && gesture.type === "retry") {
+        setAsked({ gesture, done, writes: failed.writes })
+        return null
+      }
       setError(failed.next ? `${failed.message} ${failed.next}` : failed.message)
       return null
     } finally {
       setBusy("")
     }
   }
-  return { send, busy, error }
+  return { send, busy, error, asked, unask: () => setAsked(null) }
 }

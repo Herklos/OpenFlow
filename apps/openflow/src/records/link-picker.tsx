@@ -21,12 +21,14 @@ export function useDebounced<T>(value: T, ms: number): T {
   return settled
 }
 
-export function LinkPicker({ kind, label, many, value, refs, onChange }: {
+export function LinkPicker({ kind, label, many, value, refs, where, onChange }: {
   kind: string
   label: string
   many?: boolean
   value: string[]
   refs: Refs
+  /** Only records this expression holds for are offered. */
+  where?: string
   onChange: (ids: string[]) => void
 }) {
   const field = useFieldProps()
@@ -35,8 +37,9 @@ export function LinkPicker({ kind, label, many, value, refs, onChange }: {
   const [open, setOpen] = useState(false)
   const [picked, setPicked] = useState<Refs>({})
   const input = useRef<HTMLInputElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const wanted = useDebounced(text.trim(), 250)
-  const found = useResource<RecordsPayload>(flow.client, open ? `/records${query({ kind, q: wanted })}` : null, recordsKey(flow.live))
+  const found = useResource<RecordsPayload>(flow.client, open ? `/records${query({ kind, q: wanted, where })}` : null, recordsKey(flow.live))
   const last = useRef<RecordsPayload>(undefined)
   useEffect(() => { if (found.data) last.current = found.data }, [found.data])
   const list = (found.data ?? last.current)?.records.filter((r) => !value.includes(r.id)).slice(0, SHOWN) ?? []
@@ -46,9 +49,12 @@ export function LinkPicker({ kind, label, many, value, refs, onChange }: {
     onChange(many ? [...value, id] : [id])
     setText("")
     setOpen(false)
-    input.current?.focus()
-    // Focus opens the list again; this closes it after that.
-    setTimeout(() => setOpen(false), 0)
+    // The search goes away once a field for one record has it. Focus on the search opens the list again: close it after that.
+    setTimeout(() => {
+      const next = many ? input.current : root.current?.querySelector<HTMLElement>(".chosen button")
+      next?.focus()
+      setOpen(false)
+    }, 0)
   }
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); input.current?.focus() }
@@ -60,18 +66,19 @@ export function LinkPicker({ kind, label, many, value, refs, onChange }: {
   }
   // A press on a result must not take focus from the input first: some browsers would close the list before the click.
   return (
-    <div className="of-rec-picker" onKeyDown={onKey} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
+    <div ref={root} className="of-rec-picker" onKeyDown={onKey} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false) }}>
       {value.length ? (
         <ul className="chosen" aria-label={`${label}, chosen`}>
           {value.map((id) => (
             <li key={id}>
               <span>{refTitle(known, id)} <span className="id">{id}</span></span>
-              <Button kind="quiet" small label={`Remove ${id} from ${label}`} onPress={() => { onChange(value.filter((other) => other !== id)); input.current?.focus() }}>Remove</Button>
+              <Button kind="quiet" small label={many ? `Remove ${id} from ${label}` : `Change ${label}, now ${refTitle(known, id)}`} onPress={() => { onChange(value.filter((other) => other !== id)); setTimeout(() => input.current?.focus(), 0) }}>{many ? "Remove" : "Change"}</Button>
             </li>
           ))}
         </ul>
       ) : null}
-      <input {...field} ref={input} className="of-input" type="search" placeholder="Search by title or number" autoComplete="off" value={text} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setOpen(true) }} />
+      {/* A field for one record shows either the record or the search. */}
+      {many || !value.length ? <input {...field} ref={input} className="of-input" type="search" placeholder="Search by title or number" autoComplete="off" value={text} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onChange={(e) => { setText(e.target.value); setOpen(true) }} /> : null}
       {open ? (
         <div className="found" role="group" aria-label={`${label}, found`} onMouseDown={(e) => e.preventDefault()}>
           {list.map((r) => (

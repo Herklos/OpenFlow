@@ -5,6 +5,7 @@ import { enumOptions, isList, listEntries, parseDuration, type FormValues } from
 import { Field, Switch } from "../ui/field"
 import { Select } from "../ui/select"
 import { Stack } from "../ui/row"
+import { RecordPicker } from "../records/record-picker"
 import { CheckList, Choices, EntryList, GrowingText, TypedInput } from "./controls"
 import "../styles/data.css"
 
@@ -17,6 +18,8 @@ const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
 function control({ spec, label, raw, set, autoFocus }: Control): ReactNode {
   const text = typeof raw === "string" ? raw : ""
   const shared = { value: text, onChange: set, label, autoFocus }
+  const { kind, when } = spec as InputSpec & { kind?: string; when?: string }
+  if (kind) return <RecordPicker kind={kind} where={when} label={label} value={text} onChange={set} />
   if (spec.enum) {
     const options = enumOptions(spec)
     const short = spec.enum.length <= 4 && options.every((o) => o.label.length <= 16)

@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from "react"
 
 /** A row that opens. `summary` is the button, so it holds no links or controls: those go in `aside`, which stays in sight. */
-export function Disclosure({ summary, aside, children }: { summary: ReactNode; aside?: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+export function Disclosure({ summary, aside, start = false, children }: { summary: ReactNode; aside?: ReactNode; start?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(start)
   const id = useId()
   return (
     <div className={`of-disc${open ? " open" : ""}`}>

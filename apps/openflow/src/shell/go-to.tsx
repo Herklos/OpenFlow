@@ -28,6 +28,7 @@ function Finder({ onClose }: { onClose: () => void }) {
   const entries: Entry[] = []
   const add = (entry: Entry, run: () => void) => { entries.push(entry); actions.set(entry.id, run) }
   add({ id: "create", group: "Actions", label: "Create a flow" }, shell.create)
+  add({ id: "packs", group: "Actions", label: "Browse packs", detail: "Ready-made flows for a field of work" }, () => router.push("/packs"))
   add({ id: "create-domain", group: "Actions", label: "Create a domain" }, shell.createDomain)
   if (query) for (const [id, label] of [["spending", "Settings: spending caps"], ["providers", "Settings: providers"], ["connections", "Settings: connections"]] as const) add({ id: `settings-${id}`, group: "Actions", label }, () => router.push(`/settings?section=${id}`))
   for (const kind of kinds) add({ id: `kind-${kind.name}`, group: "Records", label: kind.def?.title ?? kind.name }, () => router.push(`/records?kind=${encodeURIComponent(kind.name)}`))

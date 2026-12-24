@@ -35,10 +35,9 @@ export function runActions(status: RunStatus): RunAction[] {
   return []
 }
 
-/** A paused run holds a step whose attempt has ended: that step is paused, not at work. */
+/** The engine calls a step that a paused run holds `waiting`. No person is asked about it, so it is drawn as paused. */
 export function asDrawn(run: RunState): RunState {
-  if (run.status !== "paused") return run
-  const held = Object.values(run.nodes).filter((n) => (n.status === "running" || n.status === "retrying") && !n.items && !n.children.length && !n.attempts.some((a) => a.status === "running"))
+  const held = Object.values(run.nodes).filter((n) => n.held)
   if (!held.length) return run
   return { ...run, nodes: { ...run.nodes, ...Object.fromEntries(held.map((n) => [n.id, { ...n, status: "paused" as NodeStatus }])) } }
 }

@@ -8,7 +8,7 @@ export type Refs = Record<string, RecordRef>
 /** A record in a list, without its text. */
 export type RecordRow = RecordsPayload["records"][number]
 /** What every record view draws, from the records page or from a screen. `counts` has the size of columns that were cut. */
-export type RecordsData = { kind: KindDef; view: RecordView; group_by: string; date_field?: string; columns: string[]; records: RecordRow[]; total: number; refs: Refs; counts?: Record<string, number> }
+export type RecordsData = { kind: KindDef; view: RecordView; group_by: string; date_field?: string; columns: string[]; records: RecordRow[]; total: number; refs: Refs; counts?: Record<string, number>; hidden?: number }
 
 /** A screen names its values by column; the views read them as fields of a record. */
 export function fromScreen(screen: Extract<ScreenPayload, { type: "records" }>): RecordsData {
@@ -16,7 +16,7 @@ export function fromScreen(screen: Extract<ScreenPayload, { type: "records" }>):
   const values = new Map(groups?.map((g) => [g.id, g.value]))
   const placed = by !== "status" && screen.view !== "table"
   return {
-    kind: { version: 1, prefix: "", title_field: "title", ...kind }, view: screen.view, group_by: by, date_field, columns: screen.columns.map((c) => c.id), total: screen.total, refs: screen.refs,
+    kind: { version: 1, prefix: "", title_field: "title", ...kind }, view: screen.view, group_by: by, date_field, columns: screen.columns.map((c) => c.id), total: screen.total, refs: screen.refs, hidden: screen.hidden,
     records: screen.rows.map(({ values: fields, group, date, parent, ...row }) => ({
       ...row, kind: kind.name, created_at: "",
       fields: {

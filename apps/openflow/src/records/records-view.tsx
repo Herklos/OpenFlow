@@ -17,7 +17,7 @@ export function RecordsView({ data, month, embedded, more }: { data: RecordsData
   if (!data.records.length) {
     return (
       <div className="of-view-scroll"><div className="of-column">
-        <Empty title={`No ${name} yet`} body="Add one here, or let a flow write them." action={<Link href={`/records?kind=${encodeURIComponent(data.kind.name)}`} className="of-link">Open {name}</Link>} />
+        <Empty title={data.hidden ? `No ${name} here now` : `No ${name} yet`} body={data.hidden ? `This screen shows only some ${name}. ${data.hidden} ${data.hidden === 1 ? "does" : "do"} not match it.` : "Add one here, or let a flow write them."} action={<Link href={`/records?kind=${encodeURIComponent(data.kind.name)}`} className="of-link">Open {name}</Link>} />
       </div></div>
     )
   }

@@ -6,6 +6,7 @@ export class ApiError extends Error {
   readonly code: string
   readonly problems: Problem[]
   readonly next?: string
+  readonly writes: NonNullable<ErrorPayload["writes"]>
   constructor(status: number, body: Partial<ErrorPayload>) {
     super(body.message || (status ? `The server answered ${status}.` : "The server did not answer."))
     this.name = "ApiError"
@@ -13,6 +14,7 @@ export class ApiError extends Error {
     this.code = body.error ?? (status ? "http_error" : "network")
     this.problems = body.problems ?? []
     this.next = body.next
+    this.writes = body.writes ?? []
   }
 }
 

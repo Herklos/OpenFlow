@@ -20,18 +20,20 @@ import { ScreenView } from "./screen-view"
 
 function DomainList() {
   const flow = useFlow()
+  const router = useRouter()
   const shell = useShell()
   const found = useResource<DomainsPayload>(flow.client, "/domains", flowsKey(flow.live))
   const domains = found.data && sortByTitle(found.data.domains)
+  const packs = <Button onPress={() => router.push("/packs")}>Browse packs</Button>
   const create = <Button disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={shell.createDomain}>Create a domain</Button>
   return (
     <div className="of-page">
       <div className="of-column">
         <section aria-labelledby="h-domains">
-          <div className="of-section-head"><h1 id="h-domains">Domains</h1>{domains?.length ? create : null}</div>
+          <div className="of-section-head"><h1 id="h-domains">Domains</h1>{domains?.length ? <div className="of-actions">{packs}{create}</div> : null}</div>
           {found.error ? <LoadError error={found.error} /> : null}
           {!domains && !found.error ? <Loading /> : null}
-          {domains && !domains.length ? <Empty title="No domains yet" body="A domain groups flows and says how to follow their work." action={create} /> : null}
+          {domains && !domains.length ? <Empty title="No domains yet" body="A domain groups flows and says how to follow their work. A pack brings one that is ready." action={<div className="of-actions">{packs}{create}</div>} /> : null}
           {domains?.length ? (
             <ul className="of-list">
               {domains.map((domain) => (

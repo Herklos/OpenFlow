@@ -11,13 +11,14 @@ import { autoText, dueInfo, sortNeeds } from "./model/due.ts"
 import { ago } from "../model/format.ts"
 import { StatusMark } from "../ui/status"
 import { Split, useSplitWide } from "../blocks/split"
+import { nodeTitle } from "../model/node-text.ts"
 import { TextLink } from "../ui/text"
 import "../styles/domains.css"
 
 /** `since` tells a second question of the same step, after a loop, from the one already answered. */
 const keyOf = (n: NeedItem) => `${n.run}/${n.node}/${n.index ?? ""}/${n.request.since}`
 const hrefOf = (n: NeedItem) => `/run?id=${encodeURIComponent(n.run)}&node=${encodeURIComponent(n.node)}` as const
-const stepName = (n: NeedItem) => `${n.node_title ?? n.node}${n.index === undefined ? "" : `, item ${n.index + 1}`}`
+const stepName = (n: NeedItem) => `${nodeTitle({ id: n.node, title: n.node_title })}${n.index === undefined ? "" : `, item ${n.index + 1}`}`
 const leftText = (count: number) => (count ? `Answered. ${count} left.` : "Answered. Nothing else is waiting.")
 
 /**
@@ -69,8 +70,8 @@ function Row({ need, state, flowTitle, grouped, now, open, sent, expands, onPres
     <button type="button" className="of-wrow" data-row={keyOf(need)} disabled={sent} aria-expanded={expands ? open : undefined} aria-current={!expands && open ? "true" : undefined} onClick={onPress}>
       {sent ? <StatusMark status="succeeded" size={14} /> : <StatusMark status={need.request.kind === "interrupted" ? "interrupted" : "waiting"} size={14} />}
       <span className="what">
-        <span className="step">{stepName(need)}</span>
-        <span className="sub">{run}{grouped || run === flowTitle ? null : <span>{flowTitle}</span>}</span>
+        <span className="step">{run}</span>
+        <span className="sub">{stepName(need)}{grouped || run === flowTitle ? null : <span>{flowTitle}</span>}</span>
         {who || due || auto ? (
           <span className="of-asked">
             {due ? <span className={due.late ? "late" : undefined} title={due.title}>{due.text}</span> : null}
@@ -85,10 +86,11 @@ function Row({ need, state, flowTitle, grouped, now, open, sent, expands, onPres
   )
 }
 
-function Question({ need, onDone, title }: { need: NeedItem; onDone: () => void; title?: boolean }) {
+function Question({ need, onDone, title }: { need: NeedItem; onDone: () => void; title?: string }) {
   return (
     <div className="of-question">
-      {title ? <h2 tabIndex={-1}>{stepName(need)}</h2> : null}
+      {title ? <h2 tabIndex={-1}>{title}</h2> : null}
+      {title && title !== stepName(need) ? <p className="note">{stepName(need)}</p> : null}
       {need.request.kind === "interrupted" ? <p className="note">The host stopped while this step was running.</p> : null}
       <DecideForm need={need} listed onDone={onDone} />
       <TextLink href={hrefOf(need)}>Open the run</TextLink>
@@ -191,7 +193,7 @@ export function WaitingSplit({ needs: asked, after }: { needs: NeedItem[]; after
   return (
     <div ref={box} className="of-waiting-split">
       {told ? <p className="of-waiting-left" role="status">{told}</p> : null}
-      <Split label="Waiting requests" list={list} onBack={() => setPicked(null)} detail={current ? <Question key={keyOf(current)} need={current} title onDone={() => finish(keyOf(current))} /> : null} />
+      <Split label="Waiting requests" list={list} onBack={() => setPicked(null)} detail={current ? <Question key={keyOf(current)} need={current} title={current.title ?? title(current.flow)} onDone={() => finish(keyOf(current))} /> : null} />
     </div>
   )
 }

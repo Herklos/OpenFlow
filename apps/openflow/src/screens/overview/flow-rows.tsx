@@ -1,13 +1,13 @@
 import { Link } from "expo-router"
-import type { FlowSummary } from "../../../../src/flow/web/contract.ts"
-import { useFlow } from "../api/live.tsx"
-import { useFlowDefs, useRunStates } from "../api/use-graphs.ts"
-import { useNow } from "../api/use-now.ts"
-import { Strip } from "../graph/strip"
-import { ago, plural } from "../model/format.ts"
-import { useShell } from "../shell/context.ts"
-import { Button } from "../ui/button"
-import { Status } from "../ui/status"
+import type { FlowSummary } from "../../../../../src/flow/web/contract.ts"
+import { useFlow } from "../../api/live.tsx"
+import { useFlowDefs, useRunStates } from "../../api/use-graphs.ts"
+import { useNow } from "../../api/use-now.ts"
+import { Strip } from "../../graph/strip"
+import { ago, plural } from "../../model/format.ts"
+import { useShell } from "../../shell/context.ts"
+import { Button } from "../../ui/button"
+import { Status } from "../../ui/status"
 
 export function FlowRows({ flows }: { flows: FlowSummary[] }) {
   const { blocked } = useFlow()

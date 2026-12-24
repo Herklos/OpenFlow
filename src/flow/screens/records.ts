@@ -58,6 +58,10 @@ export function records(data: ScreenData, screen: RecordsScreen, report: Report)
   }
   for (const problem of found.problems) if (problem.severity === "error") report.add(problem.file, problemText(problem))
 
+  if (!found.total && screen.where) {
+    const all = queryRecords(data.root, kinds, { kind: def.name }).total
+    return { ...empty, kind, ...(all ? { hidden: all } : {}) }
+  }
   const names = screen.columns ?? Object.keys(def.fields)
   const groupBy = screen.view === "board" ? screen.group_by ?? "status" : screen.view === "tree" ? screen.group_by ?? treeFields(def)[0] : undefined
   const dateField = screen.view === "calendar" ? screen.date_field ?? "created_at" : undefined

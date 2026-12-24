@@ -1,17 +1,19 @@
 // /record?id=: one record, what it links to, what links to it and the runs that wrote it.
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocalSearchParams, useRouter } from "expo-router"
-import type { RecordPayload, RecordRef } from "../../../../src/flow/web/contract.ts"
+import type { RecordFlow, RecordPayload, RecordRef } from "../../../../src/flow/web/contract.ts"
 import type { ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { useFlowTitles } from "../api/use-graphs.ts"
 import { useResource } from "../api/use-resource.ts"
 import { Section } from "../blocks/section"
+import { useShell } from "../shell/context.ts"
 import { recordsKey } from "../model/stream.ts"
 import { Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
 import { markdown } from "../ui/markdown.ts"
+import { Menu } from "../ui/menu"
 import { Select } from "../ui/select"
 import { Status } from "../ui/status"
 import { TextLink } from "../ui/text"
@@ -115,7 +117,8 @@ function RecordEdit({ payload, onDone }: { payload: RecordPayload; onDone: () =>
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
 function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiError }) {
-  const { record, kind, links: linked_from, refs, runs } = payload
+  const { record, kind, links: linked_from, refs, runs, flows } = payload
+  const shell = useShell()
   const { blocked } = useFlow()
   const titles = useFlowTitles()
   const flowOf = (name?: string) => name && (titles[name] ?? name)
@@ -145,7 +148,13 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
     if (sent.ok) return router.push(list)
     setRefused(sent.conflict ? conflictText(record.id) : `${record.id} was not deleted. ${sent.message}`)
   }
-  const fields = Object.keys(kind.fields).filter((name) => name !== "title" && name !== "status")
+  // A menu has room for what the flow does, not for how.
+  const about = (f: RecordFlow) => f.description?.split(/(?<=[.!?])\s/)[0]
+  const start = (f: RecordFlow) => shell.run(f.name, { [f.input]: record.id })
+  const named = Object.keys(kind.fields).filter((name) => name !== "title" && name !== "status")
+  const blank = (name: string) => { const value = fieldValue(record, name); return value === null || value === "" || (Array.isArray(value) && !value.length) }
+  const fields = named.filter((name) => !blank(name))
+  const unset = named.filter(blank)
   return (
     <div className="of-page">
       <div className="of-column of-rec">
@@ -157,6 +166,11 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
           {editing ? null : (
             <div className="tools">
               <div className="status"><Select label="Status" value={shown} disabled={Boolean(blocked)} onChange={(value) => { void save(value) }} options={[...orderedStatuses(kind).map((s) => ({ value: s.id, label: statusTitle(kind, s.id) })), ...(kind.statuses.some((s) => s.id === shown) ? [] : [{ value: shown, label: statusTitle(kind, shown) }])]} /></div>
+              {flows.length === 1 ? (
+                <Button disabled={Boolean(blocked)} title={blocked || flows[0]!.description} onPress={() => start(flows[0]!)}>{flows[0]!.title ?? flows[0]!.name}</Button>
+              ) : flows.length ? (
+                <Menu label={`Start a flow with ${record.id}`} items={flows.map((f) => ({ label: f.title ?? f.name, hint: blocked || about(f), disabled: Boolean(blocked), onSelect: () => start(f) }))}>Start a flow</Menu>
+              ) : null}
               <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => { setRefused(""); setEditing(true) }}>Edit</Button>
               <Button kind="danger" disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setAsking(true)}>Delete</Button>
             </div>
@@ -170,6 +184,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
                 {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} /></dd></div>)}
               </dl>
             ) : null}
+            {unset.length ? <p className="of-note">Not set: {unset.map((name) => fieldTitle(kind, name)).join(", ")}.</p> : null}
             {record.body.trim() ? <div className="of-md of-rec-body">{markdown(record.body)}</div> : null}
           </>
         )}

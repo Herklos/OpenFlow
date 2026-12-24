@@ -40,7 +40,7 @@ Stops are plates with a 6 px radius, stage tools and dialogs 10 px, buttons 6 px
 
 ## Screens
 
-**Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *In progress*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Create a flow. Search filters flows. The recommended choice is the primary button, and the note is behind Add a note. `needs` keeps its own address for links and shows only the first section.
+**Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *In progress*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Browse packs and Create a flow. With domains and more than eight flows, the flows are grouped under their domains and each group opens; a search lists them flat. A request is headed by the title of its run, with the step under it. A retry that would send something outside again lists what it would send and asks first. The recommended choice is the primary button, and the note is behind Add a note. `needs` keeps its own address for links and shows only the first section.
 
 **Flow** (`/flow?name=`). The stage fills the page, with a toolbar: Edit, YAML, Runs, Run. In Edit the graph is changed directly:
 - Add a step from a palette of the nine types, in three groups (people and AI, work, data and flow), or from the `+` on a stop and on track (which inserts between), in a list that opens beside the `+`.
@@ -74,7 +74,9 @@ A flow without inputs starts at once; one with inputs asks for them first.
 
 What a screen could not work out is one line above it.
 
-**Records** (`/records?kind=&view=`, `/record?id=`). The entry shows only when the project has a kind. The list of kinds comes first when there are several. A board has a column per status or per value of another field: a card is dragged or moved with its Move to menu, moves at once and goes back with a reason if the save is refused. A record's status is not a run's state, so it has no colour. The page of a record shows its fields, its text, what links to it and the runs that touched it. Edit sends only the fields that changed. When someone else saved meanwhile, the form says which fields they changed, and whether both changed the same one, before it asks what to keep.
+**Records** (`/records?kind=&view=`, `/record?id=`). The entry shows only when the project has a kind. The list of kinds comes first when there are several. A board has a column per status or per value of another field: a card is dragged or moved with its Move to menu, moves at once and goes back with a reason if the save is refused. A record's status is not a run's state, so it has no colour. The page of a record shows its fields, its text, what links to it and the runs that touched it; the empty fields are one line. Flows that take a record of this kind start from here, with the record filled in. An empty month offers the nearest one with something in it, and a screen whose filter hides everything says so. Edit sends only the fields that changed. When someone else saved meanwhile, the form says which fields they changed, and whether both changed the same one, before it asks what to keep.
+
+**Packs** (`/packs`). Ready-made work for a field, reached from Overview, Domains and Go to. A row says what a pack is for and what it brings, and opens to its flows, records, needs, what it does by itself and the files it would write. Files that differ from the project's stop it, and are named. The packs in the project come first.
 
 **Settings** (`/settings?section=`). *Spending*: today's cost against the daily cap of everything, each provider, domain and flow, edited in the row. *Providers*: the ones that work, with their models, and the ones that can be connected with what to run in a terminal. *Connections*: outside services, their state, and the flows that use them. The page never asks for a key.
 
@@ -84,12 +86,14 @@ Every screen for a new subject is made of these, so a value or a question looks 
 
 - `data/value`: one value of any shape, drawn by its declared look (`title`, `format`, `unit`) or, without one, by what it is. A list of alike objects is a table, an object is named values, text with markdown marks is set as markdown, a diff is coloured lines.
 - `data/table`: the one table. It sorts by a column, keeps its header in view, scrolls in its own frame and turns numbers to the right.
-- `forms/inputs-form`: the one form. Labels come from `title`, else from the name in plain words. Dates, lists of choices, long text and money each have their control.
+- `forms/inputs-form`: the one form. Labels come from `title`, else from the name in plain words. Dates, lists of choices, long text and money each have their control. An input with a `kind` is a record, picked by searching its title.
 - `blocks/split`: a list and what is picked in it, side by side, or one after the other on a phone. Used by Documents and by the waiting list.
 - `blocks/section`: a titled block with an optional link and actions. Used by Overview and by dashboards.
 
 - `blocks/board`: columns of cards of any kind, with drag, a drop hint, narrow empty columns and one column at a time on a phone. Runs and records both use it.
 - `blocks/month`: a month of days, or an agenda on a phone. Runs and records both use it.
+- `records/record-picker`: one record of a kind, held as its id. `records/link-picker` is the same for the link fields of a record, one or many.
+- `forms/resend-dialog`: what a retry would send again, for any button that retries.
 - `settings/kit`: providers that stopped with the button that lets runs use them again (Overview, Needs you, the run and Settings), a meter against a limit, a line to copy, a fold, a state word with its mark, and links to the flows that use something.
 - `edit/ui/steps`: one form per step type, made of the settings controls. A new step type is a form here and an entry in `edit/model/steps.ts`.
 

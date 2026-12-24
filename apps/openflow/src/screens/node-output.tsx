@@ -37,6 +37,11 @@ function view(node: FlowNode, value: Json, exit: number | undefined, label: stri
       </>
     )
   }
+  // The headers of a reply are rarely what is looked for: they stay under Show raw.
+  if (node.type === "http" && isObj(value) && "headers" in value && "status" in value) {
+    const { headers: _, ...reply } = value
+    return <Value value={reply} label={label} />
+  }
   const shown = <Value value={value} schema={schemaOf(node)} label={label} />
   if (node.type !== "script") return shown
   const streams = isObj(value) && typeof value.stdout === "string" && typeof value.stderr === "string" ? value : undefined
