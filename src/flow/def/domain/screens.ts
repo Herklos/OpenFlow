@@ -1,18 +1,20 @@
 // `screens:` of a flow or of a domain.
-import type { BoardColumn, Json, RunStatus, Screen, ScreenType } from "../../types.ts"
+import { parseRecordsScreen, RECORDS_SCREEN_KEYS } from "../../records/screen.ts"
+import type { BoardColumn, Json, LoadedKind, RunStatus, Screen, ScreenType } from "../../types.ts"
 import { at, ID, knownKeys, Problems, Reader } from "../check.ts"
 import { isObject } from "../expr-eval.ts"
 import { references } from "../expr-parse.ts"
 import { checkExpression, type RefContext } from "../refs.ts"
 
 /** A flow's screens know its inputs and nodes; a domain's span several flows. */
-export type ScreenOwner =
+export type ScreenOwner = { kinds?: () => LoadedKind[] } & (
   | { kind: "flow"; refs: RefContext; flowNames?: string[] }
   | { kind: "domain"; flows: string[]; flowNames: string[]; nodes: Set<string> }
+)
 
-const TYPES: readonly ScreenType[] = ["graph", "board", "timeline", "table", "needs", "connectors", "metrics"]
+const TYPES: readonly ScreenType[] = ["graph", "board", "timeline", "table", "needs", "connectors", "metrics", "records"]
 const STATUSES: readonly RunStatus[] = ["queued", "running", "waiting", "paused", "succeeded", "failed", "cancelled"]
-const KEYS: Record<ScreenType, string[]> = { graph: ["flow"], board: ["columns"], timeline: ["days"], table: ["columns"], needs: [], connectors: [], metrics: ["days"], records: [] }
+const KEYS: Record<ScreenType, string[]> = { graph: ["flow"], board: ["columns"], timeline: ["days"], table: ["columns"], needs: [], connectors: [], metrics: ["days"], records: RECORDS_SCREEN_KEYS }
 const DEFAULT_DAYS = { timeline: 7, metrics: 30 }
 const MAX_DAYS = 366
 
@@ -121,7 +123,7 @@ function screen(problems: Problems, owner: ScreenOwner, path: string, item: Reco
   if (type === "board") return { ...base, type, columns: boardColumns(problems, owner, at(path, "columns"), reader.get("columns")) }
   if (type === "table") return { ...base, type, columns: tableColumns(problems, owner, at(path, "columns"), reader.get("columns")) }
   if (type === "needs" || type === "connectors") return { ...base, type }
-  if (type === "records") return undefined
+  if (type === "records") return parseRecordsScreen(reader, base, owner.kinds)
   const days = reader.int("days", 1) ?? DEFAULT_DAYS[type]
   if (days > MAX_DAYS) problems.error(at(path, "days"), `must be at most ${MAX_DAYS}`)
   return { ...base, type, days: Math.min(days, MAX_DAYS) }

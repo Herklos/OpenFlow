@@ -11,6 +11,7 @@ import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type S
 import type { LoadedFlow } from "../types.ts"
 import type { DomainPayload, DomainsPayload, FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload, ScreenPayload } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
+import { handleRecords } from "./records.ts"
 import type { RunIndex } from "./runs.ts"
 
 export const FLOW_NAME = /^[a-z][a-z0-9_-]{0,127}$/
@@ -172,6 +173,8 @@ function screenPayload(ctx: ReadContext, kind: string, name: string, id: string)
 /** `parts` is the path after /api/flow/. Undefined when nothing is there. */
 export async function handleRead(ctx: ReadContext, parts: string[], query: URLSearchParams): Promise<Reply | undefined> {
   const [head, id, tail] = parts
+  const records = handleRecords(ctx.root, ctx.runs, parts, query)
+  if (records) return records
   if (parts.length === 1) {
     if (head === "info") {
       const host = await hostStatus(ctx.root)

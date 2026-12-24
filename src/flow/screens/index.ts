@@ -8,6 +8,7 @@ import { cardRuns, DONE, flowTitles, problemList, waitingRuns, type ScreenData }
 import { graph } from "./graph.ts"
 import { needs, table, timeline } from "./lists.ts"
 import { metrics } from "./metrics.ts"
+import { records } from "./records.ts"
 
 export { screenData, type ScreenData } from "./data.ts"
 
@@ -39,7 +40,7 @@ export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, me
     case "table": return { ...base, ...table(data, screen, scope, report) }
     case "needs": return { ...base, ...needs(data, scope) }
     case "connectors": return { ...base, ...connectors(data, scope) }
-    case "records": throw new Error("not built yet")
+    case "records": return { ...base, ...records(data, screen, report) }
     case "metrics": return { ...base, ...metrics(data, screen, scope) }
   }
 }
