@@ -1,5 +1,6 @@
 // The `openflow` command.
 import { didYouMean } from "../def/check.ts"
+import { files } from "./artifacts/files.ts"
 import { CliError, USAGE, version, type Command, type Context } from "./common.ts"
 import { doctor } from "./doctor.ts"
 import { board, domain, domains } from "./domains.ts"
@@ -30,12 +31,13 @@ const COMMANDS: Record<string, Entry> = {
   runs: { run: runs, usage: USAGE.runs, summary: "The runs, newest first." },
   status: { run: status, usage: USAGE.status, summary: "One run: its nodes, what they cost and what can be done." },
   log: { run: log, usage: USAGE.log, summary: "The log, prompt or output of a node." },
+  files: { run: files, usage: USAGE.files, summary: "The files a run kept, and a copy of them." },
   needs: { run: needs, usage: USAGE.needs, summary: "What waits for a person." },
   decide: { run: decide, usage: USAGE.decide, summary: "Answer a question and, with no host, carry the run on." },
   cancel: { run: cancel, usage: USAGE.cancel, summary: "Cancel a run." },
   pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
   resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
-  retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or from the one named." },
+  retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or the one named; --all redoes items that succeeded." },
   kinds: { run: kinds, usage: USAGE.kinds, summary: "The kinds of records in .flows/kinds/." },
   records: { run: records, usage: USAGE.records, summary: "The records, or those of one kind; `records check` finds what is wrong." },
   record: { run: record, usage: USAGE.record, summary: "Show one record, or add, change or delete one." },

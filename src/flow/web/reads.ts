@@ -7,6 +7,7 @@ import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { hydrateUpTo, nodeDir } from "../run/journal.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
+import { list as suspendedProviders } from "../run/suspend/index.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData, type ScreenQuery } from "../screens/index.ts"
 import type { LoadedFlow } from "../types.ts"
@@ -141,7 +142,7 @@ async function providersPayload(root: string): Promise<ProvidersPayload> {
   const key = `${root}\0${JSON.stringify(loadConfig(root).config.providers)}`
   let hit = providerChecks.get(key)
   if (!hit || Date.now() - hit.at > PROVIDERS_TTL_MS) providerChecks.set(key, hit = { at: Date.now(), value: checkProviders(root) })
-  return { providers: await hit.value, skills: listSkills(root), ...await offered(root) }
+  return { providers: await hit.value, skills: listSkills(root), suspended: suspendedProviders(root), ...await offered(root) }
 }
 
 export function screens(ctx: ReadContext): ScreenData {

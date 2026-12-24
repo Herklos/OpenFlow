@@ -6,6 +6,7 @@ import { handleHook } from "../host/triggers/webhook.ts"
 import { loadExpoBundle } from "../../web/expo/assets.ts"
 import { serveExpo } from "../../web/expo/serve.ts"
 import { isLocalRequest } from "../../web/remote/host.ts"
+import { sendFile } from "./files.ts"
 import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from "./http.ts"
 import { saveLimit } from "./limits.ts"
 import { handleRead, type ReadContext } from "./reads.ts"
@@ -114,6 +115,9 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     if (parts[2] !== "flow") throw new HttpError(404, "not_found", "Nothing is here.")
     const rest = parts.slice(3)
     if (req.method === "GET" && rest.length === 1 && rest[0] === "stream") return stream.add(req, res)
+    if ((req.method === "GET" || req.method === "HEAD") && rest.length > 4 && rest[0] === "runs" && rest[2] === "files") {
+      return sendFile(res, root, rest[1]!, rest[3]!, rest.slice(4).join("/"), url.searchParams)
+    }
     sendJson(res, await api(req, rest, url.searchParams))
   }
 

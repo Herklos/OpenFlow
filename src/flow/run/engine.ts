@@ -142,7 +142,7 @@ export class Engine {
       live: (id) => this.runs.get(id),
       reopen: (id) => this.reopen(id),
       children: (id) => [...this.runs.values()].filter((l) => l.fold.run.parent?.run === id),
-      hold: (live, node) => this.budgets.hold(live, node) || holdSuspended(this.gate(), live, node),
+      hold: (live, node) => this.budgets.hold(live, node) || (!this.options.stub && holdSuspended(this.gate(), live, node)),
       refusal: (live, node, model) => this.budgets.refusal(live, node, model),
       allowance: (live) => this.budgets.allowance(live),
     }

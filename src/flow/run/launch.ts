@@ -43,7 +43,8 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
   const scope = scopeOf(live.fold, node.id, index)
   const worktree = node.type === "agent" && node.isolation === "worktree" ? meta.worktrees[unitKey(index)] ?? planWorktree(root, config, live.id, node.id, index) : undefined
   const model = node.type === "agent" ? node.model ?? config.providers[node.provider]?.model : undefined
-  host.emit(live, "attempt_started", { ...at, model, worktree })
+  const item = index === undefined ? undefined : meta.items?.[index]
+  host.emit(live, "attempt_started", { ...at, model, worktree, ...(item === undefined ? {} : { item }) })
   const stubbed = host.options.stub?.(node, at, scope)
   if (stubbed) return finishAttempt(host, live, at, stubbed)
 

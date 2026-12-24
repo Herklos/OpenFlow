@@ -40,6 +40,8 @@ export type NeedsPayload = { needs: NeedItem[] }
 export type ProvidersPayload = {
   providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]
   skills: string[]
+  /** Providers not used until a person lifts them with `openflow providers resume`. */
+  suspended?: { provider: string; since: string; code: string; message: string }[]
   catalog?: { at: string; source: "server" | "cli" }
   offered: { id: string; name: string; signed_in: boolean; how?: string; next?: string; models: { ref: string; context?: number; price?: { input: number; output: number } }[] }[]
 }

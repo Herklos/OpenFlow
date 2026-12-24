@@ -15,7 +15,9 @@ import { verifyRun } from "../run/index.ts"
 import { runIds } from "../run/read.ts"
 import { formatProblem, oneLine, parse, projectRoot, USAGE, version, type Command } from "./common.ts"
 import { INSTALL } from "./init.ts"
+import { list } from "../run/suspend/index.ts"
 import { checks } from "./providers/providers.ts"
+import { suspendedNote } from "./providers/suspended.ts"
 import { spawnSync } from "node:child_process"
 
 export const doctor: Command = async (context, argv) => {
@@ -45,6 +47,7 @@ export const doctor: Command = async (context, argv) => {
       if (!p.problems.length) row("ok", "provider", p.name)
     }
   }
+  for (const s of list(root)) row("warn", "provider", `${s.provider} is ${suspendedNote(s)}; openflow providers resume ${s.provider}`)
   for (const warning of uncovered(root, config, flows)) row("warn", "limits", warning)
   const sandbox = sandboxStatus(config.sandbox)
   row(sandbox === "on" ? "ok" : "warn", "sandbox", sandbox === "unavailable" ? `unavailable: script nodes with sandbox: true fail; ${sandboxAdvice()}` : sandbox)

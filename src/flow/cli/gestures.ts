@@ -85,7 +85,7 @@ function refusal(run: RunState, type: Control, node?: string): string | undefine
     if (!ended) return `run ${run.id} has not ended (it is ${run.status}): retry works on a finished run`
     if (run.parent) return `retry the parent run ${run.parent.run}`
     if (node === undefined) {
-      const failed = run.error?.node || Object.values(run.nodes).some((n) => n.status === "failed" || n.status === "cancelled")
+      const failed = run.error?.node || Object.values(run.nodes).some((n) => n.status === "failed" || n.status === "cancelled" || n.failed?.length)
       return failed ? undefined : `run ${run.id} has no failed node: name the node to retry from`
     }
     if (!Object.hasOwn(run.nodes, node)) return `no node "${node}" in ${run.id}`
@@ -99,7 +99,7 @@ function refusal(run: RunState, type: Control, node?: string): string | undefine
 const DONE: Record<Control, string> = { cancel: "cancelled", pause: "paused", resume: "resumed", retry: "retrying" }
 
 const control = (type: Control): Command => async (context, argv) => {
-  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}) }
+  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}), ...(type === "retry" ? { all: "boolean" as const } : {}) }
   const args = parse(argv, spec, 1, type === "retry" ? 2 : 1, USAGE[type])
   const root = projectRoot(context.cwd)
   const [ref, node] = args.args as [string, string | undefined]
@@ -107,7 +107,7 @@ const control = (type: Control): Command => async (context, argv) => {
   const refused = refusal(run, type, node)
   if (refused) throw new CliError(refused)
   const note = type === "cancel" ? args.text("note") : undefined
-  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }) } as Owned
+  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(type === "retry" && args.flag("all") ? { all: true } : {}) } as Owned
   const done = `${run.id} ${DONE[type]}`
   const detach = args.flag("detach")
   if (type === "resume" || type === "retry") return move(context, root, run, gesture, done, detach)
