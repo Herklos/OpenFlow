@@ -119,7 +119,8 @@ async function main(context: Context, argv: string[]): Promise<number> {
     return await COMMANDS[name]!.run(context, rest)
   } catch (e) {
     if (!(e instanceof CliError) && process.env.OPENFLOW_DEBUG) throw e
-    context.err(`openflow: ${(e as Error).message}`)
+    const { message } = e as Error
+    context.err(`openflow: ${message}${message.startsWith("events log corrupt") ? ". openflow verify names the damaged run, openflow repair <run> cuts it at the last good event" : ""}`)
     return 1
   }
 }
