@@ -10,6 +10,7 @@ nodes:
     type: file
     action: read
     path: "{{ inputs.file }}"
+    format: csv
     columns: { sku: string, name: string, category: string, price: number, stock: number, facts: string }
   have: { type: record, action: find, kind: shop-product, limit: 5000 }
   split:

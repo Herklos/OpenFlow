@@ -1,0 +1,50 @@
+version: 1
+title: Draft a protocol
+description: Turn method notes into a protocol with acceptance criteria. It can be used only after a named person approves it.
+inputs:
+  notes: { type: string, title: Method notes, format: multiline, required: true }
+nodes:
+  draft:
+    type: agent
+    model: writer
+    prompt_file: laboratory-protocol.md
+    output:
+      type: object
+      required: [title, protocol, criteria, open]
+      properties:
+        title: { type: string }
+        protocol: { type: string, format: markdown }
+        criteria: { type: string }
+        open: { type: string }
+  save:
+    type: record
+    action: create
+    kind: lab-protocol
+    fields: { title: "{{ or(nodes.draft.output.title, slice(inputs.notes, 0, 60)) }}", criteria: "{{ nodes.draft.output.criteria }}" }
+    body: "{{ nodes.draft.output.protocol }}"
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }}: {{ nodes.save.output.title }}
+
+      {{ nodes.draft.output.protocol }}
+
+      Acceptance criteria: {{ nodes.draft.output.criteria }}
+      Still open: {{ nodes.draft.output.open }}
+      Safety, hazards, ethics approval and the numbers are yours to check. Edit the protocol file if anything is wrong before approving.
+    fields:
+      approver: { type: string, title: Your name }
+    options:
+      - { id: approve, label: Approve it, requires: [approver] }
+      - { id: hold, label: Not yet, recommended: true }
+  approved:
+    type: record
+    action: update
+    kind: lab-protocol
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: approved, approved_by: "{{ nodes.approve.output.fields.approver }}", approved_on: "{{ today() }}" }
+edges:
+  - draft -> save -> approve
+  - { from: approve, to: approved, when: "output.choice == 'approve'" }
+outputs:
+  protocol: nodes.save.output.id

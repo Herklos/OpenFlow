@@ -1,0 +1,11 @@
+version: 1
+cases:
+  - name: new codes are registered once and known ones left alone
+    inputs: { file: inbox/samples/a.csv }
+    records: { lab-sample: [ { title: A1, code: A1, location: Shelf 1 } ] }
+    nodes:
+      rows: { output: [ { code: A1, material: soil, location: Shelf 9, experiment: "" }, { code: B2, material: water, location: Fridge, received: "2027-01-02", use_by: "2027-02-02", experiment: EXP-1 } ] }
+    expect:
+      path: [rows, have, split, add]
+      outputs: { added: 1, already_known: A1 }
+      records: { lab-sample: [ { id: SMPL-1, location: Shelf 1 }, { id: SMPL-2, code: B2, use_by: "2027-02-02" } ] }

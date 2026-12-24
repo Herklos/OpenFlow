@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: planned under an approved protocol
+    inputs: { protocol: PROT-1, question: Does it dissolve }
+    records: { lab-protocol: [ { title: Mix, status: approved } ] }
+    expect:
+      path: [get, plan, save]
+      skipped: [refuse]
+      records: { lab-experiment: [ { id: EXP-1, protocol: PROT-1, status: planned } ] }
+  - name: a draft protocol cannot be used
+    inputs: { protocol: PROT-1, question: Does it dissolve }
+    records: { lab-protocol: [ { title: Mix } ] }
+    expect:
+      path: [get, refuse]
+      skipped: [plan, save]
+      records: { lab-experiment: [] }

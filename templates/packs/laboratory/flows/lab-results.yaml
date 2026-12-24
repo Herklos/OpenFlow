@@ -1,0 +1,78 @@
+version: 1
+title: Check results against the protocol
+description: Read a measurements CSV (columns sample, measure, value, unit), set it against the protocol's acceptance criteria and ask a scientist to judge. The data file is not changed.
+inputs:
+  experiment: { type: string, title: Experiment, kind: lab-experiment, required: true }
+  file: { type: string, title: Results CSV, required: true, description: "Such as results/exp-1.csv" }
+nodes:
+  get: { type: record, action: get, kind: lab-experiment, record: "{{ inputs.experiment }}", required: true }
+  protocol: { type: record, action: get, kind: lab-protocol, record: "{{ nodes.get.output.fields.protocol }}", required: true }
+  rows:
+    type: file
+    action: read
+    path: "{{ inputs.file }}"
+    format: csv
+    columns: { sample: string, measure: string, value: string, unit: string }
+  known: { type: record, action: find, kind: lab-sample, where: "record.code in pluck(nodes.rows.output, 'sample')", limit: 5000 }
+  strangers:
+    type: set
+    values: { codes: "{{ join(difference(unique(pluck(nodes.rows.output, 'sample')), pluck(nodes.known.output, 'fields.code')), ', ') }}" }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: laboratory-results.md
+    output:
+      type: object
+      required: [summary, criteria]
+      properties:
+        summary: { type: string }
+        criteria:
+          type: array
+          items:
+            type: object
+            required: [criterion, result, why]
+            properties:
+              criterion: { type: string }
+              result: { type: string, enum: [cannot-tell, not-met, met] }
+              why: { type: string }
+  measured: { type: record, action: update, kind: lab-experiment, record: "{{ inputs.experiment }}", fields: { status: measured } }
+  judge:
+    type: human
+    prompt: |
+      {{ inputs.experiment }} {{ nodes.get.output.title }}, protocol {{ nodes.protocol.output.id }}, {{ len(nodes.rows.output) }} rows from {{ inputs.file }}
+      {{ nodes.strangers.output.codes ? 'Sample codes not on record: ' + nodes.strangers.output.codes : '' }}
+
+      {{ nodes.check.output.summary }}
+
+      {{ lines(nodes.check.output.criteria, '- {result}: {criterion} ({why})') }}
+
+      Open the data yourself before judging; the model only reads what is in the file.
+    fields:
+      judge: { type: string, title: Your name }
+      finding: { type: string, title: Your conclusion, format: multiline }
+    options:
+      - { id: accepted, label: Accept, requires: [judge, finding] }
+      - { id: repeat, label: Repeat it, requires: [judge, finding] }
+      - { id: rejected, label: Reject, requires: [judge, finding] }
+      - { id: later, label: Later, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: lab-experiment
+    record: "{{ inputs.experiment }}"
+    fields:
+      status: "{{ nodes.judge.output.choice }}"
+      judged_by: "{{ nodes.judge.output.fields.judge }}"
+      finding: "{{ nodes.judge.output.fields.finding }}"
+  log:
+    type: record
+    action: note
+    kind: lab-experiment
+    record: "{{ inputs.experiment }}"
+    text: "Results read from {{ inputs.file }} ({{ len(nodes.rows.output) }} rows). {{ nodes.judge.output.choice }} by {{ nodes.judge.output.fields.judge }}."
+edges:
+  - get -> protocol -> rows -> known -> strangers -> check -> measured -> judge
+  - { from: judge, to: close, when: "output.choice != 'later'" }
+  - { from: close, to: log }
+outputs:
+  choice: nodes.judge.output.choice

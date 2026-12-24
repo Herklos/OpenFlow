@@ -10,6 +10,7 @@ nodes:
     type: file
     action: read
     path: "{{ inputs.file }}"
+    format: csv
     columns: { campaign: string, spend: number, clicks: number, leads: number }
   campaigns: { type: record, action: find, kind: campaign, where: "record.id in pluck(nodes.rows.output, 'campaign')" }
   totals:

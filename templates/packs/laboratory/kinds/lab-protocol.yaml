@@ -1,0 +1,11 @@
+version: 1
+title: Protocols
+prefix: PROT
+statuses:
+  - { id: draft, title: To approve }
+  - { id: approved }
+  - { id: retired, done: true }
+fields:
+  criteria: { type: string, title: Acceptance criteria, format: multiline }
+  approved_by: { type: string, title: Approved by }
+  approved_on: { type: string, title: Approved on, format: date }

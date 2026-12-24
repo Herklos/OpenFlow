@@ -1,0 +1,38 @@
+version: 1
+title: Register samples from a CSV
+description: Put a sample list in inbox/samples/ with the columns code, material, location, received, use_by and experiment. Codes not yet on record become samples; known ones are left alone and listed.
+inputs:
+  file: { type: string, title: Sample CSV, required: true, description: "Such as inbox/samples/delivery.csv" }
+triggers:
+  - { type: files, paths: ["inbox/samples/*.csv"], inputs: { file: "{{ file.path }}" } }
+nodes:
+  rows:
+    type: file
+    action: read
+    path: "{{ inputs.file }}"
+    format: csv
+    columns: { code: string, material: string, location: string, received: date, use_by: date, experiment: string }
+  have: { type: record, action: find, kind: lab-sample, limit: 5000 }
+  split:
+    type: set
+    values:
+      new: "{{ difference(difference(unique(pluck(nodes.rows.output, 'code')), pluck(nodes.have.output, 'fields.code')), ['']) }}"
+      known: "{{ join(difference(unique(pluck(nodes.rows.output, 'code')), difference(unique(pluck(nodes.rows.output, 'code')), pluck(nodes.have.output, 'fields.code'))), ', ') }}"
+  add:
+    type: record
+    action: create
+    kind: lab-sample
+    for_each: { items: nodes.split.output.new, max_parallel: 1 }
+    fields:
+      title: "{{ item }} {{ first(where(nodes.rows.output, 'code', item)).material }}"
+      code: "{{ item }}"
+      material: "{{ first(where(nodes.rows.output, 'code', item)).material }}"
+      location: "{{ first(where(nodes.rows.output, 'code', item)).location }}"
+      received_on: "{{ first(where(nodes.rows.output, 'code', item)).received }}"
+      use_by: "{{ first(where(nodes.rows.output, 'code', item)).use_by }}"
+      experiment: "{{ first(where(nodes.rows.output, 'code', item)).experiment }}"
+edges:
+  - rows -> have -> split -> add
+outputs:
+  added: len(nodes.split.output.new)
+  already_known: nodes.split.output.known

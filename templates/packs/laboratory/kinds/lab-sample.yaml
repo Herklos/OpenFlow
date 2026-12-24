@@ -1,0 +1,15 @@
+version: 1
+title: Samples
+prefix: SMPL
+statuses:
+  - { id: stored }
+  - { id: in-use, title: In use }
+  - { id: used-up, title: Used up, done: true }
+  - { id: discarded, done: true }
+fields:
+  code: { type: string }
+  material: { type: string }
+  location: { type: string }
+  experiment: { type: string }
+  received_on: { type: string, title: Received, format: date }
+  use_by: { type: string, title: Use by, format: date, deadline: true }
