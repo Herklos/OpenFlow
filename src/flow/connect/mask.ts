@@ -42,6 +42,11 @@ export function register(value: string): void {
   cached = undefined
 }
 
+/** For a value that no longer opens anything, such as the token of an attempt that ended. */
+export function forget(value: string): void {
+  if (values.delete(value)) cached = undefined
+}
+
 /** Longest first, so a whole encoding is replaced before a part of it. */
 const patterns = (): string[] => cached ??= [...new Set([...values].flatMap(forms))].sort((a, b) => b.length - a.length)
 

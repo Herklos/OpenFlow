@@ -4,6 +4,7 @@ import { isObject } from "../def/expr-eval.ts"
 import { references } from "../def/expr-parse.ts"
 import { segments } from "../def/template.ts"
 import type { Connection, FlowsConfig, Json } from "../types.ts"
+import { parseHttpTools } from "../gateway/http-tools.ts"
 
 export function parseSecrets(problems: Problems, raw: Json | undefined): FlowsConfig["secrets"] {
   if (raw === undefined || raw === null) return
@@ -53,7 +54,7 @@ function connection(problems: Problems, path: string, value: Json, secrets: Flow
     return
   }
   const stdio = type === "mcp" && reader.get("command") !== undefined
-  const keys = type === "http" ? ["base_url", "headers"] : stdio ? ["command", "env", "sandbox"] : ["url", "headers"]
+  const keys = type === "http" ? ["base_url", "headers", "tools"] : stdio ? ["command", "env", "sandbox"] : ["url", "headers"]
   knownKeys(problems, path, value, ["type", "title", "timeout", "timeout_ms", ...keys])
   const title = reader.string("title")
   const timeout = duration(reader, "timeout")
@@ -73,7 +74,9 @@ function connection(problems: Problems, path: string, value: Json, secrets: Flow
   const url = address(problems, at(path, key), reader.string(key))
   const headers = map("headers")
   if (url === undefined) return
-  return type === "http" ? { ...common, type, base_url: url, headers } : { ...common, type, url, headers }
+  if (type === "mcp") return { ...common, type, url, headers }
+  const tools = parseHttpTools(problems, at(path, "tools"), reader.get("tools"))
+  return { ...common, type, base_url: url, headers, ...(tools ? { tools } : {}) }
 }
 
 export function parseConnections(problems: Problems, raw: Json | undefined, secrets: FlowsConfig["secrets"]): FlowsConfig["connections"] {

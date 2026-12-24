@@ -1,4 +1,5 @@
 // One turn of a conversation: asking the person, or having the agent reply or write the output.
+import { journalHooks } from "../gateway/hooks.ts"
 import { outputContract, runAgent, type AgentJob } from "../run/exec/agent.ts"
 import { ensureTree } from "../run/exec/worktree.ts"
 import { offered } from "../run/exec/human.ts"
@@ -106,7 +107,7 @@ export function launchChat(host: Host, live: Live, node: ChatNode, position: Pos
     refusal: (other) => host.refusal(live, node, other),
   }
   host.start(live, position, async (signal) => {
-    const outcome = await runAgent(job, signal)
+    const outcome = await runAgent({ ...job, journal: journalHooks(host, live, position, signal) }, signal)
     if (outcome.status !== "succeeded") return outcome
     const { output, ...rest } = outcome
     return writing ? { ...rest, draft: output ?? null } : { ...rest, reply: (output as { text: string }).text }

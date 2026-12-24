@@ -11,6 +11,7 @@ import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
 import { prepareFlow } from "./exec/flow.ts"
 import { TERMINAL, unitKey, type Unit } from "./fold.ts"
+import { answer } from "../gateway/asks.ts"
 import { journalPath } from "./journal.ts"
 import { newRunId, type Host, type Live } from "./live.ts"
 
@@ -97,6 +98,7 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
   if (node.type === "chat" && request.chat) return endChat(host, live, node, unit, gesture)
   host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner" })
+  if (request.kind === "tool") answer(live, { node: gesture.node, visit: state.visit, index: unit.index, attempt: unit.attempts }, gesture.choice === "allow", gesture.note)
   return { ok: true, run: live.id }
 }
 

@@ -376,6 +376,34 @@ knowledge:
 - `paths` follow the rules of `file` nodes: nothing outside the project, `.git`, `.flows` or `secrets.env`, and no links. A file over 2 MB or one that is not text is left out.
 - `openflow search --in <source> <words>` shows what a flow would find (`--limit`, `--json`); without words it brings the index up to date and counts what it holds, and `--rebuild` starts it over.
 - In a flow test a `search` node gives an empty list, or `{output}`; `{run: true}` searches the copy of the project.
+## Agents that use connections
+
+```yaml
+# on an agent node
+connections: [notes, { name: helpdesk, tools: [search, "get_*"], write: ask }]
+max_tool_calls: 100
+```
+
+```yaml
+# .flows/config.yaml: an http connection says which requests an agent may make
+helpdesk:
+  type: http
+  base_url: "https://help.example.com/api"
+  headers: { authorization: "Bearer ${{ secret.helpdesk }}" }
+  tools:
+    - { name: get_ticket, path: "/tickets/{id}", arguments: { id: { required: true } } }
+    - { name: reply, method: POST, path: "/tickets/{id}/reply", arguments: { id: { required: true }, text: { type: string } } }
+```
+
+The agent gets the granted tools, named `<connection>_<tool>`; `tools` takes names with `*`, and left out means all. A tool of an `http` connection has `name`, `method` (GET), `path` (under `base_url`; `{x}` takes the argument `x`), `description`, `arguments` (`type`, `description`, `required`) and `effect`. The other arguments go into the query of a GET, HEAD or DELETE, else into a JSON body. What writes is decided as for `tool` nodes.
+
+**Writes.** `write: refuse` (default) leaves writing tools out of the list and refuses a call of one. `allow` makes the call. `ask` holds the call and puts a request of kind `tool` in `openflow needs`, with the connection, the tool and the exact arguments; answer `openflow decide <run> <node> allow|refuse`. The wait counts neither against `timeout` nor `idle_timeout`. After a restart the question is gone with its attempt, the call is not made, and `on_interrupt` applies. A write is journaled (`write_sent`) before it leaves; an attempt that has written is not retried or given to a fallback model, and after a restart a person is asked.
+
+Each call is a line in the node's log and an event `tool_called`. A result is masked, cut at 100 KB and labelled as text from outside. One attempt makes at most `max_tool_calls` (100).
+
+**How the agent gets them.** For each attempt the host opens an MCP server on 127.0.0.1 with a token of its own, which stops working when the attempt ends. Secrets stay in the host. An opencode session carries the address in its metadata, and the OpenFlow plugin (also handed to the server OpenFlow starts, for worktrees; an attached server needs `openflow init` and a restart) offers that session its own tools and no other. A command provider needs `{mcp_config}` in its command (claude: `--mcp-config, "{mcp_config}", --allowedTools, mcp__openflow`), a JSON file of the form `claude` reads; a CLI that only starts commands runs `openflow mcp`, which takes `OPENFLOW_MCP_URL` and `OPENFLOW_MCP_TOKEN` from its environment. A command provider without `{mcp_config}` fails `validate`.
+
+The token is kept from the journal and logs, but opencode stores it with the session and the config file of a command provider can be read by its user while the attempt runs. An agent with an unsandboxed shell could find the token of another attempt running at the same time.
 
 ## Records
 
@@ -509,7 +537,7 @@ When every case of a file runs, a coverage line names the nodes and edges none o
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt). `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt), `tool_called` (node, visit, index?, attempt, connection, tool, arguments_hash, ok). A `node_waiting` whose request is of kind `tool` leaves the attempt running. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
 
@@ -564,7 +592,7 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 | `graph` | `flow` | a domain: the flows, their subflow calls and flow triggers, with run counts. A flow, or with `flow:`, its nodes and edges |
 | `timeline` | `days` (7) | runs that are still going or ended in the window, at most 200 |
 | `table` | `columns: [{title, value, format, unit}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
-| `needs` | | decisions, interrupted nodes and runs paused over their budget, in child runs too |
+| `needs` | | decisions, writes an agent asks to make, interrupted nodes and runs paused over their budget, in child runs too |
 | `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, at most 1000 rows. A board groups by `group_by` (`status`), at most 100 rows a column; a calendar uses `date_field` (`created_at`); a tree hangs on a link to the same kind |
 | `figures` | `kind`, `where`, `figures`, `by`, `measure` | sums and counts over the records of a kind, and a bar per group or period |
 | `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |

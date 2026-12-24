@@ -7,6 +7,7 @@ import { boardRoot } from "../root.ts"
 import { effectiveSandboxDirs, ENV_NAME, protectedPaths, readDenies, sandboxEnv, sandboxStatus, shellEffect, wrapShell, writesProtected, type Rule } from "../sandbox.ts"
 import { secretsPath } from "./connect/secrets.ts"
 import { loadConfig, loadFlows } from "./def/index.ts"
+import { gatewayHooks } from "./gateway/hooks.ts"
 import { writeGesture } from "./host/inbox.ts"
 import { listRuns, readRun } from "./run/index.ts"
 import type { RunState } from "./types.ts"
@@ -133,6 +134,8 @@ export default {
         },
       },
     ]
+
+    await gatewayHooks(ctx)
 
     await ctx.tool.transform((editor: any) => {
       for (const def of tools)

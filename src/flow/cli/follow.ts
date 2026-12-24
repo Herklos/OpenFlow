@@ -21,6 +21,8 @@ export type Follow = {
   decide?: (gesture: Gesture) => Promise<string | undefined>
   /** Takes the person's answer in place of the question-by-question prompt. */
   ask?: (needs: NeedItem[]) => Promise<Gesture | undefined>
+  /** Set when this process runs the attempts: how to answer from elsewhere. Leaving would end an attempt that asks about a write. */
+  holds?: (need: NeedItem) => string
 }
 
 export type Outcome = { run?: RunState; needs: NeedItem[]; lost?: boolean; /** Only a date this far off moves the run. */ until?: string }
@@ -111,6 +113,7 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
   let settled = ""
   let steady = 0
   let queued = false
+  const told = new Set<string>()
   const { max_runs } = loadConfig(root).config
   const flush = () => {
     const tree = treeOf(root, id)
@@ -154,10 +157,18 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
     settled = stamp
     if (steady >= 2) {
       if (far) return { run, needs, until: date }
-      const gesture = options.decide && needs[0] ? await (options.ask ? options.ask(needs) : ask(context, needs[0], signal)) : undefined
-      if (!gesture) return { run, needs }
-      const refused = await options.decide!(gesture)
-      if (refused) context.err(refused)
+      const key = (need: NeedItem) => `${need.run}/${need.node}/${need.index ?? ""}/${need.request.since}`
+      const held = options.holds && needs.some((need) => need.request.kind === "tool")
+      const next = needs.find((need) => !told.has(key(need)))
+      const gesture = options.decide && next ? await (options.ask ? options.ask(needs) : ask(context, next, signal)) : undefined
+      if (gesture) {
+        const refused = await options.decide!(gesture)
+        if (refused) context.err(refused)
+      } else if (!held) return { run, needs }
+      else if (next) {
+        told.add(key(next))
+        print(`the step waits while you are asked; answer in another terminal: ${options.holds!(next)}`)
+      }
       steady = 0
     }
     if (signal.aborted) return { run, needs }

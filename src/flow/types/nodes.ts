@@ -52,7 +52,14 @@ export type NodeBase = {
 /** A small JSON-schema subset: type, properties, required, items, enum. */
 export type OutputSchema = Look & { type: "object" | "array" | "string" | "number" | "boolean"; properties?: Record<string, OutputSchema>; required?: string[]; items?: OutputSchema; enum?: Json[]; description?: string }
 
+/** One entry of `connections:`. `tools` are names, `*` matches any text; left out, every tool. */
+export type ConnectionGrant = { name: string; tools?: string[]; write: "refuse" | "ask" | "allow" }
+
 export type AgentNode = NodeBase & {
+  /** Connections whose tools the agent may call while it works. */
+  connections?: ConnectionGrant[]
+  /** Calls of those tools in one attempt. Default 100. */
+  max_tool_calls?: number
   type: "agent"
   /** Name in config.yaml `providers`. */
   provider: string
@@ -142,6 +149,9 @@ export type ChatNode = NodeBase & {
   /** Counted from the first question of the conversation. */
   due?: string
   remind?: string
+  knowledge?: KnowledgeUse[]
+  connections?: ConnectionGrant[]
+  max_tool_calls?: number
   access?: "write" | "read"
   worktree_of?: string
   env: Record<string, string>

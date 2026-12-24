@@ -95,8 +95,11 @@ export type FlowsConfig = {
   /** A secret comes from the environment or from .flows/secrets.env, which git ignores. It is read as `secret.<name>`. */
   secrets?: Record<string, { env: string }>
 }
+export type HttpToolArgument = { type: "string" | "number" | "integer" | "boolean" | "object" | "array"; description?: string; required?: boolean }
+/** `{name}` in `path` takes the argument of that name; the others go into the query, or into a JSON body. */
+export type HttpTool = { name: string; description?: string; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; path: string; arguments: Record<string, HttpToolArgument>; /** Left out: GET and HEAD read, the others write. */ effect?: "read" | "write" }
 export type Connection = { title?: string; timeout_ms?: number } & (
-  | { type: "http"; base_url: string; headers: Record<string, string> }
+  | { type: "http"; base_url: string; headers: Record<string, string>; /** What an agent may call. */ tools?: HttpTool[] }
   | { type: "mcp"; url: string; headers: Record<string, string> }
   | { type: "mcp"; command: string[]; env: Record<string, string>; sandbox: boolean }
 )

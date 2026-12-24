@@ -23,12 +23,13 @@ providers:
   # with same_family.
   #
   # Claude Code. These flags are the ones `claude --help` lists (-p, --output-format,
-  # --model, --permission-mode, --resume). result, session_id and total_cost_usd are
+  # --model, --permission-mode, --resume, --mcp-config, --allowedTools). The last two
+  # give it the tools of a node's `connections:`. result, session_id and total_cost_usd are
   # the fields of its JSON result. The sandbox drops variables it was not told about:
   # add ANTHROPIC_* to sandbox.env_allow if you sign in with an API key.
   # claude:
   #   type: command
-  #   command: [claude, -p, --output-format, json, --model, "{model}", --permission-mode, acceptEdits]
+  #   command: [claude, -p, --output-format, json, --model, "{model}", --permission-mode, acceptEdits, --mcp-config, "{mcp_config}", --allowedTools, mcp__openflow]
   #   prompt: stdin
   #   result: json
   #   result_path: result

@@ -11,6 +11,7 @@ import { cancel, decide, pause, resume, retry } from "./gestures.ts"
 import { init } from "./init.ts"
 import { add } from "./packs/add.ts"
 import { packs } from "./packs/manage.ts"
+import { mcp } from "./mcp/mcp.ts"
 import { kinds, records, search } from "./records/read.ts"
 import { record } from "./records/record.ts"
 import { run } from "./run.ts"
@@ -61,6 +62,7 @@ const COMMANDS: Record<string, Entry> = {
   limits: { run: limits, usage: USAGE.limits, summary: "Daily spending caps: what is set, spent and left." },
   connections: { run: connections, usage: USAGE.connections, summary: "The outside services, what they still need, and their tools." },
   call: { run: call, usage: USAGE.call, summary: "Try one tool of an MCP connection; --write for one that may write." },
+  mcp: { run: mcp, usage: USAGE.mcp, summary: "The tools of a running step over stdio; OpenFlow sets what it needs." },
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
   up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
   web: { run: web, usage: USAGE.web, summary: "Serve the web page alone." },
@@ -74,7 +76,7 @@ const GROUPS: [string, string[]][] = [
   ["answer", ["needs", "decide", "talk", "say"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
   ["records", ["records", "record", "search", "kinds"]],
-  ["money and models", ["limits", "providers", "models", "connections", "call"]],
+  ["money and models", ["limits", "providers", "models", "connections", "call", "mcp"]],
   ["packs", ["add", "packs"]],
 ]
 
