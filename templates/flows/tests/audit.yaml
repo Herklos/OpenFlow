@@ -1,0 +1,16 @@
+# openflow test audit
+version: 1
+cases:
+  - name: the report is saved after a note
+    inputs: { subject: the deploy script }
+    nodes:
+      approve: [ { choice: changes, note: check the rollback }, { choice: approve } ]
+    expect:
+      visits: { audit: 2 }
+      path: [audit, approve, audit, approve, save]
+  - name: a rejected report is not saved
+    inputs: { subject: the deploy script }
+    nodes:
+      approve: { choice: reject }
+    expect:
+      skipped: [save]

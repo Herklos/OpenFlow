@@ -1,0 +1,60 @@
+# openflow test build-task. Reviews accept and scripts pass unless a case says otherwise.
+version: 1
+cases:
+  - name: accepted work is merged
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      commit: { output: { stdout: "abc123\n" } }
+    expect:
+      path: [build, commit, test, review, approve, merge]
+      skipped: [stuck]
+      outputs: { approved: true, merged: true, commit: abc123 }
+  - name: a failing check and a rejection go back to the builder
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      test: [ { fail: "1 test failed" }, { output: {} } ]
+      review:
+        - { output: { verdict: reject, notes: no help text } }
+        - { output: { verdict: accept, notes: ok } }
+    expect:
+      visits: { build: 3, review: 2, approve: 1 }
+      outputs: { merged: true }
+  - name: a commit that never works asks a person, who stops
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      commit: { fail: nothing to commit }
+    expect:
+      visits: { build: 4, stuck: 1 }
+      skipped: [approve, merge]
+      outputs: { approved: false, merged: false }
+  - name: a check that never passes can be overridden and left on its branch
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      test: { fail: "1 test failed" }
+      stuck: { choice: override }
+      approve: { choice: keep }
+    expect:
+      visits: { build: 4 }
+      path: [stuck, approve]
+      outputs: { approved: true, merged: false }
+  - name: a blocked review asks a person
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      review: { output: { verdict: blocked, notes: the task is unclear } }
+    expect:
+      visits: { build: 1, stuck: 1 }
+  - name: rejected three times over
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      review: { output: { verdict: reject, notes: no } }
+    expect:
+      visits: { build: 4, stuck: 1 }
+      skipped: [approve]
+  - name: the person sends it back, then rejects it
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      approve: [ { choice: changes, note: rename the flag }, { choice: reject } ]
+    expect:
+      visits: { build: 2, approve: 2 }
+      skipped: [merge]
+      outputs: { approved: false }

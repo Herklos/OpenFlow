@@ -1,0 +1,193 @@
+// Runs one case on the real engine: agents answer through a test provider, people through `decide`,
+// scripts and subflows through the engine's stub hook. Time is moved by hand.
+import { loadConfig, renderTemplate } from "../def/index.ts"
+import { prepareChild } from "../run/exec/flow.ts"
+import { fail, messageOf, type Outcome } from "../run/exec/outcome.ts"
+import { Engine, readEvents } from "../run/index.ts"
+import type { EngineOptions } from "../run/index.ts"
+import { textOf, type Scope } from "../run/scope.ts"
+import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowsConfig, type RunState, type ScriptNode } from "../types.ts"
+import type { Case, Step } from "./file.ts"
+import { scratch } from "./scratch.ts"
+import { defaultChoice, defaultOutput, pick } from "./steps.ts"
+
+const MAX_STARTS = 300
+const MAX_REAL_MS = 60_000
+const TOP = "r-test"
+/** Failures that mean the flow itself is broken, even when an edge handles them. */
+const BROKEN = new Set(["prompt_failed", "script_setup", "template_failed", "engine_error", "invalid_inputs", "unknown_flow"])
+
+export type CaseRun = {
+  run?: RunState
+  /** Node starts of the top run, in order. */
+  path: { node: string; visit: number }[]
+  taken: string[]
+  /** Why the case could not be judged by `expect`. */
+  trouble?: string
+}
+
+function renderScript(node: ScriptNode, scope: Scope) {
+  const render = (value: string) => textOf(renderTemplate(value, scope))
+  if (node.run !== undefined) renderTemplate(node.run, scope, { shell: true })
+  for (const value of [...Object.values(node.env), ...node.args, node.stdin ?? "", node.cwd ?? ""]) render(value)
+}
+
+type Look = (run: string, node: string) => { key: string; node: FlowNode } | undefined
+
+function scripted(look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>, starts: () => void, root: string, config: () => FlowsConfig) {
+  return (node: FlowNode, visit: number, scope: Scope): Outcome | undefined => {
+    starts()
+    const found = look((scope.run as { id: string }).id, node.id)
+    const step = pick(steps[found?.key ?? node.id], visit)
+    if (node.type !== "script" && node.type !== "flow" && node.type !== "set") return
+    try {
+      if (node.type === "script") {
+        if (node.worktree_of !== undefined && !(scope.nodes as Record<string, { worktree: unknown }>)[node.worktree_of]?.worktree) {
+          return fail("no_worktree", `"${node.worktree_of}" has no worktree yet`, false)
+        }
+        if (step?.kind === "run") return
+        renderScript(node, scope)
+      } else if (node.type === "flow") {
+        // The inputs of a subflow are checked even when the child does not run.
+        const prepared = prepareChild(root, config(), node, scope)
+        if (!prepared.ok) return fail(prepared.error, prepared.message, false)
+      }
+    } catch (e) {
+      return fail("script_setup", messageOf(e), false)
+    }
+    if (node.type === "set" && !step) return
+    if (node.type === "flow" && step?.kind === "run") return
+    return stubbed(node, step, flows)
+  }
+}
+
+function stubbed(node: FlowNode, step: Step | undefined, flows: Map<string, FlowDef>): Outcome {
+  if (step?.kind === "fail") {
+    const exit = typeof step.code === "number" ? step.code : 1
+    if (node.type !== "script") return fail(String(step.code ?? "test_failure"), step.message)
+    const code = typeof step.code === "string" ? step.code : "exit_code"
+    const output = { stdout: "", stderr: step.message, exit_code: exit }
+    return { ...fail(code, `exit code ${exit}: ${step.message}`), output, exit_code: exit }
+  }
+  let output = step?.kind === "output" ? step.output : defaultOutput(node, flows)
+  const text = node.type === "script" && node.output_as !== "json"
+  if (text) output = { stdout: "", stderr: "", exit_code: 0, ...(output as object) }
+  return { status: "succeeded", output, ...(node.type === "script" ? { exit_code: 0 } : {}) }
+}
+
+function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>): AgentProvider {
+  return {
+    name,
+    async run(request: AgentRequest) {
+      const { key, node } = look(request.run, request.node)!
+      const step = pick(steps[key], request.visit)
+      if (step?.kind === "fail") throw new ProviderError(String(step.code ?? "test_failure"), step.message)
+      const output = step?.kind === "output" ? step.output : defaultOutput(node, flows)
+      const reply = node.type === "agent" && !node.output ? (output as { text: string }).text : JSON.stringify(output)
+      return { text: reply, session: `s-${request.node}`, model: request.model }
+    },
+  }
+}
+
+export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>): Promise<CaseRun> {
+  const config = loadConfig(project).config
+  const whole = Object.values(test.nodes).some((steps) => steps.some((s) => s.kind === "run"))
+  const branch = config.base_branch ?? "main"
+  const space = scratch(project, whole, branch)
+  const { root } = space
+  const settings = (): FlowsConfig => ({ ...loadConfig(root).config, worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch })
+
+  let engine: Engine
+  let skew = 0
+  let starts = 0
+  let trouble: string | undefined
+  let timer: { at: number; fn: () => void } | undefined
+  const runs = new Set<string>([TOP])
+  const look: Look = (id, node) => {
+    runs.add(id)
+    const run = engine.get(id)
+    const found = run?.def.nodes.find((n) => n.id === node)
+    if (!run || !found) return
+    let key = node
+    for (let up = run.parent; up; up = engine.get(up.run)?.parent) key = `${up.node}.${key}`
+    return { key, node: found }
+  }
+  const count = () => {
+    if (++starts <= MAX_STARTS) return
+    trouble = `the case did not end after ${MAX_STARTS} node starts: a loop never leaves. Give a node in it a step that ends it`
+    throw new Error(trouble)
+  }
+  const answer = scripted(look, test.nodes, flows, count, root, settings)
+  const options: EngineOptions = {
+    root,
+    config: settings,
+    providers: new Map(Object.keys(config.providers).map((name) => [name, testProvider(name, look, test.nodes, flows)])),
+    now: () => new Date(Date.now() + skew),
+    setTimer: (fn, ms) => (timer = { at: Date.now() + skew + ms, fn }),
+    clearTimer: (handle) => { if (handle === timer) timer = undefined },
+    killGraceMs: 200,
+    stub: (node, at, scope) => answer(node, at.visit, scope),
+  }
+  engine = new Engine(options)
+
+  /** A real script in progress, for which time must pass as it does. */
+  const working = () => whole && [...runs].some((id) => Object.values(engine.get(id)?.nodes ?? {}).some((n) =>
+    n.status === "running" && engine.get(id)!.def.nodes.find((d) => d.id === n.id)!.type === "script"))
+
+  const settle = async (deadline: number) => {
+    let quiet = false
+    void engine.idle(TOP).then(() => { quiet = true })
+    while (!quiet) {
+      await new Promise((r) => setImmediate(r))
+      if (quiet) break
+      if (Date.now() > deadline) return void (trouble ??= `the case did not end within ${MAX_REAL_MS / 1000}s of real time`)
+      const busy = working()
+      if (timer && (!busy || Date.now() + skew >= timer.at)) {
+        skew += Math.max(0, timer.at - Date.now() - skew)
+        const { fn } = timer
+        timer = undefined
+        fn()
+      } else if (busy) await new Promise((r) => setTimeout(r, 10))
+    }
+  }
+
+  try {
+    await engine.open()
+    const started = await engine.apply({ type: "start", flow, inputs: test.inputs, run: TOP })
+    if (!started.ok) return { path: [], taken: [], trouble: `the run did not start: ${started.message}` }
+    const deadline = Date.now() + MAX_REAL_MS
+    while (!trouble) {
+      await settle(deadline)
+      const need = engine.needs()[0]
+      if (!need || trouble) break
+      if (need.request.kind !== "human") {
+        trouble = `"${need.node}" was interrupted`
+        break
+      }
+      const { key, node } = look(need.run, need.node)!
+      const visit = engine.get(need.run)!.nodes[need.node]!.visit
+      const step = pick(test.nodes[key], visit)
+      const given = step?.kind === "choice" ? step : undefined
+      const choice = given?.choice ?? (node.type === "human" ? defaultChoice(node) : "")
+      count()
+      const decided = await engine.apply({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note: given?.note, fields: given?.fields })
+      if (!decided.ok) trouble = `cannot answer "${key}": ${decided.message}${given ? "" : " (give it a step with choice and fields)"}`
+    }
+    const events = readEvents(root, TOP)
+    for (const id of runs) {
+      for (const event of readEvents(root, id)) {
+        const error = event.type === "attempt_finished" ? (event.data.error as { code: string; message: string } | undefined) : undefined
+        if (error && BROKEN.has(error.code)) trouble ??= `"${event.data.node as string}" is broken: ${error.message}`
+      }
+    }
+    const path = events.filter((e) => e.type === "node_started").map((e) => ({ node: e.data.node as string, visit: e.data.visit as number }))
+    const taken = events.filter((e) => e.type === "edges_resolved")
+      .flatMap((e) => Object.entries(e.data.edges as Record<string, string>).filter(([, s]) => s === "taken").map(([id]) => id))
+    return { run: engine.get(TOP), path, taken, trouble }
+  } catch (e) {
+    return { path: [], taken: [], trouble: trouble ?? messageOf(e) }
+  } finally {
+    await engine.close()
+    space.remove()
+  }
+}

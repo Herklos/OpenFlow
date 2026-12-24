@@ -53,6 +53,7 @@ function closure(files: Map<string, Buffer>, name: string): Map<string, Buffer> 
   add(".gitignore")
   add("config.yaml")
   add(`flows/${name}.yaml`)
+  add(`tests/${name}.yaml`)
   return new Map([...files].filter(([path]) => keep.has(path)))
 }
 

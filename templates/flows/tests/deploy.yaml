@@ -1,0 +1,34 @@
+# openflow test deploy. No script runs, so nothing is deployed.
+version: 1
+cases:
+  - name: a verified deployment is recorded
+    inputs: { target: staging }
+    nodes:
+      preflight: { output: { stdout: "abc123\n" } }
+      save: { output: { path: docs/deployments/staging.md, commit: abc123 } }
+    expect:
+      path: [preflight, plan, gate, deploy, verify, accept, save]
+      outputs: { deployed: true, path: docs/deployments/staging.md }
+  - name: nothing is deployed without a yes
+    inputs: { target: production }
+    nodes:
+      gate: { choice: cancel }
+    expect:
+      skipped: [deploy, verify, save]
+      outputs: { deployed: false }
+  - name: a rejected verification goes back to the gate
+    inputs: { target: staging }
+    nodes:
+      verify:
+        - { output: { verdict: reject, notes: the health check fails } }
+        - { output: { verdict: accept, notes: ok } }
+    expect:
+      visits: { gate: 2, deploy: 2 }
+  - name: after three rejections a person still decides on the record
+    inputs: { target: staging }
+    nodes:
+      verify: { output: { verdict: reject, notes: the health check fails } }
+      accept: { choice: reject }
+    expect:
+      visits: { gate: 4, accept: 1 }
+      skipped: [save]

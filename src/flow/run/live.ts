@@ -1,8 +1,9 @@
 // A run the engine holds open, and what the engine's parts need from it.
-import type { AgentProvider, FlowsConfig, RunState } from "../types.ts"
+import type { AgentProvider, FlowNode, FlowsConfig, RunState } from "../types.ts"
 import type { Outcome } from "./exec/outcome.ts"
 import type { Fold } from "./fold.ts"
 import type { Journal } from "./journal.ts"
+import type { Scope } from "./scope.ts"
 
 export type Job = { controller: AbortController; done: Promise<void> }
 
@@ -26,6 +27,8 @@ export type EngineOptions = {
   onChange?: (run: RunState) => void
   /** Time between SIGTERM and SIGKILL for script process groups. */
   killGraceMs?: number
+  /** `openflow test` answers an attempt here, before any work is done. `undefined` runs the node for real. */
+  stub?: (node: FlowNode, at: Position, scope: Scope) => Outcome | undefined
 }
 
 export type Host = {

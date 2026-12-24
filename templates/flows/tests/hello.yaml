@@ -1,0 +1,18 @@
+# openflow test hello. A node without a step gives the smallest answer; a person takes the recommended or first option.
+version: 1
+cases:
+  - name: yes says goodbye
+    inputs: { name: Ada }
+    nodes:
+      print: { output: { stdout: "Hello, Ada\n" } }
+    expect:
+      status: succeeded
+      path: [greeting, print, ask, goodbye]
+      skipped: [stay]
+      outputs: { said: "Goodbye, Ada" }
+  - name: no stays
+    nodes:
+      ask: { choice: "no" }
+    expect:
+      skipped: [goodbye]
+      outputs: { said: Staying }
