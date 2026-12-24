@@ -1,5 +1,6 @@
 import { plainName } from "../data/format.ts"
-import type { FlowEdge, FlowNode, Json } from "../../../../src/flow/types.ts"
+import type { FlowEdge, FlowNode, Json, NodeState } from "../../../../src/flow/types.ts"
+import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { clip, duration } from "./format.ts"
 
 /** The engine numbers items from 0, as `--index` does. The page names them, so it leaves the number out. */
@@ -75,3 +76,13 @@ export function choiceLabel(node: FlowNode, output: Json | undefined): string | 
   const { choice } = output
   return node.options.find((o) => o.id === choice)?.label ?? choice
 }
+
+/** One of the parts a step works in: a proposal by its letter, who picks among them, or an item. */
+export function partName(index: number, state?: { proposals?: NodeState["proposals"] }): string {
+  if (!state?.proposals) return `item ${index + 1}`
+  const found = state.proposals.find((p) => p.index === index)
+  return found ? `proposal ${found.id}` : "the pick"
+}
+
+/** `, item 3` after the name of the step a question is about. Picking a proposal is about the whole step. */
+export const needItem = (need: Pick<NeedItem, "index" | "request">): string => (need.index === undefined || need.request.picking ? "" : `, item ${need.index + 1}`)

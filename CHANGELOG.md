@@ -9,10 +9,14 @@
 - `deadline: true` on a date field of a kind: an open record past it is shown as late.
 - Web page: filters, column totals, a choice of columns and New on every list of records. A bar opens the records it stands for. Ticked rows change together, copy, or save as CSV.
 - Web page: conversations with an agent, permission for a tool with exactly what it sends, and records from a CSV file or pasted cells, with a preview before anything is written.
-- Editor: conversations, files and knowledge searches as steps, and what an agent may look up and use.
+- Web page: proposals side by side, picked without seeing the models; roles and evaluations in Settings; packs in groups by kind of work.
+- Editor: conversations, files and knowledge searches as steps, and what an agent may look up and use. Agents take a role and can make several proposals.
 
 ### Changed
 - Web page: a long strip of screens has a menu with all of them, and a table takes the height there is.
+
+### Fixed
+- `openflow eval` works on flows that list their nodes, and asks once a case where a node has `proposals`.
 
 ## 0.16.1 - 2026-12-24
 

@@ -1,7 +1,7 @@
 // The throwaway project of one model and prompt: the flow rewritten there, never in the project.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, relative, resolve } from "node:path"
-import { parseDocument } from "yaml"
+import { isMap, isSeq, parseDocument } from "yaml"
 import { loadConfig, loadFlows } from "../def/index.ts"
 import { skillFile } from "../run/exec/agent.ts"
 import { scratches } from "../testing/scratch.ts"
@@ -31,13 +31,18 @@ function copySetup(project: string, root: string, config: FlowsConfig) {
 
 function rewrite(root: string, file: EvalFile, def: FlowDef, path: string, variant: Variant) {
   const document = parseDocument(readFileSync(path, "utf8"))
+  // `nodes:` is a map by id or a list of nodes that name themselves.
+  const nodes = document.get("nodes")
+  const place = (id: string) => (isSeq(nodes) ? nodes.items.findIndex((item) => isMap(item) && item.get("id") === id) : id)
   for (const node of agentNodes(def)) {
-    const at = (key: string) => ["nodes", node.id, key]
+    const at = (key: string) => ["nodes", place(node.id), key]
     // Who may judge whose work is a rule for real runs; here it would only stop a model from being tried.
     document.deleteIn(at("independent_of"))
     // An evaluation never writes outside: the tools that write are refused.
     if (node.connections) document.setIn(at("connections"), document.createNode(node.connections.map((grant) => ({ ...grant, write: "refuse" }))))
     if (file.node !== undefined && node.id !== file.node) continue
+    // One answer a case: several proposals would hide which model wrote it, and cost as many times more.
+    document.deleteIn(at("proposals"))
     if (variant.model !== undefined) {
       document.setIn(at("model"), variant.model)
       document.setIn(at("fallback_models"), document.createNode([]))

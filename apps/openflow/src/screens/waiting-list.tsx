@@ -11,14 +11,14 @@ import { autoText, dueInfo, sortNeeds } from "./model/due.ts"
 import { ago } from "../model/format.ts"
 import { StatusMark } from "../ui/status"
 import { Split, useSplitWide } from "../blocks/split"
-import { nodeTitle } from "../model/node-text.ts"
+import { needItem, nodeTitle } from "../model/node-text.ts"
 import { TextLink } from "../ui/text"
 import "../styles/domains.css"
 
 /** `since` tells a second question of the same step, after a loop, from the one already answered. */
 const keyOf = (n: NeedItem) => `${n.run}/${n.node}/${n.index ?? ""}/${n.request.since}`
 const hrefOf = (n: NeedItem) => `/run?id=${encodeURIComponent(n.run)}&node=${encodeURIComponent(n.node)}` as const
-const stepName = (n: NeedItem) => `${nodeTitle({ id: n.node, title: n.node_title })}${n.index === undefined ? "" : `, item ${n.index + 1}`}`
+const stepName = (n: NeedItem) => `${nodeTitle({ id: n.node, title: n.node_title })}${needItem(n)}`
 const leftText = (count: number) => (count ? `Answered. ${count} left.` : "Answered. Nothing else is waiting.")
 
 /**

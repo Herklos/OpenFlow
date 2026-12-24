@@ -63,6 +63,7 @@
 .of-bar .meta > span:not(.of-status) { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .of-bar .meta .id { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .of-bar .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.of-bar .tabs { min-width: 0; max-width: 100%; }
 .of-bar .tools .of-segmented { align-self: center; }
 .of-split { display: flex; flex: 1; min-height: 0; }
 .of-split > .of-page { display: flex; flex-direction: column; }

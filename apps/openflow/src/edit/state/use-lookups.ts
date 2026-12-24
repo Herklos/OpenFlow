@@ -1,5 +1,5 @@
 // What the forms offer to choose from: providers, skills and other flows.
-import type { FlowPayload, FlowsPayload, ProvidersPayload } from "../../../../../src/flow/web/contract.ts"
+import type { FlowPayload, FlowsPayload, ProvidersPayload, RolesPayload } from "../../../../../src/flow/web/contract.ts"
 import { useFlow } from "../../api/live.tsx"
 import { useResource } from "../../api/use-resource.ts"
 
@@ -7,7 +7,8 @@ export function useLookups() {
   const { client } = useFlow()
   const providers = useResource<ProvidersPayload>(client, "/providers", "")
   const flows = useResource<FlowsPayload>(client, "/flows", "")
-  return { providers: providers.data?.providers ?? [], skills: providers.data?.skills ?? [], knowledge: providers.data?.knowledge ?? [], flows: flows.data?.flows ?? [] }
+  const roles = useResource<RolesPayload>(client, "/roles", "")
+  return { roles: roles.data?.roles ?? [], providers: providers.data?.providers ?? [], skills: providers.data?.skills ?? [], knowledge: providers.data?.knowledge ?? [], flows: flows.data?.flows ?? [] }
 }
 
 export function useSubflow(name: string) {

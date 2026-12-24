@@ -629,7 +629,7 @@ cases:
 
 `openflow eval <name> [--models a,b] [--prompts x.md] [--repeat n] [--max-cost 2]` shows the calls per model and an estimate from catalog prices, then asks; with no terminal it needs `--yes`, and `--dry-run` only shows the plan. A call with no known price is counted as unpriced, never as free. `openflow eval` lists them.
 
-- Each case runs on the engine in a throwaway folder, as a test does: only the evaluated nodes ask a model, scripts, people and subflows answer as in a test, and tools that write are refused. The folder holds `.flows/` and the opencode settings, or the whole project for a node with `knowledge`, `access` or a worktree, or with `project: true` in the file.
+- Each case runs on the engine in a throwaway folder, as a test does: only the evaluated nodes ask a model, once a case also where they have `proposals`; scripts, people and subflows answer as in a test, and tools that write are refused. The folder holds `.flows/` and the opencode settings, or the whole project for a node with `knowledge`, `access` or a worktree, or with `project: true` in the file.
 - `--max-cost` and the daily caps are asked before every call, and what was spent counts for the caps like the calls of a run. An evaluation that stops says how far it got.
 - A judge sees the question, the inputs and the answer, never the model or the prompt name. One of the same family as the judged model is reported.
 - A case that did not run (a provider failed, a judge gave no verdict) is counted apart from one that failed its checks; a reply that breaks the output schema fails. With `repeat` a case reads `3 of 5`.

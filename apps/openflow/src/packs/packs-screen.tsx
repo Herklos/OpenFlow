@@ -8,7 +8,7 @@ import { StateWord } from "../settings/kit/state-word"
 import { Empty, Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Input } from "../ui/field"
-import { bringsText, findPacks, missing, orderPacks } from "./model.ts"
+import { bringsText, findPacks, groupPacks, missing, orderPacks } from "./model.ts"
 import { PackDetail } from "./pack-detail"
 import type { PackRow, PacksPayload } from "../../../../src/flow/web/contract.ts"
 import "../styles/settings.css"
@@ -40,7 +40,11 @@ export function PacksScreen() {
   const packs = found.data?.packs
   const [order, setOrder] = useState<string[]>()
   // The order is that of the first look: a pack stays where it is when it is added.
-  if (packs && !order) setOrder(orderPacks(packs).map((p) => p.name))
+  const [before, setBefore] = useState<string[]>([])
+  if (packs && !order) {
+    setOrder(orderPacks(packs).map((p) => p.name))
+    setBefore(packs.filter((p) => p.installed).map((p) => p.name))
+  }
   const place = (name: string) => ((order?.indexOf(name) ?? -1) + 1 || Number.MAX_SAFE_INTEGER)
   const shown = findPacks(packs ?? [], search).sort((a, b) => place(a.name) - place(b.name))
   return (
@@ -54,7 +58,12 @@ export function PacksScreen() {
           <p className="of-pack-intro">Ready-made flows, boards and records for a field of work. Adding one copies its files into your project, and you can change them there.</p>
           {found.error ? <LoadError error={found.error} /> : null}
           {!packs && !found.error ? <Loading lines={6} /> : null}
-          {shown.length ? <ul className="of-list">{shown.map((pack) => <li key={pack.name}><Row pack={pack} onAdded={() => setRound(round + 1)} /></li>)}</ul> : null}
+          {groupPacks(shown, (pack) => before.includes(pack.name)).map(([title, list]) => (
+            <div key={title} className="of-pack-group">
+              <h2>{title}</h2>
+              <ul className="of-list">{list.map((pack) => <li key={pack.name}><Row pack={pack} onAdded={() => setRound(round + 1)} /></li>)}</ul>
+            </div>
+          ))}
           {packs && !shown.length ? <Empty title={`No pack matches "${search.trim()}"`} action={<Button onPress={() => setSearch("")}>Clear the search</Button>} /> : null}
         </section>
       </div>

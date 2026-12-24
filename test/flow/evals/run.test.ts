@@ -8,7 +8,7 @@ import { compareResults, listResults, summarize } from "../../../src/flow/evals/
 import { runEval } from "../../../src/flow/evals/run.ts"
 import { Ledger } from "../../../src/flow/limits/ledger.ts"
 import { ProviderError, type AgentRequest } from "../../../src/flow/types.ts"
-import { catalog, CONFIG, EVAL, project, scripted } from "./helpers.ts"
+import { catalog, CONFIG, EVAL, FLOW, project, scripted } from "./helpers.ts"
 
 test("the plan counts calls, prices them from the catalog and says what has no price", (t) => {
   const p = project(t)
@@ -105,4 +105,13 @@ test("works with opencode: asks in a throwaway folder and takes its cost", async
   assert.equal(result.cost_usd, 1)
   assert.deepEqual(summarize(result).cells.map((c) => [c.passed, c.failed, c.errors]), [[1, 1, 0]])
   assert.ok(folders.every((f) => f !== p.root))
+})
+
+test("a flow that lists its nodes, with proposals: each case asks the model of the cell once", async (t) => {
+  const listed = FLOW.replace("  sort:\n", "  - id: sort\n").replace("  fix:\n", "  - id: fix\n").replace("    prompt_file: sort.md\n", "    prompt_file: sort.md\n    proposals: { models: [writer, reviewer], pick: person }\n")
+  const p = project(t, { ".flows/flows/triage.yaml": listed })
+  const seen: AgentRequest[] = []
+  const { result } = await runEval(planEval(p.root, "triage"), { providers: scripted(seen, 0.01) })
+  assert.deepEqual(seen.map((r) => r.model).sort(), ["acme/large", "acme/large", "acme/small", "acme/small"])
+  assert.ok(result.attempts.every((a) => a.calls === 1 && !Array.isArray(a.output)))
 })

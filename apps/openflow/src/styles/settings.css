@@ -97,3 +97,12 @@
 .of-stopped .more { font-size: 13px; color: var(--ink2); }
 .of-stopped .wrong { font-weight: 600; color: var(--failed); }
 .of-run-stopped { padding: 12px 16px; border-bottom: 1px solid var(--groove); }
+.of-eval { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.of-eval-head h2 { font-size: 18px; line-height: 24px; font-weight: 800; }
+.of-eval-when { max-width: 280px; }
+.of-eval-stop { font-weight: 800; }
+.of-eval-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; background: none; text-align: left; cursor: pointer; }
+.of-eval-row:hover { background: var(--hover); }
+.of-eval-row .title { font-weight: 800; }
+.of-eval-row .sub { flex-basis: 100%; font-size: 13px; line-height: 18px; color: var(--ink2); }
+.of-eval-check { display: block; }

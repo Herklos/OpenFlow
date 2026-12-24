@@ -7,6 +7,7 @@ export function bringsText(pack: PackRow): string {
   const parts = [
     pack.flows.length ? plural(pack.flows.length, "flow") : "",
     pack.kinds.length ? plural(pack.kinds.length, "kind of records", "kinds of records") : "",
+    pack.roles.length ? plural(pack.roles.length, "role") : "",
     pack.domains.length ? plural(pack.domains.length, "domain") : "",
   ].filter(Boolean)
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0] ?? "Nothing that runs"
@@ -33,4 +34,22 @@ export function filesText(plan: PackPlanPayload): string {
   const count = (state: PackPlanPayload["files"][number]["state"]) => plan.files.filter((f) => f.state === state).length
   const [fresh, same] = [count("new"), count("same")]
   return [fresh ? `${plural(fresh, "new file")}` : "", same ? `${same} already there` : ""].filter(Boolean).join(", ") || "No new files"
+}
+
+const GROUPS: [string, string[]][] = [
+  ["Customers and sales", ["sales", "marketing", "support", "ecommerce", "community", "hospitality"]],
+  ["Making and publishing", ["product", "content", "journalism", "research", "data", "automation", "laboratory", "manufacturing quality"]],
+  ["Running an organization", ["finance", "procurement", "legal", "people", "operations", "security", "property", "nonprofit"]],
+  ["Learning, events and home", ["education", "events", "personal", "household"]],
+]
+
+/** What is in the project first, then the rest by kind of work. The order inside a group is the one given. */
+export function groupPacks(packs: PackRow[], here: (pack: PackRow) => boolean): [string, PackRow[]][] {
+  const rest = packs.filter((p) => !here(p))
+  const known = GROUPS.flatMap(([, fields]) => fields)
+  return ([
+    ["In your project", packs.filter(here)],
+    ...GROUPS.map(([title, fields]): [string, PackRow[]] => [title, rest.filter((p) => fields.includes(p.field))]),
+    ["Other", rest.filter((p) => !known.includes(p.field))],
+  ] as [string, PackRow[]][]).filter(([, list]) => list.length)
 }
