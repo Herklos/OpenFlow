@@ -4,6 +4,7 @@ import { parseConnections, parseSecrets } from "../connect/config.ts"
 import { register } from "../connect/mask.ts"
 import { secretStates } from "../connect/secrets.ts"
 import { knowledgeConfig } from "../knowledge/config.ts"
+import { parseQuiet } from "../ops/quiet.ts"
 import type { FlowsConfig, Json, Problem, ProviderConfig } from "../types.ts"
 import { notifyTargets } from "./auto/notify.ts"
 import { at, knownKeys, Problems, Reader, readYaml } from "./check.ts"
@@ -66,7 +67,7 @@ export function amount(reader: Reader, key: string): number | undefined {
 
 function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const config = defaults()
-  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "secrets", "connections", "knowledge"])
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
   config.max_runs = top.int("max_runs", 1) ?? config.max_runs
@@ -141,6 +142,11 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   if (knowledge) config.knowledge = knowledge
   const notify = notifyTargets(problems, top.get("notify"))
   if (notify) config.notify = notify
+  const quiet = top.string("quiet")
+  if (quiet !== undefined) {
+    if (parseQuiet(quiet)) config.quiet = quiet
+    else problems.error("quiet", 'must be two different times of day, such as "22:00-07:00"')
+  }
   return config
 }
 

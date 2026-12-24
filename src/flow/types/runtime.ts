@@ -115,7 +115,7 @@ export type FlowEvent = { seq: number; ts: string; type: string; data: Record<st
 // ---- owner gestures: files in .flows/inbox/, applied by the process that holds .flows/.lock ----------------
 export type Gesture =
   | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" | "webhook" }
-  | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string }
+  | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string; /** The rule of rules.yaml that answered. Only the host sets it: the inbox refuses it. */ rule?: string }
   | { type: "cancel"; run: string; note?: string }
   | { type: "pause"; run: string }
   | { type: "resume"; run: string }

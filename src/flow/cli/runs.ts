@@ -215,7 +215,7 @@ export const verify: Command = (context, argv) => {
   for (const id of ids) {
     const result = verifyRun(root, id)
     failed ||= !result.ok
-    context.out(result.ok ? `${id}  ok` : `${id}  broken: ${JSON.stringify(result)}`)
+    context.out(result.ok ? `${id}  ok` : `${id}  broken at line ${result.line}: ${result.reason}. openflow repair ${id} cuts it at the last good event`)
   }
   if (!ids.length) context.out("no runs")
   return failed ? 1 : 0

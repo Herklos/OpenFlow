@@ -15,11 +15,12 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | `.flows/records/<kind>/<id>.log.jsonl` | its notes and changes | yes |
 | `.flows/prompts/`, `.flows/scripts/`, `.flows/skills/<name>/SKILL.md` | what nodes refer to | yes |
 | `.flows/tests/<flow>.yaml` | the test cases of a flow, see Testing a flow | yes |
+| `.flows/rules.yaml` | rules that answer questions, see Rules that answer | yes |
 | `.flows/packs.lock` | the installed packs and the hash of each of their files, see Packs | yes |
 | `.flows/runs/<run-id>/events.ndjson` | hash-chained journal of one run, the source of truth | no |
 | `.flows/runs/<run-id>/nodes/<node>/<visit>[.<index>]/` | `prompt.md`, `output.json`, `log.txt` | no |
 | `.flows/inbox/` | gestures waiting for the host | no |
-| `.flows/state/` | what triggers have seen, what notifications were sent, and what flows keep (`state/flows/<flow>.json`) | no |
+| `.flows/state/` | what triggers have seen, what notifications and digests were sent, the service log, and what flows keep (`state/flows/<flow>.json`) | no |
 | `.flows/.lock` | the one process that runs flows | no |
 
 A run id is `r-<yyyymmdd>-<hhmmss>-<4 hex>`. A run pins the definition it started with (in its `run_created` event), so editing a flow never changes a run in progress. Prompt files, script files and skills are read when the node starts.
@@ -169,6 +170,19 @@ An option may also have `requires: [field, ...]`, such as `{ id: reject, require
 
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
 
+### Rules that answer
+
+```yaml
+# .flows/rules.yaml
+- { flow: invoice-intake, node: approve, when: "nodes.read.output.amount < 50 && inputs.known", choose: approve, max_per_day: 20 }
+```
+
+A running host answers a waiting question of a `human` node with the first rule of its `flow` and `node` that matches, in the order of the file; never an interrupted or a tool request, and not in a paused run. `when` is read as the node reads an edge (`item` and `index` under `for_each`); left out, it matches. The answer takes the fields' defaults only, so a rule does not answer when the chosen option needs more. It is journaled `by: rule` with the rule's `name` (else `<flow>/<node>`, then `#2`), nobody is notified of the question, and a person who answers afterwards is told the rule was first. `max_per_day` counts from local midnight in the journals, so it holds across restarts.
+
+A rule whose choice leads, before the next question without its own `on_due`, to anything `on_due` may not reach (see above), to a script outside the sandbox or to a connection with `write: allow`, in this flow or in the flow that called it, answers nothing unless it says `allow_writes: true`; `validate` names these. A rule with an error, or whose `when` fails, answers nothing: `validate` and the host's log say so.
+
+`openflow rules` lists them with today's count, `rules try` shows what each would answer of the waiting questions and answers none, `rules log [--days n] [--json]` lists what they answered.
+
 ## Conversations: the `chat` node
 
 A person and an agent talk until the person ends it.
@@ -193,7 +207,6 @@ A person and an agent talk until the person ends it.
 - After `max_turns` replies nothing more can be said and the person chooses.
 - The provider's session is continued and told the new messages only. When it can not be continued (lost, or a command without `{session}`), the whole conversation is replayed into a new one from the journal. What a person writes is never read as a template.
 - A chat in a subflow is answered from the parent run, as its questions are; an item of a fan-out is named by `--index`.
-
 ## How a run moves
 
 1. Nodes with no incoming forward edge start. A forward edge is any edge without `loop`.
@@ -478,7 +491,7 @@ A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, 
 | Command | Does |
 | --- | --- |
 | `openflow packs` | the built-in packs, each with what it does, and the installed ones |
-| `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>` |
+| `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>`; without a terminal and `--yes` it says first that nothing is written, then what it would install |
 | `openflow packs update [name]` | the newer files from where the pack came. `--yes`, `--dry-run` |
 | `openflow packs remove <name>` | deletes the files the lock names that you did not change. `--dry-run` |
 | `openflow init --pack <name>` | config and one built-in pack, without the software templates |
@@ -537,7 +550,7 @@ When every case of a file runs, a coverage line names the nodes and edges none o
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt), `tool_called` (node, visit, index?, attempt, connection, tool, arguments_hash, ok). A `node_waiting` whose request is of kind `tool` leaves the attempt running. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by, rule?), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt), `tool_called` (node, visit, index?, attempt, connection, tool, arguments_hash, ok). A `node_waiting` whose request is of kind `tool` leaves the attempt running. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
 
@@ -654,7 +667,7 @@ Payloads (`DomainsPayload`, `DomainPayload`, `ScreenPayload` in `web/contract.ts
 
 `GET /api/flow/domains/:name` also has the file's `source` and `hash`, for a file that does not load too, so it can be fixed. `PUT /api/flow/domains/:name` `{source, base_hash}` saves it by the rules of saving a flow: write mode only, a domain name, no link out of the project, `409 domain_changed` when the file is no longer the one read (omit `base_hash` to create it), `422 invalid_domain` with `problems` when it has errors, and the file is replaced in one step. The reply is `{domain, hash}`. `POST /api/flow/domains/:name/validate` `{source}` answers `{domain}` as the unsaved text would read.
 
-`openflow domains`, `openflow domain <name>` and `openflow board [domain|flow]` show the same in a terminal; `--json` prints the payload. `board` with no name covers every flow.
+`openflow domains`, `openflow domain <name>` and `openflow board [domain|flow]` show the same in a terminal; `--json` prints the payload. `domain` also takes the title of a domain, or the pack that brought it. `board` with no name covers every flow.
 
 ## Safety
 
@@ -722,6 +735,28 @@ Every host notifies, also the one of `openflow run`. A `command` is run without 
 The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget` (a suspended provider asks as `needs` with reason `provider`), `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent.
 
 Delivery never holds up a run. Each event gets up to three tries per target, and is delivered at least once: what was sent or given up is kept in `.flows/state/notify.json`, and a host that starts again sends what is missing, with the same `id`. A target seen for the first time (or changed) hears only what happens from then on. A host that closes gives each untried notification one try and leaves retries to the next one.
+
+`quiet: "22:00-07:00"` at the top of `config.yaml` (local time of the host) holds every notification and digest until the window ends; a question answered meanwhile is then not sent. Due dates are not held.
+
+### Digest
+
+```yaml
+notify:
+  - { on: [digest], at: "08:00", command: [send-mail] }
+quiet: "22:00-07:00"
+```
+
+At `at` each day (or at the next start of a host, when none ran then) the target gets `{id, event: "digest", at, since, project, waiting, failed, spent: {cost_usd, tokens}, rules, text, hint}`: what waits and what of it is late, and since the last digest the runs that failed, the answers of rules and the spend. `text` says it in words. No prompts, inputs or outputs. With nothing to say nothing is sent; `flows` limits it. A target seen for the first time gets its first digest the next time `at` comes. `openflow digest [--days n] [--json]` prints it without sending.
+
+## Running unattended
+
+`openflow service install [--yes] [--env-file f]` keeps `openflow up` running: a systemd user unit on Linux, a LaunchAgent on macOS, one per project. It prints the file and the commands, asks, then writes and starts it. The unit holds absolute paths of node, openflow and the project, and no keys: settings and keys come as `NAME=value` lines from a file of yours (`~/.config/openflow/<name>.env`, made private, with your `PATH`). A LaunchAgent does not get your shell's `PATH` or keys, only what that file sets. On Linux it stops at logout unless `loginctl enable-linger` allows it to stay. The host writes to `.flows/state/service.log` (5 MB, two older kept), which has the address of the page. `service status` shows the unit, the host, the log and that address; `service remove` takes it out and keeps the env file and the log.
+
+| Command | Does |
+| --- | --- |
+| `openflow backup [file]` | `.flows/` into one private file, without `secrets.env` and other `*.env`, caches, the lock and gestures not yet applied; links are not followed. It never overwrites a file |
+| `openflow restore <file> [--force]` | puts it back, after checking every file against its hash. Refused while a host runs, and, without `--force`, where there are runs or records that differ. Files the backup does not have stay |
+| `openflow repair <run>` | cuts a damaged journal after its last good event and keeps the rest beside it (`events.ndjson.cut-<time>`). An unfinished run is left paused: steps whose end was cut run again, and may send their writes twice. Not while a host runs |
 
 ## Statistics
 

@@ -1,5 +1,5 @@
 // One turn of a conversation: asking the person, or having the agent reply or write the output.
-import { journalHooks } from "../gateway/hooks.ts"
+import { journalHooks } from "../gateway/asks.ts"
 import { outputContract, runAgent, type AgentJob } from "../run/exec/agent.ts"
 import { ensureTree } from "../run/exec/worktree.ts"
 import { offered } from "../run/exec/human.ts"

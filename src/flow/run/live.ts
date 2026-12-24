@@ -2,6 +2,7 @@
 import type { Talker } from "../talk/node.ts"
 import type { AgentProvider, FlowNode, FlowsConfig, RunState } from "../types.ts"
 import type { Outcome } from "./exec/outcome.ts"
+import type { Answerer } from "../rules/answer.ts"
 import type { Fold } from "./fold.ts"
 import type { Journal } from "./journal.ts"
 import type { Scope } from "./scope.ts"
@@ -36,6 +37,7 @@ export type EngineOptions = {
   anyRecord?: boolean
   /** `openflow test` answers an attempt here, before any work is done. `undefined` runs the node for real. */
   stub?: (node: FlowNode, at: Position, scope: Scope) => Outcome | undefined
+  answer?: Answerer
 }
 
 export type Host = {

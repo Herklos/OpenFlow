@@ -85,8 +85,9 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if (meta.active && state.chat && unit && !unit.request && unit.state !== "done") return no("busy", `the agent of "${gesture.node}" is still at work: choose when it has answered`)
   if (!meta.active || !unit?.request || (visit !== undefined && visit !== state.visit)) {
     const output = state.output as { by?: Json; choice?: Json } | undefined
-    const passed = (unit?.output as typeof output)?.by === "due" ? (unit!.output as { choice: Json }) : output?.by === "due" ? output : undefined
-    return no("stale", passed ? `the due date of "${gesture.node}" passed first: "${String(passed.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
+    const taken = [unit?.output as typeof output, output].find((o) => o?.by === "due" || o?.by === "rule")
+    const first = taken?.by === "rule" ? `a rule answered "${gesture.node}" first` : `the due date of "${gesture.node}" passed first`
+    return no("stale", taken ? `${first}: "${String(taken.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
   }
   const request = unit.request
   const option = request.options.find((o) => o.id === gesture.choice)
@@ -97,7 +98,7 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if (missing) return no("invalid_fields", `field "${missing.name}": ${missing.message}`)
   const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
   if (node.type === "chat" && request.chat) return endChat(host, live, node, unit, gesture)
-  host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner" })
+  host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner", ...(gesture.rule ? { rule: gesture.rule } : {}) })
   if (request.kind === "tool") answer(live, { node: gesture.node, visit: state.visit, index: unit.index, attempt: unit.attempts }, gesture.choice === "allow", gesture.note)
   return { ok: true, run: live.id }
 }

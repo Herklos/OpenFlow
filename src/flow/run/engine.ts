@@ -13,6 +13,7 @@ import { copyKeptFiles } from "./items/kept.ts"
 import type { Kept } from "./items/remember.ts"
 import { holdSuspended, releaseSuspended, type GateHost } from "./suspend/gate.ts"
 import { applyGesture, type Applied, type GestureHost } from "./gestures.ts"
+import { answerWaiting } from "../rules/answer.ts"
 import { hydrate, Journal, journalPath, nodeDir, spill } from "./journal.ts"
 import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
 import { keep } from "./state/keep.ts"
@@ -305,7 +306,8 @@ export class Engine {
         for (const live of [...this.runs.values()]) {
           const result = this.step(live)
           if (result.wake !== undefined) wake = Math.min(wake ?? result.wake, result.wake)
-          if (result.acted) {
+          const { answer } = this.options
+          if (result.acted || (answer && answerWaiting(live, answer, (gesture) => applyGesture(this.host(), gesture)))) {
             acted = true
             this.reap()
           }

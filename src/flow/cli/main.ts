@@ -14,6 +14,10 @@ import { packs } from "./packs/manage.ts"
 import { mcp } from "./mcp/mcp.ts"
 import { kinds, records, search } from "./records/read.ts"
 import { record } from "./records/record.ts"
+import { rules } from "./ops/rules.ts"
+import { digest } from "./ops/digest.ts"
+import { service } from "./ops/service.ts"
+import { backup, repair, restore } from "./ops/backup.ts"
 import { run } from "./run.ts"
 import { limits } from "./providers/limits.ts"
 import { models } from "./providers/models.ts"
@@ -63,6 +67,12 @@ const COMMANDS: Record<string, Entry> = {
   connections: { run: connections, usage: USAGE.connections, summary: "The outside services, what they still need, and their tools." },
   call: { run: call, usage: USAGE.call, summary: "Try one tool of an MCP connection; --write for one that may write." },
   mcp: { run: mcp, usage: USAGE.mcp, summary: "The tools of a running step over stdio; OpenFlow sets what it needs." },
+  rules: { run: rules, usage: USAGE.rules, summary: "Rules that answer questions: list, try them, see what they answered." },
+  digest: { run: digest, usage: USAGE.digest, summary: "What waits, failed and was spent, as the morning digest says it." },
+  service: { run: service, usage: USAGE.service, summary: "Keep openflow up running: a systemd unit or a LaunchAgent." },
+  backup: { run: backup, usage: USAGE.backup, summary: "Save .flows/ to one file, without secrets and caches." },
+  restore: { run: restore, usage: USAGE.restore, summary: "Put a backup into a project; --force to write over runs." },
+  repair: { run: repair, usage: USAGE.repair, summary: "Cut a damaged journal at its last good event, keeping the rest." },
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
   up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
   web: { run: web, usage: USAGE.web, summary: "Serve the web page alone." },
@@ -73,11 +83,12 @@ const GROUPS: [string, string[]][] = [
   ["start", ["init", "up", "doctor", "web"]],
   ["write", ["new", "validate", "test", "list", "show"]],
   ["run", ["run", "cancel", "pause", "resume", "retry"]],
-  ["answer", ["needs", "decide", "talk", "say"]],
+  ["answer", ["needs", "decide", "talk", "say", "rules", "digest"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
   ["records", ["records", "record", "search", "kinds"]],
   ["money and models", ["limits", "providers", "models", "connections", "call", "mcp"]],
   ["packs", ["add", "packs"]],
+  ["keep it running", ["service", "backup", "restore", "repair"]],
 ]
 
 const help = () => [
@@ -113,7 +124,8 @@ async function main(context: Context, argv: string[]): Promise<number> {
     return await COMMANDS[name]!.run(context, rest)
   } catch (e) {
     if (!(e instanceof CliError) && process.env.OPENFLOW_DEBUG) throw e
-    context.err(`openflow: ${(e as Error).message}`)
+    const { message } = e as Error
+    context.err(`openflow: ${message}${message.startsWith("events log corrupt") ? ". openflow verify names the damaged run, openflow repair <run> cuts it at the last good event" : ""}`)
     return 1
   }
 }
