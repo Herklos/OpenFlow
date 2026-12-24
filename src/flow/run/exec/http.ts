@@ -41,7 +41,7 @@ export function retryAfter(value: string | null, now = Date.now()): number | und
 }
 
 /** The request as it will be sent. Renders the templates, so it also serves `openflow test`. */
-export function prepare(job: Pick<ConnectJob<HttpNode>, "root" | "config" | "node" | "scope">) {
+export function prepare(job: Pick<ConnectJob<HttpNode>, "root" | "config" | "node" | "scope">, states = secretStates(job.root, job.config)) {
   const { node, scope, config } = job
   let connection: (Connection & { type: "http" }) | undefined
   if (node.connection !== undefined) {
@@ -49,7 +49,6 @@ export function prepare(job: Pick<ConnectJob<HttpNode>, "root" | "config" | "nod
     if (found?.type !== "http") throw new ConnectError("unknown_connection", `there is no http connection "${node.connection}" in .flows/config.yaml`, false)
     connection = found
   }
-  const states = secretStates(job.root, config)
   const url = buildUrl(renderUrl(node.url, scope), connection?.base_url)
   const query = renderSecret(node.query, scope, states) as Record<string, Json>
   addQuery(url, query)
@@ -105,7 +104,7 @@ async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (li
   const { node } = job
   const write = isWrite(node)
   const { url, headers, body, connection } = prepare(job)
-  const timeoutMs = connection?.timeout_ms ?? node.timeout_ms ?? DEFAULT_TIMEOUT
+  const timeoutMs = node.timeout_ms ?? connection?.timeout_ms ?? DEFAULT_TIMEOUT
   if (write) job.sending()
   log(`${node.method} ${place(url)}`)
   const opened = await open({ url, method: node.method, headers, body, signal, timeoutMs, pinned: !!connection })

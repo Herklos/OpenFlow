@@ -38,7 +38,12 @@ export type World = {
 
 export type Plan = { action?: Action; wake?: number; blocked: boolean }
 
-export const executes = (node: FlowNode) => node.type === "agent" || node.type === "script"
+export const executes = (node: FlowNode) => node.type === "agent" || node.type === "script" || node.type === "http" || node.type === "tool"
+
+/** Nodes whose interrupted attempt is not simply made again. */
+const careful = (node: FlowNode) => executes(node) || node.type === "set" || node.type === "flow"
+/** A write that had left is never sent again by itself, whatever the node says. */
+const interrupted = (node: FlowNode, unit: Unit) => (unit.sent && node.on_interrupt === "rerun" ? "ask" : node.on_interrupt)
 
 export function exhaustedUnit(node: FlowNode, unit: Unit): boolean {
   return unit.state === "failed" && (unit.failures > node.retry.max || unit.error?.retryable === false)
@@ -69,7 +74,7 @@ export function unreachableItems(node: FlowNode, meta: NodeMeta): Set<number> {
 }
 
 export function retryAt(node: FlowNode, unit: Unit): number {
-  return Date.parse(unit.ended_at!) + node.retry.delay_ms * node.retry.backoff ** (unit.failures - 1)
+  return Date.parse(unit.ended_at!) + Math.max(node.retry.delay_ms * node.retry.backoff ** (unit.failures - 1), unit.error?.retry_after_ms ?? 0)
 }
 
 export function plan(fold: Fold, world: World): Plan {
@@ -128,9 +133,9 @@ export function plan(fold: Fold, world: World): Plan {
           const waiting = child.status === "waiting"
           if (waiting !== !!unit.childWaiting) return give({ t: "child_waiting", ...at, waiting })
         }
-      } else if (unit.state === "interrupted" && !unit.request && (node.type === "agent" || node.type === "script" || node.type === "set" || node.type === "flow")) {
-        if (node.on_interrupt === "ask") return give({ t: "ask", ...at })
-        if (node.on_interrupt === "fail") return give({ t: "fail_unit", ...at, error: { code: "interrupted", message: "the host stopped while this node was running", retryable: false } })
+      } else if (unit.state === "interrupted" && !unit.request && careful(node)) {
+        if (interrupted(node, unit) === "ask") return give({ t: "ask", ...at })
+        if (interrupted(node, unit) === "fail") return give({ t: "fail_unit", ...at, error: { code: "interrupted", message: "the host stopped while this node was running", retryable: false } })
       }
     }
     if (meta.invalid) return give({ t: "node_done", node: node.id })
@@ -161,7 +166,7 @@ export function plan(fold: Fold, world: World): Plan {
       const due: (number | undefined)[] = []
       for (const unit of units) {
         if (unit.state === "approved") due.push(unit.index)
-        else if (unit.state === "interrupted" && !unit.request && (!["agent", "script", "set", "flow"].includes(node.type) || node.on_interrupt === "rerun")) due.push(unit.index)
+        else if (unit.state === "interrupted" && !unit.request && (!careful(node) || interrupted(node, unit) === "rerun")) due.push(unit.index)
         else if (unit.state === "failed" && !exhaustedUnit(node, unit)) {
           const at = retryAt(node, unit)
           if (at <= world.now) due.push(unit.index)

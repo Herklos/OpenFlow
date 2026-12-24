@@ -45,3 +45,9 @@ export function secretStates(root: string, config: Pick<FlowsConfig, "secrets">)
 export function secretProblem(state: SecretState): string | undefined {
   return "problem" in state ? `secret "${state.name}" ${state.problem}` : undefined
 }
+
+/** The usable value of one declared secret. */
+export function secretValue(root: string, config: Pick<FlowsConfig, "secrets">, name: string): string | undefined {
+  const state = secretStates(root, config).find((s) => s.name === name)
+  return state && "value" in state ? state.value : undefined
+}

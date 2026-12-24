@@ -5,6 +5,7 @@ import { parseTriggers } from "./auto/triggers.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { parseScreens } from "./domain/screens.ts"
 import { amount } from "./config.ts"
+import { checkWrites } from "../connect/checks.ts"
 import { checkStructure, parseEdges } from "./edges.ts"
 import { isObject } from "./expr-eval.ts"
 import { NODE_KEYS, NODE_TYPES, parseNode, withDefaults, type NodeContext } from "./nodes.ts"
@@ -68,7 +69,10 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   const nodes = entries.flatMap(([id, node]) => parseNode(nodeContext, id, withDefaults(node, defaults)) ?? [])
   const edges = parseEdges(nodeContext, top.get("edges"))
   // A node that could not be read would only add misleading graph errors.
-  if (nodes.length === entries.length) checkStructure(problems, nodes, edges)
+  if (nodes.length === entries.length) {
+    checkStructure(problems, nodes, edges)
+    checkWrites(problems, nodes, edges)
+  }
 
   for (const node of nodes) {
     if (node.type !== "flow" || !node.flow) continue

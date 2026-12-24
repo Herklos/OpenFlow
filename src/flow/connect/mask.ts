@@ -45,15 +45,17 @@ export function register(value: string): void {
 /** Longest first, so a whole encoding is replaced before a part of it. */
 const patterns = (): string[] => cached ??= [...new Set([...values].flatMap(forms))].sort((a, b) => b.length - a.length)
 
+const replaceAll = (text: string, list: string[]) => list.reduce((out, pattern) => (out.includes(pattern) ? out.split(pattern).join(MASK) : out), text)
+
 export function mask(text: string): string {
-  if (!values.size) return text
-  let out = text
-  for (const pattern of patterns()) if (out.includes(pattern)) out = out.split(pattern).join(MASK)
-  return out
+  return values.size ? replaceAll(text, patterns()) : text
 }
 
+/** latin1 maps every byte to one character and back, so binary content survives. */
+const bytePatterns = (): string[] => patterns().map((pattern) => Buffer.from(pattern, "utf8").toString("latin1"))
+
 /** A copy of plain JSON data with every string, key and telling number masked. */
-export function maskData<T>(value: T, keep: ReadonlySet<string> = new Set()): T {
+export function maskData<T>(value: T): T {
   if (!values.size) return value
   const walk = (item: unknown): unknown => {
     if (typeof item === "string") return mask(item)
@@ -62,25 +64,17 @@ export function maskData<T>(value: T, keep: ReadonlySet<string> = new Set()): T 
     if (!item || typeof item !== "object") return item
     return Object.fromEntries(Object.entries(item).map(([key, child]) => [mask(key), walk(child)]))
   }
-  if (!keep.size || !value || typeof value !== "object" || Array.isArray(value)) return walk(value) as T
-  return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, keep.has(key) ? child : walk(child)])) as T
+  return walk(value) as T
 }
 
 export function maskBytes(bytes: Buffer): Buffer {
-  if (!values.size) return bytes
-  // latin1 maps every byte to one character and back, so binary content survives.
-  let text = bytes.toString("latin1")
-  for (const pattern of patterns()) {
-    const needle = Buffer.from(pattern, "utf8").toString("latin1")
-    if (text.includes(needle)) text = text.split(needle).join(MASK)
-  }
-  return Buffer.from(text, "latin1")
+  return values.size ? Buffer.from(replaceAll(bytes.toString("latin1"), bytePatterns()), "latin1") : bytes
 }
 
 /** How much of the end of `text` could be the start of a value that the next chunk completes. */
-function unfinished(text: string): number {
+function unfinished(text: string, list: string[]): number {
   let most = 0
-  for (const pattern of patterns()) {
+  for (const pattern of list) {
     for (let at = text.indexOf(pattern[0]!, Math.max(0, text.length - pattern.length + 1)); at >= 0; at = text.indexOf(pattern[0]!, at + 1)) {
       if (text.length - at <= most) break
       if (pattern.startsWith(text.slice(at))) {
@@ -92,23 +86,32 @@ function unfinished(text: string): number {
   return most
 }
 
-/** Masks a stream: a value split over two chunks is found. `flush` gives what was held back. */
-export function streamMask(): { push(chunk: string): string; flush(): string } {
+function stream(list: () => string[]): { push(chunk: string): string; flush(): string } {
   let held = ""
   return {
     push(chunk) {
       if (!values.size) return chunk
-      const text = mask(held + chunk)
-      const keep = unfinished(text)
+      const patterns = list()
+      const text = replaceAll(held + chunk, patterns)
+      const keep = unfinished(text, patterns)
       held = text.slice(text.length - keep)
       return text.slice(0, text.length - keep)
     },
     flush() {
-      const rest = mask(held)
+      const rest = held && replaceAll(held, list())
       held = ""
       return rest
     },
   }
+}
+
+/** Masks a stream of text: a value split over two chunks is found. `flush` gives what was held back. */
+export const streamMask = () => stream(patterns)
+
+/** The same over bytes, so a character split between two chunks stays whole. */
+export function byteMask(): { push(chunk: Buffer): Buffer; flush(): Buffer } {
+  const text = stream(bytePatterns)
+  return { push: (chunk) => Buffer.from(text.push(chunk.toString("latin1")), "latin1"), flush: () => Buffer.from(text.flush(), "latin1") }
 }
 
 /** For a text whose start was cut off: a value could have been cut in two there. */

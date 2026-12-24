@@ -1,6 +1,7 @@
 // Agent nodes: prompt assembly, model fallback, the output contract with one repair turn, family independence.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { mask, streamMask } from "../../connect/mask.ts"
 import { makerOf } from "../../catalog/families.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { promptSchema } from "../../def/value/look.ts"
@@ -97,11 +98,19 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
     mkdirSync(dir, { recursive: true })
     built = buildPrompt(job)
     env = Object.fromEntries(Object.entries(node.env).map(([k, v]) => [k, textOf(renderTemplate(v, job.scope))]))
+    built = { ...built, prompt: mask(built.prompt), system: built.system && mask(built.system) }
     writeFileSync(join(dir, "prompt.md"), built.prompt)
   } catch (e) {
     return fail("prompt_failed", messageOf(e), false)
   }
-  const log = (line: string) => appendFileSync(join(dir, "log.txt"), `${line}\n`)
+  const log = (line: string) => appendFileSync(join(dir, "log.txt"), `${mask(line)}\n`)
+  // A provider streams its reply in pieces: a value cut between two of them is held until it is whole.
+  const stream = streamMask()
+  let kind = ""
+  const release = () => {
+    const rest = stream.flush()
+    if (rest) log(`[${kind}] ${rest}`)
+  }
   const configured = job.config.providers[node.provider]?.model
   const models = [node.model ?? configured, ...node.fallback_models]
   let session = job.session
@@ -109,14 +118,17 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   const call = async (prompt: string, model: string | undefined): Promise<AgentResult> => {
     const result = await job.provider.run({
       run: job.run, node: node.id, visit: job.visit, attempt: job.attempt, title: job.title, cwd: job.cwd, root: job.root,
-      model, agent: node.agent, system: built.system, prompt, session,
+      model, agent: node.agent, system: built.system, prompt: mask(prompt), session,
       env: { ...env, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: job.root },
       options: node.options, isolated: job.isolated, ...(node.access === "read" ? { readonly: true } : {}),
     }, (event) => {
       if (signal.aborted) return
       session = event.session ?? session
-      log(`[${event.kind}] ${event.text}`)
-    }, signal)
+      if (event.kind !== kind) release()
+      kind = event.kind
+      const text = stream.push(event.text)
+      if (text || !event.text) log(`[${kind}] ${text}`)
+    }, signal).finally(release)
     session = result.session ?? session
     usage = sum(usage, result.usage)
     return result
