@@ -1,5 +1,7 @@
 // `validate`, `list` and `show`.
-import { loadFlows } from "../def/index.ts"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { loadConfig, loadFlows } from "../def/index.ts"
 import { parseCron } from "../host/cron.ts"
 import type { FlowNode, LoadedFlow, Problem } from "../types.ts"
 import { CliError, oneLine, parse, projectConfig, projectRoot, type Command } from "./common.ts"
@@ -14,16 +16,45 @@ export function problemsOf(flow: LoadedFlow): Problem[] {
   return [...flow.problems, ...cron]
 }
 
+const COMMITS = /\bgit\b[^\n]*?\s(commit|merge|push|rebase|cherry-pick)(\s|$)/
+
+/** Whether a script of the flow, or of a subflow, runs a git command that can move a branch. A guess from the text. */
+function commits(root: string, flows: LoadedFlow[], name: string, seen = new Set<string>()): boolean {
+  if (seen.has(name)) return false
+  seen.add(name)
+  return (flows.find((f) => f.name === name)?.def?.nodes ?? []).some((node) => {
+    if (node.type === "flow") return commits(root, flows, node.flow, seen)
+    if (node.type !== "script") return false
+    let text = node.run ?? ""
+    // `run` may call a script of the project by path.
+    const files = [...(node.file ? [node.file] : []), ...[...text.matchAll(/\.flows\/scripts\/([\w./-]+)/g)].map((m) => m[1]!)]
+    for (const file of files) {
+      try { text += `\n${readFileSync(join(root, ".flows", "scripts", file), "utf8")}` } catch { /* the loader reports it */ }
+    }
+    return text.split("\n").some((line) => !/^\s*(#|\/\/|echo )/.test(line) && COMMITS.test(line))
+  })
+}
+
+/** A git trigger without `paths` on a flow that commits sets itself off again. */
+export function commitWarnings(root: string, flows: LoadedFlow[], flow: LoadedFlow): Problem[] {
+  return (flow.def?.triggers ?? []).flatMap((trigger, i): Problem[] =>
+    trigger.type === "git" && !trigger.paths && commits(root, flows, flow.name)
+      ? [{ path: `triggers.${i}`, message: "this flow commits, so its own commits set off this trigger again: add `paths`", severity: "warning" }]
+      : [])
+}
+
 export const validate: Command = (context, argv) => {
   const args = parse(argv, {}, 0, 1, "validate [name]")
   const root = projectRoot(context.cwd)
   const config = projectConfig(root)
   const [name] = args.args
-  const flows = loadFlows(root, config).filter((flow) => name === undefined || flow.name === name)
+  const all = loadFlows(root, config)
+  const flows = all.filter((flow) => name === undefined || flow.name === name)
   if (name !== undefined && !flows.length) throw new CliError(`no flow ${name}`)
+  for (const p of loadConfig(root).problems) context.out(`.flows/config.yaml: ${p.severity}: ${p.path}: ${p.message}`)
   let failed = false
   for (const flow of flows) {
-    const problems = problemsOf(flow)
+    const problems = [...problemsOf(flow), ...commitWarnings(root, all, flow)]
     for (const p of problems) context.out(`${flow.file}: ${p.severity}: ${p.path ? `${p.path}: ` : ""}${p.message}`)
     const bad = problems.some((p) => p.severity === "error")
     failed ||= bad

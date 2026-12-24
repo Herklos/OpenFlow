@@ -12,6 +12,7 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | `.flows/runs/<run-id>/events.ndjson` | hash-chained journal of one run, the source of truth | no |
 | `.flows/runs/<run-id>/nodes/<node>/<visit>[.<index>]/` | `prompt.md`, `output.json`, `log.txt` | no |
 | `.flows/inbox/` | gestures waiting for the host | no |
+| `.flows/state/` | what triggers have seen and what notifications were sent | no |
 | `.flows/.lock` | the one process that runs flows | no |
 
 A run id is `r-<yyyymmdd>-<hhmmss>-<4 hex>`. A run pins the definition it started with (in its `run_created` event), so editing a flow never changes a run in progress. Prompt files, script files and skills are read when the node starts.
@@ -99,3 +100,61 @@ Agent output: with `output`, the engine appends the contract to the prompt, take
 ## Safety
 
 Agents and sandboxed scripts cannot write `.flows/`. Gestures come from the CLI, the web page in write mode, or the owner agent; an agent node cannot decide a human node. Text from inputs, outputs and people is data.
+
+## Triggers
+
+A host started by `openflow up` starts runs from the `triggers` of each flow. A host that only carries one run (`openflow run`) starts none; it records where new triggers begin, and the next `openflow up` starts what became due in the meantime.
+
+```yaml
+triggers:
+  - { type: schedule, every: 1d }                    # or cron: "0 9 * * 1"
+  - type: flow
+    flow: build-task                                 # or flows: [build-task, chore]
+    on: failed                                       # succeeded (default) | failed | finished
+    when: "run.error.code != 'loop_exhausted'"
+    inputs: { issue: "Look at run {{ run.id }} of {{ run.flow }}" }
+  - type: git
+    branch: main                                     # default: the checked out branch
+    paths: ["src/**"]
+    inputs: { issue: "{{ git.branch }} moved from {{ git.before }} to {{ git.after }}" }
+```
+
+`inputs` of flow and git triggers are templates over `run` (`id, flow, status, inputs, outputs, error`) or `git` (`branch, before, after`). Loading a flow checks the names they read, the input names, and that every required input is given. A value that turns out wrong when the trigger fires is logged and the run is not started; the host goes on.
+
+A flow trigger watches top-level runs, never subflow runs. `finished` means succeeded, failed or cancelled. It fires once for a run and trigger: a run that is retried and ends again fires only if it has not fired for it before. A triggered run records `trigger` and `cause: {run, depth}`; a chain deeper than 8 is refused and logged, which also stops a flow that triggers itself.
+
+A git trigger compares the commit the branch points at with the last one seen. With `paths` (globs, relative to the project) it fires only when a matching file differs between the two commits, so a rebase or a reset counts by what it changes. If the old commit no longer exists, a trigger with `paths` logs it and does not fire. A branch that is missing is waited for; with no `branch`, each branch that gets checked out is followed on its own. A run's own commits and merges move the branch too: `validate` and `doctor` warn when a flow whose scripts run git commands that move a branch has a git trigger without `paths`.
+
+The first time a trigger is seen it only records a baseline: runs that ended and commits made before never fire it. Changing what a trigger watches (`flows`, `on`, `when`, `branch`, `paths`) makes it new; changing its `inputs` does not. `.flows/state/watch.json` holds the baselines and, before each start, the run that is about to be started under an id derived from its cause (`r-<date>-<time>-<8 hex>`), so a host that dies in between starts it exactly once on the next start.
+
+Templates come with no flow or git trigger switched on. `spec-change.yaml` has a commented one that takes over from `incident-triage`.
+
+## Notifications
+
+```yaml
+# .flows/config.yaml
+notify:
+  - { on: [needs, failed], command: [notify-send-openflow] }
+  - { on: [needs, failed, succeeded, paused], flows: [spec-change], url: "https://example.test/hook", secret_env: OPENFLOW_HOOK_SECRET }
+```
+
+Every host notifies, also the one of `openflow run`. A `command` is run without a shell in the project directory and gets one line of JSON on stdin; exit code 0 is success. A `url` gets it by POST; a 2xx answer is success and redirects are not followed. Both have 10 seconds. With `secret_env` the request carries `X-OpenFlow-Signature: sha256=<hex hmac of the body>`; while the variable is not set nothing is sent there (`validate` and `doctor` warn).
+
+The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget`, `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent.
+
+Delivery never holds up a run. Each event gets up to three tries per target, and is delivered at least once: what was sent or given up is kept in `.flows/state/notify.json`, and a host that starts again sends what is missing, with the same `id`. A target seen for the first time (or changed) hears only what happens from then on. A host that closes gives each untried notification one try and leaves retries to the next one.
+
+## Statistics
+
+`openflow stats [--days n] [--flow f] [--json]` and `GET /api/flow/stats?days=&flow=` give the same figures, read from the journals. The default is 30 days. A run is in the window when the top-level run it belongs to was created in it.
+
+- `total` counts top-level runs, or with `--flow` the runs of that flow. A flow row counts every run of that flow, also those started as a subflow.
+- Cost, tokens, waiting time, loop rounds and reviews of a row include the subflows of its runs. So the rows of the flows do not add up to the total.
+- `success rate` is succeeded / (succeeded + failed). Cancelled and unfinished runs are left out.
+- `median` and `p90` duration are nearest-rank percentiles of `ended_at - started_at` over succeeded and failed runs, waiting for people included; after a retry, of the last execution.
+- `waiting` adds up, for every question to a person (interrupted nodes too), the time from `node_waiting` to `node_decided`, or to the end of the run or the reset of the node, or to now while it is open. Questions open at the same time count each.
+- `cost` and `tokens` add up what providers reported on attempts, retries and loop visits included.
+- `loops` counts loop edges taken.
+- `first pass` is over runs in which a node with `independent_of` reached its first result: the share where each such node succeeded and took no loop edge then.
+- A node row has `runs` (runs that started it), `visits`, `attempts`, `failed` attempts, median and p90 duration of succeeded and failed attempts, waiting and cost. A `flow` node has no cost of its own; it is in the rows of the child flow.
+- A model row counts the attempts of agent nodes by the model they used; `(provider default)` when none is known.

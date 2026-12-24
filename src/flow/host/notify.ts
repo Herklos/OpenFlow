@@ -1,0 +1,170 @@
+// Tells a person what happened, by command or webhook. At least once; .flows/state/notify.json keeps what was sent.
+import { createHash } from "node:crypto"
+import { basename, resolve } from "node:path"
+import { readEvents, readRun } from "../run/read.ts"
+import type { FlowEvent, HumanRequest, Notify, NotifyOn, RunState } from "../types.ts"
+import { deliver } from "./send.ts"
+import { hasJournal, journalScanner, stateFile } from "./state.ts"
+
+const TRIES = 3
+const PARALLEL = 4
+
+/** No prompt, output, input, log or error text: only what names the thing and says what to do. */
+export type Notification = {
+  id: string
+  event: NotifyOn
+  at: string
+  project: string
+  run: string
+  flow: string
+  flow_title?: string
+  title?: string
+  node?: string
+  node_title?: string
+  index?: number
+  status: RunState["status"]
+  reason?: "owner" | "budget"
+  options?: { id: string; label: string }[]
+  hint: string
+}
+
+function payload(root: string, run: RunState, event: FlowEvent): Notification | undefined {
+  const d = event.data as { node?: string; index?: number; request?: HumanRequest; status?: string; reason?: string }
+  const base = {
+    id: `n-${run.id}-${event.seq}`, at: event.ts, project: basename(resolve(root)), run: run.id, flow: run.flow,
+    flow_title: run.def.title, title: run.title,
+  }
+  if (event.type === "node_waiting" && d.request) {
+    const node = d.node!
+    const options = d.request.options.map(({ id, label }) => ({ id, label }))
+    const index = d.index === undefined ? "" : ` --index ${d.index}`
+    return {
+      ...base, event: "needs", node, node_title: run.def.nodes.find((n) => n.id === node)?.title, index: d.index, status: "waiting", options,
+      hint: `openflow decide ${run.id} ${node} ${options.map((o) => o.id).join("|")}${index}`,
+    }
+  }
+  // A subflow's end and pause reach the owner through the run that started it.
+  if (run.parent) return
+  if (event.type === "run_paused") return { ...base, event: "paused", status: "paused", reason: d.reason === "budget" ? "budget" : "owner", hint: `openflow resume ${run.id}` }
+  if (event.type === "run_finished" && (d.status === "failed" || d.status === "succeeded")) {
+    return { ...base, event: d.status, status: d.status, node: (event.data.error as { node?: string } | undefined)?.node, hint: `openflow status ${run.id}` }
+  }
+}
+
+type Sent = { sent?: string; tries?: number; gave_up?: string }
+type State = { targets: Record<string, string>; sent: Record<string, Sent & { run: string }> }
+type Queued = { key: string; target: Notify; body: Notification; due: number }
+
+const targetKey = (target: Notify) => createHash("sha256").update(JSON.stringify(target)).digest("hex").slice(0, 12)
+
+export type NotifierOptions = { root: string; targets: () => Notify[]; log: (line: string) => void; now: () => Date; retryMs?: number }
+
+export function createNotifier(options: NotifierOptions) {
+  const { root, log, now } = options
+  const retryMs = options.retryMs ?? 2000
+  const state = stateFile<State>(root, "notify.json", { targets: {}, sent: {} })
+  const { targets: since, sent } = state.data
+  const scanner = journalScanner(root, log)
+  const queue = new Map<string, Queued>()
+  const flying = new Map<string, Promise<void>>()
+  const reported = new Set<string>()
+  let known = ""
+
+  for (const [key, entry] of Object.entries(sent)) if (!hasJournal(root, entry.run)) delete sent[key]
+
+  const once = (line: string) => {
+    if (!reported.has(line)) log(line)
+    reported.add(line)
+  }
+
+  /** A target seen for the first time hears only what happens from now on. */
+  function see(): Map<string, Notify> {
+    const current = new Map(options.targets().map((target) => [targetKey(target), target]))
+    let changed = false
+    for (const key of current.keys()) {
+      if (since[key]) continue
+      since[key] = now().toISOString()
+      changed = true
+    }
+    if (changed) state.save()
+    const next = [...current.keys()].join()
+    if (next !== known) {
+      scanner.forget()
+      for (const [key, item] of queue) if (!current.has(targetKey(item.target))) queue.delete(key)
+    }
+    known = next
+    return current
+  }
+
+  function collect(current: Map<string, Notify>) {
+    if (!current.size) return
+    scanner.scan((id) => {
+      const run = readRun(root, id)
+      if (!run) return
+      const root_flow = run.parent ? readRun(root, run.parent.run)?.flow : undefined
+      for (const event of readEvents(root, id)) {
+        const body = payload(root, run, event)
+        if (!body) continue
+        for (const [hash, target] of current) {
+          const key = `${body.id}@${hash}`
+          if (event.ts < since[hash]! || !target.on.includes(body.event) || sent[key]?.sent || sent[key]?.gave_up || queue.has(key)) continue
+          if (target.flows && !target.flows.includes(run.flow) && !(root_flow && target.flows.includes(root_flow))) continue
+          queue.set(key, { key, target, body, due: 0 })
+        }
+      }
+    })
+  }
+
+  async function attempt(item: Queued) {
+    const problem = await deliver(root, item.target, item.body)
+    const entry = sent[item.key] ??= { run: item.body.run }
+    if (problem === undefined) {
+      entry.sent = now().toISOString()
+      queue.delete(item.key)
+    } else {
+      entry.tries = (entry.tries ?? 0) + 1
+      log(`notify: ${item.body.id} try ${entry.tries} of ${TRIES} failed: ${problem}`)
+      if (entry.tries >= TRIES) {
+        entry.gave_up = now().toISOString()
+        queue.delete(item.key)
+      } else item.due = Date.now() + retryMs * entry.tries
+    }
+    state.save()
+  }
+
+  function launch() {
+    for (const item of queue.values()) {
+      if (flying.size >= PARALLEL) return
+      if (flying.has(item.key) || item.due > Date.now()) continue
+      const secret = "url" in item.target ? item.target.secret_env : undefined
+      if (secret && !process.env[secret]) {
+        once(`notify: ${secret} is not set, nothing is sent to the address that needs it`)
+        continue
+      }
+      const running: Promise<void> = attempt(item)
+        .catch((e) => log(`notify: ${(e as Error).message}`))
+        .finally(() => { flying.delete(item.key) })
+      flying.set(item.key, running)
+    }
+  }
+
+  return {
+    see: () => void see(),
+    /** Never waits for a delivery. */
+    tick() {
+      collect(see())
+      launch()
+    },
+    /** Before the host closes: each delivery not yet tried gets one try; retries are left to the next host. */
+    async flush() {
+      collect(see())
+      for (const item of queue.values()) if (sent[item.key]?.tries) item.due = Infinity
+      for (;;) {
+        launch()
+        if (!flying.size) return
+        await Promise.race(flying.values())
+        for (const item of queue.values()) if (sent[item.key]?.tries) item.due = Infinity
+      }
+    },
+  }
+}

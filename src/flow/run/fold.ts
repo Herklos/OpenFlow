@@ -47,11 +47,12 @@ const freshNode = (id: string): NodeState => ({ id, status: "pending", visit: 0,
 const freshMeta = (): NodeMeta => ({ active: false, units: {}, sessions: {}, worktrees: {} })
 
 export function createFold(first: FlowEvent, id: string): Fold {
-  const d = first.data as { flow: string; def: FlowDef; inputs: Record<string, Json>; trigger?: RunState["trigger"]; title?: string; parent?: RunState["parent"]; id?: string }
+  const d = first.data as { flow: string; def: FlowDef; inputs: Record<string, Json>; trigger?: RunState["trigger"]; title?: string; parent?: RunState["parent"]; cause?: RunState["cause"]; id?: string }
   const run: RunState = {
     id: d.id ?? id, flow: d.flow, title: d.title, status: "queued", def: d.def, inputs: d.inputs ?? {}, parent: d.parent,
     trigger: d.trigger ?? "manual", nodes: {}, edges: {}, usage: {}, created_at: first.ts, seq: first.seq,
   }
+  if (d.cause) run.cause = d.cause
   const fold: Fold = { run, nodes: {}, forced: [], started: false, paused: false }
   for (const node of d.def.nodes) {
     run.nodes[node.id] = freshNode(node.id)

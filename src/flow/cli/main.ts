@@ -7,6 +7,7 @@ import { init } from "./init.ts"
 import { run } from "./run.ts"
 import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
+import { stats } from "./stats.ts"
 
 const HELP = `openflow: run flows of agents, scripts and people
 
@@ -15,6 +16,7 @@ const HELP = `openflow: run flows of agents, scripts and people
   openflow run <flow> [--input k=v]... [--input-file f] [--title t] [--detach] [--json]
   openflow runs [--flow name] [--status s] | status <run> | log <run> <node> [--follow] [--index n]
   openflow needs
+  openflow stats [--days n] [--flow name] [--json]
   openflow decide <run> <node> <choice> [--note t] [--field k=v]... [--index n]
   openflow cancel|pause|resume <run> | retry <run> [node]
   openflow verify [run] | providers | doctor
@@ -24,7 +26,7 @@ const HELP = `openflow: run flows of agents, scripts and people
 exit codes of run: 0 succeeded, 1 failed, 2 queued, 3 waiting for a person`
 
 const COMMANDS: Record<string, Command> = {
-  init, validate, list, show, run, runs, status, log, needs, verify, decide, cancel, pause, resume, retry, providers, doctor, up, web,
+  init, validate, list, show, run, runs, status, log, needs, verify, decide, cancel, pause, resume, retry, providers, doctor, up, web, stats,
 }
 
 async function main(context: Context, argv: string[]): Promise<number> {

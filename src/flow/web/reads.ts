@@ -6,6 +6,7 @@ import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { nodeDir } from "../run/journal.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
+import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import type { LoadedFlow } from "../types.ts"
 import type { FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
@@ -58,6 +59,13 @@ function runsPayload(ctx: ReadContext, query: URLSearchParams): RunsPayload {
   return { runs: ctx.runs.list().filter((r) => (!flow || r.flow === flow) && (!status || r.status === status)).slice(0, limit) }
 }
 
+function statsPayload(ctx: ReadContext, query: URLSearchParams) {
+  const flow = query.get("flow")
+  const days = count(query.get("days"), DEFAULT_DAYS)!
+  if (days < 1 || days > MAX_DAYS) throw new HttpError(400, "invalid_query", `days is from 1 to ${MAX_DAYS}.`)
+  return projectStats(ctx.root, { days, flows: flow ? [flow] : undefined })
+}
+
 function existingRun(ctx: ReadContext, id: string) {
   let run: ReturnType<typeof readRun>
   try { run = RUN_ID.test(id) ? readRun(ctx.root, id) : undefined } catch (e) {
@@ -95,7 +103,7 @@ export function readLog(path: string, offset: number): LogPayload {
 function count(value: string | null, fallback?: number): number | undefined {
   if (value === null) return fallback
   const n = Number(value)
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(n)) throw new HttpError(400, "invalid_query", "visit, index and offset are whole numbers.")
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(n)) throw new HttpError(400, "invalid_query", "visit, index, offset and days are whole numbers.")
   return n
 }
 
@@ -142,6 +150,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "flows") return ok({ flows: summaries(ctx) })
     if (head === "runs") return ok(runsPayload(ctx, query))
     if (head === "needs") return ok({ needs: readNeeds(ctx.root) })
+    if (head === "stats") return ok(statsPayload(ctx, query))
     if (head === "providers") return ok(await providersPayload(ctx.root))
   }
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
