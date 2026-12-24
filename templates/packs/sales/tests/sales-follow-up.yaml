@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: a sent message sets the next date
+    inputs: { deal: DEAL-1 }
+    records: { deal: [ { title: Globex, next_step_on: 2027-01-01 } ] }
+    nodes:
+      ask: { choice: sent }
+    expect:
+      path: [get, draft, mark, ask, sent]
+  - name: the date can just be moved
+    inputs: { deal: DEAL-1 }
+    records: { deal: [ { title: Globex, next_step_on: 2027-01-01 } ] }
+    nodes:
+      ask: { choice: moved, fields: { next_step_on: 2027-06-01 } }
+    expect:
+      path: [ask, moved]
+      skipped: [sent]
+  - name: by default nothing changes
+    inputs: { deal: DEAL-1 }
+    records: { deal: [ { title: Globex, next_step_on: 2027-01-01 } ] }
+    expect:
+      skipped: [sent, moved]
+  - name: a won deal is left alone
+    inputs: { deal: DEAL-1 }
+    records: { deal: [ { title: Globex, status: won } ] }
+    expect:
+      skipped: [draft, ask]

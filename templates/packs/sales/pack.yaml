@@ -1,0 +1,7 @@
+name: sales
+version: "1.0.0"
+title: Sales
+description: Qualify leads, prepare calls, never miss a next step and draft proposals. A salesperson decides on every deal, price and message.
+field: sales
+needs:
+  models: [writer, reviewer]

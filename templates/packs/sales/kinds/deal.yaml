@@ -1,0 +1,23 @@
+# Change `unit` to your currency. Every open deal should have a next step and its date.
+# Move a deal to Won or Lost on the board, and write why in `lost_reason`.
+version: 1
+title: Deals
+prefix: DEAL
+statuses:
+  - { id: discovery }
+  - { id: proposal, title: Proposal sent }
+  - { id: negotiation }
+  - { id: won, done: true }
+  - { id: lost, done: true }
+fields:
+  company: { type: string }
+  contact: { type: string }
+  email: { type: string }
+  lead: { type: link, kind: lead }
+  amount: { type: number, format: money, unit: EUR }
+  close_on: { type: string, title: Expected close, format: date }
+  next_step: { type: string }
+  next_step_on: { type: string, title: Next step date, format: date }
+  last_touch: { type: string, format: date }
+  followed_on: { type: string, title: Last drafted a follow-up, format: date }
+  lost_reason: { type: string }

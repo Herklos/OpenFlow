@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: the call is logged on the deal
+    inputs: { deal: DEAL-1 }
+    records: { deal: [ { title: Globex } ] }
+    nodes:
+      log: { choice: logged, fields: { notes: Went well, next_step: Send scope, next_step_on: 2027-02-01 } }
+    expect:
+      path: [get, lead, prepare, log, update]
+  - name: nothing to log
+    inputs: { deal: DEAL-1 }
+    records: { deal: [ { title: Globex } ] }
+    expect:
+      skipped: [update]
+  - name: an unknown deal stops at once
+    inputs: { deal: DEAL-9 }
+    records: { deal: [ { title: Globex } ] }
+    expect:
+      skipped: [prepare]

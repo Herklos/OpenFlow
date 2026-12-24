@@ -1,0 +1,68 @@
+version: 1
+title: Write a proposal
+description: Draft a proposal at the price you give and have it checked. A salesperson approves and sends it.
+inputs:
+  deal: { type: string, title: Deal id, required: true }
+  scope: { type: string, title: What is offered, format: multiline, required: true }
+  price: { type: number, title: Price, required: true, description: "In the currency of the deal; you set it, the model does not" }
+  valid_days: { type: number, title: Valid for (days), default: 30 }
+nodes:
+  get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: sales-proposal.md
+    output:
+      type: object
+      required: [title, proposal]
+      properties:
+        title: { type: string }
+        proposal: { type: string, format: markdown }
+        gaps: { type: string }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: sales-check.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [ok, problem] }
+        notes: { type: string }
+  approve:
+    type: human
+    prompt: |
+      Proposal for {{ inputs.deal }} ({{ nodes.get.output.title }}) at {{ inputs.price }}, to {{ default(nodes.get.output.fields.email, 'no address on the deal') }}
+
+      {{ nodes.draft.output.proposal }}
+
+      Check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+      {{ nodes.draft.output.gaps }}
+      Send it yourself, then say what you did.
+    options:
+      - { id: sent, label: I sent it }
+      - { id: redo, label: Draft it again }
+      - { id: hold, label: Do not send, recommended: true }
+  # To send or e-sign from here, add an `http` (or `tool`) node between `approve` and `sent`.
+  sent:
+    type: record
+    action: update
+    kind: deal
+    record: "{{ inputs.deal }}"
+    fields:
+      status: proposal
+      amount: "{{ inputs.price }}"
+      last_touch: "{{ today() }}"
+      next_step: Follow up on the proposal
+      next_step_on: "{{ add_days(today(), 5) }}"
+  held:
+    type: set
+    values: { sent: false }
+edges:
+  - { from: get, to: draft, when: "output.id && output.status != 'won' && output.status != 'lost'" }
+  - draft -> check -> approve
+  - { from: approve, to: sent, when: "output.choice == 'sent'" }
+  - { from: approve, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: held, on: exhausted }
+outputs:
+  choice: nodes.approve.output.choice
