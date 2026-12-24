@@ -2,6 +2,8 @@
 
 A pack is a folder that adds a field of work to a project. The commands are in FLOWS.md, Packs. Built-in packs are `templates/packs/<name>/`; `finance` and `support` are the ones to copy.
 
+Also built in: `marketing` (brief in conversation, assets signed off, results from a CSV), `ecommerce` (products from a CSV, descriptions, returns, reviews), `procurement` (requests, quotes compared, orders, supplier review), `journalism` (pitches, claim by claim fact check, corrections), `laboratory` (protocols, experiments, samples, results against criteria), `quality` (nonconformities, root cause, corrective actions, audits), `hospitality` (bookings, special requests, reviews, daily briefing) and `household` (bills, chores, documents that expire).
+
 ## Layout
 
 ```
