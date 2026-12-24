@@ -1,0 +1,45 @@
+version: 1
+title: Shape a campaign brief
+description: Talk the idea through with an agent until the brief holds, then record the campaign. You confirm the brief before anything is written.
+inputs:
+  idea: { type: string, title: The idea, format: multiline, required: true }
+nodes:
+  talk:
+    type: chat
+    model: writer
+    prompt_file: marketing-brief.md
+    opens: agent
+    options:
+      - { id: done, label: This is the brief }
+      - { id: drop, label: Drop it }
+    output:
+      type: object
+      required: [title, objective, audience, channels, measure, brief]
+      properties:
+        title: { type: string }
+        objective: { type: string }
+        audience: { type: string }
+        channels: { type: string }
+        measure: { type: string }
+        budget: { type: number }
+        start_on: { type: string, format: date }
+        end_on: { type: string, format: date }
+        brief: { type: string, format: markdown }
+  save:
+    type: record
+    action: create
+    kind: campaign
+    fields:
+      title: "{{ or(nodes.talk.output.title, slice(inputs.idea, 0, 60)) }}"
+      objective: "{{ nodes.talk.output.objective }}"
+      audience: "{{ nodes.talk.output.audience }}"
+      channels: "{{ nodes.talk.output.channels }}"
+      measure: "{{ nodes.talk.output.measure }}"
+      budget: "{{ nodes.talk.output.budget }}"
+      start_on: "{{ nodes.talk.output.start_on }}"
+      end_on: "{{ nodes.talk.output.end_on }}"
+    body: "{{ nodes.talk.output.brief }}"
+edges:
+  - { from: talk, to: save, when: "output.choice == 'done'" }
+outputs:
+  campaign: nodes.save.output.id

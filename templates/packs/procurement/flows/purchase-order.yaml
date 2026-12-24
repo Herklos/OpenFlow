@@ -1,0 +1,87 @@
+version: 1
+title: Compare quotes and follow the order
+description: Put the quotes of a request side by side, let a person choose and place the order, then ask on the expected day whether it arrived.
+inputs:
+  request: { type: string, title: Request, kind: purchase-request, when: "record.status == 'quoting'", required: true }
+nodes:
+  get: { type: record, action: get, kind: purchase-request, record: "{{ inputs.request }}", required: true }
+  quotes: { type: record, action: find, kind: supplier-quote, where: "record.request == inputs.request && record.status == 'received'", sort: total }
+  compare:
+    type: agent
+    model: writer
+    prompt_file: procurement-compare.md
+  choose:
+    type: human
+    prompt: |
+      {{ inputs.request }} {{ nodes.get.output.title }}, budget {{ money(nodes.get.output.fields.budget, 'EUR') }}
+
+      {{ lines(nodes.quotes.output, '- {id} {fields.vendor}: {fields.total} {fields.currency}, {fields.lead_days} days, valid until {fields.valid_until}. Open: {fields.gaps}') }}
+      {{ nodes.chosen.output ? nodes.chosen.output.id + ' is a quote for another request: pick one of these.' : '' }}
+      {{ len(nodes.quotes.output) == 0 ? 'No quote is recorded yet: run purchase-quote first.' : '' }}
+
+      {{ nodes.compare.output.text }}
+
+      Place the order yourself, then say which quote, what you paid and why that one.
+    fields:
+      quote: { type: string, title: Chosen quote, kind: supplier-quote }
+      amount: { type: number, title: Ordered amount, format: money, unit: EUR }
+      expected_on: { type: string, title: Expected delivery, format: date }
+      why: { type: string, title: Why this one, format: multiline }
+    options:
+      - { id: ordered, label: I ordered it, requires: [quote, amount, expected_on, why], when: len(nodes.quotes.output) > 0 }
+      - { id: wait, label: Not yet, recommended: true }
+  chosen: { type: record, action: get, kind: supplier-quote, record: "{{ nodes.choose.output.fields.quote }}", required: true }
+  # To send the order from here, add an `http` (or `tool`) node after `chosen`, behind its own `human` node.
+  order:
+    type: record
+    action: update
+    kind: purchase-request
+    record: "{{ inputs.request }}"
+    fields:
+      status: ordered
+      quote: "{{ nodes.chosen.output.id }}"
+      vendor: "{{ nodes.chosen.output.fields.vendor }}"
+      amount: "{{ nodes.choose.output.fields.amount }}"
+      ordered_on: "{{ today() }}"
+      expected_on: "{{ nodes.choose.output.fields.expected_on }}"
+  mark:
+    type: record
+    action: update
+    kind: supplier-quote
+    record: "{{ item.id }}"
+    for_each: { items: nodes.quotes.output, max_parallel: 1 }
+    fields: { status: "{{ item.id == nodes.chosen.output.id ? 'chosen' : 'declined' }}" }
+  why:
+    type: record
+    action: note
+    kind: purchase-request
+    record: "{{ inputs.request }}"
+    text: "Chose {{ nodes.chosen.output.id }}: {{ nodes.choose.output.fields.why }}"
+  arrived:
+    type: human
+    prompt: |
+      {{ inputs.request }} from {{ nodes.chosen.output.fields.vendor }} was expected on {{ nodes.choose.output.fields.expected_on }}. Has it arrived, complete and as ordered?
+    fields:
+      remark: { type: string, title: What was wrong or missing, format: multiline }
+    options:
+      - { id: complete, label: Arrived and complete }
+      - { id: problem, label: Partly or wrong, requires: [remark] }
+      - { id: late, label: Not yet, recommended: true }
+    due: "{{ nodes.choose.output.fields.expected_on }}"
+  received: { type: record, action: update, kind: purchase-request, record: "{{ inputs.request }}", fields: { status: received } }
+  log:
+    type: record
+    action: note
+    kind: purchase-request
+    record: "{{ inputs.request }}"
+    text: "Delivery: {{ nodes.arrived.output.choice }}. {{ nodes.arrived.output.fields.remark }}"
+edges:
+  - get -> quotes -> compare -> choose
+  - { from: choose, to: chosen, when: "output.choice == 'ordered'" }
+  - { from: chosen, to: order, when: "output.fields.request == inputs.request" }
+  - { from: chosen, to: choose, when: "output.fields.request != inputs.request", loop: { max: 3 } }
+  - order -> mark -> why -> arrived
+  - { from: arrived, to: received, when: "output.choice == 'complete'" }
+  - { from: arrived, to: log }
+outputs:
+  choice: nodes.choose.output.choice

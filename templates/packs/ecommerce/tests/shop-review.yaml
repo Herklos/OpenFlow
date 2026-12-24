@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a published answer closes the review
+    inputs: { review: Great mug, rating: 5 }
+    records: { shop-review: [] }
+    nodes:
+      answer: { choice: answered, fields: { answer: Thank you. } }
+    expect:
+      path: [draft, save, answer, close]
+      records: { shop-review: [ { id: PREV-1, status: answered, rating: 5 } ] }
+  - name: left for later
+    inputs: { review: It burned my hand }
+    records: { shop-review: [] }
+    expect:
+      skipped: [close]
+      records: { shop-review: [ { id: PREV-1, status: new } ] }

@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: done moves the date and the turn
+    now: 2027-03-01T09:00
+    records: { household-task: [ { title: Bins, next_on: "2027-03-01", every_days: 7, who: Ada, turns: "Bo, Cy" }, { title: Hall, next_on: "2027-03-01", every_days: 7, who: Bo, turns: Ada }, { title: Fix tap, next_on: "2027-02-27" } ] }
+    nodes:
+      ask: { choice: done }
+    expect:
+      path: [due, mark, ask, update, log]
+      records:
+        household-task: [ { id: HTSK-1, next_on: "2027-03-08", who: Bo, turns: "Cy, Ada", last_done: "2027-03-01" }, { id: HTSK-2, who: Ada, turns: Bo }, { id: HTSK-3, status: finished } ]
+  - name: moved to another day
+    now: 2027-03-01T09:00
+    records: { household-task: [ { title: Gutters, type: maintenance, next_on: "2027-03-01", every_days: 180 } ] }
+    nodes:
+      ask: { choice: moved, fields: { move_to: "2027-03-15" } }
+    expect:
+      records: { household-task: [ { id: HTSK-1, next_on: "2027-03-15" } ] }
+  - name: not yet keeps the date
+    now: 2027-03-01T09:00
+    records: { household-task: [ { title: Bins, next_on: "2027-03-01", every_days: 7 } ] }
+    expect:
+      records: { household-task: [ { id: HTSK-1, next_on: "2027-03-01" } ] }

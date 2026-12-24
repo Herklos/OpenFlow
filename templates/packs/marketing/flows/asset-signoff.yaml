@@ -1,0 +1,48 @@
+version: 1
+title: Sign off one asset
+description: A second model reads the copy for claims that need proof; a person approves it, changes it or holds it. Approving does not publish.
+inputs:
+  asset: { type: string, title: Asset, kind: campaign-asset, required: true }
+nodes:
+  get: { type: record, action: get, kind: campaign-asset, record: "{{ inputs.asset }}", required: true }
+  campaign: { type: record, action: find, kind: campaign, where: "record.id == nodes.get.output.fields.campaign" }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: marketing-check.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [questions, clean] }
+        notes: { type: string }
+  sign:
+    type: human
+    prompt: |
+      {{ inputs.asset }}: {{ nodes.get.output.title }} ({{ nodes.get.output.fields.channel }}, {{ or(nodes.get.output.fields.publish_on, 'no date yet') }})
+
+      {{ nodes.get.output.fields.copy }}
+
+      Check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+      Claims, rights to images and names, and required disclosures are yours to confirm.
+    fields:
+      copy: { type: string, title: Copy as approved, format: multiline, default: "{{ nodes.get.output.fields.copy }}" }
+      publish_on: { type: string, title: Publish on, format: date, default: "{{ nodes.get.output.fields.publish_on }}" }
+    options:
+      - { id: approve, label: Approve to publish, requires: [copy, publish_on] }
+      - { id: drop, label: Drop it }
+      - { id: hold, label: Hold, recommended: true }
+  # To publish from here, add an `http` (or `tool`) node after `approved` that schedules the post.
+  approved:
+    type: record
+    action: update
+    kind: campaign-asset
+    record: "{{ inputs.asset }}"
+    fields: { status: approved, copy: "{{ nodes.sign.output.fields.copy }}", publish_on: "{{ nodes.sign.output.fields.publish_on }}" }
+  dropped: { type: record, action: update, kind: campaign-asset, record: "{{ inputs.asset }}", fields: { status: dropped } }
+edges:
+  - get -> campaign -> check -> sign
+  - { from: sign, to: approved, when: "output.choice == 'approve'" }
+  - { from: sign, to: dropped, when: "output.choice == 'drop'" }
+outputs:
+  choice: nodes.sign.output.choice

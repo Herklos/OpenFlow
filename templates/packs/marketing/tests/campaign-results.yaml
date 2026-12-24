@@ -1,0 +1,11 @@
+version: 1
+cases:
+  - name: rows are added up per campaign and unknown ones named
+    inputs: { file: inbox/marketing-results/a.csv }
+    records: { campaign: [ { title: Spring, budget: 500 } ] }
+    nodes:
+      rows: { output: [ { campaign: CMP-1, spend: 10.5, clicks: 4, leads: 1 }, { campaign: CMP-1, spend: 20, clicks: 6, leads: 2 }, { campaign: CMP-9, spend: 1, clicks: 1, leads: 0 } ] }
+    expect:
+      path: [rows, campaigns, totals, after, unknown, report, read, note]
+      outputs: { campaigns: 1, unknown: CMP-9 }
+      records: { campaign: [ { id: CMP-1, spent: 30.5, clicks: 10, leads: 3 } ] }

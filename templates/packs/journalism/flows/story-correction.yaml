@@ -1,0 +1,72 @@
+version: 1
+title: Handle a report of an error
+description: Record what a reader or subject says is wrong, set it against the story's claims and evidence, and let the editor decide on a correction.
+inputs:
+  story: { type: string, title: Story, kind: story, required: true }
+  report: { type: string, title: What was reported, format: multiline, required: true }
+  reported_by: { type: string, title: Reported by, default: "" }
+nodes:
+  get: { type: record, action: get, kind: story, record: "{{ inputs.story }}", required: true }
+  claims: { type: record, action: find, kind: claim, where: "record.story == inputs.story", limit: 500 }
+  look:
+    type: agent
+    model: writer
+    prompt_file: journalism-correction.md
+    output:
+      type: object
+      required: [title, assessment, notice]
+      properties:
+        title: { type: string }
+        assessment: { type: string, format: multiline }
+        notice: { type: string, format: multiline }
+  save:
+    type: record
+    action: create
+    kind: correction
+    fields:
+      title: "{{ or(nodes.look.output.title, slice(inputs.report, 0, 60)) }}"
+      story: "{{ inputs.story }}"
+      reported_by: "{{ inputs.reported_by }}"
+    body: "{{ inputs.report }}"
+  editor:
+    type: human
+    assignee: editor
+    prompt: |
+      {{ nodes.save.output.id }} on {{ inputs.story }} {{ nodes.get.output.title }}, reported by {{ or(inputs.reported_by, 'unknown') }}:
+      {{ inputs.report }}
+
+      {{ nodes.look.output.assessment }}
+
+      Proposed notice:
+      {{ nodes.look.output.notice }}
+
+      Check it yourself, and take legal advice where the report alleges harm. Publish the change, then say what you did.
+    fields:
+      notice: { type: string, title: Notice as published, format: multiline, default: "{{ nodes.look.output.notice }}" }
+      why: { type: string, title: Reason, format: multiline }
+    options:
+      - { id: corrected, label: I published a correction, requires: [notice] }
+      - { id: clarified, label: I published a clarification, requires: [notice] }
+      - { id: declined, label: No change needed, requires: [why] }
+      - { id: reported, label: Still looking, recommended: true }
+    due: 1d
+  close:
+    type: record
+    action: update
+    kind: correction
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: "{{ nodes.editor.output.choice }}"
+      notice: "{{ nodes.editor.output.choice == 'declined' ? null : nodes.editor.output.fields.notice }}"
+  why:
+    type: record
+    action: note
+    kind: correction
+    record: "{{ nodes.save.output.id }}"
+    text: "Editor: {{ nodes.editor.output.choice }}. {{ nodes.editor.output.fields.why }}"
+edges:
+  - get -> claims -> look -> save -> editor
+  - { from: editor, to: close, when: "output.choice != 'reported'" }
+  - { from: close, to: why }
+outputs:
+  correction: nodes.save.output.id

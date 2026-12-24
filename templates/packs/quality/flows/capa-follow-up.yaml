@@ -1,0 +1,89 @@
+version: 1
+title: Follow corrective actions
+description: Each day, ask about actions that are due and about finished ones whose effect is due to be checked. It asks again after a week, and ends quietly when nothing is due.
+triggers:
+  - { type: schedule, every: 1d }
+nodes:
+  due:
+    type: record
+    action: find
+    kind: corrective-action
+    where: "record.status == 'open' && record.due_on && record.due_on <= add_days(today(), 3) && (!record.asked_on || record.asked_on <= add_days(today(), -7))"
+  check:
+    type: record
+    action: find
+    kind: corrective-action
+    where: "record.status == 'done' && record.check_on && record.check_on <= today() && (!record.asked_on || record.asked_on <= add_days(today(), -7))"
+  mark:
+    type: record
+    action: update
+    kind: corrective-action
+    record: "{{ item.id }}"
+    for_each: { items: "concat(nodes.due.output, nodes.check.output)", max_parallel: 1 }
+    fields: { asked_on: "{{ today() }}" }
+  progress:
+    type: human
+    for_each: { items: nodes.due.output, max_parallel: 20 }
+    assignee: "{{ item.fields.owner }}"
+    prompt: |
+      {{ item.id }} for {{ item.fields.nonconformity }}: {{ item.title }}
+      Due {{ item.fields.due_on }}, owner {{ item.fields.owner }}. Where does it stand?
+    fields:
+      evidence: { type: string, title: Evidence it is done, format: multiline }
+      new_due: { type: string, title: New date, format: date }
+      why: { type: string, title: Why it moves }
+      check_on: { type: string, title: Check the effect on, format: date, default: "{{ add_days(today(), 90) }}" }
+    options:
+      - { id: done, label: Done, requires: [evidence, check_on] }
+      - { id: moved, label: Move the date, requires: [new_due, why] }
+      - { id: open, label: Still working, recommended: true }
+  effect:
+    type: human
+    for_each: { items: nodes.check.output, max_parallel: 20 }
+    prompt: |
+      {{ item.id }}: {{ item.title }} (for {{ item.fields.nonconformity }}) was done: {{ item.fields.evidence }}
+      Has the problem stayed away? Say what you looked at.
+    fields:
+      seen: { type: string, title: What you checked, format: multiline }
+    options:
+      - { id: effective, label: It worked, requires: [seen] }
+      - { id: ineffective, label: It came back, requires: [seen] }
+      - { id: later, label: Too early to say, recommended: true }
+  update:
+    type: record
+    action: update
+    kind: corrective-action
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1 }
+    fields:
+      status: "{{ nodes.progress.output[index].choice == 'done' ? 'done' : null }}"
+      evidence: "{{ nodes.progress.output[index].fields.evidence }}"
+      check_on: "{{ nodes.progress.output[index].choice == 'done' ? nodes.progress.output[index].fields.check_on : null }}"
+      due_on: "{{ nodes.progress.output[index].choice == 'moved' ? nodes.progress.output[index].fields.new_due : null }}"
+  moved:
+    type: record
+    action: note
+    kind: corrective-action
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1 }
+    text: "{{ nodes.progress.output[index].choice }}: {{ or(nodes.progress.output[index].fields.why, nodes.progress.output[index].fields.evidence, 'still working') }}"
+  verdict:
+    type: record
+    action: update
+    kind: corrective-action
+    record: "{{ item.id }}"
+    for_each: { items: nodes.check.output, max_parallel: 1 }
+    fields: { status: "{{ nodes.effect.output[index].choice == 'later' ? null : nodes.effect.output[index].choice }}" }
+  seen:
+    type: record
+    action: note
+    kind: corrective-action
+    record: "{{ item.id }}"
+    for_each: { items: nodes.check.output, max_parallel: 1 }
+    text: "Effect check: {{ nodes.effect.output[index].choice }}. {{ nodes.effect.output[index].fields.seen }}"
+edges:
+  - due -> check -> mark
+  - mark -> progress -> update -> moved
+  - mark -> effect -> verdict -> seen
+outputs:
+  asked: len(nodes.due.output) + len(nodes.check.output)

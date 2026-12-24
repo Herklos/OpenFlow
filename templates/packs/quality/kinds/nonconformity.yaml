@@ -1,0 +1,18 @@
+version: 1
+title: Nonconformities
+prefix: NCR
+statuses:
+  - { id: open, title: To contain }
+  - { id: contained, title: "Contained, cause unknown" }
+  - { id: analysed, title: Cause and actions set }
+  - { id: closed, done: true }
+  - { id: void, title: Not a nonconformity, done: true }
+fields:
+  part: { type: string }
+  lot: { type: string }
+  quantity: { type: string }
+  found_at: { type: string, title: Where found }
+  found_on: { type: string, title: Found on, format: date }
+  severity: { type: string, enum: [unrated, minor, major, critical], default: unrated }
+  containment: { type: string, format: multiline }
+  root_cause: { type: string, title: Root cause, format: multiline }

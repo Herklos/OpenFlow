@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: the person's verdict is recorded
+    inputs: { vendor: VEN-1 }
+    records: { vendor: [ { title: Acme } ] }
+    nodes:
+      verdict: { choice: watch, fields: { verdict: Late twice } }
+    expect:
+      path: [get, quotes, orders, summary, verdict, save]
+      records: { vendor: [ { id: VEN-1, status: watch, verdict: Late twice } ] }
+  - name: left for later
+    inputs: { vendor: VEN-1 }
+    records: { vendor: [ { title: Acme } ] }
+    expect:
+      skipped: [save]

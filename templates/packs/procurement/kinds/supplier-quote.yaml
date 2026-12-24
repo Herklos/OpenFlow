@@ -1,0 +1,16 @@
+version: 1
+title: Quotes
+prefix: QTE
+statuses:
+  - { id: received }
+  - { id: chosen, done: true }
+  - { id: declined, title: Not chosen, done: true }
+fields:
+  request: { type: link, kind: purchase-request }
+  vendor: { type: string }
+  total: { type: number, format: money, unit: EUR }
+  currency: { type: string }
+  lead_days: { type: number, title: Delivery in days }
+  valid_until: { type: string, title: Valid until, format: date }
+  terms: { type: string, format: multiline }
+  gaps: { type: string, title: Left open, format: multiline }

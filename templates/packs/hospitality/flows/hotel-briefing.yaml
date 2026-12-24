@@ -1,0 +1,22 @@
+version: 1
+title: Write the daily briefing
+description: Each morning, list arrivals, departures, open requests and unanswered reviews in one page for the desk. On a day with nothing, it writes nothing.
+triggers:
+  - { type: schedule, cron: "0 6 * * *" }
+nodes:
+  arrivals: { type: record, action: find, kind: booking, where: "record.status == 'confirmed' && record.arrive == today()", limit: 500 }
+  departures: { type: record, action: find, kind: booking, where: "(record.status == 'in-house' || record.status == 'confirmed') && record.depart == today()", limit: 500 }
+  requests: { type: record, action: find, kind: guest-request, where: "record.status == 'new' || (record.status == 'agreed' && record.for_date <= today())", limit: 500 }
+  reviews: { type: record, action: find, kind: guest-review, where: "record.status == 'new'" }
+  any:
+    type: set
+    values: { count: "{{ len(nodes.arrivals.output) + len(nodes.departures.output) + len(nodes.requests.output) + len(nodes.reviews.output) }}" }
+  write:
+    type: agent
+    model: writer
+    prompt_file: hospitality-briefing.md
+edges:
+  - arrivals -> departures -> requests -> reviews -> any
+  - { from: any, to: write, when: "output.count > 0" }
+outputs:
+  items: nodes.any.output.count

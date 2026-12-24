@@ -1,0 +1,15 @@
+version: 1
+title: Experiments
+prefix: EXP
+statuses:
+  - { id: planned }
+  - { id: measured, title: To judge }
+  - { id: accepted, done: true }
+  - { id: repeat, title: To repeat }
+  - { id: rejected, done: true }
+fields:
+  protocol: { type: link, kind: lab-protocol }
+  operator: { type: string }
+  planned_on: { type: string, title: Planned for, format: date, deadline: true }
+  judged_by: { type: string, title: Judged by }
+  finding: { type: string, format: multiline }

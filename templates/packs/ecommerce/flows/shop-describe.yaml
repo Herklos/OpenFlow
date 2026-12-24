@@ -1,0 +1,56 @@
+version: 1
+title: Write a product description
+description: Write a description from the product's facts, have it checked against them, and publish it only when you say so.
+inputs:
+  product: { type: string, title: Product, kind: shop-product, required: true }
+nodes:
+  get: { type: record, action: get, kind: shop-product, record: "{{ inputs.product }}", required: true }
+  write:
+    type: agent
+    model: writer
+    # connections: [shop]   # optional: let the writer look things up in your shop (see Connections)
+    prompt_file: ecommerce-describe.md
+    output:
+      type: object
+      required: [description]
+      properties:
+        description: { type: string, format: markdown }
+        missing: { type: string }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: ecommerce-check.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [problem, ok] }
+        notes: { type: string }
+  publish:
+    type: human
+    prompt: |
+      {{ inputs.product }} {{ nodes.get.output.title }} ({{ nodes.get.output.fields.sku }})
+
+      {{ nodes.write.output.description }}
+
+      Check against the facts: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+      {{ nodes.write.output.missing }}
+    fields:
+      description: { type: string, title: Description to publish, format: multiline, default: "{{ nodes.write.output.description }}" }
+    options:
+      - { id: publish, label: Publish it, requires: [description] }
+      - { id: redo, label: Write it again (say why in the note) }
+      - { id: hold, label: Not yet, recommended: true }
+  # To put it in your shop, add an `http` (or `tool`) node after `listed` that updates the listing.
+  listed:
+    type: record
+    action: update
+    kind: shop-product
+    record: "{{ inputs.product }}"
+    fields: { status: listed, description: "{{ nodes.publish.output.fields.description }}" }
+edges:
+  - get -> write -> check -> publish
+  - { from: publish, to: listed, when: "output.choice == 'publish'" }
+  - { from: publish, to: write, when: "output.choice == 'redo'", loop: { max: 3 } }
+outputs:
+  choice: nodes.publish.output.choice

@@ -1,0 +1,7 @@
+name: procurement
+version: "1.0.0"
+title: Procurement
+description: Take purchase requests, compare the quotes side by side, follow orders to delivery and review suppliers. People approve the need, choose the quote and place the order.
+field: procurement
+needs:
+  models: [writer]

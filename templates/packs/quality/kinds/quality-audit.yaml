@@ -1,0 +1,10 @@
+version: 1
+title: Audits
+prefix: QAUD
+statuses:
+  - { id: planned }
+  - { id: done, done: true }
+fields:
+  area: { type: string }
+  auditor: { type: string }
+  audit_on: { type: string, title: Date, format: date, deadline: true }

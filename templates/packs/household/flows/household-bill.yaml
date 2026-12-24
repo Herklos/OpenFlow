@@ -1,0 +1,51 @@
+version: 1
+title: Add a bill
+description: Read a bill saved in the project and record it once you have checked the amount and date.
+inputs:
+  path: { type: string, title: Bill file, required: true, description: "A file of the project, such as inbox/bills/water.pdf" }
+triggers:
+  - { type: files, paths: ["inbox/bills/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  read:
+    type: agent
+    model: writer
+    prompt_file: household-bill.md
+    output:
+      type: object
+      required: [payee, amount]
+      properties:
+        payee: { type: string }
+        amount: { type: number }
+        due_on: { type: string, format: date }
+        warning: { type: string }
+  same: { type: record, action: find, kind: household-bill, where: "record.status != 'paid' && lower(record.payee) == lower(nodes.read.output.payee)" }
+  confirm:
+    type: human
+    prompt: |
+      {{ inputs.path }}: {{ nodes.read.output.payee }} asks {{ money(nodes.read.output.amount, 'EUR') }}, due {{ or(nodes.read.output.due_on, 'no date') }}.
+      {{ len(nodes.same.output) > 0 ? 'Already open for this payee: ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
+      {{ nodes.read.output.warning }}
+      Check it against the paper, above all the account it asks you to pay.
+    fields:
+      amount: { type: number, format: money, unit: EUR, default: "{{ nodes.read.output.amount }}" }
+      due_on: { type: string, title: Due, format: date, default: "{{ nodes.read.output.due_on }}" }
+      repeats: { type: string, enum: [never, monthly, quarterly, yearly], default: never }
+    options:
+      - { id: add, label: Add it, requires: [amount, due_on] }
+      - { id: ignore, label: Do not add, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: household-bill
+    fields:
+      title: "{{ or(nodes.read.output.payee, inputs.path) }}"
+      payee: "{{ nodes.read.output.payee }}"
+      amount: "{{ nodes.confirm.output.fields.amount }}"
+      due_on: "{{ nodes.confirm.output.fields.due_on }}"
+      repeats: "{{ nodes.confirm.output.fields.repeats }}"
+    body: "File: {{ inputs.path }}"
+edges:
+  - read -> same -> confirm
+  - { from: confirm, to: save, when: "output.choice == 'add'" }
+outputs:
+  bill: nodes.save.output.id

@@ -1,0 +1,18 @@
+# Change `unit` to your currency.
+version: 1
+title: Returns
+prefix: RMA
+statuses:
+  - { id: received, title: To decide }
+  - { id: waiting, title: Waiting for the goods }
+  - { id: refunded, done: true }
+  - { id: replaced, done: true }
+  - { id: declined, done: true }
+fields:
+  order: { type: string }
+  product: { type: string }
+  customer: { type: string }
+  reason: { type: string, enum: [other, damaged, wrong-item, not-as-described, changed-mind, late], default: other }
+  decide_by: { type: string, title: Answer by, format: date, deadline: true }
+  refunded: { type: number, format: money, unit: EUR }
+  answer: { type: string, title: Answer sent, format: multiline }

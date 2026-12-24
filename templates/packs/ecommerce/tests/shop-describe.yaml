@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: published after a second draft
+    inputs: { product: PRD-1 }
+    records: { shop-product: [ { title: Mug, sku: MUG } ] }
+    nodes:
+      write: { output: { description: A mug. } }
+      publish: [ { choice: redo, note: Shorter }, { choice: publish, fields: { description: A blue mug. } } ]
+    expect:
+      visits: { write: 2, publish: 2 }
+      path: [get, write, check, publish, write, check, publish, listed]
+      records: { shop-product: [ { id: PRD-1, status: listed, description: A blue mug. } ] }
+  - name: held by default
+    inputs: { product: PRD-1 }
+    records: { shop-product: [ { title: Mug } ] }
+    expect:
+      skipped: [listed]
+      records: { shop-product: [ { id: PRD-1, status: new } ] }

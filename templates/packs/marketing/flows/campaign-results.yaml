@@ -1,0 +1,56 @@
+version: 1
+title: Read campaign results from a CSV
+description: Put exports of your ad or mail tool in inbox/marketing-results/, with the columns campaign (CMP-1), spend, clicks and leads, holding totals to date. The flow adds them up per campaign, records them and writes what they show.
+inputs:
+  file: { type: string, title: Results CSV, required: true, description: "Such as inbox/marketing-results/week-12.csv" }
+triggers:
+  - { type: files, paths: ["inbox/marketing-results/*.csv"], inputs: { file: "{{ file.path }}" } }
+nodes:
+  rows:
+    type: file
+    action: read
+    path: "{{ inputs.file }}"
+    format: csv
+    columns: { campaign: string, spend: number, clicks: number, leads: number }
+  campaigns: { type: record, action: find, kind: campaign, where: "record.id in pluck(nodes.rows.output, 'campaign')" }
+  totals:
+    type: record
+    action: update
+    kind: campaign
+    record: "{{ item.id }}"
+    for_each: { items: nodes.campaigns.output, max_parallel: 1 }
+    fields:
+      spent: "{{ round(sum(pluck(where(nodes.rows.output, 'campaign', item.id), 'spend')), 2) }}"
+      clicks: "{{ sum(pluck(where(nodes.rows.output, 'campaign', item.id), 'clicks')) }}"
+      leads: "{{ sum(pluck(where(nodes.rows.output, 'campaign', item.id), 'leads')) }}"
+  after: { type: record, action: find, kind: campaign, where: "record.id in pluck(nodes.rows.output, 'campaign')" }
+  unknown:
+    type: set
+    values:
+      ids: "{{ join(difference(unique(pluck(nodes.rows.output, 'campaign')), pluck(nodes.campaigns.output, 'id')), ', ') }}"
+  report:
+    type: agent
+    model: writer
+    prompt_file: marketing-results.md
+  read:
+    type: human
+    prompt: |
+      {{ nodes.report.output.text }}
+
+      {{ lines(nodes.after.output, '{id} {title}: spent {fields.spent} of {fields.budget}, {fields.leads} leads') }}
+      {{ nodes.unknown.output.ids ? 'Rows for campaigns that are not on record, left out: ' + nodes.unknown.output.ids : '' }}
+      What do you decide? Budgets and pauses are yours; write them in the note.
+    options:
+      - { id: noted, label: Noted, recommended: true }
+  note:
+    type: record
+    action: note
+    kind: campaign
+    record: "{{ item.id }}"
+    for_each: { items: nodes.after.output, max_parallel: 1 }
+    text: "Results from {{ inputs.file }}: spent {{ item.fields.spent }}, {{ item.fields.clicks }} clicks, {{ item.fields.leads }} leads. {{ nodes.read.output.note }}"
+edges:
+  - rows -> campaigns -> totals -> after -> unknown -> report -> read -> note
+outputs:
+  campaigns: len(nodes.campaigns.output)
+  unknown: nodes.unknown.output.ids

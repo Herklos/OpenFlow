@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a monthly bill moves on and a one-off is paid
+    now: 2027-03-01T09:00
+    records: { household-bill: [ { title: Rent, amount: 500, due_on: "2027-03-02", repeats: monthly }, { title: Repair, amount: 80, due_on: "2027-03-03" } ] }
+    nodes:
+      ask: { choice: paid, fields: { next_due: "2027-04-01" } }
+    expect:
+      path: [due, mark, ask, update, log]
+      outputs: { asked: 2 }
+      records: { household-bill: [ { id: BILL-1, status: to-pay, due_on: "2027-04-01" }, { id: BILL-2, status: paid } ] }
+  - name: a wrong bill is disputed
+    now: 2027-03-01T09:00
+    records: { household-bill: [ { title: Phone, amount: 90, due_on: "2027-03-02" } ] }
+    nodes:
+      ask: { choice: disputed, fields: { why: Twice } }
+    expect:
+      records: { household-bill: [ { id: BILL-1, status: disputed } ] }
+  - name: nothing due asks nothing
+    now: 2027-03-01T09:00
+    records: { household-bill: [ { title: Later, amount: 1, due_on: "2027-06-01" } ] }
+    expect:
+      outputs: { asked: 0 }

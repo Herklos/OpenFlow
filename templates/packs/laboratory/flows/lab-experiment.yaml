@@ -1,0 +1,41 @@
+version: 1
+title: Plan an experiment
+description: Plan a run under an approved protocol, with the materials, the controls and what is not decided yet.
+inputs:
+  protocol: { type: string, title: Protocol, kind: lab-protocol, when: "record.status == 'approved'", required: true }
+  question: { type: string, title: What it should show, required: true }
+  operator: { type: string, title: Who runs it, default: "" }
+  planned_on: { type: string, title: Planned for, format: date, default: "" }
+nodes:
+  get: { type: record, action: get, kind: lab-protocol, record: "{{ inputs.protocol }}", required: true }
+  refuse:
+    type: set
+    values: { reason: "{{ inputs.protocol }} is not approved. Approve it, or choose an approved protocol." }
+  plan:
+    type: agent
+    model: writer
+    prompt_file: laboratory-plan.md
+    output:
+      type: object
+      required: [title, plan, open]
+      properties:
+        title: { type: string }
+        plan: { type: string, format: markdown }
+        open: { type: string }
+  save:
+    type: record
+    action: create
+    kind: lab-experiment
+    fields:
+      title: "{{ or(nodes.plan.output.title, inputs.question) }}"
+      protocol: "{{ inputs.protocol }}"
+      operator: "{{ inputs.operator }}"
+      planned_on: "{{ inputs.planned_on }}"
+    body: "Question: {{ inputs.question }}\n\n{{ nodes.plan.output.plan }}\n\nOpen: {{ nodes.plan.output.open }}"
+edges:
+  - { from: get, to: refuse, when: "output.status != 'approved'" }
+  - { from: get, to: plan, when: "output.status == 'approved'" }
+  - plan -> save
+outputs:
+  experiment: nodes.save.output.id
+  refused: nodes.refuse.output.reason

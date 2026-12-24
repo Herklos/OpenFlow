@@ -1,0 +1,14 @@
+# Change `unit` to your currency. A bill that repeats stays on the list with its next date.
+version: 1
+title: Bills
+prefix: BILL
+statuses:
+  - { id: to-pay, title: To pay }
+  - { id: disputed }
+  - { id: paid, done: true }
+fields:
+  payee: { type: string }
+  amount: { type: number, format: money, unit: EUR }
+  due_on: { type: string, title: Due, format: date, deadline: true }
+  repeats: { type: string, enum: [never, monthly, quarterly, yearly], default: never }
+  asked_on: { type: string, title: Last asked, format: date }

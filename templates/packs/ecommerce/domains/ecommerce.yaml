@@ -1,0 +1,14 @@
+version: 1
+title: Online shop
+description: Products, reviews and returns. Nothing is published, sent or refunded by these flows.
+color: "#ea580c"
+flows: [shop-import, shop-describe, shop-return, shop-review]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deadlines, width: half }, { screen: refunds }, { screen: returns } ] }
+  - { id: products, type: records, title: Products, kind: shop-product, view: table, columns: [status, sku, price, stock, category] }
+  - { id: returns, type: records, title: Returns, kind: shop-return, view: board }
+  - { id: reviews, type: records, title: Reviews, kind: shop-review, view: board }
+  - { id: deadlines, type: records, title: Returns to decide, kind: shop-return, view: calendar, date_field: decide_by, where: "record.status == 'received'" }
+  - { id: refunds, type: figures, title: Returns and refunds, kind: shop-return, figures: [ { title: Returns }, { title: To decide, where: "record.status == 'received'" }, { title: Refunded, of: refunded } ], by: reason, measure: { of: refunded } }
+  - { id: new, type: form, title: New return, flow: shop-return, submit: Record it }
+  - { id: needs, type: needs }

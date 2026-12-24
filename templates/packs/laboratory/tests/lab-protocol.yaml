@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: approved by name
+    inputs: { notes: Mix and measure }
+    records: { lab-protocol: [] }
+    nodes:
+      approve: { choice: approve, fields: { approver: R. K. } }
+    expect:
+      path: [draft, save, approve, approved]
+      records: { lab-protocol: [ { id: PROT-1, status: approved, approved_by: R. K. } ] }
+  - name: held by default
+    inputs: { notes: Mix }
+    records: { lab-protocol: [] }
+    expect:
+      skipped: [approved]
+      records: { lab-protocol: [ { id: PROT-1, status: draft } ] }

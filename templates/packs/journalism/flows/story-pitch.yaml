@@ -1,0 +1,61 @@
+version: 1
+title: Weigh a story pitch
+description: Set out what a pitch claims, what would have to be true and who to ask. The editor commissions or spikes it.
+inputs:
+  pitch: { type: string, title: The pitch, format: multiline, required: true }
+  reporter: { type: string, title: Reporter, default: "" }
+nodes:
+  weigh:
+    type: agent
+    model: writer
+    prompt_file: journalism-pitch.md
+    output:
+      type: object
+      required: [title, angle, brief]
+      properties:
+        title: { type: string }
+        angle: { type: string }
+        brief: { type: string, format: markdown }
+  save:
+    type: record
+    action: create
+    kind: story
+    fields:
+      title: "{{ or(nodes.weigh.output.title, slice(inputs.pitch, 0, 60)) }}"
+      reporter: "{{ inputs.reporter }}"
+      angle: "{{ nodes.weigh.output.angle }}"
+    body: "{{ inputs.pitch }}\n\n{{ nodes.weigh.output.brief }}"
+  editor:
+    type: human
+    assignee: editor
+    prompt: |
+      {{ nodes.save.output.id }}: {{ nodes.save.output.title }} ({{ or(inputs.reporter, 'no reporter named') }})
+
+      {{ nodes.weigh.output.brief }}
+
+      Commission it?
+    fields:
+      due_on: { type: string, title: Deadline, format: date }
+      why: { type: string, title: Reason, format: multiline }
+    options:
+      - { id: commission, label: Commission, requires: [due_on] }
+      - { id: spike, label: Spike, requires: [why] }
+      - { id: later, label: Come back to it, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: story
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: "{{ nodes.editor.output.choice == 'commission' ? 'commissioned' : 'spiked' }}", due_on: "{{ nodes.editor.output.fields.due_on }}" }
+  why:
+    type: record
+    action: note
+    kind: story
+    record: "{{ nodes.save.output.id }}"
+    text: "Editor: {{ nodes.editor.output.choice }}. {{ nodes.editor.output.fields.why }}"
+edges:
+  - weigh -> save -> editor
+  - { from: editor, to: close, when: "output.choice != 'later'" }
+  - { from: close, to: why }
+outputs:
+  story: nodes.save.output.id

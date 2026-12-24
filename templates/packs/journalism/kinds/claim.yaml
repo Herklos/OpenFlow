@@ -1,0 +1,13 @@
+version: 1
+title: Claims
+prefix: CLM
+statuses:
+  - { id: unchecked }
+  - { id: confirmed, done: true }
+  - { id: changed, title: Changed in the draft, done: true }
+  - { id: cut, title: Cut from the draft, done: true }
+fields:
+  story: { type: link, kind: story }
+  type: { type: string, enum: [fact, number, quote, attribution, allegation, other], default: other }
+  source: { type: link, kind: news-source }
+  evidence: { type: string, format: multiline }

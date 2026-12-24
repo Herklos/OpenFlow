@@ -1,0 +1,13 @@
+version: 1
+title: Stories
+prefix: STY
+statuses:
+  - { id: pitched, title: Pitched }
+  - { id: commissioned }
+  - { id: checking, title: In fact check }
+  - { id: published, done: true }
+  - { id: spiked, done: true }
+fields:
+  reporter: { type: string }
+  angle: { type: string, format: multiline }
+  due_on: { type: string, title: Deadline, format: date, deadline: true }

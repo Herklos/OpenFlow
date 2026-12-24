@@ -1,0 +1,12 @@
+version: 1
+title: Corrections
+prefix: CORR
+statuses:
+  - { id: reported, title: To decide }
+  - { id: corrected, done: true }
+  - { id: clarified, done: true }
+  - { id: declined, title: No change, done: true }
+fields:
+  story: { type: link, kind: story }
+  reported_by: { type: string }
+  notice: { type: string, title: Notice as published, format: multiline }

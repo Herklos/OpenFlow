@@ -1,0 +1,38 @@
+version: 1
+title: Answer a special request
+description: Ask the desk whether a request can be met, and record what was promised. Allergies and access needs are always a person's to confirm.
+inputs:
+  request: { type: string, title: Request, kind: guest-request, required: true }
+nodes:
+  get: { type: record, action: get, kind: guest-request, record: "{{ inputs.request }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.request }} for booking {{ nodes.get.output.fields.booking }}, {{ or(nodes.get.output.fields.for_date, 'no date') }} ({{ nodes.get.output.fields.category }}):
+      {{ nodes.get.output.title }}
+
+      {{ nodes.get.output.fields.category == 'dietary' || nodes.get.output.fields.category == 'access' ? 'Check with the kitchen or housekeeping before you promise this: the guest may depend on it.' : '' }}
+    fields:
+      answer: { type: string, title: "What we will do, or why not", format: multiline }
+    options:
+      - { id: agreed, label: We will do it, requires: [answer] }
+      - { id: refused, label: We cannot, requires: [answer] }
+      - { id: new, label: Ask again later, recommended: true }
+  save:
+    type: record
+    action: update
+    kind: guest-request
+    record: "{{ inputs.request }}"
+    fields: { status: "{{ nodes.ask.output.choice }}", answer: "{{ nodes.ask.output.fields.answer }}" }
+  tell:
+    type: record
+    action: note
+    kind: booking
+    record: "{{ nodes.get.output.fields.booking }}"
+    text: "{{ inputs.request }} {{ nodes.ask.output.choice }}: {{ nodes.ask.output.fields.answer }}"
+edges:
+  - get -> ask
+  - { from: ask, to: save, when: "output.choice != 'new'" }
+  - { from: save, to: tell, when: "nodes.get.output.fields.booking" }
+outputs:
+  choice: nodes.ask.output.choice

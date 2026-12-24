@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: a day with an arrival gets a briefing
+    now: 2027-03-01T06:00
+    records: { booking: [ { title: Doe, status: confirmed, arrive: "2027-03-01", depart: "2027-03-03" } ] }
+    expect:
+      path: [arrivals, departures, requests, reviews, any, write]
+      outputs: { items: 1 }
+  - name: a quiet day writes nothing
+    now: 2027-03-01T06:00
+    records: { booking: [] }
+    expect:
+      skipped: [write]
+      outputs: { items: 0 }

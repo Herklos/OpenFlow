@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a confirmed brief becomes a campaign
+    inputs: { idea: Win back lapsed customers in spring }
+    nodes:
+      talk: { says: [Reactivate 200 accounts], choice: done, output: { title: Spring win-back, objective: Reactivate 200 accounts, audience: Lapsed customers, channels: Email, measure: Orders, brief: "# Spring", budget: 500 } }
+    expect:
+      path: [talk, save]
+      records: { campaign: [ { id: CMP-1, title: Spring win-back, status: planning, budget: 500 } ] }
+  - name: a dropped idea records nothing
+    inputs: { idea: A blimp }
+    nodes:
+      talk: { choice: drop, output: { title: Blimp, objective: x, audience: x, channels: x, measure: x, brief: x } }
+    expect:
+      skipped: [save]
+      records: { campaign: [] }

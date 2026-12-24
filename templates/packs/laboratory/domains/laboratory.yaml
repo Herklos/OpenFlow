@@ -1,0 +1,14 @@
+version: 1
+title: Laboratory
+description: Protocols, experiments and samples. Data files are read, never changed; a scientist judges every result.
+color: "#0369a1"
+flows: [lab-protocol, lab-experiment, lab-samples, lab-results]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: expiry, width: half }, { screen: outcomes }, { screen: experiments } ] }
+  - { id: experiments, type: records, title: Experiments, kind: lab-experiment, view: board }
+  - { id: protocols, type: records, title: Protocols, kind: lab-protocol, view: board }
+  - { id: samples, type: records, title: Samples, kind: lab-sample, view: table, columns: [status, code, material, location, received_on, use_by, experiment] }
+  - { id: expiry, type: records, title: Use-by dates, kind: lab-sample, view: calendar, date_field: use_by, where: "record.status != 'used-up' && record.status != 'discarded'" }
+  - { id: outcomes, type: figures, title: Experiments, kind: lab-experiment, figures: [ { title: Experiments }, { title: To judge, where: "record.status == 'measured'" }, { title: Accepted, where: "record.status == 'accepted'" } ], by: status }
+  - { id: new, type: form, title: New protocol, flow: lab-protocol, submit: Draft it }
+  - { id: needs, type: needs }

@@ -1,0 +1,51 @@
+version: 1
+title: Record a quote
+description: Read a quote saved in the project and record price, delivery, terms and what it leaves open, under its request.
+inputs:
+  request: { type: string, title: Request, kind: purchase-request, required: true }
+  path: { type: string, title: Quote file, required: true, description: "A file of the project, such as inbox/quotes/acme.pdf" }
+nodes:
+  get: { type: record, action: get, kind: purchase-request, record: "{{ inputs.request }}", required: true }
+  read:
+    type: agent
+    model: writer
+    prompt_file: procurement-read.md
+    output:
+      type: object
+      required: [vendor, total, currency, gaps]
+      properties:
+        vendor: { type: string }
+        total: { type: number }
+        currency: { type: string }
+        lead_days: { type: number }
+        valid_until: { type: string, format: date }
+        terms: { type: string }
+        gaps: { type: string }
+  known: { type: record, action: find, kind: vendor, where: "lower(record.title) == lower(nodes.read.output.vendor)" }
+  vendor:
+    type: record
+    action: create
+    kind: vendor
+    fields: { title: "{{ or(nodes.read.output.vendor, inputs.path) }}" }
+  save:
+    type: record
+    action: create
+    kind: supplier-quote
+    fields:
+      title: "{{ or(nodes.read.output.vendor, inputs.path) }} for {{ inputs.request }}"
+      request: "{{ inputs.request }}"
+      vendor: "{{ or(nodes.read.output.vendor, inputs.path) }}"
+      total: "{{ nodes.read.output.total > 0 ? nodes.read.output.total : null }}"
+      currency: "{{ nodes.read.output.currency }}"
+      lead_days: "{{ nodes.read.output.lead_days }}"
+      valid_until: "{{ nodes.read.output.valid_until }}"
+      terms: "{{ nodes.read.output.terms }}"
+      gaps: "{{ nodes.read.output.gaps }}"
+    body: "File: {{ inputs.path }}"
+edges:
+  - get -> read -> known
+  - { from: known, to: vendor, when: "len(output) == 0" }
+  - { from: known, to: save }
+  - { from: vendor, to: save }
+outputs:
+  quote: nodes.save.output.id

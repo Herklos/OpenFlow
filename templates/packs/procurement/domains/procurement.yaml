@@ -1,0 +1,14 @@
+version: 1
+title: Procurement
+description: Requests, quotes, orders and vendors. No flow orders or pays anything.
+color: "#0f766e"
+flows: [purchase-request, purchase-quote, purchase-order, vendor-review]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deliveries, width: half }, { screen: spend }, { screen: requests } ] }
+  - { id: requests, type: records, title: Requests, kind: purchase-request, view: board }
+  - { id: quotes, type: records, title: Quotes, kind: supplier-quote, view: table, columns: [status, request, vendor, total, lead_days, valid_until] }
+  - { id: vendors, type: records, title: Vendors, kind: vendor, view: table, columns: [status, last_review, verdict] }
+  - { id: deliveries, type: records, title: Expected deliveries, kind: purchase-request, view: calendar, date_field: expected_on, where: "record.status == 'ordered'" }
+  - { id: spend, type: figures, title: Ordered, kind: purchase-request, where: "record.status == 'ordered' || record.status == 'received'", figures: [ { title: Orders }, { title: Value, of: amount }, { title: Still to come, where: "record.status == 'ordered'" } ], by: { field: ordered_on, every: month }, measure: { of: amount } }
+  - { id: new, type: form, title: New request, flow: purchase-request, submit: Send the request }
+  - { id: needs, type: needs }

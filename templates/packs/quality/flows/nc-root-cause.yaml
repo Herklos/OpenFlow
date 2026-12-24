@@ -1,0 +1,66 @@
+version: 1
+title: Find the root cause
+description: Talk through a nonconformity by asking why until the cause is one you can act on, then set corrective actions with an owner and a date.
+inputs:
+  nonconformity: { type: string, title: Nonconformity, kind: nonconformity, required: true }
+nodes:
+  get: { type: record, action: get, kind: nonconformity, record: "{{ inputs.nonconformity }}", required: true }
+  why:
+    type: chat
+    model: writer
+    prompt_file: quality-why.md
+    opens: agent
+    options:
+      - { id: done, label: This is the cause }
+      - { id: drop, label: Stop without a cause }
+    output:
+      type: object
+      required: [root_cause, actions]
+      properties:
+        root_cause: { type: string }
+        unproven: { type: string }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [action]
+            properties:
+              action: { type: string }
+  assign:
+    type: human
+    prompt: |
+      {{ inputs.nonconformity }} cause: {{ nodes.why.output.root_cause }}
+      {{ nodes.why.output.unproven ? 'Not yet proven: ' + nodes.why.output.unproven : '' }}
+
+      {{ lines(nodes.why.output.actions, '- {action}') }}
+
+      Who does these, and by when? Change an owner or a date on a single action afterwards.
+    fields:
+      owner: { type: string }
+      due_on: { type: string, title: Due, format: date }
+    options:
+      - { id: create, label: Set the actions, requires: [owner, due_on] }
+      - { id: hold, label: Not yet, recommended: true }
+  actions:
+    type: record
+    action: create
+    kind: corrective-action
+    for_each: { items: nodes.why.output.actions, max_parallel: 1 }
+    fields:
+      title: "{{ or(item.action, 'Corrective action') }}"
+      nonconformity: "{{ inputs.nonconformity }}"
+      owner: "{{ nodes.assign.output.fields.owner }}"
+      due_on: "{{ nodes.assign.output.fields.due_on }}"
+  save:
+    type: record
+    action: update
+    kind: nonconformity
+    record: "{{ inputs.nonconformity }}"
+    fields: { status: analysed, root_cause: "{{ nodes.why.output.root_cause }}" }
+edges:
+  - get -> why
+  - { from: why, to: assign, when: "output.choice == 'done'" }
+  - { from: assign, to: actions, when: "output.choice == 'create'" }
+  - { from: actions, to: save }
+outputs:
+  choice: nodes.why.output.choice

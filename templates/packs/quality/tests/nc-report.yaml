@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: rated and contained
+    inputs: { what: Burr on edge, part: P-1 }
+    records: { nonconformity: [ { title: Old burr, part: P-1 } ] }
+    nodes:
+      contain: { choice: contained, fields: { severity: major, containment: Lot held } }
+    expect:
+      path: [describe, earlier, save, contain, close, why]
+      records: { nonconformity: [ { id: NCR-2, status: contained, severity: major } ] }
+  - name: left open by default
+    inputs: { what: Scratch }
+    records: { nonconformity: [] }
+    expect:
+      skipped: [close, why]
+      records: { nonconformity: [ { id: NCR-1, status: open, severity: unrated } ] }

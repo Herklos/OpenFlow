@@ -1,0 +1,55 @@
+version: 1
+title: Answer a product review
+description: Record a review, point out safety or legal concerns and draft an answer. A person decides whether to publish an answer; the flow never edits or hides a review.
+inputs:
+  review: { type: string, title: The review, format: multiline, required: true }
+  product: { type: string, title: Product, default: "" }
+  rating: { type: number, title: Stars out of 5 }
+nodes:
+  draft:
+    type: agent
+    model: writer
+    prompt_file: ecommerce-review.md
+    output:
+      type: object
+      required: [title, answer]
+      properties:
+        title: { type: string }
+        answer: { type: string, format: multiline }
+        safety: { type: string }
+  save:
+    type: record
+    action: create
+    kind: shop-review
+    fields:
+      title: "{{ or(nodes.draft.output.title, slice(inputs.review, 0, 60)) }}"
+      product: "{{ inputs.product }}"
+      rating: "{{ inputs.rating }}"
+      safety: "{{ nodes.draft.output.safety }}"
+    body: "{{ inputs.review }}"
+  answer:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }} {{ inputs.product }} ({{ or(inputs.rating, '?') }} of 5)
+      {{ inputs.review }}
+
+      {{ nodes.draft.output.safety ? 'CONCERN, look before anything: ' + nodes.draft.output.safety : '' }}
+      Draft answer:
+      {{ nodes.draft.output.answer }}
+    fields:
+      answer: { type: string, title: Answer as published, format: multiline, default: "{{ nodes.draft.output.answer }}" }
+    options:
+      - { id: answered, label: I published it, requires: [answer] }
+      - { id: noted, label: No answer needed }
+      - { id: later, label: Later, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: shop-review
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: "{{ nodes.answer.output.choice }}", answer: "{{ nodes.answer.output.fields.answer }}" }
+edges:
+  - draft -> save -> answer
+  - { from: answer, to: close, when: "output.choice != 'later'" }
+outputs:
+  review: nodes.save.output.id

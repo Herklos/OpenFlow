@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: a confirmed stay asks about each request
+    inputs: { message: "Two nights for two, gluten free" }
+    records: { booking: [] }
+    nodes:
+      read: { output: { guest: J. Doe, arrive: "2027-03-01", depart: "2027-03-03", party: 2, reply: Hello, requests: [ { what: Gluten free breakfast, category: dietary } ] } }
+      answer: { choice: confirmed, fields: { arrive: "2027-03-01", depart: "2027-03-03", room: "4" } }
+      requests: { output: { choice: new } }
+    expect:
+      path: [read, save, overlap, answer, close, asks, requests]
+      records:
+        booking: [ { id: BKG-1, status: confirmed, room: "4" } ]
+        guest-request: [ { id: GREQ-1, booking: BKG-1, category: dietary, for_date: "2027-03-01" } ]
+  - name: declined asks nothing
+    inputs: { message: A room }
+    records: { booking: [] }
+    nodes:
+      answer: { choice: declined }
+    expect:
+      skipped: [asks, requests]
+      records: { booking: [ { id: BKG-1, status: declined } ] }
+  - name: stays an enquiry by default
+    inputs: { message: A room }
+    records: { booking: [] }
+    expect:
+      skipped: [close, asks]
+      records: { booking: [ { id: BKG-1, status: enquiry } ] }

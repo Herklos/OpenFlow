@@ -1,0 +1,14 @@
+version: 1
+title: Campaign assets
+prefix: CAS
+statuses:
+  - { id: draft, title: To sign off }
+  - { id: approved, title: Approved to publish }
+  - { id: published, done: true }
+  - { id: dropped, done: true }
+fields:
+  campaign: { type: link, kind: campaign }
+  channel: { type: string }
+  format: { type: string }
+  publish_on: { type: string, title: Publish on, format: date, deadline: true }
+  copy: { type: string, format: multiline }

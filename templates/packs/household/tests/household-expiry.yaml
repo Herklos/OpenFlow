@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: renewed gets the new date
+    now: 2027-03-01T09:00
+    records: { household-document: [ { title: Passport, expires_on: "2027-04-01" }, { title: Far off, expires_on: "2029-01-01" } ] }
+    nodes:
+      ask: { choice: valid, fields: { new_expiry: "2037-03-01" } }
+    expect:
+      path: [due, mark, ask, update]
+      outputs: { asked: 1 }
+      records: { household-document: [ { id: HDOC-1, status: valid, expires_on: "2037-03-01" } ] }
+  - name: left to remind again
+    now: 2027-03-01T09:00
+    records: { household-document: [ { title: Permit, expires_on: "2027-02-01" } ] }
+    expect:
+      records: { household-document: [ { id: HDOC-1, status: valid, expires_on: "2027-02-01" } ] }

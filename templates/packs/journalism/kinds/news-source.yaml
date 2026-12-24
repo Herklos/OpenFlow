@@ -1,0 +1,11 @@
+# Keep here only what may sit in this project: anyone with access to it can read it.
+version: 1
+title: Sources
+prefix: NSRC
+statuses:
+  - { id: active }
+  - { id: retired, done: true }
+fields:
+  role: { type: string }
+  attribution: { type: string, title: Agreed attribution, enum: [not-agreed, on-the-record, background, off-the-record], default: not-agreed }
+  contact: { type: string }

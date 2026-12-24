@@ -1,0 +1,42 @@
+version: 1
+cases:
+  - name: ordered, then delivered
+    inputs: { request: PRQ-1 }
+    records:
+      purchase-request: [ { title: Monitors, status: quoting } ]
+      supplier-quote: [ { title: A, request: PRQ-1, vendor: Acme, total: 500 }, { title: B, request: PRQ-1, vendor: Bolt, total: 450 } ]
+    nodes:
+      choose: { choice: ordered, fields: { quote: QTE-1, amount: 500, expected_on: "2027-01-10", why: Longer warranty } }
+      arrived: { choice: complete }
+    expect:
+      path: [get, quotes, compare, choose, chosen, order, mark, why, arrived, received, log]
+      records:
+        purchase-request: [ { id: PRQ-1, status: received, vendor: Acme, amount: 500 } ]
+        supplier-quote: [ { id: QTE-1, status: chosen }, { id: QTE-2, status: declined } ]
+  - name: a delivery problem leaves the order open
+    inputs: { request: PRQ-1 }
+    records:
+      purchase-request: [ { title: Monitors, status: quoting } ]
+      supplier-quote: [ { title: A, request: PRQ-1, vendor: Acme, total: 500 } ]
+    nodes:
+      choose: { choice: ordered, fields: { quote: QTE-1, amount: 500, expected_on: "2027-01-10", why: Only one } }
+      arrived: { choice: problem, fields: { remark: One broken } }
+    expect:
+      skipped: [received]
+      records: { purchase-request: [ { id: PRQ-1, status: ordered } ] }
+  - name: nothing happens until someone orders
+    inputs: { request: PRQ-1 }
+    records: { purchase-request: [ { title: Monitors, status: quoting } ] }
+    expect:
+      skipped: [chosen, order, arrived]
+  - name: a quote of another request is asked again
+    inputs: { request: PRQ-1 }
+    records:
+      purchase-request: [ { title: Monitors, status: quoting }, { title: Chairs, status: quoting } ]
+      supplier-quote: [ { title: A, request: PRQ-1, vendor: Acme, total: 500 }, { title: C, request: PRQ-2, vendor: Coe, total: 90 } ]
+    nodes:
+      choose: [ { choice: ordered, fields: { quote: QTE-2, amount: 90, expected_on: "2027-01-10", why: Wrong one } }, { choice: wait } ]
+    expect:
+      visits: { choose: 2 }
+      skipped: [order]
+      records: { purchase-request: [ { id: PRQ-1, status: quoting } ] }

@@ -1,0 +1,20 @@
+# Change `unit` to your currency.
+version: 1
+title: Campaigns
+prefix: CMP
+statuses:
+  - { id: planning }
+  - { id: live }
+  - { id: ended, done: true }
+  - { id: dropped, done: true }
+fields:
+  objective: { type: string }
+  audience: { type: string }
+  channels: { type: string }
+  measure: { type: string, title: How success is measured }
+  start_on: { type: string, title: Starts, format: date }
+  end_on: { type: string, title: Ends, format: date }
+  budget: { type: number, format: money, unit: EUR }
+  spent: { type: number, format: money, unit: EUR }
+  clicks: { type: number }
+  leads: { type: number }

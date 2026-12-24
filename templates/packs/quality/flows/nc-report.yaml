@@ -1,0 +1,73 @@
+version: 1
+title: Report a nonconformity
+description: Record a defect or deviation and ask the quality engineer for severity and containment.
+inputs:
+  what: { type: string, title: What is wrong, format: multiline, required: true }
+  part: { type: string, title: Part or product, default: "" }
+  lot: { type: string, title: Lot or batch, default: "" }
+  quantity: { type: string, title: Quantity affected, default: "" }
+  found_at: { type: string, title: Where it was found, default: "" }
+nodes:
+  describe:
+    type: agent
+    model: writer
+    prompt_file: quality-describe.md
+    output:
+      type: object
+      required: [title, questions]
+      properties:
+        title: { type: string }
+        questions: { type: string }
+  earlier: { type: record, action: find, kind: nonconformity, where: "inputs.part != '' && record.part == inputs.part && record.status != 'void'" }
+  save:
+    type: record
+    action: create
+    kind: nonconformity
+    fields:
+      title: "{{ or(nodes.describe.output.title, slice(inputs.what, 0, 80)) }}"
+      part: "{{ inputs.part }}"
+      lot: "{{ inputs.lot }}"
+      quantity: "{{ inputs.quantity }}"
+      found_at: "{{ inputs.found_at }}"
+      found_on: "{{ today() }}"
+    body: "{{ inputs.what }}"
+  contain:
+    type: human
+    assignee: quality engineer
+    prompt: |
+      {{ nodes.save.output.id }} {{ inputs.part }} lot {{ or(inputs.lot, 'unknown') }}, {{ or(inputs.quantity, 'quantity unknown') }}
+      {{ inputs.what }}
+      {{ len(nodes.earlier.output) > 0 ? 'This part has had ' + join(pluck(nodes.earlier.output, 'id'), ', ') + ' before.' : '' }}
+      Still to find out: {{ nodes.describe.output.questions }}
+
+      Rate it and say what holds the suspect material now. Release, rework, scrap and telling the customer are decided under your own procedure.
+    fields:
+      severity: { type: string, enum: [minor, major, critical] }
+      containment: { type: string, format: multiline }
+      why: { type: string, title: Why it is no nonconformity }
+    options:
+      - { id: contained, label: Contained, requires: [severity, containment] }
+      - { id: void, label: Not a nonconformity, requires: [why] }
+      - { id: later, label: Not contained yet, recommended: true }
+    due: 4h
+  close:
+    type: record
+    action: update
+    kind: nonconformity
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: "{{ nodes.contain.output.choice }}"
+      severity: "{{ nodes.contain.output.fields.severity }}"
+      containment: "{{ nodes.contain.output.fields.containment }}"
+  why:
+    type: record
+    action: note
+    kind: nonconformity
+    record: "{{ nodes.save.output.id }}"
+    text: "{{ nodes.contain.output.choice }}: {{ or(nodes.contain.output.fields.containment, nodes.contain.output.fields.why) }}"
+edges:
+  - describe -> earlier -> save -> contain
+  - { from: contain, to: close, when: "output.choice != 'later'" }
+  - { from: close, to: why }
+outputs:
+  nonconformity: nodes.save.output.id

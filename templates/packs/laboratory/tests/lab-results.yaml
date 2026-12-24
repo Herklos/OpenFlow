@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: a scientist accepts
+    inputs: { experiment: EXP-1, file: results/a.csv }
+    records:
+      lab-protocol: [ { title: Mix, status: approved } ]
+      lab-experiment: [ { title: Run one, protocol: PROT-1 } ]
+    nodes:
+      rows: { output: [ { sample: A1, measure: pH, value: "7.1", unit: "" } ] }
+      judge: { choice: accepted, fields: { judge: R. K., finding: Within range } }
+    expect:
+      path: [get, protocol, rows, known, strangers, check, measured, judge, close, log]
+      records: { lab-experiment: [ { id: EXP-1, status: accepted, judged_by: R. K. } ] }
+  - name: waits to be judged
+    inputs: { experiment: EXP-1, file: results/a.csv }
+    records:
+      lab-protocol: [ { title: Mix, status: approved } ]
+      lab-experiment: [ { title: Run one, protocol: PROT-1 } ]
+    expect:
+      skipped: [close, log]
+      records: { lab-experiment: [ { id: EXP-1, status: measured } ] }
