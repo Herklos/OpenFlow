@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { useViewport } from "../../../openboard/src/theme"
 import { placeLabels, labelSpot } from "../model/labels.ts"
 import { layoutGraph, type Box } from "../model/layout.ts"
-import { edgeText, edgeTitle, nodeTitle } from "../model/node-text.ts"
+import { edgeText, edgeTitle } from "../model/node-text.ts"
 import { walk } from "../model/walk.ts"
 import { Button } from "../ui/button"
 import type { StageProps } from "./contract.ts"
@@ -47,10 +47,16 @@ export function GraphView({ def, run, selected, onSelect, edit, problems, inset 
   const shift = gestures.drag ? { x: layout.offset.x - drawn.offset.x, y: layout.offset.y - drawn.offset.y } : { x: 0, y: 0 }
 
   const words = (id: string) => edgeText(edges.get(id)!, run?.edges[id]?.loops)
+  /** What a picked or pointed-at line says in full: its label, condition or loop. A plain line says nothing. */
+  const detailOf = (id: string) => {
+    const edge = edges.get(id)!
+    const loops = run?.edges[id]?.loops
+    return [edge.label, edge.when ? `when ${edge.when}` : edge.on === "success" ? "" : `on ${edge.on}`, edge.loop ? (loops ? `${loops} of ${edge.loop.max} loops` : `at most ${edge.loop.max} loops`) : ""].filter(Boolean).join(", ")
+  }
   const chosen = selected?.kind === "edge" ? selected.id : ""
   const open = new Set([chosen, hovered].filter(Boolean))
   const labels = placeLabels(drawn, words).filter((label) => !open.has(label.id))
-  const full = drawn.routes.filter((route) => open.has(route.id))
+  const full = drawn.routes.filter((route) => open.has(route.id) && detailOf(route.id))
 
   const select = (next: StageProps["selected"]) => { if (!gestures.dragged.current) onSelect(next) }
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -102,19 +108,17 @@ export function GraphView({ def, run, selected, onSelect, edit, problems, inset 
           {full.map((route) => {
             const edge = edges.get(route.id)!
             const spot = labelSpot(route, direction)
-            const loops = run?.edges[route.id]?.loops
-            const text = [edge.label, edge.when ? `when ${edge.when}` : edge.on === "success" ? "" : `on ${edge.on}`, edge.loop ? (loops ? `${loops} of ${edge.loop.max} loops` : `at most ${edge.loop.max} loops`) : ""].filter(Boolean).join(", ") || `${nodeTitle(byId.get(edge.from)!)} to ${nodeTitle(byId.get(edge.to)!)}`
             return (
               <div key={route.id} className="of-label full" style={{ left: spot.x, top: spot.y }} title={problems?.[route.id]?.map((p) => p.message).join("\n")}>
-                <span>{text}</span>
+                <span>{detailOf(route.id)}</span>
                 {edit ? (
-                  <button type="button" data-controls="" aria-label={`Insert a step between ${edge.from} and ${edge.to}`} title="Insert a step here" onClick={() => edit.onInsert(route.id)}>+</button>
+                  <button type="button" data-controls="" aria-label={`Insert a step between ${edge.from} and ${edge.to}`} title="Insert a step here" onClick={(e) => edit.onInsert(route.id, e.currentTarget)}>+</button>
                 ) : null}
               </div>
             )
           })}
-          {edit ? drawn.routes.filter((r) => !open.has(r.id) && !labels.some((l) => l.id === r.id) && !r.loop).map((route) => (
-            <button key={route.id} type="button" className="of-insert" data-controls="" style={{ left: route.label.x, top: route.label.y }} aria-label={`Insert a step between ${edges.get(route.id)!.from} and ${edges.get(route.id)!.to}`} title="Insert a step here" onClick={() => edit.onInsert(route.id)}>
+          {edit ? drawn.routes.filter((r) => !full.includes(r) && !labels.some((l) => l.id === r.id) && !r.loop).map((route) => (
+            <button key={route.id} type="button" className="of-insert" data-controls="" style={{ left: route.label.x, top: route.label.y }} aria-label={`Insert a step between ${edges.get(route.id)!.from} and ${edges.get(route.id)!.to}`} title="Insert a step here" onClick={(e) => edit.onInsert(route.id, e.currentTarget)}>
               <svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9" /></svg>
             </button>
           )) : null}
@@ -136,7 +140,7 @@ export function GraphView({ def, run, selected, onSelect, edit, problems, inset 
               onFocus={() => pan.reveal(box)}
               onGrab={edit && direction === "lr" ? (e) => gestures.startMove(box.id, e) : undefined}
               onWire={edit ? (e) => { e.stopPropagation(); gestures.startWire(box.id, e) } : undefined}
-              onAdd={edit ? () => { if (!gestures.dragged.current) edit.onAddAfter(box.id) } : undefined}
+              onAdd={edit ? (anchor) => { if (!gestures.dragged.current) edit.onAddAfter(box.id, anchor) } : undefined}
             />
           )
         })}

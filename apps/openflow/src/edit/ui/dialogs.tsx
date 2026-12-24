@@ -6,12 +6,12 @@ import { diffLines } from "../model/text.ts"
 import type { Editor } from "../state/use-editor.ts"
 import { StopMark } from "./stop-mark"
 
-export function KindList({ onPick }: { onPick: (type: NodeType) => void }) {
+export function KindList({ onPick, menu }: { onPick: (type: NodeType) => void; menu?: boolean }) {
   return (
-    <ul className="of-ed-kinds">
+    <ul className="of-ed-kinds" role={menu ? "menu" : undefined}>
       {KINDS.map((kind) => (
-        <li key={kind.type}>
-          <button type="button" onClick={() => onPick(kind.type)} data-testid={`add-${kind.type}`}>
+        <li key={kind.type} role={menu ? "none" : undefined}>
+          <button type="button" role={menu ? "menuitem" : undefined} title={`${kind.name}: ${kind.hint}`} onClick={() => onPick(kind.type)} data-testid={`add-${kind.type}`}>
             <StopMark type={kind.type} />
             <span className="name">{kind.name}</span>
             <span className="hint">{kind.hint}</span>
@@ -24,7 +24,7 @@ export function KindList({ onPick }: { onPick: (type: NodeType) => void }) {
 
 export function AddDialog({ title, onPick, onClose }: { title: string; onPick: (type: NodeType) => void; onClose: () => void }) {
   return (
-    <Dialog open={Boolean(title)} title={title || "Add a step"} onClose={onClose}>
+    <Dialog open={Boolean(title)} title={title || "Add a step"} onClose={onClose} sheet>
       <KindList onPick={onPick} />
     </Dialog>
   )

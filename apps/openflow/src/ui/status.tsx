@@ -24,11 +24,11 @@ export function StatusMark({ status, size = 12 }: { status: string; size?: numbe
   )
 }
 
-export function Status({ status, size = 13 }: { status: string; size?: 12 | 13 | 15 }) {
+export function Status({ status, size = 13, label }: { status: string; size?: 12 | 13 | 15; label?: string }) {
   return (
     <span className={`of-status st-${status} s${size}`}>
       <StatusMark status={status} />
-      <span>{statusLook(status).label}</span>
+      <span>{label ?? statusLook(status).label}</span>
     </span>
   )
 }

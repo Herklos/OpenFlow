@@ -31,3 +31,7 @@ export const clock = (iso: string): string => {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
 }
+
+/** Flows are listed by what they are shown as: the title, or the file name without one. */
+export const sortByTitle = <T extends { name: string; title?: string }>(flows: T[]): T[] =>
+  [...flows].sort((a, b) => (a.title ?? a.name).localeCompare(b.title ?? b.name) || a.name.localeCompare(b.name))

@@ -72,6 +72,30 @@ test("the main line runs straight and branches take the rows below", () => {
   assert.deepEqual([row.build, row.test, row.approve, row.stuck], [0, 0, 0, 1])
 })
 
+test("parallel stops keep their file order however they are connected", () => {
+  const ids = ["build", "typecheck", "tests", "ask"].map((id) => ({ id }))
+  const fork = [edge("build", "typecheck"), edge("build", "tests")]
+  for (const list of [fork, [...fork, edge("tests", "ask")], [...fork, edge("tests", "ask"), edge("typecheck", "ask")], [edge("build", "tests"), edge("tests", "ask"), edge("build", "typecheck")]]) {
+    const layout = layoutGraph(ids, list)
+    const y = Object.fromEntries(layout.boxes.map((b) => [b.id, b.y]))
+    assert.ok(y.typecheck! < y.tests!, JSON.stringify(list.map((e) => e.id)))
+    assert.equal(y.build, y.typecheck)
+  }
+})
+
+test("a stop that mostly failures lead to stays below, though one ordinary line reaches it", () => {
+  const ids = ["build", "test", "review", "stuck", "approve"].map((id) => ({ id }))
+  const fail = (from: string): LayoutEdge => ({ id: `${from}->stuck`, from, to: "stuck", on: "exhausted" })
+  const layout = layoutGraph(ids, [edge("build", "test"), edge("test", "review"), fail("build"), fail("test"), edge("review", "stuck"), edge("review", "approve")])
+  const row = Object.fromEntries(layout.boxes.map((b) => [b.id, b.row]))
+  assert.deepEqual([row.build, row.test, row.review, row.approve, row.stuck], [0, 0, 0, 0, 1])
+})
+
+test("a flow too long to fit is shown from its start", () => {
+  const view = fitStage({ width: 3000, height: 200 }, { width: 600, height: 600 }, { x: 28, y: 0, width: 224, height: 64 })
+  assert.equal(view.x, 0)
+})
+
 test("a forty stop flow has no two stops in one place", () => {
   const ids = Array.from({ length: 40 }, (_, i) => `n${i}`)
   const list = ids.slice(1).map((id, i) => edge(`n${Math.floor(i / (i % 3 ? 1 : 2))}`, id))

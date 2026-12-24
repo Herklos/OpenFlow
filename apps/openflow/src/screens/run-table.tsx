@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link } from "expo-router"
 import type { RunState } from "../../../../src/flow/types.ts"
 import type { RunSummary } from "../../../../src/flow/web/contract.ts"
-import { useRunStates } from "../api/use-graphs.ts"
+import { useFlowTitles, useRunStates } from "../api/use-graphs.ts"
 import { useNow } from "../api/use-now.ts"
 import { Strip } from "../graph/strip"
 import { ago, elapsed } from "../model/format.ts"
@@ -32,10 +32,10 @@ function useSeen(): [(node: HTMLElement | null) => void, boolean] {
   }, seen]
 }
 
-function Line({ run, now, showFlow }: { run: RunSummary; now: number; showFlow: boolean }) {
+function Line({ run, now, showFlow, flowTitle }: { run: RunSummary; now: number; showFlow: boolean; flowTitle?: string }) {
   const [ref, seen] = useSeen()
   const state = useRunStates(seen ? [run] : [])[run.id]
-  const title = run.title ?? (showFlow ? run.flow : run.id)
+  const title = run.title ?? (showFlow ? flowTitle ?? state?.def.title ?? run.flow : run.id)
   const place = runPlace(run, state)
   return (
     <li ref={ref}>
@@ -43,7 +43,7 @@ function Line({ run, now, showFlow }: { run: RunSummary; now: number; showFlow: 
         <Status status={run.status} />
         <span className="name">
           <span className="title">{title}</span>
-          {showFlow && run.title ? <span className="sub">{run.flow}</span> : null}
+          {showFlow && title !== run.flow ? <span className="sub">{run.flow}</span> : null}
         </span>
         <span className="strip">{state ? <Strip def={state.def} run={state} width={200} /> : null}</span>
         <span className={run.error ? "place failed" : "place"}>{place}</span>
@@ -56,13 +56,14 @@ function Line({ run, now, showFlow }: { run: RunSummary; now: number; showFlow: 
 
 export function RunTable({ runs, showFlow = true }: { runs: RunSummary[]; showFlow?: boolean }) {
   const now = useNow(runs.some((r) => isLive(r.status)))
+  const titles = useFlowTitles()
   return (
     <div className="of-days">
       {byDay(runs, now).map((group) => (
         <section key={group.day} aria-label={group.day}>
           <h2 className="of-day">{group.day}</h2>
           <ul className="of-list">
-            {group.runs.map((run) => <Line key={run.id} run={run} now={now} showFlow={showFlow} />)}
+            {group.runs.map((run) => <Line key={run.id} run={run} now={now} showFlow={showFlow} flowTitle={titles[run.flow]} />)}
           </ul>
         </section>
       ))}

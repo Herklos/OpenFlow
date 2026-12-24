@@ -121,7 +121,7 @@ export function readYaml(problems: Problems, source: string): Record<string, Jso
     if (source.length > 1024 * 1024) throw new Error("the file is larger than 1 MB")
     const document = parseDocument(source, { uniqueKeys: true })
     if (document.errors.length) {
-      for (const error of document.errors) problems.error("", `YAML: ${error.message.split("\n")[0]}`)
+      for (const error of document.errors) problems.error("", `YAML: ${error.message.split("\n")[0]!.replace(/:$/, "")}`)
       return undefined
     }
     const value: unknown = document.toJS({ maxAliasCount: 50 }) ?? {}

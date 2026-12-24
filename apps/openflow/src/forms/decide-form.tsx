@@ -5,6 +5,7 @@ import { useGesture } from "../api/use-gesture.ts"
 import { coerceForm, initialForm, type FormValues } from "../model/inputs.ts"
 import { Button } from "../ui/button"
 import { Field, TextArea } from "../ui/field"
+import { Markdown } from "../ui/markdown.ts"
 import { Row, Stack } from "../ui/row"
 import { Text } from "../ui/text"
 import { InputsForm } from "./inputs-form"
@@ -15,7 +16,7 @@ function Prompt({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="of-prompt">
-      <div className={long && !open ? "of-prompt-text folded" : "of-prompt-text"}>{text}</div>
+      <div className={long && !open ? "of-prompt-text folded" : "of-prompt-text"}><Markdown text={text} /></div>
       {long ? <button type="button" className="of-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show all"}</button> : null}
     </div>
   )
@@ -26,6 +27,7 @@ export function DecideForm({ need }: { need: NeedItem }) {
   const { blocked } = useFlow()
   const { send, busy, error } = useGesture()
   const [note, setNote] = useState("")
+  const [noting, setNoting] = useState(false)
   const [values, setValues] = useState<FormValues>(() => initialForm(need.request.fields))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState("")
@@ -43,19 +45,22 @@ export function DecideForm({ need }: { need: NeedItem }) {
   if (sent) return <Text size={13} tone="ink2" alert>You chose {sent}. Waiting for the run to pick it up.</Text>
   const options = need.request.options
   const hints = options.filter((o) => o.description)
+  const main = options.find((o) => o.recommended) ?? options[0]
   return (
     <Stack gap={12}>
       <Prompt text={need.request.prompt} />
       <InputsForm specs={need.request.fields} values={values} errors={errors} onChange={setValues} />
-      <Field label="Note (optional)">
-        <TextArea value={note} onChange={setNote} rows={1} label="Note" />
-      </Field>
+      {noting ? (
+        <Field label="Note (optional)">
+          <TextArea autoFocus value={note} onChange={setNote} rows={2} label="Note" />
+        </Field>
+      ) : <button type="button" className="of-more of-add-note" onClick={() => setNoting(true)}>Add a note</button>}
       {hints.map((o) => <Text key={o.id} size={12} tone="ink2">{o.label}: {o.description}</Text>)}
       <Row wrap>
-        {options.map((option, i) => (
+        {options.map((option) => (
           <Button
             key={option.id}
-            kind={option.recommended || (i === 0 && !options.some((o) => o.recommended)) ? "primary" : "default"}
+            kind={option === main ? "primary" : "default"}
             disabled={Boolean(blocked) || Boolean(busy)}
             busy={Boolean(busy) && picked === option.id}
             onPress={() => { void decide(option.id, option.label) }}

@@ -12,9 +12,8 @@
 .rp-play:disabled { opacity: 0.4; cursor: default; }
 .rp-middle { min-width: 0; }
 .rp-moment { display: flex; align-items: center; gap: 8px; margin: 0; height: 20px; font-size: 13px; line-height: 18px; white-space: nowrap; }
-.rp-text { display: flex; min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.rp-text > span:first-child { overflow: hidden; text-overflow: ellipsis; }
-.rp-when { flex: none; }
+.rp-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.rp-when { flex: none; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .rp-chip { flex: none; font-size: 12px; line-height: 16px; padding: 0 6px; border-radius: 6px; border: 1px solid var(--groove); color: var(--ink2); }
 .rp.past .rp-chip { background: var(--ink); border-color: var(--ink); color: var(--on-ink); font-weight: 800; }
 .rp-chip.now { color: var(--ink); border-color: var(--ink); }
@@ -22,22 +21,29 @@
 /* The plot and the slider share one scale: the inset keeps the head's knob inside at both ends. */
 .rp-slider { height: 34px; padding: 0 9px; cursor: ew-resize; touch-action: none; border-radius: 6px; }
 .rp-slider:focus-visible { outline-offset: -2px; }
-.rp-scale { position: relative; height: 100%; }
+/* Everything on the line is centred on --y. */
+.rp-scale { --y: 21px; position: relative; height: 100%; }
 .rp-track { position: absolute; inset: 0; }
-.rp-rail, .rp-lit, .rp-held, .rp-break { position: absolute; }
-.rp-rail { left: 0; right: 0; top: 19px; height: 3px; background: var(--rail, var(--groove)); border-radius: 2px; }
-.rp-lit { top: 17px; height: 7px; min-width: 2px; background: var(--ink); border-radius: 2px; }
+.rp-rail, .rp-lit, .rp-held, .rp-break, .rp-tick { position: absolute; }
+.rp-rail { left: 0; right: 0; top: calc(var(--y) - 1.5px); height: 3px; background: var(--rail, var(--groove)); border-radius: 2px; }
+.rp-lit { top: calc(var(--y) - 3.5px); height: 7px; min-width: 2px; background: var(--ink); border-radius: 2px; }
 .rp-lit.now { background: var(--running); }
-.rp-held { top: 15px; height: 11px; min-width: 3px; box-sizing: border-box; background: var(--waiting-fill); border: 1px solid var(--waiting); border-radius: 2px; }
-.rp-break { top: 0; bottom: 0; box-sizing: border-box; min-width: 8px; pointer-events: none; }
-.rp-track .rp-break::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 15px; background: var(--plate); }
-.rp-track .rp-break::after { content: ""; position: absolute; left: 50%; top: 14px; width: 6px; height: 13px; margin-left: -4px; border-left: 1.5px solid var(--ink2); border-right: 1.5px solid var(--ink2); transform: skewX(-24deg); }
+.rp-held { top: calc(var(--y) - 5.5px); height: 11px; min-width: 3px; box-sizing: border-box; background: var(--waiting-fill); border: 1px solid var(--waiting); border-radius: 2px; }
+/* A break is two slanted strokes across the line, which runs on underneath. */
+.rp-break { top: 0; bottom: 0; pointer-events: none; }
+.rp-track .rp-break::before, .rp-track .rp-break::after { content: ""; position: absolute; left: 50%; top: calc(var(--y) - 8px); width: 2px; height: 16px; background: var(--ink2); box-shadow: 0 0 0 1.5px var(--plate); transform: skewX(-24deg); }
+.rp-track .rp-break::before { margin-left: -5px; }
+.rp-track .rp-break::after { margin-left: 3px; }
+.rp-track .rp-break.last::before { left: 14px; }
+.rp-track .rp-break.last::after { left: 14px; }
 .rp-break-label { position: absolute; left: 50%; top: 0; transform: translateX(-50%); font-size: 12px; line-height: 12px; color: var(--ink2); white-space: nowrap; }
-.rp-tick { position: absolute; width: 2px; margin-left: -1px; }
-.rp-tick.failure { top: 12px; height: 17px; background: var(--failed); }
-.rp-tick.loop { top: 27px; width: 9px; height: 5px; margin-left: -9px; box-sizing: border-box; border: 1.5px solid var(--ink); border-top: 0; border-radius: 0 0 6px 6px; }
-.rp-tick.decision { top: 28px; width: 6px; height: 6px; margin-left: -3px; background: var(--ink); transform: rotate(45deg); }
-.rp-head { position: absolute; top: 9px; bottom: 2px; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.rp-break.first .rp-break-label { left: 0; transform: none; }
+.rp-break.last .rp-break-label { left: auto; right: 0; transform: none; }
+.rp-tick { box-sizing: border-box; }
+.rp-tick.failure { top: calc(var(--y) - 8px); width: 3px; height: 16px; margin-left: -1.5px; background: var(--failed); box-shadow: 0 0 0 1px var(--plate); }
+.rp-tick.loop { top: calc(var(--y) - 5.5px); width: 11px; height: 11px; margin-left: -5.5px; border: 2px solid var(--ink); border-radius: 50%; background: var(--plate); }
+.rp-tick.decision { top: calc(var(--y) - 4px); width: 8px; height: 8px; margin-left: -4px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--plate); transform: rotate(45deg); }
+.rp-head { position: absolute; top: calc(var(--y) - 11px); height: 22px; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
 .rp-head::after { content: ""; position: absolute; left: -7px; top: 3px; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; background: var(--plate); border: 4px solid var(--ink); }
 
 .rp-actions .of-btn[aria-pressed="true"] { background: var(--hover); border-color: transparent; color: var(--ink); }
@@ -81,10 +87,16 @@
   .rp, .rp:not(.open) { --rp-left: 52px; --rp-right: 118px; }
   .rp.open { --rp-left: 96px; }
   .rp-grid { column-gap: 2px; }
-  .rp-compact { height: 64px; }
+  /* The caption takes a row to itself, so the event and the time are both readable. */
+  .rp-compact { height: auto; row-gap: 2px; padding: 4px 0; }
+  .rp-middle { display: contents; }
+  .rp-moment { grid-area: 1 / 1 / 2 / -1; min-width: 0; padding: 0 10px; }
+  .rp-play { grid-area: 2 / 1; }
+  .rp-slider { grid-area: 2 / 2; min-width: 0; }
+  .rp-actions { grid-area: 2 / 3; }
   .rp-play { width: 44px; height: 44px; justify-self: center; }
-  .rp-slider { height: 44px; margin-bottom: -4px; }
-  .rp-head { bottom: 10px; }
+  .rp-slider { height: 44px; }
+  .rp-scale { --y: 24px; }
   .rp-head::after { left: -10px; width: 22px; height: 22px; top: 0; }
   .rp-actions { padding-right: 4px; gap: 2px; }
   .rp-actions .of-btn { padding: 0 8px; }
@@ -98,7 +110,6 @@
 @media (max-width: 700px) {
   .rp.open { --rp-right: 8px; }
   .rp.open:not(.past) { --rp-right: 8px; }
-  .rp.open .rp-compact { height: auto; row-gap: 4px; padding-bottom: 4px; }
-  .rp.open .rp-middle { grid-column: 2 / -1; padding-right: 8px; }
-  .rp.open .rp-actions { grid-column: 1 / -1; }
+  .rp.open .rp-slider { grid-column: 2 / -1; padding-right: 17px; }
+  .rp.open .rp-actions { grid-area: 3 / 1 / 4 / -1; }
 }

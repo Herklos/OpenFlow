@@ -39,7 +39,7 @@ function FlowView({ name }: { name: string }) {
   const why = invalid ? "Fix the errors in this flow first." : flow.blocked
   const unsaved = Boolean(draft && draft.source !== draft.original)
   if (!data) return <div className="of-page"><div className="of-column">{found.error ? <><LoadError error={found.error} /><TextLink href="/">See all flows</TextLink></> : <Loading />}</div></div>
-  if (editing) return <EditScreen name={name} flow={data.flow} source={data.source} onSaved={flow.refresh} onExit={() => { setEditing(false); router.setParams({ edit: "" }) }} />
+  if (editing) return <EditScreen name={name} flow={data.flow} source={data.source} onSaved={flow.refresh} onExit={() => { setEditing(false); router.setParams({ edit: undefined }) }} />
   const own = selected ? problems.filter((p) => p.path.includes(selected.id)) : []
   const inspect = def && selected ? <FlowInspect def={def} selected={selected} problems={own} /> : null
   const heading = def && selected ? selectionTitle(def, selected) : ""

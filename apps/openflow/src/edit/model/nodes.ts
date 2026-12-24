@@ -1,6 +1,7 @@
 // Adding, connecting, renaming and deleting steps. Every operation takes the file text and returns the new text.
 import { isMap, isScalar, isSeq, Pair, YAMLMap, type Document } from "yaml"
-import { edit, ensureMap, findNode, nodeRefs, read, root, scalar } from "./doc.ts"
+import { newFlowSource } from "../../model/new-flow.ts"
+import { edit, ensureMap, findNode, isRaw, keyOf, nodeRefs, read, root, scalar, type Raw } from "./doc.ts"
 import { dataOf, docEdges, edgesOf, isolate, makeEdge, pushEdge, reachable, replaceEdge, type EdgeData, type EdgeEntry } from "./edges.ts"
 import { kindOf } from "./kinds.ts"
 import { renameEverywhere } from "./rename.ts"
@@ -43,7 +44,10 @@ export function addNode(source: string, type: NodeType): Added {
 export function addAfter(source: string, after: string, type: NodeType): Added {
   let id = ""
   const next = edit(source, (doc) => {
-    id = insertNode(doc, type, after)
+    // Written after the steps that already follow, so it is drawn below them and none of them moves.
+    const next = new Set(docEdges(doc).filter((edge) => edge.from === after && edge.on === "success" && edge.loop === undefined).map((edge) => edge.to))
+    const last = nodeRefs(doc).filter((node) => node.id === after || next.has(node.id)).sort((a, b) => a.index - b.index).at(-1)
+    id = insertNode(doc, type, last?.id ?? after)
     pushEdge(doc, { from: after, to: id })
   })
   return { source: next, id }
@@ -64,10 +68,41 @@ export function insertOnEdge(source: string, edgeId: string, type: NodeType): Ad
       written.value = chain.join(" -> ")
       return
     }
-    const { from, to, loop, ...rest } = dataOf(entry)
-    replaceEdge(doc, entry, { from, to: id, ...rest }, { from: id, to, ...(loop === undefined ? {} : { loop }) })
+    // The written map is kept and re-aimed, so keys the editor does not know stay; the loop moves on as written.
+    if (isMap(written) && isSeq(list)) {
+      const loop = written.get("loop", true)
+      written.delete("loop")
+      written.set("to", scalar(id, written.get("to", true)))
+      const second = makeEdge(doc, { from: id, to: entry.to, ...(entry.loop === undefined ? {} : { loop: entry.loop }) })
+      if (isMap(second) && loop) second.set("loop", loop)
+      if (written.items.every((pair) => ["from", "to"].includes(keyOf(pair)))) {
+        const first = makeEdge(doc, { from: entry.from, to: id }) as { comment?: string; commentBefore?: string; spaceBefore?: boolean }
+        first.comment = written.comment ?? undefined
+        first.commentBefore = written.commentBefore ?? undefined
+        first.spaceBefore = written.spaceBefore
+        list.items[entry.item] = first as never
+      }
+      list.items.splice(entry.item + 1, 0, second as never)
+    }
   })
   return { source: next, id }
+}
+
+/** Whether the flow holds nothing but the step a new flow is created with, as it was written. */
+export function isPlaceholder(source: string): boolean {
+  const data = read(source)
+  const nodes = data?.nodes
+  if (!nodes || !isRaw(nodes) || Object.keys(nodes).join() !== "start" || (Array.isArray(data.edges) && data.edges.length)) return false
+  return JSON.stringify(nodes.start) === JSON.stringify((read(newFlowSource(""))!.nodes as Raw).start)
+}
+
+export type Where = { after: string } | { edge: string } | null
+
+/** A step on an edge, after a step, or on its own. The first real step takes the placeholder's place. */
+export function addStep(source: string, where: Where, type: NodeType): Added {
+  if (where && "edge" in where) return insertOnEdge(source, where.edge, type)
+  if (isPlaceholder(source)) return addNode(deleteNode(source, "start", false), type)
+  return where ? addAfter(source, where.after, type) : addNode(source, type)
 }
 
 /** A forward edge, or a loop with a limit when it would close a cycle. */
@@ -141,8 +176,9 @@ export function deleteNode(source: string, id: string, join: boolean): string {
           const key = `${first.from} ${second.to}`
           if (joined.has(key) || before.some((edge) => edge.from === first.from && edge.to === second.to)) continue
           joined.add(key)
-          const { from, on, when, label } = dataOf(first)
-          made.push({ from, to: second.to, on, ...(when ? { when } : {}), ...(label ? { label } : {}) })
+          // Everything said on the way in, keys the editor does not know included, still holds.
+          const { loop: _loop, ...rest } = dataOf(first)
+          made.push({ ...rest, to: second.to })
         }
       }
     }

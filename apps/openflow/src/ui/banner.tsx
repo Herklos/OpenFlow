@@ -49,7 +49,7 @@ export function Problems({ problems }: { problems: Problem[] }) {
     <ul className="of-problems" aria-label="Problems">
       {problems.map((p, i) => (
         <li key={i} className={p.severity}>
-          <span className="of-t s13 w600 c-ink">{p.severity === "error" ? "Error" : "Warning"} at {p.path || "the file"}</span>
+          <span className="of-t s13 w600 c-ink">{p.severity === "error" ? "Error" : "Warning"} {p.path ? `at ${p.path}` : "in the file"}</span>
           <span className="of-t s13 w400 c-ink2">{p.message}</span>
         </li>
       ))}

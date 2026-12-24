@@ -40,16 +40,18 @@ Stops are plates with a 6 px radius, stage tools and dialogs 10 px, buttons 6 px
 
 ## Screens
 
-**Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *Running now*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Create a flow. Search filters flows. `needs` keeps its own address for links and shows only the first section.
+**Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *Running now*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Create a flow. Search filters flows. The recommended choice is the primary button, and the note is behind Add a note. `needs` keeps its own address for links and shows only the first section.
 
 **Flow** (`/flow?name=`). The stage fills the page, with a toolbar: Edit, YAML, Runs, Run. In Edit the graph is changed directly:
-- Add a step from a palette of the six types, or from the `+` that appears on a stop and on track (which inserts between).
+- Add a step from a palette of the six types, or from the `+` on a stop and on track (which inserts between), in a list that opens beside the `+`.
 - Drag from the edge of a stop to another to connect. A connection backwards becomes a loop and asks for its limit.
 - Click a stop or a track to edit it in the inspector, with real fields: provider, model, skills, prompt, output shape, worktree, retries, conditions.
 - Drag a stop to place it. Tidy up restores the automatic layout.
-- Undo and redo. Problems appear on the stop they belong to while typing. Save is one action, and it writes the same YAML file: comments and key order survive.
+- Undo and redo. Problems appear on the stop they belong to while typing. Save is one action, and it writes the same YAML file: comments, key order and keys the editor does not know survive. Save and run saves, then starts.
 
-**Run** (`/run?id=`). The stage lit with the state of the run, the inspector on the right, and the **replay** bar along the bottom: every event on a time axis, one lane per stop, with bars for attempts. Dragging the head shows the run as it was at that moment; Live returns to now. Actions sit in the header.
+A flow without inputs starts at once; one with inputs asks for them first.
+
+**Run** (`/run?id=`). The stage lit with the state of the run, the inspector on the right, and the **replay** bar along the bottom: every event on a time axis, one lane per stop, with bars for attempts. Dragging the head shows the run as it was at that moment; Live returns to now. Actions sit in the header; Cancel run asks first, because it stands where Run stood a moment before. The inspector shows output as text and named values, with the raw JSON one click away, and a person's step says what they chose instead of "Succeeded". An idle stretch over a minute that takes more than a quarter of the run is drawn as a short break in the line.
 
 **Runs** (`/runs`). A dense table with strips, filters by flow and status, grouped by day.
 

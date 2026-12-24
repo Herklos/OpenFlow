@@ -1,5 +1,5 @@
-// Schematic layout. Stops sit on a grid: ranks along the flow, rows across it. The longest ordinary route is the
-// main line on row 0; branches take the rows below. Loop edges are ignored for ranking and drawn as sidings.
+// Schematic layout. Stops sit on a grid: ranks along the flow, rows across it, parallel stops in file order with
+// failure branches below. Loop edges are ignored for ranking and drawn as sidings.
 import { routeEdges, type Point, type Route } from "./routes.ts"
 
 export { fitView, zoomAt, fitStage, LEGIBLE, MIN_SCALE, MAX_SCALE, type View } from "./view.ts"
@@ -41,44 +41,33 @@ export function rankNodes(ids: string[], edges: LayoutEdge[]): Record<string, nu
   return rank
 }
 
-/** The spine of the flow: the heaviest forward path, where ordinary success edges outweigh the detours. */
-export function mainLine(ids: string[], edges: LayoutEdge[], ranks: Record<string, number>): string[] {
-  const score = new Map<string, number>()
-  const came = new Map<string, string>()
-  const byRank = [...ids].sort((a, b) => ranks[a]! - ranks[b]!)
-  const detour = (edge: LayoutEdge) => edge.on === "failure" || edge.on === "exhausted"
-  // A stop that failures lead to is where things go wrong: the spine passes it by when it can.
-  const aside = new Set(edges.filter((e) => !e.loop && detour(e)).map((e) => e.to))
-  for (const id of byRank) {
-    for (const edge of edges) {
-      if (edge.loop || edge.to !== id || ranks[edge.from] === undefined || ranks[edge.from]! >= ranks[id]!) continue
-      const value = (score.get(edge.from) ?? 0) + (detour(edge) || aside.has(id) ? -15 : 10)
-      if (value > (score.get(id) ?? 0)) { score.set(id, value); came.set(id, edge.from) }
-    }
-  }
-  let end = byRank[0]
-  for (const id of byRank) if ((score.get(id) ?? 0) > (score.get(end!) ?? 0)) end = id
-  const line: string[] = []
-  for (let id: string | undefined = end; id !== undefined; id = came.get(id)) line.unshift(id)
-  return line
-}
-
 type Placed = { rows: Record<string, number>; lanes: Map<string, number> }
 
+/**
+ * Stops take rows rank by rank. A stop stays level with what leads to it, and stops that would share a row keep
+ * their order in the file, so connecting one never moves it past another. Stops that mostly failures lead to are
+ * where things go wrong: they take the rows below.
+ */
 function assignRows(ids: string[], edges: LayoutEdge[], ranks: Record<string, number>): Placed {
   const taken = new Map<string, string>()
   const rows: Record<string, number> = {}
-  const main = mainLine(ids, edges, ranks)
-  for (let r = ranks[main[0]!]!; r <= ranks[main[main.length - 1]!]!; r++) taken.set(`${r},0`, "main")
-  for (const id of main) { rows[id] = 0; taken.set(`${ranks[id]},0`, id) }
   const forward = edges.filter((e) => !e.loop && ranks[e.from] !== undefined && ranks[e.to] !== undefined)
-  const rest = ids.filter((id) => rows[id] === undefined).sort((a, b) => ranks[a]! - ranks[b]!)
-  for (const id of rest) {
-    const from = forward.filter((e) => e.to === id).map((e) => rows[e.from]).filter((r): r is number => r !== undefined)
-    let row = from.length ? Math.min(...from) : 0
-    while (taken.has(`${ranks[id]},${row}`)) row++
-    rows[id] = row
-    taken.set(`${ranks[id]},${row}`, id)
+  const detour = (edge: LayoutEdge) => edge.on === "failure" || edge.on === "exhausted"
+  const aside = new Set(ids.filter((id) => { const into = forward.filter((e) => e.to === id); const bad = into.filter(detour).length; return bad > 0 && bad >= into.length - bad }))
+  const last = Math.max(...ids.map((id) => ranks[id]!))
+  for (let rank = 0; rank <= last; rank++) {
+    const here = ids.filter((id) => ranks[id] === rank).map((id, order) => {
+      const from = forward.filter((e) => e.to === id).map((e) => rows[e.from]).filter((r): r is number => r !== undefined)
+      const level = from.length ? Math.min(...from) : 0
+      return { id, order, level: aside.has(id) ? Math.max(1, level) : level, aside: aside.has(id) }
+    })
+    here.sort((a, b) => Number(a.aside) - Number(b.aside) || a.level - b.level || a.order - b.order)
+    for (const stop of here) {
+      let row = stop.level
+      while (taken.has(`${rank},${row}`)) row++
+      rows[stop.id] = row
+      taken.set(`${rank},${row}`, stop.id)
+    }
   }
   // An edge that passes over ranks needs a clear lane through them, shared only with edges to the same stop.
   const lanes = new Map<string, number>()
@@ -88,14 +77,13 @@ function assignRows(ids: string[], edges: LayoutEdge[], ranks: Record<string, nu
     const free = (row: number) => {
       for (let r = ranks[edge.from]! + 1; r < ranks[edge.to]!; r++) {
         const owner = taken.get(`${r},${row}`)
-        const onMain = owner === "main" && main.includes(edge.from) && main.includes(edge.to) && row === 0
-        if (owner !== undefined && owner !== mine && !onMain) return false
+        if (owner !== undefined && owner !== mine) return false
       }
       return true
     }
     let lane = [rows[edge.from]!, rows[edge.to]!].find(free)
     for (let row = 1; lane === undefined; row++) if (free(row)) lane = row
-    for (let r = ranks[edge.from]! + 1; r < ranks[edge.to]!; r++) if (!taken.has(`${r},${lane}`) || taken.get(`${r},${lane}`) === "main") taken.set(`${r},${lane}`, mine)
+    for (let r = ranks[edge.from]! + 1; r < ranks[edge.to]!; r++) taken.set(`${r},${lane}`, mine)
     lanes.set(edge.id, lane)
   }
   return { rows, lanes }

@@ -61,7 +61,7 @@ test("the page starts a run, follows it, answers it and saves the flow", { skip:
   await node("ask", "Waiting")
   await shows("Ship owls?")
   await click("Approve")
-  await node("ask", "Succeeded")
+  await node("ask", "Approve")
 
   await page.read(`document.querySelector('a[aria-label="OpenFlow, flows"]').click()`)
   await shows("Last run")

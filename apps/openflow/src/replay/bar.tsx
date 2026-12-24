@@ -1,5 +1,5 @@
 // The replay bar: a compact line that is always there, and lanes above it on demand.
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react"
 import type { RunState } from "../../../../src/flow/types.ts"
 import { Button } from "../ui"
 import { LaneNames, LanePlot, Ruler, laneHeight } from "./lanes.tsx"
@@ -10,24 +10,23 @@ import { pct, scrub } from "./pointer.ts"
 import { Track } from "./track.tsx"
 import type { Controls } from "./use-cursor.ts"
 
-export type BarProps = { line: Timeline; axis: Axis; end: number; shown: RunState; what: string; when: string; count: number; controls: Controls }
+export type BarProps = { line: Timeline; axis: Axis; end: number; shown: RunState; what: string; when: string; count: number; controls: Controls; width: number; onWidth: (width: number) => void }
 
-function useWidth() {
+function useWidth(onWidth: (width: number) => void) {
   const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(600)
   useEffect(() => {
     if (!ref.current) return
-    const watch = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width))
+    const watch = new ResizeObserver(([entry]) => onWidth(Math.round(entry!.contentRect.width)))
     watch.observe(ref.current)
     return () => watch.disconnect()
-  }, [])
-  return [ref, width] as const
+  }, [onWidth])
+  return ref
 }
 
-export function ReplayBar({ line, axis, end, shown, what, when, count, controls }: BarProps) {
+export function ReplayBar({ line, axis, end, shown, what, when, count, controls, width, onWidth }: BarProps) {
   const { cursor, playing } = controls
   const [prefs, setPrefs] = usePrefs()
-  const [track, width] = useWidth()
+  const track = useWidth(onWidth)
   const slider = useRef<HTMLDivElement>(null)
   const past = cursor !== null
   const x = cursor ? axis.toX(cursor.time) : 1
@@ -120,7 +119,8 @@ export function ReplayBar({ line, axis, end, shown, what, when, count, controls 
         <div className="rp-middle">
           <p className="rp-moment">
             <span className={past ? "rp-chip" : `rp-chip ${line.going ? "now" : "over"}`}>{past ? "Past" : line.going ? "Now" : "Ended"}</span>
-            <span className="rp-text" title={text}><span>{what}</span><span className="rp-when">, {when}</span></span>
+            <span className="rp-text" title={what}>{what}</span>
+            <span className="rp-when">{when}</span>
           </p>
           <div
             ref={slider}

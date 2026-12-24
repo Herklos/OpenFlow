@@ -32,12 +32,16 @@ type Common = {
   readOnly?: boolean
 }
 
-export function Input({ value, onChange, label, mono, onEnter, inputMode, ...rest }: Common & { autoFocus?: boolean; onEnter?: () => void; inputMode?: "text" | "decimal" | "numeric" }) {
+/** On a phone, focus opens the keyboard over half the sheet: the person taps the field when they want it. */
+const onPhone = (): boolean => window.matchMedia("(max-width: 599px)").matches
+
+export function Input({ value, onChange, label, mono, onEnter, inputMode, autoFocus, ...rest }: Common & { autoFocus?: boolean; onEnter?: () => void; inputMode?: "text" | "decimal" | "numeric" }) {
   const field = useFieldProps()
   return (
     <input
       {...rest}
       {...field}
+      autoFocus={autoFocus && !onPhone()}
       className={`of-input${mono ? " mono" : ""}`}
       aria-label={label}
       inputMode={inputMode}
@@ -48,7 +52,7 @@ export function Input({ value, onChange, label, mono, onEnter, inputMode, ...res
   )
 }
 
-export function TextArea({ value, onChange, label, mono, rows = 4, ...rest }: Common & { rows?: number }) {
+export function TextArea({ value, onChange, label, mono, rows = 4, ...rest }: Common & { rows?: number; autoFocus?: boolean }) {
   const field = useFieldProps()
   return (
     <textarea

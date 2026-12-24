@@ -72,8 +72,12 @@ function finishRoute(edge: LayoutEdge, raw: P[], direction: Direction, loop: boo
   }
   const a = points[best - 1] ?? points[0]!
   const b = points[best] ?? points[0]!
-  const room = direction === "lr" ? Math.max(0, length - 8) : 150
-  return { id: edge.id, path: roundPath(points), points, label: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, room, loop, arrow: chevron(points[points.length - 1]!, points[points.length - 2] ?? points[0]!) }
+  // A stop's loop to itself is shorter than its words, so they go beside the line instead of on it.
+  const self = edge.from === edge.to
+  const beside = self ? 13 : 0
+  const room = self || direction === "tb" ? 150 : Math.max(0, length - 8)
+  const label = { x: (a.x + b.x) / 2 + (direction === "tb" ? beside : 0), y: (a.y + b.y) / 2 + (direction === "lr" ? beside : 0) }
+  return { id: edge.id, path: roundPath(points), points, label, room, loop, arrow: chevron(points[points.length - 1]!, points[points.length - 2] ?? points[0]!) }
 }
 
 export function routeEdges(boxes: Box[], edges: LayoutEdge[], lanes: Map<string, number>, moved: Set<string>, direction: Direction): Route[] {

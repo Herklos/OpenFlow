@@ -33,14 +33,15 @@ export function usePanZoom(content: Size, focus: Spot | undefined, inset: Inset,
     const { frame: f, inset: i } = latest.current
     setView((v) => zoomAt(v, factor, { x: (f.width - (i.right ?? 0)) / 2, y: (f.height - (i.bottom ?? 0)) / 2 }))
   }, [])
-  /** Pans just far enough to show a stop. */
+  /** Pans just far enough to show a stop, with room around it for its + and above the zoom buttons. */
   const reveal = useCallback((box: Spot) => {
     const { frame: f, inset: i } = latest.current
     if (!f.width) return
     setView((v) => {
-      const shift = (start: number, size: number, room: number) => (start < 12 ? 12 - start : start + size > room - 12 ? Math.max(12 - start, room - 12 - start - size) : 0)
-      const dx = shift(box.x * v.scale + v.x, box.width * v.scale, f.width - (i.right ?? 0))
-      const dy = shift(box.y * v.scale + v.y, box.height * v.scale, f.height - (i.bottom ?? 0))
+      // A stop too large for the frame shows its start.
+      const shift = (start: number, size: number, room: number, before: number, after: number) => (start < before ? before - start : start + size > room - after ? Math.max(before - start, room - after - start - size) : 0)
+      const dx = shift(box.x * v.scale + v.x, box.width * v.scale, f.width - (i.right ?? 0), 24, 32)
+      const dy = shift(box.y * v.scale + v.y, box.height * v.scale, f.height - (i.bottom ?? 0), 24, 64)
       return dx || dy ? { ...v, x: v.x + dx, y: v.y + dy } : v
     })
   }, [])

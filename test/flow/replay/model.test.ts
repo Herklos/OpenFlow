@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { buildAxis, ticks } from "../../../apps/openflow/src/replay/model/axis.ts"
 import { Replayer, stateAt } from "../../../apps/openflow/src/replay/model/state.ts"
 import { buildTimeline, eventAt, type Timeline } from "../../../apps/openflow/src/replay/model/timeline.ts"
-import { moment, sentence, span } from "../../../apps/openflow/src/replay/model/words.ts"
+import { position, sentence, span } from "../../../apps/openflow/src/replay/model/words.ts"
 import { foldRun } from "../../../src/flow/run/index.ts"
 import { agent, HOUR, journal, project, send, start, until } from "./helpers.ts"
 
@@ -66,7 +66,8 @@ edges:
   const loops = line.markers.filter((m) => m.kind === "loop")
   assert.deepEqual(loops.map((m) => [m.node, m.to]), [["review", "build"]])
   assert.equal(sentence(events[loops[0]!.event]!, (n) => n), "review sent the work back")
-  assert.equal(moment(events[loops[0]!.event]!, line.start, line.start + 252_000, (n) => n), "review sent the work back, 4 min 12 s in")
+  assert.equal(position(line.start, line.start + 1000, line.start + 34_000), "at 0:01 of 0:34")
+  assert.equal(position(0, 252_000, 7_509_000), "at 4:12 of 2:05:09")
   assert.equal(line.going, false)
   assert.equal(line.working.length, events.length)
   monotone(line)
@@ -132,6 +133,10 @@ test("a night waiting for a person is a break, and the decision is marked", asyn
   assert.ok(axis.toX(wait.start) > 0.85, "the two minutes of work fill the line")
   assert.ok(axis.breaks[0]!.x1 - axis.breaks[0]!.x0 < 0.1)
   assert.deepEqual(line.markers.map((m) => m.kind), ["decision"])
+  const decided = events[line.markers[0]!.event]!
+  assert.equal(sentence(decided, (n) => n, () => "Approve"), "ask: Approve")
+  const finished = events.find((ev) => ev.type === "node_finished" && (ev.data as { node: string }).node === "ask")!
+  assert.equal(sentence(finished, (n) => n, (_, choice) => (choice === undefined || choice === "approve" ? "Approve" : choice)), "ask: Approve")
   for (const t of ticks(axis, 0.1)) assert.ok(t.x >= 0 && t.x <= 1)
   matchesFold(events)
 })

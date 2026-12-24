@@ -6,6 +6,7 @@ export const MIN_SCALE = 0.25
 export const MAX_SCALE = 2
 /** Below this, stop text is too small to read: the stage pans instead of shrinking further. */
 export const LEGIBLE = 0.8
+const FIT_MARGIN = 24
 
 /** Scale and offset that show the graph. Never shrinks below a readable size: the person pans instead. */
 export function fitView(size: Size, frame: Size, floor = 0.55): View {
@@ -26,7 +27,8 @@ export function fitStage(size: Size, frame: Size, focus?: { x: number; y: number
   if (!focus || !room.width || !room.height) return view
   const place = (content: number, space: number, start: number, length: number, centred: number) => {
     if (content <= space) return centred
-    // Keep the focus a third of the way in, without showing blank space past either end.
+    // Show the flow from its beginning. Move on only as far as it takes to have the focus in sight, a third in.
+    if ((start + length) * view.scale + FIT_MARGIN <= space) return 0
     const wanted = space / 3 - (start + length / 2) * view.scale
     return Math.min(0, Math.max(space - content, wanted))
   }

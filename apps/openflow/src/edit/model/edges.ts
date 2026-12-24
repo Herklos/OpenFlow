@@ -46,7 +46,8 @@ export function docEdges(doc: Document): EdgeEntry[] {
 
 /** A map edge written on one line, or the string form when nothing but the ends is said. */
 export function makeEdge(doc: Document, data: EdgeData): unknown {
-  const plain = (!data.on || data.on === "success") && !data.when && !data.label && data.loop === undefined
+  const { from: _from, to: _to, on: _on, when: _when, label: _label, loop: _loop, ...other } = data as EdgeData & Record<string, Plain>
+  const plain = (!data.on || data.on === "success") && !data.when && !data.label && data.loop === undefined && !Object.keys(other).length
   if (plain) return doc.createNode(`${data.from} -> ${data.to}`)
   const map = new YAMLMap()
   map.flow = true
@@ -61,6 +62,7 @@ export function makeEdge(doc: Document, data: EdgeData): unknown {
   }
   if (data.label) put("label", doc.createNode(data.label))
   if (data.loop !== undefined) put("loop", doc.createNode(typeof data.loop === "number" ? { max: data.loop } : data.loop, { flow: true }))
+  for (const [key, value] of Object.entries(other)) put(key, doc.createNode(value, { flow: true }))
   return map
 }
 

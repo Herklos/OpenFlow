@@ -1,12 +1,12 @@
 // Run replay. `shown` is the run as the page should draw it: the run itself when live, else its state at the head.
 // `at` is null when live, otherwise the moment shown (ms since 1970): actions still apply to now, so say so.
-import { useMemo, type ReactNode } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import type { RunState } from "../../../../src/flow/types.ts"
 import { useNow } from "../ui"
 import { ReplayBar } from "./bar.tsx"
 import { buildAxis } from "./model/axis.ts"
 import { buildTimeline } from "./model/timeline.ts"
-import { offset, sentence } from "./model/words.ts"
+import { position, sentence, type ChoiceOf } from "./model/words.ts"
 import { useCursor } from "./use-cursor.ts"
 import { useEvents } from "./use-events.ts"
 import "./replay.css"
@@ -18,7 +18,8 @@ export function useReplay(run: RunState): { shown: RunState; at: number | null; 
   const going = !!line?.going
   const now = useNow(going)
   const end = line ? (line.going ? Math.max(line.end, now) : line.end) : 0
-  const axis = useMemo(() => (line ? buildAxis({ times: line.times, working: line.working, end }) : undefined), [line, end])
+  const [width, setWidth] = useState(600)
+  const axis = useMemo(() => (line ? buildAxis({ times: line.times, working: line.working, end }, width) : undefined), [line, end, width])
   const controls = useCursor(run.id, line, axis)
   const index = controls.cursor && line ? Math.min(controls.cursor.index, events.length - 1) : null
   const past = useMemo(() => (index === null ? null : { ...replayer.stateAt(index), id: run.id }), [replayer, index, run.id, events])
@@ -37,9 +38,15 @@ export function useReplay(run: RunState): { shown: RunState; at: number | null; 
   } else {
     const i = index ?? events.length - 1
     const titleOf = (id: string) => shown.def.nodes.find((n) => n.id === id)?.title || id
-    const what = sentence(events[i]!, titleOf)
-    const when = offset(line.times[0]!, line.times[controls.cursor ? i : line.times.length - 1]!)
-    bar = <ReplayBar line={line} axis={axis} end={end} shown={shown} what={what} when={when} count={events.length} controls={controls} />
+    const choiceOf: ChoiceOf = (id, choice) => {
+      const node = shown.def.nodes.find((n) => n.id === id)
+      if (node?.type !== "human") return
+      const chosen = choice ?? (shown.nodes[id]?.output as { choice?: string } | undefined)?.choice
+      return chosen === undefined ? undefined : node.options?.find((o) => o.id === chosen)?.label ?? chosen
+    }
+    const what = sentence(events[i]!, titleOf, choiceOf)
+    const when = position(line.times[0]!, controls.cursor?.time ?? end, end)
+    bar = <ReplayBar line={line} axis={axis} end={end} shown={shown} what={what} when={when} count={events.length} controls={controls} width={width} onWidth={setWidth} />
   }
   return { shown, at: past ? controls.cursor!.time : null, bar }
 }

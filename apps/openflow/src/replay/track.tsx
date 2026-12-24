@@ -36,7 +36,7 @@ export function Breaks({ axis, labels }: { axis: Axis; labels?: boolean }) {
   return (
     <>
       {axis.breaks.map((b) => (
-        <span key={b.t0} className="rp-break" style={{ left: pct(b.x0), width: pct(b.x1 - b.x0) }}>
+        <span key={b.t0} className={`rp-break${b.x1 >= 0.999 ? " last" : b.x0 <= 0.001 ? " first" : ""}`} style={{ left: pct(b.x0), width: pct(b.x1 - b.x0) }}>
           {labels ? <span className="rp-break-label">{span(b.t1 - b.t0)}</span> : null}
         </span>
       ))}

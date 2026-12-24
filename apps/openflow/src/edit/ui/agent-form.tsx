@@ -24,13 +24,14 @@ export function Workspace({ bound, own }: { bound: Bound; own: boolean }) {
   if (!options.some((o) => o.value === value)) options.push({ value, label: `${value.replace("share:", "The worktree of ")} (not available)` })
   const change = (next: string) => {
     bound.editor.apply((text) => {
-      let out = setField(text, bound.target, ["isolation"], next === "own" ? "worktree" : undefined)
+      // Only an agent has `isolation`; a script can only share a worktree.
+      let out = own ? setField(text, bound.target, ["isolation"], next === "own" ? "worktree" : undefined) : text
       out = setField(out, bound.target, ["worktree_of"], next.startsWith("share:") ? next.slice(6) : undefined)
       return out
     }, "Change where the step works")
   }
   return (
-    <Setting label="Works in" name={value.startsWith("share:") ? "worktree_of" : "isolation"} problems={[...bound.problems("worktree_of"), ...bound.problems("isolation")]}>
+    <Setting label="Works in" name={!own || value.startsWith("share:") ? "worktree_of" : "isolation"} problems={[...bound.problems("worktree_of"), ...bound.problems("isolation")]}>
       <Select value={value} options={options} onChange={change} />
     </Setting>
   )

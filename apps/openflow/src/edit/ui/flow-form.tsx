@@ -14,12 +14,16 @@ function Triggers({ bound }: { bound: Bound }) {
       {list.length ? null : <p className="of-ed-hint">Runs only when someone starts it.</p>}
       {list.map((item, i) => {
         const trigger = isRaw(item) ? item : {}
+        const remove = <Button kind="quiet" small onPress={() => bound.set(["triggers"], list.filter((_, at) => at !== i), "Remove a schedule")}>Remove</Button>
+        // Other kinds of trigger are shown as they are and left as written.
+        if (trigger.type !== "schedule") return <div className="of-ed-between" key={i}><p className="of-ed-hint">Starts from a {asText(trigger.type)} trigger. Edit it in the YAML tab.</p>{remove}</div>
         const key = trigger.cron !== undefined ? "cron" : "every"
+        const { cron: _cron, every: _every, ...rest } = trigger
         return (
           <div className="of-ed-pair" key={i}>
-            <Select label="Kind of schedule" value={key} options={[{ value: "every", label: "Every" }, { value: "cron", label: "Cron" }]} onChange={(v) => bound.set(["triggers", i], { type: "schedule", ...(v === "cron" ? { cron: "0 9 * * 1" } : { every: "1d" }), ...(isRaw(trigger.inputs) ? { inputs: trigger.inputs } : {}) })} />
+            <Select label="Kind of schedule" value={key} options={[{ value: "every", label: "Every" }, { value: "cron", label: "Cron" }]} onChange={(v) => bound.set(["triggers", i], { ...rest, ...(v === "cron" ? { cron: "0 9 * * 1" } : { every: "1d" }) })} />
             <Input label="Schedule" mono value={asText(trigger[key])} onChange={(v) => bound.set(["triggers", i, key], v)} />
-            <Button kind="quiet" small onPress={() => bound.set(["triggers"], list.filter((_, at) => at !== i), "Remove a schedule")}>Remove</Button>
+            {remove}
           </div>
         )
       })}

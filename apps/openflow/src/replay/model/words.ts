@@ -14,7 +14,10 @@ export function span(ms: number): string {
 const str = (v: unknown): string => (typeof v === "string" ? v : "")
 const RUN_END: Record<string, string> = { succeeded: "the run succeeded", failed: "the run failed", cancelled: "the run was cancelled" }
 
-export function sentence(event: FlowEvent, titleOf: (node: string) => string): string {
+/** The label of a person's choice at a stop, or undefined where the stop is not a person's to decide. */
+export type ChoiceOf = (node: string, choice?: string) => string | undefined
+
+export function sentence(event: FlowEvent, titleOf: (node: string) => string, choiceOf: ChoiceOf = () => undefined): string {
   const d = event.data as Record<string, any>
   const who = d.node ? titleOf(str(d.node)) : "the run"
   const item = d.index === undefined ? who : `${who}, item ${Number(d.index) + 1},`
@@ -26,19 +29,28 @@ export function sentence(event: FlowEvent, titleOf: (node: string) => string): s
     case "run_finished": return RUN_END[str(d.status)] ?? "the run ended"
     case "run_retried": return d.node ? `the run was retried from ${titleOf(str(d.node))}` : "the run was retried"
     case "node_started": return Number(d.visit) > 1 ? `${who} started again, visit ${Number(d.visit)}` : `${who} started`
-    case "attempt_started": return `${item} began attempt ${Number(d.attempt)}`
+    case "attempt_started": return Number(d.attempt) > 1 ? `${item} began attempt ${Number(d.attempt)}` : Number(d.visit) > 1 ? `${item} started again, visit ${Number(d.visit)}` : `${item} started`
     case "attempt_finished": return d.status === "succeeded" ? `${item} finished attempt ${Number(d.attempt)}` : `${item} failed attempt ${Number(d.attempt)}`
     case "node_waiting": return d.request ? `${item} is waiting for a person` : d.until ? `${item} is waiting on a timer` : d.child === false ? `${item} went on` : `${item} is waiting for its child run`
-    case "node_decided": return `${str(d.by) || "someone"} chose ${str(d.choice)} at ${who}`
+    case "node_decided": return `${who}: ${choiceOf(str(d.node), str(d.choice)) ?? str(d.choice)}`
     case "child_started": return `${item} started a child run`
     case "node_interrupted": return `${item} was interrupted`
-    case "node_finished": return `${who} ${d.status === "failed" ? "failed" : "succeeded"}`
+    case "node_finished": {
+      if (d.status === "failed") return `${who} failed`
+      const chose = choiceOf(str(d.node), str(d.output?.choice) || undefined)
+      return chose ? `${who}: ${chose}` : `${who} succeeded`
+    }
     case "node_skipped": return `${who} was skipped`
     case "edges_resolved": return d.loop ? `${who} sent the work back` : d.exhausted ? `${who} ran out of loops` : `${who} passed the work on`
     default: return event.type
   }
 }
 
-export const offset = (start: number, time: number): string => (time - start < 1000 ? "at the start" : `${span(time - start)} in`)
+/** A time position: 0:01, 12:30, 2:05:09. */
+export function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const two = (n: number) => String(n).padStart(2, "0")
+  return s < 3600 ? `${Math.floor(s / 60)}:${two(s % 60)}` : `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`
+}
 
-export const moment = (event: FlowEvent, start: number, time: number, titleOf: (node: string) => string): string => `${sentence(event, titleOf)}, ${offset(start, time)}`
+export const position = (start: number, time: number, end: number): string => `at ${clock(time - start)} of ${clock(end - start)}`

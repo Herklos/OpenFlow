@@ -49,3 +49,6 @@ a.of-link:hover { text-decoration-color: var(--ink); }
 .of-stack { display: flex; flex-direction: column; min-width: 0; }
 .of-row.grow, .of-stack.grow { flex: 1; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Code is read character by character: "fl" and "->" stay as typed. !important outranks `font:` shorthands, which reset this. */
+.mono, pre, code, kbd, samp, input, textarea, .of-ed-chips button, .of-ed-diff { font-variant-ligatures: none !important; font-feature-settings: "liga" 0 !important; }

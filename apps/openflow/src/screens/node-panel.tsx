@@ -5,15 +5,16 @@ import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
 import { DecideForm } from "../forms/decide-form"
-import { elapsed, pretty, usageText } from "../model/format.ts"
+import { elapsed, usageText } from "../model/format.ts"
 import { nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
 import { canRetryFrom } from "../model/status.ts"
 import { runKey } from "../model/stream.ts"
 import { Button } from "../ui/button"
 import { Select } from "../ui/select"
 import { Status } from "../ui/status"
-import { Code, Text, TextLink } from "../ui/text"
+import { Text, TextLink } from "../ui/text"
 import { LogTail } from "./log-tail"
+import { decided, NodeOutput } from "./node-output"
 
 function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: NeedItem[]): NeedItem[] {
   const listed = needs.filter((n) => n.run === run.id && n.node === node.id)
@@ -21,11 +22,13 @@ function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: Nee
   return [{ run: run.id, flow: run.flow, node: node.id, request: state.request }]
 }
 
-/** `past` is set while the replay shows an earlier moment: nothing can be decided or retried there. */
-export function NodePanel({ run, node, state, past }: { run: RunState; node: FlowNode; state: NodeState; past: boolean }) {
+/** `at` is the time the replay shows, null at the present: nothing can be decided or retried in the past. */
+export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowNode; state: NodeState; at: number | null }) {
+  const past = at !== null
   const flow = useFlow()
   const { send, busy, error } = useGesture()
-  const now = useNow(state.status === "running" || state.status === "waiting")
+  const clock = useNow(!past && (state.status === "running" || state.status === "waiting"))
+  const now = at ?? clock
   const [item, setItem] = useState(0)
   const waiting = state.status === "waiting" || state.status === "interrupted"
   const requests = waiting && !past ? requestsFor(run, node, state, flow.needs) : []
@@ -41,13 +44,13 @@ export function NodePanel({ run, node, state, past }: { run: RunState; node: Flo
     ["Type", TYPE_NAMES[node.type], false],
     [command ? "Command" : node.type === "human" ? "" : "Runs", node.type === "human" ? "" : nodeDetail(node, model), command],
     ["Visit", state.visit > 1 ? String(state.visit) : "", false],
-    ["Time", elapsed(state.started_at, past && !state.ended_at ? undefined : state.ended_at, now), false],
+    ["Time", elapsed(state.started_at, state.ended_at, now), false],
     ["Usage", usageText(usage), false],
     ["Branch", state.worktree?.branch ?? "", true],
   ]
   return (
     <div className="of-panel-body">
-      <Status status={state.status} size={15} />
+      <Status status={state.status} size={15} label={decided(node, state)} />
       {requests.map((need) => (
         <section key={`${need.index ?? ""}`} className="of-decide">
           <h3>{need.index === undefined ? (need.request.kind === "interrupted" ? "This step was interrupted" : "Your decision") : `Your decision, item ${need.index + 1}`}</h3>
@@ -66,7 +69,7 @@ export function NodePanel({ run, node, state, past }: { run: RunState; node: Flo
           <Text size={12} tone="ink2" mono>{state.error.code}</Text>
         </section>
       ) : null}
-      {state.output !== undefined ? <section><h3>Output</h3><Code label={`Output of ${node.id}`}>{pretty(state.output)}</Code></section> : null}
+      {state.output !== undefined ? <NodeOutput node={node} state={state} /> : null}
       {state.children.length ? (
         <section>
           <h3>Child runs</h3>
@@ -77,7 +80,7 @@ export function NodePanel({ run, node, state, past }: { run: RunState; node: Flo
         <Select label="Item for the log" value={String(item)} onChange={(v) => setItem(Number(v))} options={Array.from({ length: state.items.total }, (_, i) => ({ value: String(i), label: `Log of item ${i + 1}` }))} />
       ) : null}
       {state.visit && (node.type === "agent" || node.type === "script") ? (
-        <LogTail run={run.id} node={node.id} visit={state.visit} index={node.for_each ? item : undefined} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} />
+        <LogTail run={run.id} node={node.id} visit={state.visit} index={node.for_each ? item : undefined} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} output={node.for_each ? undefined : state.output} />
       ) : null}
       {attempts.length && node.type !== "human" ? (
         <section>

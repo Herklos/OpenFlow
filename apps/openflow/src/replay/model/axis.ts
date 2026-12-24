@@ -1,4 +1,4 @@
-// Time on a line. Long stretches with nothing working are squeezed into a marked break, so the work stays visible.
+// Time on a line, drawn to scale. Only a really long stretch with nothing working is cut down to a narrow break.
 import type { Timeline } from "./timeline.ts"
 
 export type Segment = { t0: number; t1: number; x0: number; x1: number; idle: boolean }
@@ -12,13 +12,24 @@ export type Axis = {
   toT: (x: number) => number
 }
 
-const IDLE_MIN = 20_000
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+/** A stretch is cut only when it is longer than this and than this share of the run. */
+const IDLE_MIN = 60_000
+const IDLE_SHARE = 0.25
+/** With less activity than this there is nothing to give the width to, so the run stays to scale. */
+const BUSY_MIN = 1000
+/** Pixels: a break; the least line between two breaks, so their labels stay apart; the least at either end. */
+export const BREAK_PX = 28
+const BETWEEN_PX = 44
+const EDGE_PX = 16
 
-export function buildAxis(line: Pick<Timeline, "times" | "working" | "end">): Axis {
+type Gap = { t0: number; t1: number; working: boolean; idle: boolean }
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+const time = (gaps: Gap[]) => gaps.reduce((sum, g) => sum + g.t1 - g.t0, 0)
+
+function stretches(line: Pick<Timeline, "times" | "working" | "end">): Gap[] {
   const { times, working, end } = line
-  const start = times[0]!
-  const gaps: { t0: number; t1: number; working: boolean }[] = []
+  const gaps: Gap[] = []
   for (let i = 0; i < times.length; i++) {
     const t0 = times[i]!
     const t1 = i + 1 < times.length ? times[i + 1]! : end
@@ -26,25 +37,67 @@ export function buildAxis(line: Pick<Timeline, "times" | "working" | "end">): Ax
     const last = gaps[gaps.length - 1]
     // Stretches of one kind join up, so a wait that was checked on now and then is still one break.
     if (last && last.working === working[i]) last.t1 = t1
-    else gaps.push({ t0, t1, working: working[i]! })
+    else gaps.push({ t0, t1, working: working[i]!, idle: false })
   }
-  if (!gaps.length) gaps.push({ t0: start, t1: start + 1, working: true })
-  const long = (g: (typeof gaps)[number], over: number) => !g.working && g.t1 - g.t0 > over
-  const rest = (over: number) => gaps.reduce((sum, g) => (long(g, over) ? sum : sum + g.t1 - g.t0), 0)
-  const threshold = Math.max(IDLE_MIN, rest(IDLE_MIN) * 0.15)
-  const work = rest(threshold)
-  const squeezed = Math.max(2000, work * 0.07)
-  const sized = gaps.map((g) => {
-    const idle = long(g, threshold)
-    return { ...g, idle, size: idle ? Math.min(g.t1 - g.t0, squeezed) : g.t1 - g.t0 }
+  if (!gaps.length) gaps.push({ t0: times[0]!, t1: times[0]! + 1, working: true, idle: false })
+  const whole = time(gaps)
+  for (const g of gaps) g.idle = !g.working && g.t1 - g.t0 > IDLE_MIN && g.t1 - g.t0 > whole * IDLE_SHARE
+  if (time(gaps.filter((g) => !g.idle)) < BUSY_MIN) for (const g of gaps) g.idle = false
+  return gaps
+}
+
+/** Shares `room` among the stretches by their time, none getting less than its least. */
+function share(parts: { time: number; least: number }[], room: number): number[] {
+  const needed = parts.reduce((sum, p) => sum + p.least, 0)
+  const shrink = needed > room * 0.8 ? (room * 0.8) / needed : 1
+  const held = new Set<number>()
+  for (;;) {
+    let left = room
+    let total = 0
+    parts.forEach((p, i) => {
+      if (held.has(i)) left -= p.least * shrink
+      else total += p.time
+    })
+    const widths = parts.map((p, i) => (held.has(i) ? p.least * shrink : (left * p.time) / total))
+    const small = widths.findIndex((w, i) => !held.has(i) && w < parts[i]!.least * shrink)
+    if (small < 0) return widths
+    held.add(small)
+  }
+}
+
+/** `width` is the line's in pixels: a break is as wide on a phone as on a desk. */
+export function buildAxis(line: Pick<Timeline, "times" | "working" | "end">, width = 600): Axis {
+  const start = line.times[0]!
+  const groups: Gap[][] = []
+  for (const g of stretches(line)) {
+    const last = groups[groups.length - 1]
+    if (last && !g.idle && !last[0]!.idle) last.push(g)
+    else groups.push([g])
+  }
+  const px = 1 / Math.max(width, 1)
+  const cuts = groups.filter((g) => g[0]!.idle).length
+  const cut = cuts ? Math.min(BREAK_PX * px, 0.5 / cuts) : 0
+  const busy = groups.flatMap((g, i) => {
+    if (g[0]!.idle) return []
+    const between = i > 0 && i < groups.length - 1
+    return [{ time: time(g), least: cuts ? (between ? BETWEEN_PX : EDGE_PX) * px : 0 }]
   })
-  const total = sized.reduce((sum, g) => sum + g.size, 0)
+  // A break that ends the line is longer, so the head stands clear of its strokes.
+  const tail = cuts && groups[groups.length - 1]![0]!.idle ? Math.min(EDGE_PX * px, cut) : 0
+  const widths = share(busy, 1 - cuts * cut - tail)
   let at = 0
-  const segments = sized.map((g) => {
-    const x0 = at / total
-    at += g.size
-    return { t0: g.t0, t1: g.t1, x0, x1: at / total, idle: g.idle }
-  })
+  let next = 0
+  const segments: Segment[] = []
+  for (const [i, group] of groups.entries()) {
+    const idle = group[0]!.idle
+    const wide = idle ? cut + (i === groups.length - 1 ? tail : 0) : widths[next++]!
+    const all = time(group)
+    for (const g of group) {
+      const x0 = at
+      at += (wide * (g.t1 - g.t0)) / all
+      segments.push({ t0: g.t0, t1: g.t1, x0, x1: at, idle })
+    }
+  }
   segments[segments.length - 1]!.x1 = 1
   const find = (value: number, key: "t1" | "x1") => {
     let lo = 0

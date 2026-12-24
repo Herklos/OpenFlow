@@ -2,9 +2,10 @@
 // time, and kept: a finished run does not change until it is retried.
 import { useEffect, useState } from "react"
 import type { FlowDef, RunState } from "../../../../src/flow/types.ts"
-import type { FlowPayload, RunPayload, RunSummary } from "../../../../src/flow/web/contract.ts"
+import type { FlowPayload, FlowsPayload, RunPayload, RunSummary } from "../../../../src/flow/web/contract.ts"
+import { useResource } from "./use-resource.ts"
 import { isLive } from "../model/status.ts"
-import { runKey } from "../model/stream.ts"
+import { flowsKey, runKey } from "../model/stream.ts"
 import { useFlow } from "./live.tsx"
 
 type Want = { id: string; path: string; key: string }
@@ -54,6 +55,13 @@ function useKept<T, R>(wants: Want[], pick: (body: T) => R): Record<string, R> {
     if (found) out[want.id] = pick(found.value as T)
   }
   return out
+}
+
+/** The titles of the flows that have one, by file name. */
+export function useFlowTitles(): Record<string, string | undefined> {
+  const { client, live } = useFlow()
+  const found = useResource<FlowsPayload>(client, "/flows", flowsKey(live))
+  return Object.fromEntries((found.data?.flows ?? []).map((f) => [f.name, f.title]))
 }
 
 /** The definitions of the named flows, by name. */

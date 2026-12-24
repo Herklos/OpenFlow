@@ -39,8 +39,8 @@ textarea.of-input { height: auto; padding: 8px 10px; line-height: 20px; resize: 
 .of-switch input:checked { background: var(--ink); }
 .of-switch input:checked::after { transform: translateX(12px); }
 
-.of-segmented { display: inline-flex; align-self: flex-start; padding: 2px; gap: 2px; border-radius: 8px; border: 1px solid var(--groove); background: var(--panel); }
-.of-segmented button { height: calc(var(--control) - 6px); padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font-size: 13px; font-weight: 600; cursor: pointer; }
+.of-segmented { display: inline-flex; align-self: flex-start; max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; gap: 2px; border-radius: 8px; border: 1px solid var(--groove); background: var(--panel); }
+.of-segmented button { flex: none; white-space: nowrap; height: calc(var(--control) - 6px); padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink2); font-size: 13px; font-weight: 600; cursor: pointer; }
 .of-segmented button[aria-checked="true"] { background: var(--ink); color: var(--on-ink); }
 
 .of-menu { position: relative; display: inline-flex; flex: none; }
@@ -90,6 +90,6 @@ textarea.of-input { height: auto; padding: 8px 10px; line-height: 20px; resize: 
 .of-problems { display: flex; flex-direction: column; gap: 8px; }
 .of-problems li { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--failed); background: var(--plate); }
 .of-problems li.warning { border-color: var(--waiting); }
-.of-toast-place { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 16px; display: flex; justify-content: center; pointer-events: none; }
+/* Just under the header: the stage tools and the replay bar own the bottom. */
+.of-toast-place { position: fixed; z-index: 60; left: 16px; right: 16px; top: calc(env(safe-area-inset-top, 0px) + 60px); display: flex; justify-content: center; pointer-events: none; }
 .of-toast { max-width: 440px; padding: 10px 14px; border-radius: 10px; background: var(--ink); color: var(--on-ink); font-size: 13px; line-height: 18px; font-weight: 600; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
-@media (max-width: 599px) { .of-toast-place { bottom: 76px; } }

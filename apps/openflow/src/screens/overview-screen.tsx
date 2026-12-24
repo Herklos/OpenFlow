@@ -7,7 +7,7 @@ import { useNow } from "../api/use-now.ts"
 import { useResource } from "../api/use-resource.ts"
 import { Strip } from "../graph/strip"
 import { elapsed } from "../model/format.ts"
-import { isMoving } from "../model/groups.ts"
+import { isMoving, sortByTitle } from "../model/groups.ts"
 import { flowsKey, runsKey } from "../model/stream.ts"
 import { useShell } from "../shell/context.ts"
 import { Empty, Loading, LoadError } from "../ui/banner"
@@ -18,7 +18,7 @@ import { FlowRows } from "./flow-rows"
 import { runPlace } from "./run-table"
 import { WaitingList } from "./waiting-list"
 
-function Running({ runs }: { runs: RunSummary[] }) {
+function Running({ runs, titles }: { runs: RunSummary[]; titles: Record<string, string | undefined> }) {
   const states = useRunStates(runs)
   const now = useNow(true)
   return (
@@ -26,13 +26,15 @@ function Running({ runs }: { runs: RunSummary[] }) {
       {runs.map((run) => {
         const state = states[run.id]
         const place = runPlace(run, state)
+        const title = run.title ?? titles[run.flow] ?? state?.def.title ?? run.flow
         return (
           <li key={run.id}>
             <Link href={`/run?id=${encodeURIComponent(run.id)}`} className="of-moving">
               <span className="drawing">{state ? <Strip def={state.def} run={state} width={220} /> : null}</span>
               <span className="name">
-                <span className="title">{run.title ?? state?.def.title ?? run.flow}</span>
-                <span className="sub">{place ? `At ${place}` : run.flow}</span>
+                <span className="title">{title}</span>
+                {title === run.flow ? null : <span className="sub">{run.flow}</span>}
+                {place ? <span className="sub">At {place}</span> : null}
               </span>
               <Status status={run.status} />
               <span className="time">{run.started_at ? elapsed(run.started_at, run.ended_at, now) : ""}</span>
@@ -53,7 +55,8 @@ export function OverviewScreen() {
   const flows = found.data?.flows
   const moving = recent.data?.runs.filter((r) => isMoving(r.status)) ?? []
   const word = search.trim().toLowerCase()
-  const shown = flows?.filter((f) => `${f.name} ${f.title ?? ""} ${f.description ?? ""}`.toLowerCase().includes(word)) ?? []
+  const shown = sortByTitle(flows?.filter((f) => `${f.name} ${f.title ?? ""} ${f.description ?? ""}`.toLowerCase().includes(word)) ?? [])
+  const titles = Object.fromEntries((flows ?? []).map((f) => [f.name, f.title]))
   const create = <Button disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={shell.create}>Create a flow</Button>
   return (
     <div className="of-page">
@@ -70,7 +73,7 @@ export function OverviewScreen() {
         {moving.length ? (
           <section aria-labelledby="h-running">
             <div className="of-section-head"><h2 id="h-running">Running now</h2></div>
-            <Running runs={moving} />
+            <Running runs={moving} titles={titles} />
           </section>
         ) : null}
         {flows && !flows.length ? <Empty title="No flows yet" body="A flow is a line of steps run by agents, scripts and people. Create one here, or add a YAML file under .flows/flows/." action={create} /> : null}

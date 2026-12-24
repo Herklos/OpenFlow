@@ -1,5 +1,5 @@
 // The inspector of one step.
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button, Field, Input, Problems, Select } from "../../ui"
 import type { Entry } from "../model/graph.ts"
 import { kindOf } from "../model/kinds.ts"
@@ -11,8 +11,16 @@ import { HumanForm, ScriptForm, SetForm, SubflowForm, WaitForm } from "./step-fo
 
 export type Actions = { remove: () => void; connect: (from: string, to: string) => void; addAfter: (node: string) => void; insert: (edge: string) => void }
 
-function IdField({ editor, id }: { editor: Editor; id: string }) {
+function IdField({ editor, id, naming, onNamed }: { editor: Editor; id: string; naming?: boolean; onNamed?: () => void }) {
   const [text, setText] = useState<string | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!naming) return
+    const input = box.current?.querySelector("input")
+    input?.focus()
+    input?.select()
+    onNamed?.()
+  }, [naming])
   const problem = text !== null && text !== id ? renameError(editor.text, id, text) : ""
   const commit = () => {
     if (text && text !== id && !problem && editor.apply((source) => renameNode(source, id, text), `Rename ${id}`)) {
@@ -23,7 +31,7 @@ function IdField({ editor, id }: { editor: Editor; id: string }) {
     setText(null)
   }
   return (
-    <div onBlur={commit}>
+    <div ref={box} onBlur={commit}>
       <Field label="Name used in references" error={problem || undefined}>
         <Input mono value={text ?? id} onChange={setText} onEnter={commit} />
       </Field>
@@ -59,7 +67,7 @@ function Connections({ editor, id, actions }: { editor: Editor; id: string; acti
   )
 }
 
-export function NodeForm({ editor, entry, lookups, actions }: { editor: Editor; entry: Entry; lookups: Lookups; actions: Actions }) {
+export function NodeForm({ editor, entry, lookups, actions, naming, onNamed }: { editor: Editor; entry: Entry; lookups: Lookups; actions: Actions; naming?: boolean; onNamed?: () => void }) {
   const bound = bind(editor, { kind: "node", id: entry.id }, entry.effective)
   const type = String(entry.effective.type)
   const kind = kindOf(type)
@@ -70,7 +78,7 @@ export function NodeForm({ editor, entry, lookups, actions }: { editor: Editor; 
         <code>{`type: ${type}`}</code>
       </header>
       <Problems problems={editor.problems.marks[entry.id] ?? []} />
-      <IdField editor={editor} id={entry.id} />
+      <IdField editor={editor} id={entry.id} naming={naming} onNamed={onNamed} />
       {type === "agent" ? <AgentForm bound={bound} lookups={lookups} />
         : type === "script" ? <ScriptForm bound={bound} />
         : type === "human" ? <HumanForm bound={bound} />

@@ -3,7 +3,7 @@ import { Dialog as Base } from "../../../openboard/src/components/ui/dialog"
 import { useViewport } from "../../../openboard/src/theme"
 
 /** OpenBoard's focus trap, inert page and Escape handling, drawn by OpenFlow's CSS. */
-export function Dialog({ open, onClose, title, children, testID, sheet, wide }: {
+export function Dialog({ open, onClose, title, children, testID, sheet, wide, focusSelector }: {
   open: boolean
   onClose: () => void
   title: string
@@ -11,10 +11,13 @@ export function Dialog({ open, onClose, title, children, testID, sheet, wide }: 
   testID?: string
   sheet?: boolean
   wide?: boolean
+  /** What takes focus on opening. Default: the first control; on a phone sheet the Close button, so no keyboard opens. */
+  focusSelector?: string
 }) {
   const { isPhone } = useViewport()
+  const asSheet = sheet ?? isPhone
   return (
-    <Base open={open} onClose={onClose} title={title} testID={testID} asSheet={sheet ?? isPhone} className={wide ? "dialog wide" : "dialog"}>
+    <Base open={open} onClose={onClose} title={title} testID={testID} asSheet={asSheet} focusSelector={focusSelector ?? (isPhone && asSheet ? '[aria-label="Close"]' : undefined)} className={wide ? "dialog wide" : "dialog"}>
       {children}
     </Base>
   )

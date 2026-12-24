@@ -1,4 +1,4 @@
-import type { FlowEdge, FlowNode } from "../../../../src/flow/types.ts"
+import type { FlowEdge, FlowNode, Json } from "../../../../src/flow/types.ts"
 import { clip, duration } from "./format.ts"
 
 export const nodeTitle = (node: FlowNode): string => node.title ?? node.id
@@ -53,4 +53,11 @@ export function edgeTitle(edge: FlowEdge): string {
   const when = edge.when ? ` when ${edge.when}` : ""
   const loop = edge.loop ? `, loop at most ${edge.loop.max} times` : ""
   return `${edge.from} to ${edge.to} on ${edge.on}${when}${loop}`
+}
+
+/** The label of what a person chose, from the output of their step. Undefined for every other step. */
+export function choiceLabel(node: FlowNode, output: Json | undefined): string | undefined {
+  if (node.type !== "human" || !output || typeof output !== "object" || Array.isArray(output) || typeof output.choice !== "string") return
+  const { choice } = output
+  return node.options.find((o) => o.id === choice)?.label ?? choice
 }

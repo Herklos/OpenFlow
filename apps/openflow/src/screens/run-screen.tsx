@@ -16,6 +16,7 @@ import { useReplay } from "../replay/index"
 import { Empty, Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
+import { Row } from "../ui/row"
 import { Status } from "../ui/status"
 import { Text, TextLink } from "../ui/text"
 import { NodePanel } from "./node-panel"
@@ -33,6 +34,8 @@ function Header({ run }: { run: RunState }) {
   const { send, busy, error } = useGesture()
   const now = useNow(isLive(run.status))
   const actions = runActions(run.status)
+  const [asking, setAsking] = useState(false)
+  const act = (action: RunAction) => send({ type: action, run: run.id }, ACTIONS[action].done)
   return (
     <div className="of-bar">
       <div className="name">
@@ -55,12 +58,19 @@ function Header({ run }: { run: RunState }) {
             title={flow.blocked || (action === "cancel" ? `Cancel ${run.title ?? run.flow}` : undefined)}
             busy={busy === action}
             label={flow.blocked ? `${ACTIONS[action].label}. ${flow.blocked}` : ACTIONS[action].label}
-            onPress={() => { void send({ type: action, run: run.id }, ACTIONS[action].done) }}
+            onPress={() => { if (action === "cancel") setAsking(true); else void act(action) }}
           >
             {ACTIONS[action].label}
           </Button>
         ))}
       </div>
+      <Dialog open={asking && actions.includes("cancel")} onClose={() => setAsking(false)} title="Cancel this run?" focusSelector="[data-testid=keep-run]">
+        <Text size={15}>The steps at work are stopped. What finished is kept, and you can retry the run later.</Text>
+        <Row gap={8} wrap>
+          <Button testID="keep-run" onPress={() => setAsking(false)}>Keep it running</Button>
+          <Button kind="danger" busy={busy === "cancel"} onPress={() => { void act("cancel").then(() => setAsking(false)) }}>Cancel run</Button>
+        </Row>
+      </Dialog>
     </div>
   )
 }
@@ -68,7 +78,7 @@ function Header({ run }: { run: RunState }) {
 const needsLook = (run: RunState): string =>
   Object.values(run.nodes).find((n) => n.status === "waiting" && n.request)?.id
   ?? Object.values(run.nodes).find((n) => n.status === "interrupted" || n.status === "failed")?.id
-  ?? Object.values(run.nodes).find((n) => n.status === "running")?.id
+  ?? Object.values(run.nodes).find((n) => n.status === "running" || n.status === "retrying")?.id
   ?? ""
 
 function RunView({ run, wanted }: { run: RunState; wanted?: string }) {
@@ -82,7 +92,7 @@ function RunView({ run, wanted }: { run: RunState; wanted?: string }) {
   const selected = picked ?? (side ? needsLook(shown) : "")
   const node = run.def.nodes.find((n) => n.id === selected)
   const state = node ? shown.nodes[node.id] ?? { id: node.id, status: "pending" as const, visit: 0, attempts: [], children: [] } : null
-  const panel = node && state ? <NodePanel key={`${run.id}/${node.id}`} run={shown} node={node} state={state} past={at !== null} /> : null
+  const panel = node && state ? <NodePanel key={`${run.id}/${node.id}`} run={shown} node={node} state={state} at={at} /> : null
   return (
     <div className="of-screen">
       <Header run={run} />

@@ -20,8 +20,18 @@
 .of-wait .drawing { min-height: 48px; margin: 4px 0; max-width: 100%; }
 .of-wait .answer { min-width: 0; max-width: 68ch; }
 .of-wait .about .of-link { margin-top: 2px; }
-.of-prompt-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.of-prompt-text { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.of-prompt-text > * { flex: none; }
+.of-prompt-text p, .of-prompt-text li { white-space: pre-wrap; }
+.of-prompt-text h4 { margin: 0; font-size: 15px; font-weight: 800; }
+.of-prompt-text ul, .of-prompt-text ol { margin: 0; padding-left: 20px; }
+.of-prompt-text ul { list-style: disc; }
+.of-prompt-text ol { list-style: decimal; }
+.of-prompt-text code { font-family: var(--mono); font-size: 13px; padding: 0 4px; border-radius: 4px; background: var(--panel); }
+.of-prompt-text pre code { padding: 0; font-size: inherit; background: none; }
+.of-prompt-text a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .of-prompt-text.folded { max-height: 88px; overflow: hidden; -webkit-mask-image: linear-gradient(black 60%, transparent); mask-image: linear-gradient(black 60%, transparent); }
+.of-add-note { align-self: flex-start; }
 .of-more { border: 0; background: none; padding: 4px 0; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
 
 .of-moving, .of-flow { display: grid; align-items: center; gap: 4px 20px; padding: 10px 20px; min-height: 72px; box-sizing: border-box; }
@@ -34,7 +44,7 @@
 .of-moving .sub, .of-flow .sub { font-size: 13px; line-height: 18px; color: var(--ink2); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .of-moving .time { text-align: right; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .of-flow .last { font-size: 12px; line-height: 16px; color: var(--ink2); min-width: 0; }
-.of-flow .last .run { display: flex; flex-direction: column; gap: 2px; min-height: 36px; justify-content: center; }
+.of-flow .last .run { font-size: inherit; line-height: inherit; display: flex; flex-direction: column; gap: 2px; min-height: 36px; justify-content: center; }
 
 .of-days { display: flex; flex-direction: column; gap: 24px; }
 .of-day { font-size: 15px; line-height: 22px; font-weight: 800; margin-bottom: 8px; }
@@ -63,12 +73,17 @@
 .of-panel-body { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .of-panel-body > section { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 0; }
 .of-panel-body > section > .of-btn { align-self: flex-start; }
+.of-panel-body > section > .of-btn.quiet { margin-left: -10px; }
 .of-panel-body h3 { font-size: 13px; line-height: 18px; font-weight: 800; }
 .of-facts { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: 13px; line-height: 18px; }
 .of-facts > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
 .of-facts dt { color: var(--ink2); }
 .of-facts dd { margin: 0; overflow-wrap: anywhere; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .of-facts dd.mono { font-size: 12px; }
+.of-values { display: flex; flex-direction: column; gap: 10px; margin: 0; font-size: 13px; line-height: 18px; }
+.of-values dt { color: var(--ink2); overflow-wrap: anywhere; }
+.of-values dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.of-values dd > .of-code { margin-top: 4px; }
 .of-attempts li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; line-height: 18px; padding: 6px 0; }
 .of-attempts li + li { border-top: 1px solid var(--groove); }
 .of-attempts .time { color: var(--ink2); }
@@ -82,8 +97,9 @@
   .of-moving, .of-flow { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 16px; }
   .of-moving .drawing, .of-flow .drawing { grid-column: 1 / -1; }
   .of-flow .drawing:empty, .of-moving .drawing:empty { display: none; }
-  .of-flow .last { grid-column: 1 / -1; grid-row: 3; }
-  .of-flow .last .run { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; min-height: 44px; }
+  .of-flow .last { grid-column: 1 / -1; grid-row: 3; display: flex; align-items: center; min-height: 20px; }
+  /* The link keeps a 44 px target without making rows with a run taller than the others. */
+  .of-flow .last .run { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; min-height: 44px; margin: -12px 0; }
   .of-moving .time { text-align: right; }
   .of-run { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 16px; }
   .of-run .name { grid-column: 1; grid-row: 1; }
@@ -93,7 +109,8 @@
   .of-run .time { grid-column: 2; grid-row: 2; align-self: center; }
   .of-run .place { grid-column: 1; grid-row: 3; }
   .of-run .when { grid-column: 2; grid-row: 3; }
-  .of-wait .drawing { margin: -4px 0; }
+  .of-wait .drawing { min-height: 0; margin: -4px 0; }
+  .of-wait .drawing:empty { display: none; }
   .of-moving .drawing, .of-flow .drawing { margin: -8px 0; }
 }
 @media (max-width: 599px) {

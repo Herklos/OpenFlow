@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "expo-router"
 import type { FlowDef } from "../../../../src/flow/types.ts"
 import type { FlowPayload } from "../../../../src/flow/web/contract.ts"
@@ -41,10 +41,37 @@ function RunForm({ def, onClose }: { def: FlowDef; onClose: () => void }) {
   )
 }
 
+function Start({ def, onClose, onFail }: { def: FlowDef; onClose: () => void; onFail: () => void }) {
+  const router = useRouter()
+  const { say } = useFlow()
+  const { send, error } = useGesture()
+  const once = useRef(false)
+  useEffect(() => {
+    if (once.current) return
+    once.current = true
+    void send({ type: "start", flow: def.name, inputs: {}, trigger: "manual" }, `Started ${def.name}.`).then((sent) => {
+      if (!sent) return
+      onClose()
+      if (sent.run) router.push(`/run?id=${encodeURIComponent(sent.run)}`)
+    })
+  }, [])
+  useEffect(() => {
+    if (!error) return
+    say(`Could not start ${def.name}. ${error}`)
+    onFail()
+  }, [error])
+  return null
+}
+
 export function RunDialog({ name, onClose }: { name: string; onClose: () => void }) {
   const flow = useFlow()
   const found = useResource<FlowPayload>(flow.client, name ? `/flows/${encodeURIComponent(name)}` : null, "")
   const def = found.data?.flow.def
+  // Without inputs there is nothing to ask: the run starts, and the dialog appears only if it could not.
+  const direct = Boolean(def) && !Object.keys(def!.inputs).length && !flow.blocked
+  const [failed, setFailed] = useState(false)
+  if (name && !failed && !found.error && (found.loading && !def)) return null
+  if (name && def && direct && !failed) return <Start def={def} onClose={onClose} onFail={() => setFailed(true)} />
   return (
     <Dialog open={Boolean(name)} onClose={onClose} title={`Run ${def?.title ?? name}`} testID="run-dialog">
       {found.error ? <LoadError error={found.error} /> : def ? <RunForm def={def} onClose={onClose} /> : found.loading ? <Loading /> : <Text tone="ink2">Fix the problems in this flow before running it.</Text>}

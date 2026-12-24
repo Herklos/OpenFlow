@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "expo-router"
-import { useTheme } from "../../../openboard/src/theme"
+import { useTheme, useViewport } from "../../../openboard/src/theme"
 import type { FlowsPayload, RunsPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
 import { findEntries, type Entry } from "../model/goto.ts"
-import { dayLabel, clock } from "../model/groups.ts"
+import { dayLabel, clock, sortByTitle } from "../model/groups.ts"
 import { statusLook } from "../model/status.ts"
 import { Dialog } from "../ui/dialog"
 import { useShell } from "./context.ts"
@@ -15,6 +15,7 @@ function Finder({ onClose }: { onClose: () => void }) {
   const router = useRouter()
   const shell = useShell()
   const { scheme, setPreference } = useTheme()
+  const { isPhone } = useViewport()
   const flows = useResource<FlowsPayload>(flow.client, "/flows", "")
   const runs = useResource<RunsPayload>(flow.client, "/runs?limit=40", "")
   const [query, setQuery] = useState("")
@@ -26,13 +27,15 @@ function Finder({ onClose }: { onClose: () => void }) {
   add({ id: "theme", group: "Actions", label: `Switch to ${scheme === "dark" ? "light" : "dark"} theme` }, () => setPreference(scheme === "dark" ? "light" : "dark"))
   add({ id: "overview", group: "Actions", label: "Open Overview" }, () => router.push("/"))
   add({ id: "all-runs", group: "Actions", label: "Open Runs" }, () => router.push("/runs"))
-  for (const item of flows.data?.flows ?? []) {
+  for (const item of sortByTitle(flows.data?.flows ?? [])) {
     add({ id: `flow:${item.name}`, group: "Flows", label: item.title ?? item.name, detail: item.name }, () => router.push(`/flow?name=${encodeURIComponent(item.name)}`))
     // Offered once something is typed, so the empty list stays short.
     if (item.valid && query) add({ id: `run-flow:${item.name}`, group: "Actions", label: `Run ${item.title ?? item.name}`, detail: item.name }, () => shell.run(item.name))
   }
   for (const run of runs.data?.runs ?? []) {
-    add({ id: `run:${run.id}`, group: "Runs", label: run.title ?? run.flow, detail: `${statusLook(run.status).label}, ${dayLabel(run.created_at, Date.now())} ${clock(run.created_at)}, ${run.id}` }, () => router.push(`/run?id=${encodeURIComponent(run.id)}`))
+    const title = run.title ?? flows.data?.flows.find((f) => f.name === run.flow)?.title ?? run.flow
+    const file = title === run.flow ? "" : `${run.flow}, `
+    add({ id: `run:${run.id}`, group: "Runs", label: title, detail: `${file}${statusLook(run.status).label}, ${dayLabel(run.created_at, Date.now())} ${clock(run.created_at)}, ${run.id}` }, () => router.push(`/run?id=${encodeURIComponent(run.id)}`))
   }
   const found = findEntries(entries, query, 14)
   const active = Math.min(at, Math.max(0, found.length - 1))
@@ -54,7 +57,7 @@ function Finder({ onClose }: { onClose: () => void }) {
         aria-label="Go to a flow, a run or an action"
         placeholder="Flow, run or action"
         value={query}
-        autoFocus
+        autoFocus={!isPhone}
         onChange={(e) => { setQuery(e.target.value); setAt(0) }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {

@@ -4,10 +4,10 @@ import type { FlowDef, Problem, RunState } from "../../../../src/flow/types.ts"
 export type Selection = { kind: "node"; id: string } | { kind: "edge"; id: string } | null
 
 export type StageEdit = {
-  /** `+` on a stop: add a step after it. */
-  onAddAfter: (node: string) => void
+  /** `+` on a stop: add a step after it. `anchor` is the button pressed, to open the choice next to it. */
+  onAddAfter: (node: string, anchor?: HTMLElement) => void
   /** `+` on track: insert a step between its two stops. */
-  onInsert: (edge: string) => void
+  onInsert: (edge: string, anchor?: HTMLElement) => void
   onConnect: (from: string, to: string) => void
   /** Called once, when the drag ends. */
   onMove: (node: string, x: number, y: number) => void
