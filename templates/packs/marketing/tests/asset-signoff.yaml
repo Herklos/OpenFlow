@@ -1,0 +1,26 @@
+version: 1
+cases:
+  - name: approved copy is what the person approved
+    inputs: { asset: CAS-1 }
+    records:
+      campaign-asset: [ { title: Email one, copy: Draft, publish_on: "2027-03-01" } ]
+    nodes:
+      sign: { choice: approve, fields: { copy: Final, publish_on: "2027-03-02" } }
+    expect:
+      path: [get, campaign, check, sign, approved]
+      skipped: [dropped]
+      records: { campaign-asset: [ { id: CAS-1, status: approved, copy: Final, publish_on: "2027-03-02" } ] }
+  - name: dropped
+    inputs: { asset: CAS-1 }
+    records: { campaign-asset: [ { title: Email one } ] }
+    nodes:
+      sign: { choice: drop }
+    expect:
+      skipped: [approved]
+      records: { campaign-asset: [ { id: CAS-1, status: dropped } ] }
+  - name: held by default
+    inputs: { asset: CAS-1 }
+    records: { campaign-asset: [ { title: Email one } ] }
+    expect:
+      skipped: [approved, dropped]
+      records: { campaign-asset: [ { id: CAS-1, status: draft } ] }

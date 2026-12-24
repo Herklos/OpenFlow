@@ -1,0 +1,58 @@
+version: 1
+title: Plan the assets of a campaign
+description: Propose the pieces a campaign needs, with copy and a publishing date each. They are recorded as drafts, to be signed off one by one.
+inputs:
+  campaign: { type: string, title: Campaign, kind: campaign, required: true }
+nodes:
+  get: { type: record, action: get, kind: campaign, record: "{{ inputs.campaign }}", required: true }
+  have: { type: record, action: find, kind: campaign-asset, where: "record.campaign == inputs.campaign && record.status != 'dropped'" }
+  plan:
+    type: agent
+    model: writer
+    prompt_file: marketing-assets.md
+    output:
+      type: object
+      required: [assets]
+      properties:
+        assets:
+          type: array
+          items:
+            type: object
+            required: [title, channel, copy]
+            properties:
+              title: { type: string }
+              channel: { type: string }
+              format: { type: string }
+              publish_on: { type: string, format: date }
+              copy: { type: string }
+        missing: { type: string }
+  look:
+    type: human
+    prompt: |
+      Proposed for {{ inputs.campaign }} ({{ nodes.get.output.title }}):
+
+      {{ lines(nodes.plan.output.assets, '- {title} ({channel}, {publish_on})') }}
+      {{ nodes.plan.output.missing }}
+      Record them as drafts?
+    options:
+      - { id: keep, label: Record as drafts }
+      - { id: redo, label: Plan again (say what in the note) }
+      - { id: stop, label: Not now, recommended: true }
+  add:
+    type: record
+    action: create
+    kind: campaign-asset
+    for_each: { items: nodes.plan.output.assets, max_parallel: 1 }
+    fields:
+      title: "{{ or(item.title, item.channel) }}"
+      campaign: "{{ inputs.campaign }}"
+      channel: "{{ item.channel }}"
+      format: "{{ item.format }}"
+      publish_on: "{{ item.publish_on }}"
+      copy: "{{ item.copy }}"
+edges:
+  - get -> have -> plan -> look
+  - { from: look, to: add, when: "output.choice == 'keep'" }
+  - { from: look, to: plan, when: "output.choice == 'redo'", loop: { max: 3 } }
+outputs:
+  choice: nodes.look.output.choice

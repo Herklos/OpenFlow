@@ -1,0 +1,7 @@
+name: marketing
+version: "1.0.0"
+title: Marketing
+description: Shape a campaign brief in conversation, plan and sign off its assets, and read results from a CSV. A person approves every piece before it is published and decides every budget.
+field: marketing
+needs:
+  models: [writer, reviewer]

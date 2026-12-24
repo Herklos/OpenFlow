@@ -1,0 +1,13 @@
+version: 1
+title: Marketing
+description: Campaigns, their assets and results. Nothing is published or spent by these flows.
+color: "#db2777"
+flows: [campaign-brief, campaign-assets, asset-signoff, campaign-results]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: calendar, width: half }, { screen: money }, { screen: campaigns } ] }
+  - { id: campaigns, type: records, title: Campaigns, kind: campaign, view: board }
+  - { id: assets, type: records, title: Assets, kind: campaign-asset, view: board }
+  - { id: calendar, type: records, title: Publishing calendar, kind: campaign-asset, view: calendar, date_field: publish_on, where: "record.status != 'dropped'" }
+  - { id: money, type: figures, title: Budget and results, kind: campaign, where: "record.status != 'dropped'", figures: [ { title: Budget, of: budget }, { title: Spent, of: spent }, { title: Leads, of: leads }, { title: Campaigns } ], by: title, measure: { of: spent } }
+  - { id: new, type: form, title: New campaign, flow: campaign-brief, submit: Start the brief }
+  - { id: needs, type: needs }

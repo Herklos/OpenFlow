@@ -1,0 +1,20 @@
+version: 1
+cases:
+  - name: kept assets are recorded as drafts
+    inputs: { campaign: CMP-1 }
+    records: { campaign: [ { title: Spring win-back } ] }
+    nodes:
+      plan: { output: { assets: [ { title: Email one, channel: email, copy: Hello, publish_on: "2027-03-01" }, { title: Post, channel: social, copy: Hi } ] } }
+      look: { choice: keep }
+    expect:
+      path: [get, have, plan, look, add]
+      records: { campaign-asset: [ { id: CAS-1, status: draft, campaign: CMP-1, publish_on: "2027-03-01" }, { id: CAS-2, channel: social } ] }
+  - name: asked again, then left
+    inputs: { campaign: CMP-1 }
+    records: { campaign: [ { title: Spring win-back } ] }
+    nodes:
+      look: [ { choice: redo, note: Fewer }, { choice: stop } ]
+    expect:
+      visits: { plan: 2 }
+      skipped: [add]
+      records: { campaign-asset: [] }
