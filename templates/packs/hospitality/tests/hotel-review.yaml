@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: a published reply closes the review
+    inputs: { review: Lovely stay, rating: 5 }
+    records: { guest-review: [] }
+    nodes:
+      answer: { choice: answered, fields: { answer: Thank you } }
+    expect:
+      path: [draft, save, answer, close]
+      records: { guest-review: [ { id: GREV-1, status: answered } ] }
+  - name: left for later
+    inputs: { review: Cold room }
+    records: { guest-review: [] }
+    expect:
+      skipped: [close]

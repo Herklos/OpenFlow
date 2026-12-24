@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: an agreed request is noted on the booking
+    inputs: { request: GREQ-1 }
+    records: { booking: [ { title: Doe } ], guest-request: [ { title: Cot, booking: BKG-1 } ] }
+    nodes:
+      ask: { choice: agreed, fields: { answer: Cot in room 4 } }
+    expect:
+      path: [get, ask, save, tell]
+      records: { guest-request: [ { id: GREQ-1, status: agreed, answer: Cot in room 4 } ] }
+  - name: left open by default
+    inputs: { request: GREQ-1 }
+    records: { booking: [ { title: Doe } ], guest-request: [ { title: Cot, booking: BKG-1 } ] }
+    expect:
+      skipped: [save, tell]

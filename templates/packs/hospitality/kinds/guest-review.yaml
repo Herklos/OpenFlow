@@ -1,0 +1,12 @@
+version: 1
+title: Guest reviews
+prefix: GREV
+statuses:
+  - { id: new, title: To answer }
+  - { id: answered, done: true }
+  - { id: noted, title: No answer needed, done: true }
+fields:
+  rating: { type: number }
+  source: { type: string }
+  concern: { type: string }
+  answer: { type: string, format: multiline }

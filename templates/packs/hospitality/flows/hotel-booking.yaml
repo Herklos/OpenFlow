@@ -1,0 +1,97 @@
+version: 1
+title: Take a booking enquiry
+description: Read an enquiry, record it, let the desk confirm or decline it, then ask about each special request of a confirmed stay.
+inputs:
+  message: { type: string, title: The enquiry, format: multiline, required: true }
+  contact: { type: string, title: Email or phone, default: "" }
+# To take enquiries from a channel manager, add a webhook trigger. To read availability, add an `http` (or
+# `tool`) node before `answer`.
+nodes:
+  read:
+    type: agent
+    model: writer
+    prompt_file: hospitality-booking.md
+    output:
+      type: object
+      required: [guest, reply, requests]
+      properties:
+        guest: { type: string }
+        arrive: { type: string, format: date }
+        depart: { type: string, format: date }
+        party: { type: number }
+        room: { type: string }
+        reply: { type: string, format: multiline }
+        requests:
+          type: array
+          items:
+            type: object
+            required: [what, category]
+            properties:
+              what: { type: string }
+              category: { type: string, enum: [other, dietary, access, arrival, celebration, room] }
+  save:
+    type: record
+    action: create
+    kind: booking
+    fields:
+      title: "{{ or(nodes.read.output.guest, inputs.contact, 'Enquiry') }}"
+      guest: "{{ nodes.read.output.guest }}"
+      contact: "{{ inputs.contact }}"
+      arrive: "{{ nodes.read.output.arrive }}"
+      depart: "{{ nodes.read.output.depart }}"
+      party: "{{ nodes.read.output.party }}"
+      room: "{{ nodes.read.output.room }}"
+    body: "{{ inputs.message }}"
+  overlap: { type: record, action: find, kind: booking, where: "record.id != nodes.save.output.id && record.status == 'confirmed' && record.arrive < nodes.save.output.fields.depart && record.depart > nodes.save.output.fields.arrive", limit: 500 }
+  answer:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }} {{ nodes.save.output.title }}: {{ or(nodes.read.output.arrive, 'no arrival date') }} to {{ or(nodes.read.output.depart, 'no departure date') }}, {{ or(nodes.read.output.party, '?') }} guests
+      {{ inputs.message }}
+
+      {{ lines(nodes.read.output.requests, '- asks: {what}') }}
+      {{ len(nodes.overlap.output) }} confirmed bookings overlap these dates: check availability and price in your own system.
+
+      Draft reply:
+      {{ nodes.read.output.reply }}
+    fields:
+      arrive: { type: string, title: Arrives, format: date, default: "{{ nodes.read.output.arrive }}" }
+      depart: { type: string, title: Leaves, format: date, default: "{{ nodes.read.output.depart }}" }
+      room: { type: string, default: "{{ nodes.read.output.room }}" }
+    options:
+      - { id: confirmed, label: Confirmed and replied, requires: [arrive, depart, room] }
+      - { id: declined, label: Declined and replied }
+      - { id: enquiry, label: Waiting for the guest, recommended: true }
+    due: 1d
+  close:
+    type: record
+    action: update
+    kind: booking
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: "{{ nodes.answer.output.choice }}"
+      arrive: "{{ nodes.answer.output.fields.arrive }}"
+      depart: "{{ nodes.answer.output.fields.depart }}"
+      room: "{{ nodes.answer.output.fields.room }}"
+  asks:
+    type: record
+    action: create
+    kind: guest-request
+    for_each: { items: nodes.read.output.requests, max_parallel: 1 }
+    fields:
+      title: "{{ or(item.what, 'Request') }}"
+      booking: "{{ nodes.save.output.id }}"
+      category: "{{ item.category }}"
+      for_date: "{{ nodes.answer.output.fields.arrive }}"
+  requests:
+    type: flow
+    flow: hotel-request
+    for_each: { items: nodes.asks.output, max_parallel: 4, on_error: continue, allow_failed: true }
+    inputs: { request: "{{ item.id }}" }
+edges:
+  - read -> save -> overlap -> answer
+  - { from: answer, to: close, when: "output.choice != 'enquiry'" }
+  - { from: close, to: asks, when: "nodes.answer.output.choice == 'confirmed'" }
+  - asks -> requests
+outputs:
+  booking: nodes.save.output.id

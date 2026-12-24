@@ -1,0 +1,14 @@
+# Allergies, access needs and the like are personal: record only what the desk needs.
+version: 1
+title: Special requests
+prefix: GREQ
+statuses:
+  - { id: new, title: To answer }
+  - { id: agreed }
+  - { id: done, done: true }
+  - { id: refused, title: Cannot do, done: true }
+fields:
+  booking: { type: link, kind: booking }
+  category: { type: string, enum: [other, dietary, access, arrival, celebration, room], default: other }
+  for_date: { type: string, title: For, format: date, deadline: true }
+  answer: { type: string, format: multiline }

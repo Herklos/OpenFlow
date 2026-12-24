@@ -1,0 +1,16 @@
+version: 1
+title: Bookings
+prefix: BKG
+statuses:
+  - { id: enquiry, title: To answer }
+  - { id: confirmed }
+  - { id: in-house, title: In house }
+  - { id: departed, done: true }
+  - { id: declined, title: Declined or cancelled, done: true }
+fields:
+  guest: { type: string }
+  contact: { type: string }
+  arrive: { type: string, title: Arrives, format: date }
+  depart: { type: string, title: Leaves, format: date, deadline: true }
+  party: { type: number, title: Guests }
+  room: { type: string }

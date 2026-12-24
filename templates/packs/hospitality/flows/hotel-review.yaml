@@ -1,0 +1,55 @@
+version: 1
+title: Answer a guest review
+description: Record a review, point out anything serious and draft a reply. A person decides whether to publish it.
+inputs:
+  review: { type: string, title: The review, format: multiline, required: true }
+  rating: { type: number, title: Rating }
+  source: { type: string, title: Where it was posted, default: "" }
+nodes:
+  draft:
+    type: agent
+    model: writer
+    prompt_file: hospitality-review.md
+    output:
+      type: object
+      required: [title, answer]
+      properties:
+        title: { type: string }
+        answer: { type: string, format: multiline }
+        concern: { type: string }
+  save:
+    type: record
+    action: create
+    kind: guest-review
+    fields:
+      title: "{{ or(nodes.draft.output.title, slice(inputs.review, 0, 60)) }}"
+      rating: "{{ inputs.rating }}"
+      source: "{{ inputs.source }}"
+      concern: "{{ nodes.draft.output.concern }}"
+    body: "{{ inputs.review }}"
+  answer:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }} {{ inputs.source }} (rating {{ or(inputs.rating, '?') }})
+      {{ inputs.review }}
+
+      {{ nodes.draft.output.concern ? 'SERIOUS, handle first: ' + nodes.draft.output.concern : '' }}
+      Draft reply:
+      {{ nodes.draft.output.answer }}
+    fields:
+      answer: { type: string, title: Reply as published, format: multiline, default: "{{ nodes.draft.output.answer }}" }
+    options:
+      - { id: answered, label: I published it, requires: [answer] }
+      - { id: noted, label: No reply needed }
+      - { id: later, label: Later, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: guest-review
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: "{{ nodes.answer.output.choice }}", answer: "{{ nodes.answer.output.fields.answer }}" }
+edges:
+  - draft -> save -> answer
+  - { from: answer, to: close, when: "output.choice != 'later'" }
+outputs:
+  review: nodes.save.output.id
