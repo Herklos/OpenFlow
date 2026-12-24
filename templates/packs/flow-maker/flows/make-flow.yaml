@@ -1,0 +1,33 @@
+version: 1
+title: Make a flow
+description: Say what you want done. A short talk settles the details, you accept a plan, and the flow is written, checked and tested in its own branch before you accept it.
+inputs:
+  want: { type: string, title: What should happen, format: multiline, required: true }
+nodes:
+  ready:
+    type: script
+    file: flow-maker.mjs
+    shell: node
+    args: [ready]
+    env: { MODE: new }
+    on_interrupt: rerun
+    output: { type: object, properties: { flows: { type: array, items: { type: string } }, kinds: { type: array, items: { type: string } } } }
+  interview:
+    type: chat
+    model: writer
+    prompt_file: flow-maker-interview.md
+    output:
+      type: object
+      required: [brief]
+      properties:
+        brief: { type: string, format: multiline, title: What the flow has to do }
+    options:
+      - { id: done, label: That is it, recommended: true }
+      - { id: drop, label: Drop it }
+  write:
+    type: flow
+    flow: flow-maker-write
+    inputs: { mode: new, want: "{{ nodes.interview.output.brief }}" }
+edges:
+  - ready -> interview
+  - { from: interview, to: write, when: "output.choice == 'done'" }

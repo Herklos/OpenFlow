@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: an emergency is due at once and work is ordered by a person
+    now: 2026-03-10T09:00
+    inputs: { message: I smell gas }
+    nodes:
+      sort: { output: { title: Gas smell, urgency: emergency, category: gas, reply: Leave the flat. } }
+      handle: { choice: ordered, fields: { contractor: Gas Co } }
+    expect:
+      path: [sort, keep, handle, ordered]
+      records: { repair-request: [ { id: MNT-1, status: ordered, urgency: emergency, respond_by: "2026-03-10", contractor: Gas Co } ] }
+  - name: the tenant can be asked
+    inputs: { message: Something drips }
+    nodes:
+      handle: { choice: ask, fields: { reply: Where exactly? } }
+    expect:
+      path: [handle, asked]
+      records: { repair-request: [ { id: MNT-1, status: waiting } ] }
+  - name: declined with a reason
+    inputs: { message: Change my curtains }
+    nodes:
+      handle: { choice: decline, fields: { why: Tenant's own } }
+    expect:
+      path: [handle, declined]
+  - name: nothing is ordered by itself
+    inputs: { message: Tap drips }
+    expect:
+      skipped: [ordered, asked, declined]

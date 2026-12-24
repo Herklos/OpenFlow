@@ -1,0 +1,14 @@
+version: 1
+title: Evidence
+prefix: EVID
+statuses:
+  - { id: received }
+  - { id: accepted, done: true }
+  - { id: refused, done: true }
+fields:
+  control: { type: link, kind: control }
+  file: { type: string }
+  dated: { type: string, title: Dated, format: date }
+  period: { type: string, title: Period it covers }
+  reviewed_by: { type: string, title: Accepted or refused by }
+  reason: { type: string, format: multiline }

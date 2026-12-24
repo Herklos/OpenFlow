@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: an agreed change goes on to be written
+    inputs: { flow: triage, change: Ask me first }
+    nodes:
+      ready: { output: { flows: [triage], kinds: [] } }
+      interview: { choice: done, output: { brief: Ask before sending. } }
+    expect:
+      path: [ready, interview, write]
+  - name: a dropped change writes nothing
+    inputs: { flow: triage, change: Ask me first }
+    nodes:
+      interview: { choice: drop }
+    expect:
+      skipped: [write]

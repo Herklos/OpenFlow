@@ -1,0 +1,12 @@
+version: 1
+title: Members
+prefix: MEMB
+statuses:
+  - { id: new }
+  - { id: active }
+  - { id: suspended }
+  - { id: left, done: true }
+fields:
+  email: { type: string }
+  joined: { type: string, title: Joined, format: date }
+  interests: { type: string, format: multiline }

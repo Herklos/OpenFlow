@@ -1,0 +1,7 @@
+version: 1
+title: Newsletters
+prefix: NEWS
+statuses:
+  - { id: sent, done: true }
+fields:
+  sent_on: { type: string, title: Sent on, format: date }

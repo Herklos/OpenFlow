@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: a person suspends a member
+    now: 2026-03-10T09:00
+    inputs: { report: Threats in the chat, member: MEMB-1 }
+    records: { community-member: [ { title: Bo, status: active } ] }
+    nodes:
+      assess: { output: { summary: Threats, severity: urgent } }
+      decide: { choice: suspend, fields: { by: Sam, reason: Threats, message: You are suspended } }
+    expect:
+      path: [rules, history, assess, keep, decide, closed, suspend]
+      records:
+        moderation-case: [ { id: MODC-1, status: suspended, appeal_until: "2026-03-24" } ]
+        community-member: [ { id: MEMB-1, status: suspended } ]
+  - name: a warning leaves them active
+    inputs: { report: Rude, member: MEMB-1 }
+    records: { community-member: [ { title: Bo, status: active } ] }
+    nodes:
+      decide: { choice: warn, fields: { by: Sam, reason: Rude, message: Please stop } }
+    expect:
+      skipped: [suspend]
+      records: { moderation-case: [ { id: MODC-1, status: warned } ] }
+  - name: nothing happens to anyone until a person decides
+    inputs: { report: Spam }
+    expect:
+      skipped: [closed, suspend]
+      records: { moderation-case: [ { id: MODC-1, status: open } ] }

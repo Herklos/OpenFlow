@@ -1,0 +1,51 @@
+version: 1
+title: Put the newsletter together
+description: Once a month, draft an issue from the notes in community/news/. A person edits and sends it; the notes used are moved to community/news-sent/.
+triggers:
+  - { type: schedule, cron: "0 9 1 * *" }
+nodes:
+  news: { type: file, action: read, glob: "community/news/*.md" }
+  joined: { type: record, action: find, kind: community-member, where: "record.status == 'active' && record.joined && days_between(record.joined, today()) <= 31" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: community-newsletter.md
+    output:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string, format: markdown }
+        check: { type: string, format: markdown }
+  send:
+    type: human
+    due: 7d
+    prompt: |
+      Newsletter from {{ len(nodes.news.output) }} notes. Read it as a member would.
+
+      Check before sending: {{ nodes.draft.output.check }}
+      Names of new members are in it only if you keep them: have they agreed?
+    fields:
+      subject: { type: string, default: "{{ nodes.draft.output.subject }}" }
+      body: { type: string, title: Text as you sent it, format: markdown, default: "{{ nodes.draft.output.body }}" }
+      note: { type: string, title: What to change, format: multiline }
+    options:
+      - { id: sent, label: I sent it, requires: [subject, body] }
+      - { id: redo, label: Draft again, requires: [note] }
+      - { id: skip, label: Not this time, recommended: true }
+  # To send it from here instead, add an `http` (or `tool`) node between `send` and `issue`.
+  issue:
+    type: record
+    action: create
+    kind: newsletter-issue
+    fields: { title: "{{ nodes.send.output.fields.subject }}", sent_on: "{{ today() }}" }
+    body: "{{ nodes.send.output.fields.body }}"
+  used: { type: file, action: move, glob: "community/news/*.md", to: community/news-sent/ }
+edges:
+  - { from: news, to: joined, when: "len(output) > 0" }
+  - joined -> draft -> send
+  - { from: send, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: send, to: issue, when: "output.choice == 'sent'" }
+  - issue -> used
+outputs:
+  choice: nodes.send.output.choice

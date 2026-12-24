@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: late repairs are listed
+    now: 2026-03-10T09:00
+    records: { repair-request: [ { title: Boiler, respond_by: "2026-03-01" }, { title: Paint, respond_by: "2026-04-01" } ] }
+    nodes:
+      tell: { choice: seen }
+    expect:
+      path: [late, tell]
+      outputs: { late: 1 }
+  - name: a quiet day asks nobody
+    expect:
+      skipped: [tell]

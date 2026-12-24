@@ -1,0 +1,66 @@
+version: 1
+cases:
+  - name: accepted plan and accepted flow are merged
+    inputs: { want: Sort the mail }
+    nodes:
+      approve_plan: { choice: write }
+      check: { output: { ok: true, report: "", summary: fine } }
+      commit: { output: { commit: abc, diff: x } }
+      approve: { choice: merge }
+    expect:
+      path: [note, plan, approve_plan, build, check, commit, approve, merge, close]
+      outputs: { added: true }
+  - name: a plan can be sent back, and stopping writes nothing
+    inputs: { want: Sort the mail }
+    nodes:
+      approve_plan: [ { choice: again, fields: { remark: Fewer steps } }, { choice: stop } ]
+    expect:
+      visits: { plan: 2 }
+      skipped: [build, merge]
+      outputs: { added: false }
+  - name: failures go back to the builder, then to a person
+    inputs: { want: Sort the mail }
+    nodes:
+      approve_plan: { choice: write }
+      check: { output: { ok: false, report: openflow validate says no } }
+    expect:
+      visits: { build: 4, stuck: 1 }
+      skipped: [commit, merge]
+  - name: a hint gives the builder its tries again
+    inputs: { want: Sort the mail }
+    nodes:
+      approve_plan: { choice: write }
+      check: { output: { ok: false, report: no } }
+      stuck: [ { choice: again, fields: { remark: Use one kind } }, { choice: stop } ]
+    expect:
+      visits: { stuck: 2 }
+  - name: nothing is added unless a person accepts, and it can be sent back
+    inputs: { want: Sort the mail }
+    nodes:
+      approve_plan: { choice: write }
+      check: { output: { ok: true } }
+      commit: { output: { commit: abc, diff: x } }
+      approve: [ { choice: changes, fields: { remark: Shorter } }, { choice: reject } ]
+    expect:
+      visits: { build: 2, approve: 2 }
+      skipped: [merge]
+      outputs: { added: false }
+  - name: after two more rounds of hints it stops
+    inputs: { want: Sort the mail }
+    nodes:
+      approve_plan: { choice: write }
+      check: { output: { ok: false, report: no } }
+      stuck: { choice: again }
+    expect:
+      visits: { stuck: 3, close: 1 }
+      outputs: { added: false }
+  - name: after five rounds of changes it stops
+    inputs: { want: Sort the mail }
+    nodes:
+      approve_plan: { choice: write }
+      check: { output: { ok: true } }
+      commit: { output: { commit: abc, diff: x } }
+      approve: { choice: changes, fields: { remark: Again } }
+    expect:
+      visits: { approve: 6, close: 1 }
+      skipped: [merge]

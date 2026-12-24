@@ -1,0 +1,41 @@
+version: 1
+title: Prepare a report to a funder
+description: Outline one report from the application and the notes in grants/updates/. A person writes the figures, sends it and records that.
+inputs:
+  report: { type: string, title: Report, kind: grant-report, when: "record.status == 'due'", required: true }
+nodes:
+  report: { type: record, action: get, kind: grant-report, record: "{{ inputs.report }}", required: true }
+  notes: { type: file, action: read, glob: "grants/{updates,applications}/*.md" }
+  # Marked before the question, so that tomorrow's run does not ask again this week.
+  mark: { type: record, action: update, kind: grant-report, record: "{{ inputs.report }}", fields: { asked_on: "{{ today() }}" } }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: grants-report.md
+    output:
+      type: object
+      required: [outline, missing]
+      properties:
+        outline: { type: string, format: markdown }
+        missing: { type: string, format: markdown }
+  decide:
+    type: human
+    due: "{{ nodes.report.output.fields.due }}"
+    prompt: |
+      {{ inputs.report }}: {{ nodes.report.output.title }}, due {{ nodes.report.output.fields.due }}
+
+      {{ nodes.draft.output.outline }}
+
+      To collect before it can be sent:
+      {{ nodes.draft.output.missing }}
+    fields:
+      submitted_on: { type: string, title: Sent on, format: date }
+    options:
+      - { id: sent, label: I sent it, requires: [submitted_on] }
+      - { id: later, label: Remind me again, recommended: true }
+  sent: { type: record, action: update, kind: grant-report, record: "{{ inputs.report }}", fields: { status: submitted, submitted_on: "{{ nodes.decide.output.fields.submitted_on }}" } }
+edges:
+  - report -> notes -> mark -> draft -> decide
+  - { from: decide, to: sent, when: "output.choice == 'sent'" }
+outputs:
+  choice: nodes.decide.output.choice

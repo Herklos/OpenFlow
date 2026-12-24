@@ -1,0 +1,80 @@
+version: 1
+title: Check a piece of evidence
+description: Read one file offered as evidence for a control and say what it shows. A person accepts or refuses it. Put files in inbox/evidence/.
+inputs:
+  control: { type: string, title: Control, kind: control, required: true }
+  path: { type: string, title: Evidence file, required: true }
+nodes:
+  control: { type: record, action: get, kind: control, record: "{{ inputs.control }}", required: true }
+  read: { type: file, action: read, path: "{{ inputs.path }}", format: text }
+  assess:
+    type: agent
+    model: reviewer
+    prompt_file: compliance-evidence.md
+    output:
+      type: object
+      required: [shows, missing]
+      properties:
+        shows: { type: string, enum: [no, partly, yes] }
+        missing: { type: string, format: markdown }
+        dated: { type: string, format: date }
+        period: { type: string }
+  keep:
+    type: record
+    action: create
+    kind: compliance-evidence
+    fields:
+      title: "{{ inputs.control }} {{ inputs.path }}"
+      control: "{{ inputs.control }}"
+      file: "{{ inputs.path }}"
+      period: "{{ nodes.assess.output.period }}"
+      dated: "{{ is_date(nodes.assess.output.dated) ? nodes.assess.output.dated : null }}"
+  decide:
+    type: human
+    assignee: "{{ nodes.control.output.fields.owner }}"
+    due: 5d
+    prompt: |
+      {{ nodes.keep.output.id }} for {{ inputs.control }} ({{ nodes.control.output.title }}), file {{ inputs.path }}
+
+      Must be true: {{ nodes.control.output.fields.requirement }}
+
+      Reading: shows it: {{ nodes.assess.output.shows }}. Dated {{ or(nodes.assess.output.dated, 'unknown') }}, period {{ or(nodes.assess.output.period, 'unknown') }}.
+      {{ nodes.assess.output.missing }}
+
+      Open the file yourself before you accept it.
+    fields:
+      dated: { type: string, title: Date of the evidence, format: date, default: "{{ nodes.assess.output.dated }}" }
+      reason: { type: string, title: Why not, format: multiline }
+      by: { type: string, title: Your name }
+    options:
+      - { id: accept, label: Accept it, requires: [dated, by], description: The control operates; the next evidence is due from its date. }
+      - { id: refuse, label: Refuse it, requires: [reason, by] }
+      - { id: later, label: Not yet, recommended: true }
+  accepted:
+    type: record
+    action: update
+    kind: compliance-evidence
+    record: "{{ nodes.keep.output.id }}"
+    fields: { status: accepted, dated: "{{ nodes.decide.output.fields.dated }}", reviewed_by: "{{ nodes.decide.output.fields.by }}" }
+  refused:
+    type: record
+    action: update
+    kind: compliance-evidence
+    record: "{{ nodes.keep.output.id }}"
+    fields: { status: refused, reason: "{{ nodes.decide.output.fields.reason }}", reviewed_by: "{{ nodes.decide.output.fields.by }}" }
+  operating:
+    type: record
+    action: update
+    kind: control
+    record: "{{ inputs.control }}"
+    fields:
+      status: operating
+      last_evidence: "{{ nodes.decide.output.fields.dated }}"
+      next_due: "{{ add_days(nodes.decide.output.fields.dated, nodes.control.output.fields.frequency == 'monthly' ? 31 : nodes.control.output.fields.frequency == 'quarterly' ? 92 : 366) }}"
+edges:
+  - control -> read -> assess -> keep -> decide
+  - { from: decide, to: accepted, when: "output.choice == 'accept'" }
+  - accepted -> operating
+  - { from: decide, to: refused, when: "output.choice == 'refuse'" }
+outputs:
+  choice: nodes.decide.output.choice

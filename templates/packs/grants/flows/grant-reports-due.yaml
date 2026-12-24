@@ -1,0 +1,21 @@
+version: 1
+title: Reports coming due
+description: Each weekday, prepare every report due within 30 days that was not raised in the last week.
+triggers:
+  - { type: schedule, cron: "0 8 * * 1-5" }
+nodes:
+  due:
+    type: record
+    action: find
+    kind: grant-report
+    where: "record.status == 'due' && record.due <= add_days(today(), 30) && (!record.asked_on || days_between(record.asked_on, today()) >= 7)"
+    sort: due
+  each:
+    type: flow
+    flow: grant-report
+    for_each: { items: nodes.due.output, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { report: "{{ item.id }}" }
+edges:
+  - due -> each
+outputs:
+  due: len(nodes.due.output)

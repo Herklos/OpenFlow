@@ -1,0 +1,9 @@
+version: 1
+cases:
+  - name: each report coming due is prepared
+    nodes:
+      due: { output: [ { id: GRPT-1, fields: {} } ] }
+      each: { output: { choice: later } }
+    expect:
+      path: [due, each]
+      outputs: { due: 1 }

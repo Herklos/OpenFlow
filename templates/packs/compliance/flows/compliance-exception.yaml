@@ -1,0 +1,72 @@
+version: 1
+title: Ask for an exception
+description: Set out the risk of not meeting a control for a while. A named person grants or refuses it, never for more than a year.
+inputs:
+  control: { type: string, title: Control, kind: control, required: true }
+  reason: { type: string, title: Why it cannot be met, format: multiline, required: true }
+  until: { type: string, title: Until, format: date, required: true }
+nodes:
+  control: { type: record, action: get, kind: control, record: "{{ inputs.control }}", required: true }
+  assess:
+    type: agent
+    model: writer
+    prompt_file: compliance-exception.md
+    output:
+      type: object
+      required: [risk, compensating]
+      properties:
+        risk: { type: string, format: markdown }
+        compensating: { type: string, format: markdown }
+        questions: { type: string, format: markdown }
+  decide:
+    type: human
+    due: 7d
+    prompt: |
+      Exception for {{ inputs.control }} ({{ nodes.control.output.title }}) until {{ inputs.until }}
+
+      Asked because: {{ inputs.reason }}
+
+      Risk: {{ nodes.assess.output.risk }}
+
+      Could be done instead: {{ nodes.assess.output.compensating }}
+
+      Open questions: {{ nodes.assess.output.questions }}
+
+      You accept the risk when you grant it. An exception ends on its date and lasts a year at most.
+    fields:
+      approver: { type: string, title: Your name }
+      compensating: { type: string, title: What will be done instead, format: multiline, default: "{{ nodes.assess.output.compensating }}" }
+      why: { type: string, title: Why refused, format: multiline }
+    options:
+      - { id: grant, label: Grant it, requires: [approver, compensating], when: "days_between(today(), inputs.until) > 0 && days_between(today(), inputs.until) <= 366" }
+      - { id: refuse, label: Refuse it, requires: [approver, why] }
+      - { id: later, label: Not yet, recommended: true }
+  granted:
+    type: record
+    action: create
+    kind: control-exception
+    fields:
+      title: "{{ inputs.control }} until {{ inputs.until }}"
+      control: "{{ inputs.control }}"
+      reason: "{{ inputs.reason }}"
+      risk: "{{ nodes.assess.output.risk }}"
+      compensating: "{{ nodes.decide.output.fields.compensating }}"
+      approver: "{{ nodes.decide.output.fields.approver }}"
+      expires: "{{ inputs.until }}"
+  refused:
+    type: record
+    action: create
+    kind: control-exception
+    fields:
+      title: "{{ inputs.control }} refused"
+      status: refused
+      control: "{{ inputs.control }}"
+      reason: "{{ inputs.reason }}"
+      approver: "{{ nodes.decide.output.fields.approver }}"
+    body: "{{ nodes.decide.output.fields.why }}"
+edges:
+  - control -> assess -> decide
+  - { from: decide, to: granted, when: "output.choice == 'grant'" }
+  - { from: decide, to: refused, when: "output.choice == 'refuse'" }
+outputs:
+  choice: nodes.decide.output.choice

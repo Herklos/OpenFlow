@@ -1,0 +1,79 @@
+version: 1
+title: Handle a report
+description: Set out a report about a member against the community rules in community/rules.md. A person decides; nothing is done to anyone without them.
+inputs:
+  report: { type: string, title: What was reported, format: multiline, required: true }
+  member: { type: string, title: Member it is about, kind: community-member }
+  reporter: { type: string, title: Reported by, default: "" }
+nodes:
+  rules: { type: file, action: read, glob: "community/rules*.md" }
+  history: { type: record, action: find, kind: moderation-case, where: "inputs.member && record.member == inputs.member && record.status != 'dismissed' && record.status != 'overturned'" }
+  assess:
+    type: agent
+    model: reviewer
+    prompt_file: community-report.md
+    output:
+      type: object
+      required: [summary, severity]
+      properties:
+        summary: { type: string }
+        severity: { type: string, enum: [serious, urgent, low] }
+        rule: { type: string }
+        facts: { type: string, format: markdown }
+        other_side: { type: string, format: markdown }
+  keep:
+    type: record
+    action: create
+    kind: moderation-case
+    fields:
+      title: "{{ nodes.assess.output.summary ? nodes.assess.output.summary : slice(inputs.report, 0, 60) }}"
+      member: "{{ inputs.member ? inputs.member : null }}"
+      reporter: "{{ inputs.reporter }}"
+      rule: "{{ nodes.assess.output.rule }}"
+      severity: "{{ nodes.assess.output.severity }}"
+    body: "{{ inputs.report }}"
+  decide:
+    type: human
+    due: "{{ add_days(today(), nodes.assess.output.severity == 'urgent' ? 0 : 3) }}"
+    prompt: |
+      {{ nodes.assess.output.severity == 'urgent' ? 'URGENT. If someone may be in danger, or a child is involved, contact the emergency services or the responsible authority first.' : '' }}
+      {{ nodes.keep.output.id }} ({{ nodes.assess.output.severity }}): {{ nodes.keep.output.title }}
+      Rule that may apply: {{ or(nodes.assess.output.rule, 'none found') }}
+
+      The report:
+      {{ inputs.report }}
+
+      {{ nodes.assess.output.facts }}
+
+      Not yet known, and the other side: {{ nodes.assess.output.other_side }}
+
+      Earlier cases of this member:
+      {{ lines(nodes.history.output, '- {id} {status}: {title}') }}
+
+      Hear the member before a sanction unless waiting puts someone at risk. Then send your message yourself.
+    fields:
+      by: { type: string, title: Your name }
+      reason: { type: string, title: Why, format: multiline }
+      message: { type: string, title: Message as you sent it, format: multiline }
+    options:
+      - { id: warn, label: I warned them, requires: [by, reason, message] }
+      - { id: suspend, label: I suspended them, requires: [by, reason, message], when: inputs.member }
+      - { id: dismiss, label: No rule broken, requires: [by, reason] }
+      - { id: later, label: Not yet, recommended: true }
+  closed:
+    type: record
+    action: update
+    kind: moderation-case
+    record: "{{ nodes.keep.output.id }}"
+    fields:
+      status: "{{ nodes.decide.output.choice == 'warn' ? 'warned' : nodes.decide.output.choice == 'suspend' ? 'suspended' : 'dismissed' }}"
+      decided_by: "{{ nodes.decide.output.fields.by }}"
+      reason: "{{ nodes.decide.output.fields.reason }}"
+      appeal_until: "{{ nodes.decide.output.choice == 'dismiss' ? null : add_days(today(), 14) }}"
+  suspend: { type: record, action: update, kind: community-member, record: "{{ inputs.member }}", fields: { status: suspended } }
+edges:
+  - rules -> history -> assess -> keep -> decide
+  - { from: decide, to: closed, when: "output.choice != 'later'" }
+  - { from: closed, to: suspend, when: "nodes.decide.output.choice == 'suspend'" }
+outputs:
+  choice: nodes.decide.output.choice

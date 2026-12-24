@@ -1,0 +1,26 @@
+version: 1
+cases:
+  - name: a person grants it until its date
+    now: 2026-03-10T09:00
+    inputs: { control: CMPC-1, reason: Old system, until: "2026-09-30" }
+    records: { control: [ { title: Encryption, requirement: Disks are encrypted } ] }
+    nodes:
+      decide: { choice: grant, fields: { approver: Sam, compensating: Locked room } }
+    expect:
+      path: [control, assess, decide, granted]
+      records: { control-exception: [ { id: CEXC-1, status: approved, expires: "2026-09-30" } ] }
+  - name: a refusal is kept
+    now: 2026-03-10T09:00
+    inputs: { control: CMPC-1, reason: Old system, until: "2030-01-01" }
+    records: { control: [ { title: Encryption, requirement: Disks are encrypted } ] }
+    nodes:
+      decide: { choice: refuse, fields: { approver: Sam, why: Too long } }
+    expect:
+      skipped: [granted]
+      records: { control-exception: [ { id: CEXC-1, status: refused } ] }
+  - name: by default nothing is granted
+    inputs: { control: CMPC-1, reason: Old system, until: "2030-01-01" }
+    nodes:
+      control: { output: { id: CMPC-1, title: Encryption, fields: {} } }
+    expect:
+      skipped: [granted, refused]

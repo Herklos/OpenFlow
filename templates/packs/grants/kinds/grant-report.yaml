@@ -1,0 +1,13 @@
+version: 1
+title: Reports due
+prefix: GRPT
+statuses:
+  - { id: due }
+  - { id: submitted, done: true }
+  - { id: waived, done: true }
+fields:
+  application: { type: link, kind: grant-application }
+  due: { type: string, format: date, deadline: true }
+  covers: { type: string, title: What it has to cover, format: multiline }
+  asked_on: { type: string, title: Last asked, format: date }
+  submitted_on: { type: string, title: Submitted on, format: date }

@@ -1,0 +1,155 @@
+version: 1
+title: Write an accepted flow
+description: Plan, write, check and merge. make-flow and change-flow call this.
+inputs:
+  want: { type: string, title: What it has to do, format: multiline, required: true }
+  mode: { type: string, enum: [new, change], default: new }
+  target: { type: string, title: Flow to change }
+nodes:
+  note:
+    type: record
+    action: create
+    kind: flow-request
+    fields: { title: "{{ slice(inputs.want, 0, 70) }}", mode: "{{ inputs.mode }}" }
+    body: "{{ inputs.want }}"
+  plan:
+    type: agent
+    model: writer
+    access: read
+    skills: [openflow-authoring]
+    prompt_file: flow-maker-plan.md
+    output:
+      type: object
+      required: [plan, calls]
+      properties:
+        plan: { type: string, format: markdown }
+        calls: { type: string, title: Model calls per run }
+  approve_plan:
+    type: human
+    title: Accept the plan
+    prompt: |
+      {{ nodes.plan.output.plan }}
+
+      Model calls per run: {{ nodes.plan.output.calls }}
+    fields:
+      remark: { type: string, title: What to change in the plan, format: multiline }
+    options:
+      - { id: write, label: Write it }
+      - { id: again, label: Plan it again, requires: [remark], when: nodes.plan.visit < 4 }
+      - { id: stop, label: Stop here, recommended: true }
+  build:
+    type: agent
+    model: builder
+    skills: [openflow-authoring]
+    isolation: worktree
+    session: continue
+    prompt_file: flow-maker-build.md
+    output:
+      type: object
+      required: [summary]
+      properties:
+        summary: { type: string, format: markdown }
+        by_hand: { type: string, title: Left for you to do, format: multiline }
+  check:
+    type: script
+    worktree_of: build
+    file: flow-maker.mjs
+    shell: node
+    args: [check]
+    env: { BASE: "{{ nodes.build.worktree.base }}", MODE: "{{ inputs.mode }}" }
+    on_interrupt: rerun
+    timeout: 20m
+    output:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        report: { type: string }
+        summary: { type: string, format: markdown }
+  stuck:
+    type: human
+    title: The flow does not pass its checks
+    prompt: |
+      After several tries the flow still does not pass on branch {{ nodes.build.worktree.branch }}.
+
+      {{ nodes.check.output.report }}
+
+      The files are at {{ nodes.build.worktree.path }}.
+    fields:
+      remark: { type: string, title: A hint for the next try, format: multiline }
+    options:
+      - { id: again, label: Try again }
+      - { id: stop, label: Stop and keep the branch, recommended: true }
+  commit:
+    type: script
+    worktree_of: build
+    file: flow-maker.mjs
+    shell: node
+    args: [commit]
+    env:
+      BASE: "{{ nodes.build.worktree.base }}"
+      MESSAGE: "flow: {{ slice(inputs.want, 0, 60) }}"
+    on_interrupt: rerun
+    output: { type: object, required: [commit, diff], properties: { commit: { type: string }, diff: { type: string, format: diff } } }
+  approve:
+    type: human
+    title: Accept the flow
+    prompt: |
+      {{ nodes.build.output.summary }}
+      Left for you to do: {{ or(nodes.build.output.by_hand, 'nothing') }}
+
+      {{ nodes.check.output.summary }}
+
+      It passed openflow validate and openflow test. Branch {{ nodes.build.worktree.branch }}.
+
+      ```diff
+      {{ nodes.commit.output.diff }}
+      ```
+    fields:
+      remark: { type: string, title: What to change, format: multiline }
+    options:
+      - { id: merge, label: Accept and add it to the project }
+      - { id: keep, label: Keep the branch for me }
+      - { id: changes, label: Send back, requires: [remark] }
+      - { id: reject, label: Reject, recommended: true }
+  merge:
+    type: script
+    file: flow-maker.mjs
+    shell: node
+    args: [merge]
+    # Writes .flows/ of the project, which the sandbox keeps read-only. A person has just accepted this commit.
+    sandbox: false
+    env:
+      BASE: "{{ nodes.build.worktree.base }}"
+      COMMIT: "{{ nodes.commit.output.commit }}"
+    on_interrupt: rerun
+  close:
+    type: record
+    action: update
+    kind: flow-request
+    record: "{{ nodes.note.output.id }}"
+    join: any
+    fields:
+      status: "{{ nodes.merge.status == 'succeeded' ? 'added' : nodes.approve.output.choice == 'keep' ? 'kept' : 'dropped' }}"
+      branch: "{{ nodes.build.worktree.branch }}"
+edges:
+  - note -> plan -> approve_plan
+  - { from: approve_plan, to: build, when: "output.choice == 'write'" }
+  - { from: approve_plan, to: plan, when: "output.choice == 'again'", loop: { max: 3 } }
+  - { from: approve_plan, to: close, when: "output.choice == 'stop'" }
+  - build -> check
+  - { from: check, to: commit, when: "output.ok" }
+  - { from: check, to: build, when: "!output.ok", loop: { max: 3 } }
+  - { from: check, to: stuck, on: exhausted }
+  - { from: stuck, to: build, when: "output.choice == 'again'", loop: { max: 2, renew: true } }
+  - { from: stuck, to: close, when: "output.choice == 'stop'" }
+  - { from: stuck, to: close, on: exhausted }
+  - commit -> approve
+  - { from: approve, to: build, when: "output.choice == 'changes'", loop: { max: 5, renew: true } }
+  - { from: approve, to: merge, when: "output.choice == 'merge'" }
+  - merge -> close
+  - { from: approve, to: close, when: "output.choice == 'keep' || output.choice == 'reject'" }
+  - { from: approve, to: close, on: exhausted }
+outputs:
+  added: "nodes.merge.status == 'succeeded'"
+  branch: nodes.build.worktree.branch

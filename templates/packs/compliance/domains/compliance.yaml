@@ -1,0 +1,14 @@
+version: 1
+title: Security and compliance
+description: Controls, evidence, exceptions and questionnaires. A person accepts, grants and releases.
+color: "#b91c1c"
+flows: [compliance-evidence, compliance-exception, compliance-watch, compliance-questionnaire]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: due, width: half }, { screen: controls } ] }
+  - { id: controls, type: records, title: Controls, kind: control, view: board }
+  - { id: due, type: records, title: Evidence due, kind: control, view: calendar, date_field: next_due, where: "record.status != 'retired'" }
+  - { id: exceptions, type: records, title: Exceptions, kind: control-exception, view: table, columns: [control, approver, expires] }
+  - { id: evidence, type: records, title: Evidence, kind: compliance-evidence, view: table, columns: [control, dated, file] }
+  - { id: add, type: form, title: Add evidence, flow: compliance-evidence, submit: Check it }
+  - { id: needs, type: needs }
+  - { id: answers, type: documents, title: Questionnaire answers, flows: [compliance-questionnaire], value: nodes.release.output.fields.answers, format: markdown }

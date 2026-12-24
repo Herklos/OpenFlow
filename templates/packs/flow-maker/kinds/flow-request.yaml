@@ -1,0 +1,11 @@
+version: 1
+title: Flow requests
+prefix: FLW
+statuses:
+  - { id: open, title: Being made }
+  - { id: added, title: Added to the project, done: true }
+  - { id: kept, title: Branch kept, done: true }
+  - { id: dropped, done: true }
+fields:
+  mode: { type: string, enum: [new, change], default: new }
+  branch: { type: string }

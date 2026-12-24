@@ -1,0 +1,48 @@
+version: 1
+title: Hear an appeal
+description: Set out an appeal against a decision. A person, preferably not the one who decided, upholds or overturns it.
+inputs:
+  case: { type: string, title: Case, kind: moderation-case, when: "record.status == 'warned' || record.status == 'suspended'", required: true }
+  appeal: { type: string, title: What the member says, format: multiline, required: true }
+nodes:
+  case: { type: record, action: get, kind: moderation-case, record: "{{ inputs.case }}", required: true }
+  rules: { type: file, action: read, glob: "community/rules*.md" }
+  assess:
+    type: agent
+    model: writer
+    prompt_file: community-appeal.md
+    output:
+      type: object
+      required: [points]
+      properties:
+        points: { type: string, format: markdown }
+  decide:
+    type: human
+    due: 7d
+    prompt: |
+      Appeal against {{ inputs.case }} ({{ nodes.case.output.title }}), decided by {{ or(nodes.case.output.fields.decided_by, 'unknown') }}. It should be heard by someone else.
+      {{ nodes.case.output.fields.appeal_until && nodes.case.output.fields.appeal_until < today() ? 'It came after the appeal time ran out.' : '' }}
+
+      Reason given then: {{ nodes.case.output.fields.reason }}
+
+      The member says:
+      {{ inputs.appeal }}
+
+      {{ nodes.assess.output.points }}
+    fields:
+      by: { type: string, title: Your name }
+      reason: { type: string, title: Why, format: multiline }
+    options:
+      - { id: uphold, label: The decision stands, requires: [by, reason] }
+      - { id: overturn, label: Overturn it, requires: [by, reason] }
+      - { id: later, label: Not yet, recommended: true }
+  noted: { type: record, action: note, kind: moderation-case, record: "{{ inputs.case }}", text: "Appeal: {{ nodes.decide.output.choice }} by {{ nodes.decide.output.fields.by }}. {{ nodes.decide.output.fields.reason }}" }
+  overturned: { type: record, action: update, kind: moderation-case, record: "{{ inputs.case }}", fields: { status: overturned } }
+  restore: { type: record, action: update, kind: community-member, record: "{{ nodes.case.output.fields.member }}", fields: { status: active } }
+edges:
+  - case -> rules -> assess -> decide
+  - { from: decide, to: noted, when: "output.choice != 'later'" }
+  - { from: noted, to: overturned, when: "nodes.decide.output.choice == 'overturn'" }
+  - { from: overturned, to: restore, when: "nodes.case.output.fields.member && nodes.case.output.status == 'suspended'" }
+outputs:
+  choice: nodes.decide.output.choice

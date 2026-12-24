@@ -1,0 +1,65 @@
+version: 1
+title: Look at a funding call
+description: Read a call, check it against grants/profile.md and let a person say whether to apply. Put files in inbox/calls/.
+inputs:
+  path: { type: string, title: Call file, required: true }
+triggers:
+  - { type: files, paths: ["inbox/calls/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  read: { type: file, action: read, path: "{{ inputs.path }}", format: text }
+  profile: { type: file, action: read, glob: "grants/profile*.md" }
+  assess:
+    type: agent
+    model: writer
+    prompt_file: grants-call.md
+    output:
+      type: object
+      required: [title, criteria]
+      properties:
+        title: { type: string }
+        funder: { type: string }
+        deadline: { type: string, format: date }
+        amount: { type: number }
+        eligibility: { type: string }
+        required: { type: string, format: multiline }
+        criteria: { type: string, format: markdown }
+        effort: { type: string }
+  keep:
+    type: record
+    action: create
+    kind: funding-call
+    fields:
+      title: "{{ nodes.assess.output.title ? nodes.assess.output.title : inputs.path }}"
+      funder: "{{ nodes.assess.output.funder }}"
+      deadline: "{{ is_date(nodes.assess.output.deadline) ? nodes.assess.output.deadline : null }}"
+      amount: "{{ nodes.assess.output.amount }}"
+      eligibility: "{{ nodes.assess.output.eligibility }}"
+      required: "{{ nodes.assess.output.required }}"
+      file: "{{ inputs.path }}"
+    body: "{{ nodes.assess.output.criteria }}"
+  decide:
+    type: human
+    due: 7d
+    prompt: |
+      {{ nodes.keep.output.id }}: {{ nodes.keep.output.title }}, {{ or(nodes.assess.output.funder, 'funder unknown') }}
+      Deadline: {{ or(nodes.keep.output.fields.deadline, 'NOT FOUND: look it up before anything else') }}
+
+      Against our profile:
+      {{ nodes.assess.output.criteria }}
+
+      Effort: {{ or(nodes.assess.output.effort, 'unknown') }}
+    fields:
+      deadline: { type: string, title: Deadline as you checked it, format: date, default: "{{ nodes.keep.output.fields.deadline }}" }
+      why: { type: string, title: Why not, format: multiline }
+    options:
+      - { id: pursue, label: We will apply, requires: [deadline] }
+      - { id: skip, label: Not for us, requires: [why] }
+      - { id: later, label: Decide later, recommended: true }
+  pursue: { type: record, action: update, kind: funding-call, record: "{{ nodes.keep.output.id }}", fields: { status: pursuing, deadline: "{{ nodes.decide.output.fields.deadline }}" } }
+  skip: { type: record, action: update, kind: funding-call, record: "{{ nodes.keep.output.id }}", fields: { status: skipped } }
+edges:
+  - read -> profile -> assess -> keep -> decide
+  - { from: decide, to: pursue, when: "output.choice == 'pursue'" }
+  - { from: decide, to: skip, when: "output.choice == 'skip'" }
+outputs:
+  call: nodes.keep.output.id

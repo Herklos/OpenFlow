@@ -1,0 +1,15 @@
+version: 1
+title: Exceptions
+prefix: CEXC
+statuses:
+  - { id: approved }
+  - { id: refused, done: true }
+  - { id: expired, done: true }
+  - { id: closed, done: true }
+fields:
+  control: { type: link, kind: control }
+  reason: { type: string, format: multiline }
+  risk: { type: string, format: multiline }
+  compensating: { type: string, title: What we do instead, format: multiline }
+  approver: { type: string }
+  expires: { type: string, format: date, deadline: true }

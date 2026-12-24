@@ -1,0 +1,67 @@
+version: 1
+title: Draft an application
+description: Draft the text for a call we pursue and check it against the criteria. You submit it yourself and record that you did.
+inputs:
+  call: { type: string, title: Call, kind: funding-call, when: "record.status == 'pursuing'", required: true }
+  amount: { type: number, title: Amount to ask for, required: true }
+nodes:
+  call: { type: record, action: get, kind: funding-call, record: "{{ inputs.call }}", required: true }
+  profile: { type: file, action: read, glob: "grants/profile*.md" }
+  projects: { type: file, action: read, glob: "grants/projects/*.md" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: grants-draft.md
+    output:
+      type: object
+      required: [draft, missing]
+      properties:
+        draft: { type: string, format: markdown }
+        missing: { type: string, format: markdown }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: grants-check.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [ok, weak] }
+        notes: { type: string, format: markdown }
+  save: { type: file, action: write, path: "grants/applications/{{ inputs.call }}.md", content: "{{ nodes.draft.output.draft }}" }
+  decide:
+    type: human
+    due: "{{ nodes.call.output.fields.deadline ? add_days(nodes.call.output.fields.deadline, -3) : add_days(today(), 7) }}"
+    prompt: |
+      Application for {{ inputs.call }} ({{ nodes.call.output.title }}), asking {{ inputs.amount }}. Deadline {{ or(nodes.call.output.fields.deadline, 'unknown') }}.
+      The draft is in grants/applications/{{ inputs.call }}.md. Edit it there, submit it on the funder's site, then record it here.
+
+      Check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+
+      Still missing:
+      {{ nodes.draft.output.missing }}
+    fields:
+      submitted_on: { type: string, title: Submitted on, format: date }
+      note: { type: string, title: What to change, format: multiline }
+    options:
+      - { id: submitted, label: I submitted it, requires: [submitted_on] }
+      - { id: redo, label: Draft again, requires: [note] }
+      - { id: hold, label: Not yet, recommended: true }
+  application:
+    type: record
+    action: create
+    kind: grant-application
+    fields:
+      title: "{{ nodes.call.output.title }}"
+      call: "{{ inputs.call }}"
+      funder: "{{ nodes.call.output.fields.funder }}"
+      requested: "{{ inputs.amount }}"
+      submitted_on: "{{ nodes.decide.output.fields.submitted_on }}"
+  applied: { type: record, action: update, kind: funding-call, record: "{{ inputs.call }}", fields: { status: applied } }
+edges:
+  - call -> profile -> projects -> draft -> check -> save -> decide
+  - { from: decide, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: decide, to: application, when: "output.choice == 'submitted'" }
+  - application -> applied
+outputs:
+  choice: nodes.decide.output.choice

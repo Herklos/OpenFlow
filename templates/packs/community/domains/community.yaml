@@ -1,0 +1,13 @@
+version: 1
+title: Community
+description: Members, moderation and news. A person decides.
+color: "#be185d"
+flows: [community-welcome, community-report, community-appeal, community-newsletter]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: appeals, width: half }, { screen: cases } ] }
+  - { id: cases, type: records, title: Cases, kind: moderation-case, view: board }
+  - { id: appeals, type: records, title: Appeal times, kind: moderation-case, view: calendar, date_field: appeal_until, where: "record.status == 'warned' || record.status == 'suspended'" }
+  - { id: members, type: records, title: Members, kind: community-member, view: table, columns: [email, joined] }
+  - { id: issues, type: records, title: Newsletters, kind: newsletter-issue, view: table, columns: [sent_on] }
+  - { id: add, type: form, title: Report a problem, flow: community-report, submit: Set it out }
+  - { id: needs, type: needs }

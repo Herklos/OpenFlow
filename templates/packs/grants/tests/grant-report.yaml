@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a report a person sent is closed
+    inputs: { report: GRPT-1 }
+    records: { grant-report: [ { title: Interim, due: "2099-01-01" } ] }
+    nodes:
+      decide: { choice: sent, fields: { submitted_on: "2026-03-01" } }
+    expect:
+      path: [report, notes, mark, draft, decide, sent]
+      records: { grant-report: [ { id: GRPT-1, status: submitted } ] }
+  - name: it stays due otherwise
+    inputs: { report: GRPT-1 }
+    records: { grant-report: [ { title: Interim, due: "2099-01-01" } ] }
+    expect:
+      skipped: [sent]
+      records: { grant-report: [ { id: GRPT-1, status: due } ] }

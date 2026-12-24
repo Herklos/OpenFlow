@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a person decides to apply and fixes the deadline
+    inputs: { path: inbox/calls/a.txt }
+    nodes:
+      assess: { output: { title: Youth fund, criteria: ok, deadline: "2026-05-01" } }
+      keep: { run: true }
+      decide: { choice: pursue, fields: { deadline: "2026-05-02" } }
+      pursue: { run: true }
+    expect:
+      path: [read, profile, assess, keep, decide, pursue]
+      records: { funding-call: [ { id: CALL-1, status: pursuing, deadline: "2026-05-02" } ] }
+  - name: skipped with a reason
+    inputs: { path: a.txt }
+    nodes:
+      decide: { choice: skip, fields: { why: Not our region } }
+    expect:
+      skipped: [pursue]
+      path: [decide, skip]
+  - name: left open by default
+    inputs: { path: a.txt }
+    expect:
+      skipped: [pursue, skip]

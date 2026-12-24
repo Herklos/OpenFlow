@@ -1,0 +1,17 @@
+version: 1
+title: Repairs
+prefix: MNT
+statuses:
+  - { id: new }
+  - { id: ordered, title: Contractor ordered }
+  - { id: waiting, title: Waiting for the tenant }
+  - { id: done, done: true }
+  - { id: declined, done: true }
+fields:
+  unit: { type: link, kind: rental-unit }
+  category: { type: string, enum: [heating, water, electrical, gas, security, damp, appliance, structure, other], default: other }
+  urgency: { type: string, enum: [emergency, urgent, routine], default: urgent }
+  reported_by: { type: string }
+  contractor: { type: string }
+  respond_by: { type: string, title: Act by, format: date, deadline: true }
+  note: { type: string, format: multiline }

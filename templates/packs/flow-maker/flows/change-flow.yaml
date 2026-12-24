@@ -1,0 +1,34 @@
+version: 1
+title: Change a flow
+description: Say what should be different in a flow you have. You see what changes, step by step and line by line, before it joins your project.
+inputs:
+  flow: { type: string, title: Flow to change, required: true }
+  change: { type: string, title: What should be different, format: multiline, required: true }
+nodes:
+  ready:
+    type: script
+    file: flow-maker.mjs
+    shell: node
+    args: [ready]
+    env: { MODE: change, FLOW: "{{ inputs.flow }}" }
+    on_interrupt: rerun
+    output: { type: object, properties: { flows: { type: array, items: { type: string } }, kinds: { type: array, items: { type: string } } } }
+  interview:
+    type: chat
+    model: writer
+    prompt_file: flow-maker-interview-change.md
+    output:
+      type: object
+      required: [brief]
+      properties:
+        brief: { type: string, format: multiline, title: What changes and what stays }
+    options:
+      - { id: done, label: That is it, recommended: true }
+      - { id: drop, label: Drop it }
+  write:
+    type: flow
+    flow: flow-maker-write
+    inputs: { mode: change, target: "{{ inputs.flow }}", want: "{{ nodes.interview.output.brief }}" }
+edges:
+  - ready -> interview
+  - { from: interview, to: write, when: "output.choice == 'done'" }

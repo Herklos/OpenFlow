@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: accepted evidence moves the control on by its frequency
+    now: 2026-03-10T09:00
+    inputs: { control: CMPC-1, path: inbox/evidence/review.txt }
+    records: { control: [ { title: Access review, requirement: Accounts are reviewed each quarter, frequency: quarterly } ] }
+    nodes:
+      assess: { output: { shows: yes, missing: "", dated: "2026-03-01", period: Q1 } }
+      decide: { choice: accept, fields: { dated: "2026-03-01", by: Sam } }
+    expect:
+      path: [control, read, assess, keep, decide, accepted, operating]
+      records:
+        control: [ { id: CMPC-1, status: operating, next_due: "2026-06-01" } ]
+        compliance-evidence: [ { id: EVID-1, status: accepted } ]
+  - name: refused evidence changes nothing on the control
+    inputs: { control: CMPC-1, path: inbox/evidence/plan.txt }
+    records: { control: [ { title: Backups, requirement: Restores are tested } ] }
+    nodes:
+      decide: { choice: refuse, fields: { reason: It is a plan, by: Sam } }
+    expect:
+      skipped: [operating]
+      records: { control: [ { id: CMPC-1, status: draft } ], compliance-evidence: [ { id: EVID-1, status: refused } ] }
+  - name: nothing is decided until a person does
+    inputs: { control: CMPC-1, path: a.txt }
+    nodes:
+      control: { output: { id: CMPC-1, title: Backups, fields: {} } }
+    expect:
+      skipped: [accepted, refused, operating]

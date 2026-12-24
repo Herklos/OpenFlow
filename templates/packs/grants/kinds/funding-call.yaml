@@ -1,0 +1,15 @@
+version: 1
+title: Funding calls
+prefix: CALL
+statuses:
+  - { id: found }
+  - { id: pursuing, title: We will apply }
+  - { id: applied, done: true }
+  - { id: skipped, done: true }
+fields:
+  funder: { type: string }
+  deadline: { type: string, format: date, deadline: true }
+  amount: { type: number, title: Most they give }
+  eligibility: { type: string, format: multiline }
+  required: { type: string, title: What to send, format: multiline }
+  file: { type: string }

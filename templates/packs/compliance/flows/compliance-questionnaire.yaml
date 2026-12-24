@@ -1,0 +1,56 @@
+version: 1
+title: Answer a security questionnaire
+description: Draft answers from your controls, granted exceptions and the policies in compliance/policies/, have them checked, and let a person correct and release them. Nothing is sent for you.
+inputs:
+  path: { type: string, title: Questionnaire file, required: true, description: Such as inbox/questionnaires/acme.txt }
+  asker: { type: string, title: Who asks, default: "" }
+nodes:
+  questions: { type: file, action: read, path: "{{ inputs.path }}", format: text }
+  policies: { type: file, action: read, glob: "compliance/policies/*.md" }
+  controls: { type: record, action: find, kind: control, where: "record.status != 'retired' && record.status != 'draft'", limit: 200 }
+  exceptions: { type: record, action: find, kind: control-exception, where: "record.status == 'approved'" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: compliance-answer.md
+    output:
+      type: object
+      required: [answers, unanswered]
+      properties:
+        answers: { type: string, format: markdown }
+        unanswered: { type: string, format: markdown }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: compliance-check.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [ok, unsupported] }
+        notes: { type: string, format: markdown }
+  release:
+    type: human
+    due: 5d
+    prompt: |
+      Answers for {{ or(inputs.asker, inputs.path) }}. A wrong answer is a promise you may have to keep.
+
+      Check of the draft: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+
+      Not answered from what we have:
+      {{ nodes.draft.output.unanswered }}
+    fields:
+      answers: { type: string, title: Answers as you release them, format: markdown, default: "{{ nodes.draft.output.answers }}" }
+      note: { type: string, title: What to change, format: multiline }
+    options:
+      - { id: release, label: These are right, requires: [answers] }
+      - { id: redo, label: Draft again, requires: [note] }
+      - { id: hold, label: Hold, recommended: true }
+  # To send them from here instead, add an `http` (or `tool`) node after `save`.
+  save: { type: file, action: write, path: "compliance/answers/{{ run.id }}.md", content: "{{ nodes.release.output.fields.answers }}" }
+edges:
+  - questions -> policies -> controls -> exceptions -> draft -> check -> release
+  - { from: release, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: release, to: save, when: "output.choice == 'release'" }
+outputs:
+  choice: nodes.release.output.choice
