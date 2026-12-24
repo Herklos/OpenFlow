@@ -81,5 +81,5 @@ export type Gesture =
   | { type: "resume"; run: string }
   /** Restart a finished or failed run from `node`; upstream outputs are kept. */
   | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean; /** Yes, send the writes again that the run already sent. */ resend?: boolean }
-  /** A person's change to a record. `base` is the hash they saw. */
-  | { type: "record"; action: "create" | "update" | "delete"; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }
+  /** A person's change to a record. `base` is the hash they saw; a `note` with `text` needs none. */
+  | { type: "record"; action: "create" | "update" | "delete" | "note"; text?: string; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }

@@ -32,6 +32,11 @@ test("kinds, record new, set, show, records, search, check and delete", (t) => {
   assert.match(ok("search", "chairs"), /INV-1/)
   assert.match(ok("search", "no-such-run-or-record"), /nothing has/)
   assert.match(ok("records", "check"), /2 records checked, all fit their kinds/)
+  assert.match(ok("record", "note", "inv-1", "Called, no answer"), /added a note to INV-1/)
+  assert.match(ok("record", "log", "INV-1"), /owner  note\n    Called, no answer\n.*status from received to approved.*\n.*created/)
+  assert.equal(JSON.parse(ok("record", "log", "INV-1", "--json")).history.length, 3)
+  assert.equal(p.cli(["record", "note", "INV-1"]).code, 1)
+  assert.match(p.cli(["record", "note", "INV-9", "x"]).err, /no record INV-9/)
   assert.match(ok("validate"), /kind invoice: ok/)
 
   const hash = /hash: (\w+)/.exec(shown)![1]!
@@ -73,7 +78,7 @@ function start(cwd: string, args: string[]) {
 async function crowd(root: string) {
   const made = await Promise.all(Array.from({ length: 6 }, (_, i) => start(root, ["record", "new", "order", `title=n${i}`])))
   for (const one of made) assert.equal(one.code, 0, one.output)
-  const ids = readdirSync(join(root, ".flows", "records", "order")).sort()
+  const ids = readdirSync(join(root, ".flows", "records", "order")).filter((name) => name.endsWith(".md")).sort()
   assert.deepEqual(ids, ["ORD-1.md", "ORD-2.md", "ORD-3.md", "ORD-4.md", "ORD-5.md", "ORD-6.md"])
   const set = await Promise.all([["total=1"], ["--status", "closed"], ["title=renamed"]].map((change) => start(root, ["record", "set", "ORD-1", ...change])))
   for (const one of set) assert.equal(one.code, 0, one.output)

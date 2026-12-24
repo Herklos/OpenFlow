@@ -110,12 +110,14 @@ export function fit(def: KindDef, id: string, parts: Parts, hash: string): { rec
   return { record, problems }
 }
 
+export const LOG_SUFFIX = ".log.jsonl"
+
 export const idNumber = (id: string) => Number(id.slice(id.lastIndexOf("-") + 1))
 
-/** The names in a kind's folder, hidden files (a write in progress) left out. */
-export function fileNames(root: string, kind: string): string[] {
+/** The names in a kind's folder, hidden files (a write in progress) and histories left out unless `logs` asks for them. */
+export function fileNames(root: string, kind: string, logs = false): string[] {
   try {
-    return readdirSync(kindDir(root, kind)).filter((name) => !name.startsWith("."))
+    return readdirSync(kindDir(root, kind)).filter((name) => !name.startsWith(".") && (logs || !name.endsWith(LOG_SUFFIX)))
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
     throw error

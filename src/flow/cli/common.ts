@@ -32,7 +32,7 @@ export const USAGE = {
   files: "files <run> [--copy dir]",
   kinds: "kinds [--json]",
   records: "records [kind] [--where expr] [--sort [-]field] [--limit n] [--json] | records check [kind]",
-  record: "record <id> [--json] | record new <kind> name=value... | record set <id> name=value... | record delete <id>  [--status s] [--body text] [--body-file f] [--base hash]",
+  record: "record <id> [--json] | record new <kind> name=value... | record set <id> name=value... | record delete <id> | record note <id> text | record log <id> [--json]  [--status s] [--body text] [--body-file f] [--base hash]",
   search: "search <word>... [--json]",
   domains: "domains [--json]",
   domain: "domain <name> [--json]",

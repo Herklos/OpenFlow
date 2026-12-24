@@ -5,7 +5,7 @@ import { renderTemplate } from "../../def/index.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { select } from "../../records/query.ts"
 import { getRecord, listRecords, pickKind, problemText, RecordError, relativeFile, type StoredRecord } from "../../records/store.ts"
-import { createRecord, deleteRecord, updateRecord, type Writer } from "../../records/write.ts"
+import { addNote, createRecord, deleteRecord, updateRecord, type Writer } from "../../records/write.ts"
 import type { Json, RecordNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import { textOf, type Scope } from "../scope.ts"
@@ -27,6 +27,7 @@ export function renderValues(node: RecordNode, scope: Scope) {
   return {
     id: node.record === undefined ? "" : textOf(renderTemplate(node.record, scope)).trim(),
     values: { fields, ...(node.body === undefined ? {} : { body: textOf(renderTemplate(node.body, scope, { text: true })) }) },
+    ...(node.text === undefined ? {} : { text: textOf(renderTemplate(node.text, scope, { text: true })) }),
   }
 }
 
@@ -48,9 +49,11 @@ function perform(job: RecordJob): Json {
     const found = select(records.filter((r) => !r.broken), { where: node.where, sort: node.sort, limit: node.limit ?? FIND_LIMIT, scope }, [def])
     return found.map(output)
   }
-  const { id, values } = renderValues(node, scope)
-  if (node.action === "create") return output(createRecord(writer, node.kind, values, { run: job.run, node: node.id, index: job.index, visit: job.visit }, job.since ?? 1))
+  const { id, values, text } = renderValues(node, scope)
+  const source = { run: job.run, node: node.id, index: job.index, visit: job.visit }
+  if (node.action === "create") return output(createRecord(writer, node.kind, values, source, job.since ?? 1))
   if (!id) throw new RecordError("unknown_record", `"record" is empty: node "${node.id}" needs the id of a record`)
+  if (node.action === "note") return output(addNote(writer, node.kind, id, text, source, job.since ?? 1))
   if (node.action === "update") return output(updateRecord(writer, node.kind, id, values))
   if (node.action === "delete") return { id, deleted: deleteRecord(writer, node.kind, id) }
   const found = getRecord(root, def, id)
