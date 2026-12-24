@@ -26,7 +26,6 @@ export function nodeDetail(node: FlowNode, model?: string): string {
   if (node.type === "http") return `${node.method} ${node.url}`
   if (node.type === "tool") return `${node.tool} on ${node.connection}`
   if (node.type === "record") return recordDetail(node.action, node.kind)
-  if (node.type === "chat") return node.options.map((o) => o.label).join(", ")
   return Object.keys(node.values).join(", ")
 }
 
