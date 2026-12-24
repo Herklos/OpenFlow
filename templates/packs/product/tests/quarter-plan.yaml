@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: an adopted plan marks the committed ideas
+    inputs: { quarter: 2027-Q1, capacity: 10, goals: Keep customers }
+    records: { idea: [ { title: Export, weeks: 4 }, { title: Dark mode } ] }
+    nodes:
+      draft: { output: { plan: "# Q1", committed: [IDEA-1], stretch: [IDEA-2] } }
+      adopt: { choice: adopt }
+    expect:
+      path: [ideas, briefs, draft, picked, unsized, totals, adopt, planned]
+      outputs: { choice: adopt }
+  - name: nothing to plan without ideas
+    inputs: { quarter: 2027-Q1, capacity: 10, goals: Grow }
+    expect:
+      skipped: [draft, adopt]
+  - name: redrafting stops after three rounds
+    inputs: { quarter: 2027-Q1, capacity: 10, goals: Grow }
+    records: { idea: [ { title: Export } ] }
+    nodes:
+      adopt: { choice: redo }
+    expect:
+      visits: { draft: 4, unadopted: 1 }
+      skipped: [planned]

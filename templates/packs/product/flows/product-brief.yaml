@@ -1,0 +1,91 @@
+version: 1
+title: Write a product brief
+description: Draft a brief for an idea from the feedback filed under it. A person approves, sends back or parks it.
+inputs:
+  idea: { type: string, title: Idea id, required: true }
+  context: { type: string, title: Constraints or notes, format: multiline, default: "" }
+nodes:
+  get: { type: record, action: get, kind: idea, record: "{{ inputs.idea }}" }
+  feedback:
+    type: record
+    action: find
+    kind: feedback
+    where: "record.idea == inputs.idea"
+    limit: 100
+  thin:
+    type: human
+    prompt: |
+      No feedback is filed under {{ inputs.idea }} ({{ nodes.get.output.title }}). A brief would rest on assumptions.
+    options:
+      - { id: write, label: Write it and mark the assumptions }
+      - { id: stop, label: Gather evidence first, recommended: true }
+  draft:
+    type: agent
+    model: writer
+    join: any
+    prompt_file: product-brief.md
+    output:
+      type: object
+      required: [title, brief, metric, open_questions]
+      properties:
+        title: { type: string }
+        brief: { type: string, format: markdown }
+        metric: { type: string }
+        target: { type: string }
+        open_questions: { type: array, items: { type: string } }
+  decide:
+    type: human
+    prompt: |
+      Brief for {{ inputs.idea }}: {{ nodes.draft.output.title }} ({{ len(nodes.feedback.output) }} pieces of feedback)
+
+      {{ nodes.draft.output.brief }}
+
+      Success metric: {{ nodes.draft.output.metric }}. Target: {{ default(nodes.draft.output.target, 'not set') }}.
+      Open questions: {{ join(nodes.draft.output.open_questions, '; ') }}
+    fields:
+      review_on: { type: string, title: Check the outcome on, format: date, description: Empty means in 90 days }
+    options:
+      - { id: approve, label: Approve }
+      - { id: redo, label: Draft it again }
+      - { id: park, label: Park it }
+      - { id: drop, label: Discard the draft, recommended: true }
+  approved:
+    type: record
+    action: create
+    kind: brief
+    fields:
+      title: "{{ nodes.draft.output.title ? nodes.draft.output.title : inputs.idea }}"
+      idea: "{{ inputs.idea }}"
+      metric: "{{ nodes.draft.output.metric }}"
+      target: "{{ nodes.draft.output.target }}"
+      review_on: "{{ nodes.decide.output.fields.review_on ? nodes.decide.output.fields.review_on : add_days(today(), 90) }}"
+    body: "{{ nodes.draft.output.brief }}"
+  briefed:
+    type: record
+    action: update
+    kind: idea
+    record: "{{ inputs.idea }}"
+    fields: { status: briefed }
+  parked:
+    type: record
+    action: create
+    kind: brief
+    fields:
+      title: "{{ nodes.draft.output.title ? nodes.draft.output.title : inputs.idea }}"
+      status: parked
+      idea: "{{ inputs.idea }}"
+      metric: "{{ nodes.draft.output.metric }}"
+    body: "{{ nodes.draft.output.brief }}"
+edges:
+  - { from: get, to: feedback, when: "output.id" }
+  - { from: feedback, to: thin, when: "len(output) == 0" }
+  - { from: feedback, to: draft, when: "len(output) > 0" }
+  - { from: thin, to: draft, when: "output.choice == 'write'" }
+  - draft -> decide
+  - { from: decide, to: approved, when: "output.choice == 'approve'" }
+  - { from: decide, to: parked, when: "output.choice == 'park'" }
+  - { from: decide, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: decide, to: parked, on: exhausted }
+  - approved -> briefed
+outputs:
+  brief: default(nodes.approved.output.id, nodes.parked.output.id)

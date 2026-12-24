@@ -1,0 +1,15 @@
+version: 1
+title: Feedback
+prefix: FBK
+statuses:
+  - { id: new, title: To triage }
+  - { id: linked, title: Under an idea, done: true }
+  - { id: defect, title: "Defect, for engineering" }
+  - { id: aside, title: Set aside, done: true }
+fields:
+  source: { type: string, enum: [customer, sales, support, research, internal], default: customer }
+  customer: { type: string, title: Who said it }
+  type: { type: string, enum: [request, problem, bug, praise, other], default: other }
+  problem: { type: string, title: Underlying problem }
+  severity: { type: string, enum: [unknown, low, medium, high, blocker], default: unknown }
+  idea: { type: link, kind: idea }

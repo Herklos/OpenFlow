@@ -1,0 +1,15 @@
+# An idea is a problem worth solving, not a solution. `weeks` is the team's estimate: a person enters it.
+version: 1
+title: Ideas
+prefix: IDEA
+statuses:
+  - { id: open }
+  - { id: briefed, title: Brief approved }
+  - { id: planned }
+  - { id: shipped, done: true }
+  - { id: declined, done: true }
+fields:
+  problem: { type: string, format: multiline }
+  mentions: { type: number, title: Times heard, default: 0 }
+  weeks: { type: number, title: "Estimate (person-weeks)" }
+  quarter: { type: string }

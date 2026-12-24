@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: a measured outcome closes the brief
+    inputs: { brief: BRF-1 }
+    records: { brief: [ { title: Export } ] }
+    nodes:
+      ask: { choice: met, fields: { result: 40 exports a week } }
+    expect:
+      path: [get, ask, measured]
+      skipped: [later]
+  - name: too early is asked again later
+    inputs: { brief: BRF-1 }
+    records: { brief: [ { title: Export } ] }
+    expect:
+      path: [ask, later]
+      skipped: [measured]
+  - name: a parked brief is not asked about
+    inputs: { brief: BRF-1 }
+    records: { brief: [ { title: Export, status: parked } ] }
+    expect:
+      skipped: [ask]

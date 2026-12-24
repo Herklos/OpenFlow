@@ -1,0 +1,78 @@
+version: 1
+title: Plan a quarter
+description: Propose what to commit to in a quarter from the open ideas, within the capacity given. A person adopts it or not.
+inputs:
+  quarter: { type: string, title: Quarter, required: true, description: "Such as 2027-Q1" }
+  capacity: { type: number, title: "Capacity (person-weeks)", required: true, description: After leave and upkeep }
+  goals: { type: string, title: Goals of the quarter, format: multiline, required: true }
+nodes:
+  ideas:
+    type: record
+    action: find
+    kind: idea
+    where: "record.status != 'shipped' && record.status != 'declined'"
+    sort: -mentions
+    limit: 200
+  briefs:
+    type: record
+    action: find
+    kind: brief
+    where: "record.status == 'approved'"
+  draft:
+    type: agent
+    model: writer
+    prompt_file: product-plan.md
+    output:
+      type: object
+      required: [plan, committed, stretch]
+      properties:
+        plan: { type: string, format: markdown }
+        committed: { type: array, items: { type: string } }
+        stretch: { type: array, items: { type: string } }
+  picked:
+    type: record
+    action: find
+    kind: idea
+    where: "record.id in nodes.draft.output.committed && record.status != 'shipped' && record.status != 'declined'"
+  unsized:
+    type: record
+    action: find
+    kind: idea
+    where: "record.id in nodes.draft.output.committed && !record.weeks"
+  totals:
+    type: set
+    values:
+      weeks: "{{ sum(pluck(nodes.picked.output, 'fields.weeks')) }}"
+      unsized: "{{ pluck(nodes.unsized.output, 'id') }}"
+  adopt:
+    type: human
+    prompt: |
+      Plan for {{ inputs.quarter }}
+
+      {{ nodes.draft.output.plan }}
+
+      Committed: {{ join(pluck(nodes.picked.output, 'id'), ', ') }}
+      Estimated: {{ nodes.totals.output.weeks }} of {{ inputs.capacity }} person-weeks. {{ nodes.totals.output.weeks > inputs.capacity ? 'OVER CAPACITY.' : '' }}
+      {{ len(nodes.totals.output.unsized) > 0 ? 'NOT ESTIMATED, so not in that sum: ' + join(nodes.totals.output.unsized, ', ') : '' }}
+    options:
+      - { id: adopt, label: Adopt and mark the ideas planned }
+      - { id: redo, label: Draft it again }
+      - { id: discard, label: Discard, recommended: true }
+  planned:
+    type: record
+    action: update
+    kind: idea
+    for_each: { items: nodes.picked.output }
+    record: "{{ item.id }}"
+    fields: { status: planned, quarter: "{{ inputs.quarter }}" }
+  unadopted:
+    type: set
+    values: { adopted: false }
+edges:
+  - { from: ideas, to: briefs, when: "len(output) > 0" }
+  - briefs -> draft -> picked -> unsized -> totals -> adopt
+  - { from: adopt, to: planned, when: "output.choice == 'adopt'" }
+  - { from: adopt, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: adopt, to: unadopted, on: exhausted }
+outputs:
+  choice: nodes.adopt.output.choice
