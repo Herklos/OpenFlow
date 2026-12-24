@@ -94,7 +94,7 @@ inputs:
 
 `unit` is otherwise a word after the number (kg, pages). An unknown format, one that does not suit the type, and `items` without `format: list` are errors. Table columns, board card values and `documents` screens take looks too.
 
-A format does not change which values are valid, with one rule: a `date` (`YYYY-MM-DD`, a real day), `datetime` (ISO 8601 such as `2026-03-01T14:30`, a zone is optional), `email` or `url` (`http` or `https`) given as a run input (also by a subflow node or a trigger), a default, an `enum` value or a human field must be written as one. An optional value may be empty. `items` are suggestions and are not enforced. Agent and script outputs are never rejected for their format. In the output contract put in an agent's prompt, `format` and `unit` are turned into words in `description` (`due` above would read `YYYY-MM-DD`), so the schema stays plain JSON Schema.
+A format does not change which values are valid, with one rule: a `date` (`YYYY-MM-DD`, a real day), `datetime` (ISO 8601 such as `2026-03-01T14:30`, a zone is optional), `email` or `url` (`http` or `https`) given as a run input (also by a subflow node or a trigger), a default, an `enum` value or a human field must be written as one. An optional value may be empty. `items` are suggestions and are not enforced. An agent's output is checked for `date`, `datetime`, `email` and `url` with its schema (an optional field may be empty), so the model is asked again before a record refuses the value; script, `tool` and `http` outputs are not. In the output contract put in an agent's prompt, `format` and `unit` are turned into words in `description` (`due` above would read `YYYY-MM-DD`), so the schema stays plain JSON Schema.
 
 ## Named models
 

@@ -178,7 +178,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
     if (!node.output) return done({ text: result.text })
     const judge = (text: string) => {
       const found = lastJson(text, node.output!)
-      return found ? { value: found.value, problems: validateOutput(node.output!, found.value) } : { value: null, problems: ["the reply holds no JSON value"] }
+      return found ? { value: found.value, problems: validateOutput(node.output!, found.value, { formats: true }) } : { value: null, problems: ["the reply holds no JSON value"] }
     }
     let verdict = judge(result.text)
     if (verdict.problems.length && !signal.aborted) {

@@ -36,7 +36,7 @@ function checkOutput(problems: Problems, path: string, node: FlowNode, flows: Ma
     if (!isObject(value)) problems.error(path, "a script with text output gives {stdout, stderr, exit_code}")
     else knownKeys(problems, path, value, SCRIPT_TEXT)
   } else if ((node.type === "agent" || node.type === "script") && node.output) {
-    for (const problem of validateOutput(node.output, value)) problems.error(path, `does not fit the output schema of "${node.id}": ${problem}`)
+    for (const problem of validateOutput(node.output, value, { formats: node.type === "agent" })) problems.error(path, `does not fit the output schema of "${node.id}": ${problem}`)
   } else if (node.type === "tool") {
     for (const problem of node.output ? validateOutput(node.output, value) : []) problems.error(path, `does not fit the output schema of "${node.id}": ${problem}`)
   } else if (node.type === "http") {

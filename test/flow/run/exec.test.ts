@@ -206,3 +206,18 @@ edges: [a -> b]
   assert.match((stored.data.output as { $file: string }).$file, /^nodes\/a\/1\//)
   assert.equal((readRun(p.root, id)!.nodes.a!.output as { text: string }).text.length, 300_000)
 })
+
+test("an agent's badly formed date or address is asked for again", async () => {
+  const p = project({ f: `
+version: 1
+nodes:
+  read: { type: agent, provider: fake, prompt: read, output: { type: object, required: [due], properties: { due: { type: string, format: date }, mail: { type: string, format: email } } } }
+` })
+  p.fake.script = (_, call) => call === 1 ? '{"due": "March 3rd", "mail": ""}' : '{"due": "2026-03-03", "mail": ""}'
+  const engine = await p.engine()
+  const run = await finished(engine, await start(engine, "f"))
+  assert.equal(run.status, "succeeded", JSON.stringify(run.error))
+  assert.deepEqual(run.nodes.read!.output, { due: "2026-03-03", mail: "" })
+  assert.equal(p.fake.calls.length, 2)
+  assert.match(p.fake.calls[1]!.prompt, /output\.due: must be a date as YYYY-MM-DD/)
+})
