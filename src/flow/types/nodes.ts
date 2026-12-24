@@ -1,0 +1,159 @@
+// A flow: its nodes, edges and triggers.
+import type { Json } from "./json.ts"
+
+// ---- definition: .flows/flows/<name>.yaml ------------------------------------------------------------------
+/**
+ * How a value is shown and asked for. It does not change which values are valid, with one rule: a `date`, `datetime`,
+ * `email` or `url` given as a run input or by a person must be written as one. An agent is held to these four in its output; other outputs are not checked for them.
+ */
+export type Format = "multiline" | "markdown" | "code" | "diff" | "date" | "datetime" | "duration" | "email" | "url" | "money" | "percent" | "list"
+/** `unit`: a currency code with `money` (EUR), else a word after the number (kg, pages). `duration` is in seconds. */
+export type Look = { title?: string; format?: Format; unit?: string }
+
+export type InputSpec = Look & {
+  /** With `format: list` (type json): the choices offered. Without it the person types the entries. */
+  items?: string[]
+  type: "string" | "number" | "boolean" | "json"
+  description?: string
+  required?: boolean
+  default?: Json
+  enum?: Json[]
+  /** The value is the id of a record of this kind. `when`, over `record`, says which records are offered. */
+  kind?: string
+  when?: string
+}
+
+export type Retry = { max: number; delay_ms: number; backoff: number }
+/** What happens to a node that was running when the host died. */
+export type OnInterrupt = "rerun" | "ask" | "fail"
+
+/** `key` and `needs` are expressions over `item`. An item starts once the items it needs succeeded; it is skipped when one of them did not. */
+export type ForEach = { items: string; max_parallel: number; on_error?: "continue" | "stop"; /** Succeeds with null for the items that failed. */ allow_failed?: boolean; key?: string; needs?: string; /** Expression over `item`. An item whose value this flow already finished in an earlier run is left out. */ once?: string }
+
+export type NodeBase = {
+  id: string
+  title?: string
+  description?: string
+  /** `all` waits for every forward incoming edge to resolve; `any` starts on the first one taken. */
+  join: "all" | "any"
+  retry: Retry
+  timeout_ms?: number
+  on_interrupt: OnInterrupt
+  /** Run the node once per item. The output becomes an array in item order. `item` and `index` are in scope. */
+  for_each?: ForEach
+  /** Globs of files, relative to the node's folder, copied into the run when the node succeeds. */
+  artifacts?: string[]
+  /** No output from the process or agent for this long is a failure with code `idle`. */
+  idle_timeout_ms?: number
+  /** Canvas position written by the editor. Never read by the engine. */
+  ui?: { x: number; y: number }
+}
+
+/** A small JSON-schema subset: type, properties, required, items, enum. */
+export type OutputSchema = Look & { type: "object" | "array" | "string" | "number" | "boolean"; properties?: Record<string, OutputSchema>; required?: string[]; items?: OutputSchema; enum?: Json[]; description?: string }
+
+export type AgentNode = NodeBase & {
+  type: "agent"
+  /** Name in config.yaml `providers`. */
+  provider: string
+  model?: string
+  /** Models tried in order after a provider failure. */
+  fallback_models: string[]
+  /** Agent profile known to the provider (an opencode agent name). */
+  agent?: string
+  system?: string
+  prompt: string
+  skills: string[]
+  output?: OutputSchema
+  /** `worktree` gives the node its own git worktree and branch. `worktree_of` reuses the one of another node. */
+  isolation: "none" | "worktree"
+  worktree_of?: string
+  /** `read`: the node must not change files. The engine compares the tree before and after and fails with `wrote_files`. */
+  access?: "write" | "read"
+  /** Node ids whose model family must differ from this one. */
+  independent_of: string[]
+  /** `new` starts a session per visit; `continue` sends later visits into the first session. */
+  session: "new" | "continue"
+  env: Record<string, string>
+  /** Passed to the provider untouched. */
+  options: { [key: string]: Json }
+}
+
+export type ScriptNode = NodeBase & {
+  type: "script"
+  /** Exactly one of `run` (a shell command) or `file` (a path under .flows/scripts/) is set. */
+  run?: string
+  file?: string
+  args: string[]
+  shell: string
+  cwd?: string
+  worktree_of?: string
+  env: Record<string, string>
+  stdin?: string
+  /** `json` parses stdout; `text` gives {stdout, stderr, exit_code}. */
+  output_as: "text" | "json"
+  output?: OutputSchema
+  /** Exit codes that count as success. */
+  ok_codes: number[]
+  sandbox: boolean
+}
+
+export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string; /** Fields that must be filled in to choose it. */ requires?: string[] }
+export type HumanNode = NodeBase & {
+  type: "human"
+  prompt: string
+  /** Default: approve and reject. The output is {choice, note, fields, by}. */
+  options: HumanOption[]
+  fields: Record<string, InputSpec>
+  /** Who is asked: a name shown and sent in notifications. OpenFlow has one owner and does not check it. */
+  assignee?: string
+  /** A duration such as `2d`, or a template giving a date. */
+  due?: string
+  remind?: string
+  /** Taken by itself when `due` passes. Without it a request stays open and is shown as late. */
+  on_due?: string
+}
+
+export type SubflowNode = NodeBase & { type: "flow"; flow: string; inputs: Record<string, Json> }
+/** Computes values from templates. The output is the resolved map. */
+export type SetNode = NodeBase & { type: "set"; values: Record<string, Json>; /** Keys kept for later runs of this flow, read as `state.<key>`. */ save?: string[] }
+/** Exactly one of `duration_ms` and `until` (a template giving a date or datetime). */
+export type WaitNode = NodeBase & { type: "wait"; duration_ms?: number; until?: string }
+export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; url: string; query: Record<string, Json>; headers: Record<string, string>; body?: Json; output_as: "json" | "text" | "file"; output?: OutputSchema; ok_status?: number[] }
+/** Calls one tool of an MCP server. */
+export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; /** Left out: the server's readOnlyHint decides, else it is a write. */ effect?: "read" | "write"; output?: OutputSchema }
+export type RecordAction = "create" | "update" | "get" | "find" | "delete"
+export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
+
+export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode
+export type NodeType = FlowNode["type"]
+
+export type EdgeOn = "success" | "failure" | "always" | "exhausted"
+export type FlowEdge = {
+  /** `from->to`, or `from->to#n` when the same pair appears more than once. */
+  id: string
+  from: string
+  to: string
+  on: EdgeOn
+  /** Expression. The edge is taken only when it is truthy. */
+  when?: string
+  label?: string
+  /** A loop edge sends the run back to `to`, at most `max` times. Without it an edge must not close a cycle. */
+  loop?: Loop
+}
+/** `renew`: taking this edge gives the other loops inside its region their rounds back. */
+export type Loop = { max: number; renew?: boolean }
+
+export type ScheduleTrigger = { type: "schedule"; every_ms?: number; cron?: string; inputs: Record<string, Json> }
+/** Starts when a run of one of `flows` ends. `when` and `inputs` see `run.{id,flow,status,inputs,outputs,error}`. */
+export type FlowTrigger = { type: "flow"; flows: string[]; on: "succeeded" | "failed" | "finished"; when?: string; inputs: Record<string, Json> }
+/** Starts when `branch` (default: the checked out one) moves. `inputs` see `git.{branch,before,after}`. */
+export type GitTrigger = { type: "git"; branch?: string; paths?: string[]; inputs: Record<string, Json> }
+/** Starts one run per new or changed file. `inputs` see `file.{path,name}`. */
+export type FilesTrigger = { type: "files"; paths: string[]; on: "added" | "changed"; inputs: Record<string, Json> }
+/** Starts on POST /hook/<flow>. `inputs` see `request.{body,query}`. `secret` names an entry of `secrets`. */
+export type WebhookTrigger = { type: "webhook"; secret: string; inputs: Record<string, Json> }
+export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger
+
+/** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. `day_cost_usd` covers every run of the flow since local midnight. */
+export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number }
