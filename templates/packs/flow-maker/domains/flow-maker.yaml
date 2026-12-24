@@ -1,0 +1,12 @@
+version: 1
+title: Flow maker
+description: Flows written for you. You accept the plan and then the result.
+color: "#0891b2"
+flows: [make-flow, change-flow, flow-maker-write]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: requests, width: half } ] }
+  - { id: make, type: form, title: New flow, flow: make-flow, intro: "Say what you want done, in your own words.", submit: Talk it through }
+  - { id: change, type: form, title: Change a flow, flow: change-flow, submit: Change it }
+  - { id: needs, type: needs }
+  - { id: requests, type: records, title: Requests, kind: flow-request, view: board }
+  - { id: map, type: graph }

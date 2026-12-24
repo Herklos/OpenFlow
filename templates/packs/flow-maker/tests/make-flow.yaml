@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: an agreed brief goes on to be written
+    inputs: { want: Sort my mail }
+    nodes:
+      ready: { output: { flows: [], kinds: [] } }
+      interview: { says: [One folder], choice: done, output: { brief: Sort the mail in inbox/. } }
+      write: { output: { added: true, branch: flow/x } }
+    expect:
+      path: [ready, interview, write]
+  - name: a dropped idea writes nothing
+    inputs: { want: Sort my mail }
+    nodes:
+      interview: { choice: drop }
+    expect:
+      skipped: [write]
+  - name: a project that is not committed stops at once
+    inputs: { want: Sort my mail }
+    nodes:
+      ready: { fail: commit your flow files first }
+    expect:
+      status: failed
+      skipped: [interview]
