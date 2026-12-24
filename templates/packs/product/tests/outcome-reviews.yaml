@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: each brief that is due is asked about
+    now: 2027-05-01T09:00
+    records: { brief: [ { title: Export, review_on: 2027-04-30 }, { title: Later, review_on: 2027-09-01 } ] }
+    nodes:
+      review: { output: { choice: later } }
+    expect:
+      path: [due, review]
+      outputs: { due: 1 }

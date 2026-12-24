@@ -1,0 +1,42 @@
+version: 1
+cases:
+  - name: an approved brief is saved and the idea moves on
+    inputs: { idea: IDEA-1 }
+    records:
+      idea: [ { title: Export data } ]
+      feedback: [ { title: No export, idea: IDEA-1 } ]
+    nodes:
+      draft: { output: { title: Export, brief: "# Export", metric: Exports per week, open_questions: [] } }
+      decide: { choice: approve }
+    expect:
+      path: [get, feedback, draft, decide, approved, briefed]
+      skipped: [thin, parked]
+      outputs: { brief: BRF-1 }
+  - name: without evidence a person is asked first, and by default nothing is written
+    inputs: { idea: IDEA-1 }
+    records: { idea: [ { title: Export data } ] }
+    expect:
+      path: [get, feedback, thin]
+      skipped: [draft, decide]
+  - name: a brief without evidence can be written and then discarded
+    inputs: { idea: IDEA-1 }
+    records: { idea: [ { title: Export data } ] }
+    nodes:
+      thin: { choice: write }
+    expect:
+      path: [thin, draft, decide]
+      skipped: [approved, parked]
+  - name: a brief can be parked
+    inputs: { idea: IDEA-1 }
+    records: { idea: [ { title: Export data } ], feedback: [ { title: No export, idea: IDEA-1 } ] }
+    nodes:
+      decide: { choice: park }
+    expect:
+      path: [decide, parked]
+  - name: after three redrafts it is parked
+    inputs: { idea: IDEA-1 }
+    records: { idea: [ { title: Export data } ], feedback: [ { title: No export, idea: IDEA-1 } ] }
+    nodes:
+      decide: { choice: redo }
+    expect:
+      visits: { draft: 4, parked: 1 }

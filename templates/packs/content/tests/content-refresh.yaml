@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: only old published pages are reviewed
+    now: 2027-01-01T09:00
+    records: { article: [ { title: Old, status: published, publish_on: 2026-01-01 }, { title: New, status: published, publish_on: 2026-12-01 } ] }
+    nodes:
+      audit: { output: { choice: later } }
+    expect:
+      path: [stale, audit]
+      outputs: { stale: 1 }

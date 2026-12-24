@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: a reviewed translation is saved
+    inputs: { article: ART-1, language: fr }
+    records: { article: [ { title: Backups, status: published } ] }
+    nodes:
+      review: { choice: approve }
+    expect:
+      path: [get, translate, review, save]
+      outputs: { translation: ART-2 }
+  - name: a draft is not translated
+    inputs: { article: ART-1, language: fr }
+    records: { article: [ { title: Backups } ] }
+    expect:
+      skipped: [translate, save]
+  - name: nothing is saved without a reviewer
+    inputs: { article: ART-1, language: fr }
+    records: { article: [ { title: Backups, status: ready } ] }
+    expect:
+      path: [translate, review]
+      skipped: [save]
+  - name: translating again stops after three rounds
+    inputs: { article: ART-1, language: fr }
+    records: { article: [ { title: Backups, status: ready } ] }
+    nodes:
+      review: { choice: redo }
+    expect:
+      visits: { translate: 4, rejected: 1 }

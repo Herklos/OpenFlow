@@ -1,0 +1,21 @@
+version: 1
+title: Ask for outcome checks
+description: Once a day, ask about each approved brief whose check date has come. It sends nothing.
+triggers:
+  - { type: schedule, every: 1d }
+nodes:
+  due:
+    type: record
+    action: find
+    kind: brief
+    where: "record.status == 'approved' && record.review_on && record.review_on <= today()"
+    sort: review_on
+  review:
+    type: flow
+    flow: outcome-review
+    for_each: { items: nodes.due.output, on_error: continue, once: "item.id + ' ' + item.fields.review_on" }
+    inputs: { brief: "{{ item.id }}" }
+edges:
+  - due -> review
+outputs:
+  due: len(nodes.due.output)

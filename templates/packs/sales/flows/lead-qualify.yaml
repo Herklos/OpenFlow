@@ -1,0 +1,116 @@
+version: 1
+title: Qualify a lead
+description: Record a lead, show what is known and missing about need, budget, decision and timing. A salesperson decides what happens to it.
+inputs:
+  message: { type: string, title: "What they wrote, or your notes", format: multiline, required: true }
+  company: { type: string, default: "" }
+  contact: { type: string, title: Contact name, default: "" }
+  email: { type: string, default: "" }
+  source: { type: string, default: "", description: "Website, referral, event..." }
+# To take leads from a web form, add a `webhook` trigger here, or a flow that reads your CRM with an
+# `http` (or `tool`) node and starts this one.
+nodes:
+  known:
+    type: record
+    action: find
+    kind: deal
+    where: "(inputs.company != '' && lower(record.company) == lower(inputs.company)) || (inputs.email != '' && lower(record.email) == lower(inputs.email))"
+  seen:
+    type: record
+    action: find
+    kind: lead
+    where: "(inputs.company != '' && lower(record.company) == lower(inputs.company)) || (inputs.email != '' && lower(record.email) == lower(inputs.email))"
+  assess:
+    type: agent
+    model: writer
+    prompt_file: sales-qualify.md
+    output:
+      type: object
+      required: [fit, need, budget, authority, timeline, questions]
+      properties:
+        fit: { type: string, enum: [unclear, good, poor] }
+        need: { type: string }
+        budget: { type: string }
+        authority: { type: string }
+        timeline: { type: string }
+        questions: { type: array, items: { type: string } }
+        concerns: { type: string }
+  save:
+    type: record
+    action: create
+    kind: lead
+    fields:
+      title: "{{ inputs.company ? inputs.company : inputs.contact ? inputs.contact : slice(inputs.message, 0, 60) }}"
+      company: "{{ inputs.company }}"
+      contact: "{{ inputs.contact }}"
+      email: "{{ inputs.email }}"
+      source: "{{ inputs.source }}"
+      fit: "{{ nodes.assess.output.fit }}"
+      need: "{{ nodes.assess.output.need }}"
+      budget: "{{ nodes.assess.output.budget }}"
+      authority: "{{ nodes.assess.output.authority }}"
+      timeline: "{{ nodes.assess.output.timeline }}"
+    body: "{{ inputs.message }}"
+  decide:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }}: {{ nodes.save.output.title }}. Fit: {{ nodes.assess.output.fit }}.
+      Need: {{ nodes.assess.output.need }}
+      Budget: {{ nodes.assess.output.budget }}
+      Who decides: {{ nodes.assess.output.authority }}
+      Timing: {{ nodes.assess.output.timeline }}
+      To ask: {{ join(nodes.assess.output.questions, '; ') }}
+      {{ nodes.assess.output.concerns }}
+      {{ len(nodes.seen.output) > 0 ? 'ALREADY A LEAD: ' + join(pluck(nodes.seen.output, 'id'), ', ') + '.' : '' }}
+      {{ len(nodes.known.output) > 0 ? 'ALREADY HAS A DEAL: ' + join(pluck(nodes.known.output, 'id'), ', ') + '. Talk to its owner first.' : '' }}
+    fields:
+      next_step: { type: string, title: Next step }
+      next_step_on: { type: string, title: On, format: date }
+      reason: { type: string, title: "Reason, if not pursued" }
+    options:
+      - { id: open, label: Open a deal }
+      - { id: nurture, label: Not now }
+      - { id: disqualify, label: Not a fit }
+      - { id: later, label: Decide later, recommended: true }
+  deal:
+    type: record
+    action: create
+    kind: deal
+    fields:
+      title: "{{ nodes.save.output.title }}"
+      company: "{{ inputs.company }}"
+      contact: "{{ inputs.contact }}"
+      email: "{{ inputs.email }}"
+      lead: "{{ nodes.save.output.id }}"
+      next_step: "{{ nodes.decide.output.fields.next_step ? nodes.decide.output.fields.next_step : 'Discovery call' }}"
+      next_step_on: "{{ nodes.decide.output.fields.next_step_on ? nodes.decide.output.fields.next_step_on : add_days(today(), 2) }}"
+  converted:
+    type: record
+    action: update
+    kind: lead
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: converted }
+  nurture:
+    type: record
+    action: update
+    kind: lead
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: nurture
+      next_step_on: "{{ nodes.decide.output.fields.next_step_on ? nodes.decide.output.fields.next_step_on : add_days(today(), 90) }}"
+      reason: "{{ nodes.decide.output.fields.reason }}"
+  disqualify:
+    type: record
+    action: update
+    kind: lead
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: disqualified, reason: "{{ nodes.decide.output.fields.reason }}" }
+edges:
+  - known -> seen -> assess -> save -> decide
+  - { from: decide, to: deal, when: "output.choice == 'open'" }
+  - deal -> converted
+  - { from: decide, to: nurture, when: "output.choice == 'nurture'" }
+  - { from: decide, to: disqualify, when: "output.choice == 'disqualify'" }
+outputs:
+  lead: nodes.save.output.id
+  deal: nodes.deal.output.id

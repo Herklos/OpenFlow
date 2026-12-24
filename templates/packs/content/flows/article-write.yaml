@@ -1,0 +1,142 @@
+version: 1
+title: Idea to article
+description: Outline, draft and fact-check an article from your sources. An editor approves the outline and the final text. Nothing is published by this flow.
+inputs:
+  topic: { type: string, title: Topic or working title, required: true }
+  audience: { type: string, title: Who it is for, required: true }
+  goal: { type: string, title: What the reader should do or know, default: "" }
+  sources: { type: string, title: Sources and facts, format: multiline, default: "", description: "Notes, links, quotes, or files of the project to read" }
+  publish_on: { type: string, title: Target date, format: date, default: "" }
+nodes:
+  outline:
+    type: agent
+    model: writer
+    prompt_file: content-outline.md
+    output:
+      type: object
+      required: [title, angle, outline, assets]
+      properties:
+        title: { type: string }
+        angle: { type: string }
+        outline: { type: string, format: markdown }
+        assets:
+          type: array
+          items:
+            type: object
+            required: [description, type]
+            properties:
+              description: { type: string }
+              type: { type: string, enum: [image, screenshot, chart, video, quote, other] }
+              alt_text: { type: string }
+        missing: { type: string }
+  plan:
+    type: human
+    prompt: |
+      Outline for "{{ nodes.outline.output.title }}" (for {{ inputs.audience }})
+
+      Angle: {{ nodes.outline.output.angle }}
+
+      {{ nodes.outline.output.outline }}
+
+      Still missing: {{ default(nodes.outline.output.missing, 'nothing noted') }}
+    options:
+      - { id: write, label: Write it }
+      - { id: redo, label: Outline it again }
+      - { id: drop, label: Drop it, recommended: true }
+  article:
+    type: record
+    action: create
+    kind: article
+    fields:
+      title: "{{ nodes.outline.output.title ? nodes.outline.output.title : inputs.topic }}"
+      audience: "{{ inputs.audience }}"
+      goal: "{{ inputs.goal }}"
+      publish_on: "{{ inputs.publish_on }}"
+    body: "{{ nodes.outline.output.outline }}"
+  assets:
+    type: record
+    action: create
+    kind: content-asset
+    for_each: { items: nodes.outline.output.assets }
+    fields:
+      title: "{{ item.description ? item.description : 'Asset' }}"
+      article: "{{ nodes.article.output.id }}"
+      type: "{{ item.type }}"
+      alt_text: "{{ item.alt_text }}"
+  draft:
+    type: agent
+    model: writer
+    prompt_file: content-draft.md
+    output:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, format: markdown }
+        to_check: { type: string }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: content-check.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [ok, problem] }
+        notes: { type: string }
+  save:
+    type: record
+    action: update
+    kind: article
+    record: "{{ nodes.article.output.id }}"
+    fields:
+      status: review
+      to_check: "{{ nodes.draft.output.to_check }}"
+    body: "{{ nodes.draft.output.body }}"
+  uncleared:
+    type: record
+    action: find
+    kind: content-asset
+    where: "record.article == nodes.article.output.id && record.status == 'needed'"
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.article.output.id }}: {{ nodes.outline.output.title }}
+
+      {{ nodes.draft.output.body }}
+
+      Fact check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+      To verify: {{ default(nodes.draft.output.to_check, 'nothing noted') }}
+      {{ len(nodes.uncleared.output) > 0 ? 'ASSETS NOT CLEARED: ' + join(pluck(nodes.uncleared.output, 'title'), '; ') : '' }}
+    fields:
+      publish_on: { type: string, title: Publish on, format: date }
+    options:
+      - { id: ready, label: Approve for publishing }
+      - { id: redo, label: Send it back }
+      - { id: hold, label: Hold it, recommended: true }
+  # To publish from here, add an `http` (or `tool`) node for your CMS after `ready`. It stays behind `approve`.
+  ready:
+    type: record
+    action: update
+    kind: article
+    record: "{{ nodes.article.output.id }}"
+    fields:
+      status: ready
+      publish_on: "{{ nodes.approve.output.fields.publish_on }}"
+  shelved:
+    type: set
+    values: { written: false }
+edges:
+  - outline -> plan
+  - { from: plan, to: article, when: "output.choice == 'write'" }
+  - { from: plan, to: outline, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: plan, to: shelved, on: exhausted }
+  - article -> assets -> draft -> check
+  - { from: check, to: save, when: "output.verdict == 'ok'" }
+  - { from: check, to: draft, when: "output.verdict == 'problem'", loop: { max: 2 } }
+  - { from: check, to: save, on: exhausted }
+  - save -> uncleared -> approve
+  - { from: approve, to: ready, when: "output.choice == 'ready'" }
+  - { from: approve, to: draft, when: "output.choice == 'redo'", loop: { max: 3, renew: true } }
+outputs:
+  article: nodes.article.output.id
+  choice: nodes.approve.output.choice

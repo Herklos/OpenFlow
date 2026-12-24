@@ -1,0 +1,7 @@
+name: events
+version: "1.0.0"
+title: Events
+description: Plan an event backwards from its date, invite and follow up, chase late tasks and debrief. A person approves the plan and every message.
+field: events
+needs:
+  models: [writer]

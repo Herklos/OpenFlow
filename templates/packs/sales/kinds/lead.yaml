@@ -1,0 +1,20 @@
+version: 1
+title: Leads
+prefix: LEAD
+statuses:
+  - { id: new }
+  - { id: nurture, title: Not now }
+  - { id: converted, title: Deal opened, done: true }
+  - { id: disqualified, done: true }
+fields:
+  company: { type: string }
+  contact: { type: string }
+  email: { type: string }
+  source: { type: string }
+  fit: { type: string, enum: [unclear, good, poor], default: unclear }
+  need: { type: string }
+  budget: { type: string }
+  authority: { type: string, title: Who decides }
+  timeline: { type: string }
+  next_step_on: { type: string, title: Come back on, format: date }
+  reason: { type: string, title: Why not }

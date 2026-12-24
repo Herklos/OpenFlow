@@ -1,0 +1,29 @@
+version: 1
+cases:
+  - name: a salesperson opens a deal
+    inputs: { message: We need this by June, company: Globex, email: cto@globex.example }
+    records: { lead: [ { title: Globex, company: globex } ] }
+    nodes:
+      assess: { output: { fit: good, need: Reporting, budget: unknown, authority: unknown, timeline: June, questions: [Who signs?] } }
+      decide: { choice: open }
+    expect:
+      path: [known, seen, assess, save, decide, deal, converted]
+      outputs: { lead: LEAD-2, deal: DEAL-1 }
+  - name: not now
+    inputs: { message: Maybe next year }
+    nodes:
+      decide: { choice: nurture }
+    expect:
+      path: [decide, nurture]
+      skipped: [deal]
+  - name: not a fit
+    inputs: { message: Looking for a job }
+    nodes:
+      decide: { choice: disqualify, fields: { reason: Not a buyer } }
+    expect:
+      path: [decide, disqualify]
+  - name: by default the lead just waits
+    inputs: { message: Hello }
+    expect:
+      path: [decide]
+      skipped: [deal, nurture, disqualify]

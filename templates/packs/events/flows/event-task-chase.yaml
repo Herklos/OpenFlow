@@ -1,0 +1,55 @@
+version: 1
+title: Ask about one task
+description: Ask the owner of a late task where it stands.
+inputs:
+  task: { type: string, title: Task id, required: true }
+nodes:
+  get: { type: record, action: get, kind: event-task, record: "{{ inputs.task }}" }
+  event: { type: record, action: find, kind: event, where: "record.id == nodes.get.output.fields.event" }
+  mark:
+    type: record
+    action: update
+    kind: event-task
+    record: "{{ inputs.task }}"
+    fields: { reminded_on: "{{ today() }}" }
+  ask:
+    type: human
+    assignee: "{{ nodes.get.output.fields.owner }}"
+    prompt: |
+      {{ inputs.task }} for {{ default(nodes.event.output[0].title, 'no event') }} was due {{ nodes.get.output.fields.due }}: {{ nodes.get.output.title }}
+
+      {{ nodes.get.output.body }}
+    fields:
+      due: { type: string, title: New deadline, format: date }
+    options:
+      - { id: done, label: It is done }
+      - { id: moved, label: Move the deadline }
+      - { id: dropped, label: Not needed any more }
+      - { id: later, label: Still open, recommended: true }
+  done:
+    type: record
+    action: update
+    kind: event-task
+    record: "{{ inputs.task }}"
+    fields: { status: done }
+  moved:
+    type: record
+    action: update
+    kind: event-task
+    record: "{{ inputs.task }}"
+    fields: { due: "{{ nodes.ask.output.fields.due ? nodes.ask.output.fields.due : add_days(today(), 7) }}" }
+  dropped:
+    type: record
+    action: update
+    kind: event-task
+    record: "{{ inputs.task }}"
+    fields: { status: dropped }
+edges:
+  - { from: get, to: event, when: "output.status == 'todo' || output.status == 'doing'" }
+  - { from: event, to: mark, when: "len(where(output, 'status', 'cancelled')) == 0" }
+  - mark -> ask
+  - { from: ask, to: done, when: "output.choice == 'done'" }
+  - { from: ask, to: moved, when: "output.choice == 'moved'" }
+  - { from: ask, to: dropped, when: "output.choice == 'dropped'" }
+outputs:
+  choice: nodes.ask.output.choice

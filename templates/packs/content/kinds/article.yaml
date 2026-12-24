@@ -1,0 +1,21 @@
+# Move an article to Published on the board once it is live, and set `url`.
+version: 1
+title: Articles
+prefix: ART
+statuses:
+  - { id: drafting }
+  - { id: review, title: To approve }
+  - { id: ready, title: Ready to publish }
+  - { id: published }
+  - { id: retired, done: true }
+fields:
+  audience: { type: string }
+  goal: { type: string }
+  language: { type: string, default: en }
+  original: { type: link, kind: article, description: The article this was translated from }
+  publish_on: { type: string, title: Publish on, format: date }
+  url: { type: string }
+  to_check: { type: string, title: Open points, format: multiline }
+  checked_on: { type: string, title: Last confirmed up to date, format: date }
+  asked_on: { type: string, title: Last proposed for refresh, format: date }
+  newsletter_on: { type: string, title: In a newsletter on, format: date }

@@ -1,0 +1,34 @@
+version: 1
+cases:
+  - name: a person asks for an update
+    inputs: { article: ART-1 }
+    records: { article: [ { title: Old, status: published } ] }
+    nodes:
+      ask: { choice: update }
+    expect:
+      path: [get, audit, mark, ask, update]
+  - name: a page can be confirmed
+    inputs: { article: ART-1 }
+    records: { article: [ { title: Old, status: published } ] }
+    nodes:
+      ask: { choice: keep }
+    expect:
+      path: [ask, keep]
+  - name: a page can be retired
+    inputs: { article: ART-1 }
+    records: { article: [ { title: Old, status: published } ] }
+    nodes:
+      ask: { choice: retire }
+    expect:
+      path: [ask, retire]
+  - name: by default nothing changes
+    inputs: { article: ART-1 }
+    records: { article: [ { title: Old, status: published } ] }
+    expect:
+      path: [ask]
+      skipped: [update, keep, retire]
+  - name: a draft is not reviewed
+    inputs: { article: ART-1 }
+    records: { article: [ { title: Draft } ] }
+    expect:
+      skipped: [audit, ask]

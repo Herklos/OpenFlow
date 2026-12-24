@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: only due open deals are followed up
+    now: 2027-03-10T08:30
+    records:
+      deal:
+        - { title: Due, next_step_on: 2027-03-09 }
+        - { title: Future, next_step_on: 2027-04-01 }
+        - { title: Lost, status: lost, next_step_on: 2027-03-01 }
+    nodes:
+      follow: { output: { choice: later } }
+    expect:
+      path: [due, follow]
+      outputs: { due: 1 }

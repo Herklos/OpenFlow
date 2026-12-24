@@ -1,0 +1,19 @@
+# Change `unit` to your currency. Set the status to Cancelled to stop the reminders of an event.
+version: 1
+title: Events
+prefix: EVNT
+statuses:
+  - { id: planning }
+  - { id: invited, title: Invitations out }
+  - { id: closed, done: true }
+  - { id: cancelled, done: true }
+fields:
+  date: { type: string, format: date }
+  venue: { type: string }
+  goal: { type: string }
+  headcount: { type: number, title: Expected people }
+  attended: { type: number, title: People who came }
+  budget: { type: number, format: money, unit: EUR }
+  estimate: { type: number, title: Estimated cost, format: money, unit: EUR }
+  spent: { type: number, format: money, unit: EUR }
+  rsvp_by: { type: string, title: Answer by, format: date }

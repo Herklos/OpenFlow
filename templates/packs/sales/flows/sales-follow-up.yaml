@@ -1,0 +1,63 @@
+version: 1
+title: Follow up on one deal
+description: Draft the next message of one deal. A salesperson sends it, moves the date, or leaves it.
+inputs:
+  deal: { type: string, title: Deal id, required: true }
+nodes:
+  get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: sales-follow-up.md
+    output:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string, format: multiline }
+  mark:
+    type: record
+    action: update
+    kind: deal
+    record: "{{ inputs.deal }}"
+    fields: { followed_on: "{{ today() }}" }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.deal }}: {{ nodes.get.output.title }}. Next step was "{{ default(nodes.get.output.fields.next_step, 'not written') }}" on {{ nodes.get.output.fields.next_step_on }}.
+      To {{ default(nodes.get.output.fields.email, 'no address on the deal') }}
+
+      Subject: {{ nodes.draft.output.subject }}
+
+      {{ nodes.draft.output.body }}
+    fields:
+      next_step: { type: string, title: New next step }
+      next_step_on: { type: string, title: On, format: date }
+    options:
+      - { id: sent, label: I sent it }
+      - { id: moved, label: "No message, just move the date" }
+      - { id: later, label: Leave it as it is, recommended: true }
+  sent:
+    type: record
+    action: update
+    kind: deal
+    record: "{{ inputs.deal }}"
+    fields:
+      last_touch: "{{ today() }}"
+      next_step: "{{ nodes.ask.output.fields.next_step }}"
+      next_step_on: "{{ nodes.ask.output.fields.next_step_on ? nodes.ask.output.fields.next_step_on : add_days(today(), 7) }}"
+  moved:
+    type: record
+    action: update
+    kind: deal
+    record: "{{ inputs.deal }}"
+    fields:
+      next_step: "{{ nodes.ask.output.fields.next_step }}"
+      next_step_on: "{{ nodes.ask.output.fields.next_step_on ? nodes.ask.output.fields.next_step_on : add_days(today(), 7) }}"
+edges:
+  - { from: get, to: draft, when: "output.id && output.status != 'won' && output.status != 'lost'" }
+  - draft -> mark -> ask
+  - { from: ask, to: sent, when: "output.choice == 'sent'" }
+  - { from: ask, to: moved, when: "output.choice == 'moved'" }
+outputs:
+  choice: nodes.ask.output.choice

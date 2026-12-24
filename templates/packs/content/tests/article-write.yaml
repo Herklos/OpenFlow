@@ -1,0 +1,41 @@
+version: 1
+cases:
+  - name: an approved article is ready to publish
+    inputs: { topic: Backups, audience: Admins }
+    nodes:
+      outline: { output: { title: Test your backups, angle: Restore is what counts, outline: "## Restore", assets: [ { description: Restore screen, type: screenshot } ] } }
+      plan: { choice: write }
+      draft: { output: { body: Test a restore monthly. } }
+      check: { output: { verdict: ok, notes: Fine. } }
+      approve: { choice: ready, fields: { publish_on: 2027-02-01 } }
+    expect:
+      path: [outline, plan, article, assets, draft, check, save, uncleared, approve, ready]
+      skipped: [shelved]
+      outputs: { choice: ready }
+  - name: dropped at the outline
+    inputs: { topic: Backups, audience: Admins }
+    expect:
+      path: [outline, plan]
+      skipped: [article, draft]
+  - name: an outline is redone at most three times
+    inputs: { topic: Backups, audience: Admins }
+    nodes:
+      plan: { choice: redo }
+    expect:
+      visits: { outline: 4, shelved: 1 }
+  - name: a failed fact check goes back twice, then to a person
+    inputs: { topic: Backups, audience: Admins }
+    nodes:
+      plan: { choice: write }
+      check: { output: { verdict: problem, notes: Unsupported figure. } }
+    expect:
+      visits: { draft: 3, approve: 1 }
+      skipped: [ready]
+  - name: an editor sends it back
+    inputs: { topic: Backups, audience: Admins }
+    nodes:
+      plan: { choice: write }
+      approve: [ { choice: redo, note: Shorter }, { choice: hold } ]
+    expect:
+      visits: { draft: 2, approve: 2 }
+      outputs: { choice: hold }

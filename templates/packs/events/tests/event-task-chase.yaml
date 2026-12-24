@@ -1,0 +1,30 @@
+version: 1
+cases:
+  - name: a task can be closed
+    inputs: { task: ETSK-1 }
+    records: { event-task: [ { title: Book venue, due: 2027-01-01 } ] }
+    nodes:
+      ask: { choice: done }
+    expect:
+      path: [get, event, mark, ask, done]
+  - name: a deadline can move
+    inputs: { task: ETSK-1 }
+    records: { event-task: [ { title: Book venue, due: 2027-01-01 } ] }
+    nodes:
+      ask: { choice: moved, fields: { due: 2027-03-01 } }
+    expect:
+      path: [ask, moved]
+  - name: a task can be dropped
+    inputs: { task: ETSK-1 }
+    records: { event-task: [ { title: Book venue, due: 2027-01-01 } ] }
+    nodes:
+      ask: { choice: dropped }
+    expect:
+      path: [ask, dropped]
+  - name: tasks of a cancelled event are left alone
+    inputs: { task: ETSK-1 }
+    records:
+      event: [ { title: Summit, status: cancelled } ]
+      event-task: [ { title: Book venue, event: EVNT-1 } ]
+    expect:
+      skipped: [mark, ask]

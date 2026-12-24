@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: a sent proposal moves the deal on
+    inputs: { deal: DEAL-1, scope: Setup, price: 4000 }
+    records: { deal: [ { title: Globex } ] }
+    nodes:
+      approve: { choice: sent }
+    expect:
+      path: [get, draft, check, approve, sent]
+      outputs: { choice: sent }
+  - name: it is not sent unless a person says so
+    inputs: { deal: DEAL-1, scope: Setup, price: 4000 }
+    records: { deal: [ { title: Globex } ] }
+    expect:
+      path: [approve]
+      skipped: [sent]
+  - name: redrafting stops after three rounds
+    inputs: { deal: DEAL-1, scope: Setup, price: 4000 }
+    records: { deal: [ { title: Globex } ] }
+    nodes:
+      approve: { choice: redo }
+    expect:
+      visits: { draft: 4, held: 1 }
+  - name: a lost deal gets no proposal
+    inputs: { deal: DEAL-1, scope: Setup, price: 4000 }
+    records: { deal: [ { title: Globex, status: lost } ] }
+    expect:
+      skipped: [draft]

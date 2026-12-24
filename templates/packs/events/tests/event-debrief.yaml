@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a saved debrief closes the event and creates follow-ups
+    inputs: { event: EVNT-1, attended: 40, spent: 4200 }
+    records: { event: [ { title: Summit, budget: 5000 } ] }
+    nodes:
+      draft: { output: { summary: "# Summit", follow_ups: [ { title: Send slides, days: 3 } ] } }
+      review: { choice: save }
+    expect:
+      path: [get, open, figures, draft, review, close, follow]
+      outputs: { choice: save }
+  - name: by default nothing is saved
+    inputs: { event: EVNT-1, attended: 40, spent: 4200 }
+    records: { event: [ { title: Summit } ] }
+    expect:
+      skipped: [close]
+  - name: redrafting stops after three rounds
+    inputs: { event: EVNT-1, attended: 40, spent: 4200 }
+    records: { event: [ { title: Summit } ] }
+    nodes:
+      review: { choice: redo }
+    expect:
+      visits: { draft: 4, discarded: 1 }

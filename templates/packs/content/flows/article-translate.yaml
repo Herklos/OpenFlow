@@ -1,0 +1,57 @@
+version: 1
+title: Translate an article
+description: Translate and adapt an approved article. Someone who reads the language approves it before it can be published.
+inputs:
+  article: { type: string, title: Article id, required: true }
+  language: { type: string, title: Target language, required: true, description: "Such as fr or pt-BR" }
+  notes: { type: string, title: Market and glossary notes, format: multiline, default: "" }
+nodes:
+  get: { type: record, action: get, kind: article, record: "{{ inputs.article }}" }
+  translate:
+    type: agent
+    model: writer
+    prompt_file: content-translate.md
+    output:
+      type: object
+      required: [title, body]
+      properties:
+        title: { type: string }
+        body: { type: string, format: markdown }
+        adapted: { type: string }
+        unsure: { type: string }
+  review:
+    type: human
+    prompt: |
+      {{ inputs.article }} in {{ inputs.language }}: {{ nodes.translate.output.title }}
+
+      {{ nodes.translate.output.body }}
+
+      Adapted: {{ default(nodes.translate.output.adapted, 'nothing noted') }}
+      Unsure: {{ default(nodes.translate.output.unsure, 'nothing noted') }}
+      Approve only if you, or a reader of {{ inputs.language }}, have read it.
+    options:
+      - { id: approve, label: Approve }
+      - { id: redo, label: Translate it again }
+      - { id: reject, label: Do not use, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: article
+    fields:
+      title: "{{ nodes.translate.output.title ? nodes.translate.output.title : inputs.article + ' ' + inputs.language }}"
+      status: ready
+      language: "{{ inputs.language }}"
+      original: "{{ inputs.article }}"
+      audience: "{{ nodes.get.output.fields.audience }}"
+    body: "{{ nodes.translate.output.body }}"
+  rejected:
+    type: set
+    values: { translated: false }
+edges:
+  - { from: get, to: translate, when: "output.status == 'ready' || output.status == 'published'" }
+  - translate -> review
+  - { from: review, to: save, when: "output.choice == 'approve'" }
+  - { from: review, to: translate, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: review, to: rejected, on: exhausted }
+outputs:
+  translation: nodes.save.output.id
