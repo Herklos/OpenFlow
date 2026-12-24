@@ -1,10 +1,15 @@
 // A screen of a flow or of a domain, resolved to the plain data a page or a terminal draws.
+import { createHash } from "node:crypto"
+import { readFlowFile } from "../def/check.ts"
 import { screenTitle } from "../def/index.ts"
 import type { LoadedDomain, LoadedFlow, Screen } from "../types.ts"
 import type { DomainPayload, DomainSummary, RunCounts, ScreenPayload, ScreenRef } from "../web/contract.ts"
 import { board } from "./board.ts"
+import { calendar } from "./calendar.ts"
 import { connectors } from "./connectors.ts"
 import { cardRuns, DONE, flowTitles, problemList, waitingRuns, type ScreenData } from "./data.ts"
+import { documents } from "./documents.ts"
+import { form } from "./form.ts"
 import { graph } from "./graph.ts"
 import { needs, table, timeline } from "./lists.ts"
 import { metrics } from "./metrics.ts"
@@ -27,7 +32,22 @@ export function ownerOf(data: ScreenData, owner: Owner): { screens: Screen[]; fl
   return domain && { screens: domain.def?.screens ?? [], flows: domain.def?.flows ?? [] }
 }
 
-export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, members: string[]): ScreenPayload {
+/** What the address asked of a screen: `?run=` of documents, `?month=` of a calendar. */
+export type ScreenQuery = { run?: string; month?: string }
+
+/** The blocks of a dashboard with the title and type of what each shows. */
+function dashboard(data: ScreenData, owner: Owner, screen: Screen & { type: "dashboard" }) {
+  const refs = screenRefs(ownerOf(data, owner)?.screens ?? [])
+  return {
+    type: "dashboard" as const,
+    blocks: screen.blocks.flatMap((block) => {
+      const ref = refs.find((r) => r.id === block.screen)
+      return ref ? [{ ...block, ...ref }] : []
+    }),
+  }
+}
+
+export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, members: string[], query: ScreenQuery = {}): ScreenPayload {
   const names = screen.flows ?? members
   const scope = new Set(names)
   const report = problemList()
@@ -40,6 +60,10 @@ export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, me
     case "needs": return { ...base, ...needs(data, scope) }
     case "connectors": return { ...base, ...connectors(data, scope) }
     case "metrics": return { ...base, ...metrics(data, screen, scope) }
+    case "form": return { ...base, ...form(data, screen, screen.flow ?? (owner.kind === "flow" ? owner.name : names[0]!), report) }
+    case "documents": return { ...base, ...documents(data, screen, scope, report, query.run) }
+    case "calendar": return { ...base, ...calendar(data, screen, scope, report, query.month) }
+    case "dashboard": return { ...base, ...dashboard(data, owner, screen) }
   }
 }
 
@@ -64,5 +88,9 @@ export function domainDetail(data: ScreenData, domain: LoadedDomain): DomainPayl
     const flow = data.flows.find((f) => f.name === name)!
     return { name, title: flow.def?.title, valid: !!flow.def, screens: screenRefs(flowScreens(flow)), runs: counts(data, [name]) }
   })
-  return { domain: domainSummary(data, domain), flows }
+  // A file that does not parse is sent too, so that it can be fixed.
+  const read = readFlowFile(data.root, "domains", `${domain.name}.yaml`)
+  const source = "text" in read ? read.text : ""
+  const hash = "text" in read ? createHash("sha256").update(source).digest("hex") : ""
+  return { domain: domainSummary(data, domain), source, hash, flows }
 }

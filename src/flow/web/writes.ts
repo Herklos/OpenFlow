@@ -1,14 +1,15 @@
-// Saving a flow file, validating one, and owner gestures handed to the host.
+// Saving flow and domain files, validating them, and owner gestures handed to the host.
 import { createHash, randomBytes } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
-import { loadConfig, loadFlows } from "../def/index.ts"
+import { loadConfig, loadFlows, parseDomain } from "../def/index.ts"
 import { gestureResult, hostStatus, sendGesture } from "../host/index.ts"
+import { domainSummary } from "../screens/index.ts"
 import type { Gesture, Json, LoadedFlow, Problem } from "../types.ts"
-import type { GesturePayload } from "./contract.ts"
+import type { GesturePayload, SaveDomainPayload, ValidateDomainPayload } from "./contract.ts"
 import { errorReply, HttpError, ok, type Reply } from "./http.ts"
-import { FLOW_NAME, flowPath, RUN_ID } from "./reads.ts"
+import { FLOW_NAME, flowPath, RUN_ID, screens, type ReadContext } from "./reads.ts"
 
 const RESULT_TIMEOUT_MS = 10_000
 const CLICKS_MAX = 500
@@ -34,36 +35,68 @@ function elsewhere(before: LoadedFlow[], after: LoadedFlow[], name: string): Pro
 
 export const validate = (root: string, body: Record<string, unknown>): Reply => ok({ flow: parse(root, body.name, body.source) })
 
-/** The file as it is on disk. Refuses links, which could lead a write out of the project. */
-function current(root: string, path: string): string | undefined {
+/** The file as it is on disk; creates its folder. Refuses links, which could lead a write out of the project. */
+function current(root: string, path: string, folder: "flows" | "domains"): string | undefined {
   const dir = dirname(path)
-  mkdirSync(dir, { recursive: true })
-  if (realpathSync(dir) !== join(realpathSync(root), ".flows", "flows")) throw new HttpError(400, "invalid_path", ".flows/flows leads outside the project.")
+  const escaped = new HttpError(400, "invalid_path", `.flows/${folder} leads outside the project.`)
+  try { mkdirSync(dir, { recursive: true }) } catch { throw escaped }
+  if (realpathSync(dir) !== join(realpathSync(root), ".flows", folder)) throw escaped
   let stat: ReturnType<typeof lstatSync>
   try { stat = lstatSync(path) } catch { return }
-  if (!stat.isFile()) throw new HttpError(400, "invalid_path", "The flow file is not a regular file.")
+  if (!stat.isFile()) throw new HttpError(400, "invalid_path", "The file is not a regular file.")
   return readFileSync(path, "utf8")
+}
+
+const digest = (text: string) => createHash("sha256").update(text).digest("hex")
+
+/** Throws unless the file is still the one the editor loaded. */
+function unchanged(root: string, path: string, folder: "flows" | "domains", base: unknown, code: string): void {
+  const before = current(root, path, folder)
+  if (base !== undefined && typeof base !== "string") throw new HttpError(400, "invalid_body", "`base_hash` must be a string.")
+  if ((before === undefined ? undefined : digest(before)) !== base) {
+    throw new HttpError(409, code, before === undefined ? "The file was removed since you opened it." : "The file changed since you opened it.", { next: "Load the new version, then save again." })
+  }
+}
+
+/** Written beside the file and renamed over it, so a reader never sees half of it. */
+function replace(path: string, name: string, source: string): void {
+  const temp = join(dirname(path), `.${name}.${randomBytes(6).toString("hex")}.tmp`)
+  try {
+    writeFileSync(temp, source, { flag: "wx" })
+    renameSync(temp, path)
+  } finally { rmSync(temp, { force: true }) }
 }
 
 export function saveFlow(root: string, name: string, body: Record<string, unknown>): Reply {
   const flow = parse(root, name, body.source)
   const path = flowPath(root, name)
-  const before = current(root, path)
-  const base = body.base_hash
-  if (base !== undefined && typeof base !== "string") throw new HttpError(400, "invalid_body", "`base_hash` must be a string.")
-  const hash = before === undefined ? undefined : createHash("sha256").update(before).digest("hex")
-  if (hash !== base) {
-    throw new HttpError(409, "flow_changed", before === undefined ? "The file was removed since you opened it." : "The file changed since you opened it.", { next: "Load the new version, then save again." })
-  }
+  unchanged(root, path, "flows", body.base_hash, "flow_changed")
   if (!flow.def || flow.problems.some((p) => p.severity === "error")) {
     throw new HttpError(422, "invalid_flow", "The flow has errors and was not saved.", { problems: flow.problems })
   }
-  const temp = join(dirname(path), `.${name}.${randomBytes(6).toString("hex")}.tmp`)
-  try {
-    writeFileSync(temp, body.source as string, { flag: "wx" })
-    renameSync(temp, path)
-  } finally { rmSync(temp, { force: true }) }
+  replace(path, name, body.source as string)
   return ok({ flow })
+}
+
+/** The unsaved text of a domain, as the screens would read it. */
+function domainDraft(ctx: ReadContext, name: string, source: unknown) {
+  if (!FLOW_NAME.test(name)) throw new HttpError(400, "invalid_name", "A domain name is lower-case letters, digits, - and _, starting with a letter.")
+  if (typeof source !== "string") throw new HttpError(400, "invalid_body", "`source` must be a string.")
+  const data = screens(ctx)
+  const domain = parseDomain(source, name, data.flows)
+  return { source, domain, summary: domainSummary(data, domain) }
+}
+
+export const validateDomain = (ctx: ReadContext, name: string, body: Record<string, unknown>): Reply =>
+  ok({ domain: domainDraft(ctx, name, body.source).summary } satisfies ValidateDomainPayload)
+
+export function saveDomain(ctx: ReadContext, name: string, body: Record<string, unknown>): Reply {
+  const { source, domain, summary } = domainDraft(ctx, name, body.source)
+  const path = join(ctx.root, ".flows", "domains", `${name}.yaml`)
+  unchanged(ctx.root, path, "domains", body.base_hash, "domain_changed")
+  if (!domain.def) throw new HttpError(422, "invalid_domain", "The domain has errors and was not saved.", { problems: domain.problems })
+  replace(path, name, source)
+  return ok({ domain: summary, hash: domain.hash } satisfies SaveDomainPayload)
 }
 
 const bad = (message: string) => new HttpError(400, "invalid_gesture", message)

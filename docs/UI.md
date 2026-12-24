@@ -79,8 +79,8 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - `data/value`: one value of any shape, drawn by its declared look (`title`, `format`, `unit`) or, without one, by what it is. A list of alike objects is a table, an object is named values, text with markdown marks is set as markdown, a diff is coloured lines.
 - `data/table`: the one table. It sorts by a column, keeps its header in view, scrolls in its own frame and turns numbers to the right.
 - `forms/inputs-form`: the one form. Labels come from `title`, else from the name in plain words. Dates, lists of choices, long text and money each have their control.
-- `ui/split`: a list and what is picked in it, side by side, or one after the other on a phone. Used by Documents and by the waiting list.
-- `ui/section`: a titled block with an optional link and actions. Used by Overview and by dashboards.
+- `blocks/split`: a list and what is picked in it, side by side, or one after the other on a phone. Used by Documents and by the waiting list.
+- `blocks/section`: a titled block with an optional link and actions. Used by Overview and by dashboards.
 
 **Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, runs and actions (Run a flow, Create a flow, switch theme).
 

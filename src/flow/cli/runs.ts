@@ -83,6 +83,9 @@ export const needs: Command = (context, argv) => {
     context.out(`${need.run}  ${need.flow}  ${need.node}${need.index === undefined ? "" : ` --index ${need.index}`}  (${need.request.options.map((o) => o.id).join("|")})`)
     const prompt = clean(need.request.prompt).trim()
     for (const line of (prompt.length > 4000 ? `${prompt.slice(0, 4000)}...` : prompt).split("\n")) context.out(`  ${line}`.trimEnd())
+    for (const [name, spec] of Object.entries(need.request.fields)) {
+      context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : ""].filter(Boolean).join(", ")}`)
+    }
     context.out(`  > ${decideCommand(need)}`)
   }
   return 0

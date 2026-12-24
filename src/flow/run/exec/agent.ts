@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { familyOf } from "../../../config.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
+import { promptSchema } from "../../def/value/look.ts"
 import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type FlowsConfig, type Json, type Usage } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import { changes, snapshot, type Snapshot } from "./access.ts"
@@ -46,7 +47,7 @@ export function buildPrompt(job: AgentJob): { prompt: string; system?: string } 
     parts.push(`## Skill: ${name}\n\n${text.trim()}`)
   }
   parts.push(DATA_NOTE)
-  if (node.output) parts.push(`## Output\n\nEnd your reply with one JSON value that matches this schema:\n\n\`\`\`json\n${JSON.stringify(node.output, null, 2)}\n\`\`\``)
+  if (node.output) parts.push(`## Output\n\nEnd your reply with one JSON value that matches this schema:\n\n\`\`\`json\n${JSON.stringify(promptSchema(node.output), null, 2)}\n\`\`\``)
   return { prompt: parts.join("\n\n"), system: node.system === undefined ? undefined : render(node.system) }
 }
 

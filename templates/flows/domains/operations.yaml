@@ -14,6 +14,7 @@ screens:
       - { id: you, title: Needs you, status: [waiting, paused] }
       - { id: done, status: [succeeded] }
       - { id: failed, status: [failed, cancelled] }
+  - { id: report, type: form, title: Report an incident, flow: incident-triage, submit: Write it up }
   - { id: history, type: timeline, days: 30 }
   - { id: needs, type: needs }
   - { id: map, type: graph }

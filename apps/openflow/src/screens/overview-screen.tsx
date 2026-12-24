@@ -1,10 +1,11 @@
 import { useState } from "react"
 import { Link } from "expo-router"
-import type { FlowsPayload, RunsPayload, RunSummary } from "../../../../src/flow/web/contract.ts"
+import type { DomainsPayload, FlowsPayload, RunsPayload, RunSummary } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useRunStates } from "../api/use-graphs.ts"
 import { useNow } from "../api/use-now.ts"
 import { useResource } from "../api/use-resource.ts"
+import { DomainMark } from "../domain-edit/mark"
 import { Strip } from "../graph/strip"
 import { elapsed } from "../model/format.ts"
 import { isMoving, sortByTitle } from "../model/groups.ts"
@@ -13,7 +14,9 @@ import { useShell } from "../shell/context.ts"
 import { Empty, Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Input } from "../ui/field"
+import { Section } from "../blocks/section"
 import { Status } from "../ui/status"
+import { domainHref } from "../views/model/screens.ts"
 import { FlowRows } from "./flow-rows"
 import { runPlace } from "./run-table"
 import { WaitingList } from "./waiting-list"
@@ -51,6 +54,7 @@ export function OverviewScreen() {
   const shell = useShell()
   const found = useResource<FlowsPayload>(flow.client, "/flows", flowsKey(flow.live))
   const recent = useResource<RunsPayload>(flow.client, "/runs?limit=100", runsKey(flow.live))
+  const domains = useResource<DomainsPayload>(flow.client, "/domains", flowsKey(flow.live)).data?.domains ?? []
   const [search, setSearch] = useState("")
   const flows = found.data?.flows
   const moving = recent.data?.runs.filter((r) => isMoving(r.status)) ?? []
@@ -65,27 +69,32 @@ export function OverviewScreen() {
         {found.error ? <LoadError error={found.error} /> : null}
         {!flows && found.loading ? <Loading lines={6} /> : null}
         {flow.needs.length ? (
-          <section aria-labelledby="h-waiting">
-            <div className="of-section-head"><h2 id="h-waiting">Waiting for you</h2></div>
-            <WaitingList needs={flow.needs} />
-          </section>
+          <Section title="Waiting for you" count={flow.needs.length}>
+            <WaitingList needs={flow.needs} limit={5} more="/needs" />
+          </Section>
         ) : null}
         {moving.length ? (
-          <section aria-labelledby="h-running">
-            <div className="of-section-head"><h2 id="h-running">Running now</h2></div>
+          <Section title="Running now">
             <Running runs={moving} titles={titles} />
-          </section>
+          </Section>
+        ) : null}
+        {domains.length ? (
+          <Section title="Domains" href="/domain">
+            <div className="of-domain-links">
+              {sortByTitle(domains).map((domain) => (
+                <Link key={domain.name} href={domainHref(domain.name)}>
+                  <DomainMark color={domain.color} />
+                  <span>{domain.title ?? domain.name}</span>
+                </Link>
+              ))}
+            </div>
+          </Section>
         ) : null}
         {flows && !flows.length ? <Empty title="No flows yet" body="A flow is a line of steps run by agents, scripts and people. Create one here, or add a YAML file under .flows/flows/." action={create} /> : null}
         {flows?.length ? (
-          <section aria-labelledby="h-flows">
-            <div className="of-section-head">
-              <h2 id="h-flows">Flows</h2>
-              <div className="search"><Input value={search} onChange={setSearch} label="Search flows" placeholder="Search flows" /></div>
-              {create}
-            </div>
+          <Section title="Flows" actions={<><div className="search"><Input value={search} onChange={setSearch} label="Search flows" placeholder="Search flows" /></div>{create}</>}>
             {shown.length ? <FlowRows flows={shown} /> : <Empty title={`No flow matches "${search.trim()}"`} action={<Button onPress={() => setSearch("")}>Clear the search</Button>} />}
-          </section>
+          </Section>
         ) : null}
       </div>
     </div>

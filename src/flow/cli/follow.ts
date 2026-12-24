@@ -63,7 +63,7 @@ async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promi
     }
     const values: [string, Json][] = []
     for (const [name, spec] of Object.entries(fields)) {
-      const answer = await question(`${name} (${spec.type}${spec.required ? ", required" : ""}): `)
+      const answer = await question(`${spec.title ? `${oneLine(spec.title)} [${name}]` : name} (${spec.format ?? spec.type}${spec.required ? ", required" : ""}): `)
       if (answer !== "") values.push([name, fieldValue(spec.type, answer)])
     }
     const note = await question("note: ")

@@ -1,9 +1,60 @@
+import { useEffect, useRef, type ReactNode } from "react"
 import type { InputSpec } from "../../../../src/flow/types.ts"
-import { enumOptions, type FormValues } from "../model/inputs.ts"
-import { Field, Input, Switch, TextArea } from "../ui/field"
+import { plainName } from "../data/format.ts"
+import { enumOptions, isList, listEntries, parseDuration, type FormValues } from "../model/inputs.ts"
+import { Field, Switch } from "../ui/field"
 import { Select } from "../ui/select"
 import { Stack } from "../ui/row"
+import { CheckList, Choices, EntryList, GrowingText, TypedInput } from "./controls"
+import "../styles/data.css"
 
+type Control = { spec: InputSpec; label: string; raw: string | boolean | undefined; set: (value: string | boolean) => void; autoFocus?: boolean }
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
+
+/** Only `format` decides the control: a name or a description never does. */
+function control({ spec, label, raw, set, autoFocus }: Control): ReactNode {
+  const text = typeof raw === "string" ? raw : ""
+  const shared = { value: text, onChange: set, label, autoFocus }
+  if (spec.enum) {
+    const options = enumOptions(spec)
+    const short = spec.enum.length <= 4 && options.every((o) => o.label.length <= 16)
+    return short
+      ? <Choices value={text} options={options.filter((o) => o.value !== "" || !spec.required)} onChange={set} label={label} />
+      : <Select value={text} options={options} onChange={set} label={label} />
+  }
+  if (spec.type === "boolean") return <Switch checked={raw === true} onChange={set} label={spec.description ?? (raw === true ? "Yes" : "No")} />
+  if (isList(spec)) {
+    const list = listEntries(raw)
+    const change = (next: string[]) => set(JSON.stringify(next))
+    return spec.items ? <CheckList items={spec.items} chosen={list} onChange={change} label={label} /> : <EntryList entries={list} onChange={change} label={label} />
+  }
+  if (spec.type === "json") return <GrowingText {...shared} mono />
+  if (spec.type === "number") {
+    if (spec.format === "duration") {
+      const seconds = parseDuration(text)
+      return (
+        <>
+          <TypedInput {...shared} />
+          <span className="hint">{seconds === undefined ? "Such as 1h 30m. A number alone is seconds." : `${seconds} seconds`}</span>
+        </>
+      )
+    }
+    return <TypedInput {...shared} inputMode="decimal" unit={spec.format === "percent" ? "%" : spec.unit} />
+  }
+  const format = spec.format
+  if (format === "multiline" || format === "markdown" || format === "code" || format === "diff") return <GrowingText {...shared} mono={format === "code" || format === "diff"} />
+  // A date field cannot show text in another shape, so such a default stays editable as text.
+  if (format === "date") return <TypedInput {...shared} type={!text || DATE.test(text) ? "date" : "text"} />
+  if (format === "datetime") return <TypedInput {...shared} type={!text || MOMENT.test(text) ? "datetime-local" : "text"} />
+  return <TypedInput {...shared} type={format === "url" || format === "email" ? format : "text"} unit={spec.unit} />
+}
+
+/**
+ * The one form. A label is the `title`, else the name in plain words. Optional fields are the ones marked.
+ * `errors` arrive on submit, and focus moves to the first field that has one.
+ */
 export function InputsForm({ specs, values, errors, onChange, autoFocus }: {
   autoFocus?: boolean
   specs: Record<string, InputSpec>
@@ -11,28 +62,29 @@ export function InputsForm({ specs, values, errors, onChange, autoFocus }: {
   errors: Record<string, string>
   onChange: (values: FormValues) => void
 }) {
-  const set = (name: string, value: string | boolean) => onChange({ ...values, [name]: value })
+  const form = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const at = Object.keys(specs).findIndex((name) => errors[name])
+    if (at < 0) return
+    form.current?.querySelectorAll("[data-field]")[at]?.querySelector<HTMLElement>('input, textarea, select, [role="radio"][tabindex="0"], button')?.focus()
+  }, [errors])
   if (!Object.keys(specs).length) return null
   return (
-    <Stack gap={12}>
-      {Object.entries(specs).map(([name, spec], i) => {
-        const label = spec.required ? `${name} (required)` : name
-        const value = values[name]
-        const text = typeof value === "string" ? value : ""
-        return (
-          <Field key={name} label={label} hint={spec.description} error={errors[name]}>
-            {spec.enum ? (
-              <Select value={text} options={enumOptions(spec)} onChange={(v) => set(name, v)} label={name} />
-            ) : spec.type === "boolean" ? (
-              <Switch checked={value === true} onChange={(v) => set(name, v)} label={value === true ? "Yes" : "No"} />
-            ) : spec.type === "json" ? (
-              <TextArea value={text} onChange={(v) => set(name, v)} label={name} placeholder='{"key": "value"}' mono />
-            ) : (
-              <Input autoFocus={autoFocus && i === 0} value={text} onChange={(v) => set(name, v)} label={name} inputMode={spec.type === "number" ? "decimal" : "text"} />
-            )}
-          </Field>
-        )
-      })}
-    </Stack>
+    <div ref={form}>
+      <Stack gap={12}>
+        {Object.entries(specs).map(([name, spec], i) => {
+          const title = spec.title ?? plainName(name)
+          const flag = spec.type === "boolean" && !spec.enum
+          const set = (value: string | boolean) => onChange({ ...values, [name]: value })
+          return (
+            <div key={name} data-field={name}>
+              <Field label={spec.required || flag ? title : `${title} (optional)`} hint={flag ? undefined : spec.description} error={errors[name]}>
+                {control({ spec, label: title, raw: values[name], set, autoFocus: autoFocus && i === 0 })}
+              </Field>
+            </div>
+          )
+        })}
+      </Stack>
+    </div>
   )
 }

@@ -68,6 +68,30 @@ Defaults: `concurrency: 4`, `retry: {max: 0, delay: 1s, backoff: 2}`, script `sh
 
 `budget: { cost_usd, tokens }` on a flow limits what one run of it may spend; see Budgets. An agent node takes `access: read`; see Read-only agents.
 
+## How values look
+
+Run inputs, `fields` of a human node, and the `output` schema of an agent or script node (at any depth) take `title` (the label), `format` and `unit`. Screens, forms and the terminal use them. They reach `RunState`, `HumanRequest.fields` and the API as written.
+
+```yaml
+inputs:
+  due:     { type: string, title: Due date, format: date }
+  budget:  { type: number, format: money, unit: EUR }
+  regions: { type: json, format: list, items: [eu, us, apac] }
+```
+
+| `format` | Type | Meaning |
+| --- | --- | --- |
+| `multiline`, `markdown`, `code`, `diff` | `string` | long text, and how it is set |
+| `date`, `datetime`, `email`, `url` | `string` | checked, see below |
+| `duration` | `number` | seconds |
+| `money` | `number` | `unit` is a currency code of three capital letters |
+| `percent` | `number` | 0 to 100 |
+| `list` | input `json`, output `array` | several entries; `items` of an input lists the choices offered, without it the person types them |
+
+`unit` is otherwise a word after the number (kg, pages). An unknown format, one that does not suit the type, and `items` without `format: list` are errors. Table columns, board card values and `documents` screens take looks too.
+
+A format does not change which values are valid, with one rule: a `date` (`YYYY-MM-DD`, a real day), `datetime` (ISO 8601 such as `2026-03-01T14:30`, a zone is optional), `email` or `url` (`http` or `https`) given as a run input (also by a subflow node or a trigger), a default, an `enum` value or a human field must be written as one. An optional value may be empty. `items` are suggestions and are not enforced. Agent and script outputs are never rejected for their format. In the output contract put in an agent's prompt, `format` and `unit` are turned into words in `description` (`due` above would read `YYYY-MM-DD`), so the schema stays plain JSON Schema.
+
 ## Named models
 
 `models:` in the config names models, and an agent node says the name: `model: reviewer`.
@@ -213,13 +237,33 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 
 | Type | Keys | Shows |
 | --- | --- | --- |
-| `board` | `columns: [{id, title, status, nodes, when}]` | one card per run, at most 50 sent per column, with the exact count |
+| `board` | `columns: [{id, title, status, nodes, when}]`, `card: [{title, value, format, unit}]` | one card per run, at most 50 sent per column, with the exact count. `card` adds at most 6 values to each card |
 | `graph` | `flow` | a domain: the flows, their subflow calls and flow triggers, with run counts. A flow, or with `flow:`, its nodes and edges |
 | `timeline` | `days` (7) | runs that are still going or ended in the window, at most 200 |
-| `table` | `columns: [{title, value}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
+| `table` | `columns: [{title, value, format, unit}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
 | `needs` | | decisions, interrupted nodes and runs paused over their budget, in child runs too |
 | `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |
 | `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow |
+| `form` | `flow`, `intro`, `submit` | a page to start `flow` from: its inputs, a button labelled `submit`, the 10 latest runs of it |
+| `documents` | `value`, `name`, `format` | what runs wrote, read as pages |
+| `calendar` | `date` | a month of runs on their day, and what schedules will start |
+| `dashboard` | `blocks: [{screen, width}]` | other screens of the same owner side by side |
+
+```yaml
+screens:
+  - { id: report, type: form, flow: incident-triage, intro: Say what you saw., submit: Write it up }
+  - { id: docs, type: documents, value: nodes.draft.output.text, name: inputs.request, format: markdown }
+  - { id: due, type: calendar, date: inputs.due }
+  - { id: home, type: dashboard, blocks: [ { screen: docs, width: half }, { screen: due, width: half } ] }
+```
+
+**form**: `flow` is required in a domain with more than one flow; a flow's own form needs none.
+
+**documents**: `value` is an expression with the same names as a table cell; a run where it is null or fails has no document. `name` gives the title, else the run title, else the flow title. The list is newest first (by end, or creation while running), at most 100, each with a plain-text excerpt of up to 200 characters; the newest 500 runs are looked at, and `total` counts the documents among them. The one asked for with `?run=`, else the newest, is sent whole, cut at 1 MB with a problem. Its look is the screen's `format`, and the `title`, `format` and `unit` of the output schema when `value` is a plain `nodes.x.output.y` path.
+
+**calendar**: days are local, weeks start on Monday, and `?month=YYYY-MM` picks the month (else the current one); `from` and `to` cover the weeks it touches. A run sits on the day it was created, or on the day `date` gives (a `YYYY-MM-DD`, or an ISO date and time, taken as its local day); runs whose `date` gives no day are counted in `undated` (with `date`, the newest 1000 runs are looked at). At most 500 runs are sent. `planned` holds what `cron` and `every` triggers of the screen's flows will start from now to the end of the range, at most 200; for `every` it counts from the host's last firing.
+
+**dashboard**: `screen` is the id of another screen of the same owner, never a dashboard or a form; `width` is `full` (default), `half` or `third`. The payload names each block's title and type, and the page reads each screen on its own.
 
 A **card** is a run of one of the screen's flows that has no run of those flows above it: a `build-task` run started by `bug-fix` is part of the `bug-fix` card, and is a card of its own on a screen that has `build-task` but not `bug-fix`. A card at a subflow node shows the nodes of the child runs, and `nodes:` in a column matches those as well as the subflow node.
 
@@ -233,7 +277,9 @@ A run summary (`RunSummary`) has `usage` (the run's own attempts) and `usage_tot
 
 Saving a flow and `POST /api/flow/validate` run the checks of `openflow validate` with the unsaved text in place of the file: subflow inputs, cycles, flow triggers, cron expressions and the commit warning. Only errors of that flow refuse a save; errors it would cause in other flows are warnings that name them.
 
-Payloads (`DomainsPayload`, `DomainPayload`, `ScreenPayload` in `web/contract.ts`) hold titles, statuses, ids, times and counts, never prompts, outputs or logs; table cells are what the table asked for. `GET /api/flow/domains`, `/api/flow/domains/:name`, `/api/flow/screens/<flow|domain>/:owner/:id`. A change to a domain file sends the `flows` stream event.
+Payloads (`DomainsPayload`, `DomainPayload`, `ScreenPayload` in `web/contract.ts`) hold titles, statuses, ids, times and counts, never prompts, outputs or logs; table cells, card values and documents are what the screen asked for. `GET /api/flow/domains`, `/api/flow/domains/:name`, `/api/flow/screens/<flow|domain>/:owner/:id`. A change to a domain file sends the `flows` stream event.
+
+`GET /api/flow/domains/:name` also has the file's `source` and `hash`, for a file that does not load too, so it can be fixed. `PUT /api/flow/domains/:name` `{source, base_hash}` saves it by the rules of saving a flow: write mode only, a domain name, no link out of the project, `409 domain_changed` when the file is no longer the one read (omit `base_hash` to create it), `422 invalid_domain` with `problems` when it has errors, and the file is replaced in one step. The reply is `{domain, hash}`. `POST /api/flow/domains/:name/validate` `{source}` answers `{domain}` as the unsaved text would read.
 
 `openflow domains`, `openflow domain <name>` and `openflow board [domain|flow]` show the same in a terminal; `--json` prints the payload. `board` with no name covers every flow.
 

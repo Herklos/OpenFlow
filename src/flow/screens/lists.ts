@@ -1,7 +1,8 @@
 // timeline, table and needs.
-import type { Json, Screen } from "../types.ts"
-import type { ScreenNeed, TableCell } from "../web/contract.ts"
-import { card, cardRuns, cut, DONE, evaluateSafely, lineage, runScope, type Report, type ScreenData } from "./data.ts"
+import type { Screen } from "../types.ts"
+import type { ScreenNeed } from "../web/contract.ts"
+import { card, cardRuns, cut, DONE, lineage, type Report, type ScreenData } from "./data.ts"
+import { cells, heads } from "./values.ts"
 
 const BARS_MAX = 200
 const ROWS_MAX = 100
@@ -16,21 +17,13 @@ export function timeline(data: ScreenData, screen: Screen & { type: "timeline" }
   }
 }
 
-const cell = (value: Json): TableCell => {
-  if (value === null || typeof value === "boolean" || typeof value === "number") return value
-  return cut(typeof value === "string" ? value : JSON.stringify(value))
-}
-
 export function table(data: ScreenData, screen: Screen & { type: "table" }, scope: ReadonlySet<string>, report: Report) {
   const runs = cardRuns(data, scope)
   const rows = runs.slice(0, ROWS_MAX).flatMap((run) => {
-    const full = data.run(run.id)
-    if (!full) return []
-    const values = runScope(data, run, full)
-    const cells = screen.columns.map((column, i) => cell(evaluateSafely(report, `columns.${i}.value`, column.value, values, run.id)))
-    return [{ run: run.id, flow: run.flow, title: run.title ? cut(run.title) : undefined, status: run.status, cells }]
+    const found = cells(data, run, screen.columns, report, "columns")
+    return found ? [{ run: run.id, flow: run.flow, title: run.title ? cut(run.title) : undefined, status: run.status, cells: found }] : []
   })
-  return { type: "table" as const, columns: screen.columns.map((column) => column.title), total: runs.length, rows }
+  return { type: "table" as const, columns: heads(screen.columns), total: runs.length, rows }
 }
 
 /** What waits for a person in these flows, child runs included, oldest first. */

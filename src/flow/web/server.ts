@@ -9,7 +9,7 @@ import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from 
 import { handleRead, type ReadContext } from "./reads.ts"
 import { createRunIndex } from "./runs.ts"
 import { createStream } from "./stream.ts"
-import { createGestures, saveFlow, validate } from "./writes.ts"
+import { createGestures, saveDomain, saveFlow, validate, validateDomain } from "./writes.ts"
 
 export type FlowWebOptions = {
   root: string
@@ -66,6 +66,12 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     } else if (method === "PUT" && parts.length === 2 && parts[0] === "flows") {
       writable(req)
       return saveFlow(root, parts[1]!, await readJson(req, SOURCE_BODY_MAX))
+    } else if (method === "PUT" && parts.length === 2 && parts[0] === "domains") {
+      writable(req)
+      return saveDomain(context, parts[1]!, await readJson(req, SOURCE_BODY_MAX))
+    } else if (method === "POST" && parts.length === 3 && parts[0] === "domains" && parts[2] === "validate") {
+      requireWrite(req)
+      return validateDomain(context, parts[1]!, await readJson(req, SOURCE_BODY_MAX))
     } else if (method === "POST" && parts.length === 1 && parts[0] === "validate") {
       requireWrite(req)
       return validate(root, await readJson(req, SOURCE_BODY_MAX))

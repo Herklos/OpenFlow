@@ -1,0 +1,117 @@
+// Controls bound to one value of the domain file, with the problems that belong to it.
+import { useRef, useState, type ReactNode } from "react"
+import type { Problem } from "../../../../src/flow/types.ts"
+import type { Ref } from "../edit/model/available.ts"
+import { at } from "../edit/model/problems.ts"
+import { RefPicker, Setting } from "../edit/ui/controls"
+import { Button, Input, Select, TextArea, type SelectOption } from "../ui"
+import { set, valueAt, type Path, type Plain } from "./model.ts"
+import type { DomainEditor } from "./use-domain-editor.ts"
+
+export type Where = { editor: DomainEditor; path: Path }
+
+export const textAt = (editor: DomainEditor, path: Path): string => {
+  const value = valueAt(editor.data, path)
+  return value === undefined || value === null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value)
+}
+export const problemsAt = (editor: DomainEditor, path: Path): Problem[] => at(editor.problems, undefined, path.join("."))
+export const write = (editor: DomainEditor, path: Path, value: Plain | undefined, label?: string) =>
+  editor.apply((text) => set(text, path, value), label ?? `Edit ${String(path[path.length - 1])}`, path.join("."))
+
+/** The problems of `path` that no field below shows: the map itself, and keys the form does not have. */
+export function Rest({ editor, path, known }: Where & { known: string[] }) {
+  const prefix = path.join(".")
+  const rest = editor.problems.filter((p) => p.path === prefix || (p.path.startsWith(`${prefix}.`) && !known.includes(p.path.slice(prefix.length + 1).split(".")[0]!)))
+  return <Errors problems={rest} />
+}
+
+export function Errors({ problems }: { problems: Problem[] }) {
+  return <>{problems.map((p, i) => <p key={i} className={p.severity === "error" ? "of-ed-error" : "of-ed-hint"} role="alert">{p.message}</p>)}</>
+}
+
+type Common = Where & { label: string; hint?: string; placeholder?: string; mono?: boolean }
+
+export function TextField({ editor, path, label, hint, placeholder, mono, long }: Common & { long?: boolean }) {
+  const Control = long ? TextArea : Input
+  return (
+    <Setting label={label} hint={hint} problems={problemsAt(editor, path)} onBlur={editor.seal}>
+      <Control value={textAt(editor, path)} onChange={(v: string) => write(editor, path, v)} placeholder={placeholder} mono={mono} />
+    </Setting>
+  )
+}
+
+export function NumberField({ editor, path, label, hint, placeholder }: Common) {
+  return (
+    <Setting label={label} hint={hint} problems={problemsAt(editor, path)} onBlur={editor.seal}>
+      <Input inputMode="numeric" value={textAt(editor, path)} placeholder={placeholder} onChange={(v) => { if (/^\d*$/.test(v)) write(editor, path, v === "" ? undefined : Number(v)) }} />
+    </Setting>
+  )
+}
+
+export function SelectField({ editor, path, label, hint, options }: Common & { options: SelectOption[] }) {
+  const value = textAt(editor, path)
+  const all = options.some((o) => o.value === value) ? options : [...options, { value, label: value ? `${value} (not found)` : "Choose one" }]
+  return (
+    <Setting label={label} hint={hint} problems={problemsAt(editor, path)}>
+      <Select value={value} options={all} onChange={(v) => { write(editor, path, v); editor.seal() }} />
+    </Setting>
+  )
+}
+
+/** An expression, with a menu that puts an input or a step's output at the cursor. */
+export function ExprField({ editor, path, label, hint, placeholder, refs }: Common & { refs: Ref[] }) {
+  const box = useRef<HTMLDivElement>(null)
+  const value = textAt(editor, path)
+  const insert = (ref: string) => {
+    const field = box.current?.querySelector("input")
+    const start = field?.selectionStart ?? value.length
+    const end = field?.selectionEnd ?? value.length
+    write(editor, path, value.slice(0, start) + ref + value.slice(end))
+    editor.seal()
+    requestAnimationFrame(() => { field?.focus(); field?.setSelectionRange(start + ref.length, start + ref.length) })
+  }
+  return (
+    <div ref={box}>
+      <Setting label={label} hint={hint} problems={problemsAt(editor, path)} onBlur={editor.seal}>
+        <Input mono value={value} onChange={(v) => write(editor, path, v)} placeholder={placeholder} />
+      </Setting>
+      <RefPicker refs={refs} onPick={insert} />
+    </div>
+  )
+}
+
+/** A value that is committed when the field is left, so a half-typed name never renames anything. */
+export function CommitField({ value, label, hint, problems, onCommit }: { value: string; label: string; hint?: string; problems?: Problem[]; onCommit: (next: string) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  const commit = () => { if (typed !== null && typed !== value) onCommit(typed); setTyped(null) }
+  return (
+    <Setting label={label} hint={hint} problems={problems} onBlur={commit}>
+      <Input mono value={typed ?? value} onChange={setTyped} onEnter={commit} />
+    </Setting>
+  )
+}
+
+export function Icon({ d }: { d: string }) {
+  return <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+}
+
+/** Up, down and remove for one item of an ordered list. */
+export function Order({ name, index, count, onMove, onRemove }: { name: string; index: number; count: number; onMove: (to: number) => void; onRemove?: () => void }) {
+  return (
+    <span className="of-order">
+      <Button kind="quiet" small label={`Move ${name} up`} disabled={index === 0} onPress={() => onMove(index - 1)}><Icon d="M3 8.500 7 4.500l4 4" /></Button>
+      <Button kind="quiet" small label={`Move ${name} down`} disabled={index >= count - 1} onPress={() => onMove(index + 1)}><Icon d="M3 5.500 7 9.500l4-4" /></Button>
+      {onRemove ? <Button kind="quiet" small label={`Remove ${name}`} onPress={onRemove}><Icon d="M3.500 3.500l7 7M10.500 3.500l-7 7" /></Button> : null}
+    </span>
+  )
+}
+
+export function Item({ title, order, children }: { title: string; order: ReactNode; children: ReactNode }) {
+  return (
+    <fieldset className="of-ed-block">
+      <legend className="of-hidden">{title}</legend>
+      <div className="head"><h3>{title}</h3>{order}</div>
+      {children}
+    </fieldset>
+  )
+}

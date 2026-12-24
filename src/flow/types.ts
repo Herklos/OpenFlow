@@ -2,7 +2,10 @@
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 
 // ---- definition: .flows/flows/<name>.yaml ------------------------------------------------------------------
-/** How a value is shown and asked for. It never changes which values are valid. */
+/**
+ * How a value is shown and asked for. It does not change which values are valid, with one rule: a `date`, `datetime`,
+ * `email` or `url` given as a run input or by a person must be written as one. Agent outputs are never rejected for it.
+ */
 export type Format = "multiline" | "markdown" | "code" | "diff" | "date" | "datetime" | "duration" | "email" | "url" | "money" | "percent" | "list"
 /** `unit`: a currency code with `money` (EUR), else a word after the number (kg, pages). `duration` is in seconds. */
 export type Look = { title?: string; format?: Format; unit?: string }

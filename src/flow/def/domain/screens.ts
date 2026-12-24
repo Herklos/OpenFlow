@@ -1,22 +1,29 @@
 // `screens:` of a flow or of a domain.
-import type { BoardColumn, Json, RunStatus, Screen, ScreenType } from "../../types.ts"
+import type { BoardColumn, DashboardBlock, Json, RunStatus, Screen, ScreenType, ValueColumn } from "../../types.ts"
 import { at, ID, knownKeys, Problems, Reader } from "../check.ts"
 import { isObject } from "../expr-eval.ts"
 import { references } from "../expr-parse.ts"
 import { checkExpression, type RefContext } from "../refs.ts"
+import { looks } from "../value/look.ts"
+import { valueColumns } from "./values.ts"
 
 /** A flow's screens know its inputs and nodes; a domain's span several flows. */
 export type ScreenOwner =
   | { kind: "flow"; refs: RefContext; flowNames?: string[] }
   | { kind: "domain"; flows: string[]; flowNames: string[]; nodes: Set<string> }
 
-const TYPES: readonly ScreenType[] = ["graph", "board", "timeline", "table", "needs", "connectors", "metrics"]
+const TYPES: readonly ScreenType[] = ["graph", "board", "timeline", "table", "needs", "connectors", "metrics", "form", "documents", "calendar", "dashboard"]
 const STATUSES: readonly RunStatus[] = ["queued", "running", "waiting", "paused", "succeeded", "failed", "cancelled"]
-const KEYS: Record<ScreenType, string[]> = { graph: ["flow"], board: ["columns"], timeline: ["days"], table: ["columns"], needs: [], connectors: [], metrics: ["days"] }
+const KEYS: Record<ScreenType, string[]> = {
+  graph: ["flow"], board: ["columns", "card"], timeline: ["days"], table: ["columns"], needs: [], connectors: [], metrics: ["days"],
+  form: ["flow", "intro", "submit"], documents: ["value", "name", "format"], calendar: ["date"], dashboard: ["blocks"],
+}
 const DEFAULT_DAYS = { timeline: 7, metrics: 30 }
 const MAX_DAYS = 366
+const CARD_MAX = 6
+const WIDTHS = ["full", "half", "third"] as const
 
-export const screenTitle = (type: ScreenType): string => ({ graph: "Graph", board: "Board", timeline: "Timeline", table: "Table", needs: "Needs you", connectors: "Connectors", metrics: "Metrics" })[type]
+export const screenTitle = (type: ScreenType): string => ({ graph: "Graph", board: "Board", timeline: "Timeline", table: "Table", needs: "Needs you", connectors: "Connectors", metrics: "Metrics", form: "Form", documents: "Documents", calendar: "Calendar", dashboard: "Dashboard" })[type]
 
 function expression(problems: Problems, owner: ScreenOwner, path: string, text: string): void {
   if (owner.kind === "flow") return checkExpression(owner.refs, path, text)
@@ -81,16 +88,53 @@ function boardColumns(problems: Problems, owner: ScreenOwner, path: string, raw:
   })
 }
 
-function tableColumns(problems: Problems, owner: ScreenOwner, path: string, raw: Json | undefined): { title: string; value: string }[] {
+function values(problems: Problems, owner: ScreenOwner, path: string, raw: Json | undefined): ValueColumn[] {
+  return valueColumns(problems, path, list(problems, path, raw), (where, text) => expression(problems, owner, where, text))
+}
+
+function form(problems: Problems, owner: ScreenOwner, reader: Reader, members: string[] | undefined) {
+  const out: { type: "form"; flow?: string; intro?: string; submit?: string } = { type: "form" }
+  const flow = reader.string("flow")
+  if (flow !== undefined) {
+    const known = owner.kind === "domain" ? owner.flows : undefined
+    if (known && !known.includes(flow)) problems.error(at(reader.path, "flow"), `"${flow}" is not a flow of this domain`)
+    else if (members && !members.includes(flow)) problems.error(at(reader.path, "flow"), `"${flow}" is not among the screen's flows`)
+    else if (owner.kind === "flow" && owner.flowNames && !owner.flowNames.includes(flow)) problems.error(at(reader.path, "flow"), `unknown flow "${flow}"`)
+    out.flow = flow
+  } else if (owner.kind === "domain" && owner.flows.length > 1) {
+    problems.error(at(reader.path, "flow"), "is required: the domain has several flows")
+  }
+  for (const key of ["intro", "submit"] as const) {
+    const text = reader.string(key)
+    if (text !== undefined) out[key] = text
+  }
+  return out
+}
+
+function documents(problems: Problems, owner: ScreenOwner, reader: Reader) {
+  const value = reader.string("value")
+  if (value === undefined) problems.error(at(reader.path, "value"), "is required")
+  else expression(problems, owner, at(reader.path, "value"), value)
+  const out: { type: "documents"; value: string; name?: string; format?: ValueColumn["format"] } = { type: "documents", value: value ?? "" }
+  const name = reader.string("name")
+  if (name !== undefined) {
+    expression(problems, owner, at(reader.path, "name"), name)
+    out.name = name
+  }
+  const { format } = looks(new Reader(problems, reader.path, { format: reader.get("format") ?? null }))
+  if (format !== undefined) out.format = format
+  return out
+}
+
+/** Blocks are checked against the other screens once all are read. */
+function blocks(problems: Problems, path: string, raw: Json | undefined): DashboardBlock[] {
   return list(problems, path, raw).flatMap(([where, item]) => {
-    knownKeys(problems, where, item, ["title", "value"])
+    knownKeys(problems, where, item, ["screen", "width"])
     const reader = new Reader(problems, where, item)
-    const title = reader.string("title")
-    const value = reader.string("value")
-    if (title === undefined) problems.error(at(where, "title"), "is required")
-    if (value === undefined) problems.error(at(where, "value"), "is required")
-    else expression(problems, owner, at(where, "value"), value)
-    return title === undefined || value === undefined ? [] : [{ title, value }]
+    const screen = reader.string("screen")
+    const width = reader.oneOf("width", WIDTHS) ?? "full"
+    if (screen === undefined) problems.error(at(where, "screen"), "is required")
+    return screen === undefined ? [] : [{ screen, width }]
   })
 }
 
@@ -118,8 +162,23 @@ function screen(problems: Problems, owner: ScreenOwner, path: string, item: Reco
     if (flow !== undefined && owner.flowNames && !owner.flowNames.includes(flow)) problems.error(at(path, "flow"), `unknown flow "${flow}"`)
     return flow === undefined ? { ...base, type } : { ...base, type, flow }
   }
-  if (type === "board") return { ...base, type, columns: boardColumns(problems, owner, at(path, "columns"), reader.get("columns")) }
-  if (type === "table") return { ...base, type, columns: tableColumns(problems, owner, at(path, "columns"), reader.get("columns")) }
+  if (type === "board") {
+    const columns = boardColumns(problems, owner, at(path, "columns"), reader.get("columns"))
+    if (reader.get("card") === undefined) return { ...base, type, columns }
+    const card = values(problems, owner, at(path, "card"), reader.get("card"))
+    if (card.length > CARD_MAX) problems.error(at(path, "card"), `a card holds at most ${CARD_MAX} values`)
+    return { ...base, type, columns, card: card.slice(0, CARD_MAX) }
+  }
+  if (type === "table") return { ...base, type, columns: values(problems, owner, at(path, "columns"), reader.get("columns")) }
+  if (type === "form") return { ...base, ...form(problems, owner, reader, flows) }
+  if (type === "documents") return { ...base, ...documents(problems, owner, reader) }
+  if (type === "calendar") {
+    const date = reader.string("date")
+    if (date === undefined) return { ...base, type }
+    expression(problems, owner, at(path, "date"), date)
+    return { ...base, type, date }
+  }
+  if (type === "dashboard") return { ...base, type, blocks: blocks(problems, at(path, "blocks"), reader.get("blocks")) }
   if (type === "needs" || type === "connectors") return { ...base, type }
   const days = reader.int("days", 1) ?? DEFAULT_DAYS[type]
   if (days > MAX_DAYS) problems.error(at(path, "days"), `must be at most ${MAX_DAYS}`)
@@ -128,11 +187,21 @@ function screen(problems: Problems, owner: ScreenOwner, path: string, item: Reco
 
 export function parseScreens(problems: Problems, path: string, raw: Json, owner: ScreenOwner): Screen[] {
   const seen = new Set<string>()
-  return list(problems, path, raw).flatMap(([where, item]) => {
+  const screens = list(problems, path, raw).flatMap(([where, item]) => {
     const parsed = screen(problems, owner, where, item)
     if (!parsed) return []
     if (seen.has(parsed.id)) problems.error(at(where, "id"), `duplicate screen id "${parsed.id}"`)
     seen.add(parsed.id)
-    return [parsed]
+    return [{ where, parsed }]
   })
+  for (const { where, parsed } of screens) {
+    if (parsed.type !== "dashboard") continue
+    parsed.blocks.forEach((block, i) => {
+      const target = screens.find((s) => s.parsed.id === block.screen)?.parsed
+      const spot = at(at(at(where, "blocks"), i), "screen")
+      if (!target) problems.error(spot, `no screen "${block.screen}" here`)
+      else if (target.type === "dashboard" || target.type === "form") problems.error(spot, `a dashboard cannot hold a ${target.type}`)
+    })
+  }
+  return screens.map((s) => s.parsed)
 }

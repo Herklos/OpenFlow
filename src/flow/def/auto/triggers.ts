@@ -6,6 +6,7 @@ import { references } from "../expr-parse.ts"
 import { checkInputs, matchesType } from "../output.ts"
 import type { RefContext } from "../refs.ts"
 import { segments } from "../template.ts"
+import { formatProblem } from "../value/look.ts"
 
 const KEYS = {
   schedule: ["type", "every", "every_ms", "cron", "inputs"],
@@ -41,7 +42,11 @@ function checkEventInputs(ctx: RefContext, path: string, inputs: Record<string, 
     const where = at(path, `inputs.${name}`)
     const spec = Object.hasOwn(ctx.inputs, name) ? ctx.inputs[name]! : undefined
     if (!spec) ctx.problems.error(where, "unknown input")
-    else if (!walk(where, value) && value !== null && typeof value !== "string" && !matchesType(spec.type, value)) ctx.problems.error(where, `expected ${spec.type}`)
+    else if (!walk(where, value) && value !== null) {
+      const unfit = formatProblem(spec, value)
+      if (typeof value !== "string" && !matchesType(spec.type, value)) ctx.problems.error(where, `expected ${spec.type}`)
+      else if (unfit) ctx.problems.error(where, unfit)
+    }
   }
   for (const [name, spec] of Object.entries(ctx.inputs)) {
     if (spec.required && spec.default === undefined && (!Object.hasOwn(inputs, name) || inputs[name] === null)) ctx.problems.error(at(path, `inputs.${name}`), "is required")

@@ -15,8 +15,15 @@ screens:
       - { id: you, title: Needs you, status: [waiting, paused] }
       - { id: saved, status: [succeeded] }
       - { id: failed, status: [failed, cancelled] }
+  # What was written, to read: drafts too, not only the saved ones.
   - id: documents
+    type: documents
+    value: nodes.draft.output.text || nodes.brief.output.text
+    name: inputs.request || inputs.question
+    format: markdown
+  - id: saved
     type: table
+    title: Saved
     columns:
       - { title: Kind, value: inputs.kind }
       - { title: Saved as, value: nodes.save.output.path }

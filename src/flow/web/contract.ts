@@ -69,6 +69,8 @@ export type DomainPayload = { domain: DomainSummary; source: string; hash: strin
 export type SaveDomainBody = SaveFlowBody
 /** POST /api/flow/domains/:name/validate, body {source}. `screens` is what the unsaved text would give. */
 export type ValidateDomainPayload = { domain: DomainSummary }
+/** The reply to PUT /api/flow/domains/:name. `hash` is the next `base_hash`. */
+export type SaveDomainPayload = { domain: DomainSummary; hash: string }
 
 export type ScreenCard = {
   run: string

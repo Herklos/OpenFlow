@@ -2,7 +2,7 @@ version: 1
 title: Product discovery
 description: Research a question, then write a reviewed and approved brief from it.
 inputs:
-  question: { type: string, required: true }
+  question: { type: string, format: multiline, required: true }
 nodes:
   research:
     type: agent

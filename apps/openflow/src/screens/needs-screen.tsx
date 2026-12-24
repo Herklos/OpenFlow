@@ -1,21 +1,33 @@
 import { useFlow } from "../api/live.tsx"
 import { Empty, Loading, LoadError } from "../ui/banner"
 import { TextLink } from "../ui/text"
-import { WaitingList } from "./waiting-list"
+import { WaitingSplit } from "./waiting-list"
 
 export function NeedsScreen() {
   const flow = useFlow()
+  const some = flow.needs.length > 0
   return (
-    <div className="of-page">
-      <div className="of-column">
-        <section aria-labelledby="h-waiting">
-          <div className="of-section-head"><h1 id="h-waiting">Waiting for you</h1></div>
-          {flow.needsError ? <LoadError error={flow.needsError} /> : null}
-          {flow.needsLoading && !flow.needs.length ? <Loading /> : null}
-          {!flow.needsLoading && !flow.needsError && !flow.needs.length ? <Empty title="Nothing is waiting for you" body="When a flow asks a person to decide, the question appears here." action={<TextLink href="/">See all flows</TextLink>} /> : null}
-          {flow.needs.length ? <WaitingList needs={flow.needs} /> : null}
-        </section>
+    <div className="of-screen">
+      <div className="of-bar">
+        <div className="name">
+          <h1>Waiting for you</h1>
+          {some ? <div className="meta"><span>{flow.needs.length} to answer</span></div> : null}
+        </div>
       </div>
+      {some ? (
+        <>
+          {flow.needsError ? <div className="of-problem-strip"><LoadError error={flow.needsError} /></div> : null}
+          <WaitingSplit needs={flow.needs} />
+        </>
+      ) : (
+        <div className="of-page">
+          <div className="of-column">
+            {flow.needsError ? <LoadError error={flow.needsError} /> : null}
+            {flow.needsLoading ? <Loading /> : null}
+            {!flow.needsLoading && !flow.needsError ? <Empty title="Nothing is waiting for you" body="When a flow asks a person to decide, the question appears here." action={<TextLink href="/">See all flows</TextLink>} /> : null}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

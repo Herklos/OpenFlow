@@ -2,8 +2,8 @@ version: 1
 title: Incident triage
 description: Write up an incident, have it verified and approved, then decide whether to start a fix.
 inputs:
-  incident: { type: string, required: true, description: "What happened, with logs or messages" }
-  check: { type: string, default: npm test }
+  incident: { type: string, title: What happened, format: multiline, required: true, description: "What happened, with logs or messages" }
+  check: { type: string, title: Check command, format: code, default: npm test }
 nodes:
   report:
     type: flow
