@@ -1,0 +1,69 @@
+// What an evaluation is made of and what it leaves behind. The web contract re-exports these.
+import type { Json } from "../types/json.ts"
+
+export type EvalCheck = string | { judge: string; ask: string }
+
+export type CheckResult = { check: string; ok: boolean; why?: string }
+
+/** `error`: the case did not run to a result, which says nothing about its checks. */
+export type AttemptStatus = "passed" | "failed" | "error"
+
+export type EvalAttempt = {
+  case: string
+  model: string
+  prompt: string
+  n: number
+  status: AttemptStatus
+  checks: CheckResult[]
+  error?: string
+  /** What the calls with a known price cost, the judge's included. */
+  cost_usd: number
+  /** Calls whose price is not known: they are not in `cost_usd`. */
+  unpriced_calls: number
+  calls: number
+  ms: number
+  output?: Json
+}
+
+export type EvalJudge = { name: string; model: string; family?: string }
+
+export type EvalResult = {
+  version: 1
+  name: string
+  flow: string
+  node?: string
+  at: string
+  models: string[]
+  prompts: string[]
+  repeat: number
+  judges: EvalJudge[]
+  notes: string[]
+  /** `prompts` and `cases` by name; `flow` is the flow without the prompt and the model that were varied. */
+  hashes: { flow: string; prompts: Record<string, string>; cases: Record<string, string> }
+  attempts: EvalAttempt[]
+  /** Why the evaluation ended before everything was done. */
+  stopped?: string
+  planned: { cases: number; calls: number; cost_usd: number; unpriced_calls: number }
+  cost_usd: number
+  unpriced_calls: number
+  calls: number
+}
+
+export type EvalCell = {
+  model: string
+  prompt: string
+  passed: number
+  failed: number
+  errors: number
+  checks_passed: number
+  checks: number
+  cost_usd: number
+  unpriced_calls: number
+  calls: number
+  ms: number
+}
+
+/** One case where the cells differ, or that did not pass everywhere. `passed of ran` per cell, in the order of `cells`. */
+export type EvalSpread = { case: string; cells: { model: string; prompt: string; passed: number; ran: number; errors: number; why?: string }[] }
+
+export type EvalSummary = { cells: EvalCell[]; cases: EvalSpread[] }

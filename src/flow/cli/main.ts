@@ -3,6 +3,7 @@ import { didYouMean } from "../def/check.ts"
 import { call } from "./connect/call.ts"
 import { connections } from "./connect/connections.ts"
 import { files } from "./artifacts/files.ts"
+import { evaluate } from "./evals/evals.ts"
 import { CliError, USAGE, version, type Command, type Context } from "./common.ts"
 import { doctor } from "./doctor.ts"
 import { board, domain, domains } from "./domains.ts"
@@ -39,6 +40,7 @@ const COMMANDS: Record<string, Entry> = {
   list: { run: list, usage: USAGE.list, summary: "The flows, their required inputs, triggers and last run." },
   show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph." },
   test: { run: test, usage: USAGE.test, summary: "Run the test cases of the flows, with no model." },
+  eval: { run: evaluate, usage: USAGE.eval, summary: "Is a new prompt or model as good? Evaluations: run, add, compare." },
   run: { run, usage: USAGE.run, summary: "Start a run and follow it to its end or to a question." },
   runs: { run: runs, usage: USAGE.runs, summary: "The runs, newest first." },
   status: { run: status, usage: USAGE.status, summary: "One run: its nodes, what they cost and what can be done." },
@@ -81,7 +83,7 @@ const COMMANDS: Record<string, Entry> = {
 /** By what a person wants to do, the most used first. */
 const GROUPS: [string, string[]][] = [
   ["start", ["init", "up", "doctor", "web"]],
-  ["write", ["new", "validate", "test", "list", "show"]],
+  ["write", ["new", "validate", "test", "eval", "list", "show"]],
   ["run", ["run", "cancel", "pause", "resume", "retry"]],
   ["answer", ["needs", "decide", "talk", "say", "rules", "digest"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],

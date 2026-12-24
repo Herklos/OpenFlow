@@ -13,9 +13,10 @@ import { fail, messageOf, type Outcome } from "../run/exec/outcome.ts"
 import { prepare } from "../run/exec/http.ts"
 import { toolArguments } from "../run/exec/tool.ts"
 import { Engine, readEvents } from "../run/index.ts"
+import { hydrate } from "../run/journal.ts"
 import type { EngineOptions } from "../run/index.ts"
 import { textOf, type Scope } from "../run/scope.ts"
-import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowRecord, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
+import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowEvent, type FlowNode, type FlowRecord, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
 import { chatOf } from "../talk/transcript.ts"
 import { nodeAt, type Case, type Step } from "./file.ts"
 import { scratches } from "./scratch.ts"
@@ -26,6 +27,16 @@ const MAX_REAL_MS = 60_000
 const TOP = "r-test"
 /** Failures that mean the flow itself is broken, even when an edge handles them. */
 const BROKEN = new Set(["prompt_failed", "script_setup", "template_failed", "engine_error", "invalid_inputs", "unknown_flow"])
+
+/** For `openflow eval`: some attempts ask real models, and everything else answers as in a test. */
+export type Live = {
+  /** The providers of the scratch project at `root`. */
+  providers: (root: string) => Map<string, AgentProvider>
+  asks: (key: string, node: string, visit: number) => boolean
+  /** Called before the scratch project is removed. */
+  done: (root: string, run: RunState, events: FlowEvent[]) => void
+  timeoutMs: number
+}
 
 export type CaseRun = {
   run?: RunState
@@ -97,7 +108,7 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
 function stubbed(node: FlowNode, step: Step | undefined, flows: Map<string, FlowDef>): Outcome {
   if (step?.kind === "fail") {
     const exit = typeof step.code === "number" ? step.code : 1
-    if (node.type !== "script") return fail(String(step.code ?? "test_failure"), step.message)
+    if (node.type !== "script") return fail(String(step.code ?? "fakefailure"), step.message)
     const code = typeof step.code === "string" ? step.code : "exit_code"
     const output = { stdout: "", stderr: step.message, exit_code: exit }
     return { ...fail(code, step.message ? `exit code ${exit}: ${step.message}` : `exit code ${exit}`), output, exit_code: exit }
@@ -115,7 +126,7 @@ function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map
     async run(request: AgentRequest) {
       const { key, node } = look(request.run, request.node)!
       const step = pick(steps[key], request.visit)
-      if (step?.kind === "fail") throw new ProviderError(String(step.code ?? "test_failure"), step.message)
+      if (step?.kind === "fail") throw new ProviderError(String(step.code ?? "fakefailure"), step.message)
       // A conversation: a reply is words; only the request for the result carries the output contract.
       if (node.type === "chat" && !(node.output && request.prompt.includes("## Output"))) {
         return { text: `test reply of ${node.id}`, session: `s-${request.node}`, model: request.model }
@@ -157,7 +168,7 @@ function seed(root: string, test: Case) {
   for (const { kind, values: { body, ...fields } } of test.records) createRecord(writer, kind, { fields, ...(typeof body === "string" ? { body } : {}) })
 }
 
-export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>, shared?: ReturnType<typeof scratches>): Promise<CaseRun> {
+export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>, shared?: ReturnType<typeof scratches>, live?: Live): Promise<CaseRun> {
   const config = loadConfig(project).config
   // A record node runs on the copy of .flows/; only a script or a subflow needs the files of the project.
   const whole = Object.entries(test.nodes).some(([key, steps]) => steps.some((s) => s.kind === "run") && nodeAt(flows, flows.get(flow)!, key)?.type !== "record")
@@ -168,7 +179,8 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
   const { root } = space
   const settings = (): FlowsConfig => {
     const now = loadConfig(root).config
-    return { ...now, ...standIns(now, flows), worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch }
+    // Real calls are held under the caps of the project by the evaluation, not by this throwaway engine.
+    return { ...now, ...(live ? { limits: undefined } : standIns(now, flows)), worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch }
   }
 
   try { seed(root, test) } catch (e) {
@@ -197,10 +209,25 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     throw new Error(trouble)
   }
   const answer = scripted(look, test.nodes, !!test.records || !!test.expect.records, flows, count, root, settings)
+  const asking = new Set<string>()
+  const real = live?.providers(root)
+  const provider = (name: string): AgentProvider => {
+    const fake = testProvider(name, look, test.nodes, flows)
+    if (!live) return fake
+    return {
+      name,
+      async run(request, onEvent, signal) {
+        const { key } = look(request.run, request.node)!
+        if (!live.asks(key, request.node, request.visit)) return fake.run(request, onEvent, signal)
+        asking.add(`${request.run}/${request.node}`)
+        try { return await real!.get(name)!.run(request, onEvent, signal) } finally { asking.delete(`${request.run}/${request.node}`) }
+      },
+    }
+  }
   const options: EngineOptions = {
     root,
     config: settings,
-    providers: new Map(Object.keys(config.providers).map((name) => [name, testProvider(name, look, test.nodes, flows)])),
+    providers: new Map(Object.keys(config.providers).map((name) => [name, provider(name)])),
     now: () => new Date(Date.now() + skew),
     setTimer: (fn, ms) => (timer = { at: Date.now() + skew + ms, fn }),
     clearTimer: (handle) => { if (handle === timer) timer = undefined },
@@ -212,16 +239,17 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
   engine = new Engine(options)
 
   /** A real script in progress, for which time must pass as it does. */
-  const working = () => whole && [...runs].some((id) => Object.values(engine.get(id)?.nodes ?? {}).some((n) =>
-    n.status === "running" && engine.get(id)!.def.nodes.find((d) => d.id === n.id)!.type === "script"))
+  const working = () => asking.size > 0 || (whole && [...runs].some((id) => Object.values(engine.get(id)?.nodes ?? {}).some((n) =>
+    n.status === "running" && engine.get(id)!.def.nodes.find((d) => d.id === n.id)!.type === "script")))
 
+  const limit = live?.timeoutMs ?? MAX_REAL_MS
   const settle = async (deadline: number) => {
     let quiet = false
     void engine.idle(TOP).then(() => { quiet = true })
     while (!quiet) {
       await new Promise((r) => setImmediate(r))
       if (quiet) break
-      if (Date.now() > deadline) return void (trouble ??= `the case did not end within ${MAX_REAL_MS / 1000}s of real time`)
+      if (Date.now() > deadline) return void (trouble ??= `the case did not end within ${limit / 1000}s of real time`)
       const busy = working()
       if (timer && (!busy || Date.now() + skew >= timer.at)) {
         skew += Math.max(0, timer.at - Date.now() - skew)
@@ -236,7 +264,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     await engine.open()
     const started = await engine.apply({ type: "start", flow, inputs: test.inputs, run: TOP })
     if (!started.ok) return { path: [], taken: [], trouble: `the run did not start: ${started.message}` }
-    const deadline = Date.now() + MAX_REAL_MS
+    const deadline = Date.now() + limit
     while (!trouble) {
       await settle(deadline)
       const need = engine.needs()[0]
@@ -304,6 +332,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
       if (unknown) trouble ??= `expect.records.${kind}: the kind has no field "${unknown}"${didYouMean(unknown, names)}`
       left[kind] = listRecords(root, kind, kinds).records
     }
+    live?.done(root, engine.get(TOP)!, events.map((event) => hydrate(root, TOP, event)))
     return { run: engine.get(TOP), path, taken, records: left, trouble }
   } catch (e) {
     return { path: [], taken: [], trouble: trouble ?? messageOf(e) }

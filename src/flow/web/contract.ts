@@ -1,6 +1,7 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
 import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
@@ -40,6 +41,16 @@ export type LogPayload = { text: string; next: number; size: number }
  * is the person's turn (`done` marks a finished conversation): answer with the gesture `say {run, node, index?, text}` or end it with `decide`.
  */
 export type { ChatMessage, ChatState, ChatTurn } from "../types.ts"
+
+/** GET /api/flow/evals. An evaluation is started in the terminal only. */
+export type EvalsPayload = { evals: { name: string; flow?: string; node?: string; cases?: number; results: number; problems: Problem[]; last?: { at: string; stopped?: string } & EvalSummary }[] }
+/** GET /api/flow/evals/:name : the newest results first, at most 20. */
+export type EvalPayload = {
+  name: string; problems: Problem[]; flow?: string; node?: string; models?: string[]; prompts?: string[]; repeat?: number
+  cases?: { name: string; inputs: Record<string, Json>; checks: EvalCheck[]; expected?: Json; hash: string }[]
+  results: { result: EvalResult; summary: EvalSummary }[]
+}
+export type { EvalAttempt, EvalCell, EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 
 /** GET /api/flow/needs : human nodes and interrupted nodes, oldest first. */
 export type NeedItem = { run: string; flow: string; title?: string; node: string; node_title?: string; index?: number; request: HumanRequest }

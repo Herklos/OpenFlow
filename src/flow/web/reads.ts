@@ -2,6 +2,7 @@
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
 import { basename, join } from "node:path"
 import { loadConfig, loadDomains, loadFlow, loadFlows } from "../def/index.ts"
+import { evalReply, evalsPayload } from "../evals/web.ts"
 import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { hydrateUpTo, nodeDir } from "../run/journal.ts"
@@ -205,8 +206,10 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "limits") return ok(limits(ctx.root))
     if (head === "connections") return ok(connectionRows(ctx.root))
     if (head === "providers") return ok(await providersPayload(ctx.root))
+    if (head === "evals") return ok(evalsPayload(ctx.root))
   }
   if (parts.length === 3 && head === "packs" && tail === "plan") return packPlan(ctx.root, id!)
+  if (parts.length === 2 && head === "evals") return evalReply(ctx.root, id!)
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
   if (parts.length === 2 && head === "domains") return ok(domainPayload(ctx, id!))
   if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!, query))
