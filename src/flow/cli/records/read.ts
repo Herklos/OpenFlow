@@ -31,8 +31,11 @@ export const kinds: Command = (context, argv) => {
   return all.some((k) => !k.def) ? 1 : 0
 }
 
+/** `--sort -amount` reads as two options to the parser. */
+const joinSort = (argv: string[]) => argv.flatMap((arg, i) => (argv[i - 1] === "--sort" && arg.startsWith("-") ? [] : arg === "--sort" && argv[i + 1]?.startsWith("-") ? [`--sort=${argv[i + 1]}`] : [arg]))
+
 export const records: Command = (context, argv) => {
-  const args = parse(argv, { where: "string", sort: "string", limit: "string", json: "boolean" }, 0, 2, USAGE.records)
+  const args = parse(joinSort(argv), { where: "string", sort: "string", limit: "string", json: "boolean" }, 0, 2, USAGE.records)
   const root = projectRoot(context.cwd)
   const [first, second] = args.args
   const all = kindsOf(context, root)
