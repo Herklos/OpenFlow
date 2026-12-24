@@ -1,0 +1,166 @@
+// Script nodes: a process group of its own, output to log.txt, bounded capture, killed as a group.
+import { spawn } from "node:child_process"
+import { accessSync, constants, createWriteStream, mkdirSync, writeFileSync } from "node:fs"
+import { join, resolve, sep } from "node:path"
+import { gitEnv } from "../../../root.ts"
+import { readDenies, sandboxEnv, sandboxUsable, wrapShell } from "../../../sandbox.ts"
+import { renderTemplate, validateOutput } from "../../def/index.ts"
+import type { FlowsConfig, Json, ScriptNode } from "../../types.ts"
+import { nodeDir } from "../journal.ts"
+import { textOf, type Scope } from "../scope.ts"
+import { fail, messageOf, type Outcome } from "./outcome.ts"
+
+const CAPTURE = 8 * 1024 * 1024
+
+export type ScriptJob = {
+  root: string
+  config: FlowsConfig
+  node: ScriptNode
+  run: string
+  visit: number
+  index?: number
+  scope: Scope
+  inputs: Record<string, Json>
+  /** A worktree path, when the node runs in one. */
+  tree?: string
+  killGraceMs: number
+}
+
+const probed = new Map<string, boolean>()
+
+function usable(network: "allow" | "deny"): boolean {
+  const known = probed.get(network)
+  if (known !== undefined) return known
+  const ok = sandboxUsable(process.platform, { network })
+  probed.set(network, ok)
+  return ok
+}
+
+const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
+
+class Tail {
+  private parts: Buffer[] = []
+  private size = 0
+  dropped = false
+
+  add(chunk: Buffer) {
+    this.parts.push(chunk)
+    this.size += chunk.length
+    while (this.size > CAPTURE && this.parts.length) {
+      const over = this.size - CAPTURE
+      const head = this.parts[0]!
+      this.dropped = true
+      if (head.length <= over) this.parts.shift()
+      else this.parts[0] = head.subarray(over)
+      this.size -= Math.min(head.length, over)
+    }
+  }
+
+  text() {
+    return Buffer.concat(this.parts).toString("utf8")
+  }
+}
+
+function executable(path: string): boolean {
+  try { accessSync(path, constants.X_OK); return true } catch { return false }
+}
+
+function prepare(job: ScriptJob) {
+  const { node, scope, root } = job
+  const render = (value: string) => textOf(renderTemplate(value, scope))
+  const dir = nodeDir(root, job.run, node.id, job.visit, job.index)
+  mkdirSync(dir, { recursive: true })
+  const inputs = join(dir, "inputs.json")
+  writeFileSync(inputs, JSON.stringify(job.inputs))
+  const own = Object.fromEntries(Object.entries(node.env).map(([k, v]) => [k, render(v)]))
+  const env: NodeJS.ProcessEnv = { ...gitEnv(), ...own, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: root, OPENFLOW_INPUTS: inputs }
+  const base = job.tree ?? root
+  const cwd = node.cwd ? resolve(base, render(node.cwd)) : base
+  const args = node.args.map(render)
+  let command: string
+  let argv: string[]
+  if (node.run !== undefined) {
+    const script = textOf(renderTemplate(node.run, scope, { shell: true }))
+    argv = [node.shell, "-c", script, node.shell, ...args]
+    command = args.length ? `set -- ${args.map(quote).join(" ")}\n${script}` : script
+  } else {
+    const scripts = join(root, ".flows", "scripts")
+    const file = resolve(scripts, node.file!)
+    if (!file.startsWith(scripts + sep)) throw new Error("file must stay under .flows/scripts/")
+    argv = executable(file) ? [file, ...args] : [node.shell, file, ...args]
+    command = argv.map(quote).join(" ")
+  }
+  if (node.sandbox) {
+    const sb = job.config.sandbox
+    if (!usable(sb.network)) return { refused: true as const }
+    const protectedDirs = [join(root, ".flows")]
+    const deny = readDenies(env, sb.deny_read, sb.allow_read).active
+    const opts = { network: sb.network, env_allow: [...sb.env_allow, "OPENFLOW_*", ...Object.keys(own)] }
+    Object.assign(env, sandboxEnv(protectedDirs, process.platform, deny, opts))
+    argv = ["/bin/sh", "-c", wrapShell(command, node.shell, protectedDirs, process.platform, deny, opts)]
+  }
+  return { refused: false as const, argv, cwd, env, dir, stdin: node.stdin === undefined ? undefined : render(node.stdin) }
+}
+
+export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome> {
+  let ready: ReturnType<typeof prepare>
+  try { ready = prepare(job) } catch (e) { return Promise.resolve(fail("script_setup", messageOf(e))) }
+  if (ready.refused) return Promise.resolve(fail("sandbox_unavailable", "the node asks for a sandbox and none is usable on this machine", false))
+  if (signal.aborted) return Promise.resolve(fail("aborted", "stopped before it started"))
+  const { argv, cwd, env, dir, stdin } = ready
+  return new Promise((done) => {
+    const log = createWriteStream(join(dir, "log.txt"), { flags: "a" })
+    const stdout = new Tail()
+    const stderr = new Tail()
+    const child = spawn(argv[0]!, argv.slice(1), { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] })
+    let hard: NodeJS.Timeout | undefined
+    let linger: NodeJS.Timeout | undefined
+    let finished = false
+    const kill = (sig: NodeJS.Signals) => {
+      if (child.pid === undefined) return
+      try { process.kill(-child.pid, sig) } catch { /* the group is gone */ }
+    }
+    const stop = () => {
+      kill("SIGTERM")
+      hard = setTimeout(() => kill("SIGKILL"), job.killGraceMs)
+    }
+    const end = (outcome: Outcome) => {
+      if (finished) return
+      finished = true
+      clearTimeout(linger)
+      clearTimeout(hard)
+      if (signal.aborted) kill("SIGKILL")
+      signal.removeEventListener("abort", stop)
+      log.end(() => done(outcome))
+    }
+    signal.addEventListener("abort", stop, { once: true })
+    child.stdout.on("data", (c: Buffer) => { stdout.add(c); if (!finished) log.write(c) })
+    child.stderr.on("data", (c: Buffer) => { stderr.add(c); if (!finished) log.write(c) })
+    child.stdin.on("error", () => { /* the script closed stdin early */ })
+    child.stdin.end(stdin ?? "")
+    child.on("error", (e) => end(fail("spawn_failed", e.message)))
+    // A background child that keeps the pipes open would hold the node for ever.
+    child.on("exit", () => {
+      linger = setTimeout(() => {
+        kill("SIGKILL")
+        child.stdout.destroy()
+        child.stderr.destroy()
+      }, job.killGraceMs)
+    })
+    child.on("close", (code, sig) => end(judge(job.node, code, sig, stdout, stderr)))
+  })
+}
+
+function judge(node: ScriptNode, code: number | null, sig: string | null, stdout: Tail, stderr: Tail): Outcome {
+  const exit_code = code ?? undefined
+  const text: Json = { stdout: stdout.text(), stderr: stderr.text(), exit_code: code }
+  if (code === null) return { ...fail("signal", `killed by ${sig}`), output: text }
+  if (!node.ok_codes.includes(code)) return { ...fail("exit_code", `exit code ${code}: ${stderr.text().trim().slice(-500)}`), output: text, exit_code }
+  if (node.output_as !== "json") return { status: "succeeded", output: text, exit_code }
+  if (stdout.dropped) return { ...fail("output_too_large", "stdout is too large to parse as JSON"), exit_code }
+  let value: Json
+  try { value = JSON.parse(stdout.text().trim()) as Json } catch { return { ...fail("invalid_output", "stdout is not JSON"), exit_code } }
+  const problems = node.output ? validateOutput(node.output, value) : []
+  if (problems.length) return { ...fail("invalid_output", problems.join("; ")), output: value, exit_code }
+  return { status: "succeeded", output: value, exit_code }
+}

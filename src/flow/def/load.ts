@@ -1,0 +1,53 @@
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import type { FlowsConfig, LoadedFlow, SubflowNode } from "../types.ts"
+import { findCycle } from "./graph.ts"
+import { parseSource, type Parsed } from "./parse.ts"
+
+function crossCheck(all: Map<string, Parsed>): void {
+  const calls = (name: string): SubflowNode[] => (all.get(name)?.nodes ?? []).filter((node): node is SubflowNode => node.type === "flow")
+  const next = (name: string) => calls(name).map((node) => node.flow).filter((flow) => all.has(flow))
+  for (const [name, parsed] of all) {
+    const report = (path: string, message: string) => parsed.flow.problems.push({ path, message, severity: "error" })
+    for (const node of calls(name)) {
+      const target = all.get(node.flow)
+      if (!target) continue
+      // parseFlow reports a flow that calls itself.
+      const cycle = node.flow === name ? undefined : findCycle([node.flow], (id) => (id === name ? [node.flow] : next(id)))
+      if (cycle?.includes(name)) report(`nodes.${node.id}.flow`, `subflow cycle: ${cycle.join(" -> ")}`)
+      if (!target.inputs) continue
+      for (const key of Object.keys(node.inputs)) {
+        if (!Object.hasOwn(target.inputs, key)) report(`nodes.${node.id}.inputs.${key}`, `flow "${node.flow}" has no input "${key}"`)
+      }
+      for (const [key, spec] of Object.entries(target.inputs)) {
+        if (spec.required && spec.default === undefined && !Object.hasOwn(node.inputs, key)) {
+          report(`nodes.${node.id}.inputs.${key}`, `flow "${node.flow}" requires input "${key}"`)
+        }
+      }
+    }
+  }
+  for (const { flow } of all.values()) if (flow.problems.some((problem) => problem.severity === "error")) delete flow.def
+}
+
+export function loadFlows(root: string, config: FlowsConfig): LoadedFlow[] {
+  const dir = join(root, ".flows", "flows")
+  let files: string[]
+  try {
+    files = readdirSync(dir).filter((file) => file.endsWith(".yaml")).sort()
+  } catch {
+    return []
+  }
+  const flowNames = files.map((file) => file.slice(0, -".yaml".length))
+  const all = new Map(flowNames.map((name): [string, Parsed] => {
+    try {
+      return [name, parseSource(readFileSync(join(dir, `${name}.yaml`), "utf8"), name, { root, config, flowNames })]
+    } catch (error) {
+      const problem = { path: "", message: `cannot read the file: ${(error as Error).message}`, severity: "error" as const }
+      return [name, { flow: { name, file: `.flows/flows/${name}.yaml`, problems: [problem], hash: "" }, nodes: [] }]
+    }
+  }))
+  crossCheck(all)
+  return [...all.values()].map((parsed) => parsed.flow)
+}
+
+export const loadFlow = (root: string, config: FlowsConfig, name: string): LoadedFlow | undefined => loadFlows(root, config).find((flow) => flow.name === name)

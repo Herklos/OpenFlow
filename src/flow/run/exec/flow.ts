@@ -1,0 +1,29 @@
+// Subflow nodes: the definition and inputs of the child run, and what its end means for the parent.
+import { checkInputs, loadFlow, renderTemplate } from "../../def/index.ts"
+import type { FlowsConfig, Json, RunState, SubflowNode } from "../../types.ts"
+import type { Scope } from "../scope.ts"
+import { fail, type Outcome } from "./outcome.ts"
+
+export type Prepared = { ok: true; data: { flow: string; def: RunState["def"]; inputs: Record<string, Json> } } | { ok: false; error: string; message: string }
+
+/** Loads a flow and checks its inputs. Shared by `start` and subflow nodes. */
+export function prepareFlow(root: string, config: FlowsConfig, name: string, raw: Record<string, Json>): Prepared {
+  const loaded = loadFlow(root, config, name)
+  if (!loaded) return { ok: false, error: "unknown_flow", message: `no flow named "${name}"` }
+  const errors = loaded.problems.filter((p) => p.severity === "error")
+  if (!loaded.def || errors.length) return { ok: false, error: "invalid_flow", message: errors.map((p) => `${p.path}: ${p.message}`).join("; ") || "the flow does not load" }
+  const checked = checkInputs(loaded.def, raw)
+  if (checked.problems.length) return { ok: false, error: "invalid_inputs", message: checked.problems.map((p) => `${p.path}: ${p.message}`).join("; ") }
+  return { ok: true, data: { flow: name, def: loaded.def, inputs: checked.inputs } }
+}
+
+export function prepareChild(root: string, config: FlowsConfig, node: SubflowNode, scope: Scope): Prepared {
+  const raw = Object.fromEntries(Object.entries(node.inputs).map(([k, v]) => [k, renderTemplate(v, scope)]))
+  return prepareFlow(root, config, node.flow, raw)
+}
+
+export function childOutcome(child: RunState): Outcome {
+  if (child.status === "succeeded") return { status: "succeeded", output: child.outputs ?? null }
+  if (child.status === "cancelled") return fail("subflow_cancelled", `run ${child.id} was cancelled`, false)
+  return fail("subflow_failed", `run ${child.id} failed: ${child.error?.message ?? child.error?.code ?? "unknown"}`)
+}

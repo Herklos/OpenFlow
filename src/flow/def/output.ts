@@ -1,0 +1,57 @@
+import type { FlowDef, InputSpec, Json, OutputSchema, Problem } from "../types.ts"
+import { equal, isObject } from "./expr-eval.ts"
+
+const typeName = (value: Json): string => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
+
+export function validateOutput(schema: OutputSchema, value: Json): string[] {
+  const errors: string[] = []
+  const check = (s: OutputSchema, v: Json, path: string, depth: number): void => {
+    if (errors.length >= 50 || depth > 50) return
+    if (typeName(v) !== s.type) { errors.push(`${path}: expected ${s.type}, got ${typeName(v)}`); return }
+    if (s.enum && !s.enum.some((option) => equal(option, v))) errors.push(`${path}: must be one of ${JSON.stringify(s.enum)}`)
+    if (Array.isArray(v)) {
+      if (s.items) v.forEach((item, i) => check(s.items!, item, `${path}[${i}]`, depth + 1))
+      return
+    }
+    if (!isObject(v)) return
+    for (const key of s.required ?? []) if (!Object.hasOwn(v, key)) errors.push(`${path}.${key}: is required`)
+    for (const [key, child] of Object.entries(s.properties ?? {})) if (Object.hasOwn(v, key)) check(child, v[key]!, `${path}.${key}`, depth + 1)
+  }
+  check(schema, value, "output", 0)
+  return errors
+}
+
+export const matchesType = (type: InputSpec["type"], value: Json): boolean =>
+  type === "json" || (type === "number" ? typeof value === "number" && Number.isFinite(value) : typeof value === type)
+
+function coerce(type: InputSpec["type"], value: Json): Json | undefined {
+  if (typeof value === "string") {
+    if (type === "number") return value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : undefined
+    if (type === "boolean") return value === "true" ? true : value === "false" ? false : undefined
+    if (type === "json") {
+      try { return JSON.parse(value) as Json } catch { return undefined }
+    }
+  }
+  return matchesType(type, value) ? value : undefined
+}
+
+export function checkInputs(def: Pick<FlowDef, "inputs">, raw: Record<string, Json>): { inputs: Record<string, Json>; problems: Problem[] } {
+  const inputs: [string, Json][] = []
+  const problems: Problem[] = []
+  const fail = (name: string, message: string) => problems.push({ path: `inputs.${name}`, message, severity: "error" })
+  for (const name of Object.keys(raw)) if (!Object.hasOwn(def.inputs, name)) fail(name, "unknown input")
+  for (const [name, spec] of Object.entries(def.inputs)) {
+    let value = Object.hasOwn(raw, name) ? raw[name] : undefined
+    if (value === undefined || value === null) {
+      if (spec.default !== undefined) inputs.push([name, structuredClone(spec.default)])
+      else if (spec.required) fail(name, "is required")
+      continue
+    }
+    const coerced = coerce(spec.type, value)
+    if (coerced === undefined) { fail(name, `expected ${spec.type}, got ${JSON.stringify(value)}`); continue }
+    value = coerced
+    if (spec.enum && !spec.enum.some((option) => equal(option, value!))) fail(name, `must be one of ${JSON.stringify(spec.enum)}`)
+    else inputs.push([name, value])
+  }
+  return { inputs: Object.fromEntries(inputs), problems }
+}

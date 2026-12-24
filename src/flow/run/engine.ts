@@ -1,0 +1,345 @@
+// The engine: journal first, fold, ask the scheduler, act. One per host process.
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import type { Gesture, RunState } from "../types.ts"
+import type { NeedItem } from "../web/contract.ts"
+import { act, finishRun } from "./act.ts"
+import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
+import { applyEvent, foldAll, TERMINAL, unitKey } from "./fold.ts"
+import { applyGesture, type Applied, type GestureHost } from "./gestures.ts"
+import { hydrate, Journal, journalPath, nodeDir, spill } from "./journal.ts"
+import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
+import { listRuns, readRun, runIds } from "./read.ts"
+import { executes, exhaustedUnit, plan, type World } from "./scheduler.ts"
+
+export class Engine {
+  readonly options: EngineOptions
+  private runs = new Map<string, Live>()
+  private jobs = new Set<Promise<void>>()
+  private unwinding = new Map<string, number>()
+  private waiters: { run?: string; resolve: () => void }[] = []
+  private dirty = new Set<string>()
+  private timer: unknown
+  private pumping = false
+  private closed = false
+
+  constructor(options: EngineOptions) {
+    this.options = options
+  }
+
+  async open(): Promise<void> {
+    for (const id of runIds(this.options.root)) {
+      try {
+        const run = readRun(this.options.root, id)
+        if (run && !TERMINAL.has(run.status)) this.reopen(id)
+      } catch (e) {
+        console.error(`openflow: run ${id} cannot be opened: ${messageOf(e)}`)
+      }
+    }
+    for (const live of this.runs.values()) this.interrupt(live)
+    this.pump()
+  }
+
+  /** Attempts that were running when the last host stopped. Waiting people, timers and child runs carry on. */
+  private interrupt(live: Live) {
+    for (const [node, meta] of Object.entries(live.fold.nodes)) {
+      if (!meta.active) continue
+      for (const unit of Object.values(meta.units)) {
+        if (unit.state !== "running" || unit.request || unit.until || unit.child) continue
+        this.emit(live, "node_interrupted", { node, visit: live.fold.run.nodes[node]!.visit, index: unit.index, attempt: unit.attempts })
+      }
+    }
+  }
+
+  async apply(gesture: Gesture): Promise<Applied> {
+    if (this.closed) return { ok: false, error: "closed", message: "the engine is closed" }
+    const result = applyGesture(this.host(), gesture)
+    this.reap()
+    this.pump()
+    return result
+  }
+
+  get(id: string): RunState | undefined {
+    const live = this.runs.get(id)
+    return live ? structuredClone(live.fold.run) : readRun(this.options.root, id)
+  }
+
+  list(): RunState[] {
+    return listRuns(this.options.root)
+  }
+
+  needs(): NeedItem[] {
+    const out: NeedItem[] = []
+    for (const { id, fold } of this.runs.values()) {
+      if (TERMINAL.has(fold.run.status)) continue
+      for (const node of fold.run.def.nodes) {
+        for (const unit of Object.values(fold.nodes[node.id]!.units)) {
+          if (!unit.request) continue
+          out.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.index, request: structuredClone(unit.request) })
+        }
+      }
+    }
+    return out.sort((a, b) => a.request.since.localeCompare(b.request.since))
+  }
+
+  idle(run?: string): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiters.push({ run, resolve })
+      this.wake()
+    })
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return
+    this.closed = true
+    this.disarm()
+    for (const live of this.runs.values()) for (const job of live.jobs.values()) job.controller.abort()
+    let limit: NodeJS.Timeout | undefined
+    await Promise.race([Promise.allSettled([...this.jobs]), new Promise((r) => { limit = setTimeout(r, (this.options.killGraceMs ?? 2000) + 3000) })])
+    clearTimeout(limit)
+    for (const live of this.runs.values()) live.journal.close()
+    this.runs.clear()
+    for (const waiter of this.waiters.splice(0)) waiter.resolve()
+  }
+
+  // ---- internals ---------------------------------------------------------------------------------------------
+
+  private now(): Date {
+    return this.options.now?.() ?? new Date()
+  }
+
+  private host(): GestureHost {
+    return {
+      options: this.options,
+      now: () => this.now(),
+      emit: (live, type, data) => this.emit(live, type, data),
+      create: (id, data) => this.create(id, data),
+      lookup: (id) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id),
+      start: (live, at, work) => this.start(live, at, work),
+      live: (id) => this.runs.get(id),
+      reopen: (id) => this.reopen(id),
+      children: (id) => [...this.runs.values()].filter((l) => l.fold.run.parent?.run === id),
+    }
+  }
+
+  private emit(live: Live, type: string, data: Record<string, unknown>) {
+    const { root } = this.options
+    const written = live.journal.append(type, spill(root, live.id, data), this.now().toISOString())
+    applyEvent(live.fold, hydrate(root, live.id, written))
+    this.dirty.add(live.id)
+    if ((type === "attempt_finished" || type === "node_decided") && typeof data.node === "string") this.saveOutput(live, data)
+  }
+
+  private saveOutput(live: Live, data: Record<string, unknown>) {
+    const index = data.index as number | undefined
+    const unit = live.fold.nodes[data.node as string]?.units[unitKey(index)]
+    if (unit?.state !== "done") return
+    const dir = nodeDir(this.options.root, live.id, data.node as string, data.visit as number, index)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, "output.json"), JSON.stringify(unit.output ?? null, null, 2))
+  }
+
+  private create(id: string, data: Record<string, unknown>): Live {
+    const journal = Journal.open(journalPath(this.options.root, id))
+    const written = journal.append("run_created", { id, ...data }, this.now().toISOString())
+    const live: Live = { id, journal, fold: foldAll([written], id)!, jobs: new Map(), blocked: false }
+    this.runs.set(id, live)
+    this.dirty.add(id)
+    return live
+  }
+
+  private reopen(id: string): Live | undefined {
+    const held = this.runs.get(id)
+    if (held) return held
+    const journal = Journal.open(journalPath(this.options.root, id))
+    const fold = foldAll(journal.events.map((e) => hydrate(this.options.root, id, e)), id)
+    if (!fold) {
+      journal.close()
+      return
+    }
+    const live: Live = { id, journal, fold, jobs: new Map(), blocked: false }
+    this.runs.set(id, live)
+    return live
+  }
+
+  private start(live: Live, at: Position, work: (signal: AbortSignal) => Promise<Outcome>) {
+    const controller = new AbortController()
+    const key = jobKey(at)
+    this.unwinding.set(live.id, (this.unwinding.get(live.id) ?? 0) + 1)
+    const done: Promise<void> = Promise.resolve()
+      .then(() => work(controller.signal))
+      .catch((e) => fail("engine_error", messageOf(e)))
+      .then((outcome) => {
+        this.unwinding.set(live.id, this.unwinding.get(live.id)! - 1)
+        this.jobs.delete(done)
+        if (this.closed) return
+        if (live.jobs.get(key)?.controller === controller) {
+          live.jobs.delete(key)
+          this.emit(live, "attempt_finished", { ...at, ...outcome })
+        }
+        this.pump()
+      })
+      .catch((e) => console.error(`openflow: run ${live.id}: ${messageOf(e)}`))
+    live.jobs.set(key, { controller, done })
+    this.jobs.add(done)
+  }
+
+  /** Stops the work of every attempt the journal no longer counts as running. */
+  private reap() {
+    for (const live of this.runs.values()) {
+      if (!live.jobs.size) continue
+      const current = new Set<string>()
+      for (const [node, meta] of Object.entries(live.fold.nodes)) {
+        if (!meta.active) continue
+        const visit = live.fold.run.nodes[node]!.visit
+        for (const u of Object.values(meta.units)) if (u.state === "running") current.add(jobKey({ node, visit, index: u.index, attempt: u.attempts }))
+      }
+      for (const [key, job] of live.jobs) {
+        if (current.has(key)) continue
+        live.jobs.delete(key)
+        job.controller.abort()
+      }
+    }
+  }
+
+  /** A child run whose parent has ended, or moved on to another attempt, is cancelled. */
+  private orphaned(live: Live): boolean {
+    const parent = live.fold.run.parent
+    if (!parent || TERMINAL.has(live.fold.run.status)) return false
+    const held = this.runs.get(parent.run)
+    if (!held) return true
+    if (TERMINAL.has(held.fold.run.status)) return true
+    const meta = held.fold.nodes[parent.node]
+    return !meta?.active || meta.units[unitKey(parent.index)]?.child !== live.id
+  }
+
+  private world(live: Live): World {
+    let activeRuns = 0
+    let executing = 0
+    let executingHere = 0
+    for (const other of this.runs.values()) {
+      const { fold } = other
+      if (!fold.run.parent && fold.started && !TERMINAL.has(fold.run.status)) activeRuns++
+      for (const node of fold.run.def.nodes) {
+        const meta = fold.nodes[node.id]!
+        if (!meta.active || !executes(node)) continue
+        const n = Object.values(meta.units).filter((u) => u.state === "running").length
+        executing += n
+        if (other === live) executingHere += n
+      }
+    }
+    const child = (id: string) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id)
+    return { now: this.now().getTime(), config: this.options.config(), activeRuns, executing, executingHere, child }
+  }
+
+  private step(live: Live): { acted: boolean; wake?: number } {
+    const host = this.host()
+    try {
+      if (this.orphaned(live)) {
+        finishRun(host, live, "cancelled", { code: "cancelled", message: "the parent run moved on" })
+        return { acted: true }
+      }
+      const next = plan(live.fold, this.world(live))
+      live.blocked = next.blocked
+      if (next.action) act(host, live, next.action)
+      return { acted: !!next.action, wake: next.wake }
+    } catch (e) {
+      if (TERMINAL.has(live.fold.run.status)) throw e
+      finishRun(host, live, "failed", { code: "engine_error", message: messageOf(e) })
+      return { acted: true }
+    }
+  }
+
+  /** Runs every step that can be taken now. Synchronous, so nothing interleaves with a decision. */
+  private pump() {
+    if (this.closed || this.pumping) return
+    this.pumping = true
+    let wake: number | undefined
+    try {
+      for (let acted = true; acted; ) {
+        acted = false
+        wake = undefined
+        for (const live of [...this.runs.values()]) {
+          const result = this.step(live)
+          if (result.wake !== undefined) wake = Math.min(wake ?? result.wake, result.wake)
+          if (result.acted) {
+            acted = true
+            this.reap()
+          }
+        }
+      }
+    } finally {
+      this.pumping = false
+    }
+    this.disarm()
+    if (wake !== undefined) this.arm(wake - this.now().getTime())
+    this.announce()
+    this.retire()
+    this.wake()
+  }
+
+  private arm(ms: number) {
+    const set = this.options.setTimer ?? ((fn: () => void, delay: number) => setTimeout(fn, delay))
+    this.timer = set(() => {
+      this.timer = undefined
+      this.pump()
+    }, Math.min(Math.max(ms, 0), 2 ** 31 - 1))
+  }
+
+  private disarm() {
+    if (this.timer === undefined) return
+    const clear = this.options.clearTimer ?? ((h: unknown) => clearTimeout(h as NodeJS.Timeout))
+    clear(this.timer)
+    this.timer = undefined
+  }
+
+  private announce() {
+    const changed = [...this.dirty]
+    this.dirty.clear()
+    for (const id of changed) {
+      const run = this.get(id)
+      if (run) this.options.onChange?.(run)
+    }
+  }
+
+  private retire() {
+    for (const [id, live] of this.runs) {
+      if (!TERMINAL.has(live.fold.run.status)) continue
+      live.journal.close()
+      this.runs.delete(id)
+    }
+  }
+
+  /** Nothing will move this run until a person does. */
+  private quiet(id: string): boolean {
+    if (this.unwinding.get(id)) return false
+    const live = this.runs.get(id)
+    if (!live) return true
+    const { fold } = live
+    if (!fold.started || live.blocked) return false
+    let person = false
+    for (const [node, meta] of Object.entries(fold.nodes)) {
+      if (!meta.active) continue
+      for (const unit of Object.values(meta.units)) {
+        if (unit.request) person = true
+        else if (unit.state === "done") continue
+        else if (unit.child) {
+          if (!this.quiet(unit.child)) return false
+          person = true
+        } else if (unit.state === "running") return false
+        // A retry or a rerun that is still to come.
+        else if (!fold.paused && !exhaustedUnit(fold.run.def.nodes.find((n) => n.id === node)!, unit)) return false
+      }
+    }
+    return fold.paused || person
+  }
+
+  private wake() {
+    if (this.pumping) return
+    this.waiters = this.waiters.filter((w) => {
+      const done = this.closed || (w.run ? this.quiet(w.run) : [...this.runs.keys()].every((id) => this.quiet(id)))
+      if (done) w.resolve()
+      return !done
+    })
+  }
+}

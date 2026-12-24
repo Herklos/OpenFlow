@@ -1,0 +1,263 @@
+// State is a pure fold of the journal. RunState is what others see; `Fold.nodes` is the scheduler's bookkeeping.
+import type { Attempt, FlowDef, FlowEvent, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
+
+export type Worktree = { path: string; branch: string; base: string }
+
+export type Unit = {
+  index?: number
+  /** `interrupted`: the host died under it. `approved`: a person asked to run it again. */
+  state: "running" | "done" | "failed" | "interrupted" | "approved"
+  attempts: number
+  failures: number
+  attempt?: Attempt
+  started_at?: string
+  ended_at?: string
+  output?: Json
+  error?: NodeError
+  request?: HumanRequest
+  until?: string
+  child?: string
+  childWaiting?: boolean
+}
+
+export type NodeMeta = {
+  active: boolean
+  units: Record<string, Unit>
+  items?: Json[]
+  /** Set when the node could not be expanded; it fails without running. */
+  invalid?: NodeError
+  sessions: Record<string, string>
+  worktrees: Record<string, Worktree>
+}
+
+export type Fold = {
+  run: RunState
+  nodes: Record<string, NodeMeta>
+  /** Nodes that must start regardless of their incoming edges (loop targets and retries). */
+  forced: string[]
+  started: boolean
+  paused: boolean
+  exhausted?: string
+}
+
+export const TERMINAL = new Set(["succeeded", "failed", "cancelled"])
+export const unitKey = (index?: number) => (index === undefined ? "" : String(index))
+
+const freshNode = (id: string): NodeState => ({ id, status: "pending", visit: 0, attempts: [], children: [] })
+const freshMeta = (): NodeMeta => ({ active: false, units: {}, sessions: {}, worktrees: {} })
+
+export function createFold(first: FlowEvent, id: string): Fold {
+  const d = first.data as { flow: string; def: FlowDef; inputs: Record<string, Json>; trigger?: RunState["trigger"]; title?: string; parent?: RunState["parent"]; id?: string }
+  const run: RunState = {
+    id: d.id ?? id, flow: d.flow, title: d.title, status: "queued", def: d.def, inputs: d.inputs ?? {}, parent: d.parent,
+    trigger: d.trigger ?? "manual", nodes: {}, edges: {}, usage: {}, created_at: first.ts, seq: first.seq,
+  }
+  const fold: Fold = { run, nodes: {}, forced: [], started: false, paused: false }
+  for (const node of d.def.nodes) {
+    run.nodes[node.id] = freshNode(node.id)
+    fold.nodes[node.id] = freshMeta()
+  }
+  for (const edge of d.def.edges) run.edges[edge.id] = { status: "pending", loops: 0 }
+  return fold
+}
+
+export function foldAll(events: FlowEvent[], id = ""): Fold | undefined {
+  const first = events[0]
+  if (!first || first.type !== "run_created") return
+  const fold = createFold(first, id)
+  for (const event of events.slice(1)) applyEvent(fold, event)
+  return fold
+}
+
+export function foldRun(events: FlowEvent[]): RunState {
+  const fold = foldAll(events)
+  if (!fold) throw new Error("a journal starts with run_created")
+  return fold.run
+}
+
+function addUsage(total: Usage, add?: Usage) {
+  if (!add) return
+  for (const key of ["input_tokens", "output_tokens", "cost_usd"] as const) {
+    if (add[key] !== undefined) total[key] = (total[key] ?? 0) + add[key]!
+  }
+}
+
+function endAttempt(unit: Unit, status: Attempt["status"], ts: string, error?: NodeError) {
+  if (!unit.attempt || unit.attempt.status !== "running") return
+  unit.attempt.status = status
+  unit.attempt.ended_at = ts
+  if (error) unit.attempt.error = error
+}
+
+function settle(unit: Unit, ok: boolean, ts: string, output?: Json, error?: NodeError) {
+  unit.state = ok ? "done" : "failed"
+  if (!ok) unit.failures++
+  unit.output = output ?? null
+  unit.error = ok ? undefined : error
+  unit.ended_at = ts
+  unit.request = undefined
+  unit.until = undefined
+  unit.childWaiting = false
+  endAttempt(unit, ok ? "succeeded" : "failed", ts, unit.error)
+}
+
+function resetNodes(fold: Fold, ids: string[], ts: string) {
+  for (const id of ids) {
+    const node = fold.run.nodes[id]
+    const meta = fold.nodes[id]
+    if (!node || !meta) continue
+    for (const unit of Object.values(meta.units)) endAttempt(unit, "cancelled", ts)
+    meta.active = false
+    meta.units = {}
+    node.status = "pending"
+    node.request = undefined
+    node.items = undefined
+    node.ended_at = undefined
+    for (const edge of fold.run.def.edges) {
+      if (edge.from === id) fold.run.edges[edge.id]!.status = "pending"
+    }
+  }
+}
+
+export function applyEvent(fold: Fold, event: FlowEvent) {
+  const run = fold.run
+  const ts = event.ts
+  const d = event.data as any
+  const node: NodeState | undefined = typeof d.node === "string" ? run.nodes[d.node] : undefined
+  const meta: NodeMeta | undefined = node ? fold.nodes[node.id] : undefined
+  const unit: Unit | undefined = meta?.units[unitKey(d.index)]
+  const current = !!node && node.visit === d.visit && !!meta?.active
+  run.seq = event.seq
+  if (event.type === "run_started") {
+    fold.started = true
+    run.started_at = ts
+  } else if (event.type === "run_paused") fold.paused = true
+  else if (event.type === "run_resumed") fold.paused = false
+  else if (event.type === "run_finished") {
+    run.status = d.status
+    run.outputs = d.outputs
+    run.error = d.error
+    run.ended_at = ts
+    fold.forced = []
+    for (const [id, m] of Object.entries(fold.nodes)) {
+      for (const u of Object.values(m.units)) endAttempt(u, "cancelled", ts)
+      if (!m.active) continue
+      m.active = false
+      run.nodes[id]!.status = "cancelled"
+      run.nodes[id]!.request = undefined
+      run.nodes[id]!.ended_at = ts
+    }
+  } else if (event.type === "run_retried") {
+    run.status = "queued"
+    run.outputs = undefined
+    run.error = undefined
+    run.ended_at = undefined
+    run.started_at = undefined
+    fold.started = false
+    fold.paused = false
+    fold.exhausted = undefined
+    resetNodes(fold, d.reset, ts)
+    for (const edge of run.def.edges) if (d.reset.includes(edge.from)) run.edges[edge.id]!.loops = 0
+    fold.forced = [...d.forced]
+  } else if (event.type === "node_started" && node && meta) {
+    node.visit = d.visit
+    node.status = "running"
+    node.started_at = ts
+    node.ended_at = undefined
+    node.error = undefined
+    node.children = []
+    node.request = undefined
+    meta.active = true
+    meta.units = {}
+    meta.invalid = d.invalid
+    meta.items = Array.isArray(d.items) ? d.items : undefined
+    node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0 } : undefined
+    fold.forced = fold.forced.filter((id) => id !== node.id)
+  } else if (event.type === "attempt_started" && node && meta && current) {
+    const next: Unit = unit ?? { index: d.index, state: "running", attempts: 0, failures: 0 }
+    const attempt: Attempt = { n: d.attempt, started_at: ts, status: "running", model: d.model }
+    Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false })
+    meta.units[unitKey(d.index)] = next
+    node.attempts.push(attempt)
+    if (d.model) node.model = d.model
+    if (d.worktree) {
+      node.worktree = d.worktree
+      meta.worktrees[unitKey(d.index)] = d.worktree
+    }
+  } else if (event.type === "attempt_finished" && node && meta && current && unit) {
+    addUsage(run.usage, d.usage)
+    if (unit.attempt) Object.assign(unit.attempt, { session: d.session, model: d.model ?? unit.attempt.model, usage: d.usage, exit_code: d.exit_code })
+    if (d.model) node.model = d.model
+    if (d.session) meta.sessions[unitKey(d.index)] ??= d.session
+    settle(unit, d.status === "succeeded", ts, d.output, d.error)
+  } else if (event.type === "node_waiting" && node && meta && current && unit) {
+    if (d.request) {
+      unit.request = d.request
+      if (d.request.kind === "human") unit.state = "running"
+    } else if (d.until) unit.until = d.until
+    else unit.childWaiting = d.child === true
+  } else if (event.type === "node_decided" && node && meta && current && unit?.request) {
+    const kind = unit.request.kind
+    unit.request = undefined
+    if (kind === "human") settle(unit, true, ts, { choice: d.choice, note: d.note, fields: d.fields, by: d.by })
+    else if (d.choice === "rerun") unit.state = "approved"
+    else if (d.choice === "skip") settle(unit, true, ts, null)
+    else settle(unit, false, ts, null, { code: "interrupted", message: d.note || "failed by a person after an interruption", retryable: false })
+  } else if (event.type === "child_started" && node && current && unit) {
+    unit.child = d.run
+    node.children[d.index ?? 0] = d.run
+  } else if (event.type === "node_interrupted" && node && current && unit) {
+    endAttempt(unit, "interrupted", ts)
+    unit.state = "interrupted"
+  } else if (event.type === "node_finished" && node && meta) {
+    node.status = d.status
+    if (d.output !== undefined) node.output = d.output
+    node.error = d.error
+    node.ended_at = ts
+    node.request = undefined
+    meta.active = false
+  } else if (event.type === "node_skipped" && node) {
+    node.status = "skipped"
+    node.ended_at = ts
+    for (const edge of run.def.edges) if (edge.from === node.id) run.edges[edge.id]!.status = "not_taken"
+  } else if (event.type === "edges_resolved") {
+    for (const [id, status] of Object.entries(d.edges as Record<string, "taken" | "not_taken">)) run.edges[id]!.status = status
+    if (d.exhausted) fold.exhausted = d.node
+    if (d.loop) {
+      run.edges[d.loop.edge]!.loops++
+      resetNodes(fold, d.loop.reset, ts)
+      const target = run.def.edges.find((e) => e.id === d.loop.edge)!.to
+      fold.forced = [...fold.forced.filter((id) => !d.loop.reset.includes(id)), target]
+    }
+  }
+  derive(fold, node?.id)
+}
+
+function derive(fold: Fold, touched?: string) {
+  const run = fold.run
+  if (touched) deriveNode(run.nodes[touched]!, fold.nodes[touched]!)
+  if (TERMINAL.has(run.status) && run.ended_at) return
+  if (!fold.started) run.status = "queued"
+  else if (fold.paused) run.status = "paused"
+  else {
+    const active = Object.entries(fold.nodes).filter(([, m]) => m.active).map(([id]) => run.nodes[id]!.status)
+    run.status = active.length && active.every((s) => s === "waiting") ? "waiting" : "running"
+  }
+}
+
+const waits = (u: Unit) => !!u.request || (u.state === "running" && (!!u.until || !!u.childWaiting))
+
+function deriveNode(node: NodeState, meta: NodeMeta) {
+  const units = Object.values(meta.units)
+  if (node.items) {
+    node.items.done = units.filter((u) => u.state === "done").length
+    node.items.failed = units.filter((u) => u.state === "failed").length
+  }
+  if (!meta.active) return
+  node.request = units.find((u) => u.request)?.request
+  if (units.some((u) => u.state === "running" && !waits(u))) node.status = "running"
+  else if (units.some(waits)) node.status = "waiting"
+  else if (units.some((u) => u.state === "failed") && !node.items) node.status = "retrying"
+  else if (units.some((u) => u.state === "interrupted")) node.status = "interrupted"
+  else node.status = "running"
+}

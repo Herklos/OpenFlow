@@ -1,0 +1,81 @@
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
+import type { InfoPayload, NeedItem, NeedsPayload } from "../../../../src/flow/web/contract.ts"
+import { initialLive, liveReducer, runsKey, type LiveState } from "../model/stream.ts"
+import { createClient, type ApiError, type Client } from "./client.ts"
+import { runLive } from "./live-loop.ts"
+import { readToken } from "./token.ts"
+import { useResource } from "./use-resource.ts"
+
+export type Flow = {
+  client: Client
+  live: LiveState
+  info?: InfoPayload
+  infoError?: ApiError
+  needs: NeedItem[]
+  needsError?: ApiError
+  needsLoading: boolean
+  hostRunning: boolean
+  /** Why actions are off, or "" when they work. */
+  blocked: string
+  notice: string
+  say: (text: string) => void
+  refresh: () => void
+}
+
+const Context = createContext<Flow | null>(null)
+const client = createClient(readToken)
+
+export function FlowProvider({ children }: { children: ReactNode }) {
+  const [live, dispatch] = useReducer(liveReducer, initialLive)
+  const [notice, setNotice] = useState("")
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => {
+    // A hidden page lets go of its stream: browsers allow only a few connections per host across all tabs.
+    let stop: AbortController | null = null
+    const sync = (hidden: boolean) => {
+      if (hidden) { stop?.abort(); stop = null }
+      else if (!stop) {
+        stop = new AbortController()
+        void runLive({ token: readToken, signal: stop.signal, dispatch })
+      }
+    }
+    const visibility = () => sync(document.visibilityState === "hidden")
+    const leave = () => sync(true)
+    // A new address with a token, opened in this tab, only changes the fragment.
+    const rehash = () => { if (window.location.hash.includes("t=")) { readToken(); sync(true); visibility() } }
+    window.addEventListener("hashchange", rehash)
+    visibility()
+    document.addEventListener("visibilitychange", visibility)
+    window.addEventListener("pagehide", leave)
+    window.addEventListener("pageshow", visibility)
+    return () => {
+      document.removeEventListener("visibilitychange", visibility)
+      window.removeEventListener("pagehide", leave)
+      window.removeEventListener("pageshow", visibility)
+      window.removeEventListener("hashchange", rehash)
+      sync(true)
+    }
+  }, [])
+  const info = useResource<InfoPayload>(client, "/info", `${live.all}`)
+  const needs = useResource<NeedsPayload>(client, "/needs", runsKey(live))
+  const say = useMemo(() => (text: string) => {
+    setNotice(text)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setNotice(""), 6000)
+  }, [])
+  const hostRunning = live.host ?? info.data?.host.running ?? true
+  const blocked = !info.data ? "Still connecting." : info.data.write ? "" : "This page is read-only."
+  const value: Flow = {
+    client, live, hostRunning, blocked, notice, say,
+    info: info.data, infoError: info.error,
+    needs: needs.data?.needs ?? [], needsError: needs.error, needsLoading: needs.loading,
+    refresh: () => dispatch({ type: "poll" }),
+  }
+  return <Context.Provider value={value}>{children}</Context.Provider>
+}
+
+export function useFlow(): Flow {
+  const value = useContext(Context)
+  if (!value) throw new Error("useFlow must be used within FlowProvider")
+  return value
+}

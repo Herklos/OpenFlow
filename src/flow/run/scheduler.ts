@@ -1,0 +1,156 @@
+// Decides the next step from the folded state alone. It changes nothing: the engine journals, then acts.
+import { forwardIn, out, startNodes } from "../def/index.ts"
+import type { FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
+import { TERMINAL, unitKey, type Fold, type Unit } from "./fold.ts"
+
+export type Action =
+  | { t: "run_start" }
+  | { t: "finish"; status: "succeeded" | "failed"; error?: NonNullable<RunState["error"]> }
+  | { t: "resolve"; node: string }
+  | { t: "node_done"; node: string }
+  | { t: "skip"; node: string }
+  | { t: "start_node"; node: string }
+  | { t: "start_unit"; node: string; index?: number }
+  | { t: "fail_unit"; node: string; index?: number; error: NodeError }
+  | { t: "ask"; node: string; index?: number }
+  | { t: "wait_done"; node: string; index?: number }
+  | { t: "child_missing"; node: string; index?: number }
+  | { t: "child_done"; node: string; index?: number; child: RunState }
+  | { t: "child_waiting"; node: string; index?: number; waiting: boolean }
+
+export type World = {
+  now: number
+  config: FlowsConfig
+  /** Top-level runs that hold a run slot. */
+  activeRuns: number
+  /** Script and agent attempts running now, everywhere and in this run. */
+  executing: number
+  executingHere: number
+  child(id: string): RunState | undefined
+}
+
+export type Plan = { action?: Action; wake?: number; blocked: boolean }
+
+export const executes = (node: FlowNode) => node.type === "agent" || node.type === "script"
+
+export function exhaustedUnit(node: FlowNode, unit: Unit): boolean {
+  return unit.state === "failed" && (unit.failures > node.retry.max || unit.error?.retryable === false)
+}
+
+export function retryAt(node: FlowNode, unit: Unit): number {
+  return Date.parse(unit.ended_at!) + node.retry.delay_ms * node.retry.backoff ** (unit.failures - 1)
+}
+
+export function plan(fold: Fold, world: World): Plan {
+  const run = fold.run
+  const result: Plan = { blocked: false }
+  const wake = (at: number) => { result.wake = result.wake === undefined ? at : Math.min(result.wake, at) }
+  const give = (action: Action): Plan => ({ ...result, action })
+  if (TERMINAL.has(run.status)) return result
+  if (!fold.started) {
+    if (run.parent || world.activeRuns < world.config.max_runs) return give({ t: "run_start" })
+    return { blocked: true }
+  }
+  if (run.def.timeout_ms !== undefined) {
+    const deadline = Date.parse(run.started_at!) + run.def.timeout_ms
+    if (deadline <= world.now) return give({ t: "finish", status: "failed", error: { code: "timeout", message: "the run timed out" } })
+    wake(deadline)
+  }
+  if (fold.exhausted) return give({ t: "finish", status: "failed", error: { code: "loop_exhausted", message: `a loop from "${fold.exhausted}" ran out`, node: fold.exhausted } })
+
+  for (const node of run.def.nodes) {
+    const state = run.nodes[node.id]!
+    if (state.status !== "succeeded" && state.status !== "failed") continue
+    const edges = out(run.def, node.id)
+    if (edges.some((e) => run.edges[e.id]!.status === "pending")) return give({ t: "resolve", node: node.id })
+    if (state.status === "failed" && !edges.some((e) => run.edges[e.id]!.status === "taken")) {
+      return give({ t: "finish", status: "failed", error: { ...(state.error ?? { code: "failed", message: "node failed" }), node: node.id } })
+    }
+  }
+
+  for (const node of run.def.nodes) {
+    const meta = fold.nodes[node.id]!
+    if (!meta.active) continue
+    const units = Object.values(meta.units)
+    const total = node.for_each ? (meta.items?.length ?? 0) : 1
+    for (const unit of units) {
+      const at = { node: node.id, index: unit.index }
+      if (unit.state === "running") {
+        if (node.timeout_ms !== undefined) {
+          const deadline = Date.parse(unit.started_at!) + node.timeout_ms
+          if (deadline <= world.now) return give({ t: "fail_unit", ...at, error: { code: "timeout", message: `timed out after ${node.timeout_ms} ms` } })
+          wake(deadline)
+        }
+        if (unit.until) {
+          if (Date.parse(unit.until) <= world.now) return give({ t: "wait_done", ...at })
+          wake(Date.parse(unit.until))
+        }
+        if (unit.child) {
+          const child = world.child(unit.child)
+          if (!child) return give({ t: "child_missing", ...at })
+          if (TERMINAL.has(child.status)) return give({ t: "child_done", ...at, child })
+          const waiting = child.status === "waiting"
+          if (waiting !== !!unit.childWaiting) return give({ t: "child_waiting", ...at, waiting })
+        }
+      } else if (unit.state === "interrupted" && !unit.request && (node.type === "agent" || node.type === "script" || node.type === "set" || node.type === "flow")) {
+        if (node.on_interrupt === "ask") return give({ t: "ask", ...at })
+        if (node.on_interrupt === "fail") return give({ t: "fail_unit", ...at, error: { code: "interrupted", message: "the host stopped while this node was running", retryable: false } })
+      }
+    }
+    if (meta.invalid) return give({ t: "node_done", node: node.id })
+    if (units.length === total && units.every((u) => u.state === "done" || exhaustedUnit(node, u))) return give({ t: "node_done", node: node.id })
+  }
+
+  if (!fold.paused) {
+    const starts = new Set(startNodes(run.def))
+    for (const node of run.def.nodes) {
+      if (run.nodes[node.id]!.status !== "pending") continue
+      if (fold.forced.includes(node.id)) return give({ t: "start_node", node: node.id })
+      const incoming = forwardIn(run.def, node.id)
+      if (!incoming.length) {
+        if (starts.has(node.id)) return give({ t: "start_node", node: node.id })
+        continue
+      }
+      const statuses = incoming.map((e) => run.edges[e.id]!.status)
+      const all = statuses.every((s) => s !== "pending")
+      const taken = statuses.includes("taken")
+      if (taken && (node.join === "any" || all)) return give({ t: "start_node", node: node.id })
+      if (all && !taken) return give({ t: "skip", node: node.id })
+    }
+    for (const node of run.def.nodes) {
+      const meta = fold.nodes[node.id]!
+      if (!meta.active) continue
+      const units = Object.values(meta.units)
+      const due: (number | undefined)[] = []
+      for (const unit of units) {
+        if (unit.state === "approved") due.push(unit.index)
+        else if (unit.state === "interrupted" && !unit.request && (!["agent", "script", "set", "flow"].includes(node.type) || node.on_interrupt === "rerun")) due.push(unit.index)
+        else if (unit.state === "failed" && !exhaustedUnit(node, unit)) {
+          const at = retryAt(node, unit)
+          if (at <= world.now) due.push(unit.index)
+          else wake(at)
+        }
+      }
+      const total = node.for_each ? (meta.items?.length ?? 0) : 1
+      let open = units.filter((u) => u.state !== "done" && !exhaustedUnit(node, u)).length
+      for (let i = 0; i < total; i++) {
+        const index = node.for_each ? i : undefined
+        if (meta.units[unitKey(index)]) continue
+        if (node.for_each && open >= node.for_each.max_parallel) break
+        due.push(index)
+        open++
+      }
+      if (!due.length) continue
+      if (executes(node) && (world.executing >= world.config.max_executions || world.executingHere >= run.def.concurrency)) {
+        result.blocked = true
+        continue
+      }
+      return give({ t: "start_unit", node: node.id, index: due[0] })
+    }
+  }
+
+  const busy = Object.values(fold.nodes).some((m) => m.active)
+  const pendingWork = result.blocked || fold.forced.length > 0
+  if (!fold.paused && !busy && !pendingWork) return give({ t: "finish", status: "succeeded" })
+  return result
+}

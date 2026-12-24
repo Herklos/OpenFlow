@@ -1,0 +1,126 @@
+import type { HumanOption, InputSpec, Json, OutputSchema, Retry } from "../types.ts"
+import { at, duration, ID, knownKeys, type Problems, Reader } from "./check.ts"
+import { equal, isObject } from "./expr-eval.ts"
+import { matchesType } from "./output.ts"
+
+/** `inputs` and human `fields`. */
+export function inputSpecs(problems: Problems, path: string, value: Record<string, Json>): Record<string, InputSpec> {
+  return Object.fromEntries(Object.entries(value).map(([name, raw]): [string, InputSpec] => {
+    const where = at(path, name)
+    if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name) || name === "__proto__") problems.error(where, `invalid name "${name}"`)
+    if (!isObject(raw)) {
+      problems.error(where, "must be a map such as {type: string}")
+      return [name, { type: "string" }]
+    }
+    knownKeys(problems, where, raw, ["type", "description", "required", "default", "enum"])
+    const reader = new Reader(problems, where, raw)
+    const type = reader.oneOf("type", ["string", "number", "boolean", "json"] as const) ?? "string"
+    if (reader.get("type") === undefined) problems.error(at(where, "type"), "is required")
+    const spec: InputSpec = { type }
+    const description = reader.string("description")
+    if (description !== undefined) spec.description = description
+    const required = reader.boolean("required")
+    if (required !== undefined) spec.required = required
+    const options = reader.get("enum")
+    if (options !== undefined) {
+      if (Array.isArray(options) && options.length && options.every((option) => matchesType(type, option))) spec.enum = options
+      else problems.error(at(where, "enum"), `must be a non-empty list of ${type} values`)
+    }
+    const fallback = reader.get("default")
+    if (fallback !== undefined) {
+      if (!matchesType(type, fallback)) problems.error(at(where, "default"), `must be a ${type}`)
+      else if (spec.enum && !spec.enum.some((option) => equal(option, fallback))) problems.error(at(where, "default"), "must be one of the enum values")
+      else spec.default = fallback
+    }
+    return [name, spec]
+  }))
+}
+
+export function outputSchema(problems: Problems, path: string, raw: Json, depth = 0): OutputSchema | undefined {
+  if (!isObject(raw)) return void problems.error(path, "must be a map such as {type: object}")
+  if (depth > 20) return void problems.error(path, "is nested too deeply")
+  knownKeys(problems, path, raw, ["type", "properties", "required", "items", "enum", "description"])
+  const reader = new Reader(problems, path, raw)
+  const type = reader.oneOf("type", ["object", "array", "string", "number", "boolean"] as const)
+  if (!type) {
+    if (reader.get("type") === undefined) problems.error(at(path, "type"), "is required")
+    return undefined
+  }
+  const schema: OutputSchema = { type }
+  const description = reader.string("description")
+  if (description !== undefined) schema.description = description
+  const required = reader.strings("required")
+  if (required) schema.required = required
+  const options = reader.get("enum")
+  if (Array.isArray(options) && options.length) schema.enum = options
+  else if (options !== undefined) problems.error(at(path, "enum"), "must be a non-empty list")
+  const properties = reader.object("properties")
+  if (properties) {
+    schema.properties = Object.fromEntries(Object.entries(properties).flatMap(([name, child]) => {
+      const parsed = outputSchema(problems, at(at(path, "properties"), name), child, depth + 1)
+      return parsed ? [[name, parsed]] : []
+    }))
+  }
+  const items = reader.get("items")
+  if (items !== undefined) {
+    const parsed = outputSchema(problems, at(path, "items"), items, depth + 1)
+    if (parsed) schema.items = parsed
+  }
+  return schema
+}
+
+export function retry(reader: Reader): Retry {
+  const result: Retry = { max: 0, delay_ms: 1000, backoff: 2 }
+  const raw = reader.get("retry")
+  const path = at(reader.path, "retry")
+  if (raw === undefined) return result
+  if (!isObject(raw)) {
+    result.max = reader.int("retry", 0) ?? 0
+    return result
+  }
+  knownKeys(reader.problems, path, raw, ["max", "delay", "delay_ms", "backoff"])
+  const inner = new Reader(reader.problems, path, raw)
+  result.max = inner.int("max", 0) ?? 0
+  result.delay_ms = duration(inner, "delay") ?? result.delay_ms
+  const backoff = inner.get("backoff")
+  if (typeof backoff === "number" && backoff >= 1) result.backoff = backoff
+  else if (backoff !== undefined) reader.problems.error(at(path, "backoff"), "must be a number of at least 1")
+  return result
+}
+
+export function humanOptions(reader: Reader): HumanOption[] {
+  const raw = reader.get("options")
+  const path = at(reader.path, "options")
+  if (raw === undefined) return [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }]
+  if (!Array.isArray(raw) || !raw.length) {
+    reader.problems.error(path, "must be a non-empty list")
+    return []
+  }
+  const seen = new Set<string>()
+  return raw.flatMap((item, i): HumanOption[] => {
+    const where = at(path, i)
+    let option: HumanOption | undefined
+    if (typeof item === "string") option = { id: item, label: item }
+    else if (isObject(item)) {
+      knownKeys(reader.problems, where, item, ["id", "label", "description", "recommended"])
+      const inner = new Reader(reader.problems, where, item)
+      const id = inner.string("id")
+      if (id !== undefined) {
+        option = { id, label: inner.string("label") ?? id }
+        const description = inner.string("description")
+        if (description !== undefined) option.description = description
+        const recommended = inner.boolean("recommended")
+        if (recommended !== undefined) option.recommended = recommended
+      }
+    }
+    if (!option?.id) reader.problems.error(where, "needs a string, or a map with an id")
+    else if (seen.has(option.id)) reader.problems.error(where, `duplicate option "${option.id}"`)
+    else {
+      seen.add(option.id)
+      return [option]
+    }
+    return []
+  })
+}
+
+export const validId = (id: string): boolean => ID.test(id)

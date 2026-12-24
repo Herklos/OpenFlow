@@ -1,0 +1,90 @@
+// Starts one attempt of one node: journals it, then does the work.
+import { randomBytes } from "node:crypto"
+import type { AgentNode, FlowNode, ScriptNode, SubflowNode } from "../types.ts"
+import { runAgent } from "./exec/agent.ts"
+import { prepareChild } from "./exec/flow.ts"
+import { humanRequest } from "./exec/human.ts"
+import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
+import { runScript } from "./exec/script.ts"
+import { runSet } from "./exec/set.ts"
+import { waitUntil } from "./exec/wait.ts"
+import { ensureTree, planWorktree } from "./exec/worktree.ts"
+import { unitKey, type Fold, type Worktree } from "./fold.ts"
+import { newRunId, type Host, type Live, type Position } from "./live.ts"
+import { scopeOf } from "./scope.ts"
+
+export function finishAttempt(host: Host, live: Live, at: Position, outcome: Outcome) {
+  host.emit(live, "attempt_finished", { ...at, ...outcome })
+}
+
+/** Creates the child run of a flow unit. Also used after a crash between `child_started` and the child's journal. */
+export function createChild(host: Host, live: Live, node: SubflowNode, at: Position, id: string) {
+  const config = host.options.config()
+  const prepared = prepareChild(host.options.root, config, node, scopeOf(live.fold, node.id, at.index))
+  if (!prepared.ok) return finishAttempt(host, live, at, fail(prepared.error, prepared.message, false))
+  host.create(id, { ...prepared.data, trigger: "parent", title: node.title, parent: { run: live.id, node: node.id, index: at.index } })
+}
+
+/** The worktree of `worktree_of`: the same item when both fan out, else the node's latest. */
+function borrowed(fold: Fold, id: string, index?: number): Worktree | undefined {
+  return fold.nodes[id]?.worktrees[unitKey(index)] ?? fold.run.nodes[id]?.worktree
+}
+
+export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
+  const { root } = host.options
+  const config = host.options.config()
+  const meta = live.fold.nodes[node.id]!
+  const state = live.fold.run.nodes[node.id]!
+  const at: Position = { node: node.id, visit: state.visit, index, attempt: (meta.units[unitKey(index)]?.attempts ?? 0) + 1 }
+  const scope = scopeOf(live.fold, node.id, index)
+  const worktree = node.type === "agent" && node.isolation === "worktree" ? meta.worktrees[unitKey(index)] ?? planWorktree(root, config, live.id, node.id, index) : undefined
+  const model = node.type === "agent" ? node.model ?? config.providers[node.provider]?.model : undefined
+  host.emit(live, "attempt_started", { ...at, model, worktree })
+
+  if (node.type === "set") return finishAttempt(host, live, at, runSet(node, scope))
+  if (node.type === "wait") return host.emit(live, "node_waiting", { ...at, until: waitUntil(node, host.now().getTime()) })
+  if (node.type === "human") {
+    try {
+      return host.emit(live, "node_waiting", { ...at, request: humanRequest(node, scope, host.now().toISOString()) })
+    } catch (e) {
+      return finishAttempt(host, live, at, fail("template_failed", messageOf(e)))
+    }
+  }
+  if (node.type === "flow") {
+    const id = newRunId(host.now(), randomBytes(2).toString("hex"))
+    host.emit(live, "child_started", { ...at, run: id })
+    try {
+      return createChild(host, live, node, at, id)
+    } catch (e) {
+      return finishAttempt(host, live, at, fail("subflow_failed", messageOf(e)))
+    }
+  }
+  startProcess(host, live, node, at, worktree)
+}
+
+function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: Position, own?: Worktree) {
+  const { root, providers, skillText, killGraceMs } = host.options
+  const config = host.options.config()
+  const run = live.fold.run
+  const scope = scopeOf(live.fold, node.id, at.index)
+  const other = node.worktree_of === undefined ? undefined : borrowed(live.fold, node.worktree_of, at.index)
+  if (node.worktree_of !== undefined && !other) return finishAttempt(host, live, at, fail("no_worktree", `"${node.worktree_of}" has no worktree yet`, false))
+  const tree = own ?? other
+  if (tree) {
+    try { ensureTree(root, tree) } catch (e) { return finishAttempt(host, live, at, fail("worktree_failed", messageOf(e))) }
+  }
+  const where = { run: live.id, visit: at.visit, index: at.index, scope }
+  if (node.type === "script") {
+    const job = { root, config, node, ...where, inputs: run.inputs, tree: tree?.path, killGraceMs: killGraceMs ?? 2000 }
+    return host.start(live, at, (signal) => runScript(job, signal))
+  }
+  const provider = providers.get(node.provider)
+  if (!provider) return finishAttempt(host, live, at, fail("unknown_provider", `no provider "${node.provider}"`, false))
+  const job = {
+    root, config, node, ...where, attempt: at.attempt, provider, skillText,
+    title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree,
+    session: node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
+    others: Object.fromEntries(node.independent_of.map((id) => [id, run.nodes[id]?.model])),
+  }
+  host.start(live, at, (signal) => runAgent(job, signal))
+}

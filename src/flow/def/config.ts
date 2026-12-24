@@ -1,0 +1,116 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import type { FlowsConfig, Json, Problem, ProviderConfig } from "../types.ts"
+import { at, knownKeys, Problems, Reader, readYaml } from "./check.ts"
+import { isObject } from "./expr-eval.ts"
+
+const defaults = (): FlowsConfig => ({
+  version: 1,
+  max_runs: 4,
+  max_executions: 4,
+  providers: { opencode: { type: "opencode" } },
+  families: [],
+  runs: { keep_days: 30 },
+  sandbox: { network: "allow", env_allow: [], deny_read: [], allow_read: [] },
+  web: {},
+})
+
+const PROVIDER_KEYS = {
+  opencode: ["type", "model", "agent", "url", "password_env", "bin"],
+  command: ["type", "command", "model", "prompt", "result", "result_path", "session_path", "cost_path", "resume_args", "env", "sandbox"],
+  mock: ["type", "model", "script"],
+}
+
+const present = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T
+
+function provider(problems: Problems, path: string, value: Json): ProviderConfig | undefined {
+  if (!isObject(value)) return void problems.error(path, "must be a map")
+  const reader = new Reader(problems, path, value)
+  const type = reader.oneOf("type", ["opencode", "command", "mock"] as const)
+  if (!type) {
+    if (reader.get("type") === undefined) problems.error(at(path, "type"), "is required")
+    return undefined
+  }
+  knownKeys(problems, path, value, PROVIDER_KEYS[type])
+  const model = reader.string("model")
+  if (type === "opencode") {
+    return present({ type, model, agent: reader.string("agent"), url: reader.string("url"), password_env: reader.string("password_env"), bin: reader.string("bin") })
+  }
+  if (type === "mock") return present({ type, model, script: reader.string("script") })
+  const command = reader.strings("command")
+  if (!command?.length) return void problems.error(at(path, "command"), "a command provider needs a non-empty list of strings")
+  return present({
+    type, command, model,
+    prompt: reader.oneOf("prompt", ["stdin", "arg"] as const) ?? "stdin",
+    result: reader.oneOf("result", ["text", "json"] as const) ?? "text",
+    result_path: reader.string("result_path"),
+    session_path: reader.string("session_path"),
+    cost_path: reader.string("cost_path"),
+    resume_args: reader.strings("resume_args"),
+    env: reader.env("env"),
+    sandbox: reader.boolean("sandbox") ?? true,
+  })
+}
+
+function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
+  const config = defaults()
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web"])
+  const top = new Reader(problems, "", raw)
+  if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
+  config.max_runs = top.int("max_runs", 1) ?? config.max_runs
+  config.max_executions = top.int("max_executions", 1) ?? config.max_executions
+  const worktrees = top.string("worktrees_dir")
+  if (worktrees !== undefined) config.worktrees_dir = worktrees
+  const branch = top.string("base_branch")
+  if (branch !== undefined) config.base_branch = branch
+
+  const providers = Object.entries(top.object("providers") ?? {})
+  if (providers.length) {
+    config.providers = Object.fromEntries(providers.flatMap(([name, value]) => {
+      const parsed = provider(problems, `providers.${name}`, value)
+      return parsed ? [[name, parsed]] : []
+    }))
+  }
+  const fallback = top.string("default_provider")
+  if (fallback !== undefined) {
+    if (Object.hasOwn(config.providers, fallback)) config.default_provider = fallback
+    else problems.error("default_provider", `unknown provider "${fallback}"`)
+  }
+
+  const families = top.get("families")
+  if (families !== undefined && !Array.isArray(families)) problems.error("families", "must be a list")
+  if (Array.isArray(families)) {
+    families.forEach((item, i) => {
+      const path = `families.${i}`
+      if (isObject(item) && typeof item.contains === "string" && item.contains && typeof item.family === "string" && item.family) {
+        knownKeys(problems, path, item, ["contains", "family"])
+        config.families.push({ contains: item.contains, family: item.family })
+      } else problems.error(path, "needs the strings `contains` and `family`")
+    })
+  }
+
+  const section = (name: string, keys: string[]): Reader => {
+    const value = top.object(name) ?? {}
+    knownKeys(problems, name, value, keys)
+    return new Reader(problems, name, value)
+  }
+  config.runs.keep_days = section("runs", ["keep_days"]).int("keep_days", 0) ?? config.runs.keep_days
+  const sandbox = section("sandbox", ["network", "env_allow", "deny_read", "allow_read"])
+  config.sandbox.network = sandbox.oneOf("network", ["allow", "deny"] as const) ?? "allow"
+  for (const key of ["env_allow", "deny_read", "allow_read"] as const) config.sandbox[key] = sandbox.strings(key) ?? []
+  const port = section("web", ["port"]).int("port", 0)
+  if (port !== undefined) config.web.port = port
+  return config
+}
+
+export function loadConfig(root: string): { config: FlowsConfig; problems: Problem[] } {
+  const problems = new Problems()
+  let source = ""
+  try {
+    source = readFileSync(join(root, ".flows", "config.yaml"), "utf8")
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") problems.error("", `cannot read .flows/config.yaml: ${(error as Error).message}`)
+  }
+  const raw = readYaml(problems, source)
+  return { config: raw ? build(problems, raw) : defaults(), problems: problems.list }
+}

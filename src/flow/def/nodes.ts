@@ -1,0 +1,187 @@
+import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
+import { at, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
+import { isObject } from "./expr-eval.ts"
+import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
+import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.ts"
+
+export type NodeContext = RefContext & { root: string; config: FlowsConfig }
+
+export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait"] as const
+type NodeType = (typeof NODE_TYPES)[number]
+
+const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", "timeout_ms", "on_interrupt", "for_each", "ui"]
+export const NODE_KEYS: Record<NodeType, string[]> = {
+  agent: [...BASE, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "isolation", "worktree_of", "independent_of", "session", "env", "options"],
+  script: [...BASE, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
+  human: [...BASE, "prompt", "prompt_file", "options", "fields"],
+  flow: [...BASE, "flow", "inputs"],
+  set: [...BASE, "values"],
+  wait: [...BASE, "duration", "duration_ms"],
+}
+
+/** Keys that replace each other: a default for one must not collide with the node's own other. */
+const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms"], ["isolation", "worktree_of"]]
+
+export function withDefaults(node: Record<string, Json>, defaults: Record<string, Json>): Record<string, Json> {
+  const type = node.type
+  const own = typeof type === "string" && Object.hasOwn(defaults, type) ? defaults[type] : undefined
+  if (!isObject(own)) return node
+  const fill = Object.entries(own).filter(([key]) => !Object.hasOwn(node, key) && !RIVALS.some((pair) => pair.includes(key) && pair.some((other) => Object.hasOwn(node, other))))
+  return { ...Object.fromEntries(fill), ...node }
+}
+
+/** The inline text of `key`, or the content of the file named by `<key>_file`. */
+function inline(ctx: NodeContext, reader: Reader, key: "prompt" | "system"): string | undefined {
+  const text = reader.string(key)
+  const file = reader.string(`${key}_file`)
+  if (file === undefined) return text
+  const path = at(reader.path, `${key}_file`)
+  if (text !== undefined) ctx.problems.error(path, `give "${key}" or "${key}_file", not both`)
+  const read = readFlowFile(ctx.root, "prompts", file)
+  if ("text" in read) return read.text
+  ctx.problems.error(path, read.error)
+  return ""
+}
+
+const set = <T extends object>(target: T, values: Record<string, unknown>): T => {
+  for (const [key, value] of Object.entries(values)) if (value !== undefined) (target as Record<string, unknown>)[key] = value
+  return target
+}
+
+export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json>): FlowNode | undefined {
+  const { problems, config } = ctx
+  const path = `nodes.${id}`
+  const reader = new Reader(problems, path, raw)
+  const type = reader.oneOf("type", NODE_TYPES)
+  if (!type) {
+    if (reader.get("type") === undefined) problems.error(at(path, "type"), "is required")
+    return undefined
+  }
+  knownKeys(problems, path, raw, NODE_KEYS[type])
+
+  const base: NodeBase = {
+    id,
+    join: reader.oneOf("join", ["all", "any"] as const) ?? "all",
+    retry: retry(reader),
+    on_interrupt: reader.oneOf("on_interrupt", ["rerun", "ask", "fail"] as const) ?? (type === "script" ? "ask" : "rerun"),
+  }
+  set(base, { title: reader.string("title"), description: reader.string("description"), timeout_ms: duration(reader, "timeout") })
+  const item = reader.get("for_each") !== undefined
+  if (item) {
+    const spec = reader.get("for_each")!
+    const where = at(path, "for_each")
+    let items: string | undefined
+    let parallel = 4
+    if (typeof spec === "string") items = spec
+    else if (isObject(spec)) {
+      knownKeys(problems, where, spec, ["items", "max_parallel"])
+      const inner = new Reader(problems, where, spec)
+      items = inner.string("items")
+      parallel = inner.int("max_parallel", 1) ?? 4
+    }
+    if (items === undefined) problems.error(where, "needs an expression, or a map with `items`")
+    else {
+      checkExpression(ctx, at(where, "items"), items)
+      base.for_each = { items, max_parallel: parallel }
+    }
+  }
+  const ui = reader.object("ui")
+  if (ui) {
+    if (typeof ui.x === "number" && typeof ui.y === "number") base.ui = { x: ui.x, y: ui.y }
+    else problems.error(at(path, "ui"), "needs the numbers x and y")
+  }
+
+  const template = <T extends Json | undefined>(key: string, value: T, shell = false): T => {
+    if (value !== undefined) checkTemplate(ctx, at(path, key), value, { item }, shell)
+    return value
+  }
+  const schema = () => (reader.get("output") === undefined ? undefined : outputSchema(problems, at(path, "output"), reader.get("output")!))
+  const required = (key: string, value: string | undefined): string => {
+    if (value === undefined && reader.get(key) === undefined) problems.error(at(path, key), "is required")
+    return value ?? ""
+  }
+
+  if (type === "agent") {
+    const names = Object.keys(config.providers)
+    const provider = reader.string("provider") ?? config.default_provider ?? (names.length === 1 ? names[0] : undefined)
+    if (provider === undefined) problems.error(at(path, "provider"), "is required: there are several providers and no default_provider")
+    else if (!Object.hasOwn(config.providers, provider)) problems.error(at(path, "provider"), `unknown provider "${provider}"`)
+    const independent = reader.get("independent_of")
+    const skills = reader.strings("skills") ?? []
+    for (const skill of skills) {
+      if (!validId(skill) || "error" in resolveFlowFile(ctx.root, "skills", `${skill}/SKILL.md`)) problems.error(at(path, "skills"), `unknown skill "${skill}"`)
+    }
+    const prompt = inline(ctx, reader, "prompt")
+    if (prompt === undefined && reader.get("prompt") === undefined) problems.error(at(path, "prompt"), "needs prompt or prompt_file")
+    const node: FlowNode = {
+      ...base,
+      type,
+      provider: provider ?? "",
+      fallback_models: reader.strings("fallback_models") ?? [],
+      prompt: template("prompt", prompt ?? ""),
+      skills,
+      isolation: reader.oneOf("isolation", ["none", "worktree"] as const) ?? "none",
+      independent_of: typeof independent === "string" ? [independent] : reader.strings("independent_of") ?? [],
+      session: reader.oneOf("session", ["new", "continue"] as const) ?? "new",
+      env: template("env", reader.env("env")),
+      options: reader.object("options") ?? {},
+    }
+    return set(node, {
+      model: reader.string("model"),
+      agent: reader.string("agent"),
+      system: template("system", inline(ctx, reader, "system")),
+      output: schema(),
+      worktree_of: reader.string("worktree_of"),
+    })
+  }
+  if (type === "script") {
+    const command = reader.string("run")
+    const file = reader.string("file")
+    if ((reader.get("run") === undefined) === (reader.get("file") === undefined)) problems.error(at(path, "run"), "needs exactly one of `run` and `file`")
+    if (file !== undefined) {
+      const found = resolveFlowFile(ctx.root, "scripts", file)
+      if ("error" in found) problems.error(at(path, "file"), found.error)
+    }
+    const codes = reader.get("ok_codes")
+    const okCodes = Array.isArray(codes) && codes.length && codes.every((code) => Number.isInteger(code)) ? (codes as number[]) : undefined
+    if (codes !== undefined && !okCodes) problems.error(at(path, "ok_codes"), "must be a non-empty list of whole numbers")
+    const output = schema()
+    const node: FlowNode = {
+      ...base,
+      type,
+      args: template("args", reader.strings("args") ?? []),
+      shell: reader.string("shell") ?? "sh",
+      env: template("env", reader.env("env")),
+      output_as: reader.oneOf("output_as", ["text", "json"] as const) ?? (output ? "json" : "text"),
+      ok_codes: okCodes ?? [0],
+      sandbox: reader.boolean("sandbox") ?? true,
+    }
+    return set(node, {
+      run: template("run", command, true),
+      file,
+      cwd: template("cwd", reader.string("cwd")),
+      stdin: template("stdin", reader.string("stdin")),
+      output,
+      worktree_of: reader.string("worktree_of"),
+    })
+  }
+  if (type === "human") {
+    const prompt = inline(ctx, reader, "prompt")
+    if (prompt === undefined && reader.get("prompt") === undefined) problems.error(at(path, "prompt"), "is required")
+    return {
+      ...base,
+      type,
+      prompt: template("prompt", prompt ?? ""),
+      options: humanOptions(reader),
+      fields: inputSpecs(problems, at(path, "fields"), reader.object("fields") ?? {}),
+    }
+  }
+  if (type === "flow") return { ...base, type, flow: required("flow", reader.string("flow")), inputs: template("inputs", reader.object("inputs") ?? {}) }
+  if (type === "set") {
+    if (reader.get("values") === undefined) problems.error(at(path, "values"), "is required")
+    return { ...base, type, values: template("values", reader.object("values") ?? {}) }
+  }
+  const wait = duration(reader, "duration")
+  if (reader.get("duration") === undefined && reader.get("duration_ms") === undefined) problems.error(at(path, "duration"), "is required")
+  return { ...base, type, duration_ms: wait ?? 0 }
+}

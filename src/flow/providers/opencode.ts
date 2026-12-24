@@ -1,0 +1,210 @@
+import { spawnSync } from "node:child_process"
+import { isolatedSessionConfig } from "../../sandbox.ts"
+import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, type AgentResult, type ProviderConfig } from "../types.ts"
+import { cancelled, clean, fromValue, nodeSecrets } from "./errors.ts"
+import { call, HttpError, subscribe, type Target } from "./http.ts"
+import { serve, type Served } from "./serve.ts"
+
+type Config = Extract<ProviderConfig, { type: "opencode" }>
+type Options = { env: NodeJS.ProcessEnv; root: string; log: (line: string) => void }
+
+export function modelRef(model: string): { providerID: string; id: string } {
+  const at = model.indexOf("/")
+  if (at < 1 || at === model.length - 1) throw new ProviderError("model_unavailable", `model must be provider/id: ${model}`, "provider", false)
+  return { providerID: model.slice(0, at), id: model.slice(at + 1) }
+}
+
+// What an attached server gets besides the node's variables: our own environment is not sent to it.
+const SHARED_ENV = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TERM", "TMPDIR", "TZ"]
+const enc = encodeURIComponent
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+function toolLine(name: string, input: any): string {
+  for (const key of ["command", "path", "filePath", "file_path", "pattern", "url", "query", "description"])
+    if (typeof input?.[key] === "string") return `${name} ${input[key]}`.slice(0, 200)
+  return name
+}
+
+export class OpencodeProvider implements AgentProvider {
+  readonly name: string
+  private config: Config
+  private opts: Options
+  private served?: Promise<Served>
+  private closed = new AbortController()
+
+  constructor(name: string, config: Config, opts: Options) {
+    this.name = name
+    this.config = config
+    this.opts = opts
+  }
+
+  private bin(): string {
+    return this.config.bin || this.opts.env.OPENFLOW_OPENCODE_BIN || "opencode"
+  }
+
+  private password(): string | undefined {
+    return this.config.password_env ? this.opts.env[this.config.password_env] : undefined
+  }
+
+  private async target(): Promise<Target & { env?: NodeJS.ProcessEnv }> {
+    if (this.config.url) return { url: this.config.url, password: this.password() }
+    if (!this.served) {
+      const started = serve({ bin: this.bin(), root: this.opts.root, env: this.opts.env, log: this.opts.log })
+      this.served = started
+      const forget = () => { if (this.served === started) this.served = undefined }
+      started.then((s) => s.child.once("exit", forget), forget)
+    }
+    return this.served
+  }
+
+  async check(): Promise<string[]> {
+    if (this.config.password_env && !this.password()) return [`${this.name}: ${this.config.password_env} is not set`]
+    if (this.config.url) {
+      try { await call({ url: this.config.url, password: this.password() }, "GET", "/api/info", undefined, AbortSignal.timeout(5000)); return [] }
+      catch (e) { return [`${this.name}: no opencode server at ${this.config.url}: ${clean((e as Error).message)}`] }
+    }
+    const r = spawnSync(this.bin(), ["--version"], { env: this.opts.env, encoding: "utf8", timeout: 20_000 })
+    return r.status === 0 ? [] : [`${this.name}: cannot run ${this.bin()}`]
+  }
+
+  async close(): Promise<void> {
+    this.closed.abort()
+    const served = this.served
+    this.served = undefined
+    await served?.then((s) => s.stop(), () => {})
+  }
+
+  async run(request: AgentRequest, onEvent: (event: AgentEvent) => void, signal: AbortSignal): Promise<AgentResult> {
+    const stop = AbortSignal.any([signal, this.closed.signal])
+    if (stop.aborted) throw cancelled()
+    const secrets = nodeSecrets(request.env)
+    let session = request.session
+    let target: (Target & { env?: NodeJS.ProcessEnv }) | undefined
+    let events: { close(): void } | undefined
+    const interrupt = async () => {
+      if (target && session) await call(target, "POST", `/api/session/${enc(session)}/interrupt`, undefined, AbortSignal.timeout(5000)).catch(() => {})
+    }
+    let interrupted: Promise<void> | undefined
+    const onAbort = () => { interrupted = interrupt() }
+    stop.addEventListener("abort", onAbort)
+    try {
+      target = await this.target()
+      if (stop.aborted) throw cancelled()
+      const model = request.model ?? this.config.model
+      if (session) {
+        if (model) await call(target, "POST", `/api/session/${enc(session)}/model`, { model: modelRef(model) }, stop)
+      } else session = await this.create(target, request, model, stop)
+      if (Object.keys(request.env).length) await this.environment(target, session, request.env, stop)
+      onEvent({ kind: "status", text: "session", session })
+      const stream = await this.follow(target, session, onEvent)
+      events = stream
+      if (stop.aborted) throw cancelled()
+      const text = request.system && !request.session ? `${request.system}\n\n${request.prompt}` : request.prompt
+      const sent = await call(target, "POST", `/api/session/${enc(session)}/prompt`, { text }, stop)
+      const messages = await this.settle(target, session, sent.data.id, stop)
+      // Events travel on their own stream: let it reach the end of the run before closing it.
+      await Promise.race([stream.ended, sleep(2000)])
+      return this.result(session, messages, secrets)
+    } catch (e) {
+      if (stop.aborted) {
+        // The abort may have fired before the prompt was admitted: interrupt again now that nothing more is sent.
+        await interrupted
+        await interrupt()
+        throw cancelled()
+      }
+      if (e instanceof ProviderError) throw e
+      if (e instanceof HttpError)
+        throw new ProviderError(e.status >= 500 ? "provider_error" : "opencode_http", clean(e.message, secrets), e.status >= 500 ? "provider" : "agent", e.status >= 500)
+      throw new ProviderError("opencode_unreachable", clean((e as Error).message, secrets), "agent")
+    } finally {
+      stop.removeEventListener("abort", onAbort)
+      events?.close()
+    }
+  }
+
+  private async create(target: Target, request: AgentRequest, model: string | undefined, signal: AbortSignal): Promise<string> {
+    const isolated = request.isolated ? isolatedSessionConfig(request.cwd) : undefined
+    const agent = request.agent ?? this.config.agent
+    const made = await call(target, "POST", "/api/session", {
+      title: request.title,
+      ...(agent ? { agent } : {}),
+      ...(model ? { model: modelRef(model) } : {}),
+      location: { directory: request.cwd },
+      ...(isolated ? { permissions: isolated.permissions } : {}),
+      // The openflow plugin reads this: a node's session cannot decide human nodes.
+      metadata: { openflow: { run: request.run, node: request.node } },
+    }, signal)
+    return made.data.id as string
+  }
+
+  /** The endpoint replaces the session's variables, so the usual ones are sent along. */
+  private async environment(target: Target & { env?: NodeJS.ProcessEnv }, session: string, extra: Record<string, string>, signal: AbortSignal) {
+    const base = target.env
+      ? Object.entries(target.env).filter(([name]) => !name.startsWith("OPENCODE"))
+      : SHARED_ENV.map((name) => [name, this.opts.env[name]] as const)
+    const set = base.filter((e): e is [string, string] => e[1] !== undefined)
+    await call(target, "PUT", `/api/session/${enc(session)}/environment`, { variables: { ...Object.fromEntries(set), ...extra, OPENFLOW_ENV: Object.keys(extra).join(",") } }, signal)
+  }
+
+  /** Live events of the session and its subagents. Nobody watches: permission requests and forms are refused. */
+  private async follow(target: Target, session: string, onEvent: (event: AgentEvent) => void) {
+    let finish = () => {}
+    const ended = new Promise<void>((resolve) => { finish = resolve })
+    const mine = new Set([session])
+    const names = new Map<string, string>()
+    const refuse = (path: string, method: string, body?: unknown) => void call(target, method, path, body).catch(() => {})
+    const stream = await subscribe(target, "/api/event", ({ type, data }) => {
+      if (type === "session.created" && mine.has(data?.parentID)) mine.add(data.sessionID)
+      const sid = data?.sessionID ?? data?.form?.sessionID
+      if (!mine.has(sid)) return
+      if (sid === session && /^session\.execution\.(succeeded|failed|interrupted)$/.test(type)) finish()
+      else if (type === "session.text.ended" && data.text) onEvent({ kind: "text", text: data.text, session })
+      else if (type === "session.tool.input.started") names.set(data.id, data.name)
+      else if (type === "session.tool.called") onEvent({ kind: "tool", text: toolLine(names.get(data.id) ?? "tool", data.input), session })
+      else if (type === "permission.asked") {
+        onEvent({ kind: "status", text: `permission refused: ${data.action ?? ""}`, session })
+        refuse(`/api/session/${enc(sid)}/permission/${enc(data.id)}/reply`, "POST", { decision: "reject", message: "no one can approve in an unattended flow node" })
+      } else if (type === "form.created") {
+        onEvent({ kind: "status", text: "question refused", session })
+        refuse(`/api/session/${enc(sid)}/form/${enc(data.form?.id ?? data.id)}`, "DELETE")
+      }
+    })
+    return { ...stream, ended }
+  }
+
+  /** Wait until the session is idle after our prompt and give back the messages that followed it. */
+  private async settle(target: Target, session: string, promptID: string, signal: AbortSignal): Promise<any[]> {
+    const base = `/api/session/${enc(session)}`
+    for (let empty = 0; ; empty++) {
+      await call(target, "POST", `/api/experimental/session/${enc(session)}/wait`, undefined, signal).catch((e) => {
+        if (!(e instanceof HttpError && e.status === 503)) throw e
+      })
+      const all: any[] = (await call(target, "GET", `${base}/context`, undefined, signal)).data
+      const at = all.findIndex((m) => m.id === promptID)
+      const after = at >= 0 ? all.slice(at + 1) : all
+      // wait can return before the run has started; only an idle mark after the prompt ends it.
+      if (after.at(-1)?.type === "idle") return after
+      if (empty > 600) throw new ProviderError("no_reply", "the session went quiet without finishing", "agent")
+      await sleep(200)
+      if (signal.aborted) throw cancelled()
+    }
+  }
+
+  private result(session: string, messages: any[], secrets: string[]): AgentResult {
+    const idle = messages.at(-1)
+    const assistant = messages.filter((m) => m.type === "assistant")
+    const error = idle.error ?? assistant.at(-1)?.error
+    if (idle.outcome === "failed" || error) throw fromValue(error, "the session failed", secrets)
+    if (idle.outcome === "interrupted") throw new ProviderError("interrupted", "the session was interrupted", "agent")
+    const usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0 }
+    for (const m of assistant) {
+      usage.input_tokens += (m.tokens?.input ?? 0) + (m.tokens?.cache?.read ?? 0) + (m.tokens?.cache?.write ?? 0)
+      usage.output_tokens += (m.tokens?.output ?? 0) + (m.tokens?.reasoning ?? 0)
+      usage.cost_usd += m.cost ?? 0
+    }
+    const textOf = (m: any) => (m.content ?? []).filter((p: any) => p.type === "text").map((p: any) => p.text).join("")
+    const last = assistant.map(textOf).filter(Boolean).at(-1) ?? ""
+    const used = assistant.at(-1)?.model
+    return { text: last, session, usage, ...(used ? { model: `${used.providerID}/${used.id}` } : {}) }
+  }
+}

@@ -1,0 +1,47 @@
+// A run the engine holds open, and what the engine's parts need from it.
+import type { AgentProvider, FlowsConfig, RunState } from "../types.ts"
+import type { Outcome } from "./exec/outcome.ts"
+import type { Fold } from "./fold.ts"
+import type { Journal } from "./journal.ts"
+
+export type Job = { controller: AbortController; done: Promise<void> }
+
+export type Live = {
+  id: string
+  fold: Fold
+  journal: Journal
+  /** Keyed by node, visit, item and attempt, so a late result finds nothing to write to. */
+  jobs: Map<string, Job>
+  blocked: boolean
+}
+
+export type EngineOptions = {
+  root: string
+  config: () => FlowsConfig
+  providers: Map<string, AgentProvider>
+  skillText?: (name: string) => string | undefined
+  now?: () => Date
+  setTimer?: (fn: () => void, ms: number) => unknown
+  clearTimer?: (handle: unknown) => void
+  onChange?: (run: RunState) => void
+  /** Time between SIGTERM and SIGKILL for script process groups. */
+  killGraceMs?: number
+}
+
+export type Host = {
+  options: EngineOptions
+  now(): Date
+  emit(live: Live, type: string, data: Record<string, unknown>): void
+  create(id: string, data: Record<string, unknown>): Live
+  lookup(id: string): RunState | undefined
+  start(live: Live, at: Position, work: (signal: AbortSignal) => Promise<Outcome>): void
+}
+
+export type Position = { node: string; visit: number; index?: number; attempt: number }
+
+export const jobKey = (p: Position) => `${p.node}/${p.visit}/${p.index ?? ""}/${p.attempt}`
+
+export function newRunId(now: Date, random: string): string {
+  const s = now.toISOString().replace(/[-:]/g, "")
+  return `r-${s.slice(0, 8)}-${s.slice(9, 15)}-${random}`
+}

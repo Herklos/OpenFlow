@@ -6,8 +6,11 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
-const appDir = join(root, "apps", "openboard")
-const cacheFile = join(root, "dist", "expo-app.json")
+// `shared` lists directories outside the app that it imports, so a change there rebuilds it.
+const APPS = {
+  openboard: { dir: join(root, "apps", "openboard"), cache: join(root, "dist", "expo-app.json"), shared: ["packages/api/src"] },
+  openflow: { dir: join(root, "apps", "openflow"), cache: join(root, "dist", "flow-app.json"), shared: ["packages/api/src", "apps/openboard/src", "apps/openboard/metro.config.js", "src/flow/types.ts", "src/flow/web/contract.ts"] },
+}
 
 const TEXT = new Set(["html", "js", "mjs", "css", "json", "map", "svg", "txt", "webmanifest"])
 const TYPES = {
@@ -49,21 +52,21 @@ const addTree = (files, abs, rel) => {
   files.push({ rel, abs })
 }
 
-const inputFiles = () => {
+const inputFiles = (app) => {
   const files = []
-  for (const name of ["package.json", "app.json", "tsconfig.json", "metro.config.js"]) addTree(files, join(appDir, name), name)
-  addTree(files, join(appDir, "src"), "src")
-  addTree(files, join(appDir, "assets"), "assets")
-  addTree(files, join(root, "packages", "api", "src"), "packages/api/src")
+  for (const name of ["package.json", "app.json", "tsconfig.json", "metro.config.js"]) addTree(files, join(app.dir, name), name)
+  addTree(files, join(app.dir, "src"), "src")
+  addTree(files, join(app.dir, "assets"), "assets")
+  for (const path of app.shared) addTree(files, join(root, path), path)
   addTree(files, join(root, "package-lock.json"), "package-lock.json")
   addTree(files, fileURLToPath(import.meta.url), "scripts/build-app.mjs")
   files.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0))
   return files
 }
 
-const hashInputs = () => {
+const hashInputs = (app) => {
   const hash = createHash("sha256")
-  for (const file of inputFiles()) {
+  for (const file of inputFiles(app)) {
     hash.update(file.rel)
     hash.update("\0")
     hash.update(readFileSync(file.abs))
@@ -123,15 +126,19 @@ const pack = (tmpOut, inputHash) => {
   })
 }
 
-const expoBin = () => {
-  const local = join(appDir, "node_modules", ".bin", "expo")
+const expoBin = (app) => {
+  const local = join(app.dir, "node_modules", ".bin", "expo")
   if (existsSync(local)) return local
   return join(root, "node_modules", ".bin", "expo")
 }
 
-export function buildExpoApp(outFile = cacheFile, opts = {}) {
-  const dest = resolve(outFile)
-  const inputHash = hashInputs()
+export function buildExpoApp(outFile, opts = {}) {
+  const name = opts.app ?? "openboard"
+  if (!Object.hasOwn(APPS, name)) throw new Error(`unknown app: ${name}`)
+  const app = APPS[name]
+  const cacheFile = app.cache
+  const dest = resolve(outFile ?? cacheFile)
+  const inputHash = hashInputs(app)
   const force = opts.force === true
   if (!force && existsSync(cacheFile)) {
     const cached = readFileSync(cacheFile)
@@ -143,10 +150,10 @@ export function buildExpoApp(outFile = cacheFile, opts = {}) {
       }
     } catch {}
   }
-  const tmpOut = mkdtempSync(join(tmpdir(), "openboard-expo-"))
+  const tmpOut = mkdtempSync(join(tmpdir(), `${name}-expo-`))
   try {
-    const run = spawnSync(expoBin(), ["export", "--platform", "web", "--output-dir", tmpOut], {
-      cwd: appDir,
+    const run = spawnSync(expoBin(app), ["export", "--platform", "web", "--output-dir", tmpOut], {
+      cwd: app.dir,
       env: { ...process.env, CI: "1", EXPO_NO_TELEMETRY: "1" },
       stdio: "inherit",
     })
@@ -165,5 +172,6 @@ const invoked = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href 
 if (invoked) {
   const args = process.argv.slice(2)
   const out = args.find((arg) => !arg.startsWith("--"))
-  buildExpoApp(out, { force: args.includes("--force") })
+  const picked = args.find((arg) => arg.startsWith("--app="))?.slice("--app=".length)
+  buildExpoApp(out, { force: args.includes("--force"), app: picked })
 }
