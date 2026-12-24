@@ -78,11 +78,12 @@ function remove(context: Context, service: Service): number {
     context.out("no service installed for this project")
     return 0
   }
-  const [stop, ...after] = service.remove.map((command) => ({ command, ...call(command) }))
-  if (!stop!.ok) context.err(`warning: ${shown(stop!.command)}: ${stop!.said}`)
+  const [stop, ...after] = service.remove
+  const stopped = call(stop!)
+  if (!stopped.ok) context.err(`warning: ${shown(stop!)}: ${stopped.said}`)
   rmSync(service.file, { force: true })
   // `daemon-reload` only counts once the file is gone.
-  if (after.length) call(after.at(-1)!.command)
+  after.forEach(call)
   context.out(`removed ${service.file}. ${service.envFile} and the log stay`)
   return 0
 }

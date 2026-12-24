@@ -6,7 +6,8 @@ import { readRun } from "../run/read.ts"
 import { scopeOf } from "../run/scope.ts"
 import type { FlowDef, HumanNode, LoadedFlow } from "../types.ts"
 import { writeAfter, type Caller } from "./effects.ts"
-import { countToday } from "./log.ts"
+import type { Answerer } from "./answer.ts"
+import { countToday, midnight } from "./log.ts"
 import { loadRules, type Rule } from "./load.ts"
 
 export type Verdict = { rule: Rule; answers: boolean; why: string; /** The expression or the engine refused: worth a line in the log. */ broken?: boolean }
@@ -67,7 +68,14 @@ export function judge(options: JudgeOptions, fold: Fold, node: string, index?: n
 }
 
 /** For the engine of a host. */
-export function answerer(options: JudgeOptions & { log: (line: string) => void }) {
+export function answerer(options: JudgeOptions & { log: (line: string) => void }): Answerer {
+  // Read from the journals once, and again after an answer: the host asks every second.
+  let today: { day: string; counts: Map<string, number> } | undefined
+  const counts = () => {
+    const day = midnight(options.now())
+    if (today?.day !== day) today = { day, counts: countToday(options.root, options.now()) }
+    return today.counts
+  }
   const reported = new Set<string>()
   const refused = new Set<string>()
   const once = (line: string) => {
@@ -79,10 +87,12 @@ export function answerer(options: JudgeOptions & { log: (line: string) => void }
     try {
       const { problems } = loadRules(options.root)
       for (const p of problems) if (p.severity === "error") once(`rules: ${p.message} (.flows/rules.yaml${p.line ? `:${p.line}` : ""}): that rule answers nothing`)
-      for (const verdict of judge(options, fold, node, index)) {
+      const limited = loadRules(options.root).rules.some((r) => r.max_per_day !== undefined)
+      for (const verdict of judge(options, fold, node, index, limited ? counts() : undefined)) {
         const key = `${question}/${verdict.rule.name}`
         if (verdict.broken) once(`rule ${verdict.rule.name}: ${fold.run.id} ${node}: ${verdict.why}`)
         if (!verdict.answers || refused.has(key)) continue
+        today = undefined
         return {
           choice: verdict.rule.choose, rule: verdict.rule.name,
           refused: (why: string) => {

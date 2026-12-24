@@ -1,6 +1,7 @@
 // A run the engine holds open, and what the engine's parts need from it.
 import type { AgentNode, AgentProvider, FlowNode, FlowsConfig, RunState } from "../types.ts"
 import type { Outcome } from "./exec/outcome.ts"
+import type { Answerer } from "../rules/answer.ts"
 import type { Fold } from "./fold.ts"
 import type { Journal } from "./journal.ts"
 import type { Scope } from "./scope.ts"
@@ -33,8 +34,7 @@ export type EngineOptions = {
   anyRecord?: boolean
   /** `openflow test` answers an attempt here, before any work is done. `undefined` runs the node for real. */
   stub?: (node: FlowNode, at: Position, scope: Scope) => Outcome | undefined
-  /** A rule's answer to a waiting question of a `human` node. `refused` takes why the engine would not take it. */
-  answer?: (fold: Fold, node: string, index?: number) => { choice: string; rule: string; refused: (why: string) => void } | undefined
+  answer?: Answerer
 }
 
 export type Host = {

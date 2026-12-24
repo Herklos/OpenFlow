@@ -79,8 +79,9 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   const visit = (gesture as { visit?: number }).visit
   if (!meta.active || !unit?.request || (visit !== undefined && visit !== state.visit)) {
     const output = state.output as { by?: Json; choice?: Json } | undefined
-    const passed = (unit?.output as typeof output)?.by === "due" ? (unit!.output as { choice: Json }) : output?.by === "due" ? output : undefined
-    return no("stale", passed ? `the due date of "${gesture.node}" passed first: "${String(passed.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
+    const taken = [unit?.output as typeof output, output].find((o) => o?.by === "due" || o?.by === "rule")
+    const first = taken?.by === "rule" ? `a rule answered "${gesture.node}" first` : `the due date of "${gesture.node}" passed first`
+    return no("stale", taken ? `${first}: "${String(taken.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
   }
   const request = unit.request
   const option = request.options.find((o) => o.id === gesture.choice)

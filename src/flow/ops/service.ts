@@ -95,12 +95,12 @@ export function serviceFor(options: ServiceOptions): Service {
   for (const path of [root, node, bin, options.envFile ?? ""]) if (/[\n\r]/.test(path)) throw new Error("a path with a line break cannot go into a service file")
   const name = serviceName(root)
   const envFile = options.envFile ?? join(configHome(options), "openflow", `${name}.env`)
-  const common = { platform, name, envFile, envText: assignment("PATH", options.env.PATH ?? "/usr/local/bin:/usr/bin:/bin"), log: serviceLog(root) }
+  const common = { name, envFile, envText: assignment("PATH", options.env.PATH ?? "/usr/local/bin:/usr/bin:/bin"), log: serviceLog(root) }
   if (platform === "linux") {
     const unit = `openflow-${name}.service`
     const ctl = (...args: string[]) => ["systemctl", "--user", ...args]
     return {
-      ...common, file: join(configHome(options), "systemd", "user", unit), text: unitText({ root, node, bin, envFile }),
+      ...common, platform, file: join(configHome(options), "systemd", "user", unit), text: unitText({ root, node, bin, envFile }),
       install: [ctl("daemon-reload"), ctl("enable", unit), ctl("restart", unit)],
       remove: [ctl("disable", "--now", unit), ctl("daemon-reload")],
       status: ctl("is-active", unit),
@@ -110,7 +110,7 @@ export function serviceFor(options: ServiceOptions): Service {
   const file = join(home, "Library", "LaunchAgents", `${label}.plist`)
   const domain = `gui/${uid}`
   return {
-    ...common, file, text: plistText({ label, root, node, bin, envFile }),
+    ...common, platform, file, text: plistText({ label, root, node, bin, envFile }),
     // A second install replaces the loaded one, so it goes out first.
     install: [["launchctl", "bootout", `${domain}/${label}`], ["launchctl", "bootstrap", domain, file]],
     remove: [["launchctl", "bootout", `${domain}/${label}`]],

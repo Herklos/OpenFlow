@@ -16,7 +16,8 @@ notify:
   - { on: [needs], command: [sh, -c, "cat >> needs.ndjson"] }
 ${quiet}`
 
-const lines = (root: string, file: string) => (existsSync(join(root, file)) ? readFileSync(join(root, file), "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [])
+// Empty between the shell creating the file and `cat` writing it.
+const lines = (root: string, file: string) => (existsSync(join(root, file)) ? readFileSync(join(root, file), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : [])
 
 test("quiet windows cross midnight, and the last strike may be yesterday's", () => {
   const at = (h: number, m = 0) => new Date(2026, 2, 5, h, m)
