@@ -502,6 +502,8 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 
 `flow-maker` writes flows: `make-flow` talks through what you want, you accept a plan, an agent writes it under `flow-draft/` in a worktree (agents may not write `.flows/`), a script runs `validate` and `test` on it and sends failures back up to 3 times, and you accept the steps and the diff before it is merged. `change-flow` does the same for a flow you have. It needs your `.flows/` committed, and writes no config, rules or secrets. Its skill `openflow-authoring` is a short reference for writing flows.
 
+`compliance` (evidence for controls, exceptions, questionnaire answers), `grants` (calls, applications, reports due), `property` (repairs, lease renewals) and `community` (welcome, moderation, appeals, newsletter): in each a person decides and sends.
+
 - Before anything is written, `add` lists the files, what the pack needs and whether the project has it, its scripts, and what its flows start by themselves or run. Then it asks; without a terminal it needs `--yes`. Nothing from a pack runs at install.
 - A file that is there with other content is a conflict: all are listed and nothing is written, unless `--replace <path>` names each.
 - `update` replaces a file only when it is as the pack wrote it. For one you changed, the new version of a changed file is written beside it as `<file>.new`. A file you deleted stays deleted. A file the pack dropped is deleted when unchanged.
