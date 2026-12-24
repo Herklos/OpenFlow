@@ -1,0 +1,11 @@
+version: 1
+title: Vendors
+prefix: VEN
+statuses:
+  - { id: active }
+  - { id: watch, title: Watch }
+  - { id: stopped, title: Do not use, done: true }
+fields:
+  contact: { type: string }
+  last_review: { type: string, title: Last reviewed, format: date }
+  verdict: { type: string }

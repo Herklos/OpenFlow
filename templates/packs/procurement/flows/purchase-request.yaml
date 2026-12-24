@@ -1,0 +1,70 @@
+version: 1
+title: Take a purchase request
+description: Record what someone wants to buy, point out what a supplier would need to know, and ask the budget holder whether to get quotes.
+inputs:
+  item: { type: string, title: What is needed, format: multiline, required: true }
+  requester: { type: string, title: Who asks, required: true }
+  reason: { type: string, title: Why, default: "" }
+  needed_by: { type: string, title: Needed by, format: date, default: "" }
+  budget: { type: number, title: Budget, format: money, unit: EUR }
+nodes:
+  clarify:
+    type: agent
+    model: writer
+    prompt_file: procurement-clarify.md
+    output:
+      type: object
+      required: [title, questions]
+      properties:
+        title: { type: string }
+        quantity: { type: string }
+        questions: { type: string }
+  save:
+    type: record
+    action: create
+    kind: purchase-request
+    fields:
+      title: "{{ or(nodes.clarify.output.title, slice(inputs.item, 0, 60)) }}"
+      requester: "{{ inputs.requester }}"
+      quantity: "{{ nodes.clarify.output.quantity }}"
+      needed_by: "{{ inputs.needed_by }}"
+      budget: "{{ inputs.budget }}"
+    body: "{{ inputs.item }}\n\nWhy: {{ inputs.reason }}"
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }} from {{ inputs.requester }}: {{ nodes.save.output.title }}
+      Budget {{ money(inputs.budget, 'EUR') }}, needed by {{ or(inputs.needed_by, 'no date') }}
+      {{ inputs.reason }}
+
+      A supplier would ask: {{ nodes.clarify.output.questions }}
+      Is it needed and is there money for it? Purchasing rules (number of quotes, who may approve) are your organisation's.
+    options:
+      - { id: quote, label: Collect quotes }
+      - { id: refuse, label: Refuse, requires: [why] }
+      - { id: hold, label: Ask the requester first, recommended: true }
+    fields:
+      why: { type: string, title: Reason }
+    due: 3d
+  # .flows/rules.yaml could hold small requests automatically, for example
+  #   - { flow: purchase-request, node: approve, when: "inputs.budget < 50 && inputs.reason != ''", choose: quote, max_per_day: 5 }
+  go: { type: record, action: update, kind: purchase-request, record: "{{ nodes.save.output.id }}", fields: { status: quoting } }
+  no:
+    type: record
+    action: update
+    kind: purchase-request
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: refused }
+  why:
+    type: record
+    action: note
+    kind: purchase-request
+    record: "{{ nodes.save.output.id }}"
+    text: "Refused: {{ nodes.approve.output.fields.why }}"
+edges:
+  - clarify -> save -> approve
+  - { from: approve, to: go, when: "output.choice == 'quote'" }
+  - { from: approve, to: "no", when: "output.choice == 'refuse'" }
+  - { from: "no", to: why }
+outputs:
+  request: nodes.save.output.id

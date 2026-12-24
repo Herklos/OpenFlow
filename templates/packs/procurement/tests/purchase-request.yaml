@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: an approved request goes out for quotes
+    inputs: { item: Two monitors, requester: Sam, budget: 600 }
+    records: { purchase-request: [] }
+    nodes:
+      approve: { choice: quote }
+    expect:
+      path: [clarify, save, approve, go]
+      records: { purchase-request: [ { id: PRQ-1, status: quoting, budget: 600 } ] }
+  - name: refused with a reason
+    inputs: { item: A sofa, requester: Sam }
+    records: { purchase-request: [] }
+    nodes:
+      approve: { choice: refuse, fields: { why: No money } }
+    expect:
+      path: [approve, no, why]
+      records: { purchase-request: [ { id: PRQ-1, status: refused } ] }
+  - name: held by default
+    inputs: { item: A sofa, requester: Sam }
+    expect:
+      skipped: [go, "no", why]

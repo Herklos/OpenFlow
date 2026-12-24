@@ -1,0 +1,42 @@
+version: 1
+title: Review a supplier
+description: Gather a supplier's quotes, orders and delivery notes, and record the verdict you give. The model summarises and never rates.
+inputs:
+  vendor: { type: string, title: Vendor, kind: vendor, required: true }
+nodes:
+  get: { type: record, action: get, kind: vendor, record: "{{ inputs.vendor }}", required: true }
+  quotes: { type: record, action: find, kind: supplier-quote, where: "record.vendor == nodes.get.output.title" }
+  orders: { type: record, action: find, kind: purchase-request, where: "record.vendor == nodes.get.output.title" }
+  summary:
+    type: agent
+    model: writer
+    prompt_file: procurement-review.md
+  verdict:
+    type: human
+    prompt: |
+      {{ inputs.vendor }} {{ nodes.get.output.title }}: {{ len(nodes.quotes.output) }} quotes, {{ len(nodes.orders.output) }} orders.
+
+      {{ nodes.summary.output.text }}
+
+      Your verdict:
+    fields:
+      verdict: { type: string, title: Verdict and reason, format: multiline }
+    options:
+      - { id: active, label: Keep using, requires: [verdict] }
+      - { id: watch, label: Watch, requires: [verdict] }
+      - { id: stopped, label: Stop using, requires: [verdict] }
+      - { id: later, label: Not now, recommended: true }
+  save:
+    type: record
+    action: update
+    kind: vendor
+    record: "{{ inputs.vendor }}"
+    fields:
+      status: "{{ nodes.verdict.output.choice }}"
+      verdict: "{{ nodes.verdict.output.fields.verdict }}"
+      last_review: "{{ today() }}"
+edges:
+  - get -> quotes -> orders -> summary -> verdict
+  - { from: verdict, to: save, when: "output.choice != 'later'" }
+outputs:
+  choice: nodes.verdict.output.choice

@@ -1,0 +1,20 @@
+# Change `unit` to your currency.
+version: 1
+title: Purchase requests
+prefix: PRQ
+statuses:
+  - { id: requested }
+  - { id: quoting, title: Collecting quotes }
+  - { id: ordered }
+  - { id: received, done: true }
+  - { id: refused, done: true }
+fields:
+  requester: { type: string }
+  quantity: { type: string }
+  needed_by: { type: string, title: Needed by, format: date, deadline: true }
+  budget: { type: number, format: money, unit: EUR }
+  quote: { type: string, title: Chosen quote }
+  vendor: { type: string }
+  amount: { type: number, title: Ordered amount, format: money, unit: EUR }
+  ordered_on: { type: string, title: Ordered on, format: date }
+  expected_on: { type: string, title: Expected, format: date, deadline: true }
