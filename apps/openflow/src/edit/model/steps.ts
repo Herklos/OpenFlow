@@ -75,3 +75,42 @@ export const FUNCTIONS = [
   "count(list, key, value)", "difference(a, b)", "lines(list, text)", "money(x, currency)", "or(a, b)", "range(n)", "concat(a, b)", "merge(a, b)", "keys(map)", "values(map)", "slice(list, from, to)",
   "split(text, separator)", "replace(text, from, to)", "trim(text)", "slug(text)",
 ]
+
+export const FILE_ACTIONS = ["read", "write", "append", "list", "move"] as const
+/** The keys a file action takes. The others would be refused. */
+const FILE_USES: Record<string, string[]> = {
+  read: ["path", "glob", "format", "columns", "header", "delimiter", "output"],
+  write: ["path", "format", "content", "columns", "header", "delimiter"],
+  append: ["path", "format", "content", "columns", "header", "delimiter"],
+  list: ["path", "glob"],
+  move: ["path", "glob", "to"],
+}
+export const fileUses = (action: string, key: string): boolean => (FILE_USES[action] ?? []).includes(key)
+export const fileUnused = (action: string): string[] => ["path", "glob", "format", "content", "to", "columns", "header", "delimiter", "output"].filter((key) => !fileUses(action, key))
+
+const listOf = (value: Plain | undefined): Plain[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value])
+/** An entry of `knowledge` or `connections` is a name, or a map that says more. */
+export const entryName = (entry: Plain, key: "source" | "name"): string => String((isRaw(entry) ? entry[key] : entry) ?? "")
+
+/** Takes an entry in or out by its name. What the others say more is kept, and an empty list goes away. */
+export function toggled(value: Plain | undefined, key: "source" | "name", name: string, on: boolean): Plain[] | undefined {
+  const rest = listOf(value).filter((entry) => entryName(entry, key) !== name)
+  const next = on ? [...rest, name] : rest
+  return next.length ? next : undefined
+}
+
+export type Grant = { name: string; write: string; tools: string[] }
+export const grants = (value: Plain | undefined): Grant[] => listOf(value).map((entry) => ({
+  name: entryName(entry, "name"),
+  write: String((isRaw(entry) ? entry.write : undefined) ?? "refuse"),
+  tools: isRaw(entry) ? listOf(entry.tools).map(String) : [],
+}))
+/** A connection with nothing said about it is its name alone. */
+export function withGrant(value: Plain | undefined, name: string, change: Partial<Grant>): Plain[] {
+  return listOf(value).map((entry, i) => {
+    if (entryName(entry, "name") !== name) return entry
+    const next = { ...grants(value)[i]!, ...change }
+    if (next.write === "refuse" && !next.tools.length) return name
+    return { name, ...(next.tools.length ? { tools: next.tools } : {}), ...(next.write === "refuse" ? {} : { write: next.write }) }
+  })
+}

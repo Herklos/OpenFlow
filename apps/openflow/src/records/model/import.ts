@@ -1,6 +1,7 @@
 // Records from a file: which column is which field, and what would happen to each row. Pure.
 import type { Json, KindDef, Look } from "../../../../../src/flow/types.ts"
 import type { SelectOption } from "../../ui/select"
+import type { PlanRow, RecordImportPayload } from "../../../../../src/flow/web/contract.ts"
 import { plural } from "../../model/format.ts"
 import { valueText } from "../../data/format.ts"
 import { fieldSpec, fieldTitle, statusTitle } from "./records.ts"
@@ -9,7 +10,7 @@ export type ImportColumn = { name: string; /** The first value in it. */ sample?
 export type ImportAction = "create" | "change" | "same" | "refuse"
 export type ImportRow = { line: number; action: ImportAction; id?: string; title: string; changes?: Record<string, [before: Json, after: Json]>; problems?: string[] }
 export type ImportAsk = { kind: string; text: string; map?: Record<string, string | null>; key?: string; write: boolean }
-export type ImportAnswer = { columns: ImportColumn[]; key?: string; rows: ImportRow[]; counts: Record<ImportAction, number>; written: boolean }
+export type ImportAnswer = { columns: ImportColumn[]; key?: string; rows: ImportRow[]; counts: Record<ImportAction, number>; written: boolean; /** Sent to the host, which had not answered yet. */ queued?: boolean }
 
 export const mapOf = (columns: ImportColumn[]): Record<string, string | null> => Object.fromEntries(columns.map((column) => [column.name, column.field]))
 
@@ -19,13 +20,28 @@ export function assign(columns: ImportColumn[], name: string, field: string | nu
 }
 
 export function fieldOptions(kind: KindDef): SelectOption[] {
-  const own = Object.hasOwn(kind.fields, "title") || kind.title_field ? [] : [{ value: "title", label: "Title" }]
-  return [{ value: "", label: "Leave out" }, ...own, { value: "status", label: "Status" }, ...Object.keys(kind.fields).map((name) => ({ value: name, label: fieldTitle(kind, name) }))]
+  const own = [{ value: "title", label: "Title" }, { value: "status", label: "Status" }, { value: "id", label: "Id" }, { value: "body", label: "Text under the fields" }]
+  const fields = Object.keys(kind.fields).map((name) => ({ value: name, label: fieldTitle(kind, name) }))
+  return [{ value: "", label: "Leave out" }, ...own.filter((o) => !Object.hasOwn(kind.fields, o.value)), ...fields]
 }
 
 /** What can tell that a row is a record that exists: a field that has a column. */
 export const keyOptions = (kind: KindDef, columns: ImportColumn[]): SelectOption[] =>
   [{ value: "", label: "Nothing, every row is new" }, ...fieldOptions(kind).filter((option) => option.value && columns.some((column) => column.field === option.value))]
+
+const ACTION: Record<PlanRow["action"], ImportAction> = { create: "create", update: "change", same: "same", refused: "refuse" }
+
+/** The server's plan, or what came of it, as this page shows it. */
+export function fromPlan(plan: RecordImportPayload, key: string | undefined): ImportAnswer {
+  const rows = plan.rows.map((row): ImportRow => ({
+    line: row.row, action: ACTION[row.action], id: row.id, title: row.title ?? "",
+    changes: row.changes && Object.fromEntries(row.changes.map(({ field, from, to }) => [field, [from, to]])),
+    problems: row.message ? [row.message] : undefined,
+  }))
+  const counts: Record<ImportAction, number> = { create: 0, change: 0, same: 0, refuse: 0 }
+  for (const row of rows) counts[row.action]++
+  return { columns: plan.columns.map(({ column, sample, field }) => ({ name: column, sample, field })), key, rows, counts, written: Boolean(plan.done || plan.queued), queued: plan.queued }
+}
 
 const WORDS: Record<ImportAction, { one: string; future: string; past: string }> = {
   refuse: { one: "Refused", future: "refused", past: "refused" },

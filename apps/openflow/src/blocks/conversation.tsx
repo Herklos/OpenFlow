@@ -13,7 +13,7 @@ type Props = {
   messages: Message[]
   /** Who is expected to speak: said in words, with the mark of its state. */
   busy?: string
-  /** Why nothing can be said now. The box goes away and this stays. */
+  /** Why nothing can be said now, or "" when that is plain. The box goes away and this stays. */
   closed?: string
   /** Resolves to true when it was sent. The box keeps the text otherwise. */
   onSay?: (text: string) => Promise<boolean>
@@ -36,7 +36,7 @@ export function Conversation({ label, messages, busy, closed, onSay, error, chil
     if (el && near.current) el.scrollTop = el.scrollHeight
   }, [count, busy])
   const say = async () => {
-    if (!text.trim() || sending || busy || !onSay) return
+    if (!text.trim() || sending || !onSay) return
     setSending(true)
     near.current = true
     const sent = await onSay(text.trim())
@@ -62,10 +62,10 @@ export function Conversation({ label, messages, busy, closed, onSay, error, chil
         </ol>
       ) : busy ? null : <p className="of-note">Nothing has been said yet.</p>}
       <p className="busy" role="status">{busy ? <><StatusMark status="running" /> {busy}</> : null}</p>
-      {closed ? <p className="of-note">{closed}</p> : onSay ? (
+      {closed !== undefined ? (closed ? <p className="of-note">{closed}</p> : null) : onSay ? (
         <div className="say" onKeyDown={keys}>
           <Field label="Your answer" error={error}><TextArea value={text} rows={3} readOnly={sending} onChange={setText} /></Field>
-          <div className="send"><Button kind="primary" busy={sending} disabled={!text.trim() || Boolean(busy)} onPress={() => { void say() }}>Send</Button><span className="of-note keys">Ctrl or Cmd and Enter sends it.</span></div>
+          <div className="send"><Button kind="primary" busy={sending} disabled={!text.trim()} onPress={() => { void say() }}>Send</Button><span className="of-note keys">Ctrl or Cmd and Enter sends it.</span></div>
         </div>
       ) : null}
       {children}

@@ -25,7 +25,7 @@ export function ImportRows({ kind, rows }: { kind: KindDef; rows: ImportRow[] })
         rows={cut.map((row) => ({
           key: String(row.line),
           cells: [
-            <span>{row.title || "No title"}{row.id ? <span className="of-import-id">{row.id}</span> : null}</span>,
+            <span>{row.title || `Line ${row.line}`}{row.id ? <span className="of-import-id">{row.id}</span> : null}</span>,
             row.line,
             <span className={`of-import-action ${row.action}`}>{row.action === "refuse" ? <StatusMark status="failed" /> : null}{actionWord(row.action)}</span>,
             <span className="of-import-why">{rowText(kind, row)}</span>,

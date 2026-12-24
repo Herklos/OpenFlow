@@ -52,15 +52,8 @@ A person says what should happen in their own words. An agent with the flow refe
 | Teaching, events | education, events | print (W8) |
 | Anything else | none | kinds in the page (W6), a drafted flow (W10) |
 
-## Laid out, waiting for the engine
+## Waiting for the engine
 
-These are drawn and tested without data. Each takes plain props, so connecting one is a route and a mapping.
-
-| Screen | Parts | What connects it |
-| --- | --- | --- |
-| Conversation with an agent | `blocks/conversation` | the messages of a `chat` node, the `say` gesture, its options and written result under the box; in the step panel and in Needs |
-| Compare proposals | `blocks/compare` | the proposals of an agent node; the model's name stays out of the payload until one is picked |
-| An agent asks to use a tool | `blocks/tool-call` above the options of the decide form | a request of kind `tool` |
-| Import records | `records/import` | `POST /api/flow/records/import`, a page `/import?kind=` and a button beside New |
-
-Not drawn yet: roles and knowledge, evaluations (the cases that differ use `blocks/compare`), rules that answered, and tool calls in a step's timeline.
+- Compare proposals: `blocks/compare` is drawn and tested without data. It needs the proposals of an agent node; the model's name stays out of the payload until one is picked.
+- Roles, evaluations (the cases that differ use `blocks/compare`), rules that answered, and tool calls in a step's timeline: not drawn yet.
+- Digest and quiet hours, and knowledge sources: the page has no way to change `config.yaml` beyond spending caps. A small editor for those keys, with the `base` of the file, would cover all three.

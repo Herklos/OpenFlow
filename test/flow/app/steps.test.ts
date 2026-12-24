@@ -31,8 +31,8 @@ edges:
   - fetch -> note
 `
 
-test("nine kinds in three groups, each drawable and added to a file", () => {
-  assert.equal(KINDS.length, 9)
+test("every kind of step in three groups, each drawable and added to a file", () => {
+  assert.equal(KINDS.length, 12)
   assert.deepEqual([...new Set(KINDS.map((k) => k.group))], ["People and AI", "Work", "Data and flow"])
   for (const kind of KINDS) {
     const added = addNode(newFlow("x"), kind.type)
@@ -44,7 +44,7 @@ test("the older kinds still parse as they are added", () => {
   const root = mkdtempSync(join(tmpdir(), "flow-steps-"))
   mkdirSync(join(root, ".flows"), { recursive: true })
   const config = loadConfig(root).config
-  for (const type of ["script", "human", "set", "wait"] as const) {
+  for (const type of ["script", "human", "set", "wait", "file"] as const) {
     const errors = parseFlow(addNode(newFlow("x"), type).source, "x", { root, config }).problems.filter((p) => p.severity === "error")
     assert.deepEqual(errors, [], type)
   }

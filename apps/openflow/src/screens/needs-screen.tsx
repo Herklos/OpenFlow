@@ -12,7 +12,7 @@ export function NeedsScreen() {
       <div className="of-bar">
         <div className="name">
           <h1>Waiting for you</h1>
-          {some ? <div className="meta"><span>{flow.needs.length} to answer</span></div> : null}
+          {flow.asked ? <div className="meta"><span>{flow.asked} to answer</span></div> : null}
         </div>
       </div>
       {flow.suspended.length ? <div className="of-run-stopped"><StoppedProviders /></div> : null}

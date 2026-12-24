@@ -5,9 +5,10 @@ import type { Entry } from "../model/graph.ts"
 import { kindOf } from "../model/kinds.ts"
 import { renameError, renameNode } from "../model/nodes.ts"
 import type { Editor } from "../state/use-editor.ts"
-import { AgentForm, type Lookups } from "./agent-form"
+import { AgentForm, ChatForm, type Lookups } from "./agent-form"
 import { bind } from "./controls"
 import { HumanForm, ScriptForm, SetForm, SubflowForm, WaitForm } from "./step-forms"
+import { FileForm, SearchForm } from "./steps/data-forms"
 import { RecordForm } from "./steps/record-form"
 import { HttpForm, ToolForm } from "./steps/service-forms"
 
@@ -82,6 +83,9 @@ export function NodeForm({ editor, entry, lookups, actions, naming, onNamed }: {
       <Problems problems={editor.problems.marks[entry.id] ?? []} />
       <IdField editor={editor} id={entry.id} naming={naming} onNamed={onNamed} />
       {type === "agent" ? <AgentForm bound={bound} lookups={lookups} />
+        : type === "chat" ? <ChatForm bound={bound} lookups={lookups} />
+        : type === "file" ? <FileForm bound={bound} />
+        : type === "search" ? <SearchForm bound={bound} lookups={lookups} />
         : type === "script" ? <ScriptForm bound={bound} />
         : type === "human" ? <HumanForm bound={bound} />
         : type === "flow" ? <SubflowForm bound={bound} lookups={lookups} />

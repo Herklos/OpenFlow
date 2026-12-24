@@ -63,6 +63,7 @@ function KindScreen({ kind }: { kind: KindDef }) {
           <div className="search"><Input label={`Search ${title.toLowerCase()}`} placeholder="Search" value={text} onChange={setText} /></div>
           <FilterButton open={panel.open} count={filters.words.length} controls={panel.id} onPress={panel.toggle} />
           {view === "table" ? <Button onPress={() => setPicking(true)}>Columns</Button> : null}
+          <TextLink href={`/import?kind=${encodeURIComponent(kind.name)}`}>Import</TextLink>
           {add}
         </div>
       </div>
@@ -78,7 +79,7 @@ function KindScreen({ kind }: { kind: KindDef }) {
         <div className="of-view-scroll"><div className="of-column">
           {q ? <Empty title="Nothing matches" body="Try other words." action={<Button onPress={() => setText("")}>Clear the search</Button>} />
             : where ? <Empty title={`No ${title.toLowerCase()} match the filters`} action={<Button onPress={filters.clear}>Clear the filters</Button>} />
-            : <Empty title={`No ${title.toLowerCase()} yet`} body="Add the first one here, or let a flow write them." action={add} />}
+            : <Empty title={`No ${title.toLowerCase()} yet`} body="Add the first one here, import a file, or let a flow write them." action={add} />}
         </div></div>
       ) : null}
       {data?.records.length ? (

@@ -79,7 +79,7 @@ export function OverviewScreen() {
         {found.error ? <LoadError error={found.error} /> : null}
         {!flows && found.loading ? <Loading lines={6} /> : null}
         {flow.needs.length || flow.suspended.length ? (
-          <Section title="Waiting for you" count={flow.needs.length + flow.suspended.length}>
+          <Section title="Waiting for you" count={flow.asked + flow.suspended.length}>
             <StoppedProviders />
             {flow.needs.length ? <WaitingList needs={flow.needs} limit={5} more="/needs" /> : null}
           </Section>

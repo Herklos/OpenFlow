@@ -73,9 +73,9 @@ export function ImportRecords({ kind, ask, listHref, blocked }: Props) {
   if (answer.written) {
     return (
       <div className="of-import" role="status">
-        <Section title="Imported">
-          <p>{countsText(answer.counts, true)}.</p>
-          {answer.counts.refuse ? <><p className="of-note">The refused rows are not in the project. Correct them in the file and import it again.</p><ImportRows kind={kind} rows={answer.rows.filter((row) => row.action === "refuse")} /></> : null}
+        <Section title={answer.queued ? "On its way" : "Imported"}>
+          <p>{answer.queued ? "Sent. The rows are written when a host is running." : `${countsText(answer.counts, true)}.`}</p>
+          {answer.counts.refuse && !answer.queued ? <><p className="of-note">The refused rows are not in the project. Correct them in the file and import it again.</p><ImportRows kind={kind} rows={answer.rows.filter((row) => row.action === "refuse")} /></> : null}
           <div className="of-actions"><TextLink href={listHref}>Open the records</TextLink><Button onPress={restart}>Import another file</Button></div>
         </Section>
       </div>

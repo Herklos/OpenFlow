@@ -61,7 +61,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const actions = useMemo<ShellActions>(() => ({ run: (name, inputs) => setRunning({ flow: name, inputs }), create: () => setCreating(true), createDomain: () => setGrouping(true), goTo: () => setFinding(true) }), [])
   const domains = useResource<DomainsPayload>(flow.client, "/domains", `${flow.live.all}.${flow.live.flows}`).data?.domains ?? []
   const kinds = useResource<KindsPayload>(flow.client, "/kinds", `${recordsKey(flow.live)}.${flow.live.flows}`).data?.kinds ?? []
-  const waiting = flow.needs.length + flow.suspended.length
+  const waiting = flow.asked + flow.suspended.length
   const mac = mounted && /Mac|iPhone|iPad/.test(navigator.userAgent)
   // One domain needs no list: its entry opens it.
   const only = domains.length === 1 ? domainHref(domains[0]!.name) : undefined

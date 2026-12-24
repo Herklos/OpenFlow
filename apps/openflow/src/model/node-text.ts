@@ -71,7 +71,7 @@ export function edgeTitle(edge: FlowEdge): string {
 
 /** The label of what a person chose, from the output of their step. Undefined for every other step. */
 export function choiceLabel(node: FlowNode, output: Json | undefined): string | undefined {
-  if (node.type !== "human" || !output || typeof output !== "object" || Array.isArray(output) || typeof output.choice !== "string") return
+  if (node.type !== "human" && node.type !== "chat" || !output || typeof output !== "object" || Array.isArray(output) || typeof output.choice !== "string") return
   const { choice } = output
   return node.options.find((o) => o.id === choice)?.label ?? choice
 }
