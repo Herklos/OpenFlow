@@ -1,5 +1,6 @@
 // `domains`, `domain` and `board`: the screens of .flows/domains/ and of the flows, in a terminal.
 import { loadDomains, loadFlows } from "../def/index.ts"
+import { readLock } from "../packs/lock.ts"
 import { domainDetail, domainSummary, flowScreens, ownerOf, resolveScreen, screenData, type Owner, type ScreenData } from "../screens/index.ts"
 import type { Screen } from "../types.ts"
 import type { RunCounts, ScreenCard, ScreenPayload } from "../web/contract.ts"
@@ -35,11 +36,24 @@ export const domains: Command = (context, argv) => {
   return 0
 }
 
+/** By name, else by title, else by the pack that brought it. */
+function findDomain(root: string, data: ScreenData, asked: string) {
+  const byName = data.domains.find((d) => d.name === asked)
+  if (byName) return byName
+  const wanted = asked.trim().toLowerCase()
+  let found = data.domains.filter((d) => d.def?.title?.toLowerCase() === wanted)
+  if (!found.length) {
+    const files = readLock(root).get(wanted)?.files ?? {}
+    found = data.domains.filter((d) => Object.hasOwn(files, `domains/${d.name}.yaml`))
+  }
+  if (found.length === 1) return found[0]!
+  throw new CliError(found.length ? `"${asked}" is several domains: ${found.map((d) => d.name).join(", ")}` : `no domain ${asked}: see openflow domains`)
+}
+
 export const domain: Command = (context, argv) => {
   const args = parse(argv, { json: "boolean" }, 1, 1, USAGE.domain)
   const data = dataOf(context)
-  const found = data.domains.find((d) => d.name === args.args[0])
-  if (!found) throw new CliError(`no domain ${args.args[0]}: see openflow domains`)
+  const found = findDomain(projectRoot(context.cwd), data, args.args[0]!)
   if (!found.def) throw new CliError(`${found.name} is invalid: openflow validate ${found.name}`)
   const detail = domainDetail(data, found)
   if (args.flag("json")) {

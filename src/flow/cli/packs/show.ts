@@ -27,9 +27,11 @@ export function showChanges(context: Context, changes: Changes) {
   for (const { path, why } of changes.conflicts) context.out(`CONFLICT  .flows/${path}: ${why}`)
 }
 
+export const hasTerminal = () => !!process.stdin.isTTY && !!process.stdout.isTTY
+
 export async function confirm(context: Context, question: string, yes: boolean): Promise<boolean> {
   if (yes) return true
-  if (!process.stdin.isTTY || !process.stdout.isTTY) throw new CliError("nothing written: there is no terminal to ask on. Read the list above, then add --yes")
+  if (!hasTerminal()) throw new CliError("nothing written: there is no terminal to ask on. Read the list above, then add --yes")
   const terminal = createInterface({ input: process.stdin, output: process.stdout })
   try {
     const answer = await terminal.question(`${question} [y/N] `)

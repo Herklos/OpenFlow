@@ -6,7 +6,7 @@ import { apply, planAdd, type Changes } from "../../packs/plan.ts"
 import { fetchPack, sourceOf } from "../../packs/source.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { CliError, formatProblem, packageRoot, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
-import { confirm, showChanges, showPack } from "./show.ts"
+import { confirm, hasTerminal, showChanges, showPack } from "./show.ts"
 
 export const packsDir = () => process.env.OPENFLOW_PACKS || join(packageRoot(), "templates", "packs")
 
@@ -32,6 +32,8 @@ export const add: Command = async (context, argv) => {
   const args = parse(argv, { yes: "boolean", "dry-run": "boolean", replace: "list" }, 1, 1, USAGE.add)
   const root = projectRoot(context.cwd)
   const config = projectConfig(root)
+  const asks = !args.flag("yes") && !args.flag("dry-run")
+  if (asks && !hasTerminal()) context.out("nothing will be written: there is no terminal to ask on. This lists what --yes would install")
   const lock = readLock(root)
   const source = sourceOf(args.args[0]!, packsDir(), root, context.cwd)
   const pack = fetchPack(source, packsDir(), root)

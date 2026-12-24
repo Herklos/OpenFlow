@@ -16,9 +16,19 @@ describe("openflow add", () => {
     for (const line of [/write +\.flows\/flows\/one\.yaml/, /ok +model +writer/, /MISSING +model +critic/, /brings scripts: scripts\/x\.sh/, /two starts by itself/, /two\.a runs echo hi WITHOUT the sandbox/, /not copied: "README\.md"/]) assert.match(dry.out, line)
     const asked = p.cli("add", from.dir)
     assert.equal(asked.code, 1)
+    assert.match(asked.out, /^nothing will be written: there is no terminal/)
     assert.match(asked.err, /no terminal.*--yes/)
     assert.equal(p.has(".flows/flows"), false)
     assert.equal(p.has(".flows/packs.lock"), false)
+  })
+
+  test("openflow domain finds a domain by its name, title or pack", (t) => {
+    const p = project(t)
+    p.init()
+    const from = pack(t, { "domains/crew.yaml": "version: 1\ntitle: Night Shift\nflows: [one]\n" })
+    assert.equal(p.cli("add", from.dir, "--yes").code, 0)
+    for (const asked of ["crew", "night shift", "demo"]) assert.match(p.cli("domain", asked).out, /^crew: Night Shift/, asked)
+    assert.match(p.cli("domain", "nothing").err, /no domain nothing: see openflow domains/)
   })
 
   test("a different file is a conflict until --replace names it", (t) => {
