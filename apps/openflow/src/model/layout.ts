@@ -1,21 +1,25 @@
-// Layered graph layout. Loop edges are ignored for ranking and drawn as arcs that go back.
+// Schematic layout. Stops sit on a grid: ranks along the flow, rows across it. The longest ordinary route is the
+// main line on row 0; branches take the rows below. Loop edges are ignored for ranking and drawn as sidings.
+import { routeEdges, type Point, type Route } from "./routes.ts"
+
+export { fitView, zoomAt, fitStage, LEGIBLE, MIN_SCALE, MAX_SCALE, type View } from "./view.ts"
+export type { Point, Route }
 export type Direction = "lr" | "tb"
 export type LayoutNode = { id: string; ui?: { x: number; y: number } }
-export type LayoutEdge = { id: string; from: string; to: string; loop?: unknown }
-export type Point = { x: number; y: number }
-export type Box = { id: string; x: number; y: number; width: number; height: number; rank: number }
-export type Route = { id: string; path: string; label: Point; loop: boolean; arrow: string; upright?: boolean }
-export type Layout = { width: number; height: number; direction: Direction; boxes: Box[]; routes: Route[] }
+export type LayoutEdge = { id: string; from: string; to: string; loop?: unknown; on?: string; when?: string }
+export type Box = { id: string; x: number; y: number; width: number; height: number; rank: number; row: number }
+/** `offset` maps saved `ui` positions to drawing coordinates: drawing = ui + offset. */
+export type Layout = { width: number; height: number; direction: Direction; boxes: Box[]; routes: Route[]; offset: Point }
 
 export const NODE_W = 224
-export const NODE_H = 92
-/** Narrow screens show a column, with cards slim enough for two side by side. */
-export const NODE_W_TB = 184
-const GAP_RANK = { lr: 132, tb: 76 }
-const GAP_SIDE = { lr: 28, tb: 16 }
-const VIRTUAL = 28
-const MARGIN = 24
-const LOOP_STEP = { lr: 34, tb: 24 }
+export const NODE_H = 64
+/** Narrow screens run top to bottom, with stops slim enough for two side by side. */
+export const NODE_W_TB = 168
+export const GRID = {
+  lr: { along: NODE_W, side: NODE_H, gapAlong: 96, gapSide: 40 },
+  tb: { along: NODE_H, side: NODE_W_TB, gapAlong: 72, gapSide: 18 },
+}
+export const MARGIN = 28
 
 /** Longest path from a start node over forward edges. Cycles that slip through are cut where they are met. */
 export function rankNodes(ids: string[], edges: LayoutEdge[]): Record<string, number> {
@@ -37,197 +41,93 @@ export function rankNodes(ids: string[], edges: LayoutEdge[]): Record<string, nu
   return rank
 }
 
-type Slot = { key: string; virtual: boolean }
-
-function order(layers: Slot[][], links: [string, string][], looping: Set<string>): void {
-  const prev = new Map<string, string[]>()
-  const next = new Map<string, string[]>()
-  for (const [a, b] of links) {
-    next.set(a, [...(next.get(a) ?? []), b])
-    prev.set(b, [...(prev.get(b) ?? []), a])
-  }
-  const sweep = (list: Slot[][], near: Map<string, string[]>) => {
-    for (let i = 1; i < list.length; i++) {
-      const at = new Map(list[i - 1]!.map((slot, n) => [slot.key, n]))
-      const weight = new Map(list[i]!.map((slot, n) => {
-        const found = (near.get(slot.key) ?? []).map((key) => at.get(key)).filter((v): v is number => v !== undefined)
-        return [slot.key, found.length ? found.reduce((a, b) => a + b, 0) / found.length : n]
-      }))
-      list[i]!.sort((a, b) => weight.get(a.key)! - weight.get(b.key)!)
+/** The spine of the flow: the heaviest forward path, where ordinary success edges outweigh the detours. */
+export function mainLine(ids: string[], edges: LayoutEdge[], ranks: Record<string, number>): string[] {
+  const score = new Map<string, number>()
+  const came = new Map<string, string>()
+  const byRank = [...ids].sort((a, b) => ranks[a]! - ranks[b]!)
+  const detour = (edge: LayoutEdge) => edge.on === "failure" || edge.on === "exhausted"
+  // A stop that failures lead to is where things go wrong: the spine passes it by when it can.
+  const aside = new Set(edges.filter((e) => !e.loop && detour(e)).map((e) => e.to))
+  for (const id of byRank) {
+    for (const edge of edges) {
+      if (edge.loop || edge.to !== id || ranks[edge.from] === undefined || ranks[edge.from]! >= ranks[id]!) continue
+      const value = (score.get(edge.from) ?? 0) + (detour(edge) || aside.has(id) ? -15 : 10)
+      if (value > (score.get(id) ?? 0)) { score.set(id, value); came.set(id, edge.from) }
     }
   }
-  for (let pass = 0; pass < 3; pass++) {
-    sweep(layers, prev)
-    const back = [...layers].reverse()
-    sweep(back, next)
-  }
-  sweep(layers, prev)
-  // Nodes that send the run back go to the side the loop arcs run on, so the arcs cross fewer nodes.
-  for (let i = 0; i < layers.length; i++) {
-    if (i) sweep([layers[i - 1]!, layers[i]!], prev)
-    layers[i]!.sort((a, b) => Number(looping.has(a.key)) - Number(looping.has(b.key)))
-  }
+  let end = byRank[0]
+  for (const id of byRank) if ((score.get(id) ?? 0) > (score.get(end!) ?? 0)) end = id
+  const line: string[] = []
+  for (let id: string | undefined = end; id !== undefined; id = came.get(id)) line.unshift(id)
+  return line
 }
 
-/** Smooth curve through the points, leaving and arriving along the flow direction. */
-function curve(points: Point[], direction: Direction): string {
-  let path = `M ${points[0]!.x} ${points[0]!.y}`
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]!
-    const b = points[i]!
-    const mx = (a.x + b.x) / 2
-    const my = (a.y + b.y) / 2
-    path += direction === "lr" ? ` C ${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}` : ` C ${a.x} ${my} ${b.x} ${my} ${b.x} ${b.y}`
+type Placed = { rows: Record<string, number>; lanes: Map<string, number> }
+
+function assignRows(ids: string[], edges: LayoutEdge[], ranks: Record<string, number>): Placed {
+  const taken = new Map<string, string>()
+  const rows: Record<string, number> = {}
+  const main = mainLine(ids, edges, ranks)
+  for (let r = ranks[main[0]!]!; r <= ranks[main[main.length - 1]!]!; r++) taken.set(`${r},0`, "main")
+  for (const id of main) { rows[id] = 0; taken.set(`${ranks[id]},0`, id) }
+  const forward = edges.filter((e) => !e.loop && ranks[e.from] !== undefined && ranks[e.to] !== undefined)
+  const rest = ids.filter((id) => rows[id] === undefined).sort((a, b) => ranks[a]! - ranks[b]!)
+  for (const id of rest) {
+    const from = forward.filter((e) => e.to === id).map((e) => rows[e.from]).filter((r): r is number => r !== undefined)
+    let row = from.length ? Math.min(...from) : 0
+    while (taken.has(`${ranks[id]},${row}`)) row++
+    rows[id] = row
+    taken.set(`${ranks[id]},${row}`, id)
   }
-  return path
-}
-
-const head = (tip: Point, way: "right" | "down" | "up" | "left"): string => {
-  const [dx, dy] = way === "right" ? [1, 0] : way === "left" ? [-1, 0] : way === "down" ? [0, 1] : [0, -1]
-  const bx = tip.x - dx * 8
-  const by = tip.y - dy * 8
-  return `M ${tip.x} ${tip.y} L ${bx - dy * 4.5} ${by - dx * 4.5} L ${bx + dy * 4.5} ${by + dx * 4.5} Z`
-}
-
-function forwardRoute(edge: LayoutEdge, points: Point[], direction: Direction): Route {
-  const mid = Math.floor((points.length - 1) / 2)
-  const a = points[mid]!
-  const b = points[mid + 1]!
-  // Fan-outs share the source, so their labels sit nearer the target where the curves have parted.
-  const t = 0.58
-  return { id: edge.id, path: curve(points, direction), label: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, loop: false, arrow: head(points[points.length - 1]!, direction === "lr" ? "right" : "down") }
-}
-
-/** A loop edge leaves the source and returns to the target on the far side of the graph. */
-function loopRoute(edge: LayoutEdge, from: Box, to: Box, edgeSide: number, direction: Direction): Route {
-  if (direction === "lr") {
-    const s = { x: from.x + from.width * 0.4, y: from.y + from.height }
-    const t = { x: to.x + to.width * 0.6, y: to.y + to.height }
-    const path = `M ${s.x} ${s.y} C ${s.x} ${edgeSide} ${s.x} ${edgeSide} ${s.x - 24} ${edgeSide} L ${t.x + 24} ${edgeSide} C ${t.x} ${edgeSide} ${t.x} ${edgeSide} ${t.x} ${t.y}`
-    return { id: edge.id, path, label: { x: (s.x + t.x) / 2, y: edgeSide }, loop: true, arrow: head(t, "up") }
+  // An edge that passes over ranks needs a clear lane through them, shared only with edges to the same stop.
+  const lanes = new Map<string, number>()
+  const long = forward.filter((e) => ranks[e.to]! - ranks[e.from]! > 1)
+  for (const edge of long) {
+    const mine = `>${edge.to}`
+    const free = (row: number) => {
+      for (let r = ranks[edge.from]! + 1; r < ranks[edge.to]!; r++) {
+        const owner = taken.get(`${r},${row}`)
+        const onMain = owner === "main" && main.includes(edge.from) && main.includes(edge.to) && row === 0
+        if (owner !== undefined && owner !== mine && !onMain) return false
+      }
+      return true
+    }
+    let lane = [rows[edge.from]!, rows[edge.to]!].find(free)
+    for (let row = 1; lane === undefined; row++) if (free(row)) lane = row
+    for (let r = ranks[edge.from]! + 1; r < ranks[edge.to]!; r++) if (!taken.has(`${r},${lane}`) || taken.get(`${r},${lane}`) === "main") taken.set(`${r},${lane}`, mine)
+    lanes.set(edge.id, lane)
   }
-  const s = { x: from.x + from.width, y: from.y + from.height * 0.4 }
-  const t = { x: to.x + to.width, y: to.y + to.height * 0.6 }
-  const path = `M ${s.x} ${s.y} C ${edgeSide} ${s.y} ${edgeSide} ${s.y} ${edgeSide} ${s.y - 24} L ${edgeSide} ${t.y + 24} C ${edgeSide} ${t.y} ${edgeSide} ${t.y} ${t.x} ${t.y}`
-  return { id: edge.id, path, label: { x: edgeSide, y: (s.y + t.y) / 2 }, loop: true, arrow: head(t, "left"), upright: true }
-}
-
-const ends = (from: Box, to: Box, direction: Direction): Point[] => direction === "lr"
-  ? [{ x: from.x + from.width, y: from.y + from.height / 2 }, { x: to.x, y: to.y + to.height / 2 }]
-  : [{ x: from.x + from.width / 2, y: from.y + from.height }, { x: to.x + to.width / 2, y: to.y }]
-
-function finish(boxes: Box[], edges: LayoutEdge[], via: Map<string, Point[]>, direction: Direction): Layout {
-  const byId = new Map(boxes.map((box) => [box.id, box]))
-  const right = Math.max(0, ...boxes.map((b) => b.x + b.width), ...[...via.values()].flat().map((p) => p.x))
-  const bottom = Math.max(0, ...boxes.map((b) => b.y + b.height), ...[...via.values()].flat().map((p) => p.y))
-  let loops = 0
-  const routes: Route[] = []
-  const usable = edges.filter((edge) => byId.has(edge.from) && byId.has(edge.to))
-  // Shorter loops run nearer the nodes, so they are not crossed by longer ones.
-  const span = (e: LayoutEdge) => Math.abs(byId.get(e.from)!.rank - byId.get(e.to)!.rank)
-  const loopOrder = usable.filter((e) => e.loop).sort((a, b) => span(a) - span(b))
-  for (const edge of usable.filter((e) => !e.loop)) {
-    const [start, end] = ends(byId.get(edge.from)!, byId.get(edge.to)!, direction) as [Point, Point]
-    routes.push(forwardRoute(edge, [start, ...(via.get(edge.id) ?? []), end], direction))
-  }
-  for (const edge of loopOrder) {
-    loops++
-    const side = (direction === "lr" ? bottom : right) + loops * LOOP_STEP[direction]
-    routes.push(loopRoute(edge, byId.get(edge.from)!, byId.get(edge.to)!, side, direction))
-  }
-  const extra = loops * LOOP_STEP[direction]
-  return {
-    direction,
-    boxes,
-    routes,
-    width: right + MARGIN + (direction === "tb" ? extra : 0),
-    height: bottom + MARGIN + (direction === "lr" ? extra + (loops ? 8 : 0) : 0),
-  }
-}
-
-function placed(nodes: LayoutNode[], edges: LayoutEdge[], ranks: Record<string, number>): Layout {
-  const minX = Math.min(...nodes.map((n) => n.ui!.x))
-  const minY = Math.min(...nodes.map((n) => n.ui!.y))
-  const boxes = nodes.map((n) => ({ id: n.id, x: n.ui!.x - minX + MARGIN, y: n.ui!.y - minY + MARGIN, width: NODE_W, height: NODE_H, rank: ranks[n.id] ?? 0 }))
-  return finish(boxes, edges, new Map(), "lr")
+  return { rows, lanes }
 }
 
 export function layoutGraph(nodes: LayoutNode[], edges: LayoutEdge[], direction: Direction = "lr"): Layout {
-  if (!nodes.length) return { width: 0, height: 0, direction, boxes: [], routes: [] }
+  if (!nodes.length) return { width: 0, height: 0, direction, boxes: [], routes: [], offset: { x: 0, y: 0 } }
   const ids = nodes.map((n) => n.id)
-  const ranks = rankNodes(ids, edges)
-  // Hand-placed positions are drawn left to right; a narrow screen still gets the computed column.
-  if (direction === "lr" && nodes.every((n) => n.ui)) return placed(nodes, edges, ranks)
-  const layers: Slot[][] = Array.from({ length: Math.max(...ids.map((id) => ranks[id]!)) + 1 }, () => [])
-  for (const id of ids) layers[ranks[id]!]!.push({ key: id, virtual: false })
-  const links: [string, string][] = []
-  const chains = new Map<string, string[]>()
-  for (const edge of edges) {
-    if (edge.loop || ranks[edge.from] === undefined || ranks[edge.to] === undefined) continue
-    let last = edge.from
-    const chain: string[] = []
-    for (let r = ranks[edge.from]! + 1; r < ranks[edge.to]!; r++) {
-      const key = `~${edge.id}~${r}`
-      layers[r]!.push({ key, virtual: true })
-      links.push([last, key])
-      chain.push(key)
-      last = key
-    }
-    links.push([last, edge.to])
-    chains.set(edge.id, chain)
-  }
-  order(layers, links, new Set(edges.filter((e) => e.loop).map((e) => e.from)))
+  const known = new Set(ids)
+  const usable = edges.filter((e) => known.has(e.from) && known.has(e.to))
+  const ranks = rankNodes(ids, usable)
+  const { rows, lanes } = assignRows(ids, usable, ranks)
+  const g = GRID[direction]
   const lr = direction === "lr"
-  const width = lr ? NODE_W : NODE_W_TB
-  const side = lr ? NODE_H : width
-  const along = lr ? width : NODE_H
-  const gap = GAP_SIDE[direction]
-  const extent = (layer: Slot[]) => layer.reduce((sum, s) => sum + (s.virtual ? VIRTUAL : side), 0) + gap * Math.max(0, layer.length - 1)
-  const widest = Math.max(...layers.map(extent))
-  const boxes: Box[] = []
-  const spots = new Map<string, number>()
-  layers.forEach((layer, rank) => {
-    const main = MARGIN + rank * (along + GAP_RANK[direction])
-    let cross = MARGIN + (widest - extent(layer)) / 2
-    for (const slot of layer) {
-      const size = slot.virtual ? VIRTUAL : side
-      if (slot.virtual) spots.set(slot.key, cross + size / 2)
-      else boxes.push({ id: slot.key, x: lr ? main : cross, y: lr ? cross : main, width, height: NODE_H, rank })
-      cross += size + gap
-    }
+  const moved = new Set<string>()
+  const boxes: Box[] = nodes.map((node) => {
+    const along = MARGIN + ranks[node.id]! * (g.along + g.gapAlong)
+    const across = MARGIN + rows[node.id]! * (g.side + g.gapSide)
+    // Hand-placed positions are drawn left to right; a narrow screen keeps the computed column.
+    const own = lr ? node.ui : undefined
+    if (own) moved.add(node.id)
+    return { id: node.id, x: own?.x ?? (lr ? along : across), y: own?.y ?? (lr ? across : along), width: lr ? g.along : g.side, height: NODE_H, rank: ranks[node.id]!, row: rows[node.id]! }
   })
-  const via = new Map<string, Point[]>()
-  for (const [id, chain] of chains) {
-    if (!chain.length) continue
-    const points: Point[] = []
-    for (const key of chain) {
-      const rank = Number(key.slice(key.lastIndexOf("~") + 1))
-      const main = MARGIN + rank * (along + GAP_RANK[direction])
-      const cross = spots.get(key)!
-      // Two points per passed rank keep the line straight while it crosses that rank.
-      points.push(lr ? { x: main, y: cross } : { x: cross, y: main }, lr ? { x: main + along, y: cross } : { x: cross, y: main + along })
-    }
-    via.set(id, points)
-  }
-  return finish(boxes, edges, via, direction)
-}
-
-export type View = { x: number; y: number; scale: number }
-export const MIN_SCALE = 0.25
-export const MAX_SCALE = 2
-
-/** Scale and offset that show the graph. Never shrinks below a readable size: the person pans instead. */
-export function fitView(size: { width: number; height: number }, frame: { width: number; height: number }, floor = 0.55): View {
-  if (!size.width || !size.height || !frame.width || !frame.height) return { x: 0, y: 0, scale: 1 }
-  const scale = Math.max(floor, Math.min(1, frame.width / size.width, frame.height / size.height))
-  const x = (frame.width - size.width * scale) / 2
-  const y = (frame.height - size.height * scale) / 2
-  return { scale, x: Math.max(0, x), y: Math.max(0, y) }
-}
-
-/** Zoom while keeping the frame point `at` still. */
-export function zoomAt(view: View, factor: number, at: Point): View {
-  const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale * factor))
-  const k = scale / view.scale
-  return { scale, x: at.x - (at.x - view.x) * k, y: at.y - (at.y - view.y) * k }
+  // Keep everything on the canvas, however the saved positions were written.
+  const offset = moved.size
+    ? { x: MARGIN - Math.min(...boxes.map((b) => b.x)), y: MARGIN - Math.min(...boxes.map((b) => b.y)) }
+    : { x: 0, y: 0 }
+  for (const box of boxes) { box.x += offset.x; box.y += offset.y }
+  const routes = routeEdges(boxes, usable, lanes, moved, direction)
+  const points = routes.flatMap((r) => r.points)
+  // A column has its sidings on the right, with their labels turned along them.
+  const width = Math.max(...boxes.map((b) => b.x + b.width), ...points.map((p) => p.x + (lr ? 0 : 8))) + MARGIN
+  const height = Math.max(...boxes.map((b) => b.y + b.height), ...points.map((p) => p.y)) + MARGIN
+  return { width, height, direction, boxes, routes, offset }
 }

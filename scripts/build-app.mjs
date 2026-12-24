@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 // `shared` lists directories outside the app that it imports, so a change there rebuilds it.
 const APPS = {
   openboard: { dir: join(root, "apps", "openboard"), cache: join(root, "dist", "expo-app.json"), shared: ["packages/api/src"] },
-  openflow: { dir: join(root, "apps", "openflow"), cache: join(root, "dist", "flow-app.json"), shared: ["packages/api/src", "apps/openboard/src", "apps/openboard/metro.config.js", "src/flow/types.ts", "src/flow/web/contract.ts"] },
+  openflow: { dir: join(root, "apps", "openflow"), cache: join(root, "dist", "flow-app.json"), shared: ["packages/api/src", "apps/openboard/src", "apps/openboard/metro.config.js", "src/flow/types.ts", "src/flow/run/fold.ts", "src/flow/web/contract.ts"] },
 }
 
 const TEXT = new Set(["html", "js", "mjs", "css", "json", "map", "svg", "txt", "webmanifest"])
@@ -57,6 +57,7 @@ const inputFiles = (app) => {
   for (const name of ["package.json", "app.json", "tsconfig.json", "metro.config.js"]) addTree(files, join(app.dir, name), name)
   addTree(files, join(app.dir, "src"), "src")
   addTree(files, join(app.dir, "assets"), "assets")
+  addTree(files, join(app.dir, "public"), "public")
   for (const path of app.shared) addTree(files, join(root, path), path)
   addTree(files, join(root, "package-lock.json"), "package-lock.json")
   addTree(files, fileURLToPath(import.meta.url), "scripts/build-app.mjs")

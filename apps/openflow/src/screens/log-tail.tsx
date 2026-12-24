@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from "react"
-import { View } from "react-native"
-import { Switch } from "../../../openboard/src/components/ui/form/switch"
-import { useTheme } from "../../../openboard/src/theme"
 import type { LogPayload } from "../../../../src/flow/web/contract.ts"
 import { query, type ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { appendLog } from "../model/timeline.ts"
-import { Row } from "../ui/parts"
-import { T } from "../ui/text"
+import { Switch } from "../ui/field"
+import { Row } from "../ui/row"
+import { Text } from "../ui/text"
 
 /** The end of a node's log, read by offset and followed while the node runs. */
 export function LogTail({ run, node, visit, index, active, revision }: { run: string; node: string; visit: number; index?: number; active: boolean; revision: string }) {
-  const { theme } = useTheme()
   const { client } = useFlow()
   const [text, setText] = useState("")
   const [error, setError] = useState("")
@@ -44,15 +41,15 @@ export function LogTail({ run, node, visit, index, active, revision }: { run: st
   }, [client, key, active, revision])
   useEffect(() => { if (follow && box.current) box.current.scrollTop = box.current.scrollHeight }, [text, follow])
   return (
-    <View style={{ gap: theme.space[2] }}>
-      <Row>
-        <View style={{ flex: 1 }}><T step="row" weight="700" level={3}>Log</T></View>
-        <Switch checked={follow} onChange={setFollow} label="Follow" />
+    <section>
+      <Row justify="between">
+        <h3>Log</h3>
+        {active ? <Switch checked={follow} onChange={setFollow} label="Follow" /> : null}
       </Row>
-      {error ? <T step="meta" color="danger" alert>{error}</T> : null}
-      {text ? (
-        <pre ref={box} aria-label={`Log of ${node}`} tabIndex={0} style={{ margin: 0, padding: 12, maxHeight: 260, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", background: theme.colors.surface2, color: theme.colors.ink, borderRadius: theme.radius.control, fontFamily: theme.fonts.mono, fontSize: 12, lineHeight: "18px" }}>{text}</pre>
-      ) : <T step="meta" color="ink3">{active ? "Waiting for output." : "No log for this visit."}</T>}
-    </View>
+      {error ? <Text size={12} tone="failed" alert>{error}</Text> : null}
+      {text
+        ? <pre ref={box} className="of-code" aria-label={`Log of ${node}`} tabIndex={0} style={{ maxHeight: 260 }}>{text}</pre>
+        : <Text size={13} tone="ink2">{active ? "Waiting for output." : "No log for this visit."}</Text>}
+    </section>
   )
 }

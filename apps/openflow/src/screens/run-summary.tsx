@@ -1,21 +1,16 @@
-import { View } from "react-native"
-import { useTheme } from "../../../openboard/src/theme"
 import type { RunState } from "../../../../src/flow/types.ts"
 import { pretty, usageText } from "../model/format.ts"
-import { TextLink } from "../ui/parts"
-import { Code, T } from "../ui/text"
-import { Section } from "./node-panel"
+import { Code, Text, TextLink } from "../ui/text"
 
-/** What the side column shows while no node is picked. */
+/** What the side column shows while no stop is picked. */
 export function RunSummaryPanel({ run }: { run: RunState }) {
-  const { theme } = useTheme()
   return (
-    <View style={{ gap: theme.space[5] }}>
-      <T step="row" color="ink3">Pick a node in the graph to see what it did.</T>
+    <div className="of-panel-body">
+      <Text size={13} tone="ink2">Pick a stop on the graph to see what it did.</Text>
       {run.parent ? <TextLink href={`/run?id=${encodeURIComponent(run.parent.run)}`}>Started by {run.parent.node} of run {run.parent.run}</TextLink> : null}
-      {usageText(run.usage) ? <Section title="Usage"><T step="row">{usageText(run.usage)}</T></Section> : null}
-      {Object.keys(run.inputs).length ? <Section title="Inputs"><Code label="Inputs">{pretty(run.inputs)}</Code></Section> : null}
-      {run.outputs !== undefined ? <Section title="Outputs"><Code label="Outputs">{pretty(run.outputs)}</Code></Section> : null}
-    </View>
+      {usageText(run.usage) ? <section><h3>Usage</h3><Text size={13}>{usageText(run.usage)}</Text></section> : null}
+      {Object.keys(run.inputs).length ? <section><h3>Inputs</h3><Code label="Inputs">{pretty(run.inputs)}</Code></section> : null}
+      {run.outputs !== undefined ? <section><h3>Outputs</h3><Code label="Outputs">{pretty(run.outputs)}</Code></section> : null}
+    </div>
   )
 }

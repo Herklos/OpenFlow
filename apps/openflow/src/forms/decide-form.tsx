@@ -1,0 +1,71 @@
+import { useState } from "react"
+import type { NeedItem } from "../../../../src/flow/web/contract.ts"
+import { useFlow } from "../api/live.tsx"
+import { useGesture } from "../api/use-gesture.ts"
+import { coerceForm, initialForm, type FormValues } from "../model/inputs.ts"
+import { Button } from "../ui/button"
+import { Field, TextArea } from "../ui/field"
+import { Row, Stack } from "../ui/row"
+import { Text } from "../ui/text"
+import { InputsForm } from "./inputs-form"
+
+/** A long question is folded, so the choices stay within reach. */
+function Prompt({ text }: { text: string }) {
+  const long = text.length > 280 || text.split("\n").length > 5
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="of-prompt">
+      <div className={long && !open ? "of-prompt-text folded" : "of-prompt-text"}>{text}</div>
+      {long ? <button type="button" className="of-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show all"}</button> : null}
+    </div>
+  )
+}
+
+/** A waiting request: what is asked, the choices, a note and any fields. */
+export function DecideForm({ need }: { need: NeedItem }) {
+  const { blocked } = useFlow()
+  const { send, busy, error } = useGesture()
+  const [note, setNote] = useState("")
+  const [values, setValues] = useState<FormValues>(() => initialForm(need.request.fields))
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [picked, setPicked] = useState("")
+  const [sent, setSent] = useState("")
+  const decide = async (choice: string, label: string) => {
+    // Rejecting or skipping does not need the fields an approval asks for.
+    const result = coerceForm(need.request.fields, values)
+    const strict = choice !== "reject" && choice !== "fail" && choice !== "skip"
+    setErrors(strict ? result.errors : {})
+    if (strict && Object.keys(result.errors).length) return
+    setPicked(choice)
+    const done = await send({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note: note.trim() || undefined, fields: result.inputs }, `Sent: ${label}.`)
+    if (done) setSent(label)
+  }
+  if (sent) return <Text size={13} tone="ink2" alert>You chose {sent}. Waiting for the run to pick it up.</Text>
+  const options = need.request.options
+  const hints = options.filter((o) => o.description)
+  return (
+    <Stack gap={12}>
+      <Prompt text={need.request.prompt} />
+      <InputsForm specs={need.request.fields} values={values} errors={errors} onChange={setValues} />
+      <Field label="Note (optional)">
+        <TextArea value={note} onChange={setNote} rows={1} label="Note" />
+      </Field>
+      {hints.map((o) => <Text key={o.id} size={12} tone="ink2">{o.label}: {o.description}</Text>)}
+      <Row wrap>
+        {options.map((option, i) => (
+          <Button
+            key={option.id}
+            kind={option.recommended || (i === 0 && !options.some((o) => o.recommended)) ? "primary" : "default"}
+            disabled={Boolean(blocked) || Boolean(busy)}
+            busy={Boolean(busy) && picked === option.id}
+            onPress={() => { void decide(option.id, option.label) }}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </Row>
+      {blocked ? <Text size={12} tone="ink2">{blocked}</Text> : null}
+      {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
+    </Stack>
+  )
+}

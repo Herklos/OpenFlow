@@ -19,13 +19,34 @@ export function nodeDetail(node: FlowNode, model?: string): string {
   return Object.keys(node.values).join(", ")
 }
 
+/** The short line on a stop: the model, the flow or the wait. The type alone when there is nothing shorter. */
+export function stopDetail(node: FlowNode, model?: string): string {
+  if (node.type === "agent") {
+    const used = model ?? node.model
+    return used ? used.slice(used.lastIndexOf("/") + 1) : "Agent"
+  }
+  if (node.type === "flow") return `Flow ${node.flow}`
+  if (node.type === "wait") return `Wait ${duration(node.duration_ms)}`
+  return TYPE_NAMES[node.type]
+}
+
+/** A condition said shortly: `output.verdict == 'accept'` reads "accept". */
+function condition(when: string): string {
+  const equals = /^(?:nodes\.[\w-]+\.)?output\.[\w.]+\s*==\s*(['"])([^'"]*)\1$/.exec(when.trim())
+  if (equals) return equals[2]!
+  return when.trim().replace(/^output\./, "")
+}
+
+/** What an edge's track says: its condition and, for a loop, how often it may be taken. */
 export function edgeText(edge: FlowEdge, loops?: number): string {
   const parts: string[] = []
   if (edge.label) parts.push(edge.label)
-  else if (edge.when) parts.push(edge.when.replace(/^output\./, ""))
-  else if (edge.on !== "success") parts.push(`on ${edge.on}`)
+  else if (edge.when) parts.push(condition(edge.when))
+  else if (edge.on === "failure") parts.push("failed")
+  else if (edge.on === "exhausted") parts.push("out of tries")
+  else if (edge.on === "always") parts.push("always")
   if (edge.loop) parts.push(loops ? `${loops} of ${edge.loop.max}` : `max ${edge.loop.max}`)
-  return clip(parts.join(", "), 26)
+  return clip(parts.join(", "), 32)
 }
 
 export function edgeTitle(edge: FlowEdge): string {

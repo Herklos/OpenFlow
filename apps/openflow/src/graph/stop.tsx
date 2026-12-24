@@ -1,0 +1,70 @@
+import type { FlowNode, NodeState, Problem } from "../../../../src/flow/types.ts"
+import { plural } from "../model/format.ts"
+import type { Box } from "../model/layout.ts"
+import { nodeDetail, nodeTitle, stopDetail, TYPE_NAMES } from "../model/node-text.ts"
+import { statusLook } from "../model/status.ts"
+import { Status } from "../ui/status"
+import { TypeIcon } from "./type-icon"
+
+export function Stop({ node, state, lit, box, selected, target, problems, editable, onSelect, onFocus, onGrab, onWire, onAdd }: {
+  node: FlowNode
+  state?: NodeState
+  /** The graph is drawn with the state of a run. */
+  lit: boolean
+  box: Box
+  selected: boolean
+  target: boolean
+  problems?: Problem[]
+  editable: boolean
+  onSelect: () => void
+  onFocus: () => void
+  onGrab?: (e: React.PointerEvent) => void
+  onWire?: (e: React.PointerEvent) => void
+  onAdd?: () => void
+}) {
+  const status = lit ? state?.status ?? "pending" : undefined
+  const items = state?.items
+  const extra = [
+    state && state.visit > 1 ? `visit ${state.visit}` : "",
+    items ? `${items.done} of ${plural(items.total, "item")}${items.failed ? `, ${items.failed} failed` : ""}` : "",
+  ].filter(Boolean).join(", ")
+  const title = nodeTitle(node)
+  const detail = [stopDetail(node, state?.model), node.for_each ? "each item" : ""].filter(Boolean).join(", ")
+  const label = [title, TYPE_NAMES[node.type], nodeDetail(node, state?.model), status ? statusLook(status).label : "", extra, problems?.length ? plural(problems.length, "problem") : ""].filter(Boolean).join(", ")
+  const worst = problems?.some((p) => p.severity === "error") ? "error" : problems?.length ? "warning" : ""
+  return (
+    <div className="of-stop-place" style={{ left: box.x, top: box.y, width: box.width, height: box.height }}>
+      <button
+        type="button"
+        className={`of-stop${status ? ` run st-${status}` : ""}${selected ? " selected" : ""}${target ? " target" : ""}${worst ? ` has-${worst}` : ""}`}
+        aria-label={label}
+        aria-pressed={selected}
+        title={title}
+        data-testid={`node-${node.id}`}
+        data-node={node.id}
+        data-grab={onGrab ? "" : undefined}
+        onPointerDown={onGrab}
+        onClick={onSelect}
+        onFocus={onFocus}
+      >
+        <TypeIcon type={node.type} />
+        <span className="of-stop-text">
+          <span className="of-stop-title">{title}</span>
+          <span className="of-stop-sub">
+            {status && status !== "pending" ? <><Status status={status} size={12} />{extra ? <span>{extra}</span> : null}</> : <span>{detail}</span>}
+            {status === "pending" ? <span className="of-hidden">Not started</span> : null}
+          </span>
+        </span>
+      </button>
+      {problems?.length ? <span className={`of-problem-badge ${worst}`} title={problems.map((p) => p.message).join("\n")} aria-hidden="true">{problems.length}</span> : null}
+      {editable ? (
+        <>
+          <span className="of-wire-edge" data-grab="" aria-hidden="true" onPointerDown={onWire} />
+          <button type="button" className="of-add" data-grab="" data-controls="" aria-label={`Add a step after ${title}`} title="Add a step, or drag to another stop to connect" onPointerDown={onWire} onClick={onAdd}>
+            <svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 2v8M2 6h8" /></svg>
+          </button>
+        </>
+      ) : null}
+    </div>
+  )
+}

@@ -1,0 +1,53 @@
+import { useState } from "react"
+import { useRouter } from "expo-router"
+import type { FlowDef } from "../../../../src/flow/types.ts"
+import type { FlowPayload } from "../../../../src/flow/web/contract.ts"
+import { useFlow } from "../api/live.tsx"
+import { useGesture } from "../api/use-gesture.ts"
+import { useResource } from "../api/use-resource.ts"
+import { coerceForm, initialForm, type FormValues } from "../model/inputs.ts"
+import { Loading, LoadError } from "../ui/banner"
+import { Button } from "../ui/button"
+import { Dialog } from "../ui/dialog"
+import { Row, Stack } from "../ui/row"
+import { Text } from "../ui/text"
+import { InputsForm } from "./inputs-form"
+
+function RunForm({ def, onClose }: { def: FlowDef; onClose: () => void }) {
+  const router = useRouter()
+  const { blocked } = useFlow()
+  const [values, setValues] = useState<FormValues>(() => initialForm(def.inputs))
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const { send, busy, error } = useGesture()
+  const start = async () => {
+    const result = coerceForm(def.inputs, values)
+    setErrors(result.errors)
+    if (Object.keys(result.errors).length) return
+    const sent = await send({ type: "start", flow: def.name, inputs: result.inputs, trigger: "manual" }, `Started ${def.name}.`)
+    if (!sent) return
+    onClose()
+    if (sent.run) router.push(`/run?id=${encodeURIComponent(sent.run)}`)
+  }
+  return (
+    <Stack gap={16}>
+      {Object.keys(def.inputs).length ? <InputsForm autoFocus specs={def.inputs} values={values} errors={errors} onChange={setValues} /> : <Text tone="ink2">This flow takes no inputs.</Text>}
+      {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
+      {blocked ? <Text size={13} tone="ink2">{blocked}</Text> : null}
+      <Row justify="end">
+        <Button kind="quiet" onPress={onClose}>Cancel</Button>
+        <Button kind="primary" busy={busy === "start"} disabled={Boolean(blocked)} onPress={() => { void start() }}>Start run</Button>
+      </Row>
+    </Stack>
+  )
+}
+
+export function RunDialog({ name, onClose }: { name: string; onClose: () => void }) {
+  const flow = useFlow()
+  const found = useResource<FlowPayload>(flow.client, name ? `/flows/${encodeURIComponent(name)}` : null, "")
+  const def = found.data?.flow.def
+  return (
+    <Dialog open={Boolean(name)} onClose={onClose} title={`Run ${def?.title ?? name}`} testID="run-dialog">
+      {found.error ? <LoadError error={found.error} /> : def ? <RunForm def={def} onClose={onClose} /> : found.loading ? <Loading /> : <Text tone="ink2">Fix the problems in this flow before running it.</Text>}
+    </Dialog>
+  )
+}

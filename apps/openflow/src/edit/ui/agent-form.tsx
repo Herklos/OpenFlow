@@ -1,0 +1,93 @@
+// An agent step: who does it, what it is told, and what it must answer.
+import { Button, Select } from "../../ui"
+import { references } from "../model/available.ts"
+import { isRaw } from "../model/doc.ts"
+import { setField } from "../model/fields.ts"
+import type { useLookups } from "../state/use-lookups.ts"
+import { CommonSettings } from "./common-settings"
+import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, Setting, TextSetting, asText, type Bound } from "./controls"
+import { PairsEditor, ShapeEditor } from "./lists"
+
+export type Lookups = ReturnType<typeof useLookups>
+
+/** Own working copy, another step's, or none. */
+export function Workspace({ bound, own }: { bound: Bound; own: boolean }) {
+  const id = bound.target.kind === "node" ? bound.target.id : ""
+  const nodes = bound.editor.model!.nodes
+  const sharable = nodes.filter((n) => n.id !== id && (n.effective.isolation === "worktree" || n.effective.worktree_of !== undefined))
+  const value = bound.get(["worktree_of"]) !== undefined ? `share:${asText(bound.get(["worktree_of"]))}` : bound.get(["isolation"]) === "worktree" ? "own" : "none"
+  const options = [
+    { value: "none", label: "The project folder" },
+    ...(own ? [{ value: "own", label: "Its own git worktree and branch" }] : []),
+    ...sharable.map((n) => ({ value: `share:${n.id}`, label: `The worktree of ${n.id}` })),
+  ]
+  if (!options.some((o) => o.value === value)) options.push({ value, label: `${value.replace("share:", "The worktree of ")} (not available)` })
+  const change = (next: string) => {
+    bound.editor.apply((text) => {
+      let out = setField(text, bound.target, ["isolation"], next === "own" ? "worktree" : undefined)
+      out = setField(out, bound.target, ["worktree_of"], next.startsWith("share:") ? next.slice(6) : undefined)
+      return out
+    }, "Change where the step works")
+  }
+  return (
+    <Setting label="Works in" name={value.startsWith("share:") ? "worktree_of" : "isolation"} problems={[...bound.problems("worktree_of"), ...bound.problems("isolation")]}>
+      <Select value={value} options={options} onChange={change} />
+    </Setting>
+  )
+}
+
+/** The prompt, or the note that it lives in a file. */
+export function Prompt({ bound, label, refs }: { bound: Bound; label: string; refs: ReturnType<typeof references> }) {
+  const file = bound.get(["prompt_file"])
+  const id = bound.target.kind === "node" ? bound.target.id : ""
+  if (file === undefined) return <LongSetting bound={bound} path={["prompt"]} label={label} rows={10} refs={refs} />
+  const node = bound.editor.def?.nodes.find((n) => n.id === id)
+  const known = node && (node.type === "agent" || node.type === "human") ? node.prompt : ""
+  const inline = () => bound.editor.apply((text) => setField(setField(text, bound.target, ["prompt_file"], undefined), bound.target, ["prompt"], known || "Describe the task."), "Write the prompt in the flow")
+  return (
+    <div className="of-ed-setting">
+      <TextSetting bound={bound} path={["prompt_file"]} label={`${label} are in a file`} hint="A file under .flows/prompts/, read when the step starts." mono />
+      <Button small onPress={inline}>Write them here instead</Button>
+    </div>
+  )
+}
+
+export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
+  const id = bound.target.kind === "node" ? bound.target.id : ""
+  const model = bound.editor.model!
+  const refs = references(model, id)
+  const chosen = bound.get(["provider"])
+  const provider = lookups.providers.find((p) => (chosen ? p.name === chosen : p.default))
+  const usual = lookups.providers.find((p) => p.default)
+  const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : typeof value === "string" ? [value] : [])
+  const others = model.nodes.filter((n) => n.id !== id && n.effective.type === "agent").map((n) => n.id)
+  const independent = list(bound.get(["independent_of"]))
+  return (
+    <>
+      <Prompt bound={bound} label="Instructions" refs={refs} />
+      <ChoiceSetting
+        bound={bound}
+        path={["provider"]}
+        label="Provider"
+        hint={provider?.problems.length ? provider.problems.join(". ") : undefined}
+        options={[{ value: "", label: usual ? `Default (${usual.name})` : "Choose a provider" }, ...lookups.providers.map((p) => ({ value: p.name, label: p.name }))]}
+      />
+      <TextSetting bound={bound} path={["model"]} label="Model" placeholder={provider?.model ?? "The provider's model"} mono />
+      <CheckList label="Skills" name="skills" options={lookups.skills} chosen={list(bound.get(["skills"]))} problems={bound.problems("skills")} empty="This project has no skills under .flows/skills/." onChange={(next) => bound.set(["skills"], next, "Change skills")} />
+      <ShapeEditor bound={bound} path={["output"]} title="Answer it must give" />
+      <Workspace bound={bound} own />
+      {others.length || independent.length ? (
+        <CheckList label="Must use a different model family than" name="independent_of" options={others} chosen={independent} problems={bound.problems("independent_of")} empty="" onChange={(next) => bound.set(["independent_of"], next, "Change the model family rule")} />
+      ) : null}
+      <More>
+        <ListSetting bound={bound} path={["fallback_models"]} label="Fallback models" hint="Tried in order when the provider fails. Separate with commas." />
+        <ChoiceSetting bound={bound} path={["session"]} label="Later visits" fallback="new" options={[{ value: "new", label: "Start a new session" }, { value: "continue", label: "Continue the first session" }]} />
+        <CommonSettings bound={bound} refs={refs} />
+        <TextSetting bound={bound} path={["agent"]} label="Agent profile" />
+        {bound.get(["system_file"]) !== undefined ? <TextSetting bound={bound} path={["system_file"]} label="System prompt file" mono /> : <LongSetting bound={bound} path={["system"]} label="System prompt" rows={3} />}
+        <PairsEditor bound={bound} path={["env"]} title="Environment variables" add="Add a variable" empty="None." base="NAME" />
+        {isRaw(bound.get(["options"])) ? <p className="of-ed-hint">This step passes extra options to the provider. Edit them in the YAML tab.</p> : null}
+      </More>
+    </>
+  )
+}

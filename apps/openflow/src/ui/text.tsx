@@ -1,41 +1,33 @@
 import type { ReactNode } from "react"
-import { Text, type StyleProp, type TextStyle } from "react-native"
-import { useTheme } from "../../../openboard/src/theme"
-import type { ColorPalette, TypographyScale } from "../../../openboard/src/theme"
-import { textStyle } from "../../../openboard/src/components/ui/text-style"
+import { Link, type Href } from "expo-router"
 
-export type TProps = {
-  step?: keyof TypographyScale
-  color?: keyof ColorPalette
-  weight?: "400" | "500" | "600" | "700"
+export type TextProps = {
+  size?: 12 | 13 | 15 | 18 | 24 | 32
+  weight?: 400 | 600 | 800
+  tone?: "ink" | "ink2" | "running" | "waiting" | "done" | "failed"
   mono?: boolean
   lines?: number
   level?: 1 | 2 | 3
   alert?: boolean
-  style?: StyleProp<TextStyle>
+  title?: string
   children?: ReactNode
 }
 
-export function T({ step = "body", color = "ink", weight = "400", mono, lines, level, alert, style, children }: TProps) {
-  const { theme } = useTheme()
-  const base = textStyle(theme, step, theme.colors[color], weight)
+export function Text({ size = 15, weight = 400, tone = "ink", mono, lines, level, alert, title, children }: TextProps) {
+  const Tag = level ? (`h${level}` as "h1" | "h2" | "h3") : "span"
+  const name = `of-t s${size} w${weight} c-${tone}${mono ? " mono" : ""}${lines === 1 ? " one" : lines ? " clamp" : ""}`
   return (
-    <Text
-      numberOfLines={lines}
-      {...(level ? { accessibilityRole: "header" as const, "aria-level": level } : alert ? { accessibilityRole: "alert" as const } : {})}
-      style={[base, mono ? { fontFamily: theme.fonts.mono } : null, { overflowWrap: "anywhere" } as object, style]}
-    >
+    <Tag className={name} title={title} role={alert ? "alert" : undefined} style={lines && lines > 1 ? { WebkitLineClamp: lines } : undefined}>
       {children}
-    </Text>
+    </Tag>
   )
 }
 
 /** Preformatted record text. Always rendered as text, never as markup. */
 export function Code({ children, max = 320, label }: { children: string; max?: number; label?: string }) {
-  const { theme } = useTheme()
-  return (
-    <pre aria-label={label} tabIndex={0} style={{ margin: 0, padding: 12, maxHeight: max, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", background: theme.colors.surface2, color: theme.colors.ink, borderRadius: theme.radius.control, fontFamily: theme.fonts.mono, fontSize: 12, lineHeight: "18px" }}>
-      {children}
-    </pre>
-  )
+  return <pre className="of-code" aria-label={label} tabIndex={0} style={{ maxHeight: max }}>{children}</pre>
+}
+
+export function TextLink({ href, children, label }: { href: Href; children: ReactNode; label?: string }) {
+  return <Link href={href} aria-label={label} className="of-link">{children}</Link>
 }

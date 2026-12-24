@@ -1,49 +1,151 @@
-import { useMemo } from "react"
-import { View } from "react-native"
-import { Button } from "../../../openboard/src/components/ui/button"
-import { useTheme, useViewport } from "../../../openboard/src/theme"
-import type { EdgeStatus, FlowEdge, FlowNode, NodeState } from "../../../../src/flow/types.ts"
-import { layoutGraph } from "../model/layout.ts"
-import { Edges } from "./edges"
-import { NodeCard } from "./node-card"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useViewport } from "../../../openboard/src/theme"
+import { placeLabels, labelSpot } from "../model/labels.ts"
+import { layoutGraph, type Box } from "../model/layout.ts"
+import { edgeText, edgeTitle, nodeTitle } from "../model/node-text.ts"
+import { walk } from "../model/walk.ts"
+import { Button } from "../ui/button"
+import type { StageProps } from "./contract.ts"
+import { Stop } from "./stop"
+import { Track } from "./track"
+import { useGestures } from "./use-gestures.ts"
 import { usePanZoom } from "./use-pan-zoom.ts"
 
-export function GraphView({ nodes, edges, states, edgeStates, selected, onSelect }: {
-  nodes: FlowNode[]
-  edges: FlowEdge[]
-  states?: Record<string, NodeState>
-  edgeStates?: Record<string, { status: EdgeStatus; loops: number }>
-  selected?: string
-  onSelect: (id: string) => void
-}) {
-  const { theme } = useTheme()
+/** The stop a person wants to see first: where work is waiting or happening, or else the start. */
+function focusOf(boxes: Box[], run: StageProps["run"]): Box | undefined {
+  const at = (statuses: string[]) => boxes.find((b) => statuses.includes(run?.nodes[b.id]?.status ?? ""))
+  return at(["waiting", "interrupted"]) ?? at(["running", "retrying"]) ?? at(["failed"]) ?? [...boxes].sort((a, b) => a.rank - b.rank || a.row - b.row)[0]
+}
+
+export function GraphView({ def, run, selected, onSelect, edit, problems, inset = {} }: StageProps) {
   const { isPhone } = useViewport()
   const direction = isPhone ? "tb" : "lr"
-  const layout = useMemo(() => layoutGraph(nodes, edges, direction), [nodes, edges, direction])
-  const pan = usePanZoom(layout, isPhone ? 0.75 : 0.55, layout.boxes.find((b) => b.id === selected))
-  const byId = new Map(nodes.map((node) => [node.id, node]))
-  // Reading order for the keyboard: along the flow, then across it.
-  const boxes = [...layout.boxes].sort((a, b) => a.rank - b.rank || (direction === "lr" ? a.y - b.y : a.x - b.x))
+  const layout = useMemo(() => layoutGraph(def.nodes, def.edges, direction), [def.nodes, def.edges, direction])
+  const focus = focusOf(layout.boxes, run)
+  const pan = usePanZoom(layout, focus, inset, Boolean(edit))
+  const gestures = useGestures({ edit, view: pan.view, frame: pan.node, boxes: layout.boxes, offset: layout.offset })
+  const [hovered, setHovered] = useState("")
+
+  const offset = useRef(layout.offset)
+  useEffect(() => {
+    const by = { x: layout.offset.x - offset.current.x, y: layout.offset.y - offset.current.y }
+    offset.current = layout.offset
+    if (by.x || by.y) pan.nudge(by.x, by.y)
+  }, [layout.offset.x, layout.offset.y])
+  // The picked stop stays in sight when the inspector opens or the frame changes size.
+  const picked = selected?.kind === "node" ? layout.boxes.find((b) => b.id === selected.id) : undefined
+  useEffect(() => { if (picked) pan.reveal(picked) }, [picked?.id, inset.right, inset.bottom, pan.node?.clientWidth, pan.node?.clientHeight])
+
+  const byId = new Map(def.nodes.map((node) => [node.id, node]))
+  const edges = new Map(def.edges.map((edge) => [edge.id, edge]))
+  const boxes = layout.boxes.map((box) => (gestures.drag?.id === box.id ? { ...box, x: box.x + gestures.drag.dx, y: box.y + gestures.drag.dy } : box))
+  const boxOrder = [...boxes].sort((a, b) => a.rank - b.rank || a.row - b.row)
+  // While a stop is dragged its track follows it.
+  const drawn = gestures.drag
+    ? layoutGraph(def.nodes.map((n) => { const b = boxes.find((box) => box.id === n.id)!; return { ...n, ui: { x: b.x - layout.offset.x, y: b.y - layout.offset.y } } }), def.edges, direction)
+    : layout
+  const shift = gestures.drag ? { x: layout.offset.x - drawn.offset.x, y: layout.offset.y - drawn.offset.y } : { x: 0, y: 0 }
+
+  const words = (id: string) => edgeText(edges.get(id)!, run?.edges[id]?.loops)
+  const chosen = selected?.kind === "edge" ? selected.id : ""
+  const open = new Set([chosen, hovered].filter(Boolean))
+  const labels = placeLabels(drawn, words).filter((label) => !open.has(label.id))
+  const full = drawn.routes.filter((route) => open.has(route.id))
+
+  const select = (next: StageProps["selected"]) => { if (!gestures.dragged.current) onSelect(next) }
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    const at = (e.target as HTMLElement).dataset.node ?? (selected?.kind === "node" ? selected.id : "")
+    if (e.key === "Escape" && selected) { e.preventDefault(); onSelect(null) }
+    else if ((e.key === "Delete" || e.key === "Backspace") && edit && selected) { e.preventDefault(); edit.onDelete(selected) }
+    else if (e.key.startsWith("Arrow") && at) {
+      const next = walk(layout, def.edges, at, e.key)
+      e.preventDefault()
+      if (!next) return
+      pan.node?.querySelector<HTMLElement>(`[data-node="${next}"]`)?.focus()
+      if (selected) onSelect({ kind: "node", id: next })
+    }
+  }
+
+  const wireFrom = gestures.wire ? boxes.find((b) => b.id === gestures.wire!.from) : undefined
   return (
-    <View
-      ref={pan.ref as never}
+    <div
+      ref={pan.ref}
+      className={`of-stage ${direction}${edit ? " editing" : ""}${gestures.wire ? " wiring" : ""}`}
       role="group"
-      aria-label="Flow graph. Drag or use the arrow keys to move, plus and minus to zoom, 0 to fit."
+      aria-label="Flow graph. Arrow keys walk the track, Enter opens a stop, plus and minus zoom, 0 fits."
       tabIndex={0}
-      testID="graph"
-      style={{ flex: 1, minHeight: 0, overflow: "hidden", backgroundColor: theme.colors.bg, ...({ touchAction: "none", userSelect: "none", cursor: "grab", backgroundImage: `radial-gradient(${theme.colors.border} 1px, transparent 1px)`, backgroundSize: `${20 * pan.view.scale}px ${20 * pan.view.scale}px`, backgroundPosition: `${pan.view.x}px ${pan.view.y}px` } as object) }}
+      data-testid="graph"
+      onKeyDown={onKeyDown}
+      onClick={(e) => { if (e.target === e.currentTarget && selected) select(null) }}
     >
-      <View style={{ position: "absolute", left: 0, top: 0, width: layout.width, height: layout.height, transformOrigin: "0 0", transform: [{ translateX: pan.view.x }, { translateY: pan.view.y }, { scale: pan.view.scale }] }}>
-        <Edges layout={layout} edges={edges} states={edgeStates} />
-        {boxes.map((box) => (
-          <NodeCard key={box.id} node={byId.get(box.id)!} state={states?.[box.id]} box={box} selected={selected === box.id} onSelect={() => onSelect(box.id)} onFocus={() => pan.reveal(box)} />
-        ))}
-      </View>
-      <View {...({ dataSet: { controls: "" } } as object)} style={{ position: "absolute", right: 12, bottom: 12, flexDirection: "row", gap: 2, padding: 2, borderRadius: theme.radius.control + 2, backgroundColor: theme.colors.surface1, borderWidth: 1, borderColor: theme.colors.border }}>
-        <Button variant="ghost" size="sm" accessibilityLabel="Zoom out" onPress={() => pan.zoom(1 / 1.25)}>−</Button>
-        <Button variant="ghost" size="sm" accessibilityLabel="Zoom in" onPress={() => pan.zoom(1.25)}>+</Button>
-        <Button variant="ghost" size="sm" accessibilityLabel="Fit the graph" onPress={pan.fit}>Fit</Button>
-      </View>
-    </View>
+      <div className="of-world" style={{ width: layout.width, height: layout.height, transform: `translate(${pan.view.x}px, ${pan.view.y}px) scale(${pan.view.scale})` }}>
+        <div style={{ position: "absolute", left: shift.x, top: shift.y }}>
+          <Track
+            layout={drawn}
+            state={run?.edges}
+            selected={chosen}
+            hovered={hovered}
+            problems={problems}
+            onHover={setHovered}
+            onSelect={(id) => select({ kind: "edge", id })}
+            wire={gestures.wire && wireFrom ? {
+              from: direction === "lr" ? { x: wireFrom.x + wireFrom.width - shift.x, y: wireFrom.y + wireFrom.height / 2 - shift.y } : { x: wireFrom.x + wireFrom.width / 2 - shift.x, y: wireFrom.y + wireFrom.height - shift.y },
+              to: { x: gestures.wire.x - shift.x, y: gestures.wire.y - shift.y },
+            } : undefined}
+          />
+          {labels.map((label) => (
+            <button key={label.id} type="button" tabIndex={edit ? 0 : -1} className={`of-label${label.vertical ? " vertical" : ""}${run?.edges[label.id]?.status === "taken" ? " lit" : ""}${problems?.[label.id] ? " problem" : ""}`} style={{ left: label.x, top: label.y }} title={edgeTitle(edges.get(label.id)!)} aria-label={`Track ${edgeTitle(edges.get(label.id)!)}`} onClick={() => select({ kind: "edge", id: label.id })} onPointerEnter={() => setHovered(label.id)}>
+              {words(label.id)}
+            </button>
+          ))}
+          {full.map((route) => {
+            const edge = edges.get(route.id)!
+            const spot = labelSpot(route, direction)
+            const loops = run?.edges[route.id]?.loops
+            const text = [edge.label, edge.when ? `when ${edge.when}` : edge.on === "success" ? "" : `on ${edge.on}`, edge.loop ? (loops ? `${loops} of ${edge.loop.max} loops` : `at most ${edge.loop.max} loops`) : ""].filter(Boolean).join(", ") || `${nodeTitle(byId.get(edge.from)!)} to ${nodeTitle(byId.get(edge.to)!)}`
+            return (
+              <div key={route.id} className="of-label full" style={{ left: spot.x, top: spot.y }} title={problems?.[route.id]?.map((p) => p.message).join("\n")}>
+                <span>{text}</span>
+                {edit ? (
+                  <button type="button" data-controls="" aria-label={`Insert a step between ${edge.from} and ${edge.to}`} title="Insert a step here" onClick={() => edit.onInsert(route.id)}>+</button>
+                ) : null}
+              </div>
+            )
+          })}
+          {edit ? drawn.routes.filter((r) => !open.has(r.id) && !labels.some((l) => l.id === r.id) && !r.loop).map((route) => (
+            <button key={route.id} type="button" className="of-insert" data-controls="" style={{ left: route.label.x, top: route.label.y }} aria-label={`Insert a step between ${edges.get(route.id)!.from} and ${edges.get(route.id)!.to}`} title="Insert a step here" onClick={() => edit.onInsert(route.id)}>
+              <svg width="10" height="10" viewBox="0 0 12 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 1.5v9M1.5 6h9" /></svg>
+            </button>
+          )) : null}
+        </div>
+        {boxOrder.map((box) => {
+          const node = byId.get(box.id)!
+          return (
+            <Stop
+              key={box.id}
+              node={node}
+              state={run?.nodes[box.id]}
+              lit={Boolean(run)}
+              box={box}
+              selected={selected?.kind === "node" && selected.id === box.id}
+              target={gestures.wire?.over === box.id}
+              problems={problems?.[box.id]}
+              editable={Boolean(edit)}
+              onSelect={() => select({ kind: "node", id: box.id })}
+              onFocus={() => pan.reveal(box)}
+              onGrab={edit && direction === "lr" ? (e) => gestures.startMove(box.id, e) : undefined}
+              onWire={edit ? (e) => { e.stopPropagation(); gestures.startWire(box.id, e) } : undefined}
+              onAdd={edit ? () => { if (!gestures.dragged.current) edit.onAddAfter(box.id) } : undefined}
+            />
+          )
+        })}
+      </div>
+      <div className="of-stage-tools" data-controls="" style={{ right: 12 + (inset.right ?? 0), bottom: 12 + (inset.bottom ?? 0) }}>
+        <Button kind="quiet" small label="Zoom out" onPress={() => pan.zoom(1 / 1.25)}>−</Button>
+        <Button kind="quiet" small label="Zoom in" onPress={() => pan.zoom(1.25)}>+</Button>
+        <Button kind="quiet" small label="Fit the graph" onPress={pan.fit}>Fit</Button>
+      </div>
+    </div>
   )
 }

@@ -5,6 +5,13 @@ import { coerceForm, enumOptions, initialForm } from "../../../apps/openflow/src
 import { RUN_STATUSES, runActions, statusLook } from "../../../apps/openflow/src/model/status.ts"
 import { appendLog, describeEvent, mergeEvents } from "../../../apps/openflow/src/model/timeline.ts"
 import type { InputSpec, FlowEvent } from "../../../src/flow/types.ts"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { loadConfig, loadFlow } from "../../../src/flow/def/index.ts"
+import { byDay } from "../../../apps/openflow/src/model/groups.ts"
+import { findEntries } from "../../../apps/openflow/src/model/goto.ts"
+import { nameFromTitle, nameProblem, newFlowSource } from "../../../apps/openflow/src/model/new-flow.ts"
 
 const specs: Record<string, InputSpec> = {
   issue: { type: "string", required: true },
@@ -76,4 +83,36 @@ test("merged events drop repeats and logs keep their tail", () => {
   const have = [event(0, "run_created", {}), event(1, "run_started", {})]
   assert.deepEqual(mergeEvents(have, [have[1]!, event(2, "run_paused", {})]).map((e) => e.seq), [0, 1, 2])
   assert.equal(appendLog("abcd", "ef", 3), "def")
+})
+
+test("runs are grouped by the day they were created, newest first", () => {
+  const now = new Date(2026, 11, 24, 12).getTime()
+  const at = (day: number, hour: number) => ({ created_at: new Date(2026, 11, day, hour).toISOString() })
+  assert.deepEqual(byDay([at(24, 9), at(24, 1), at(23, 23), at(20, 8)], now).map((g) => [g.day, g.runs.length]), [["Today", 2], ["Yesterday", 1], ["Sunday 20 December", 1]])
+})
+
+test("go to finds by every word and puts actions first", () => {
+  const entries = [
+    { id: "f", label: "Fix a bug", detail: "bug-fix", group: "Flows" as const },
+    { id: "r", label: "Run Fix a bug", group: "Actions" as const },
+    { id: "h", label: "Hello", group: "Flows" as const },
+  ]
+  assert.deepEqual(findEntries(entries, "bug fix").map((e) => e.id), ["r", "f"])
+  assert.deepEqual(findEntries(entries, "zzz"), [])
+  assert.equal(findEntries(entries, "").length, 3)
+})
+
+test("a new flow has a safe name and a source the parser accepts", () => {
+  assert.equal(nameFromTitle("Héllo, World: 2!"), "hello-world-2")
+  assert.equal(nameFromTitle("42 things"), "things")
+  assert.equal(nameProblem("ship", ["ship"]), "A flow with this name already exists")
+  assert.notEqual(nameProblem("Ship it", []), "")
+  const root = mkdtempSync(join(tmpdir(), "of-new-"))
+  mkdirSync(join(root, ".flows/flows"), { recursive: true })
+  writeFileSync(join(root, ".flows/config.yaml"), "version: 1\nproviders: { fake: { type: mock } }\n")
+  writeFileSync(join(root, ".flows/flows/fresh.yaml"), newFlowSource('Say "hi": now'))
+  const found = loadFlow(root, loadConfig(root).config, "fresh")!
+  assert.deepEqual(found.problems, [])
+  assert.equal(found.def!.title, 'Say "hi": now')
+  rmSync(root, { recursive: true, force: true })
 })
