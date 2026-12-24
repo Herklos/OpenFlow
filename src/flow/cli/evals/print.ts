@@ -21,7 +21,8 @@ export function printPlan(context: Context, plan: Plan, maxCost: number | undefi
   const { file, total } = plan
   const prompts = new Set(plan.combos.map((c) => c.promptLabel)).size
   context.out(`${file.name}: ${file.node ? `node ${file.node} of ` : "the whole flow "}${file.flow}`)
-  context.out(`  ${total.cases} cases x ${plan.combos.length / prompts} models x ${prompts} prompts x ${plan.repeat} repeats`)
+  const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`
+  context.out(`  ${count(total.cases, "case")} x ${count(plan.combos.length / prompts, "model")} x ${count(prompts, "prompt")} x ${count(plan.repeat, "repeat")}`)
   table(context, [
     ["  model", "calls", "estimate"],
     ...plan.calls.map((c) => [`  ${c.model ?? `the default model of ${c.adapter}`}`, String(c.calls), price(c.cost ?? 0, c.unpriced, c.calls)]),
@@ -55,7 +56,7 @@ export function printResult(context: Context, result: EvalResult, file: string) 
   context.out("")
   for (const note of result.notes) context.out(`note: ${clean(note)}`)
   if (result.stopped) context.out(`stopped: ${clean(result.stopped)}`)
-  context.out(`${result.calls} calls, ${price(result.cost_usd, result.unpriced_calls, result.calls)}; kept in ${file}`)
+  context.out(`${result.calls} call${result.calls === 1 ? "" : "s"}, ${price(result.cost_usd, result.unpriced_calls, result.calls)}; kept in ${file}`)
 }
 
 export function printComparison(context: Context, before: EvalResult, after: EvalResult, comparison: Comparison) {

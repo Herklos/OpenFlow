@@ -87,6 +87,7 @@ export function actionsOf(pack: Pack): string[] {
   }
   for (const [path, data] of pack.files) {
     if (path.startsWith("tests/") && /run:\s*true/.test(data.toString("utf8"))) out.push(`${path}: openflow test runs some of its commands for real`)
+    if (path.startsWith("evals/") && /run:\s*true/.test(data.toString("utf8"))) out.push(`${path}: openflow eval runs some of its commands for real`)
   }
   return out
 }

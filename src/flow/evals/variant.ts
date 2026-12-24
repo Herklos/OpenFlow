@@ -56,7 +56,9 @@ function dropCaps(root: string) {
   const dir = join(root, ".flows", "flows")
   for (const name of readdirSync(dir).filter((n) => n.endsWith(".yaml"))) {
     const document = parseDocument(readFileSync(join(dir, name), "utf8"))
-    if (document.deleteIn(["budget", "day_cost_usd"])) writeFileSync(join(dir, name), String(document))
+    if (!document.hasIn(["budget", "day_cost_usd"])) continue
+    document.deleteIn(["budget", "day_cost_usd"])
+    writeFileSync(join(dir, name), String(document))
   }
 }
 
