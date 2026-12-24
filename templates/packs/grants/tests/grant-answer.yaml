@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: an award makes the reports it asks for
+    now: 2026-03-10T09:00
+    inputs: { application: APPL-1, path: inbox/letters/a.txt }
+    records: { grant-application: [ { title: Youth fund, requested: 5000 } ] }
+    nodes:
+      read: { output: { outcome: awarded, amount: 4000, conditions: None, reports: [ { title: Interim, due: "2026-09-01" }, { title: Final } ] } }
+      confirm: { choice: awarded, fields: { amount: 4000 } }
+    expect:
+      path: [application, letter, read, confirm, awarded, reports]
+      records:
+        grant-application: [ { id: APPL-1, status: awarded, awarded: 4000 } ]
+        grant-report: [ { id: GRPT-1, due: "2026-09-01" }, { id: GRPT-2, due: "2026-04-09" } ]
+  - name: a refusal is recorded
+    inputs: { application: APPL-1, path: a.txt }
+    records: { grant-application: [ { title: Youth fund } ] }
+    nodes:
+      confirm: { choice: declined }
+    expect:
+      skipped: [awarded, reports]
+      records: { grant-application: [ { id: APPL-1, status: declined } ] }
+  - name: nothing changes until a person confirms
+    inputs: { application: APPL-1, path: a.txt }
+    records: { grant-application: [ { title: Youth fund } ] }
+    expect:
+      skipped: [awarded, declined]

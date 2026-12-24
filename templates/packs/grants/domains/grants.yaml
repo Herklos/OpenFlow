@@ -1,0 +1,14 @@
+version: 1
+title: Grants
+description: Calls, applications and reports. A person decides and submits.
+color: "#15803d"
+flows: [grant-call, grant-apply, grant-answer, grant-report, grant-reports-due]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: reports-due, width: half }, { screen: calls } ] }
+  - { id: calls, type: records, title: Calls, kind: funding-call, view: board }
+  - { id: deadlines, type: records, title: Call deadlines, kind: funding-call, view: calendar, date_field: deadline }
+  - { id: reports-due, type: records, title: Reports due, kind: grant-report, view: calendar, date_field: due }
+  - { id: applications, type: records, title: Applications, kind: grant-application, view: board }
+  - { id: money, type: figures, title: Money asked and awarded, kind: grant-application, figures: [ { title: Asked, of: requested }, { title: Awarded, of: awarded } ], by: status }
+  - { id: add, type: form, title: Look at a call, flow: grant-call, submit: Read it }
+  - { id: needs, type: needs }

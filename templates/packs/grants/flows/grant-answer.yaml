@@ -1,0 +1,63 @@
+version: 1
+title: Record a funder's answer
+description: Read the award or refusal letter and, when awarded, propose the reports that follow. A person confirms the amount and every date.
+inputs:
+  application: { type: string, title: Application, kind: grant-application, when: "record.status == 'submitted'", required: true }
+  path: { type: string, title: The letter, required: true }
+nodes:
+  application: { type: record, action: get, kind: grant-application, record: "{{ inputs.application }}", required: true }
+  letter: { type: file, action: read, path: "{{ inputs.path }}", format: text }
+  read:
+    type: agent
+    model: writer
+    prompt_file: grants-letter.md
+    output:
+      type: object
+      required: [outcome, reports, conditions]
+      properties:
+        outcome: { type: string, enum: [unclear, awarded, declined] }
+        amount: { type: number }
+        conditions: { type: string, format: markdown }
+        reports:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title: { type: string }
+              due: { type: string, format: date }
+              covers: { type: string }
+  confirm:
+    type: human
+    prompt: |
+      {{ inputs.application }} ({{ nodes.application.output.title }}). The letter reads: {{ nodes.read.output.outcome }}. Read it yourself: {{ inputs.path }}
+
+      Conditions: {{ nodes.read.output.conditions }}
+
+      Reports found (one without a date is due in 30 days until you correct it):
+      {{ lines(nodes.read.output.reports, '- {title}: {due:date} {covers}') }}
+    fields:
+      amount: { type: number, title: Amount awarded, default: "{{ nodes.read.output.amount }}" }
+    options:
+      - { id: awarded, label: Awarded, requires: [amount] }
+      - { id: declined, label: Declined }
+      - { id: later, label: Not yet, recommended: true }
+  awarded: { type: record, action: update, kind: grant-application, record: "{{ inputs.application }}", fields: { status: awarded, awarded: "{{ nodes.confirm.output.fields.amount }}", decided_on: "{{ today() }}" } }
+  reports:
+    type: record
+    action: create
+    kind: grant-report
+    for_each: { items: nodes.read.output.reports }
+    fields:
+      title: "{{ item.title }}"
+      application: "{{ inputs.application }}"
+      due: "{{ is_date(item.due) ? item.due : add_days(today(), 30) }}"
+      covers: "{{ item.covers }}"
+  declined: { type: record, action: update, kind: grant-application, record: "{{ inputs.application }}", fields: { status: declined, decided_on: "{{ today() }}" } }
+edges:
+  - application -> letter -> read -> confirm
+  - { from: confirm, to: awarded, when: "output.choice == 'awarded'" }
+  - awarded -> reports
+  - { from: confirm, to: declined, when: "output.choice == 'declined'" }
+outputs:
+  choice: nodes.confirm.output.choice

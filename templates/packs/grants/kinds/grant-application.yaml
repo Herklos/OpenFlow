@@ -1,0 +1,15 @@
+version: 1
+title: Applications
+prefix: APPL
+statuses:
+  - { id: submitted }
+  - { id: awarded }
+  - { id: declined, done: true }
+  - { id: finished, done: true }
+fields:
+  call: { type: link, kind: funding-call }
+  funder: { type: string }
+  requested: { type: number }
+  awarded: { type: number }
+  submitted_on: { type: string, title: Submitted on, format: date }
+  decided_on: { type: string, title: Decided on, format: date }

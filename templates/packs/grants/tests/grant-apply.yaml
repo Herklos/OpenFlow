@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: what a person submitted becomes an application
+    inputs: { call: CALL-1, amount: 5000 }
+    records: { funding-call: [ { title: Youth fund, status: pursuing, deadline: "2099-05-01" } ] }
+    nodes:
+      decide: [ { choice: redo, fields: { note: Shorter } }, { choice: submitted, fields: { submitted_on: "2026-04-20" } } ]
+    expect:
+      path: [call, profile, projects, draft, check, save, decide, draft, check, save, decide, application, applied]
+      records: { grant-application: [ { id: APPL-1, status: submitted, requested: 5000 } ], funding-call: [ { id: CALL-1, status: applied } ] }
+  - name: nothing is recorded until it is submitted
+    inputs: { call: CALL-1, amount: 5000 }
+    records: { funding-call: [ { title: Youth fund, status: pursuing } ] }
+    expect:
+      skipped: [application, applied]
