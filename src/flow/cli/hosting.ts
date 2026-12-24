@@ -134,7 +134,7 @@ export async function carry(context: Context, { root, id, host, gesture, header,
       const result = await gestureResult(root, sendGesture(root, answer).id, 15_000)
       return result ? (result.ok ? undefined : result.message) : "the host has not answered"
     }
-    const outcome = await follow(context, { root, id, since, print, signal: stop.signal, alive: () => !!host || hostStatus(root).running, decide: tty ? decide : undefined })
+    const outcome = await follow(context, { root, id, since, print, signal: stop.signal, alive: () => !!host || hostStatus(root).running, decide: tty ? decide : undefined, holds: host ? decideCommand : undefined })
     if (stop.signal.aborted) {
       context.err(`interrupted: ${id} goes on when a host starts again (openflow up), or openflow cancel ${id}`)
       return 130
