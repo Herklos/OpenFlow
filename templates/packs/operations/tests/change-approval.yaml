@@ -1,0 +1,52 @@
+# Records are stubbed: a real one would depend on what the project already holds.
+version: 1
+cases:
+  - name: approved and done
+    inputs: { change: Upgrade the database, asset: AST-1, window: "2026-03-02T20:00" }
+    nodes:
+      asset: { output: { id: AST-1, title: DB, fields: { owner: Kim } } }
+      save: { output: { id: CHG-1 } }
+      approve: { choice: approve }
+      result: { choice: done }
+    expect:
+      path: [asset, clashes, assess, save, approve, approved, result, done]
+      skipped: [unknown, rejected, returned, undone, incident]
+  - name: rolled back
+    inputs: { change: x, asset: AST-1 }
+    nodes:
+      asset: { output: { id: AST-1, fields: {} } }
+      approve: { choice: approve }
+      result: { choice: rolled_back }
+    expect:
+      path: [result, undone]
+      skipped: [done, incident]
+  - name: a change that broke something opens an incident
+    inputs: { change: x, asset: AST-1 }
+    nodes:
+      asset: { output: { id: AST-1, fields: {} } }
+      approve: { choice: approve }
+      result: { choice: broke }
+      incident: { output: { incident: INC-1, severity: sev2 } }
+    expect:
+      path: [result, undone, incident]
+  - name: not approved unless a person says so
+    inputs: { change: x, asset: AST-1 }
+    nodes:
+      asset: { output: { id: AST-1, fields: {} } }
+    expect:
+      path: [approve, returned]
+      skipped: [approved, result]
+  - name: rejected
+    inputs: { change: x, asset: AST-1 }
+    nodes:
+      asset: { output: { id: AST-1, fields: {} } }
+      approve: { choice: reject }
+    expect:
+      path: [rejected]
+  - name: an unknown asset stops it
+    inputs: { change: x, asset: AST-9 }
+    nodes:
+      asset: { output: {} }
+    expect:
+      path: [asset, unknown]
+      skipped: [assess]

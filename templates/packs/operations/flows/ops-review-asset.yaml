@@ -1,0 +1,57 @@
+version: 1
+title: Review access or a vendor
+description: Prepare the access review of a system or the review of a vendor. Its owner decides; nothing is removed or cancelled by the flow.
+inputs:
+  asset: { type: string, title: Asset id, required: true }
+  evidence: { type: string, title: Evidence file, default: "", description: "Such as an export of accounts, or the vendor's security report" }
+nodes:
+  get: { type: record, action: get, kind: it-asset, record: "{{ inputs.asset }}" }
+  mark:
+    type: record
+    action: update
+    kind: it-asset
+    record: "{{ inputs.asset }}"
+    fields: { asked_on: "{{ today() }}" }
+  prepare:
+    type: agent
+    model: writer
+    prompt_file: operations-asset-review.md
+    output:
+      type: object
+      required: [findings]
+      properties:
+        findings: { type: string, format: markdown }
+  decide:
+    type: human
+    assignee: "{{ nodes.get.output.fields.owner }}"
+    due: 14d
+    prompt: |
+      {{ nodes.get.output.fields.type == 'vendor' ? 'Vendor review' : 'Access review' }} of {{ inputs.asset }}, {{ nodes.get.output.title }}. Last reviewed: {{ default(nodes.get.output.fields.reviewed_on, 'never') }}.
+
+      {{ nodes.prepare.output.findings }}
+
+      Check it against the real system or contract before you answer.
+    fields:
+      actions: { type: string, title: "What must be done, by whom", format: multiline }
+    options:
+      - { id: ok, label: "Reviewed, all in order" }
+      - { id: actions, label: "Reviewed, actions needed" }
+      - { id: retire, label: Stop using it }
+      - { id: later, label: Not reviewed yet, recommended: true }
+  # A high criticality is reviewed every quarter, the rest twice a year. Actions are checked again in 30 days.
+  reviewed:
+    type: record
+    action: update
+    kind: it-asset
+    record: "{{ inputs.asset }}"
+    fields:
+      reviewed_on: "{{ today() }}"
+      review_due: "{{ add_days(today(), nodes.decide.output.choice == 'actions' ? 30 : nodes.get.output.fields.criticality == 'high' ? 90 : 180) }}"
+      review_note: "{{ nodes.decide.output.fields.actions }}"
+      status: "{{ nodes.decide.output.choice == 'retire' ? 'retiring' : null }}"
+edges:
+  - { from: get, to: mark, when: "output.id" }
+  - mark -> prepare -> decide
+  - { from: decide, to: reviewed, when: "output.choice != 'later'" }
+outputs:
+  choice: nodes.decide.output.choice

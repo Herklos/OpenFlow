@@ -1,0 +1,16 @@
+version: 1
+title: Incidents
+prefix: INC
+statuses:
+  - { id: open }
+  - { id: mitigated }
+  - { id: closed, done: true }
+fields:
+  asset: { type: link, kind: it-asset }
+  severity: { type: string, enum: [sev3, sev1, sev2, sev4], default: sev3 }
+  reporter: { type: string }
+  started: { type: string, format: datetime }
+  resolved: { type: string, format: datetime }
+  impact: { type: string, format: multiline }
+  cause: { type: string, format: multiline }
+  followups: { type: string, title: Follow ups, format: multiline }

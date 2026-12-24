@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: each due asset is reviewed
+    now: 2026-03-02T09:00
+    records:
+      it-asset: [ { title: DB, review_due: 2026-03-01 }, { title: CRM, review_due: 2026-06-01 }, { title: Old, review_due: 2026-03-01, asked_on: 2026-02-27 } ]
+    nodes:
+      review: { output: { choice: later } }
+    expect:
+      path: [due, review]
+      outputs: { due: 1 }
+  - name: nothing due
+    expect:
+      outputs: { due: 0 }

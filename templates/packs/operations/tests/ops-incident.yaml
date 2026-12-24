@@ -1,0 +1,30 @@
+version: 1
+cases:
+  - name: a serious incident is closed and reviewed
+    inputs: { report: Site is down }
+    nodes:
+      severity: { choice: sev1 }
+      save: { output: { id: INC-1 } }
+      resolve: { choice: closed, fields: { cause: Disk full } }
+      review: { output: { text: "# Review" } }
+    expect:
+      path: [assess, severity, save, resolve, close, review, keep]
+      outputs: { severity: sev1 }
+  - name: a minor one is closed without a review
+    inputs: { report: Slow page }
+    nodes:
+      severity: { choice: sev4 }
+      resolve: { choice: mitigated }
+    expect:
+      path: [resolve, close]
+      skipped: [review]
+  - name: it stays open
+    inputs: { report: Errors }
+    nodes:
+      severity: { choice: sev2 }
+    expect:
+      skipped: [close]
+  - name: not an incident unless a person says so
+    inputs: { report: Maybe }
+    expect:
+      skipped: [save]

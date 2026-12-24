@@ -1,0 +1,21 @@
+version: 1
+title: Start due access and vendor reviews
+description: Each Monday, ask for the review of every asset and vendor whose review date has come.
+triggers:
+  - { type: schedule, cron: "0 9 * * 1" }
+nodes:
+  due:
+    type: record
+    action: find
+    kind: it-asset
+    where: "record.status != 'retired' && record.review_due && record.review_due <= add_days(today(), 7) && (!record.asked_on || days_between(record.asked_on, today()) >= 14)"
+    sort: review_due
+  review:
+    type: flow
+    flow: ops-review-asset
+    for_each: { items: nodes.due.output, max_parallel: 20, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { asset: "{{ item.id }}" }
+edges:
+  - due -> review
+outputs:
+  due: len(nodes.due.output)
