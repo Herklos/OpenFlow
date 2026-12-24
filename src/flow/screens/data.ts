@@ -95,7 +95,7 @@ export function activeNodes(data: ScreenData, summary: RunSummary): { ids: Set<s
       }
       const title = full?.def.nodes.find((n) => n.id === node)?.title ?? node
       const status: NodeStatus = full?.nodes[node]?.status ?? "running"
-      leaves.push({ run: run.id, node, title: cut(title), status, ...(full?.nodes[node]?.held ? { held: true } : {}) })
+      leaves.push({ run: run.id, node, title: cut(title), status })
     }
   }
   walk(summary, 0)

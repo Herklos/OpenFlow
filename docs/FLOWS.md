@@ -166,7 +166,7 @@ Dates act while `openflow up` (or a command following the run) is at work, and s
 6. A node that fails, after its retries, with no taken `failure` or `always` edge (loop included) fails the run; other running nodes are cancelled.
 7. The run succeeds when nothing is running, waiting or startable.
 
-While a run is paused, a node with no attempt at work has `held: true` and status `waiting`, so nothing shows it as running; `status` and `board` print `held`. An attempt already at work goes on and stays `running`.
+While a run is paused, a node with no attempt at work has `held: true` and status `waiting`, so nothing shows it as running; `status` prints `held`, and a run summary lists such steps in `held`. An attempt already at work goes on and stays `running`.
 
 `max_runs` in the config limits the top-level runs that are at work: a later one stays `queued` until a slot is free, and `openflow run` says `queued: 4 of 4 runs are active`. A run holds no slot while it is `waiting` (every active node waits for a person or a timer) or paused. When it moves again it does not queue a second time, so the number at work can exceed `max_runs` until runs end or wait. `max_executions` still bounds the scripts and agents running at once.
 

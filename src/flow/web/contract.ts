@@ -119,7 +119,7 @@ export type ScreenCard = {
   status: RunStatus
   trigger: RunState["trigger"]
   /** The nodes at work, in child runs where the node is a subflow. At most 10; `active_count` has them all. */
-  active: { run: string; node: string; title: string; status: NodeStatus; held?: boolean }[]
+  active: { run: string; node: string; title: string; status: NodeStatus }[]
   active_count: number
   /** A person has to act: a decision, an interrupted node or a run paused over its budget. */
   waiting: boolean
