@@ -126,3 +126,20 @@ nodes:
   assert.match(run.error!.message, /^1 of 2 items failed; item 1 \(inbox\/report\.csv\): /)
   assert.equal(run.nodes.a!.failed![0]!.name, "inbox/report.csv")
 })
+
+test("a run that a condition stopped says where", async () => {
+  const flow = (kind: string) => `version: 1
+nodes:
+  sort: { type: set, values: { kind: ${kind} } }
+  reply: { type: set, values: {} }
+edges: [ { from: sort, to: reply, when: "output.kind == 'question'" } ]
+`
+  const p = project({ odd: flow("other"), met: flow("question") })
+  const engine = await p.engine()
+  const odd = await start(engine, "odd")
+  const met = await start(engine, "met")
+  await engine.idle()
+  assert.equal(engine.get(odd)!.status, "succeeded")
+  assert.equal(engine.get(odd)!.note, `the last node to run was "sort"; not taken: sort -> reply (when output.kind == 'question')`)
+  assert.equal(engine.get(met)!.note, undefined)
+})

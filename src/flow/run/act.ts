@@ -2,7 +2,7 @@
 import { findCycle } from "../def/graph.ts"
 import { evaluate } from "../def/index.ts"
 import type { FlowNode, ForEach, Json, NodeError } from "../types.ts"
-import { resolveEdges, runOutputs } from "./edges.ts"
+import { endNote, resolveEdges, runOutputs } from "./edges.ts"
 import { childOutcome } from "./exec/flow.ts"
 import { checkFields, interruptedRequest } from "./exec/human.ts"
 import { fail, messageOf } from "./exec/outcome.ts"
@@ -25,7 +25,8 @@ export function finishRun(host: Host, live: Live, status: "succeeded" | "failed"
       error = { code: "outputs_failed", message: messageOf(e) }
     }
   }
-  host.emit(live, "run_finished", { status, outputs, error })
+  const note = status === "succeeded" ? endNote(live.fold) : undefined
+  host.emit(live, "run_finished", { status, outputs, error, ...(note ? { note } : {}) })
 }
 
 /** Keys and needs are read once, here, and journaled as indices. Throws on a bad list. */

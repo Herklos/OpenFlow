@@ -295,6 +295,8 @@ export type RunState = {
   def: FlowDef
   inputs: Record<string, Json>
   outputs?: Json
+  /** On a succeeded run that a condition stopped: the last node that ran and the edges not taken. */
+  note?: string
   error?: NodeError & { node?: string }
   parent?: { run: string; node: string; index?: number }
   trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook"

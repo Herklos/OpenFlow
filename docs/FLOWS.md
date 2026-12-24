@@ -174,7 +174,7 @@ Dates act while `openflow up` (or a command following the run) is at work, and s
    A `max` counts for the whole run: an outer loop does not reset an inner one.
 5. A loop edge that would exceed `max` is not taken; `on: exhausted` edges of that node resolve instead. With no such edge the run fails with `loop_exhausted`. When the loop does not exhaust, `exhausted` edges are `not_taken`.
 6. A node that fails, after its retries, with no taken `failure` or `always` edge (loop included) fails the run; other running nodes are cancelled.
-7. The run succeeds when nothing is running, waiting or startable.
+7. The run succeeds when nothing is running, waiting or startable. When a node ran and none of its edges was taken because a `when` did not hold, the end of the run says so in a `note` (the last node that ran and the edges not taken), shown by `run` and `status`.
 
 While a run is paused, a node with no attempt at work has `held: true` and status `waiting`, so nothing shows it as running; `status` prints `held`, and a run summary lists such steps in `held`. An attempt already at work goes on and stays `running`.
 

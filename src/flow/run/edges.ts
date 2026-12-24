@@ -49,3 +49,23 @@ export function runOutputs(fold: Fold): Record<string, Json> {
   const ends = run.def.nodes.filter((n) => !out(run.def, n.id).some((e) => !e.loop))
   return Object.fromEntries(ends.map((n) => [n.id, run.nodes[n.id]!.output ?? null]))
 }
+
+/** Said of a run that succeeded although a condition stopped it somewhere: which node ran last, and what was not taken. */
+export function endNote(fold: Fold): string | undefined {
+  const run = fold.run
+  const missed: string[] = []
+  for (const node of run.def.nodes) {
+    const { status } = run.nodes[node.id]!
+    if (status !== "succeeded" && status !== "failed") continue
+    const edges = out(run.def, node.id)
+    if (edges.some((e) => run.edges[e.id]!.status === "taken")) continue
+    const unmet = edges.filter((e) => e.when && (e.on === "always" || e.on === (status === "failed" ? "failure" : "success")))
+    // A loop that is not taken is the ordinary way out of it.
+    if (unmet.some((e) => !e.loop)) missed.push(...unmet.map((e) => `${e.from} -> ${e.to} (when ${e.when!.length > 60 ? `${e.when!.slice(0, 59)}…` : e.when})`))
+  }
+  if (!missed.length) return
+  const ran = Object.values(run.nodes).filter((n) => n.status === "succeeded" || n.status === "failed")
+  const last = ran.reduce((a, b) => ((b.ended_at ?? "") >= (a.ended_at ?? "") ? b : a))
+  const more = missed.length > 3 ? ` and ${missed.length - 3} more` : ""
+  return `the last node to run was "${last.id}"; not taken: ${missed.slice(0, 3).join(", ")}${more}`
+}

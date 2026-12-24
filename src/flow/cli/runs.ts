@@ -87,6 +87,7 @@ export const status: Command = (context, argv) => {
   for (const need of needs) context.out(`needs: ${need.run === run.id ? "" : `${need.run} `}${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${oneLine(need.request.prompt)}${askedLine(need.request) ? `  (${askedLine(need.request)})` : ""}`)
   if (run.pause?.message) context.out(`paused: ${oneLine(run.pause.message, 500)}`)
   if (run.error) context.out(`error: ${oneLine(run.error.message, 500)}`)
+  if (run.note) context.out(`note: ${oneLine(run.note, 500)}`)
   if (run.outputs !== undefined) context.out(`outputs: ${JSON.stringify(run.outputs, null, 2)}`)
   const next = ways(root, run, needs)
   if (next.length) context.out(["next:", ...next.map((line) => `  ${line}`)].join("\n"))
