@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { spawnSync } from "node:child_process"
@@ -80,4 +80,38 @@ test("validate, list, show, providers, version and help", (t) => {
   assert.match(p.cli(["--help"]).out, /openflow up/)
   assert.equal(p.cli(["nope"]).code, 1)
   assert.match(p.cli(["needs"]).out, /nothing waits/)
+})
+
+test("init picks or takes a provider and keeps an edited config", (t) => {
+  const { dir, templates, cli, read } = setup(t)
+  writeFileSync(join(templates, "config.yaml"), [
+    "version: 1", "default_provider: opencode", "providers:", "  opencode:", "    type: opencode", "  mock:", "    type: mock", "",
+    "  # claude:", "  #   type: command", "  #   command: [claude, -p]", "",
+    "  # codex:", "  #   type: command", "  #   command: [codex, exec]", "",
+  ].join("\n"))
+  const done = cli(["init", dir, "--provider", "claude"])
+  assert.equal(done.code, 0, done.err)
+  assert.match(read(".flows/config.yaml"), /^default_provider: claude$[\s\S]*^ {2}claude:\n {4}type: command\n[\s\S]*^ {2}# codex:/m)
+  assert.match(done.err, /name opencode models/)
+  cli(["init", dir])
+  assert.match(read(".flows/config.yaml"), /^default_provider: claude$/m)
+
+  writeFileSync(join(dir, ".flows/config.yaml"), `${read(".flows/config.yaml")}# mine\n`)
+  const codex = cli(["init", dir, "--provider", "codex"])
+  assert.match(codex.err, /NOT CHECKED/)
+  assert.match(read(".flows/config.yaml"), /^default_provider: codex$[\s\S]*^ {2}codex:\n[\s\S]*# mine/m)
+  assert.match(cli(["init", dir, "--provider", "gpt"]).err, /--provider takes one of/)
+})
+
+test("init says what it found on PATH and warns when no sandbox works", (t) => {
+  const { dir, templates, read } = setup(t)
+  writeFileSync(join(templates, "config.yaml"), "version: 1\ndefault_provider: opencode\nproviders:\n  opencode:\n    type: opencode\n  mock:\n    type: mock\n")
+  const bin = join(dir, "..", "bin")
+  mkdirSync(bin)
+  symlinkSync(spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim(), join(bin, "git"))
+  const r = spawnSync(process.execPath, [MAIN, "init", dir], { encoding: "utf8", env: { ...process.env, PATH: bin, OPENFLOW_TEMPLATES: templates, OPENBOARD_UNSAFE_NO_SANDBOX: "0" } })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /provider +mock: no agent CLI found on PATH/)
+  assert.match(read(".flows/config.yaml"), /^default_provider: mock$/m)
+  if (process.platform === "linux") assert.match(r.stderr, /no usable sandbox[\s\S]*bubblewrap[\s\S]*sandbox: false/)
 })

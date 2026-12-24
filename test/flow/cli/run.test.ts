@@ -7,7 +7,7 @@ import { ASK, project, SLOW, stop, until } from "./helpers.ts"
 
 const lock = (root: string) => join(root, ".flows", ".lock")
 
-test("run in the foreground waits for a person, and a queued decision is applied by the next host", async (t) => {
+test("run in the foreground waits for a person, and a detached decision is applied by the next host", async (t) => {
   const p = project(t, { ask: ASK })
   const first = p.cli(["run", "ask", "--input", "who=ada", "--title", "greet", "--json"])
   assert.equal(first.code, 3, first.err)
@@ -22,7 +22,7 @@ test("run in the foreground waits for a person, and a queued decision is applied
   const refused = p.cli(["decide", result.run, "ask", "maybe"])
   assert.equal(refused.code, 1)
   assert.match(refused.err, /choose one of: approve, reject/)
-  const queued = p.cli(["decide", result.run, "ask", "approve", "--field", "count=3"])
+  const queued = p.cli(["decide", result.run, "ask", "approve", "--field", "count=3", "--detach"])
   assert.equal(queued.code, 2, queued.err)
   assert.match(queued.out, /queued for the host \(not applied yet\)/)
 

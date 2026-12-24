@@ -1,14 +1,18 @@
 // Read-only views: `runs`, `status`, `log`, `needs`, `verify`.
-import { closeSync, fstatSync, openSync, readdirSync, readSync } from "node:fs"
+import { closeSync, fstatSync, openSync, readdirSync, readFileSync, readSync } from "node:fs"
 import { join } from "node:path"
 import { hostStatus } from "../host/index.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
 import { runDir } from "../run/journal.ts"
 import { runIds } from "../run/read.ts"
-import { clean, CliError, findRun, oneLine, parse, projectRoot, whole, type Command, type Context } from "./common.ts"
+import type { NodeState, RunState } from "../types.ts"
+import type { NeedItem } from "../web/contract.ts"
+import { clean, CliError, findRun, oneLine, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
+import { treeOf } from "./follow.ts"
+import { decideCommand } from "./hosting.ts"
 
 export const runs: Command = (context, argv) => {
-  const args = parse(argv, { flow: "string", status: "string" }, 0, 0, "runs [--flow <name>] [--status <status>]")
+  const args = parse(argv, { flow: "string", status: "string" }, 0, 0, USAGE.runs)
   const root = projectRoot(context.cwd)
   const found = listRuns(root).filter((r) => (!args.text("flow") || r.flow === args.text("flow")) && (!args.text("status") || r.status === args.text("status")))
   if (!found.length) context.out("no runs")
@@ -16,36 +20,73 @@ export const runs: Command = (context, argv) => {
   return 0
 }
 
+const took = (from?: string, to?: string) => (from ? span((to ? Date.parse(to) : Date.now()) - Date.parse(from)) : "")
+
+function spent(usage: { input_tokens?: number; output_tokens?: number; cost_usd?: number }[]): string {
+  const sum = (key: "input_tokens" | "output_tokens" | "cost_usd") => usage.reduce((total, u) => total + (u?.[key] ?? 0), 0)
+  const tokens = sum("input_tokens") + sum("output_tokens")
+  const cost = sum("cost_usd")
+  return [tokens ? `${tokens} tokens` : "", cost ? `$${cost.toFixed(4)}` : ""].filter(Boolean).join("  ")
+}
+
+/** Duration, model, tokens and cost, over all attempts of the node. */
+function figures(node: NodeState): string {
+  if (!node.started_at) return ""
+  return [took(node.started_at, node.ended_at), node.model ?? "", spent(node.attempts.map((a) => a.usage!))].filter(Boolean).join("  ")
+}
+
+/** What the owner can do now, as commands. */
+function ways(root: string, run: RunState, needs: NeedItem[]): string[] {
+  const out = needs.map(decideCommand)
+  const failed = run.error?.node
+  if (run.status === "failed" || run.status === "cancelled") {
+    if (failed) out.push(`openflow log ${run.id} ${failed}`)
+    out.push(`openflow retry ${run.parent?.run ?? run.id}`)
+  } else if (run.status === "paused") out.push(`openflow resume ${run.id}`)
+  else if (run.status !== "succeeded" && !needs.length && !hostStatus(root).running) out.push("openflow up   # no host is running")
+  return out
+}
+
 export const status: Command = (context, argv) => {
-  const args = parse(argv, {}, 1, 1, "status <run>")
+  const args = parse(argv, {}, 1, 1, USAGE.status)
   const root = projectRoot(context.cwd)
   const run = findRun(root, args.args[0]!)
   context.out(`${run.id}  ${run.flow}  ${run.status}${run.title ? `  ${oneLine(run.title)}` : ""}`)
+  const total = [took(run.started_at, run.ended_at), spent([run.usage])].filter(Boolean).join("  ")
+  if (total) context.out(`  took ${total}`)
   for (const node of Object.values(run.nodes)) {
     const items = node.items ? `  ${node.items.done}/${node.items.total} items` : ""
-    const error = node.error ? `  ${oneLine(node.error.message)}` : ""
+    const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
-    context.out(`  ${node.id.padEnd(16)} ${node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${items}${children}${error}`)
+    const detail = figures(node)
+    context.out(`  ${node.id.padEnd(16)} ${node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}`)
   }
-  for (const need of readNeeds(root).filter((n) => n.run === run.id)) context.out(`needs: ${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${oneLine(need.request.prompt)} (${need.request.options.map((o) => o.id).join("|")})`)
+  // A question asked inside a subflow is answered there.
+  const tree = new Set(treeOf(root, run.id).map((r) => r.id))
+  const needs = readNeeds(root).filter((n) => tree.has(n.run))
+  for (const need of needs) context.out(`needs: ${need.run === run.id ? "" : `${need.run} `}${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${oneLine(need.request.prompt)}`)
   if (run.error) context.out(`error: ${oneLine(run.error.message, 500)}`)
   if (run.outputs !== undefined) context.out(`outputs: ${JSON.stringify(run.outputs, null, 2)}`)
+  const next = ways(root, run, needs)
+  if (next.length) context.out(["next:", ...next.map((line) => `  ${line}`)].join("\n"))
   return 0
 }
 
 export const needs: Command = (context, argv) => {
-  parse(argv, {}, 0, 0, "needs")
+  parse(argv, {}, 0, 0, USAGE.needs)
   const found = readNeeds(projectRoot(context.cwd))
   if (!found.length) context.out("nothing waits for you")
   for (const need of found) {
     context.out(`${need.run}  ${need.flow}  ${need.node}${need.index === undefined ? "" : ` --index ${need.index}`}  (${need.request.options.map((o) => o.id).join("|")})`)
-    context.out(`  ${oneLine(need.request.prompt, 300)}`)
+    const prompt = clean(need.request.prompt).trim()
+    for (const line of (prompt.length > 4000 ? `${prompt.slice(0, 4000)}...` : prompt).split("\n")) context.out(`  ${line}`.trimEnd())
+    context.out(`  > ${decideCommand(need)}`)
   }
   return 0
 }
 
-/** The logs of the latest visit, one per item. */
-function logs(root: string, run: string, node: string, index?: number): { name: string; file: string }[] {
+/** One file of one visit (the latest by default), per item. */
+function files(root: string, run: string, node: string, kind: string, index?: number, wanted?: number): { name: string; file: string }[] {
   const base = join(runDir(root, run), "nodes", node)
   let names: string[]
   try { names = readdirSync(base) } catch { return [] }
@@ -53,10 +94,10 @@ function logs(root: string, run: string, node: string, index?: number): { name: 
     const match = /^(\d+)(?:\.(\d+))?$/.exec(name)
     return match ? [{ visit: Number(match[1]), index: match[2] === undefined ? undefined : Number(match[2]) }] : []
   })
-  const visit = Math.max(...all.map((a) => a.visit))
+  const visit = wanted ?? Math.max(...all.map((a) => a.visit))
   return all.filter((a) => a.visit === visit && (index === undefined || a.index === index))
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .map((a) => ({ name: `${node} visit ${a.visit}${a.index === undefined ? "" : ` item ${a.index}`}`, file: join(nodeDir(root, run, node, a.visit, a.index), "log.txt") }))
+    .map((a) => ({ name: `${node} visit ${a.visit}${a.index === undefined ? "" : ` item ${a.index}`}`, file: join(nodeDir(root, run, node, a.visit, a.index), kind) }))
 }
 
 function copy(context: Context, file: string, offset: number): number {
@@ -74,20 +115,43 @@ function copy(context: Context, file: string, offset: number): number {
   } finally { closeSync(fd) }
 }
 
+/** `--prompt` and `--output`: whole files, under a header when there are several. */
+function dump(context: Context, found: { name: string; file: string }[]): number {
+  let shown = 0
+  for (const { name, file } of found) {
+    let text: string
+    try { text = readFileSync(file, "utf8") } catch { continue }
+    if (found.length > 1) context.out(`== ${name} ==`)
+    context.out(clean(text).replace(/\n$/, ""))
+    shown++
+  }
+  return shown
+}
+
 export const log: Command = async (context, argv) => {
-  const args = parse(argv, { follow: "boolean", index: "string" }, 2, 2, "log <run> <node> [--follow] [--index n]")
+  const args = parse(argv, { follow: "boolean", prompt: "boolean", output: "boolean", visit: "string", index: "string" }, 2, 2, USAGE.log)
   const root = projectRoot(context.cwd)
-  const [id, node] = args.args as [string, string]
-  const run = findRun(root, id)
+  const [ref, node] = args.args as [string, string]
+  const run = findRun(root, ref)
+  const id = run.id
   if (!Object.hasOwn(run.nodes, node)) throw new CliError(`no node ${node} in ${id}`)
   const index = whole(args.text("index"), "--index")
+  const visit = whole(args.text("visit"), "--visit")
+  const visits = run.nodes[node]!.visit
+  if (visit !== undefined && (visit < 1 || visit > visits)) throw new CliError(`${node} in ${id} has ${visits} visit(s)`)
+  if (args.flag("prompt") || args.flag("output")) {
+    for (const [wanted, kind] of [["prompt", "prompt.md"], ["output", "output.json"]] as const) {
+      if (args.flag(wanted) && !dump(context, files(root, id, node, kind, index, visit))) context.err(`no ${wanted}`)
+    }
+    return 0
+  }
   const offsets = new Map<string, number>()
   let shown = ""
   for (;;) {
     const state = readRun(root, id)!.nodes[node]!.status
     const live = state === "pending" || state === "running" || state === "retrying"
-    const moving = args.flag("follow") && live && hostStatus(root).running
-    const found = logs(root, id, node, index)
+    const moving = args.flag("follow") && visit === undefined && live && hostStatus(root).running
+    const found = files(root, id, node, "log.txt", index, visit)
     for (const { name, file } of found) {
       const offset = offsets.get(file) ?? 0
       if (found.length > 1 && shown !== name && copy({ ...context, out: () => {} }, file, offset) > offset) {
@@ -108,12 +172,11 @@ export const log: Command = async (context, argv) => {
 }
 
 export const verify: Command = (context, argv) => {
-  const args = parse(argv, {}, 0, 1, "verify [run]")
+  const args = parse(argv, {}, 0, 1, USAGE.verify)
   const root = projectRoot(context.cwd)
-  const ids = args.args.length ? args.args : runIds(root)
+  const ids = args.args.length ? [runId(root, args.args[0]!)] : runIds(root)
   let failed = false
   for (const id of ids) {
-    if (!runIds(root).includes(id)) throw new CliError(`no run ${id}`)
     const result = verifyRun(root, id)
     failed ||= !result.ok
     context.out(result.ok ? `${id}  ok` : `${id}  broken: ${JSON.stringify(result)}`)

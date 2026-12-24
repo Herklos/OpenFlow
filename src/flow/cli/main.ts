@@ -1,31 +1,50 @@
 // The `openflow` command.
-import { CliError, version, type Command, type Context } from "./common.ts"
+import { didYouMean } from "../def/check.ts"
+import { CliError, USAGE, version, type Command, type Context } from "./common.ts"
 import { doctor, providers } from "./doctor.ts"
-import { list, show, validate } from "./flows.ts"
+import { create, list, show, validate } from "./flows.ts"
 import { cancel, decide, pause, resume, retry } from "./gestures.ts"
 import { init } from "./init.ts"
 import { run } from "./run.ts"
 import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
 
-const HELP = `openflow: run flows of agents, scripts and people
+type Entry = { run: Command; usage: string; summary: string }
 
-  openflow init [dir] [--force] [--template <name>] [--list]
-  openflow validate [name] | list | show <flow>
-  openflow run <flow> [--input k=v]... [--input-file f] [--title t] [--detach] [--json]
-  openflow runs [--flow name] [--status s] | status <run> | log <run> <node> [--follow] [--index n]
-  openflow needs
-  openflow decide <run> <node> <choice> [--note t] [--field k=v]... [--index n]
-  openflow cancel|pause|resume <run> | retry <run> [node]
-  openflow verify [run] | providers | doctor
-  openflow up [--port n] [--no-web] [--read-only] | web [--port n] [--read-only]
-  openflow --version | --help
-
-exit codes of run: 0 succeeded, 1 failed, 2 queued, 3 waiting for a person`
-
-const COMMANDS: Record<string, Command> = {
-  init, validate, list, show, run, runs, status, log, needs, verify, decide, cancel, pause, resume, retry, providers, doctor, up, web,
+const COMMANDS: Record<string, Entry> = {
+  init: { run: init, usage: USAGE.init, summary: "Add the templates and the plugin to a project, without overwriting edited files." },
+  new: { run: create, usage: USAGE.new, summary: "Write a small commented flow, or a copy of another one." },
+  validate: { run: validate, usage: USAGE.validate, summary: "Check flows; problems are printed as file:line:column." },
+  list: { run: list, usage: USAGE.list, summary: "The flows, their required inputs, triggers and last run." },
+  show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph." },
+  run: { run, usage: USAGE.run, summary: "Start a run and follow it to its end or to a question." },
+  runs: { run: runs, usage: USAGE.runs, summary: "The runs, newest first." },
+  status: { run: status, usage: USAGE.status, summary: "One run: its nodes, what they cost and what can be done." },
+  log: { run: log, usage: USAGE.log, summary: "The log, prompt or output of a node." },
+  needs: { run: needs, usage: USAGE.needs, summary: "What waits for a person." },
+  decide: { run: decide, usage: USAGE.decide, summary: "Answer a question and, with no host, carry the run on." },
+  cancel: { run: cancel, usage: USAGE.cancel, summary: "Cancel a run." },
+  pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
+  resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
+  retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or from the one named." },
+  verify: { run: verify, usage: USAGE.verify, summary: "Check the hash chain of the journals." },
+  providers: { run: providers, usage: USAGE.providers, summary: "The providers and whether they can be used." },
+  doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
+  up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
+  web: { run: web, usage: USAGE.web, summary: "Serve the web page alone." },
 }
+
+const help = () => [
+  "openflow: run flows of agents, scripts and people",
+  "",
+  ...Object.values(COMMANDS).map((c) => `  openflow ${c.usage}`),
+  "  openflow --version | --help | <command> --help",
+  "",
+  "A run is named by its id, a unique start or end of it, or `last`.",
+  "exit codes of run (and of decide, resume, retry with no host): 0 succeeded, 1 failed, 2 queued, 3 waiting for a person",
+].join("\n")
+
+const helpOf = (name: string) => `usage: openflow ${COMMANDS[name]!.usage}\n${COMMANDS[name]!.summary}`
 
 async function main(context: Context, argv: string[]): Promise<number> {
   const [name, ...rest] = argv
@@ -33,16 +52,20 @@ async function main(context: Context, argv: string[]): Promise<number> {
     context.out(`openflow ${version()}`)
     return 0
   }
-  if (name === undefined || name === "--help" || name === "-h" || name === "help" || rest.includes("--help")) {
-    context.out(HELP)
+  if (name === undefined || name === "--help" || name === "-h" || name === "help") {
+    context.out(rest[0] && Object.hasOwn(COMMANDS, rest[0]) ? helpOf(rest[0]) : help())
     return 0
   }
   if (!Object.hasOwn(COMMANDS, name)) {
-    context.err(`unknown command: ${name}\n${HELP}`)
+    context.err(`unknown command: ${name}${didYouMean(name, Object.keys(COMMANDS))}\nopenflow --help lists the commands`)
     return 1
   }
+  if (rest.includes("--help") || rest.includes("-h")) {
+    context.out(helpOf(name))
+    return 0
+  }
   try {
-    return await COMMANDS[name]!(context, rest)
+    return await COMMANDS[name]!.run(context, rest)
   } catch (e) {
     if (!(e instanceof CliError) && process.env.OPENFLOW_DEBUG) throw e
     context.err(`openflow: ${(e as Error).message}`)

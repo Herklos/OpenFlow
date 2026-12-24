@@ -152,7 +152,7 @@ test("cycles closed by a loop edge are fine, self-loops too, and unreachable nod
   ok(flow(two, "edges: [a -> b, {from: b, to: a, loop: 1}, {from: b, to: b, on: failure, loop: 1}]"))
   const result = parse(flow(two, "edges: [{from: a, to: b, on: exhausted}]"))
   assert.ok(result.def)
-  assert.deepEqual(result.problems, [{ path: "nodes.b", message: "is never reached", severity: "warning" }])
+  assert.deepEqual(result.problems, [{ path: "nodes.b", message: "is never reached", severity: "warning", line: 4, column: 3 }])
 })
 
 test("names that exist on Object.prototype are ordinary names", () => {

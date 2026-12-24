@@ -1,16 +1,16 @@
 import { createHash } from "node:crypto"
 import type { FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow, Trigger } from "../types.ts"
-import { at, duration, ID, knownKeys, Problems, Reader, readYaml } from "./check.ts"
+import { at, duration, ID, knownKeys, type Locate, Problems, Reader, readYaml } from "./check.ts"
 import { checkStructure, parseEdges } from "./edges.ts"
 import { isObject } from "./expr-eval.ts"
 import { NODE_KEYS, NODE_TYPES, parseNode, withDefaults, type NodeContext } from "./nodes.ts"
 import { checkInputs } from "./output.ts"
-import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
+import { checkExpression, checkOutputPaths, checkTemplate, type RefContext } from "./refs.ts"
 import { inputSpecs } from "./spec.ts"
 
 export type ParseContext = { root: string; config: FlowsConfig; flowNames?: string[] }
 /** The result, plus what was understood even from a flow with errors, for checks across flows. */
-export type Parsed = { flow: LoadedFlow; inputs?: Record<string, InputSpec>; nodes: FlowNode[] }
+export type Parsed = { flow: LoadedFlow; inputs?: Record<string, InputSpec>; nodes: FlowNode[]; locate?: Locate }
 
 function rawNodes(problems: Problems, raw: Json | undefined): [string, Record<string, Json>][] {
   const entries: [string | undefined, Json, string][] = Array.isArray(raw)
@@ -75,12 +75,12 @@ function triggers(ctx: RefContext, raw: Json | undefined): Trigger[] {
 function build(problems: Problems, raw: Record<string, Json>, name: string, ctx: ParseContext): Omit<Parsed, "flow"> & { def: FlowDef } {
   knownKeys(problems, "", raw, ["version", "name", "title", "description", "inputs", "concurrency", "timeout", "timeout_ms", "triggers", "outputs", "nodes", "edges", "defaults"])
   const top = new Reader(problems, "", raw)
-  if (top.get("version") !== 1) problems.error("version", "must be 1")
+  if (top.get("version") !== 1) problems.error("version", top.get("version") === undefined ? 'add "version: 1"' : "must be 1")
   if (top.get("name") !== undefined && top.get("name") !== name) problems.error("name", `the file name is the flow name, "${name}"`)
   const inputs = inputSpecs(problems, "inputs", top.object("inputs") ?? {})
   const defaults = nodeDefaults(problems, top.object("defaults") ?? {})
   const entries = rawNodes(problems, top.get("nodes"))
-  const nodeContext: NodeContext = { problems, inputs, nodes: new Set(entries.map(([id]) => id)), root: ctx.root, config: ctx.config }
+  const nodeContext: NodeContext = { problems, inputs, nodes: new Set(entries.map(([id]) => id)), root: ctx.root, config: ctx.config, refs: [] }
   const nodes = entries.flatMap(([id, node]) => parseNode(nodeContext, id, withDefaults(node, defaults)) ?? [])
   const edges = parseEdges(nodeContext, top.get("edges"))
   // A node that could not be read would only add misleading graph errors.
@@ -108,6 +108,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
     }
     def.outputs = outputs
   }
+  checkOutputPaths(nodeContext, nodes, top.get("edges"))
   return { def, inputs, nodes }
 }
 
@@ -121,10 +122,12 @@ export function parseSource(source: string, name: string, ctx: ParseContext): Pa
     if (!raw) return { flow, nodes: [] }
     const { def, inputs, nodes } = build(problems, raw, name, ctx)
     if (!problems.failed) flow.def = def
-    return { flow, inputs, nodes }
+    return { flow, inputs, nodes, locate: problems.locate }
   } catch (error) {
     problems.error("", `the flow could not be read: ${(error as Error).message}`)
     return { flow, nodes: [] }
+  } finally {
+    problems.place()
   }
 }
 
