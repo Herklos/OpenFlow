@@ -71,7 +71,11 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   const asking = Object.values(meta.units).filter((u) => u.request)
   const unit: Unit | undefined = gesture.index === undefined && asking.length === 1 ? asking[0] : meta.units[unitKey(gesture.index)]
   const visit = (gesture as { visit?: number }).visit
-  if (!meta.active || !unit?.request || (visit !== undefined && visit !== state.visit)) return no("stale", `"${gesture.node}" is not waiting for this decision`)
+  if (!meta.active || !unit?.request || (visit !== undefined && visit !== state.visit)) {
+    const output = state.output as { by?: Json; choice?: Json } | undefined
+    const passed = (unit?.output as typeof output)?.by === "due" ? (unit!.output as { choice: Json }) : output?.by === "due" ? output : undefined
+    return no("stale", passed ? `the due date of "${gesture.node}" passed first: "${String(passed.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
+  }
   const request = unit.request
   if (!request.options.some((o) => o.id === gesture.choice)) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
   const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>)

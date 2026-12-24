@@ -1,5 +1,5 @@
 import type { FlowNode, InputSpec, Json } from "../types.ts"
-import { at, type Problems } from "./check.ts"
+import { at, didYouMean, type Problems } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { references } from "./expr-parse.ts"
 import { segments, unsafePlaceholders } from "./template.ts"
@@ -7,7 +7,7 @@ import { segments, unsafePlaceholders } from "./template.ts"
 /** What an expression may read where it is written. */
 export type Allowed = { item?: boolean; edge?: boolean }
 /** `refs` collects what was read, to check it against the output schemas once every node is parsed. */
-export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; refs?: { path: string; ref: string }[] }
+export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; /** Keys some set node saves. */ saved?: Set<string>; refs?: { path: string; ref: string }[] }
 
 const NODE_FIELDS = ["output", "status", "error", "visit", "worktree"]
 
@@ -32,6 +32,8 @@ export function checkExpression(ctx: RefContext, path: string, expression: strin
       if (!allowed.item) ctx.problems.error(path, `"${root}" exists only under for_each`)
     } else if (root === "output" || root === "status" || root === "error") {
       if (!allowed.edge) ctx.problems.error(path, `"${root}" exists only on an edge; use nodes.<id>.${root}`)
+    } else if (root === "state") {
+      if (name !== undefined && ctx.saved && !ctx.saved.has(name)) ctx.problems.error(path, `no set node saves "${name}"${didYouMean(name, [...ctx.saved])}`)
     } else if (root !== "run") ctx.problems.error(path, `unknown name "${root}"`)
   }
 }

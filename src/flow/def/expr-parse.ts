@@ -1,6 +1,8 @@
 import type { Json } from "../types.ts"
+import { didYouMean } from "./check.ts"
 import { ExprError, tokenize } from "./expr-tokens.ts"
 import type { Token } from "./expr-tokens.ts"
+import { ARITY } from "./functions/arity.ts"
 
 export type Expr =
   | { type: "lit"; value: Json }
@@ -13,13 +15,6 @@ export type Expr =
   | { type: "ternary"; test: Expr; yes: Expr; no: Expr }
 
 const MAX_DEPTH = 100
-
-/** Function name to [min, max] argument count. */
-export const ARITY: Record<string, [number, number]> = {
-  len: [1, 1], contains: [2, 2], starts_with: [2, 2], ends_with: [2, 2], lower: [1, 1], upper: [1, 1], trim: [1, 1],
-  split: [2, 2], join: [1, 2], default: [2, 2], json: [1, 1], parse_json: [1, 1], keys: [1, 1], first: [1, 1], last: [1, 1],
-  slice: [2, 3], raw: [1, 1],
-}
 
 const LEVELS = [["||"], ["&&"], ["==", "!="], ["<", "<=", ">", ">=", "in"], ["+", "-"], ["*", "/", "%"]]
 
@@ -108,7 +103,7 @@ export function parseExpression(source: string): Expr {
       if (token.text === "null") return { type: "lit", value: null }
       if (token.text === "in") throw new ExprError(`unexpected "in" at ${token.at}`)
       if (!eat("(")) return { type: "name", name: token.text }
-      if (!Object.hasOwn(ARITY, token.text)) throw new ExprError(`unknown function "${token.text}"`)
+      if (!Object.hasOwn(ARITY, token.text)) throw new ExprError(`unknown function "${token.text}"${didYouMean(token.text, Object.keys(ARITY))}`)
       const args = list(")")
       const [min, max] = ARITY[token.text]!
       if (args.length < min || args.length > max) throw new ExprError(`${token.text}() takes ${min === max ? min : `${min} to ${max}`} argument(s), got ${args.length}`)

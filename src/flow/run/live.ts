@@ -27,6 +27,8 @@ export type EngineOptions = {
   onChange?: (run: RunState) => void
   /** Time between SIGTERM and SIGKILL for script process groups. */
   killGraceMs?: number
+  /** Due dates and reminders do not act by themselves. */
+  holdDue?: boolean
   /** `openflow test` answers an attempt here, before any work is done. `undefined` runs the node for real. */
   stub?: (node: FlowNode, at: Position, scope: Scope) => Outcome | undefined
 }

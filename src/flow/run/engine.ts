@@ -10,6 +10,7 @@ import { applyEvent, foldAll, TERMINAL, unitKey } from "./fold.ts"
 import { applyGesture, type Applied, type GestureHost } from "./gestures.ts"
 import { hydrate, Journal, journalPath, nodeDir, spill } from "./journal.ts"
 import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
+import { keep } from "./state/keep.ts"
 import { listRuns, readRun, runIds } from "./read.ts"
 import { executes, exhaustedUnit, plan, type World } from "./scheduler.ts"
 
@@ -139,6 +140,7 @@ export class Engine {
     const written = live.journal.append(type, spill(root, live.id, data), this.now().toISOString())
     applyEvent(live.fold, hydrate(root, live.id, written))
     this.budgets.note(live.id, written)
+    keep(root, live.fold, type, data)
     this.dirty.add(live.id)
     if ((type === "attempt_finished" || type === "node_decided") && typeof data.node === "string") this.saveOutput(live, data)
   }
@@ -243,7 +245,7 @@ export class Engine {
       }
     }
     const child = (id: string) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id)
-    return { now: this.now().getTime(), config: this.options.config(), activeRuns, executing, executingHere, child }
+    return { now: this.now().getTime(), config: this.options.config(), activeRuns, executing, executingHere, child, holdDue: this.options.holdDue }
   }
 
   private step(live: Live): { acted: boolean; wake?: number } {
