@@ -8,6 +8,8 @@ import type { Editor } from "../state/use-editor.ts"
 import { AgentForm, type Lookups } from "./agent-form"
 import { bind } from "./controls"
 import { HumanForm, ScriptForm, SetForm, SubflowForm, WaitForm } from "./step-forms"
+import { RecordForm } from "./steps/record-form"
+import { HttpForm, ToolForm } from "./steps/service-forms"
 
 export type Actions = { remove: () => void; connect: (from: string, to: string) => void; addAfter: (node: string) => void; insert: (edge: string) => void }
 
@@ -85,6 +87,9 @@ export function NodeForm({ editor, entry, lookups, actions, naming, onNamed }: {
         : type === "flow" ? <SubflowForm bound={bound} lookups={lookups} />
         : type === "set" ? <SetForm bound={bound} />
         : type === "wait" ? <WaitForm bound={bound} />
+        : type === "http" ? <HttpForm bound={bound} />
+        : type === "tool" ? <ToolForm bound={bound} />
+        : type === "record" ? <RecordForm bound={bound} />
         : <p className="of-ed-hint">Change the type in the YAML tab.</p>}
       <Connections editor={editor} id={entry.id} actions={actions} />
       <div><Button kind="danger" onPress={actions.remove}>Delete step {entry.id}</Button></div>

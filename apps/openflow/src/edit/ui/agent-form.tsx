@@ -7,6 +7,7 @@ import type { useLookups } from "../state/use-lookups.ts"
 import { CommonSettings } from "./common-settings"
 import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, Setting, TextSetting, asText, type Bound } from "./controls"
 import { PairsEditor, ShapeEditor } from "./lists"
+import { OutputFiles } from "./steps/more-settings"
 
 export type Lookups = ReturnType<typeof useLookups>
 
@@ -84,6 +85,7 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
         <ListSetting bound={bound} path={["fallback_models"]} label="Fallback models" hint="Tried in order when the provider fails. Separate with commas." />
         <ChoiceSetting bound={bound} path={["session"]} label="Later visits" fallback="new" options={[{ value: "new", label: "Start a new session" }, { value: "continue", label: "Continue the first session" }]} />
         <CommonSettings bound={bound} refs={refs} />
+        <OutputFiles bound={bound} />
         <TextSetting bound={bound} path={["agent"]} label="Agent profile" />
         {bound.get(["system_file"]) !== undefined ? <TextSetting bound={bound} path={["system_file"]} label="System prompt file" mono /> : <LongSetting bound={bound} path={["system"]} label="System prompt" rows={3} />}
         <PairsEditor bound={bound} path={["env"]} title="Environment variables" add="Add a variable" empty="None." base="NAME" />

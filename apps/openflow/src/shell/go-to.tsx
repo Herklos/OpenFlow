@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "expo-router"
 import { useTheme, useViewport } from "../../../openboard/src/theme"
 import type { DomainsPayload, FlowsPayload, RunsPayload } from "../../../../src/flow/web/contract.ts"
+import type { KindsPayload } from "../../../../src/flow/web/contract-records.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
 import { findEntries, type Entry } from "../model/goto.ts"
@@ -20,6 +21,7 @@ function Finder({ onClose }: { onClose: () => void }) {
   const flows = useResource<FlowsPayload>(flow.client, "/flows", "")
   const runs = useResource<RunsPayload>(flow.client, "/runs?limit=40", "")
   const domains = useResource<DomainsPayload>(flow.client, "/domains", "")
+  const kinds = useResource<KindsPayload>(flow.client, "/kinds", "").data?.kinds ?? []
   const [query, setQuery] = useState("")
   const [at, setAt] = useState(0)
   const actions = new Map<string, () => void>()
@@ -27,6 +29,8 @@ function Finder({ onClose }: { onClose: () => void }) {
   const add = (entry: Entry, run: () => void) => { entries.push(entry); actions.set(entry.id, run) }
   add({ id: "create", group: "Actions", label: "Create a flow" }, shell.create)
   add({ id: "create-domain", group: "Actions", label: "Create a domain" }, shell.createDomain)
+  if (query) for (const [id, label] of [["spending", "Settings: spending caps"], ["providers", "Settings: providers"], ["connections", "Settings: connections"]] as const) add({ id: `settings-${id}`, group: "Actions", label }, () => router.push(`/settings?section=${id}`))
+  for (const kind of kinds) add({ id: `kind-${kind.name}`, group: "Records", label: kind.def?.title ?? kind.name }, () => router.push(`/records?kind=${encodeURIComponent(kind.name)}`))
   add({ id: "theme", group: "Actions", label: `Switch to ${scheme === "dark" ? "light" : "dark"} theme` }, () => setPreference(scheme === "dark" ? "light" : "dark"))
   add({ id: "overview", group: "Actions", label: "Open Overview" }, () => router.push("/"))
   add({ id: "all-runs", group: "Actions", label: "Open Runs" }, () => router.push("/runs"))

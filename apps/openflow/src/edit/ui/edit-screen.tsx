@@ -5,10 +5,9 @@ import { useViewport } from "../../../../openboard/src/theme"
 import type { NodeType } from "../../../../../src/flow/types.ts"
 import { GraphView } from "../../graph/graph-view"
 import type { Selection, StageEdit } from "../../graph/contract.ts"
-import { Button, Dialog, Menu } from "../../ui"
+import { Button, Dialog } from "../../ui"
 import { removeEdge } from "../model/edges.ts"
 import { setPosition, tidy } from "../model/fields.ts"
-import { KINDS } from "../model/kinds.ts"
 import { addStep, canJoin, connect, deleteNode, type Added, type Where } from "../model/nodes.ts"
 import { useEditor, type Props } from "../state/use-editor.ts"
 import { useKeys } from "../state/use-keys.ts"
@@ -20,7 +19,8 @@ import { FlowForm } from "./flow-form"
 import { NodeForm, type Actions } from "./node-form"
 import { SaveRun } from "./save-run"
 
-type Adding = (NonNullable<Where> & { anchor?: Anchor }) | null
+/** Open while the list of kinds is: where the step goes, and the button it was opened from. */
+type Adding = { where: Where; anchor?: Anchor } | null
 
 const anchorAt = (element: Element | null | undefined): Anchor | undefined =>
   element instanceof HTMLElement && element !== document.body ? { element, rect: element.getBoundingClientRect() } : undefined
@@ -85,14 +85,15 @@ export function EditScreen(props: Props) {
     }
   }
 
+  const ask = (place: Where, anchor?: Element | null) => setAdding({ where: place, anchor: anchorAt(anchor) })
   const stage: StageEdit = {
-    onAddAfter: (node, anchor) => setAdding({ after: node, anchor: anchorAt(anchor) }),
-    onInsert: (id, anchor) => setAdding({ edge: id, anchor: anchorAt(anchor) }),
+    onAddAfter: (node, anchor) => ask({ after: node }, anchor),
+    onInsert: (id, anchor) => ask({ edge: id }, anchor),
     onConnect: join,
     onMove: (node, x, y) => { editor.apply((text) => setPosition(text, node, x, y), `Move ${node}`) },
     onDelete: remove,
   }
-  const actions: Actions = { remove: () => remove(), connect: join, addAfter: (node) => setAdding({ after: node, anchor: anchorAt(document.activeElement) }), insert: (id) => setAdding({ edge: id, anchor: anchorAt(document.activeElement) }) }
+  const actions: Actions = { remove: () => remove(), connect: join, addAfter: (node) => ask({ after: node }, document.activeElement), insert: (id) => ask({ edge: id }, document.activeElement) }
   const save = () => { if (editor.dirty) void editor.save() }
   const exit = () => {
     props.onExit()
@@ -107,7 +108,8 @@ export function EditScreen(props: Props) {
   const why = editor.blocked || (editor.errors ? `Fix ${editor.errors === 1 ? "the error" : `the ${editor.errors} errors`} first.` : "")
   const count = editor.all.filter((p) => p.severity === "error").length
   const blank = !model?.def.nodes.length
-  const addTitle = adding ? ("edge" in adding ? "Insert a step here" : `Add a step after ${adding.after}`) : ""
+  const spot = adding?.where ?? null
+  const addTitle = !adding ? "" : !spot ? "Add a step" : "edge" in spot ? "Insert a step here" : `Add a step after ${spot.after}`
   const status = editor.blocked || (blank ? "No steps yet" : count ? `${count} ${count === 1 ? "error" : "errors"}` : editor.checking ? "Checking" : editor.dirty ? "Unsaved changes" : "Saved")
 
   return (
@@ -119,7 +121,7 @@ export function EditScreen(props: Props) {
         </div>
         <div className="of-ed-tools">
           <span className="of-ed-addmenu">
-            <Menu label={`Add a step ${where}`} items={KINDS.map((k) => ({ label: k.name, hint: k.hint, onSelect: () => add(k.type, here) }))}>Add step</Menu>
+            <Button label={`Add a step ${where}`} onPress={() => ask(here, document.activeElement)}>Add step</Button>
           </span>
           <Button disabled={!editor.canUndo} title={editor.undoLabel ? `Undo: ${editor.undoLabel}` : undefined} onPress={editor.undo}>Undo</Button>
           <Button disabled={!editor.canRedo} title={editor.redoLabel ? `Redo: ${editor.redoLabel}` : undefined} onPress={editor.redo}>Redo</Button>
@@ -164,8 +166,8 @@ export function EditScreen(props: Props) {
         </Dialog>
       ) : null}
       {adding?.anchor && width >= 720
-        ? <AddPopover title={addTitle} anchor={adding.anchor} onPick={(type) => add(type, adding)} onClose={() => setAdding(null)} />
-        : <AddDialog title={addTitle} onPick={(type) => add(type, adding)} onClose={() => setAdding(null)} />}
+        ? <AddPopover title={addTitle} anchor={adding.anchor} onPick={(type) => add(type, spot)} onClose={() => setAdding(null)} />
+        : <AddDialog title={addTitle} onPick={(type) => add(type, spot)} onClose={() => setAdding(null)} />}
       <DeleteDialog node={deleting} onClose={() => setDeleting("")} onDelete={(joined) => removeStep(deleting, joined)} />
       <ConflictDialog editor={editor} />
       <LeaveDialog open={leaving} editor={editor} onClose={() => setLeaving(false)} onExit={exit} />

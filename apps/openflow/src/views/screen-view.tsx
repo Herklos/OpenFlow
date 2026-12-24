@@ -5,7 +5,8 @@ import { useLocalSearchParams } from "expo-router"
 import type { ScreenPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
-import { flowsKey } from "../model/stream.ts"
+import { flowsKey, recordsKey } from "../model/stream.ts"
+import { RecordsView } from "../records/records-view"
 import { Loading, LoadError } from "../ui/banner"
 import { TextLink } from "../ui/text"
 import { BoardView } from "./board-view"
@@ -48,6 +49,7 @@ function Body({ screen, block, stale, run, month }: { screen: ScreenPayload; blo
     case "connectors": return <ConnectorsView screen={screen} />
     case "metrics": return <MetricsView screen={screen} />
     case "form": return <FormView screen={screen} />
+    case "records": return <RecordsView data={screen} month={month} embedded={block?.width} more={block ? screenHref(screen.owner, block) : undefined} />
     case "documents": return <DocumentsView screen={screen} wanted={run} stale={stale} href={block ? screenHref(screen.owner, block) : undefined} />
     case "calendar": return <CalendarView screen={screen} wanted={month} embedded={block?.width} />
     // A dashboard holds no dashboard, so a block never gets here.
@@ -68,8 +70,10 @@ function Notice({ problems }: { problems: ScreenPayload["problems"] }) {
 /** The screen at `path`. While only the query changes, the last answer stays up so the page does not blink. */
 function useScreen(path: string, query: string) {
   const flow = useFlow()
-  const found = useResource<ScreenPayload>(flow.client, path + query, flowsKey(flow.live))
   const last = useRef<{ path: string; data: ScreenPayload }>(undefined)
+  // Records change without a run: their screen watches them too.
+  const records = last.current?.path === path && last.current.data.type === "records" ? `.${recordsKey(flow.live)}` : ""
+  const found = useResource<ScreenPayload>(flow.client, path + query, flowsKey(flow.live) + records)
   if (found.data) last.current = { path, data: found.data }
   const screen = found.data ?? (last.current?.path === path ? last.current.data : undefined)
   return { screen, error: found.error, stale: !found.data && Boolean(screen) }

@@ -4,9 +4,11 @@ import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTheme, useViewport } from "../../../openboard/src/theme"
 import type { DomainsPayload } from "../../../../src/flow/web/contract.ts"
+import type { KindsPayload } from "../../../../src/flow/web/contract-records.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
 import { CreateDomain } from "../domain-edit/create-domain"
+import { recordsKey } from "../model/stream.ts"
 import { RunDialog } from "../forms/run-dialog"
 import { Banner } from "../ui/banner"
 import { Button } from "../ui/button"
@@ -20,6 +22,7 @@ const NAV: { href: Href & string; label: string; match: string[] }[] = [
   { href: "/", label: "Overview", match: ["/", "/flow", "/needs"] },
   { href: "/runs", label: "Runs", match: ["/runs", "/run"] },
   { href: "/domain", label: "Domains", match: ["/domain"] },
+  { href: "/records", label: "Records", match: ["/records", "/record"] },
 ]
 
 /** The mark: a line with three stops and a branch leaving it. */
@@ -56,11 +59,12 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [])
   const actions = useMemo<ShellActions>(() => ({ run: setRunning, create: () => setCreating(true), createDomain: () => setGrouping(true), goTo: () => setFinding(true) }), [])
   const domains = useResource<DomainsPayload>(flow.client, "/domains", `${flow.live.all}.${flow.live.flows}`).data?.domains ?? []
+  const kinds = useResource<KindsPayload>(flow.client, "/kinds", `${recordsKey(flow.live)}.${flow.live.flows}`).data?.kinds ?? []
   const waiting = flow.needs.length
   const mac = mounted && /Mac|iPhone|iPad/.test(navigator.userAgent)
   // One domain needs no list: its entry opens it.
   const only = domains.length === 1 ? domainHref(domains[0]!.name) : undefined
-  const nav = NAV.filter((item) => item.href !== "/domain" || domains.length).map((item) => {
+  const nav = NAV.filter((item) => (item.href !== "/domain" || domains.length) && (item.href !== "/records" || kinds.length)).map((item) => {
     const on = item.match.includes(pathname)
     const count = item.href === "/" ? waiting : 0
     return (
@@ -87,6 +91,11 @@ export function Shell({ children }: { children: ReactNode }) {
               <kbd>{mac ? "⌘K" : "Ctrl K"}</kbd>
             </button>
           )}
+          <Link href="/settings" className="of-btn quiet of-settings-open" aria-label="Settings" aria-current={pathname === "/settings" ? "page" : undefined}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.6" /><circle cx="8" cy="17" r="2.6" />
+            </svg>
+          </Link>
           <Button kind="quiet" label={`Switch to ${scheme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${scheme === "dark" ? "light" : "dark"} theme`} onPress={() => setPreference(scheme === "dark" ? "light" : "dark")}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {scheme === "dark" ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.900l1.5 1.5M17.600 17.600l1.5 1.5M4.900 19.100l1.5-1.5M17.600 6.400l1.5-1.5" /></> : <path d="M20 14.500A8 8 0 0 1 9.500 4 8 8 0 1 0 20 14.500z" />}

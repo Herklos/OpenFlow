@@ -1,0 +1,75 @@
+/* Records: cards that move, the tree, the record page and its form. Monochrome: a record's status is not a run's. */
+.of-rec-board { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.of-block .of-rec-board { flex: none; }
+.of-drop { flex: none; padding: 10px 12px; border: 2px dashed var(--ink2); border-radius: 6px; font-size: 13px; line-height: 18px; color: var(--ink2); }
+.of-card[draggable="true"] { cursor: grab; }
+.of-card .id { font-variant-numeric: tabular-nums; }
+.of-card dd .of-link, .of-card dd .of-value-link { position: relative; z-index: 1; }
+.of-card .move .of-btn { margin-top: 4px; }
+/* A column scrolls by itself and would cut the menu off: it is placed against the window instead. */
+.of-rec-board .of-menu-list { position: fixed; top: auto; bottom: auto; left: auto; right: auto; margin-top: 38px; }
+.of-rec-board .of-menu-list.up { margin-top: 0; transform: translateY(calc(-100% - 4px)); }
+.of-rec-more { padding: 4px 16px 12px; }
+@media (max-width: 599px) {
+  .of-rec-board .of-menu-list { margin-top: 52px; }
+  .of-rec-board .of-menu-list.up { margin-top: 0; }
+  .of-card dd .of-link { display: inline-block; min-height: 44px; line-height: 44px; }
+}
+
+.of-rec-bar .tools { align-items: center; }
+.of-rec-bar .search { width: 200px; }
+.of-rec-problems { padding: 8px 16px; border-bottom: 1px solid var(--groove); font-size: 13px; line-height: 18px; color: var(--failed); font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 599px) { .of-rec-bar .search { flex: 1; min-width: 140px; } }
+
+a[dir].of-rec-kind, .of-rec-kind { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; box-sizing: border-box; min-height: 56px; padding: 10px 20px; overflow-wrap: anywhere; }
+.of-rec-kind .title { font-weight: 600; grid-column: 1; }
+.of-rec-kind .sub { grid-column: 1; font-size: 13px; line-height: 18px; color: var(--ink2); }
+.of-rec-kind .sub:empty { display: none; }
+.of-rec-kind .count { grid-column: 2; grid-row: 1; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.of-rec-kind-problems { padding: 0 20px 12px; }
+.of-rec-none { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 72ch; }
+.of-rec-none h2 { font-size: 18px; line-height: 24px; font-weight: 800; }
+.of-rec-none .of-code { align-self: stretch; }
+
+.of-rec-tree ul { margin-left: 22px; border-left: 1px solid var(--groove); }
+/* Deep branches stop moving right, so a phone never scrolls sideways. */
+.of-rec-tree ul ul ul ul ul ul { margin-left: 0; }
+.of-rec-tree .row { display: flex; align-items: flex-start; gap: 4px; padding: 2px 0; }
+.of-rec-tree .twist { flex: none; width: var(--control); height: var(--control); display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; }
+.of-rec-tree button.twist { cursor: pointer; }
+.of-rec-tree button.twist:hover { background: var(--hover); }
+.of-rec-tree .what { display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: var(--control); overflow-wrap: anywhere; }
+.of-rec-tree .name { font-weight: 600; }
+.of-rec-tree a.name { display: flex; align-items: center; }
+.of-rec-tree a.name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.of-rec-tree .name.group { font-weight: 800; }
+.of-rec-tree .about { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13px; line-height: 18px; color: var(--ink2); }
+@media (max-width: 599px) { .of-rec-tree a.name { min-height: 44px; } .of-rec-tree ul { margin-left: 12px; } }
+
+.of-column.of-rec { max-width: 760px; gap: 24px; overflow-wrap: anywhere; }
+.of-rec > header { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.of-rec h1 { font-size: 24px; line-height: 30px; font-weight: 800; }
+.of-rec .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.of-rec .tools .status { width: 200px; }
+.of-rec-fields { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.of-rec-fields > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 4px 16px; }
+.of-rec-fields dt { color: var(--ink2); }
+.of-rec-fields dd { margin: 0; min-width: 0; }
+@media (max-width: 599px) {
+  .of-rec-fields > div { grid-template-columns: minmax(0, 1fr); }
+  .of-rec .tools .status { width: 100%; }
+  .of-rec > header .of-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
+.of-rec-error { color: var(--failed); font-size: 13px; line-height: 18px; font-weight: 600; }
+.of-rec-conflict { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--ink); border-radius: 10px; background: var(--plate); font-weight: 600; }
+.of-rec-conflict > div, .of-rec-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.of-rec-actions { justify-content: flex-end; }
+
+.of-rec-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.of-rec-picker .chosen li { display: flex; align-items: center; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
+.of-rec-picker .id { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.of-rec-picker .found { display: flex; flex-direction: column; border: 1px solid var(--groove); border-radius: 6px; background: var(--plate); }
+.of-rec-picker .found button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--control); padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.of-rec-picker .found button:hover, .of-rec-picker .found button:focus-visible { background: var(--hover); }
+.of-rec-picker .found p { padding: 8px 10px; font-size: 13px; color: var(--ink2); }
+.of-rec .of-section-head h2 { font-size: 18px; line-height: 24px; }

@@ -30,3 +30,4 @@ a.of-nav-link { color: var(--ink2); }
   .of-goto li { grid-template-columns: minmax(0, 1fr) auto; }
   .of-goto .detail { display: none; }
 }
+.of-settings-open[aria-current="page"] { background: var(--hover); border-color: var(--groove); }

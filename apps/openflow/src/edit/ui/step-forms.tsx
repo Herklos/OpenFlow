@@ -7,8 +7,9 @@ import { setField } from "../model/fields.ts"
 import { useSubflow } from "../state/use-lookups.ts"
 import { Prompt, Workspace, type Lookups } from "./agent-form"
 import { CommonSettings } from "./common-settings"
-import { ChoiceSetting, ListSetting, LongSetting, More, SwitchSetting, TextSetting, asText, type Bound } from "./controls"
+import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, SwitchSetting, TextSetting, asText, type Bound } from "./controls"
 import { ChoicesEditor, PairsEditor, ShapeEditor, SpecEditor } from "./lists"
+import { OutputFiles } from "./steps/more-settings"
 
 const refsOf = (bound: Bound) => references(bound.editor.model!, bound.target.kind === "node" ? bound.target.id : "")
 
@@ -35,6 +36,7 @@ export function ScriptForm({ bound }: { bound: Bound }) {
       <SwitchSetting bound={bound} path={["sandbox"]} label="Run in the sandbox" fallback hint="Turn off for scripts that need credentials or write under .flows/." />
       <More>
         <CommonSettings bound={bound} refs={refs} />
+        <OutputFiles bound={bound} />
         <PairsEditor bound={bound} path={["env"]} title="Environment variables" add="Add a variable" empty="None." base="NAME" />
         <LongSetting bound={bound} path={["stdin"]} label="Standard input" rows={3} mono refs={refs} />
         <ListSetting bound={bound} path={["args"]} label="Arguments" />
@@ -45,6 +47,11 @@ export function ScriptForm({ bound }: { bound: Bound }) {
   )
 }
 
+function choicesOf(bound: Bound): { id: string; label: string }[] {
+  const node = bound.editor.model!.def.nodes.find((n) => bound.target.kind === "node" && n.id === bound.target.id)
+  return node?.type === "human" ? node.options : []
+}
+
 export function HumanForm({ bound }: { bound: Bound }) {
   const refs = refsOf(bound)
   return (
@@ -52,7 +59,13 @@ export function HumanForm({ bound }: { bound: Bound }) {
       <Prompt bound={bound} label="Question" refs={refs} />
       <ChoicesEditor bound={bound} />
       <SpecEditor bound={bound} name="fields" title="Also ask for" empty="The person can always add a note." add="Add a field to fill in" />
-      <More><CommonSettings bound={bound} refs={refs} /></More>
+      <TextSetting bound={bound} path={["assignee"]} label="Who is asked" placeholder="Ana" hint="A name, shown with the question and sent in notifications." />
+      <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d or 4h, or a value that gives a date." />
+      <More>
+        <TextSetting bound={bound} path={["remind"]} label="Remind" placeholder="1d" hint="Such as 1d, or a value that gives a date." />
+        <ChoiceSetting bound={bound} path={["on_due"]} label="When the time is up" options={[{ value: "", label: "Keep waiting and show it as late" }, ...choicesOf(bound).map((c) => ({ value: c.id, label: `Choose “${c.label}”` }))]} />
+        <CommonSettings bound={bound} refs={refs} />
+      </More>
     </>
   )
 }
@@ -75,18 +88,34 @@ export function SubflowForm({ bound, lookups }: { bound: Bound; lookups: Lookups
 }
 
 export function SetForm({ bound }: { bound: Bound }) {
+  const values = bound.get(["values"])
+  const saved = bound.get(["save"])
   return (
     <>
       <PairsEditor bound={bound} path={["values"]} title="Values" add="Add a value" empty="Add at least one." />
-      <More><CommonSettings bound={bound} refs={refsOf(bound)} /></More>
+      <More>
+        <CheckList label="Keep for later runs" name="save" options={isRaw(values) ? Object.keys(values) : []} chosen={Array.isArray(saved) ? saved.map(String) : []} empty="Add a value first." problems={bound.problems("save")} onChange={(next) => bound.set(["save"], next, "Change what is kept")} />
+        <CommonSettings bound={bound} refs={refsOf(bound)} />
+      </More>
     </>
   )
 }
 
 export function WaitForm({ bound }: { bound: Bound }) {
+  const [mode, setMode] = useState(bound.get(["until"]) !== undefined ? "until" : "duration")
+  // As with a script's source: typing in one removes the other.
+  const only = (keep: "duration" | "until"): Bound => ({
+    ...bound,
+    set: (path, value) => {
+      bound.editor.apply((text) => setField(setField(text, bound.target, [keep === "until" ? "duration" : "until"], undefined), bound.target, path, value), "Edit the wait", `${keep}:${bound.target.kind === "node" ? bound.target.id : ""}`)
+    },
+  })
   return (
     <>
-      <TextSetting bound={bound} path={["duration"]} label="How long" hint="Such as 30s, 5m, 2h or 1d." placeholder="5m" />
+      <Segmented label="Wait" value={mode} onChange={setMode} options={[{ value: "duration", label: "For a time" }, { value: "until", label: "Until a date" }]} />
+      {mode === "duration"
+        ? <TextSetting bound={only("duration")} path={["duration"]} label="How long" hint="Such as 30s, 5m, 2h or 1d." placeholder="5m" />
+        : <LongSetting bound={only("until")} path={["until"]} label="Until" rows={2} mono refs={refsOf(bound)} hint="A date such as 2027-01-31, with a time if needed, or a value that gives one. A past date goes on at once." />}
       <More><CommonSettings bound={bound} refs={refsOf(bound)} /></More>
     </>
   )

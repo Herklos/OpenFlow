@@ -4,6 +4,7 @@ import { plural } from "../model/format.ts"
 import { Empty } from "../ui/banner"
 import { StatusMark } from "../ui/status"
 import { byKind, flowHref, KIND_NAMES, problemsFirst, STATE_LOOK } from "./model/screens.ts"
+import "../styles/settings.css"
 
 function State({ state }: { state: ConnectorState }) {
   const look = STATE_LOOK[state]
@@ -30,7 +31,7 @@ export function ConnectorsView({ screen }: { screen: Extract<ScreenPayload, { ty
                     <li key={item.name}>
                       <State state={item.state} />
                       <span className="what">
-                        <span className="name">{item.name}</span>
+                        <span className="name">{item.kind === "provider" ? <Link href="/settings?section=providers" className="of-link" aria-label={`${item.name}, provider settings`}>{item.name}</Link> : item.name}</span>
                         {item.note ? <span className="note">{item.note}</span> : null}
                         {item.models?.length ? <span>{item.models.length > 1 ? "Models" : "Model"} {item.models.join("; ")}</span> : null}
                         {item.nodes.length ? <span>Used by {item.nodes.length > 3 ? plural(item.nodes.length, "step") : item.nodes.join(", ")}</span> : null}

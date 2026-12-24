@@ -1,0 +1,51 @@
+import { useState } from "react"
+import { useRouter } from "expo-router"
+import type { KindDef } from "../../../../src/flow/types.ts"
+import { useFlow } from "../api/live.tsx"
+import { Button } from "../ui/button"
+import { Dialog } from "../ui/dialog"
+import { createGesture, startDraft, type Errors } from "./model/form.ts"
+import { recordHref } from "./model/records.ts"
+import { RecordForm } from "./record-form"
+import { useRecordGesture } from "./use-record-gesture.ts"
+
+function NewForm({ kind, onClose }: { kind: KindDef; onClose: () => void }) {
+  const router = useRouter()
+  const { blocked } = useFlow()
+  const send = useRecordGesture()
+  const [draft, setDraft] = useState(() => startDraft(kind))
+  const [errors, setErrors] = useState<Errors>({})
+  const [refused, setRefused] = useState("")
+  const [busy, setBusy] = useState(false)
+  const create = async () => {
+    const made = createGesture(kind, draft)
+    setErrors(made.errors)
+    if (!made.gesture) return
+    setBusy(true)
+    setRefused("")
+    const sent = await send(made.gesture, `Created the ${kind.name}.`)
+    setBusy(false)
+    if (!sent.ok) return setRefused(sent.message)
+    onClose()
+    if (sent.record) router.push(recordHref(sent.record))
+  }
+  return (
+    <div className="of-stack" style={{ gap: 16 }}>
+      <RecordForm kind={kind} draft={draft} errors={errors} refs={{}} onChange={setDraft} />
+      {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
+      {blocked ? <p className="of-note">{blocked}</p> : null}
+      <div className="of-rec-actions">
+        <Button kind="quiet" onPress={onClose}>Cancel</Button>
+        <Button kind="primary" busy={busy} disabled={Boolean(blocked)} onPress={() => { void create() }}>Create {kind.name}</Button>
+      </div>
+    </div>
+  )
+}
+
+export function NewRecord({ kind, open, onClose }: { kind: KindDef; open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onClose={onClose} title={`New ${kind.name}`} testID="new-record" wide>
+      <NewForm kind={kind} onClose={onClose} />
+    </Dialog>
+  )
+}

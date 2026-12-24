@@ -5,6 +5,8 @@ export const nodeTitle = (node: FlowNode): string => node.title ?? node.id
 
 export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record" }
 
+const recordDetail = (action: string, kind: string): string => `${action.replace(/^./, (c) => c.toUpperCase())} ${kind}`.trim()
+
 /** The one line under a node title: what will do the work. */
 export function nodeDetail(node: FlowNode, model?: string): string {
   if (node.type === "agent") {
@@ -18,7 +20,7 @@ export function nodeDetail(node: FlowNode, model?: string): string {
   if (node.type === "wait") return node.until ? `Waits until ${node.until}` : `Waits ${duration(node.duration_ms ?? 0)}`
   if (node.type === "http") return `${node.method} ${node.url}`
   if (node.type === "tool") return `${node.tool} on ${node.connection}`
-  if (node.type === "record") return `${node.action} ${node.kind}`
+  if (node.type === "record") return recordDetail(node.action, node.kind)
   return Object.keys(node.values).join(", ")
 }
 
@@ -31,7 +33,7 @@ export function stopDetail(node: FlowNode, model?: string): string {
   if (node.type === "flow") return `Flow ${node.flow}`
   if (node.type === "wait") return node.until ? "Wait until" : `Wait ${duration(node.duration_ms ?? 0)}`
   if (node.type === "tool") return node.tool
-  if (node.type === "record") return `${node.action} ${node.kind}`
+  if (node.type === "record") return recordDetail(node.action, node.kind)
   return TYPE_NAMES[node.type]
 }
 

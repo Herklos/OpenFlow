@@ -54,7 +54,7 @@ export type StatsPayload = { days: number; since: string; total: StatsRow; flows
 
 /** POST /api/flow/gesture (write mode). `run` is set for `start`. `queued` means no host is running yet. */
 export type GestureBody = { gesture: Gesture; click_id?: string }
-export type GesturePayload = { ok: true; queued: boolean; run?: string; data?: Json }
+export type GesturePayload = { ok: true; queued: boolean; run?: string; /** The id, for `record`. */ record?: string; data?: Json }
 
 // ---- domains and screens. Titles, statuses, ids, times and counts only: no prompts, outputs or logs. -------
 
@@ -149,4 +149,4 @@ export type ScreenPayload = ScreenBase & (
 export type ErrorPayload = { error: string; message: string; next?: string; problems?: Problem[] }
 
 /** GET /api/flow/stream : server-sent events, event name = type. The client refetches what changed. */
-export type StreamEvent = { type: "hello" } | { type: "run"; id: string; seq: number; status: RunStatus } | { type: "flows" } | { type: "host"; running: boolean }
+export type StreamEvent = { type: "hello" } | { type: "run"; id: string; seq: number; status: RunStatus } | { type: "flows" } | { type: "records" } | { type: "host"; running: boolean }

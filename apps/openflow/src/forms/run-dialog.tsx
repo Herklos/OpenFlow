@@ -9,7 +9,7 @@ import { coerceForm, initialForm, type FormValues } from "../model/inputs.ts"
 import { Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
-import { Row, Stack } from "../ui/row"
+import { Row } from "../ui/row"
 import { Text } from "../ui/text"
 import { InputsForm } from "./inputs-form"
 

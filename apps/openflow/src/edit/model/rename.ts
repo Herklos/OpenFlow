@@ -3,7 +3,7 @@ import { isMap, isScalar, isSeq, visit, YAMLMap, type Document } from "yaml"
 import { nodeRefs, root } from "./doc.ts"
 import { renameInExpression, renameInTemplate } from "./refs.ts"
 
-const TEMPLATED = ["prompt", "system", "run", "args", "cwd", "stdin", "env", "inputs", "values"]
+const TEMPLATED = ["prompt", "system", "run", "args", "cwd", "stdin", "env", "inputs", "values", "url", "query", "headers", "body", "arguments", "id", "fields", "assignee", "due", "remind", "until"]
 
 type Change = (text: string) => string
 
@@ -25,7 +25,8 @@ export function renameEverywhere(doc: Document, from: string, to: string): void 
     rewrite(map.get("worktree_of", true), id)
     rewrite(map.get("independent_of", true), id)
     const each = map.get("for_each", true)
-    if (isMap(each)) rewrite(each.get("items", true), expression)
+    rewrite(map.get("where", true), expression)
+    if (isMap(each)) for (const key of ["items", "once", "key", "needs"]) rewrite(each.get(key, true), expression)
     else rewrite(each, expression)
   }
   for (const ref of nodeRefs(doc)) node(ref.map)

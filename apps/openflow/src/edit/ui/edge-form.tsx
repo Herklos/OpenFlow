@@ -1,10 +1,8 @@
 // The inspector of one edge: when it is taken, and how often it may go back.
 import type { FlowEdge } from "../../../../../src/flow/types.ts"
-import { Button, Input, Menu, Problems, Select } from "../../ui"
+import { Button, Input, Problems, Select } from "../../ui"
 import { conditions, references } from "../model/available.ts"
 import { setEdge } from "../model/edges.ts"
-import { KINDS } from "../model/kinds.ts"
-import { insertOnEdge } from "../model/nodes.ts"
 import { at } from "../model/problems.ts"
 import type { Editor } from "../state/use-editor.ts"
 import { RefPicker, Setting } from "./controls"
@@ -26,10 +24,6 @@ export function EdgeForm({ editor, edge, actions }: { editor: Editor; edge: Flow
     ...conditions(model, edge.from).map((c) => ({ value: c.split(" ")[0]!.replace(/^!/, ""), hint: "" })).filter((r, i, all) => r.value.startsWith("output.") && all.findIndex((o) => o.value === r.value) === i),
     ...references(model, edge.from),
   ]
-  const insert = (type: (typeof KINDS)[number]["type"]) => {
-    let id = ""
-    if (editor.apply((text) => { const added = insertOnEdge(text, edge.id, type); id = added.id; return added.source }, "Insert a step")) editor.select({ kind: "node", id })
-  }
   return (
     <div className="of-ed-fields" key={edge.id}>
       <header className="of-ed-title">
@@ -60,7 +54,7 @@ export function EdgeForm({ editor, edge, actions }: { editor: Editor; edge: Flow
         <Input value={edge.label ?? ""} onChange={(v) => set("label", v)} />
       </Setting>
       <div className="of-ed-actions">
-        <Menu label="Insert a step here" items={KINDS.map((k) => ({ label: k.name, hint: k.hint, onSelect: () => insert(k.type) }))} />
+        <Button onPress={() => actions.insert(edge.id)}>Insert a step here</Button>
         <Button onPress={() => editor.select({ kind: "node", id: edge.from })}>Go to {edge.from}</Button>
         <Button kind="danger" onPress={actions.remove}>Delete this line</Button>
       </div>

@@ -9,6 +9,10 @@ const properties = (schema: Plain | undefined): [string, Plain][] => (isRaw(sche
 /** The fields a step's output is known to have. */
 function outputsOf(raw: Record<string, Plain>): string[] {
   if (raw.type === "human") return ["choice", "note", "by", ...Object.keys(isRaw(raw.fields) ? raw.fields : {}).map((f) => `fields.${f}`)]
+  // What `output` checks on a web request is the body of the reply.
+  if (raw.type === "http") return ["status", "headers", "body", ...properties(raw.output).map(([name]) => `body.${name}`)]
+  // A search gives a list, so it has no fields of its own; a deletion is not promised anything.
+  if (raw.type === "record") return raw.action === "create" || raw.action === "update" || raw.action === "get" ? ["id", "title", "status"] : []
   if (isRaw(raw.output)) return properties(raw.output).map(([name]) => name)
   if (raw.type === "agent") return ["text"]
   if (raw.type === "script") return raw.output_as === "json" ? [] : ["stdout", "stderr", "exit_code"]
@@ -20,6 +24,10 @@ export function references(model: Model, node: string): Ref[] {
   const out: Ref[] = Object.keys(model.def.inputs).map((name) => ({ value: `inputs.${name}`, hint: "Input of the flow" }))
   const self = model.nodes.find((n) => n.id === node)
   if (self?.effective.for_each !== undefined) out.push({ value: "item", hint: "The current item" }, { value: "index", hint: "Its position" })
+  for (const step of model.nodes) {
+    if (step.effective.type !== "set" || !Array.isArray(step.effective.save)) continue
+    for (const key of step.effective.save) out.push({ value: `state.${String(key)}`, hint: "Kept from the last run" })
+  }
   // Steps that can run before this one, loops included, come first.
   const before = new Set([node])
   for (const id of before) for (const edge of model.def.edges) if (edge.to === id) before.add(edge.from)
@@ -28,6 +36,9 @@ export function references(model: Model, node: string): Ref[] {
     const fields = outputsOf(other.effective)
     if (!fields.length) out.push({ value: `nodes.${other.id}.output`, hint: `Output of ${other.id}` })
     for (const field of fields) out.push({ value: `nodes.${other.id}.output.${field}`, hint: `From ${other.id}` })
+    const each = other.effective.for_each
+    if (isRaw(each) && each.allow_failed === true) out.push({ value: `nodes.${other.id}.failed`, hint: `Failed items of ${other.id}` })
+    if (other.effective.artifacts !== undefined) out.push({ value: `nodes.${other.id}.artifacts`, hint: `Files of ${other.id}` })
     if (other.effective.isolation === "worktree") out.push({ value: `nodes.${other.id}.worktree.branch`, hint: `Branch of ${other.id}` })
   }
   return out

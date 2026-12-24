@@ -1,16 +1,22 @@
-// The six kinds of step, named by what they do.
+// The nine kinds of step, named by what they do and grouped so they are quick to scan.
 import type { NodeType } from "../../../../../src/flow/types.ts"
 import type { Raw } from "./doc.ts"
 
-export type Kind = { type: NodeType; name: string; hint: string; id: string; content: () => Raw }
+export const GROUPS = ["People and AI", "Work", "Data and flow"] as const
+export type Group = (typeof GROUPS)[number]
+export type Kind = { type: NodeType; group: Group; name: string; hint: string; id: string; content: () => Raw }
 
+/** In the order of the groups, which is the order the arrow keys walk. */
 export const KINDS: Kind[] = [
-  { type: "agent", name: "Ask an agent", hint: "A model reads a prompt and does the work", id: "agent", content: () => ({ type: "agent", prompt: "Describe the task for the agent." }) },
-  { type: "script", name: "Run a script", hint: "A shell command or a script file", id: "script", content: () => ({ type: "script", run: "echo ok" }) },
-  { type: "human", name: "Ask a person", hint: "The run waits for someone to answer", id: "ask", content: () => ({ type: "human", prompt: "Approve this?" }) },
-  { type: "flow", name: "Run another flow", hint: "A whole flow as one step", id: "subflow", content: () => ({ type: "flow" }) },
-  { type: "set", name: "Set values", hint: "Compute values for later steps", id: "values", content: () => ({ type: "set", values: { value: "" } }) },
-  { type: "wait", name: "Wait", hint: "Pause for a set time", id: "wait", content: () => ({ type: "wait", duration: "5m" }) },
+  { type: "agent", group: "People and AI", name: "Ask an agent", hint: "A model reads a prompt and does the work", id: "agent", content: () => ({ type: "agent", prompt: "Describe the task for the agent." }) },
+  { type: "human", group: "People and AI", name: "Ask a person", hint: "The run waits for someone to answer", id: "ask", content: () => ({ type: "human", prompt: "Approve this?" }) },
+  { type: "script", group: "Work", name: "Run a script", hint: "A shell command or a script file", id: "script", content: () => ({ type: "script", run: "echo ok" }) },
+  { type: "http", group: "Work", name: "Call a service", hint: "Send a web request and read the reply", id: "call", content: () => ({ type: "http", method: "GET", url: "https://example.com/" }) },
+  { type: "tool", group: "Work", name: "Use a tool", hint: "One tool of a connected server", id: "tool", content: () => ({ type: "tool" }) },
+  { type: "record", group: "Data and flow", name: "Work with records", hint: "Create, change or find tickets, invoices and such", id: "record", content: () => ({ type: "record", action: "find" }) },
+  { type: "set", group: "Data and flow", name: "Set values", hint: "Compute values for later steps", id: "values", content: () => ({ type: "set", values: { value: "" } }) },
+  { type: "wait", group: "Data and flow", name: "Wait", hint: "Pause for a time or until a date", id: "wait", content: () => ({ type: "wait", duration: "5m" }) },
+  { type: "flow", group: "Data and flow", name: "Run another flow", hint: "A whole flow as one step", id: "subflow", content: () => ({ type: "flow" }) },
 ]
 
 export const kindOf = (type: unknown): Kind | undefined => KINDS.find((kind) => kind.type === type)

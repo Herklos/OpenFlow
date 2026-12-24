@@ -73,3 +73,16 @@ textarea.of-input.of-grow { field-sizing: content; min-height: 76px; max-height:
 /* Short choices sit in a row. */
 .of-ed-block .of-ed-checks { display: flex; flex-wrap: wrap; gap: 0 16px; }
 .of-ed-block .of-ed-checks > legend, .of-ed-block .of-ed-checks > p { flex: 1 0 100%; }
+
+/* Who a question is for and when; late is the waiting fill and the word, never a colour of its own. */
+.of-asked { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 0; font-size: 13px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+.of-asked .late { padding: 0 6px; border-radius: 4px; background: var(--waiting-fill); color: var(--ink); font-weight: 800; }
+
+.of-files { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.of-files li { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 0; border-bottom: 1px solid var(--groove); font-size: 13px; line-height: 18px; }
+.of-files li > span { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.of-files li > span > span { color: var(--ink2); }
+.of-thumb { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; padding: 0; border: 1px solid var(--groove); border-radius: 6px; background: var(--panel); color: var(--ink2); overflow: hidden; cursor: pointer; }
+.of-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.of-large { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; object-fit: contain; }
+@media (max-width: 599px) { .of-files .of-btn { min-height: 44px; } }

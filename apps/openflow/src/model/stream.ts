@@ -6,6 +6,7 @@ export type LiveState = {
   all: number
   flows: number
   runs: number
+  records: number
   run: Record<string, number>
   host: boolean | null
 }
@@ -15,7 +16,7 @@ export type LiveAction =
   | { type: "connection"; connection: LiveState["connection"] }
   | { type: "poll" }
 
-export const initialLive: LiveState = { connection: "connecting", all: 0, flows: 0, runs: 0, run: {}, host: null }
+export const initialLive: LiveState = { connection: "connecting", all: 0, flows: 0, runs: 0, records: 0, run: {}, host: null }
 
 export function liveReducer(state: LiveState, action: LiveAction): LiveState {
   if (action.type === "connection") return state.connection === action.connection ? state : { ...state, connection: action.connection }
@@ -23,6 +24,7 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
   const event = action.event
   if (event.type === "hello") return { ...state, connection: "open", all: state.all + 1 }
   if (event.type === "flows") return { ...state, flows: state.flows + 1 }
+  if (event.type === "records") return { ...state, records: state.records + 1 }
   if (event.type === "host") return { ...state, host: event.running, all: state.all + 1 }
   if (event.type === "run") return { ...state, runs: state.runs + 1, run: { ...state.run, [event.id]: (state.run[event.id] ?? 0) + 1 } }
   return state
@@ -38,7 +40,7 @@ export function decodeStreamEvent(name: string | undefined, data: string | undef
     } catch { return null }
   }
   const type = name ?? body.type
-  if (type === "hello" || type === "flows") return { type }
+  if (type === "hello" || type === "flows" || type === "records") return { type }
   if (type === "host") return typeof body.running === "boolean" ? { type, running: body.running } : null
   if (type === "run" && typeof body.id === "string") return { type, id: body.id, seq: Number(body.seq) || 0, status: body.status as never }
   return null
@@ -46,4 +48,5 @@ export function decodeStreamEvent(name: string | undefined, data: string | undef
 
 export const runKey = (state: LiveState, id: string): string => `${state.all}.${state.run[id] ?? 0}`
 export const flowsKey = (state: LiveState): string => `${state.all}.${state.flows}.${state.runs}`
+export const recordsKey = (state: LiveState): string => `${state.all}.${state.records}`
 export const runsKey = (state: LiveState): string => `${state.all}.${state.runs}`

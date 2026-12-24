@@ -20,6 +20,13 @@ export function FlowInspect({ def, selected, problems }: { def: FlowDef; selecte
       <div className="of-panel-body">
         <Text size={13} tone="ink2">{TYPE_NAMES[node.type]}{node.type === "human" || node.type === "script" ? "" : `, ${nodeDetail(node)}`}</Text>
         {node.description ? <Text size={13}>{node.description}</Text> : null}
+        {node.type === "human" && (node.assignee || node.due) ? (
+          <dl className="of-facts">
+            {node.assignee ? <div><dt>For</dt><dd className="mono">{node.assignee}</dd></div> : null}
+            {node.due ? <div><dt>Due</dt><dd className="mono">{node.due}</dd></div> : null}
+            {node.on_due ? <div><dt>Then</dt><dd>{node.options.find((o) => o.id === node.on_due)?.label ?? node.on_due} is chosen by itself</dd></div> : null}
+          </dl>
+        ) : null}
         <Problems problems={problems} />
         {text ? <Code label={node.type === "script" ? "Command" : "Prompt"} max={420}>{text}</Code> : null}
       </div>

@@ -132,9 +132,10 @@ export function SpecEditor({ bound, name, title, empty, add }: { bound: Bound; n
   )
 }
 
-export function PairsEditor({ bound, path, title, add, empty, base = "name", initial = "value" }: { bound: Bound; path: Path; title: string; add: string; empty: string; base?: string; initial?: string }) {
+/** `hide`: names that have a field of their own elsewhere in the form. */
+export function PairsEditor({ bound, path, title, add, empty, base = "name", initial = "value", hide = [] }: { bound: Bound; path: Path; title: string; add: string; empty: string; base?: string; initial?: string; hide?: string[] }) {
   const value = bound.get(path)
-  const pairs = isRaw(value) ? Object.entries(value) : []
+  const pairs = isRaw(value) ? Object.entries(value).filter(([name]) => !hide.includes(name)) : []
   return (
     <section className="of-ed-section" onBlur={bound.editor.seal}>
       <Head title={title} name={path.join(".")} />
@@ -147,7 +148,7 @@ export function PairsEditor({ bound, path, title, add, empty, base = "name", ini
         </div>
       ))}
       <Problem bound={bound} path={path.join(".")} />
-      <Button small onPress={() => bound.set([...path, freeName(pairs.map(([k]) => k), base)], initial, add)}>{add}</Button>
+      <Button small onPress={() => bound.set([...path, freeName([...pairs.map(([k]) => k), ...hide], base)], initial, add)}>{add}</Button>
     </section>
   )
 }

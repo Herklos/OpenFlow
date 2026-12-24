@@ -44,6 +44,18 @@ export function createClient(token: () => string, fetcher: Fetcher = (...args) =
     return body as T
   }
   return {
+    /** A file of a run. A link cannot send the token, so the bytes are fetched and handed over. */
+    blob: async (path: string, signal?: AbortSignal): Promise<Blob> => {
+      const value = token()
+      let res: Response
+      try {
+        res = await fetcher(`/api/flow${path}`, { headers: value ? { authorization: `Bearer ${value}` } : {}, signal })
+      } catch {
+        throw new ApiError(0, {})
+      }
+      if (!res.ok) throw new ApiError(res.status, (await res.json().catch(() => ({}))) as Partial<ErrorPayload>)
+      return res.blob()
+    },
     get: <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal }),
     put: <T>(path: string, body: unknown) => request<T>(path, { method: "PUT", body }),
     post: <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body }),

@@ -8,7 +8,7 @@ export type Path = (string | number)[]
 /** A shorthand value written where a map is needed: `retry: 2`, `for_each: "<expr>"`. */
 const LONG: Record<string, string> = { retry: "max", for_each: "items" }
 /** Maps that mean nothing once they are empty. */
-const PRUNE = new Set(["retry", "for_each", "env", "inputs", "fields", "outputs", "options", "ui"])
+const PRUNE = new Set(["retry", "for_each", "env", "inputs", "fields", "outputs", "options", "ui", "query", "headers", "arguments", "budget"])
 
 function build(doc: Document, value: Plain, before: unknown): unknown {
   if (value === null || typeof value !== "object") return scalar(value, before)

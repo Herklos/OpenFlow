@@ -1,0 +1,201 @@
+// What the record views work out before they draw: columns, branches, days and moves. Pure.
+import type { FieldSpec, Gesture, Json, KindDef } from "../../../../../src/flow/types.ts"
+import type { RecordRef, RecordRow } from "../../../../../src/flow/web/contract-records.ts"
+import { plainName, valueText } from "../../data/format.ts"
+import { localDay } from "../../views/model/calendar.ts"
+
+export type Refs = Record<string, RecordRef>
+type LinkSpec = Extract<FieldSpec, { type: "link" }>
+
+export const recordHref = (id: string) => `/record?id=${encodeURIComponent(id)}` as const
+export const isLink = (spec: FieldSpec | undefined): spec is LinkSpec => spec?.type === "link"
+export const fieldSpec = (kind: KindDef, name: string): FieldSpec | undefined => (Object.hasOwn(kind.fields, name) ? kind.fields[name] : undefined)
+export const fieldValue = (record: { fields: Record<string, Json> }, name: string): Json => (Object.hasOwn(record.fields, name) ? record.fields[name]! : null)
+export const fieldTitle = (kind: KindDef, name: string): string => (name === "status" ? "Status" : (fieldSpec(kind, name) as { title?: string } | undefined)?.title ?? plainName(name))
+export const kindTitle = (kind: KindDef): string => kind.title ?? plainName(kind.name)
+
+/** The ids a link field holds, one or many. */
+export const linkIds = (value: Json | undefined): string[] => (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === "string" && id !== "")
+
+export function refTitle(refs: Refs, id: string): string {
+  const ref = Object.hasOwn(refs, id) ? refs[id] : undefined
+  return ref?.missing ? `${id} (missing)` : ref?.title ?? id
+}
+
+export function statusTitle(kind: KindDef, id: string): string {
+  const found = kind.statuses.find((s) => s.id === id)
+  return found?.title ?? plainName(id)
+}
+
+/** The kind's order, finished ones last. */
+export const orderedStatuses = (kind: KindDef) => [...kind.statuses].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)))
+
+export const selfLink = (kind: KindDef): string | undefined => {
+  const own = Object.entries(kind.fields).filter(([, spec]) => isLink(spec) && spec.kind === kind.name).map(([name]) => name)
+  return own.includes("parent") ? "parent" : own[0]
+}
+
+export const dateField = (kind: KindDef): string | undefined =>
+  Object.entries(kind.fields).find(([, spec]) => !isLink(spec) && (spec.format === "date" || spec.format === "datetime"))?.[0]
+
+/** A few fields that read in one line. */
+export const defaultColumns = (kind: KindDef): string[] =>
+  Object.entries(kind.fields)
+    .filter(([name, spec]) => name !== "title" && name !== "status" && (isLink(spec) || (spec.type !== "json" && spec.format !== "markdown" && spec.format !== "multiline")))
+    .map(([name]) => name)
+    .slice(0, 4)
+
+export type Column = { id: string; title: string; value: Json; count: number; cards: RecordRow[] }
+
+/** Cards move between columns of one value each. */
+export function movable(kind: KindDef, by: string): boolean {
+  if (by === "status") return true
+  const spec = fieldSpec(kind, by)
+  if (!spec) return false
+  return isLink(spec) ? !spec.many : spec.type !== "json"
+}
+
+const groupOf = (record: RecordRow, by: string): Json => {
+  if (by === "status") return record.status
+  const value = fieldValue(record, by)
+  return value === "" || (Array.isArray(value) && !value.length) ? null : value
+}
+export const columnId = (value: Json): string => (value === null ? "unset" : `v:${JSON.stringify(value)}`)
+
+export function groupColumns(kind: KindDef, by: string, records: RecordRow[], refs: Refs): Column[] {
+  const spec = by === "status" ? undefined : fieldSpec(kind, by)
+  const title = (value: Json): string => {
+    if (value === null) return `No ${fieldTitle(kind, by).toLowerCase()}`
+    if (by === "status") return statusTitle(kind, String(value))
+    if (isLink(spec)) return linkIds(value).map((id) => refTitle(refs, id)).join(", ")
+    return valueText(value, spec)
+  }
+  const columns = new Map<string, Column>()
+  const column = (value: Json) => {
+    const id = columnId(value)
+    let found = columns.get(id)
+    if (!found) columns.set(id, found = { id, title: title(value), value, count: 0, cards: [] })
+    return found
+  }
+  if (by === "status") for (const status of orderedStatuses(kind)) column(status.id)
+  else if (spec && !isLink(spec)) {
+    for (const value of spec.enum ?? (spec.type === "boolean" ? [true, false] : [])) column(value)
+  }
+  const declared = columns.size
+  for (const record of records) {
+    const found = column(groupOf(record, by))
+    found.cards.push(record)
+    found.count++
+  }
+  const all = [...columns.values()]
+  // What the file names keeps its order. Values only found in records are sorted, and "not set" is last.
+  const extra = all.slice(declared).sort((a, b) => Number(a.value === null) - Number(b.value === null) || a.title.localeCompare(b.title, undefined, { numeric: true }))
+  return [...all.slice(0, declared), ...extra]
+}
+
+export type Change = { status: string } | { fields: Record<string, Json> }
+export const moveChange = (by: string, value: Json): Change => (by === "status" ? { status: String(value) } : { fields: { [by]: value } })
+
+export const moveGesture = (record: RecordRow, by: string, value: Json): Gesture =>
+  ({ type: "record", action: "update", kind: record.kind, id: record.id, ...moveChange(by, value), base: record.hash })
+
+/** A change shown before the server has it. It holds only while the record is still the one it was made on. */
+export type Pending = Record<string, { base: string; change: Change }>
+
+export const applyPending = (records: RecordRow[], pending: Pending): RecordRow[] =>
+  records.map((record) => {
+    const found = Object.hasOwn(pending, record.id) ? pending[record.id] : undefined
+    if (!found || found.base !== record.hash) return record
+    return "status" in found.change ? { ...record, status: found.change.status } : { ...record, fields: { ...record.fields, ...found.change.fields } }
+  })
+
+export const conflictText = (id: string) => `Someone changed ${id} meanwhile. It was reloaded.`
+
+export type TreeNode = { key: string; label: string; record?: RecordRow; note?: string; children: TreeNode[] }
+
+/** Records under the record their `by` field names. Every record appears once, also when links run in a circle. */
+function forest(by: string, records: RecordRow[]): TreeNode[] {
+  const nodes = new Map<string, TreeNode>(records.map((record) => [record.id, { key: record.id, label: record.title || record.id, record, children: [] }]))
+  const parent = new Map<string, string>()
+  const under = new Map<string, string[]>()
+  for (const record of records) {
+    const up = linkIds(fieldValue(record, by))[0]
+    if (up === undefined) continue
+    if (!nodes.has(up)) { nodes.get(record.id)!.note = `Under ${up}, which is not in this list`; continue }
+    parent.set(record.id, up)
+    const list = under.get(up)
+    if (list) list.push(record.id); else under.set(up, [record.id])
+  }
+  const seen = new Set<string>()
+  const grow = (root: string): TreeNode => {
+    seen.add(root)
+    const queue = [root]
+    for (let i = 0; i < queue.length; i++) {
+      for (const child of under.get(queue[i]!) ?? []) {
+        if (seen.has(child)) continue
+        seen.add(child)
+        nodes.get(queue[i]!)!.children.push(nodes.get(child)!)
+        queue.push(child)
+      }
+    }
+    return nodes.get(root)!
+  }
+  const roots = records.filter((record) => !parent.has(record.id)).map((record) => grow(record.id))
+  for (const record of records) {
+    if (seen.has(record.id)) continue
+    // Walk up until a step repeats: that record is on the circle.
+    const walked = new Set<string>()
+    let at = record.id
+    while (!walked.has(at)) { walked.add(at); at = parent.get(at)! }
+    const node = grow(at)
+    node.note = "Its links run in a circle"
+    roots.push(node)
+  }
+  return roots
+}
+
+export function buildTree(kind: KindDef, by: string, records: RecordRow[], refs: Refs): TreeNode[] {
+  const spec = by === "status" ? undefined : fieldSpec(kind, by)
+  if (isLink(spec) && spec.kind === kind.name) return forest(by, records)
+  return groupColumns(kind, by, records, refs)
+    .filter((column) => column.count)
+    .map((column) => ({ key: column.id, label: column.title, children: column.cards.map((record) => ({ key: record.id, label: record.title || record.id, record, children: [] })) }))
+}
+
+export type RecordDay = { key: string; record: RecordRow }
+
+/** The day a value falls on for the reader, or nothing when it is no date. */
+export function dayOf(value: Json): string | undefined {
+  if (typeof value !== "string") return
+  const found = /^(\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))($|[T ])/.exec(value)
+  if (!found) return
+  if (!/T.*(Z|[+-]\d{2}:?\d{2})$/.test(value)) return found[1]
+  const at = new Date(value)
+  return Number.isNaN(at.getTime()) ? found[1] : localDay(at)
+}
+
+export function recordDays(records: RecordRow[], field: string): { days: Map<string, RecordDay[]>; undated: number } {
+  const days = new Map<string, RecordDay[]>()
+  let undated = 0
+  for (const record of records) {
+    const day = dayOf(fieldValue(record, field))
+    if (!day) { undated++; continue }
+    const list = days.get(day)
+    if (list) list.push({ key: record.id, record }); else days.set(day, [{ key: record.id, record }])
+  }
+  return { days, undated }
+}
+
+/** Who wrote a record last, in words. */
+export function kindYaml(): string {
+  return `# .flows/kinds/invoice.yaml
+version: 1
+title: Invoices
+prefix: INV
+statuses: [ { id: received }, { id: approved }, { id: paid, done: true }, { id: refused, done: true } ]
+fields:
+  supplier: { type: string, required: true }
+  amount: { type: number }
+  due: { type: string, format: date }
+`
+}

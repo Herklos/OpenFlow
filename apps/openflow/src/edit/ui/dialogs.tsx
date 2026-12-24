@@ -1,24 +1,31 @@
 // The questions the editor asks: which step, what to do with the gap, which version, and whether to leave.
 import { Button, Dialog } from "../../ui"
 import type { NodeType } from "../../../../../src/flow/types.ts"
-import { KINDS } from "../model/kinds.ts"
+import { GROUPS, KINDS } from "../model/kinds.ts"
 import { diffLines } from "../model/text.ts"
 import type { Editor } from "../state/use-editor.ts"
 import { StopMark } from "./stop-mark"
 
 export function KindList({ onPick, menu }: { onPick: (type: NodeType) => void; menu?: boolean }) {
   return (
-    <ul className="of-ed-kinds" role={menu ? "menu" : undefined}>
-      {KINDS.map((kind) => (
-        <li key={kind.type} role={menu ? "none" : undefined}>
-          <button type="button" role={menu ? "menuitem" : undefined} title={`${kind.name}: ${kind.hint}`} onClick={() => onPick(kind.type)} data-testid={`add-${kind.type}`}>
-            <StopMark type={kind.type} />
-            <span className="name">{kind.name}</span>
-            <span className="hint">{kind.hint}</span>
-          </button>
-        </li>
+    <div className="of-ed-kinds" role={menu ? "menu" : undefined}>
+      {GROUPS.map((group) => (
+        <div key={group} role="group" aria-label={group}>
+          <p aria-hidden="true">{group}</p>
+          <ul role={menu ? "none" : undefined}>
+            {KINDS.filter((kind) => kind.group === group).map((kind) => (
+              <li key={kind.type} role={menu ? "none" : undefined}>
+                <button type="button" role={menu ? "menuitem" : undefined} title={`${kind.name}: ${kind.hint}`} onClick={() => onPick(kind.type)} data-testid={`add-${kind.type}`}>
+                  <StopMark type={kind.type} />
+                  <span className="name">{kind.name}</span>
+                  <span className="hint">{kind.hint}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
-    </ul>
+    </div>
   )
 }
 

@@ -135,7 +135,8 @@ export function renameNode(source: string, from: string, to: string): string {
       const pair = nodes.items[node.index]!
       pair.key = scalar(to, pair.key) as never
     }
-    if (node.map.has("id")) node.map.set("id", scalar(to, node.map.get("id", true)))
+    // A record step may use `id` for the record it works on, which is not the step's name.
+    if (node.map.get("id") === from) node.map.set("id", scalar(to, node.map.get("id", true)))
     renameEverywhere(doc, from, to)
   })
 }

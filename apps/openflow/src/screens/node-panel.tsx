@@ -12,7 +12,9 @@ import { Button } from "../ui/button"
 import { Status } from "../ui/status"
 import { Text, TextLink } from "../ui/text"
 import { LogTail } from "./log-tail"
+import { filesOf } from "./model/files.ts"
 import { decided, NodeOutput } from "./node-output"
+import { RunFiles } from "./run-files"
 
 function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: NeedItem[]): NeedItem[] {
   const listed = needs.filter((n) => n.run === run.id && n.node === node.id)
@@ -37,9 +39,11 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
   }), {} as { input_tokens?: number; output_tokens?: number; cost_usd?: number })
   const model = state.model ?? attempts[attempts.length - 1]?.model
   const command = node.type === "script"
+  const does = node.type === "script" ? "Command" : node.type === "http" ? "Request" : node.type === "tool" ? "Calls" : node.type === "record" ? "Does" : "Runs"
+  const files = filesOf(run, node.id)
   const facts: [string, string, boolean][] = [
     ["Type", TYPE_NAMES[node.type], false],
-    [command ? "Command" : node.type === "human" ? "" : "Runs", node.type === "human" ? "" : nodeDetail(node, model), command],
+    [node.type === "human" ? "" : does, node.type === "human" ? "" : nodeDetail(node, model), command],
     ["Visit", state.visit > 1 ? String(state.visit) : "", false],
     ["Time", elapsed(state.started_at, state.ended_at, now), false],
     ["Usage", Object.values(usage).some(Boolean) ? usageText(usage) : "", false],
@@ -78,6 +82,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
           {state.children.map((id) => <TextLink key={id} href={`/run?id=${encodeURIComponent(id)}`}>{id}</TextLink>)}
         </section>
       ) : null}
+      {files.length ? <RunFiles run={run.id} files={files} /> : null}
       {eachItem ? null : log(undefined)}
       {attempts.length && !eachItem && node.type !== "human" ? (
         <section>

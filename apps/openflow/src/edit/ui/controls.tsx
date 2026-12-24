@@ -6,6 +6,7 @@ import type { Path, Target } from "../model/fields.ts"
 import { setField } from "../model/fields.ts"
 import { at } from "../model/problems.ts"
 import type { Ref } from "../model/available.ts"
+import { FUNCTIONS } from "../model/steps.ts"
 import type { Problem } from "../../../../../src/flow/types.ts"
 import type { Editor } from "../state/use-editor.ts"
 
@@ -72,11 +73,13 @@ function insertion(box: HTMLElement | null, value: string, text: string): { next
   return { next: value.slice(0, start) + text + value.slice(end), caret: start + text.length }
 }
 
+const functions = FUNCTIONS.map((call) => ({ value: call, label: `Function: ${call}` }))
+
 export function RefPicker({ refs, onPick }: { refs: Ref[]; onPick: (ref: string) => void }) {
   if (!refs.length) return null
   return (
     <div className="of-ed-refs">
-      <Select label="Insert a reference at the cursor" value="" onChange={(v) => { if (v) onPick(v) }} options={[{ value: "", label: "Insert a value from an input or a step" }, ...refs.map((r) => ({ value: r.value, label: r.value }))]} />
+      <Select label="Insert a reference at the cursor" value="" onChange={(v) => { if (v) onPick(v) }} options={[{ value: "", label: "Insert a value from an input or a step" }, ...refs.map((r) => ({ value: r.value, label: r.value })), ...functions]} />
     </div>
   )
 }

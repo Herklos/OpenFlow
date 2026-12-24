@@ -7,6 +7,7 @@ import { useFlowTitles, useRunStates } from "../api/use-graphs.ts"
 import { useNow } from "../api/use-now.ts"
 import { DecideForm } from "../forms/decide-form"
 import { Strip } from "../graph/strip"
+import { autoText, dueInfo, sortNeeds } from "./model/due.ts"
 import { ago } from "../model/format.ts"
 import { StatusMark } from "../ui/status"
 import { Split, useSplitWide } from "../blocks/split"
@@ -61,12 +62,22 @@ type RowProps = { need: NeedItem; state?: RunState; flowTitle: string; grouped: 
 /** `grouped`: the flow is the heading above, so the row does not repeat it. */
 function Row({ need, state, flowTitle, grouped, now, open, sent, expands, onPress }: RowProps) {
   const run = need.title ?? state?.def.title ?? flowTitle
+  const due = sent ? undefined : dueInfo(need.request, now)
+  const auto = sent ? undefined : autoText(need.request, now)
+  const who = need.request.assignee
   return (
     <button type="button" className="of-wrow" data-row={keyOf(need)} disabled={sent} aria-expanded={expands ? open : undefined} aria-current={!expands && open ? "true" : undefined} onClick={onPress}>
       {sent ? <StatusMark status="succeeded" size={14} /> : <StatusMark status={need.request.kind === "interrupted" ? "interrupted" : "waiting"} size={14} />}
       <span className="what">
         <span className="step">{stepName(need)}</span>
         <span className="sub">{run}{grouped || run === flowTitle ? null : <span>{flowTitle}</span>}</span>
+        {who || due || auto ? (
+          <span className="of-asked">
+            {due ? <span className={due.late ? "late" : undefined} title={due.title}>{due.text}</span> : null}
+            {who ? <span>For {who}</span> : null}
+            {auto ? <span>{auto}</span> : null}
+          </span>
+        ) : null}
       </span>
       <span className="drawing">{state ? <Strip def={state.def} run={state} width={160} /> : null}</span>
       <span className="age">{sent ? "Sent" : ago(need.request.since, now)}</span>
@@ -93,7 +104,8 @@ function useRows(needs: NeedItem[]) {
 }
 
 /** Rows that open in place. With one or two, the first is open already. */
-export function WaitingList({ needs, limit, more }: { needs: NeedItem[]; limit?: number; more?: string }) {
+export function WaitingList({ needs: asked, limit, more }: { needs: NeedItem[]; limit?: number; more?: string }) {
+  const needs = sortNeeds(asked, useNow())
   const shown = limit ? needs.slice(0, limit) : needs
   const groups = useGrouped(shown)
   const order = groups.flatMap(([, list]) => list)
@@ -137,7 +149,8 @@ export function WaitingList({ needs, limit, more }: { needs: NeedItem[]; limit?:
 }
 
 /** Rows on the left, the question on the right; an answer moves on to the next. `after` sits under the rows. */
-export function WaitingSplit({ needs, after }: { needs: NeedItem[]; after?: ReactNode }) {
+export function WaitingSplit({ needs: asked, after }: { needs: NeedItem[]; after?: ReactNode }) {
+  const needs = sortNeeds(asked, useNow())
   const groups = useGrouped(needs)
   const order = groups.flatMap(([, list]) => list)
   const { done, pending, answered } = useAnswered(order)

@@ -2,11 +2,13 @@ import { useState, type KeyboardEvent } from "react"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
+import { useNow } from "../api/use-now.ts"
 import { coerceForm, initialForm, type FormValues } from "../model/inputs.ts"
+import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
 import { Field, TextArea } from "../ui/field"
 import { Markdown } from "../ui/markdown.ts"
-import { Row, Stack } from "../ui/row"
+import { Row } from "../ui/row"
 import { Text } from "../ui/text"
 import { InputsForm } from "./inputs-form"
 import "../styles/data.css"
@@ -20,6 +22,20 @@ function Prompt({ text }: { text: string }) {
       <div className={long && !open ? "of-prompt-text folded" : "of-prompt-text"}><Markdown text={text} /></div>
       {long ? <button type="button" className="of-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show all"}</button> : null}
     </div>
+  )
+}
+
+function RequestFacts({ request }: { request: NeedItem["request"] }) {
+  const now = useNow()
+  const due = dueInfo(request, now)
+  const auto = autoText(request, now)
+  if (!request.assignee && !due && !auto) return null
+  return (
+    <p className="of-asked">
+      {request.assignee ? <span>For {request.assignee}</span> : null}
+      {due ? <span className={due.late ? "late" : undefined} title={due.title}>{due.text}</span> : null}
+      {auto ? <span>{auto}</span> : null}
+    </p>
   )
 }
 
@@ -56,6 +72,7 @@ export function DecideForm({ need, onDone }: { need: NeedItem; onDone?: () => vo
   }
   return (
     <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
+      <RequestFacts request={need.request} />
       <Prompt text={need.request.prompt} />
       <InputsForm specs={need.request.fields} values={values} errors={errors} onChange={setValues} />
       {noting ? (
