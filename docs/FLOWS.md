@@ -111,9 +111,39 @@ Retries use `delay_ms * backoff^(n-1)`. A timeout is a failure with code `timeou
 
 ## Budgets
 
-A flow may set `budget: { cost_usd, tokens }`, and the config `limits: { run_cost_usd, run_tokens, day_cost_usd }`. Tokens are input plus output. They are checked before an agent attempt starts; attempts already running are not cut, so a run can end up over its budget by what they spend. When a limit is reached the run is paused, `pause` is `{reason: budget, message}`, and `resume` starts a new allowance of the same size: usage counts from the last resume.
+A flow may set `budget: { cost_usd, tokens, day_cost_usd }`, and the config `limits: { run_cost_usd, run_tokens, day_cost_usd, day_cost_by_provider, unpriced }`. Tokens are input plus output. They are checked before an agent attempt starts; attempts already running are not cut, so a run can end up over its budget by what they spend. When a limit is reached the run is paused, `pause` is `{reason: budget, message}`, and `resume` starts a new allowance of the same size: usage counts from the last resume (for the daily caps below, see there).
 
-A run's usage for this purpose includes every subflow run it started. A flow's `budget` applies to each run of that flow; `run_cost_usd` and `run_tokens` apply to top-level runs, subflows included. A child over its own budget pauses the top run and everything under it. `day_cost_usd` adds up the cost of every run started or resumed since local midnight; a resumed run may spend that much again on top of what the day held when it was resumed, and other runs stay over the limit until midnight or their own resume. Only providers that report usage can be limited; a command provider reports cost only, through `cost_path`.
+A run's usage for this purpose includes every subflow run it started. A flow's `budget` applies to each run of that flow; `run_cost_usd` and `run_tokens` apply to top-level runs, subflows included. A child over its own budget pauses the top run and everything under it. Only providers that report usage can be limited; a command provider reports cost only, through `cost_path`.
+
+### Daily caps
+
+The lowest cap that is reached stops the run.
+
+| Level | Where | Counts |
+| --- | --- | --- |
+| Everything | `limits.day_cost_usd` in `config.yaml` | every attempt |
+| A provider | `limits.day_cost_by_provider.<id>` | attempts on that provider |
+| A domain | `budget.day_cost_usd` in the domain's file | its flows, and what they call |
+| A flow | `budget.day_cost_usd` in the flow's file | the flow, and what it calls |
+
+- What counts is the cost of the agent attempts that ended since local midnight. A flow in two domains counts in both; a subflow counts once in each level it belongs to. The provider of an attempt is the first part of its `provider/model`; the `claude`, `codex` and `gemini` command providers count as `anthropic`, `openai` and `google`.
+- The files on disk are read at each check, not the definition a run pinned, so a change applies at once to runs under way. While a file cannot be read, its last readable caps hold.
+- Before an attempt, what running attempts are likely to cost is added (the node's average today, else the model's): one that would go over waits for them. A paid model with no figure yet runs one at a time.
+- Over a cap, the run pauses with reason `budget` and names the cap. `resume` grants that level as much again, to that run only. After midnight a run paused by a daily cap goes on by itself (while a host runs); one you paused stays paused.
+- A model with no known price (a command provider, or a model the catalog has no price for) is counted as `unknown`, and is said so beside totals; a cost the provider does report is added. Under a cap, `limits.unpriced: ask` (the default) pauses before its first attempt of the day and `resume` lets the model run until midnight; `allow` does not ask. A fallback model that a cap rules out is skipped.
+- `openflow limits` shows every level with what was spent today and what is left. `limits set 5 [--domain d | --flow f | --provider p]` and `limits off [...]` edit the file that holds the cap and keep its comments. `doctor` and `up` warn about a paid provider that no cap covers. `openflow test` ignores daily caps.
+- Web: `GET /api/flow/limits` gives the same table, each row with the hash of its file as `base`; `PUT /api/flow/limits` takes `{level, name, day_cost_usd|null, base}` and refuses a stale `base` with 409.
+
+## Providers and models
+
+OpenFlow runs opencode, so every provider opencode supports works as `provider/model`. What this machine offers is asked from `opencode serve` (no model is called) and kept, without any key, in `.flows/state/catalog.json`; prices and context sizes come from it.
+
+- `openflow providers` lists the providers in `config.yaml` with their problems, then what opencode offers: signed in or not, how many models, whether prices are known, and the next step (`opencode auth login <id>`, or the environment variable). `--all` shows every provider.
+- `openflow providers check [id]` asks the provider whether the key works, by listing its models, which costs nothing. A sign-in that opencode holds without a readable key (OAuth) is reported as not checked.
+- `openflow models [provider] [--json]`: each model with its price per million tokens and context size.
+- A model in a flow that opencode does not offer is a validation warning with the nearest name. Only providers whose models the catalog lists are judged, and nothing is said without a catalog.
+- `openflow init --models claude|xai|openai|mistral|mixed` writes `models:` for `builder`, `reviewer` and `writer` from the newest priced, tool-capable models offered; `mixed` gives builder and reviewer different families. When nothing can be chosen, a new config gets the block commented out.
+- Families (who may review whom, `independent_of`) are those of `families:` in the config, then the known makers; a gateway such as OpenRouter or Bedrock takes the family of the model behind it.
 
 ## Read-only agents
 
@@ -168,7 +198,7 @@ When every case of a file runs, a coverage line names the nodes and edges none o
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message), `run_resumed` (spent, day: where budgets count from), `run_finished` (status, outputs, error), `run_retried` (node), `node_started` (node, visit), `attempt_started` (node, visit, index?, attempt, model?, worktree?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node), `node_started` (node, visit), `attempt_started` (node, visit, index?, attempt, model?, worktree?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
 
