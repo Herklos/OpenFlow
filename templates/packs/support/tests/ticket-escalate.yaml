@@ -1,0 +1,12 @@
+version: 1
+cases:
+  - name: late tickets are escalated and a person is told
+    nodes:
+      late: { output: [ { id: TCK-1 }, { id: TCK-2 } ] }
+    expect:
+      path: [late, escalate, tell]
+      outputs: { late: 2 }
+  - name: nothing late, nobody is asked
+    expect:
+      skipped: [tell]
+      outputs: { late: 0 }

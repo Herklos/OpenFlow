@@ -25,7 +25,7 @@ export function install(context: Context, root: string, changes: Changes, name: 
   context.out(`installed ${name}: ${changes.writes.length} files`)
   const flows = changes.writes.map((w) => /^flows\/([^/]+)\.yaml$/.exec(w.path)?.[1]).filter(Boolean)
   report(context, root, changes.writes.map((w) => `.flows/${w.path}`))
-  if (flows.length) context.out(`flows: ${flows.join(", ")}\nnext: openflow validate, openflow test, then openflow show ${flows[0]}`)
+  if (flows.length) context.out(`flows: ${flows.join(", ")}\nnext: openflow validate, openflow test, openflow list`)
 }
 
 export const add: Command = async (context, argv) => {

@@ -1,0 +1,9 @@
+version: 1
+cases:
+  - name: each solved ticket gets a draft
+    nodes:
+      solved: { output: [ { id: TCK-1 }, { id: TCK-2 } ] }
+      write: { output: { page: HELP-1 } }
+    expect:
+      path: [solved, write]
+      outputs: { solved: 2 }

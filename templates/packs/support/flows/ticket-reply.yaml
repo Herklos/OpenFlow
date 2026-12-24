@@ -1,0 +1,64 @@
+version: 1
+title: Draft and approve a reply
+description: Draft the reply to a ticket and have it checked. A person decides; nothing reaches the customer without one.
+inputs:
+  ticket: { type: string, title: Ticket id, required: true }
+nodes:
+  get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}" }
+  pages: { type: record, action: find, kind: help-page, where: "record.status == 'published'", limit: 30 }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: support-reply.md
+    output:
+      type: object
+      required: [reply]
+      properties:
+        reply: { type: string, format: multiline }
+        unsure: { type: string }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: support-check.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [ok, problem] }
+        notes: { type: string }
+  approve:
+    type: human
+    prompt: |
+      Reply for {{ inputs.ticket }} ({{ nodes.get.output.title }}), {{ nodes.get.output.fields.category }}, to {{ nodes.get.output.fields.email ? nodes.get.output.fields.email : 'no address on the ticket' }}:
+
+      {{ nodes.draft.output.reply }}
+
+      Check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+      {{ nodes.draft.output.unsure }}
+      {{ nodes.get.output.fields.category == 'refund' ? 'REFUND asked: decide on it yourself. This flow refunds nothing.' : '' }}
+      Send it yourself, then say what you did.
+    options:
+      - { id: sent, label: I sent it }
+      - { id: redo, label: Draft it again }
+      - { id: escalate, label: Escalate, recommended: true }
+  # To send from here instead, add an `http` (or `tool`) node that sends the draft, between `approve` and `answered`.
+  answered:
+    type: record
+    action: update
+    kind: ticket
+    record: "{{ inputs.ticket }}"
+    fields: { status: waiting, reply: "{{ nodes.draft.output.reply }}" }
+  escalate:
+    type: record
+    action: update
+    kind: ticket
+    record: "{{ inputs.ticket }}"
+    fields: { status: escalated }
+edges:
+  - get -> pages -> draft -> check -> approve
+  - { from: approve, to: answered, when: "output.choice == 'sent'" }
+  - { from: approve, to: escalate, when: "output.choice == 'escalate'" }
+  - { from: approve, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: escalate, on: exhausted }
+outputs:
+  choice: nodes.approve.output.choice

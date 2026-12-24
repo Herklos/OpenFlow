@@ -1,0 +1,7 @@
+name: support
+version: "1.0.0"
+title: Support
+description: Triage tickets, draft replies that a person approves, escalate the late ones and turn solved tickets into help pages.
+field: support
+needs:
+  models: [writer, reviewer]

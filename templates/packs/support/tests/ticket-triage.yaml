@@ -1,0 +1,12 @@
+# Records are stubbed: a real one would depend on what the project already holds.
+version: 1
+cases:
+  - name: a ticket is recorded and a reply is asked for
+    inputs: { message: I was charged twice, customer: Ana, email: ana@example.test }
+    nodes:
+      sort: { output: { title: Charged twice, category: refund, priority: high, summary: Charged twice. } }
+      save: { output: { id: TCK-3 } }
+      reply: { output: { choice: sent } }
+    expect:
+      path: [sort, save, reply]
+      outputs: { ticket: TCK-3, priority: high }
