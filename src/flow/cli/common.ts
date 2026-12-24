@@ -27,6 +27,7 @@ export const USAGE = {
   status: "status <run>",
   log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",
   needs: "needs",
+  test: "test [flow] [--case name] [--json] | test --init <flow>",
   stats: "stats [--days n] [--flow name] [--json]",
   decide: "decide <run> <node> <choice> [--note t] [--field k=v]... [--index n] [--detach]",
   cancel: "cancel <run> [--note t] [--detach]",

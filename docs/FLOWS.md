@@ -9,6 +9,7 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | `.flows/config.yaml` | providers, named models, model families, limits, sandbox | yes |
 | `.flows/flows/<name>.yaml` | one flow per file; the file name is the flow name | yes |
 | `.flows/prompts/`, `.flows/scripts/`, `.flows/skills/<name>/SKILL.md` | what nodes refer to | yes |
+| `.flows/tests/<flow>.yaml` | the test cases of a flow, see Testing a flow | yes |
 | `.flows/runs/<run-id>/events.ndjson` | hash-chained journal of one run, the source of truth | no |
 | `.flows/runs/<run-id>/nodes/<node>/<visit>[.<index>]/` | `prompt.md`, `output.json`, `log.txt` | no |
 | `.flows/inbox/` | gestures waiting for the host | no |
@@ -122,6 +123,45 @@ After a crash the host replays the journals. A node that was running is `interru
 Agent output: with `output`, the engine appends the contract to the prompt, takes the last JSON value in the reply (fenced or bare), validates it, and on a mismatch makes one repair turn in the same session before failing with `invalid_output`. Without `output` the node output is `{text}`.
 
 `independent_of` compares model families from `families` in the config; the same family, or a model that is not known, refuses the node with `same_family`. A provider failure moves to the next `fallback_models` entry.
+
+## Testing a flow
+
+`openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows.
+
+```yaml
+version: 1
+cases:
+  - name: a rejection goes back to the builder
+    inputs: { task: Add a flag }
+    nodes:
+      commit: { output: { stdout: "abc123" } }
+      test: { fail: "1 test failed", times: 1 }
+      review: [ { output: { verdict: reject, notes: no } }, { output: { verdict: accept, notes: ok } } ]
+      approve: { choice: merge }
+    expect:
+      status: succeeded
+      visits: { build: 3, approve: 1 }
+      path: [build, commit, test]
+      skipped: [stuck]
+      outputs: { merged: true }
+```
+
+`nodes.<id>` is one step or a list:
+
+| Step | For | Meaning |
+| --- | --- | --- |
+| `{output}` | agent, script, subflow, set | the node's output. It must fit the output schema; an agent without one gives `{text}`; a text script gives `{stdout, stderr, exit_code}`, missing keys filled in; a subflow gives its `outputs` |
+| `{fail, code}` | the same | the attempt fails with this message. A number as `code` is a script's exit code, a string the error code. A failed script has the message as `stderr` |
+| `{choice, note, fields}` | human | the answer |
+| `{run: true}` | script, subflow | run it for real |
+
+A step is for one visit (every attempt and every `for_each` item of that visit gets it); in a list the last one repeats. With `times: n` it covers `n` visits, and after the last step's `n` visits the node gives its default answer again. The default answer is: for an agent, the smallest value that fits its output schema (or `{text}`); for a script, `{stdout: "", stderr: "", exit_code: 0}`, or the smallest value for its schema with `output_as: json`; for a subflow, each of the child's outputs as `null`; for a person, the recommended option, else the first. `set` nodes compute their values as usual. Waits, retry delays and node timeouts take no time.
+
+`expect.status` is `succeeded` when not given. `visits` counts node starts. `path` is an ordered subsequence of the node starts. `skipped` names nodes that did not run: skipped, or never reached. `outputs` compares the run's outputs, one key at a time. A failed case prints the path taken and the first difference; the exit code is 1.
+
+The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless.
+
+When every case of a file runs, a coverage line names the nodes and edges none of them took.
 
 ## Journal events
 

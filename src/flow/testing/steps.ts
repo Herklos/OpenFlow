@@ -1,0 +1,110 @@
+// What a node answers in a test: reading a step, picking it for a visit, and the answer when there is none.
+import { at, knownKeys, type Problems, Reader } from "../def/check.ts"
+import { isObject } from "../def/expr-eval.ts"
+import { validateOutput } from "../def/index.ts"
+import { minimal } from "../providers/mock.ts"
+import { checkFields } from "../run/exec/human.ts"
+import type { FlowDef, FlowNode, HumanNode, Json } from "../types.ts"
+import type { Step } from "./file.ts"
+
+const KINDS = ["output", "fail", "choice", "run"] as const
+const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
+  agent: ["output", "fail"],
+  script: ["output", "fail", "run"],
+  flow: ["output", "fail", "run"],
+  set: ["output", "fail"],
+  human: ["choice"],
+  wait: [],
+}
+const SCRIPT_TEXT = ["stdout", "stderr", "exit_code"]
+
+/** The names a subflow's output can have: its `outputs`, else its end nodes. */
+function childOutputs(child: FlowDef): string[] {
+  if (child.outputs) return Object.keys(child.outputs)
+  return child.nodes.filter((n) => !child.edges.some((e) => e.from === n.id && !e.loop)).map((n) => n.id)
+}
+
+const textScript = (node: FlowNode) => node.type === "script" && node.output_as !== "json"
+
+function checkOutput(problems: Problems, path: string, node: FlowNode, flows: Map<string, FlowDef>, value: Json) {
+  if (node.type === "agent" && !node.output) {
+    if (!isObject(value) || typeof value.text !== "string") problems.error(path, `"${node.id}" has no output schema, so its output is {text: ...}`)
+  } else if (textScript(node)) {
+    if (!isObject(value)) problems.error(path, "a script with text output gives {stdout, stderr, exit_code}")
+    else knownKeys(problems, path, value, SCRIPT_TEXT)
+  } else if ((node.type === "agent" || node.type === "script") && node.output) {
+    for (const problem of validateOutput(node.output, value)) problems.error(path, `does not fit the output schema of "${node.id}": ${problem}`)
+  } else if (node.type === "flow") {
+    const child = flows.get(node.flow)
+    if (!isObject(value)) problems.error(path, "a subflow's output is a map of its outputs")
+    else if (child) knownKeys(problems, path, value, childOutputs(child))
+  } else if (node.type === "set" && !isObject(value)) problems.error(path, "a set node's output is a map")
+}
+
+function checkChoice(problems: Problems, path: string, node: HumanNode, choice: string, fields: Record<string, Json>) {
+  if (!node.options.some((o) => o.id === choice)) {
+    problems.error(at(path, "choice"), `"${node.id}" has no option "${choice}": choose one of ${node.options.map((o) => o.id).join(", ")}`)
+  }
+  const checked = checkFields(node.fields, fields)
+  if ("problem" in checked) problems.error(at(path, "fields"), checked.problem)
+}
+
+export function checkStep(problems: Problems, path: string, node: FlowNode, flows: Map<string, FlowDef>, raw: Json): Step | undefined {
+  if (!isObject(raw)) return void problems.error(path, "must be a map such as {output: ...}")
+  knownKeys(problems, path, raw, [...KINDS, "times", "code", "note", "fields"])
+  const reader = new Reader(problems, path, raw)
+  const given = KINDS.filter((key) => Object.hasOwn(raw, key))
+  if (given.length !== 1) return void problems.error(path, `needs exactly one of ${KINDS.join(", ")}`)
+  const kind = given[0]!
+  if (!ALLOWED[node.type].includes(kind)) {
+    const can = ALLOWED[node.type].join(", ") || "nothing: waits take no time in a test"
+    return void problems.error(at(path, kind), `a ${node.type} node cannot take "${kind}" (it takes ${can})`)
+  }
+  for (const [key, of] of [["code", "fail"], ["note", "choice"], ["fields", "choice"]] as const) {
+    if (Object.hasOwn(raw, key) && kind !== of) problems.error(at(path, key), `goes with "${of}"`)
+  }
+  const times = reader.int("times", 1)
+  if (kind === "output") {
+    checkOutput(problems, at(path, "output"), node, flows, raw.output ?? null)
+    return { kind, output: raw.output ?? null, times }
+  }
+  if (kind === "run") {
+    if (raw.run !== true) problems.error(at(path, "run"), "must be true")
+    return { kind, times }
+  }
+  if (kind === "fail") {
+    const code = raw.code
+    if (code !== undefined && typeof code !== "string" && typeof code !== "number") problems.error(at(path, "code"), "must be an exit code or an error code")
+    return { kind, message: reader.string("fail") ?? "failed by the test", code: code as string | number | undefined, times }
+  }
+  const choice = reader.string("choice")
+  const fields = reader.object("fields") ?? {}
+  if (choice === undefined) return
+  checkChoice(problems, path, node as HumanNode, choice, fields)
+  return { kind, choice, note: reader.string("note"), fields, times }
+}
+
+/** Steps are used visit by visit. A step with `times` covers that many visits; the last one without it repeats. */
+export function pick(steps: Step[] | undefined, visit: number): Step | undefined {
+  let left = visit
+  for (const [i, step] of (steps ?? []).entries()) {
+    const count = step.times ?? (i === steps!.length - 1 ? Infinity : 1)
+    if (left <= count) return step
+    left -= count
+  }
+}
+
+export function defaultChoice(node: HumanNode): string {
+  return (node.options.find((o) => o.recommended) ?? node.options[0])?.id ?? "approve"
+}
+
+export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json {
+  if (node.type === "flow") {
+    const child = flows.get(node.flow)
+    return Object.fromEntries((child ? childOutputs(child) : []).map((key) => [key, null]))
+  }
+  if (textScript(node)) return { stdout: "", stderr: "", exit_code: 0 }
+  if ((node.type === "agent" || node.type === "script") && node.output) return minimal(node.output)
+  if (node.type === "agent") return { text: `test reply of ${node.id}` }
+  return {}
+}

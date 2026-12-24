@@ -1,0 +1,45 @@
+# openflow test release
+version: 1
+cases:
+  - name: approved notes are saved and tagged
+    inputs: { version: v1.2.0 }
+    nodes:
+      save: { output: { path: docs/releases/v1-2-0.md, commit: abc123 } }
+    expect:
+      path: [checks, notes, review, approve, save, tag]
+      skipped: [stuck]
+      outputs: { path: docs/releases/v1-2-0.md, tagged: true }
+  - name: notes only, after a rejection and a note
+    inputs: { version: v1.2.0 }
+    nodes:
+      review:
+        - { output: { verdict: reject, notes: a commit is missing } }
+        - { output: { verdict: accept, notes: ok } }
+      approve: [ { choice: changes, note: shorter }, { choice: notes } ]
+    expect:
+      visits: { notes: 3, approve: 2 }
+      skipped: [tag]
+      outputs: { tagged: false }
+  - name: notes rejected over and over ask a person, who stops
+    inputs: { version: v1.2.0 }
+    nodes:
+      review: { output: { verdict: reject, notes: no } }
+    expect:
+      visits: { notes: 4, stuck: 1 }
+      skipped: [approve, save, tag]
+  - name: a person can override the reviewer and still reject
+    inputs: { version: v1.2.0 }
+    nodes:
+      review: { output: { verdict: reject, notes: no } }
+      stuck: { choice: override }
+      approve: { choice: reject }
+    expect:
+      path: [stuck, approve]
+      skipped: [save]
+  - name: failing checks stop the release
+    inputs: { version: v1.2.0 }
+    nodes:
+      checks: { fail: "the tree is not clean" }
+    expect:
+      status: failed
+      skipped: [notes]

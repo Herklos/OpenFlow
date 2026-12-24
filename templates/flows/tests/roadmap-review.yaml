@@ -1,0 +1,11 @@
+# openflow test roadmap-review
+version: 1
+cases:
+  - name: an accepted summary is saved
+    expect:
+      path: [gather, summarize, approve, save]
+  - name: a dismissed summary is not
+    nodes:
+      approve: { choice: dismiss }
+    expect:
+      skipped: [save]

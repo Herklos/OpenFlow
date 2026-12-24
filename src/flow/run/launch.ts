@@ -40,6 +40,8 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
   const worktree = node.type === "agent" && node.isolation === "worktree" ? meta.worktrees[unitKey(index)] ?? planWorktree(root, config, live.id, node.id, index) : undefined
   const model = node.type === "agent" ? node.model ?? config.providers[node.provider]?.model : undefined
   host.emit(live, "attempt_started", { ...at, model, worktree })
+  const stubbed = host.options.stub?.(node, at, scope)
+  if (stubbed) return finishAttempt(host, live, at, stubbed)
 
   if (node.type === "set") return finishAttempt(host, live, at, runSet(node, scope))
   if (node.type === "wait") return host.emit(live, "node_waiting", { ...at, until: waitUntil(node, host.now().getTime()) })

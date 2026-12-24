@@ -1,0 +1,45 @@
+# openflow test decision-record
+version: 1
+cases:
+  - name: an approved draft is saved
+    inputs: { request: Which queue do we use }
+    nodes:
+      save: { output: { path: docs/decisions/queue.md, commit: abc123 } }
+    expect:
+      path: [draft, check, critique, approve, save]
+      skipped: [stuck]
+      outputs: { approved: true, path: docs/decisions/queue.md }
+  - name: a failed check and a rejection are redrafted
+    inputs: { request: Which queue do we use }
+    nodes:
+      check: [ { fail: "broken link" }, { output: {} } ]
+      critique:
+        - { output: { verdict: reject, notes: no dates } }
+        - { output: { verdict: accept, notes: ok } }
+    expect:
+      visits: { draft: 3, approve: 1 }
+      outputs: { approved: true }
+  - name: a draft that never passes the check asks a person, who stops
+    inputs: { request: Which queue do we use }
+    nodes:
+      check: { fail: "broken link" }
+    expect:
+      visits: { draft: 4, stuck: 1 }
+      skipped: [approve, save]
+      outputs: { approved: false }
+  - name: a draft that is always rejected can be overridden
+    inputs: { request: Which queue do we use }
+    nodes:
+      critique: { output: { verdict: reject, notes: no } }
+      stuck: { choice: override }
+    expect:
+      visits: { draft: 4 }
+      path: [stuck, approve, save]
+  - name: sent back with a note, then rejected
+    inputs: { request: Which queue do we use }
+    nodes:
+      approve: [ { choice: changes, note: shorter }, { choice: reject } ]
+    expect:
+      visits: { draft: 2 }
+      skipped: [save]
+      outputs: { approved: false }

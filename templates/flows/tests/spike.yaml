@@ -1,0 +1,17 @@
+# openflow test spike
+version: 1
+cases:
+  - name: findings are saved after a person asks for more
+    inputs: { question: Can we drop the lock }
+    nodes:
+      approve: [ { choice: changes, note: try Windows }, { choice: approve } ]
+      save: { output: { path: docs/spikes/lock.md, commit: abc123 } }
+    expect:
+      visits: { investigate: 2 }
+      outputs: { path: docs/spikes/lock.md }
+  - name: a dropped spike saves nothing
+    inputs: { question: Can we drop the lock }
+    nodes:
+      approve: { choice: reject }
+    expect:
+      skipped: [save]

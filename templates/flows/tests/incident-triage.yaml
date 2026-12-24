@@ -1,0 +1,24 @@
+# openflow test incident-triage
+version: 1
+cases:
+  - name: the report is saved and a fix is started
+    inputs: { incident: The API answers 500 }
+    nodes:
+      report: { output: { approved: true, path: docs/incidents/api.md } }
+      follow: { choice: fix }
+      fix: { output: { merged: true } }
+    expect:
+      path: [report, follow, fix]
+      outputs: { path: docs/incidents/api.md, fixed: true }
+  - name: no fix unless a person asks
+    inputs: { incident: The API answers 500 }
+    nodes:
+      report: { output: { approved: true } }
+    expect:
+      skipped: [fix]
+  - name: a report that is not approved ends there
+    inputs: { incident: The API answers 500 }
+    nodes:
+      report: { output: { approved: false } }
+    expect:
+      skipped: [follow, fix]

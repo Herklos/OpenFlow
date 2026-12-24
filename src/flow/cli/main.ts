@@ -9,6 +9,7 @@ import { run } from "./run.ts"
 import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
 import { stats } from "./stats.ts"
+import { test } from "./test.ts"
 
 type Entry = { run: Command; usage: string; summary: string }
 
@@ -18,6 +19,7 @@ const COMMANDS: Record<string, Entry> = {
   validate: { run: validate, usage: USAGE.validate, summary: "Check flows; problems are printed as file:line:column." },
   list: { run: list, usage: USAGE.list, summary: "The flows, their required inputs, triggers and last run." },
   show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph." },
+  test: { run: test, usage: USAGE.test, summary: "Run the cases of .flows/tests with no model and no change to the project." },
   run: { run, usage: USAGE.run, summary: "Start a run and follow it to its end or to a question." },
   runs: { run: runs, usage: USAGE.runs, summary: "The runs, newest first." },
   status: { run: status, usage: USAGE.status, summary: "One run: its nodes, what they cost and what can be done." },

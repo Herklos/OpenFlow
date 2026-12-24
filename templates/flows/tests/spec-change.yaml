@@ -1,0 +1,28 @@
+# openflow test spec-change. The specification and each task are subflows, answered here as a whole.
+version: 1
+cases:
+  - name: the tasks of an approved specification are built
+    inputs: { request: Export as CSV }
+    nodes:
+      spec: { output: { approved: true, path: docs/specs/csv.md, text: "# CSV" } }
+      order:
+        output:
+          - { id: a, title: Writer, task: Writes rows, cites: R1, depends_on: [] }
+          - { id: b, title: Flag, task: Adds --csv, cites: R2, depends_on: [a] }
+      tasks: { output: { approved: true, merged: true } }
+    expect:
+      path: [spec, split, order, tasks]
+      outputs: { spec: docs/specs/csv.md }
+  - name: a specification that is not approved builds nothing
+    inputs: { request: Export as CSV }
+    nodes:
+      spec: { output: { approved: false } }
+    expect:
+      skipped: [split, order, tasks]
+  - name: a task list that cannot be ordered is split again
+    inputs: { request: Export as CSV }
+    nodes:
+      spec: { output: { approved: true } }
+      order: [ { fail: "a cycle: a -> b -> a" }, { output: [] } ]
+    expect:
+      visits: { split: 2, order: 2 }
