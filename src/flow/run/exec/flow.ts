@@ -13,7 +13,7 @@ export function namedModels(def: FlowDef, config: FlowsConfig): FlowDef {
   if (!models) return def
   const named = (name: string) => (Object.hasOwn(models, name) ? models[name]! : [name])
   const nodes = def.nodes.map((node) => {
-    if (node.type !== "agent") return node
+    if (node.type !== "agent" && node.type !== "chat") return node
     const [model, ...rest] = node.model === undefined ? [] : named(node.model)
     const fallback_models = [...new Set([...rest, ...node.fallback_models.flatMap(named)])]
     return { ...node, ...(model === undefined ? {} : { model }), fallback_models }

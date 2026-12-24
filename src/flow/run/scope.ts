@@ -1,5 +1,5 @@
 import { atTime } from "../def/functions/clock.ts"
-import type { Json } from "../types.ts"
+import type { ChatState, Json, NodeState } from "../types.ts"
 import type { Fold } from "./fold.ts"
 import { unitKey } from "./fold.ts"
 
@@ -12,6 +12,7 @@ export function scopeOf(fold: Fold, node?: string, index?: number, now = (node =
   for (const state of Object.values(run.nodes)) {
     const worktree = fold.nodes[state.id]!.worktrees[unitKey(index)] ?? state.worktree
     nodes[state.id] = { output: state.output ?? null, status: state.status, error: (state.error as Json | undefined) ?? null, visit: state.visit, worktree: (worktree as Json | undefined) ?? null, failed: (state.failed as Json | undefined) ?? [], artifacts: (state.artifacts as Json | undefined) ?? [] }
+    if (state.chat) (nodes[state.id] as Scope).messages = messagesOf(state, index, fold.run.def.nodes.find((n) => n.id === state.id)!.for_each !== undefined)
   }
   const scope: Scope = atTime({ inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow }, state: fold.state ?? {} }, now)
   if (node !== undefined && index !== undefined) {
@@ -19,6 +20,13 @@ export function scopeOf(fold: Fold, node?: string, index?: number, now = (node =
     scope.index = index
   }
   return scope
+}
+
+/** `{by, text, at}` of a conversation; for a fan-out read from outside, one list per item. */
+function messagesOf(state: NodeState, index: number | undefined, many: boolean): Json {
+  const list = (chat?: ChatState) => (chat?.messages ?? []).map(({ by, text, at }) => ({ by, text, at }))
+  const own = state.chat!.find((c) => c.index === index)
+  return many && !own ? state.chat!.map(list) : list(own)
 }
 
 export function textOf(value: Json): string {

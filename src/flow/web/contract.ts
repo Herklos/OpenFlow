@@ -34,6 +34,13 @@ export type EventsPayload = { events: FlowEvent[] }
 /** GET /api/flow/runs/:id/log?node=&visit=&index=&offset= : bytes from offset, at most 256 KB. */
 export type LogPayload = { text: string; next: number; size: number }
 
+/**
+ * `chat` nodes. `run.nodes[id].chat` (one `ChatState`, or one per item) has the messages, `replying` while the agent is at
+ * work, `draft` while the written output waits for confirmation and `error` after a failed turn. A need with `request.chat`
+ * is the person's turn: answer with the gesture `say {run, node, index?, text}` or end it with `decide`.
+ */
+export type { ChatMessage, ChatState, ChatTurn } from "../types.ts"
+
 /** GET /api/flow/needs : human nodes and interrupted nodes, oldest first. */
 export type NeedItem = { run: string; flow: string; title?: string; node: string; node_title?: string; index?: number; request: HumanRequest }
 /** A provider no run uses until a person lifts it, and the runs that need it wait. */

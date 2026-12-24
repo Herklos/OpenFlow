@@ -114,6 +114,32 @@ export type HumanNode = NodeBase & {
   on_due?: string
 }
 
+/** A person and an agent talk until the person ends it with one of `options`. With `output`, the agent then writes it and the person confirms. */
+export type ChatNode = NodeBase & {
+  type: "chat"
+  provider: string
+  model?: string
+  fallback_models: string[]
+  agent?: string
+  system?: string
+  /** The instructions of the agent, not a message to the person. */
+  prompt: string
+  skills: string[]
+  output?: OutputSchema
+  /** Who speaks first. */
+  opens: "agent" | "person"
+  /** How many times the agent answers at most. */
+  max_turns: number
+  options: HumanOption[]
+  assignee?: string
+  /** Counted from the first question of the conversation. */
+  due?: string
+  remind?: string
+  access?: "write" | "read"
+  worktree_of?: string
+  env: Record<string, string>
+}
+
 export type SubflowNode = NodeBase & { type: "flow"; flow: string; inputs: Record<string, Json> }
 /** Computes values from templates. The output is the resolved map. */
 export type SetNode = NodeBase & { type: "set"; values: Record<string, Json>; /** Keys kept for later runs of this flow, read as `state.<key>`. */ save?: string[] }
@@ -125,7 +151,7 @@ export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: stri
 export type RecordAction = "create" | "update" | "get" | "find" | "delete"
 export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
 
-export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode
+export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode | ChatNode
 export type NodeType = FlowNode["type"]
 
 export type EdgeOn = "success" | "failure" | "always" | "exhausted"

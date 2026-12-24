@@ -42,7 +42,7 @@ export const doctor: Command = async (context, argv) => {
   row("ok", "flows", `${flows.length} found`)
   if (!problems.some((p) => p.severity === "error")) {
     // A provider that no agent node names does not stop a run.
-    const used = new Set(flows.flatMap((f) => (f.def?.nodes ?? []).flatMap((n) => (n.type === "agent" ? [n.provider] : []))))
+    const used = new Set(flows.flatMap((f) => (f.def?.nodes ?? []).flatMap((n) => (n.type === "agent" || n.type === "chat" ? [n.provider] : []))))
     for (const p of await checks(root, config)) {
       const unused = used.has(p.name) ? "" : " (no flow uses it)"
       for (const problem of p.problems) row(unused ? "warn" : "fail", "provider", `${p.name}: ${oneLine(problem, 500)}${unused}`)

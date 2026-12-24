@@ -13,7 +13,43 @@ export type NodeError = { code: string; message: string; retryable?: boolean; /*
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number }
 
 export type Attempt = { n: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; usage?: Usage; exit_code?: number }
-export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted"; assignee?: string; due?: string; remind?: string; on_due?: string }
+export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted"; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn }
+/** Set on the question of a `chat` node: it is the person's turn. `prompt` is what to read. */
+export type ChatTurn = {
+  /** Replies of the agent so far. */
+  turns: number
+  /** `max_turns` is reached: only a choice is left. */
+  full?: boolean
+  /** Why the last reply, or the writing of the output, failed. */
+  error?: string
+  /** The output the agent wrote, waiting to be confirmed, and the option chosen. */
+  draft?: Json
+  choice?: string
+  /** Nobody was told of this conversation yet, or something needs attention. */
+  notify?: boolean
+}
+
+export type ChatMessage = { by: "agent" | "person"; text: string; at: string; usage?: Usage; model?: string }
+/** The conversation of a `chat` node, or of one item of it. */
+export type ChatState = {
+  index?: number
+  messages: ChatMessage[]
+  /** The agent is at work: what is said now is answered in its next turn. */
+  replying: boolean
+  turns: number
+  /** The option chosen, while the output is written or waits for confirmation. */
+  ending?: { choice: string; note: string; by: string }
+  /** The written output that waits for the person to confirm it. */
+  draft?: Json
+  error?: NodeError
+  /** The provider's session, continued by the next turn. Without it the messages are replayed. */
+  session?: string
+  /** How many messages the running reply was given. */
+  asked?: number
+  /** When the person was first asked: `due` and `remind` count from here. */
+  since?: string
+  reminded?: boolean
+}
 
 /** `path` is relative to the run folder. */
 export type Artifact = { name: string; path: string; size: number; type: string; visit: number; index?: number }
@@ -29,6 +65,8 @@ export type NodeState = {
   output?: Json
   error?: NodeError
   request?: HumanRequest
+  /** `chat` nodes: one conversation, or one per item. */
+  chat?: ChatState[]
   /** Runs started by a `flow` node, one per item with for_each. */
   children: string[]
   items?: { total: number; done: number; failed: number; skipped?: number }
@@ -81,5 +119,7 @@ export type Gesture =
   | { type: "resume"; run: string }
   /** Restart a finished or failed run from `node`; upstream outputs are kept. */
   | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean; /** Yes, send the writes again that the run already sent. */ resend?: boolean }
+  /** A message of the person in the conversation of a `chat` node. */
+  | { type: "say"; run: string; node: string; index?: number; text: string }
   /** A person's change to a record. `base` is the hash they saw. */
   | { type: "record"; action: "create" | "update" | "delete"; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }

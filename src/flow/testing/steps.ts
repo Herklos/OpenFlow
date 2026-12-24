@@ -5,10 +5,11 @@ import { validateOutput } from "../def/index.ts"
 import { minimal } from "../providers/mock.ts"
 import { isTemplated } from "../def/spec.ts"
 import { checkFields, unrendered } from "../run/exec/human.ts"
-import type { FlowDef, FlowNode, HumanNode, Json } from "../types.ts"
+import type { ChatNode, FlowDef, FlowNode, HumanNode, Json } from "../types.ts"
 import type { Step } from "./file.ts"
 
 const KINDS = ["output", "fail", "choice", "run", "due"] as const
+const CHAT_STEP = ["says", "choice", "note", "output", "times"]
 const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
   agent: ["output", "fail"],
   script: ["output", "fail", "run"],
@@ -19,6 +20,7 @@ const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
   http: ["output", "fail"],
   tool: ["output", "fail"],
   record: ["output", "fail", "run"],
+  chat: [],
 }
 const SCRIPT_TEXT = ["stdout", "stderr", "exit_code"]
 
@@ -64,6 +66,7 @@ function checkChoice(problems: Problems, path: string, node: HumanNode, choice: 
 
 export function checkStep(problems: Problems, path: string, node: FlowNode, flows: Map<string, FlowDef>, raw: Json): Step | undefined {
   if (!isObject(raw)) return void problems.error(path, "must be a map such as {output: ...}")
+  if (node.type === "chat") return chatStep(problems, path, node, raw)
   knownKeys(problems, path, raw, [...KINDS, "times", "code", "note", "fields"])
   const reader = new Reader(problems, path, raw)
   const given = KINDS.filter((key) => Object.hasOwn(raw, key))
@@ -102,6 +105,24 @@ export function checkStep(problems: Problems, path: string, node: FlowNode, flow
   return { kind, choice, note: reader.string("note"), fields, times }
 }
 
+/** One conversation: what the person says, turn by turn, how they end it, and what the agent then writes. */
+function chatStep(problems: Problems, path: string, node: ChatNode, raw: Record<string, Json>): Step {
+  knownKeys(problems, path, raw, CHAT_STEP)
+  const reader = new Reader(problems, path, raw)
+  const choice = reader.string("choice")
+  if (choice !== undefined && !node.options.some((o) => o.id === choice)) {
+    problems.error(at(path, "choice"), `"${node.id}" has no option "${choice}": choose one of ${node.options.map((o) => o.id).join(", ")}`)
+  }
+  const says = reader.strings("says") ?? []
+  if (says.length > node.max_turns) problems.error(at(path, "says"), `"${node.id}" answers at most ${node.max_turns} times`)
+  const output = raw.output
+  if (output !== undefined) {
+    if (!node.output) problems.error(at(path, "output"), `"${node.id}" declares no output: the agent writes none`)
+    else for (const problem of validateOutput(node.output, output, { formats: true })) problems.error(at(path, "output"), `does not fit the output schema of "${node.id}": ${problem}`)
+  }
+  return { kind: "chat", says, choice, note: reader.string("note"), ...(output === undefined ? {} : { output }), times: reader.int("times", 1) }
+}
+
 /** Steps are used visit by visit. A step with `times` covers that many visits; the last one without it repeats. */
 export function pick(steps: Step[] | undefined, visit: number): Step | undefined {
   let left = visit
@@ -127,6 +148,7 @@ export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json
     return { id: "TEST-1", kind: node.kind, title: "", status: "", fields: {}, body: "", created_at: "", updated_at: "", updated_by: "" }
   }
   if (node.type === "http") return { status: 200, headers: {}, body: node.output ? minimal(node.output) : node.output_as === "text" ? "" : null }
+  if (node.type === "chat") return node.output ? minimal(node.output) : {}
   if (node.type === "tool") return node.output ? minimal(node.output) : {}
   if (textScript(node)) return { stdout: "", stderr: "", exit_code: 0 }
   if ((node.type === "agent" || node.type === "script") && node.output) return minimal(node.output)

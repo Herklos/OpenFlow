@@ -138,6 +138,7 @@ export function readGesture(value: unknown): Gesture {
   if (g.type === "start") return { type: "start", flow: text("flow", FLOW_NAME), inputs: map("inputs") ?? {}, run: optional("run", RUN_ID), title: optional("title"), trigger: "manual" }
   const run = text("run", RUN_ID)
   if (g.type === "decide") return { type: "decide", run, node: text("node", node), index: whole("index"), visit: whole("visit"), choice: text("choice"), note: optional("note", undefined, 20_000), fields: map("fields"), by: "you" }
+  if (g.type === "say") return { type: "say", run, node: text("node", node), index: whole("index"), text: text("text", undefined, 20_000) }
   if (g.type === "cancel") return { type: "cancel", run, note: optional("note", undefined, 20_000) }
   if (g.type === "pause" || g.type === "resume") return { type: g.type, run }
   if (g.type === "retry") {
@@ -154,6 +155,7 @@ const STATUS: Record<string, number> = {
   invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, invalid_run: 422, no_node: 422,
   unknown_record: 404, unknown_kind: 404, conflict: 409, linked: 409,
   resends_writes: 409,
+  busy: 409, turns_exhausted: 409, not_chat: 422, invalid_text: 422,
   invalid_kind: 422, invalid_record: 422, missing_link: 422, unsafe_path: 422,
   closed: 503,
 }
@@ -162,6 +164,8 @@ const STATUS: Record<string, number> = {
 function refuseResend(root: string, gesture: Gesture) {
   if (gesture.type !== "retry" || gesture.resend) return
   const run = readRun(root, gesture.run)
+  // A run at work only tries a failed reply again: nothing is sent twice.
+  if (run && !["succeeded", "failed", "cancelled"].includes(run.status)) return
   const plan = run && retryPlan(run, gesture.node)
   if (!run || !plan || "error" in plan) return
   const writes = resends((id) => readRun(root, id), run, plan.reset, !!gesture.all)

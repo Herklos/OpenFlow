@@ -13,6 +13,7 @@ export type Step = { times?: number } & (
   | { kind: "run" }
   /** The due date passes before anyone answers. */
   | { kind: "due" }
+  | { kind: "chat"; says: string[]; choice?: string; note?: string; output?: Json }
 )
 
 export type Expect = {

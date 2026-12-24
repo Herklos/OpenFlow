@@ -5,6 +5,7 @@ import { listRuns, readEvents, readNeeds, readRun } from "../run/index.ts"
 import type { Gesture, Json, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { clean, oneLine, type Context } from "./common.ts"
+import { chatAnswer } from "../talk/answer.ts"
 import { askedLine } from "../run/state/due.ts"
 
 export type Follow = {
@@ -18,6 +19,8 @@ export type Follow = {
   alive: () => boolean
   /** Set when a person can answer here. */
   decide?: (gesture: Gesture) => Promise<string | undefined>
+  /** Takes the person's answer in place of the question-by-question prompt. */
+  ask?: (needs: NeedItem[]) => Promise<Gesture | undefined>
 }
 
 export type Outcome = { run?: RunState; needs: NeedItem[]; lost?: boolean; /** Only a date this far off moves the run. */ until?: string }
@@ -45,6 +48,12 @@ export function treeOf(root: string, id: string): RunState[] {
 function describe(type: string, data: any): string | undefined {
   const at = data.index === undefined ? data.node : `${data.node}[${data.index}]`
   const why = data.error ? `: ${oneLine(data.error.message ?? data.error.code)}` : ""
+  if (type === "chat_message") return data.by === "agent" ? `${at}: ${clean(data.text).replace(/\n/g, "\n    ")}` : undefined
+  if (type === "node_waiting" && data.request?.chat) {
+    const { error, draft, full } = data.request.chat
+    const more = error || draft !== undefined || full ? `\n${clean(data.request.prompt).replace(/^/gm, "    ")}` : ""
+    return `${[`${at} is your turn`, askedLine(data.request)].filter(Boolean).join(", ")}${more}`
+  }
   if (type === "node_started") return `${data.node} started${data.visit > 1 ? ` (visit ${data.visit})` : ""}${data.left_out ? `, ${data.left_out} done in earlier runs left out` : ""}`
   if (type === "node_finished") return `${data.node} ${data.status}${why}`
   if (type === "node_skipped") return `${data.node} skipped`
@@ -66,6 +75,7 @@ async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promi
   reader.on("close", () => stop.abort())
   const question = (text: string) => reader.question(text, { signal: AbortSignal.any([signal, stop.signal]) })
   try {
+    if (need.request.chat) return await chatAnswer(need, () => question("you> "), context.out)
     const { options, fields, prompt } = need.request
     context.out(`\n${need.node}: ${clean(prompt)}`)
     if (askedLine(need.request)) context.out(`  ${oneLine(askedLine(need.request))}`)
@@ -144,7 +154,7 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
     settled = stamp
     if (steady >= 2) {
       if (far) return { run, needs, until: date }
-      const gesture = options.decide && needs[0] ? await ask(context, needs[0], signal) : undefined
+      const gesture = options.decide && needs[0] ? await (options.ask ? options.ask(needs) : ask(context, needs[0], signal)) : undefined
       if (!gesture) return { run, needs }
       const refused = await options.decide!(gesture)
       if (refused) context.err(refused)

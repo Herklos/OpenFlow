@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import { ConnectError } from "../connect/error.ts"
 import { renderTemplate } from "../def/index.ts"
 import { withArtifacts } from "./artifacts/collect.ts"
+import { launchChat } from "../talk/turn.ts"
 import type { AgentNode, FlowNode, HttpNode, ScriptNode, SubflowNode, ToolNode } from "../types.ts"
 import { runAgent } from "./exec/agent.ts"
 import { prepareChild } from "./exec/flow.ts"
@@ -33,7 +34,7 @@ export function createChild(host: Host, live: Live, node: SubflowNode, at: Posit
 }
 
 /** The worktree of `worktree_of`: the same item when both fan out, else the node's latest. */
-function borrowed(fold: Fold, id: string, index?: number): Worktree | undefined {
+export function borrowed(fold: Fold, id: string, index?: number): Worktree | undefined {
   return fold.nodes[id]?.worktrees[unitKey(index)] ?? fold.run.nodes[id]?.worktree
 }
 
@@ -45,6 +46,7 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
   const at: Position = { node: node.id, visit: state.visit, index, attempt: (meta.units[unitKey(index)]?.attempts ?? 0) + 1 }
   const scope = scopeOf(live.fold, node.id, index)
   const worktree = node.type === "agent" && node.isolation === "worktree" ? meta.worktrees[unitKey(index)] ?? planWorktree(root, config, live.id, node.id, index) : undefined
+  if (node.type === "chat") return launchChat(host, live, node, at, scope)
   const model = node.type === "agent" ? node.model ?? config.providers[node.provider]?.model : undefined
   const item = index === undefined ? undefined : meta.items?.[index]
   host.emit(live, "attempt_started", { ...at, model, worktree, ...(item === undefined ? {} : { item }) })

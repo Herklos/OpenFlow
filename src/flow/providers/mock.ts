@@ -52,6 +52,12 @@ export function minimal(schema: OutputSchema, items = 0): Json {
   return Object.fromEntries((schema.required ?? []).map((key) => [key, minimal(schema.properties?.[key] ?? { type: "string" }, items)]))
 }
 
+function talk(said: string[]): string {
+  if (!said.length) return "Mock question: what would you like to talk about?"
+  const heard = said.join(" ").replace(/\s+/g, " ")
+  return `Mock reply: you said "${heard.length > 80 ? `${heard.slice(0, 79)}…` : heard}". Say more, or end the conversation.`
+}
+
 const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, reject) => {
   const onAbort = () => { clearTimeout(timer); reject(cancelled()) }
   const timer = setTimeout(() => { signal.removeEventListener("abort", onAbort); done() }, ms)
@@ -94,7 +100,7 @@ export class MockProvider implements AgentProvider {
       throw new ProviderError(f.code ?? "mock_failure", f.message ?? "scripted failure", f.kind ?? "agent", f.retryable ?? true)
     }
     const schema = step.reply === undefined ? findSchema(request.prompt) : undefined
-    const reply = step.reply ?? (schema ? minimal(schema, this.config.items) : `mock reply for ${request.node} (visit ${request.visit})`)
+    const reply = step.reply ?? (schema ? minimal(schema, this.config.items) : request.chat ? talk(request.chat.said) : `mock reply for ${request.node} (visit ${request.visit})`)
     const text = typeof reply === "string" ? reply : JSON.stringify(reply)
     const session = request.session ?? `mock-${request.run}-${request.node}-${++this.count}`
     onEvent({ kind: "text", text, session })

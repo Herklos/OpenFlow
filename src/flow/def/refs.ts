@@ -9,7 +9,7 @@ export type Allowed = { item?: boolean; edge?: boolean; record?: boolean; secret
 /** `refs` collects what was read, to check it against the output schemas once every node is parsed. */
 export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; /** Keys some set node saves. */ saved?: Set<string>; refs?: { path: string; ref: string }[] }
 
-const NODE_FIELDS = ["output", "status", "error", "visit", "worktree", "failed", "artifacts"]
+const NODE_FIELDS = ["output", "status", "error", "visit", "worktree", "failed", "artifacts", "messages"]
 
 export function checkExpression(ctx: RefContext, path: string, expression: string, allowed: Allowed = {}): void {
   let found: string[]
@@ -77,6 +77,7 @@ function shapeOf(node: FlowNode): Shape {
   else if (node.type === "human") {
     shape = { type: "object", properties: { ...fields(["choice", "note", "by"]), fields: { type: "object", properties: fields(Object.keys(node.fields)) } } }
   }
+  else if (node.type === "chat") shape = { type: "object", properties: { ...node.output?.properties, ...fields(["choice", "turns"]) } }
   else if (node.type === "record") shape = recordShape(node.action)
   else if (node.type === "http") shape = { type: "object", properties: { ...fields(["status", "headers"]), body: node.output ?? {} } }
   else if (node.type === "tool") shape = node.output ?? {}

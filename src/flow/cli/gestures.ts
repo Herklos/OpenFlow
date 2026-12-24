@@ -6,6 +6,7 @@ import { readNeeds, readRun } from "../run/index.ts"
 import { resendLine, resends, retryPlan } from "../run/items/resend.ts"
 import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
+import { failedChats } from "../talk/gesture.ts"
 import { CliError, findRun, pairs, parse, projectConfig, projectRoot, QUEUED, USAGE, whole, type Command, type Context } from "./common.ts"
 import { fieldValue, treeOf } from "./follow.ts"
 import { applyHere, carry, decideCommand, openHost } from "./hosting.ts"
@@ -26,7 +27,7 @@ async function send(context: Context, root: string, gesture: Owned, done: string
 }
 
 /** A gesture that lets a run move: with no host, one is started and the run is followed from its top. */
-async function move(context: Context, root: string, run: RunState, gesture: Owned, done: string, detach: boolean): Promise<number> {
+export async function move(context: Context, root: string, run: RunState, gesture: Owned, done: string, detach: boolean): Promise<number> {
   const host = detach ? undefined : await openHost(context, root)
   if (!host) return send(context, root, gesture, done)
   let top = run
@@ -94,7 +95,8 @@ type Control = "cancel" | "pause" | "resume" | "retry"
 function refusal(run: RunState, type: Control, node?: string): string | undefined {
   const ended = run.status === "succeeded" || run.status === "failed" || run.status === "cancelled"
   if (type === "retry") {
-    if (!ended) return `run ${run.id} has not ended (it is ${run.status}): retry works on a finished run`
+    if (!ended && failedChats(run, node).length) return
+    if (!ended) return `run ${run.id} has not ended (it is ${run.status}): retry works on a finished run, and on a conversation whose reply failed`
     if (run.parent) return `retry the parent run ${run.parent.run}`
     const plan = retryPlan(run, node)
     return "error" in plan ? plan.message : undefined
@@ -116,7 +118,7 @@ const control = (type: Control): Command => async (context, argv) => {
   const note = type === "cancel" ? args.text("note") : undefined
   const all = type === "retry" && args.flag("all")
   const yes = type === "retry" && args.flag("yes")
-  if (type === "retry") {
+  if (type === "retry" && ["succeeded", "failed", "cancelled"].includes(run.status)) {
     const plan = retryPlan(run, node)
     const writes = "error" in plan ? [] : resends((id) => readRun(root, id), run, plan.reset, all)
     if (writes.length) {

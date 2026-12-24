@@ -95,10 +95,10 @@ export function checkStructure(problems: Problems, nodes: FlowNode[], edges: Flo
     if (!node || seen.has(id)) return false
     seen.add(id)
     if (node.type === "agent" && node.isolation === "worktree") return true
-    return (node.type === "agent" || node.type === "script") && node.worktree_of !== undefined && isolated(node.worktree_of, seen)
+    return (node.type === "agent" || node.type === "script" || node.type === "chat") && node.worktree_of !== undefined && isolated(node.worktree_of, seen)
   }
   for (const node of nodes) {
-    if ((node.type === "agent" || node.type === "script") && node.worktree_of !== undefined) {
+    if ((node.type === "agent" || node.type === "script" || node.type === "chat") && node.worktree_of !== undefined) {
       const path = `nodes.${node.id}.worktree_of`
       if (!byId.has(node.worktree_of)) problems.error(path, `unknown node "${node.worktree_of}"`)
       else if (!isolated(node.worktree_of, new Set([node.id]))) problems.error(path, `"${node.worktree_of}" has no worktree`)

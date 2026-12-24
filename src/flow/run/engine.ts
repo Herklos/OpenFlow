@@ -7,6 +7,7 @@ import type { NeedItem } from "../web/contract.ts"
 import { act, finishRun } from "./act.ts"
 import { Budgets } from "./budget.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
+import { chatOf } from "../talk/transcript.ts"
 import { applyEvent, foldAll, TERMINAL, unitKey } from "./fold.ts"
 import { copyKeptFiles } from "./items/kept.ts"
 import type { Kept } from "./items/remember.ts"
@@ -70,6 +71,7 @@ export class Engine {
       if (!meta.active) continue
       for (const unit of Object.values(meta.units)) {
         if (unit.state !== "running" || unit.request || unit.until || unit.child) continue
+        if (chatOf(live.fold.run.nodes[node]!, unit.index)?.replying === false) continue
         this.emit(live, "node_interrupted", { node, visit: live.fold.run.nodes[node]!.visit, index: unit.index, attempt: unit.attempts })
       }
     }
@@ -210,7 +212,9 @@ export class Engine {
         if (this.closed) return
         if (live.jobs.get(key)?.controller === controller) {
           live.jobs.delete(key)
-          this.emit(live, "attempt_finished", { ...at, ...outcome })
+          const { reply, ...ended } = outcome
+          if (reply !== undefined) this.emit(live, "chat_message", { ...at, by: "agent", text: reply, usage: ended.usage, model: ended.model })
+          this.emit(live, "attempt_finished", { ...at, ...ended })
         }
         this.pump()
       })
@@ -259,7 +263,7 @@ export class Engine {
       for (const node of fold.run.def.nodes) {
         const meta = fold.nodes[node.id]!
         if (!meta.active || !executes(node)) continue
-        const n = Object.values(meta.units).filter((u) => u.state === "running").length
+        const n = Object.values(meta.units).filter((u) => u.state === "running" && !u.request).length
         executing += n
         if (other === live) executingHere += n
       }

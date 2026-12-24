@@ -40,6 +40,8 @@ export const USAGE = {
   test: "test [flow] [--case name] [--json] | test --init <flow>",
   stats: "stats [--days n] [--flow name] [--json]",
   decide: "decide <run> [node] <choice> [--note t] [--field k=v]... [--index n] [--detach]",
+  talk: "talk <run> [node] [--index n]",
+  say: "say <run> [node] <text> [--index n] [--detach]",
   cancel: "cancel <run> [--note t] [--detach]",
   pause: "pause <run> [--detach]",
   resume: "resume <run> [--detach]",

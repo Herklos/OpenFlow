@@ -1,9 +1,10 @@
 // What can be said about a sign-in and the models flows name.
+import { asksModel, type Talker } from "../talk/node.ts"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { PROVIDER_ENV } from "../../credentials.ts"
 import { didYouMean, locate } from "../def/check.ts"
-import type { AgentNode, FlowsConfig, LoadedFlow, Problem } from "../types.ts"
+import type { FlowsConfig, LoadedFlow, Problem } from "../types.ts"
 import type { Catalog, ProviderOffer } from "./types.ts"
 
 /** The exact next step when a sign-in is missing. */
@@ -15,7 +16,7 @@ export function nextStep(id: string, offer?: Pick<ProviderOffer, "env" | "login"
 }
 
 /** The models a node may call with an opencode provider, names resolved, with the name that led to each. */
-export function modelsOf(node: AgentNode, config: FlowsConfig): { model: string; via?: string }[] {
+export function modelsOf(node: Talker, config: FlowsConfig): { model: string; via?: string }[] {
   const asked = [node.model ?? config.providers[node.provider]?.model, ...node.fallback_models].filter((m): m is string => !!m)
   return asked.flatMap((name) => (config.models && Object.hasOwn(config.models, name) ? config.models[name]!.map((model) => ({ model, via: name })) : [{ model: name }]))
 }
@@ -30,7 +31,7 @@ export function modelWarnings(root: string, config: FlowsConfig, flow: LoadedFlo
   const listed = new Set(catalog.models.map((m) => m.provider))
   const out: Problem[] = []
   for (const node of flow.def?.nodes ?? []) {
-    if (node.type !== "agent" || config.providers[node.provider]?.type !== "opencode") continue
+    if (!asksModel(node) || config.providers[node.provider]?.type !== "opencode") continue
     for (const { model, via } of modelsOf(node, config)) {
       const at = model.indexOf("/")
       const provider = model.slice(0, at)
