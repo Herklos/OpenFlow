@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a sent newsletter is remembered
+    records: { article: [ { title: One, status: published }, { title: Two, status: published, url: "https://example.test/two" } ] }
+    nodes:
+      send: { choice: sent }
+    expect:
+      path: [fresh, draft, send, mark]
+      outputs: { choice: sent }
+  - name: nothing new, nothing written
+    expect:
+      skipped: [draft, send]
+  - name: by default it is not sent
+    records: { article: [ { title: One, status: published } ] }
+    expect:
+      path: [draft, send]
+      skipped: [mark]
+  - name: redrafting stops after three rounds
+    records: { article: [ { title: One, status: published } ] }
+    nodes:
+      send: { choice: redo }
+    expect:
+      visits: { draft: 4, skipped: 1 }

@@ -1,0 +1,21 @@
+version: 1
+title: Refresh old pages
+description: Each week, look at published articles not confirmed for six months and ask what to do with them. It changes nothing on your site.
+triggers:
+  - { type: schedule, cron: "0 9 * * 1" }
+nodes:
+  stale:
+    type: record
+    action: find
+    kind: article
+    where: "record.status == 'published' && days_between(default(record.checked_on, default(record.publish_on, date(record.created_at))), today()) >= 180 && (!record.asked_on || days_between(record.asked_on, today()) >= 30)"
+    limit: 5
+  audit:
+    type: flow
+    flow: content-refresh-one
+    for_each: { items: nodes.stale.output, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { article: "{{ item.id }}" }
+edges:
+  - stale -> audit
+outputs:
+  stale: len(nodes.stale.output)

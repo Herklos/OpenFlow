@@ -1,0 +1,57 @@
+version: 1
+title: Newsletter
+description: Draft a newsletter from published articles not yet in one. A person sends it, or not.
+inputs:
+  note: { type: string, title: "What to lead with", format: multiline, default: "" }
+nodes:
+  fresh:
+    type: record
+    action: find
+    kind: article
+    where: "record.status == 'published' && !record.newsletter_on && (!record.publish_on || record.publish_on <= today())"
+    sort: -publish_on
+    limit: 8
+  draft:
+    type: agent
+    model: writer
+    prompt_file: content-newsletter.md
+    output:
+      type: object
+      required: [subject, preview, body]
+      properties:
+        subject: { type: string }
+        preview: { type: string }
+        body: { type: string, format: markdown }
+  send:
+    type: human
+    prompt: |
+      Subject: {{ nodes.draft.output.subject }}
+      Preview: {{ nodes.draft.output.preview }}
+
+      {{ nodes.draft.output.body }}
+
+      {{ len(where(nodes.fresh.output, 'fields.url', null)) > 0 ? 'Some articles have no URL on their record: check the links.' : '' }}
+      Send it with your mail tool, then say what you did.
+    options:
+      - { id: sent, label: I sent it }
+      - { id: redo, label: Draft it again }
+      - { id: skip, label: Do not send, recommended: true }
+  # To send from here, add an `http` (or `tool`) node between `send` and `mark`.
+  mark:
+    type: record
+    action: update
+    kind: article
+    for_each: { items: nodes.fresh.output }
+    record: "{{ item.id }}"
+    fields: { newsletter_on: "{{ today() }}" }
+  skipped:
+    type: set
+    values: { sent: false }
+edges:
+  - { from: fresh, to: draft, when: "len(output) > 0" }
+  - draft -> send
+  - { from: send, to: mark, when: "output.choice == 'sent'" }
+  - { from: send, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: send, to: skipped, on: exhausted }
+outputs:
+  choice: nodes.send.output.choice

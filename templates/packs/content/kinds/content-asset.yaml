@@ -1,0 +1,14 @@
+# Nothing should be published with an asset still "needed": set the source and licence, then mark it cleared.
+version: 1
+title: Article assets
+prefix: MED
+statuses:
+  - { id: needed }
+  - { id: cleared, title: "Ready, rights cleared", done: true }
+  - { id: unused, title: Not used, done: true }
+fields:
+  article: { type: link, kind: article }
+  type: { type: string, enum: [image, screenshot, chart, video, quote, other], default: image }
+  alt_text: { type: string, title: Alt text }
+  source: { type: string }
+  licence: { type: string, title: Licence or permission }

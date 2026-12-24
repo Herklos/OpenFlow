@@ -1,0 +1,7 @@
+name: content
+version: "1.0.0"
+title: Content
+description: Take an idea to a checked article, translate it, refresh old pages and put a newsletter together. A person approves everything before it is published or sent.
+field: content
+needs:
+  models: [writer, reviewer]
