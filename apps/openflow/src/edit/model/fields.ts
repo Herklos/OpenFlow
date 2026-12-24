@@ -41,7 +41,7 @@ function keepStyles(made: unknown, before: unknown): void {
 
 const empty = (value: Plain | undefined): boolean => value === undefined || value === "" || (Array.isArray(value) && !value.length)
 
-function assign(doc: Document, map: YAMLMap, path: Path, value: Plain | undefined): void {
+function assign(doc: Document, map: YAMLMap, path: Path, value: Plain | undefined, parent = ""): void {
   const [head, ...rest] = path
   const key = String(head)
   const found = map.get(key, true)
@@ -56,7 +56,9 @@ function assign(doc: Document, map: YAMLMap, path: Path, value: Plain | undefine
     if (empty(value)) return
     const made = new YAMLMap()
     made.flow = false
-    if (isScalar(child) && LONG[key]) made.set(doc.createNode(LONG[key]), scalar(child.value as Plain, child))
+    // `q: string` under `inputs` or `fields` is short for `{ type: string }`.
+    const long = parent === "inputs" || parent === "fields" ? "type" : LONG[key]
+    if (isScalar(child) && long) made.set(doc.createNode(long), scalar(child.value as Plain, child))
     if (map.has(key)) map.set(key, made)
     else map.set(doc.createNode(key), made)
     child = made
@@ -67,12 +69,12 @@ function assign(doc: Document, map: YAMLMap, path: Path, value: Plain | undefine
     if (!deeper.length) {
       if (value === undefined) child.items.splice(at, 1)
       else child.items[at] = build(doc, value, child.items[at]) as never
-    } else if (isMap(child.items[at])) assign(doc, child.items[at] as YAMLMap, deeper, value)
+    } else if (isMap(child.items[at])) assign(doc, child.items[at] as YAMLMap, deeper, value, key)
     return
   }
   const inner = child as YAMLMap
   if (!inner.items.length) inner.flow = false
-  assign(doc, inner, rest, value)
+  assign(doc, inner, rest, value, key)
   if (empty(value) && !inner.items.length && PRUNE.has(key)) map.delete(key)
 }
 

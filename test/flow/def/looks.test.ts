@@ -121,3 +121,13 @@ test("an empty string to an optional number, date or record input counts as not 
   assert.deepEqual(given, { inputs: { d: "2027-01-01", s: "", r: 1 }, problems: [] })
   assert.match(checkInputs({ inputs }, { r: "" }).problems[0]!.message, /expected number/)
 })
+
+test("an input, a field and a kind field may be written as their type", async () => {
+  const { inputSpecs } = await import("../../../src/flow/def/spec.ts")
+  const { Problems } = await import("../../../src/flow/def/check.ts")
+  const problems = new Problems()
+  assert.deepEqual(inputSpecs(problems, "inputs", { q: "string", n: "number", j: "json", b: "boolean" }), { q: { type: "string" }, n: { type: "number" }, j: { type: "json" }, b: { type: "boolean" } })
+  assert.deepEqual(problems.list, [])
+  inputSpecs(problems, "inputs", { q: "text" })
+  assert.match(problems.list[0]!.message, /must be a type \(string, number, boolean, json\)/)
+})

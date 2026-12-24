@@ -23,7 +23,7 @@ Ids match `[a-z][a-z0-9_-]*`. Unknown keys are errors. Every file starts with `v
 
 Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers`, `budget` (`cost_usd`, `tokens`, `day_cost_usd`), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
 
-Inputs and human `fields`: `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`.
+Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`.
 `format`: `multiline markdown code diff date datetime email url` (string), `money percent duration` (number; `unit: EUR` with money), `list` (json). `kind: invoice` makes the value the id of a record.
 
 Edges: `a -> b -> c`, or `{ from, to, on: success|failure|always|exhausted, when, label, loop: { max, renew } }`.

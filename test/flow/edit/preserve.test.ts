@@ -114,3 +114,11 @@ test("the first step takes the place of an untouched placeholder, and only of th
   assert.deepEqual(Object.keys(data(addStep(touched, { after: "start" }, "agent").source).nodes), ["start", "agent"])
   assert.equal(isPlaceholder(newFlow("demo")), false)
 })
+
+test("an input written as its type stays so, and is written out when a setting of it is", async () => {
+  const { modelOf } = await import("../../../apps/openflow/src/edit/model/graph.ts")
+  const short = "version: 1\ninputs:\n  q: string # the question\n  n: number\nnodes:\n  a: { type: set, values: {} }\n"
+  assert.deepEqual(modelOf(short, "f")!.def.inputs, { q: { type: "string" }, n: { type: "number" } })
+  const made = setField(short, { kind: "flow" }, ["inputs", "n", "required"], true)
+  assert.match(made, /q: string # the question\n  n:\n    type: number\n    required: true\n/)
+})

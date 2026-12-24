@@ -7,18 +7,22 @@ import { formatProblem, looks } from "./value/look.ts"
 /** A default that is rendered when a question is asked. */
 export const isTemplated = (value: Json | undefined): boolean => value !== undefined && JSON.stringify(value).includes("{{")
 
+const TYPES = ["string", "number", "boolean", "json"] as const
+
 /** `inputs` and human `fields`. With `template`, a default may be a template, which it checks. */
 export function inputSpecs(problems: Problems, path: string, value: Record<string, Json>, template?: (path: string, value: Json) => void): Record<string, InputSpec> {
-  return Object.fromEntries(Object.entries(value).map(([name, raw]): [string, InputSpec] => {
+  return Object.fromEntries(Object.entries(value).map(([name, written]): [string, InputSpec] => {
+    // `q: string` is `q: { type: string }`.
+    const raw = TYPES.includes(written as InputSpec["type"]) ? { type: written } : written
     const where = at(path, name)
     if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name) || name === "__proto__") problems.error(where, `invalid name "${name}"`)
     if (!isObject(raw)) {
-      problems.error(where, "must be a map such as {type: string}")
+      problems.error(where, `must be a type (${TYPES.join(", ")}) or a map such as {type: string}`)
       return [name, { type: "string" }]
     }
     knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when"])
     const reader = new Reader(problems, where, raw)
-    const type = reader.oneOf("type", ["string", "number", "boolean", "json"] as const) ?? "string"
+    const type = reader.oneOf("type", TYPES) ?? "string"
     if (reader.get("type") === undefined) problems.error(at(where, "type"), "is required")
     const spec: InputSpec = { type, ...looks(reader, type, "json") }
     const items = reader.strings("items")
