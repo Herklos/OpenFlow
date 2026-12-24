@@ -1,6 +1,8 @@
 // Decides the next step from the folded state alone. It changes nothing: the engine journals, then acts.
+import { chatOf } from "../talk/transcript.ts"
+import { asksModel, type Talker } from "../talk/node.ts"
 import { forwardIn, out, startNodes } from "../def/index.ts"
-import type { AgentNode, FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
+import type { FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
 import { duePlan } from "./state/due.ts"
 import { TERMINAL, unitKey, type Fold, type NodeMeta, type Unit } from "./fold.ts"
 
@@ -14,6 +16,7 @@ export type Action =
   | { t: "start_unit"; node: string; index?: number }
   | { t: "fail_unit"; node: string; index?: number; error: NodeError }
   | { t: "ask"; node: string; index?: number }
+  | { t: "chat_wait"; node: string; index?: number }
   | { t: "wait_done"; node: string; index?: number }
   | { t: "expire"; node: string; index?: number }
   | { t: "remind"; node: string; index?: number }
@@ -31,23 +34,24 @@ export type World = {
   executingHere: number
   child(id: string): RunState | undefined
   /** A daily cap leaves no room for this agent node until a running attempt ends. */
-  waits?(node: AgentNode): boolean
+  waits?(node: Talker): boolean
   /** No due date or reminder acts by itself (`openflow test`). */
   holdDue?: boolean
 }
 
 export type Plan = { action?: Action; wake?: number; blocked: boolean }
 
-export const executes = (node: FlowNode) => node.type === "agent" || node.type === "script" || node.type === "http" || node.type === "tool"
+export const executes = (node: FlowNode) => asksModel(node) || node.type === "script" || node.type === "http" || node.type === "tool"
 
 /** Nodes whose interrupted attempt is not simply made again. */
 const careful = (node: FlowNode) => executes(node) || node.type === "set" || node.type === "flow"
 /** A write that had left is never sent again by itself, whatever the node says. */
 const interrupted = (node: FlowNode, unit: Unit) => (unit.sent && node.on_interrupt === "rerun" ? "ask" : node.on_interrupt)
 
-export function exhaustedUnit(node: FlowNode, unit: Unit): boolean {
-  return unit.state === "failed" && (unit.failures > node.retry.max || unit.error?.retryable === false)
-}
+const spent = (node: FlowNode, unit: Unit) => unit.state === "failed" && (unit.failures > node.retry.max || unit.error?.retryable === false)
+
+/** A conversation is never given up: after the retries it goes back to the person. */
+export const exhaustedUnit = (node: FlowNode, unit: Unit) => node.type !== "chat" && spent(node, unit)
 
 const gaveUp = (node: FlowNode, unit: Unit | undefined) => !!unit && exhaustedUnit(node, unit)
 
@@ -111,8 +115,11 @@ export function plan(fold: Fold, world: World): Plan {
     const total = node.for_each ? (meta.items?.length ?? 0) : 1
     for (const unit of units) {
       const at = { node: node.id, index: unit.index }
+      const talk = node.type === "chat" ? chatOf(run.nodes[node.id]!, unit.index) : undefined
+      // Neither the person's turn nor the agent's: ask the person.
+      if (node.type === "chat" && ((unit.state === "running" && !unit.request && !talk?.replying) || spent(node, unit))) return give({ t: "chat_wait", ...at })
       if (unit.state === "running") {
-        if (node.timeout_ms !== undefined) {
+        if (node.timeout_ms !== undefined && (node.type !== "chat" || talk?.replying)) {
           const deadline = Date.parse(unit.started_at!) + node.timeout_ms
           if (deadline <= world.now) return give({ t: "fail_unit", ...at, error: { code: "timeout", message: `timed out after ${node.timeout_ms} ms` } })
           wake(deadline)
@@ -185,7 +192,7 @@ export function plan(fold: Fold, world: World): Plan {
         open++
       }
       if (!due.length) continue
-      if ((executes(node) && (world.executing >= world.config.max_executions || world.executingHere >= run.def.concurrency)) || (node.type === "agent" && world.waits?.(node))) {
+      if ((executes(node) && (world.executing >= world.config.max_executions || world.executingHere >= run.def.concurrency)) || (asksModel(node) && world.waits?.(node))) {
         result.blocked = true
         continue
       }

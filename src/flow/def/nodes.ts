@@ -1,4 +1,5 @@
 import { checkRecordSpecs } from "../records/inputs.ts"
+import { CHAT_KEYS, parseChat } from "../talk/parse.ts"
 import { HTTP_KEYS, parseConnectNode, TOOL_KEYS } from "../connect/nodes.ts"
 import { globProblem } from "../run/artifacts/glob.ts"
 import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
@@ -13,7 +14,7 @@ import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.t
 
 export type NodeContext = RefContext & { root: string; config: FlowsConfig }
 
-export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file", "search"] as const
+export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file", "search", "chat"] as const
 type NodeType = (typeof NODE_TYPES)[number]
 
 const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", "timeout_ms", "on_interrupt", "for_each", "ui"]
@@ -31,6 +32,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
   search: [...BASE, ...SEARCH_KEYS],
   http: [...BASE, ...HTTP_KEYS],
   tool: [...BASE, ...TOOL_KEYS],
+  chat: [...BASE.filter((key) => key !== "on_interrupt"), ...CHAT_KEYS],
 }
 
 /** Keys that replace each other: a default for one must not collide with the node's own other. */
@@ -45,7 +47,7 @@ export function withDefaults(node: Record<string, Json>, defaults: Record<string
 }
 
 /** The inline text of `key`, or the content of the file named by `<key>_file`. */
-function inline(ctx: NodeContext, reader: Reader, key: "prompt" | "system"): string | undefined {
+export function inline(ctx: NodeContext, reader: Reader, key: "prompt" | "system"): string | undefined {
   const text = reader.string(key)
   const file = reader.string(`${key}_file`)
   if (file === undefined) return text
@@ -55,6 +57,23 @@ function inline(ctx: NodeContext, reader: Reader, key: "prompt" | "system"): str
   if ("text" in read) return read.text
   ctx.problems.error(path, read.error)
   return ""
+}
+
+export function providerName(ctx: NodeContext, reader: Reader): string {
+  const { config } = ctx
+  const names = Object.keys(config.providers)
+  const provider = reader.string("provider") ?? config.default_provider ?? (names.length === 1 ? names[0] : undefined)
+  if (provider === undefined) ctx.problems.error(at(reader.path, "provider"), "is required: there are several providers and no default_provider")
+  else if (!Object.hasOwn(config.providers, provider)) ctx.problems.error(at(reader.path, "provider"), `unknown provider "${provider}"`)
+  return provider ?? ""
+}
+
+export function skillNames(ctx: NodeContext, reader: Reader): string[] {
+  const skills = reader.strings("skills") ?? []
+  for (const skill of skills) {
+    if (!validId(skill) || "error" in resolveFlowFile(ctx.root, "skills", `${skill}/SKILL.md`)) ctx.problems.error(at(reader.path, "skills"), `unknown skill "${skill}"`)
+  }
+  return skills
 }
 
 const set = <T extends object>(target: T, values: Record<string, unknown>): T => {
@@ -142,21 +161,15 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
   }
 
   if (type === "agent") {
-    const names = Object.keys(config.providers)
-    const provider = reader.string("provider") ?? config.default_provider ?? (names.length === 1 ? names[0] : undefined)
-    if (provider === undefined) problems.error(at(path, "provider"), "is required: there are several providers and no default_provider")
-    else if (!Object.hasOwn(config.providers, provider)) problems.error(at(path, "provider"), `unknown provider "${provider}"`)
+    const provider = providerName(ctx, reader)
     const independent = reader.get("independent_of")
-    const skills = reader.strings("skills") ?? []
-    for (const skill of skills) {
-      if (!validId(skill) || "error" in resolveFlowFile(ctx.root, "skills", `${skill}/SKILL.md`)) problems.error(at(path, "skills"), `unknown skill "${skill}"`)
-    }
+    const skills = skillNames(ctx, reader)
     const prompt = inline(ctx, reader, "prompt")
     if (prompt === undefined && reader.get("prompt") === undefined) problems.error(at(path, "prompt"), "needs prompt or prompt_file")
     const node: FlowNode = {
       ...base,
       type,
-      provider: provider ?? "",
+      provider,
       fallback_models: reader.strings("fallback_models") ?? [],
       prompt: template("prompt", prompt ?? ""),
       skills,
@@ -227,6 +240,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     return { ...base, type, values, ...saved(ctx, reader, values, item) }
   }
   if (type === "http" || type === "tool") return parseConnectNode(ctx, type, reader, base, item)
+  if (type === "chat") return parseChat(ctx, reader, base, item)
   if (type === "record") return parseRecordNode(ctx, reader, base, item)
   if (type === "search") return parseSearchNode(ctx, reader, base, item)
   if (type === "file") return parseFileNode(ctx, reader, base, item, schema())

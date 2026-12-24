@@ -89,6 +89,7 @@ function mermaid(def: FlowDef): string {
 }
 
 function detail(node: FlowNode): string {
+  if (node.type === "chat") return `${node.provider}${node.model ? ` ${node.model}` : ""} ${node.options.map((o) => o.id).join("|")}`
   if (node.type === "agent") return [node.provider, node.model, node.isolation === "worktree" ? "worktree" : ""].filter(Boolean).join(" ")
   if (node.type === "script") return oneLine(node.run ?? node.file ?? "", 60)
   if (node.type === "human") return node.options.map((o) => o.id).join("|")

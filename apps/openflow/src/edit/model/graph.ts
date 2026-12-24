@@ -12,7 +12,7 @@ const millis = (raw: Raw, key = "duration"): number => {
   const match = /^(\d+)(ms|s|m|h|d)$/.exec(text(raw[key]).trim())
   return match ? Number(match[1]) * UNITS[match[2]!]! : Number(raw[`${key}_ms`]) || 0
 }
-const TYPES: NodeType[] = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file", "search"]
+const TYPES: NodeType[] = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file", "search", "chat"]
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [])
 const map = <T>(value: unknown): Record<string, T> => (isRaw(value) ? value : {}) as Record<string, T>
 
@@ -40,6 +40,10 @@ function flowNode({ id, effective: raw }: Entry): FlowNode {
   if (type === "human") {
     const options = Array.isArray(raw.options) ? raw.options.flatMap((o) => (typeof o === "string" ? [{ id: o, label: o }] : isRaw(o) && o.id ? [{ id: String(o.id), label: text(o.label, String(o.id)) }] : [])) : [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }]
     return { ...base, type, prompt: text(raw.prompt), options, fields: map<InputSpec>(raw.fields), assignee: text(raw.assignee) || undefined, due: text(raw.due) || undefined, remind: text(raw.remind) || undefined, on_due: text(raw.on_due) || undefined }
+  }
+  if (type === "chat") {
+    const options = Array.isArray(raw.options) ? raw.options.flatMap((o) => (typeof o === "string" ? [{ id: o, label: o }] : isRaw(o) && o.id ? [{ id: String(o.id), label: text(o.label, String(o.id)) }] : [])) : [{ id: "done", label: "Done" }]
+    return { ...base, type, provider: text(raw.provider), model: text(raw.model) || undefined, fallback_models: list(raw.fallback_models), prompt: text(raw.prompt), skills: list(raw.skills), opens: raw.opens === "person" ? "person" : "agent", max_turns: Number(raw.max_turns) || 40, options, env: map(raw.env), worktree_of: worktree }
   }
   if (type === "flow") return { ...base, type, flow: text(raw.flow), inputs: map(raw.inputs) }
   if (type === "wait") return raw.until === undefined ? { ...base, type, duration_ms: millis(raw) } : { ...base, type, until: String(raw.until) }

@@ -47,7 +47,7 @@ export class Ledger {
     }
     const meta: Meta = {
       flows: [...new Set([...(data?.flow ? [data.flow] : []), ...above])],
-      adapters: new Map((data?.def?.nodes ?? []).flatMap((n): [string, string][] => (n.type === "agent" ? [[n.id, n.provider]] : []))),
+      adapters: new Map((data?.def?.nodes ?? []).flatMap((n): [string, string][] => (n.type === "agent" || n.type === "chat" ? [[n.id, n.provider]] : []))),
     }
     if (data?.flow) this.metas.set(id, meta)
     return meta

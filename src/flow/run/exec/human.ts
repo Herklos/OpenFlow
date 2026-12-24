@@ -28,7 +28,7 @@ export function unrendered(specs: Record<string, InputSpec>): Record<string, Inp
 /** Every option has a `when` that is false. */
 export class NoOptions extends Error {}
 
-function offered(options: HumanOption[], scope: Scope): HumanOption[] {
+export function offered(options: HumanOption[], scope: Scope): HumanOption[] {
   const open = options.flatMap(({ when, ...option }) => (when === undefined || evaluate(when, scope) ? [option] : []))
   if (!open.length) throw new NoOptions(`no option can be chosen: every \`when\` is false (${options.map((o) => o.id).join(", ")}). Give one option no \`when\``)
   return open

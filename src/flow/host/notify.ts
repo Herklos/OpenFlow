@@ -38,6 +38,8 @@ function payload(root: string, run: RunState, event: FlowEvent): Notification | 
     id: `n-${run.id}-${event.seq}`, at: event.ts, project: basename(resolve(root)), run: run.id, flow: run.flow,
     flow_title: run.def.title, title: run.title,
   }
+  // A conversation is told of once, and again only for what needs attention: not at every reply.
+  if (event.type === "node_waiting" && d.request?.chat && !d.request.chat.notify) return
   if ((event.type === "node_waiting" || event.type === "node_reminded") && d.request) {
     const { assignee, due } = d.request
     const node = d.node!
@@ -45,7 +47,7 @@ function payload(root: string, run: RunState, event: FlowEvent): Notification | 
     const index = d.index === undefined ? "" : ` --index ${d.index}`
     return {
       ...base, ...(assignee ? { assignee } : {}), ...(due ? { due } : {}), ...(event.type === "node_reminded" ? { reminder: true } : {}), event: "needs", node, node_title: run.def.nodes.find((n) => n.id === node)?.title, index: d.index, status: "waiting", options,
-      hint: `openflow decide ${run.id} ${node} ${options.map((o) => o.id).join("|")}${index}`,
+      hint: d.request.chat ? `openflow talk ${run.id} ${node}${index}` : `openflow decide ${run.id} ${node} ${options.map((o) => o.id).join("|")}${index}`,
     }
   }
   // A subflow's end and pause reach the owner through the run that started it.

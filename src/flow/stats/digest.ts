@@ -71,7 +71,7 @@ export function digest(events: FlowEvent[], id: string): RunFacts | undefined {
       // A subflow's usage is counted in its own run, never a second time here.
       const usage = type === "flow" ? undefined : a.usage
       attempts.push({
-        node: node.id, type, failed: a.status === "failed", model: type === "agent" ? a.model ?? "(provider default)" : undefined,
+        node: node.id, type, failed: a.status === "failed", model: type === "agent" || type === "chat" ? a.model ?? "(provider default)" : undefined,
         ms: a.ended_at && (a.status === "succeeded" || a.status === "failed") ? Date.parse(a.ended_at) - Date.parse(a.started_at) : undefined,
         cost: usage?.cost_usd ?? 0, input: usage?.input_tokens ?? 0, output: usage?.output_tokens ?? 0,
       })

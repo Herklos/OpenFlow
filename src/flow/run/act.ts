@@ -1,7 +1,9 @@
 // Carries out one step the scheduler chose.
 import { findCycle } from "../def/graph.ts"
 import { evaluate } from "../def/index.ts"
-import type { FlowNode, ForEach, Json, NodeError } from "../types.ts"
+import { asksModel } from "../talk/node.ts"
+import { askPerson } from "../talk/turn.ts"
+import type { ChatNode, FlowNode, ForEach, Json, NodeError } from "../types.ts"
 import { endNote, resolveEdges, runOutputs } from "./edges.ts"
 import { childOutcome } from "./exec/flow.ts"
 import { checkFields, interruptedRequest } from "./exec/human.ts"
@@ -115,7 +117,7 @@ export function act(host: Host, live: Live, action: Action) {
   }
   if (action.t === "node_done") return host.emit(live, "node_finished", { node: node.id, visit: state.visit, ...nodeResult(live, node) })
   if (action.t === "start_unit") {
-    if (node.type === "agent" && host.hold(live, node)) return
+    if (asksModel(node) && host.hold(live, node)) return
     return launch(host, live, node, action.index)
   }
 
@@ -123,6 +125,7 @@ export function act(host: Host, live: Live, action: Action) {
   const at: Position = { node: node.id, visit: state.visit, index: action.index, attempt: unit.attempts }
   // Timed out after the write left: trying again would send it twice.
   if (action.t === "fail_unit") return finishAttempt(host, live, at, { status: "failed", error: unit.sent ? { ...action.error, retryable: false } : action.error })
+  if (action.t === "chat_wait") return askPerson(host, live, node as ChatNode, at)
   if (action.t === "remind") return host.emit(live, "node_reminded", { ...at, request: unit.request })
   if (action.t === "expire") {
     const checked = checkFields(unit.request!.fields, {})

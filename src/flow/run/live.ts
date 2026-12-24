@@ -1,5 +1,6 @@
 // A run the engine holds open, and what the engine's parts need from it.
-import type { AgentNode, AgentProvider, FlowNode, FlowsConfig, RunState } from "../types.ts"
+import type { Talker } from "../talk/node.ts"
+import type { AgentProvider, FlowNode, FlowsConfig, RunState } from "../types.ts"
 import type { Outcome } from "./exec/outcome.ts"
 import type { Fold } from "./fold.ts"
 import type { Journal } from "./journal.ts"
@@ -42,9 +43,9 @@ export type Host = {
   create(id: string, data: Record<string, unknown>): Live
   lookup(id: string): RunState | undefined
   /** Pauses the run tree instead of starting an agent attempt: a budget is used up, or its providers are suspended. */
-  hold(live: Live, node: AgentNode): boolean
+  hold(live: Live, node: Talker): boolean
   /** Why a daily cap keeps this node from a fallback model. */
-  refusal(live: Live, node: AgentNode, model: string): string | undefined
+  refusal(live: Live, node: Talker, model: string): string | undefined
   start(live: Live, at: Position, work: (signal: AbortSignal) => Promise<Outcome>): void
 }
 

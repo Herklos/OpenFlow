@@ -16,6 +16,7 @@ import { Engine, readEvents } from "../run/index.ts"
 import type { EngineOptions } from "../run/index.ts"
 import { textOf, type Scope } from "../run/scope.ts"
 import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowRecord, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
+import { chatOf } from "../talk/transcript.ts"
 import { nodeAt, type Case, type Step } from "./file.ts"
 import { scratches } from "./scratch.ts"
 import { defaultChoice, defaultOutput, pick } from "./steps.ts"
@@ -56,7 +57,7 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
     starts()
     const found = look((scope.run as { id: string }).id, node.id)
     const step = pick(steps[found?.key ?? node.id], visit)
-    if (node.type === "agent" || node.type === "human" || node.type === "wait") return
+    if (node.type === "agent" || node.type === "chat" || node.type === "human" || node.type === "wait") return
     try {
       if (node.type === "script") {
         if (node.worktree_of !== undefined && !(scope.nodes as Record<string, { worktree: unknown }>)[node.worktree_of]?.worktree) {
@@ -115,7 +116,12 @@ function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map
       const { key, node } = look(request.run, request.node)!
       const step = pick(steps[key], request.visit)
       if (step?.kind === "fail") throw new ProviderError(String(step.code ?? "test_failure"), step.message)
-      const output = step?.kind === "output" ? step.output : defaultOutput(node, flows)
+      // A conversation: a reply is words; only the request for the result carries the output contract.
+      if (node.type === "chat" && !(node.output && request.prompt.includes("## Output"))) {
+        return { text: `test reply of ${node.id}`, session: `s-${request.node}`, model: request.model }
+      }
+      const given = step?.kind === "output" || (step?.kind === "chat" && step.output !== undefined) ? step.output : undefined
+      const output = given ?? defaultOutput(node, flows)
       const reply = node.type === "agent" && !node.output ? (output as { text: string }).text : JSON.stringify(output)
       return { text: reply, session: `s-${request.node}`, model: request.model }
     },
@@ -136,7 +142,7 @@ function usesGit(flows: Map<string, FlowDef>, flow: string, seen = new Set<strin
  * a case is not about which models this project can reach.
  */
 function standIns(config: FlowsConfig, flows: Map<string, FlowDef>): Pick<FlowsConfig, "models" | "families"> {
-  const used = [...flows.values()].flatMap((def) => def.nodes.flatMap((node) => (node.type === "agent" && node.model && !makerOf(node.model, config) && !node.model.includes("/") ? [node.model] : [])))
+  const used = [...flows.values()].flatMap((def) => def.nodes.flatMap((node) => ((node.type === "agent" || node.type === "chat") && node.model && !makerOf(node.model, config) && !node.model.includes("/") ? [node.model] : [])))
   const names = [...new Set([...Object.keys(config.models ?? {}), ...used])]
   return {
     models: Object.fromEntries(names.map((name) => [name, [`openflow-test/${name}/`]])),
@@ -242,7 +248,21 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
       const { key, node } = look(need.run, need.node)!
       const visit = engine.get(need.run)!.nodes[need.node]!.visit
       const step = pick(test.nodes[key], visit)
-      const given = step?.kind === "choice" ? step : undefined
+      if (need.request.chat && step?.kind === "chat") {
+        const chat = chatOf(engine.get(need.run)!.nodes[need.node]!, need.index)
+        const next = step.says[chat?.messages.filter((m) => m.by === "person").length ?? 0]
+        if (next !== undefined) {
+          count()
+          const sent = await engine.apply({ type: "say", run: need.run, node: need.node, index: need.index, text: next })
+          if (!sent.ok) trouble = `cannot say in "${key}": ${sent.message}`
+          continue
+        }
+      }
+      if (need.request.chat?.error) {
+        trouble = `"${key}" is broken: ${need.request.chat.error}`
+        break
+      }
+      const given = step?.kind === "choice" || step?.kind === "chat" ? step : undefined
       let choice = given?.choice ?? defaultChoice(need.request)
       count()
       let by: string | undefined
@@ -258,7 +278,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
         by = "due"
         note = "the due date passed"
       }
-      const decided = await engine.apply({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note, fields: given?.fields, by })
+      const decided = await engine.apply({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note, fields: step?.kind === "choice" ? step.fields : undefined, by })
       if (!decided.ok) trouble = `cannot answer "${key}": ${decided.message}${given ? "" : " (give it a step with choice and fields)"}`
     }
     const events = readEvents(root, TOP)

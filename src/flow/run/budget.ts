@@ -5,7 +5,8 @@ import { judge, money, grantOf, type Attempt, type DayPause, type Verdict, type 
 import { Ledger, midnight, nextMidnight } from "../limits/ledger.ts"
 import { totalOf } from "../limits/totals.ts"
 import type { LevelKind } from "../limits/levels.ts"
-import type { AgentNode, FlowEvent, FlowsConfig, Usage } from "../types.ts"
+import type { FlowEvent, FlowsConfig, Usage } from "../types.ts"
+import { asksModel, type Talker } from "../talk/node.ts"
 import { foldAll, TERMINAL, type Fold } from "./fold.ts"
 import type { Live } from "./live.ts"
 import { readEvents } from "./read.ts"
@@ -71,7 +72,7 @@ export class Budgets {
 
   // ---- daily caps --------------------------------------------------------------------------------------------
 
-  private attempt(chain: Live[], node: AgentNode, model = node.model ?? this.host.config().providers[node.provider]?.model): Attempt {
+  private attempt(chain: Live[], node: Talker, model = node.model ?? this.host.config().providers[node.provider]?.model): Attempt {
     return { flows: chain.map((l) => l.fold.run.flow), node: node.id, adapter: node.provider, model }
   }
 
@@ -80,9 +81,9 @@ export class Budgets {
     for (const live of this.host.lives()) {
       for (const node of live.fold.run.def.nodes) {
         const meta = live.fold.nodes[node.id]!
-        if (node.type !== "agent" || !meta.active) continue
+        if (!asksModel(node) || !meta.active) continue
         const chain = this.chain(live)
-        for (const unit of Object.values(meta.units)) if (unit.state === "running") out.push(this.attempt(chain, node, unit.attempt?.model))
+        for (const unit of Object.values(meta.units)) if (unit.state === "running" && !unit.request) out.push(this.attempt(chain, node, unit.attempt?.model))
       }
     }
     return out
@@ -96,20 +97,20 @@ export class Budgets {
     }
   }
 
-  private judge(live: Live, node: AgentNode, model?: string): Verdict {
+  private judge(live: Live, node: Talker, model?: string): Verdict {
     if (this.host.testing) return { go: true }
     const chain = this.chain(live)
     return judge(this.world(chain), this.attempt(chain, node, model))
   }
 
   /** The attempt would go over a cap together with those running: it is asked about again when one ends. */
-  waits(live: Live, node: AgentNode): boolean {
+  waits(live: Live, node: Talker): boolean {
     const verdict = this.judge(live, node)
     return !verdict.go && !!verdict.wait
   }
 
   /** Why a fallback model may not be used, if it may not. */
-  refusal(live: Live, node: AgentNode, model: string): string | undefined {
+  refusal(live: Live, node: Talker, model: string): string | undefined {
     const verdict = this.judge(live, node, model)
     return verdict.go || verdict.wait ? undefined : verdict.why
   }
@@ -162,7 +163,7 @@ export class Budgets {
   }
 
   /** True when the attempt must not start: the top run and its children are then paused. */
-  hold(live: Live, node: AgentNode): boolean {
+  hold(live: Live, node: Talker): boolean {
     const chain = this.chain(live)
     const why = this.over(chain)
     if (why !== undefined) {

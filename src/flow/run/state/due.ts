@@ -31,7 +31,7 @@ function moment(what: "due" | "remind", text: string, scope: Scope, since: strin
   return instant(what, renderTemplate(text, scope), what === "due")
 }
 
-export function asked(node: HumanNode, scope: Scope, since: string): Pick<HumanRequest, "assignee" | "due" | "remind" | "on_due"> {
+export function asked(node: Pick<HumanNode, "assignee" | "due" | "remind" | "on_due">, scope: Scope, since: string): Pick<HumanRequest, "assignee" | "due" | "remind" | "on_due"> {
   const assignee = node.assignee === undefined ? "" : textOf(renderTemplate(node.assignee, scope))
   const due = node.due === undefined ? undefined : moment("due", node.due, scope, since)
   const remind = node.remind === undefined ? undefined : moment("remind", node.remind, scope, since)

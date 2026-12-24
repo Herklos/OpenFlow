@@ -23,6 +23,8 @@ export type AgentRequest = {
   isolated: boolean
   /** `access: read`: the provider passes what it can to keep the agent from writing. */
   readonly?: boolean
+  /** A turn of a `chat` node: what the person said since the last reply. */
+  chat?: { said: string[] }
 }
 export type AgentResult = { text: string; session?: string; model?: string; usage?: Usage }
 /** `activity` only says the agent is alive, for `idle_timeout`. */

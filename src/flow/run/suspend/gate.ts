@@ -1,5 +1,6 @@
 // What a suspension does to runs: an agent attempt with no usable provider pauses the run tree, and lifting it lets the tree go on.
-import type { AgentNode, FlowNode, FlowsConfig } from "../../types.ts"
+import { asksModel, type Talker } from "../../talk/node.ts"
+import type { FlowNode, FlowsConfig } from "../../types.ts"
 import type { Live } from "../live.ts"
 import { claim, isSuspended, list, providerOf } from "./index.ts"
 
@@ -12,14 +13,14 @@ export type GateHost = {
 }
 
 /** The providers a node can use, its model's first. */
-export function providersOf(config: FlowsConfig, node: AgentNode): string[] {
+export function providersOf(config: FlowsConfig, node: Talker): string[] {
   const models = [node.model ?? config.providers[node.provider]?.model, ...node.fallback_models]
   return [...new Set(models.map((model) => providerOf(model, node.provider)))]
 }
 
 /** True when the attempt must not start: every provider the node could use is suspended. */
 export function holdSuspended(host: GateHost, live: Live, node: FlowNode): boolean {
-  if (node.type !== "agent") return false
+  if (!asksModel(node)) return false
   const providers = providersOf(host.config(), node)
   if (!providers.every((id) => isSuspended(host.root, id))) return false
   let top = live

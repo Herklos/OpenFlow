@@ -1,4 +1,5 @@
 // State is a pure fold of the journal. RunState is what others see; `Fold.nodes` is the scheduler's bookkeeping.
+import { foldChat, restartChats, stopReplies } from "../talk/transcript.ts"
 import { remember, restore, type Previous } from "./items/remember.ts"
 import type { Artifact, Attempt, FlowDef, FlowEvent, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
 
@@ -140,6 +141,7 @@ function resetNodes(fold: Fold, ids: string[], ts: string) {
     meta.units = {}
     node.status = "pending"
     node.request = undefined
+    stopReplies(node)
     node.items = undefined
     node.ended_at = undefined
     for (const edge of fold.run.def.edges) {
@@ -188,6 +190,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       m.active = false
       run.nodes[id]!.status = "cancelled"
       run.nodes[id]!.request = undefined
+      stopReplies(run.nodes[id]!)
       run.nodes[id]!.ended_at = ts
     }
   } else if (event.type === "run_retried") {
@@ -231,6 +234,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0 } : undefined
     delete node.failed
     delete node.artifacts
+    restartChats(node, d.kept)
     const kept = restore(meta, d.kept, node.children)
     if (kept.length) node.artifacts = kept
     fold.forced = fold.forced.filter((id) => id !== node.id)
@@ -250,7 +254,9 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     if (unit.attempt) Object.assign(unit.attempt, { session: d.session, model: d.model ?? unit.attempt.model, usage: d.usage, exit_code: d.exit_code })
     if (d.model) node.model = d.model
     if (d.session) meta.sessions[unitKey(d.index)] ??= d.session
-    settle(unit, d.status === "succeeded", ts, d.output, d.error)
+    // A reply does not finish a conversation.
+    if (d.status === "succeeded" && node.chat) endAttempt(unit, "succeeded", ts)
+    else settle(unit, d.status === "succeeded", ts, d.output, d.error)
     const left = node.sent?.find((s) => s.index === d.index)
     if (left && unit.sent) left.ok = d.status === "succeeded"
     if (d.artifacts) unit.artifacts = d.artifacts
@@ -270,7 +276,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "node_decided" && node && meta && current && unit?.request) {
     const kind = unit.request.kind
     unit.request = undefined
-    if (kind === "human") settle(unit, true, ts, { choice: d.choice, note: d.note, fields: d.fields, by: d.by })
+    if (kind === "human") settle(unit, true, ts, d.output ?? { choice: d.choice, note: d.note, fields: d.fields, by: d.by })
     else if (d.choice === "rerun") unit.state = "approved"
     else if (d.choice === "skip") settle(unit, true, ts, null)
     else settle(unit, false, ts, null, { code: "interrupted", message: d.note || "failed by a person after an interruption", retryable: false })
@@ -318,6 +324,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       fold.forced = [...fold.forced.filter((id) => !d.loop.reset.includes(id)), target]
     }
   }
+  if (node && meta && (current || event.type === "chat_message")) foldChat(fold, event, node, meta, unitKey(d.index))
   derive(fold, node?.id)
 }
 

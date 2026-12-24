@@ -42,6 +42,7 @@ export async function applyHere(root: string, config: FlowsConfig, gesture: Excl
 export function decideCommand(need: NeedItem): string {
   const [first, ...others] = need.request.options.map((o) => o.id)
   const index = need.index === undefined ? "" : ` --index ${need.index}`
+  if (need.request.chat) return `${need.request.chat.error ? `openflow retry ${need.run}   # or: ` : ""}openflow talk ${need.run} ${need.node}${index}${need.request.chat.error ? ", " : "   # or: "}openflow say ${need.run} ${need.node} "..."${index}, openflow decide ${need.run} ${need.node} ${[first, ...others].join("|")}${index}`
   const fields = Object.entries(need.request.fields).filter(([name, spec]) => spec.required || need.request.options[0]?.requires?.includes(name)).map(([name, spec]) => ` --field ${name}=<${spec.type}>`).join("")
   return `openflow decide ${need.run} ${need.node} ${first}${index}${fields}${others.length ? `   # or ${others.join(", ")}` : ""}`
 }
@@ -86,7 +87,7 @@ function report(context: Context, id: string, outcome: Outcome, json: boolean): 
   else {
     context.out(`${id} ${status}`)
     for (const line of run ? ending(run) : []) context.out(line)
-    for (const need of needs) context.out(`decide with: ${decideCommand(need)}`)
+    for (const need of needs) context.out(`${need.request.chat ? "go on" : "decide"} with: ${decideCommand(need)}`)
     if (until) context.out(`it waits until ${new Date(until).toLocaleString("sv-SE").slice(0, 16)}: \`openflow up\` carries it on`)
     if (status === "paused") context.out(run?.pause?.reason === "provider" ? `lift with: openflow providers resume ${run.pause.providers?.[0]}` : `resume with: openflow resume ${id}`)
     if (status === "failed") context.out(`see why with: openflow ${run?.error?.node ? `log ${id} ${run.error.node}` : `status ${id}`}`)

@@ -8,13 +8,13 @@ export const errorText = (error: { code: string; message: string }): string => (
 /** A step without a title is named by its id, in words: `no_criteria` reads "No criteria". */
 export const nodeTitle = (node: Pick<FlowNode, "id" | "title">): string => node.title ?? plainName(node.id)
 
-export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record", file: "File", search: "Search" }
+export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record", file: "File", search: "Search", chat: "Conversation" }
 
 const recordDetail = (action: string, kind: string): string => `${action.replace(/^./, (c) => c.toUpperCase())} ${kind}`.trim()
 
 /** The one line under a node title: what will do the work. */
 export function nodeDetail(node: FlowNode, model?: string): string {
-  if (node.type === "agent") {
+  if (node.type === "agent" || node.type === "chat") {
     const used = model ?? node.model
     if (!used) return node.provider
     return used.startsWith(`${node.provider}/`) ? used : `${used} via ${node.provider}`

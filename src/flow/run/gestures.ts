@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { applyRecord } from "../records/gesture.ts"
 import { applyImport } from "../records/transfer/apply.ts"
+import { endChat, retryChats, say } from "../talk/gesture.ts"
 import { resendMessage, resends, retryPlan } from "./items/resend.ts"
 import type { FlowDef, Gesture, Json, RunState } from "../types.ts"
 import { finishRun } from "./act.ts"
@@ -36,6 +37,7 @@ export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)
   if (gesture.type === "decide") return decide(host, live, gesture)
+  if (gesture.type === "say") return say(host, live, gesture)
   if (gesture.type === "cancel") {
     finishRun(host, live, "cancelled", { code: "cancelled", message: gesture.note ?? "cancelled" })
     return { ok: true, run: live.id }
@@ -79,6 +81,7 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   const asking = Object.values(meta.units).filter((u) => u.request)
   const unit: Unit | undefined = gesture.index === undefined && asking.length === 1 ? asking[0] : meta.units[unitKey(gesture.index)]
   const visit = (gesture as { visit?: number }).visit
+  if (meta.active && state.chat && unit && !unit.request && unit.state !== "done") return no("busy", `the agent of "${gesture.node}" is still at work: choose when it has answered`)
   if (!meta.active || !unit?.request || (visit !== undefined && visit !== state.visit)) {
     const output = state.output as { by?: Json; choice?: Json } | undefined
     const passed = (unit?.output as typeof output)?.by === "due" ? (unit!.output as { choice: Json }) : output?.by === "due" ? output : undefined
@@ -91,6 +94,8 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if ("problem" in checked) return no("invalid_fields", checked.problem)
   const missing = missingRecord(host.options.root, request.fields, checked.fields)
   if (missing) return no("invalid_fields", `field "${missing.name}": ${missing.message}`)
+  const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
+  if (node.type === "chat" && request.chat) return endChat(host, live, node, unit, gesture)
   host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner" })
   return { ok: true, run: live.id }
 }
@@ -98,7 +103,10 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
 function retry(host: GestureHost, gesture: Extract<Gesture, { type: "retry" }>): Applied {
   const run = host.lookup(gesture.run)
   if (!run) return no("unknown_run", `no run ${gesture.run}`)
-  if (!TERMINAL.has(run.status)) return no("not_finished", `run ${run.id} is still ${run.status}`)
+  if (!TERMINAL.has(run.status)) {
+    const live = host.live(run.id)
+    return live ? retryChats(host, live, gesture.node) : no("not_finished", `run ${run.id} is still ${run.status}`)
+  }
   if (run.parent) return no("child_run", `retry the parent run ${run.parent.run}`)
   const plan = retryPlan(run, gesture.node)
   if ("error" in plan) return no(plan.error, plan.message)

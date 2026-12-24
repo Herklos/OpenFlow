@@ -19,6 +19,7 @@ import { models } from "./providers/models.ts"
 import { providers } from "./providers/providers.ts"
 import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
+import { say, talk } from "../talk/cli.ts"
 import { stats } from "./stats.ts"
 import { test } from "./test.ts"
 
@@ -40,6 +41,8 @@ const COMMANDS: Record<string, Entry> = {
   files: { run: files, usage: USAGE.files, summary: "The files a run kept, and a copy of them." },
   needs: { run: needs, usage: USAGE.needs, summary: "What waits for a person." },
   decide: { run: decide, usage: USAGE.decide, summary: "Answer a question and, with no host, carry the run on." },
+  talk: { run: talk, usage: USAGE.talk, summary: "Hold the conversation of a chat node in the terminal." },
+  say: { run: say, usage: USAGE.say, summary: "Send one message in a conversation and read the reply." },
   cancel: { run: cancel, usage: USAGE.cancel, summary: "Cancel a run." },
   pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
   resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
@@ -68,7 +71,7 @@ const GROUPS: [string, string[]][] = [
   ["start", ["init", "up", "doctor", "web"]],
   ["write", ["new", "validate", "test", "list", "show"]],
   ["run", ["run", "cancel", "pause", "resume", "retry"]],
-  ["answer", ["needs", "decide"]],
+  ["answer", ["needs", "decide", "talk", "say"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
   ["records", ["records", "record", "search", "kinds"]],
   ["money and models", ["limits", "providers", "models", "connections", "call"]],

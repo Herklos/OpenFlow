@@ -8,6 +8,9 @@ export type Outcome = {
   model?: string
   usage?: Usage
   exit_code?: number
+  /** A `chat` turn: what the agent said, and the output it wrote to end the conversation. */
+  reply?: string
+  draft?: Json
   artifacts?: Artifact[]
   /** The attempt ran out of providers: it waits for one and does not count as a failure. */
   suspended?: boolean

@@ -83,7 +83,7 @@ function connection(data: ScreenData, name: string): Found {
 
 function node(data: ScreenData, add: Add, id: string, value: Record<string, Json>): void {
   const type = text(value.type)
-  if (type === "agent") provider(data, add, id, value)
+  if (type === "agent" || type === "chat") provider(data, add, id, value)
   for (const name of texts(value.skills)) add("skill", name, skill(data.root, name), id)
   for (const key of ["prompt_file", "system_file"]) {
     const name = text(value[key])
