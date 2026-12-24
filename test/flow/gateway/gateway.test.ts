@@ -159,3 +159,14 @@ test("the calls of one attempt are counted, and http tools are offered as declar
   p.fake.release("work")
   await engine.idle(run)
 })
+
+test("a connection that cannot give its tools fails the attempt before the model is asked", slow, async () => {
+  const p = granted("connections: [{ name: notes, tools: [nothing_here] }]")
+  const engine = await p.engine()
+  const run = await start(engine, "demo")
+  await engine.idle(run)
+  const node = engine.get(run)!.nodes.work!
+  assert.equal(node.error!.code, "unknown_tool")
+  assert.match(node.error!.message, /"notes" has no tool "nothing_here": see openflow connections tools notes/)
+  assert.equal(p.fake.calls.length, 0)
+})

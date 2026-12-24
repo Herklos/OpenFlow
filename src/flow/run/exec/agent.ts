@@ -1,6 +1,7 @@
 // Agent nodes: prompt assembly, model fallback, the output contract with one repair turn, family independence.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { ConnectError } from "../../connect/error.ts"
 import { mask, streamMask } from "../../connect/mask.ts"
 import { openGrant, type Grant, type GrantJournal, type ToolCall } from "../../gateway/grant.ts"
 import { makerOf } from "../../catalog/families.ts"
@@ -211,7 +212,9 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   } catch (e) {
     log(`[status] ${messageOf(e)}`)
     const known = e instanceof ProviderError ? e : undefined
-    const out = { ...fail(known?.code ?? "agent_failed", messageOf(e), known?.retryable ?? true), session, model, usage }
+    // A connection that could not give its tools says why, and whether asking again could help.
+    const why = known ?? (e instanceof ConnectError ? e : undefined)
+    const out = { ...fail(why?.code ?? "agent_failed", messageOf(e), why?.retryable ?? true), session, model, usage }
     return (known?.code === "auth" || known?.code === "quota") && waiting() ? { ...out, suspended: true } : out
   } finally {
     await grant?.close()

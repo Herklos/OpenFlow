@@ -16,7 +16,7 @@ export function answer(live: Live, at: Position, allow: boolean, note?: string):
 function request(node: string, call: { connection: string; tool: string; arguments: Record<string, Json> }, since: string): HumanRequest {
   return {
     kind: "tool", since, fields: {}, call,
-    prompt: `The agent of "${node}" wants to call ${call.tool} on ${call.connection}, which writes, with:\n\n\`\`\`json\n${JSON.stringify(call.arguments, null, 2)}\n\`\`\``,
+    prompt: `The agent of "${node}" wants to call ${call.tool} on ${call.connection}, which writes, with:\n\n${JSON.stringify(call.arguments, null, 2).replace(/^/gm, "    ")}`,
     options: [{ id: "allow", label: "Allow this call" }, { id: "refuse", label: "Refuse it" }],
   }
 }
