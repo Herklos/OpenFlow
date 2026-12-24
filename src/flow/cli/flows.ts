@@ -5,6 +5,8 @@ import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { KIND_NAME, loadKinds } from "../records/kinds.ts"
+import { ruleProblems } from "../rules/check.ts"
+import { loadRules, RULES_FILE } from "../rules/load.ts"
 import { listRuns } from "../run/index.ts"
 import { cronWords } from "../host/cron-words.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
@@ -40,6 +42,14 @@ export const validate: Command = async (context, argv) => {
     const bad = domain.problems.some((p) => p.severity === "error")
     failed ||= bad
     if (!bad) context.out(`domain ${domain.name}: ok`)
+  }
+  const rules = loadRules(root)
+  if (rules.source && (name === undefined || rules.rules.some((r) => r.flow === name))) {
+    const problems = ruleProblems(root, all)
+    for (const p of problems) context.out(formatProblem(RULES_FILE, p))
+    const bad = problems.some((p) => p.severity === "error")
+    failed ||= bad
+    if (!bad) context.out(`rules: ${rules.rules.length} ok`)
   }
   if (!flows.length && name === undefined) context.out("no flows in .flows/flows/")
   return failed ? 1 : 0

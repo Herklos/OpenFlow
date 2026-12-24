@@ -13,6 +13,7 @@ import { add } from "./packs/add.ts"
 import { packs } from "./packs/manage.ts"
 import { kinds, records, search } from "./records/read.ts"
 import { record } from "./records/record.ts"
+import { rules } from "./ops/rules.ts"
 import { run } from "./run.ts"
 import { limits } from "./providers/limits.ts"
 import { models } from "./providers/models.ts"
@@ -58,6 +59,7 @@ const COMMANDS: Record<string, Entry> = {
   limits: { run: limits, usage: USAGE.limits, summary: "Daily spending caps: what is set, spent and left." },
   connections: { run: connections, usage: USAGE.connections, summary: "The outside services, what they still need, and their tools." },
   call: { run: call, usage: USAGE.call, summary: "Try one tool of an MCP connection; --write for one that may write." },
+  rules: { run: rules, usage: USAGE.rules, summary: "Rules that answer questions: list, try them, see what they answered." },
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
   up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
   web: { run: web, usage: USAGE.web, summary: "Serve the web page alone." },
@@ -68,7 +70,7 @@ const GROUPS: [string, string[]][] = [
   ["start", ["init", "up", "doctor", "web"]],
   ["write", ["new", "validate", "test", "list", "show"]],
   ["run", ["run", "cancel", "pause", "resume", "retry"]],
-  ["answer", ["needs", "decide"]],
+  ["answer", ["needs", "decide", "rules"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
   ["records", ["records", "record", "search", "kinds"]],
   ["money and models", ["limits", "providers", "models", "connections", "call"]],

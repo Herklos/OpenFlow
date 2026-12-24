@@ -6,6 +6,7 @@ import { loadConfig, loadFlows } from "../def/index.ts"
 import { anyCap, readCaps } from "../limits/caps.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { createProviders, skillText } from "../providers/index.ts"
+import { answerer } from "../rules/judge.ts"
 import { Engine } from "../run/index.ts"
 import type { AgentProvider, FlowsConfig, Gesture, LoadedFlow } from "../types.ts"
 import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
@@ -120,7 +121,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
     let seen = signature(root)
     providers.update(config)
 
-    engine = new Engine({ root, config: () => config, providers: providers.live, skillText: (name) => skillText(root, name), now })
+    const answer = answerer({ root, log, now, flows: () => flows })
+    engine = new Engine({ root, config: () => config, providers: providers.live, skillText: (name) => skillText(root, name), now, answer })
     const running = engine
     const reload = () => {
       const next = signature(root)

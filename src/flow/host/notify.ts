@@ -60,6 +60,8 @@ function payload(root: string, run: RunState, event: FlowEvent): Notification | 
   }
 }
 
+const questionOf = (e: FlowEvent) => `${e.data.node}/${e.data.visit}/${e.data.index ?? ""}`
+
 type Sent = { sent?: string; tries?: number; gave_up?: string }
 type State = { targets: Record<string, string>; sent: Record<string, Sent & { run: string }> }
 type Queued = { key: string; target: Notify; body: Notification; due: number }
@@ -111,7 +113,11 @@ export function createNotifier(options: NotifierOptions) {
       const run = readRun(root, id)
       if (!run) return
       const root_flow = run.parent ? readRun(root, run.parent.run)?.flow : undefined
-      for (const event of readEvents(root, id)) {
+      const events = readEvents(root, id)
+      // A question a rule answered asks nobody.
+      const ruled = new Set(events.flatMap((e) => (e.type === "node_decided" && e.data.rule ? [questionOf(e)] : [])))
+      for (const event of events) {
+        if (event.type === "node_waiting" && ruled.has(questionOf(event))) continue
         const body = payload(root, run, event)
         if (!body) continue
         for (const [hash, target] of current) {

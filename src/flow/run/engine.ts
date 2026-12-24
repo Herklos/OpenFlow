@@ -300,7 +300,7 @@ export class Engine {
         for (const live of [...this.runs.values()]) {
           const result = this.step(live)
           if (result.wake !== undefined) wake = Math.min(wake ?? result.wake, result.wake)
-          if (result.acted) {
+          if (result.acted || this.answer(live)) {
             acted = true
             this.reap()
           }
@@ -314,6 +314,26 @@ export class Engine {
     this.announce()
     this.retire()
     this.wake()
+  }
+
+  /** Lets a rule answer one waiting question. Only questions of a `human` node: never an interrupted or a tool request. */
+  private answer(live: Live): boolean {
+    const { answer } = this.options
+    if (!answer || live.fold.paused || TERMINAL.has(live.fold.run.status)) return false
+    for (const node of live.fold.run.def.nodes) {
+      if (node.type !== "human") continue
+      const meta = live.fold.nodes[node.id]!
+      for (const unit of meta.active ? Object.values(meta.units) : []) {
+        if (unit.request?.kind !== "human") continue
+        const found = answer(live.fold, node.id, unit.index)
+        if (!found) continue
+        const { choice, rule, refused } = found
+        const result = applyGesture(this.host(), { type: "decide", run: live.id, node: node.id, index: unit.index, choice, by: "rule", rule })
+        if (result.ok) return true
+        refused(result.message)
+      }
+    }
+    return false
   }
 
   private arm(ms: number) {

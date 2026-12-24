@@ -89,7 +89,7 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if ("problem" in checked) return no("invalid_fields", checked.problem)
   const missing = missingRecord(host.options.root, request.fields, checked.fields)
   if (missing) return no("invalid_fields", `field "${missing.name}": ${missing.message}`)
-  host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner" })
+  host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner", ...(gesture.rule ? { rule: gesture.rule } : {}) })
   return { ok: true, run: live.id }
 }
 

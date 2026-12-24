@@ -18,8 +18,8 @@ function possible(when: string | undefined, output: Json, unknown: boolean): boo
   }
 }
 
-/** What a node does that cannot be left to a timer. */
-function risk(root: string, flows: Map<string, FlowDef>, node: FlowNode, seen: Set<string>): string | undefined {
+/** What a node does that cannot be left to a timer or a rule. */
+export function risk(root: string, flows: Map<string, FlowDef>, node: FlowNode, seen: Set<string>): string | undefined {
   if (node.type === "http" && node.method !== "GET" && node.method !== "HEAD") return `writes (${node.method})`
   if (node.type === "tool" && node.effect !== "read") return `writes (tool ${node.tool})`
   if (node.type === "record" && node.action === "delete") return "deletes a record"
@@ -32,11 +32,11 @@ function risk(root: string, flows: Map<string, FlowDef>, node: FlowNode, seen: S
   }
 }
 
-/** The nodes `on_due` would set going by itself: up to the next person. */
-function follows(def: FlowDef, node: HumanNode): FlowNode[] {
+/** The nodes an answer given by nobody (`on_due`, a rule) would set going by itself: up to the next person. */
+export function follows(def: FlowDef, node: HumanNode, choice = node.on_due!, by = "due"): FlowNode[] {
   const fields = Object.fromEntries(Object.entries(node.fields).flatMap(([name, spec]) => (spec.default === undefined || isTemplated(spec.default) ? [] : [[name, spec.default]])))
   const unknown = Object.values(node.fields).some((spec) => isTemplated(spec.default))
-  const output: Json = { choice: node.on_due!, note: "", fields, by: "due" }
+  const output: Json = { choice, note: "", fields, by }
   const first = def.edges.filter((e) => e.from === node.id && (e.on === "success" || e.on === "always") && possible(e.when, output, unknown))
   const asks = new Set(def.nodes.filter((n) => n.type === "human" && !n.on_due).map((n) => n.id))
   const ids = reachable(def.edges.filter((e) => !asks.has(e.from)), first.map((e) => e.to))
