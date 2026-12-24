@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: a booked interview is written on the record
+    inputs: { candidate: CAND-1 }
+    nodes:
+      get: { output: { id: CAND-1, title: Ana, status: interview, fields: { role: ROLE-1 } } }
+      book: { choice: booked, fields: { when: "2026-02-03T10:00", who: Sam } }
+    expect:
+      path: [get, role, plan, book, save]
+  - name: not booked leaves the record
+    inputs: { candidate: CAND-1 }
+    nodes:
+      get: { output: { id: CAND-1, title: Ana, status: interview, fields: { role: ROLE-1 } } }
+    expect:
+      skipped: [save]
+  - name: only a candidate in interview is planned for
+    inputs: { candidate: CAND-1 }
+    nodes:
+      get: { output: { id: CAND-1, status: applied, fields: { role: ROLE-1 } } }
+    expect:
+      skipped: [role, plan]

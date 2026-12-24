@@ -1,0 +1,50 @@
+version: 1
+title: Plan an interview
+description: Write the same questions for every candidate of a role, and an invitation. A person books and invites.
+inputs:
+  candidate: { type: string, title: Candidate id, required: true }
+nodes:
+  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}" }
+  role: { type: record, action: get, kind: role, record: "{{ nodes.get.output.fields.role }}" }
+  plan:
+    type: agent
+    model: writer
+    prompt_file: people-interview.md
+    output:
+      type: object
+      required: [guide, invitation]
+      properties:
+        guide: { type: string, format: markdown }
+        invitation: { type: string, format: multiline }
+  book:
+    type: human
+    prompt: |
+      Interview of {{ nodes.get.output.title }} ({{ inputs.candidate }}) for {{ nodes.role.output.title }}.
+
+      {{ nodes.plan.output.guide }}
+
+      Invitation to send yourself to {{ default(nodes.get.output.fields.email, 'no address on the record') }}:
+
+      {{ nodes.plan.output.invitation }}
+
+      Book it, offer adjustments the candidate may need, send the invitation, then give the time.
+    fields:
+      when: { type: string, title: Interview time, format: datetime }
+      who: { type: string, title: Interviewers }
+    options:
+      - { id: booked, label: Booked and invited }
+      - { id: later, label: Not booked yet, recommended: true }
+  # To put the booking in a calendar, add a `tool` node here, after `book`.
+  save:
+    type: record
+    action: update
+    kind: candidate
+    record: "{{ inputs.candidate }}"
+    fields: { interview_at: "{{ nodes.book.output.fields.when }}", interviewers: "{{ nodes.book.output.fields.who }}" }
+edges:
+  - { from: get, to: role, when: "output.status == 'interview' && output.fields.role" }
+  - role -> plan -> book
+  - { from: book, to: save, when: "output.choice == 'booked'" }
+outputs:
+  choice: nodes.book.output.choice
+  note: "{{ nodes.plan.output ? '' : 'Nothing planned: ' + inputs.candidate + ' is not a candidate in status interview with a role.' }}"

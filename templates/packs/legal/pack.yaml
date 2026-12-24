@@ -1,0 +1,7 @@
+name: legal
+version: "1.0.0"
+title: Legal
+description: Review contracts against your own list, track the dates they commit you to and update policies. A person, ideally a lawyer, decides on each. Not legal advice.
+field: legal
+needs:
+  models: [writer, reviewer]

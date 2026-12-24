@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a review sets the next date
+    now: 2026-03-02T09:00
+    inputs: { asset: AST-1 }
+    records:
+      it-asset: [ { title: DB, owner: Kim, criticality: high } ]
+    nodes:
+      decide: { choice: ok }
+    expect:
+      path: [get, mark, prepare, decide, reviewed]
+  - name: not reviewed leaves the dates
+    inputs: { asset: AST-1 }
+    records:
+      it-asset: [ { title: DB } ]
+    expect:
+      skipped: [reviewed]
+  - name: an unknown asset is skipped
+    inputs: { asset: AST-9 }
+    records:
+      it-asset: [ { title: DB } ]
+    expect:
+      skipped: [mark, decide]

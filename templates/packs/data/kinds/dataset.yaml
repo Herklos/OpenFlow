@@ -1,0 +1,15 @@
+# `rules` says what a good file looks like: columns, types, ranges, what must be unique, how old it may be.
+version: 1
+title: Datasets
+prefix: DSET
+statuses:
+  - { id: unchecked, title: Not checked yet }
+  - { id: good }
+  - { id: problem }
+  - { id: retired, done: true }
+fields:
+  file: { type: string, title: Where it is (a file of the project) }
+  owner: { type: string }
+  rules: { type: string, format: multiline }
+  refresh: { type: string, title: Check every, enum: [none, daily, weekly, monthly], default: none }
+  last_checked: { type: string, format: date }

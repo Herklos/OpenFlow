@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: each obligation coming up is asked about
+    now: 2026-03-01T08:00
+    records:
+      obligation: [ { title: Notice, due: 2026-03-20 }, { title: Later, due: 2026-09-01 }, { title: Asked, due: 2026-03-05, asked_on: 2026-02-27 } ]
+    nodes:
+      ask: { output: { choice: open } }
+    expect:
+      path: [soon, ask]
+      outputs: { due: 1 }
+  - name: nothing coming up
+    expect:
+      outputs: { due: 0 }

@@ -1,0 +1,40 @@
+version: 1
+title: On-call report
+description: Each Monday, a page on the incidents and changes of the last days and what is still open. Nothing is written when there was nothing, and nothing is sent.
+inputs:
+  days: { type: number, title: Days back, default: 7 }
+triggers:
+  - { type: schedule, cron: "0 8 * * 1" }
+nodes:
+  since:
+    type: set
+    values: { day: "{{ add_days(today(), 0 - inputs.days) }}" }
+  incidents:
+    type: record
+    action: find
+    kind: incident
+    where: "record.status != 'closed' || record.updated_at >= nodes.since.output.day"
+    limit: 500
+  changes:
+    type: record
+    action: find
+    kind: change-request
+    where: "record.status == 'approved' || record.status == 'proposed' || record.updated_at >= nodes.since.output.day"
+    limit: 500
+  figures:
+    type: set
+    values:
+      incidents_total: "{{ len(nodes.incidents.output) }}"
+      sev1_or_2: "{{ len(where(nodes.incidents.output, 'fields.severity', 'sev1')) + len(where(nodes.incidents.output, 'fields.severity', 'sev2')) }}"
+      still_open: "{{ len(where(nodes.incidents.output, 'status', 'open')) }}"
+      rolled_back: "{{ len(where(nodes.changes.output, 'status', 'rolled_back')) }}"
+      waiting_for_approval: "{{ len(where(nodes.changes.output, 'status', 'proposed')) }}"
+  write:
+    type: agent
+    model: writer
+    prompt_file: operations-oncall.md
+edges:
+  - since -> incidents -> changes -> figures
+  - { from: figures, to: write, when: "nodes.figures.output.incidents_total > 0 || len(nodes.changes.output) > 0" }
+outputs:
+  report: nodes.write.output.text

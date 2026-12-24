@@ -1,0 +1,123 @@
+version: 1
+title: Review a contract
+description: Compare a contract with your list (the legal-playbook skill) and have the quotes checked. A person decides. Not legal advice. Put files in inbox/contracts/.
+inputs:
+  path: { type: string, title: Contract file, required: true }
+  side: { type: string, title: Our side, default: "not said", description: "Such as customer or supplier" }
+  owner: { type: string, title: Who decides, default: "" }
+triggers:
+  - { type: files, paths: ["inbox/contracts/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  read:
+    type: agent
+    model: writer
+    skills: [legal-playbook]
+    prompt_file: legal-review.md
+    output:
+      type: object
+      required: [counterparty, type, report, blockers]
+      properties:
+        counterparty: { type: string }
+        type: { type: string }
+        report: { type: string, format: markdown }
+        blockers: { type: string }
+        renewal: { type: string, enum: [unclear, auto, manual, none] }
+        end_date: { type: string, format: date }
+        notice_days: { type: number }
+  check:
+    type: agent
+    model: reviewer
+    skills: [legal-playbook]
+    prompt_file: legal-check.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [ok, problem] }
+        notes: { type: string }
+  save:
+    type: record
+    action: create
+    kind: contract
+    fields:
+      title: "{{ nodes.read.output.counterparty ? nodes.read.output.counterparty + ' ' + nodes.read.output.type : inputs.path }}"
+      counterparty: "{{ nodes.read.output.counterparty }}"
+      type: "{{ nodes.read.output.type }}"
+      our_side: "{{ inputs.side }}"
+      owner: "{{ inputs.owner }}"
+      file: "{{ inputs.path }}"
+      blockers: "{{ nodes.read.output.blockers }}"
+      renewal: "{{ nodes.read.output.renewal }}"
+      notice_days: "{{ nodes.read.output.notice_days }}"
+      end_date: "{{ is_date(nodes.read.output.end_date) ? nodes.read.output.end_date : null }}"
+    body: "{{ nodes.read.output.report }}"
+  decide:
+    type: human
+    assignee: "{{ inputs.owner }}"
+    due: 5d
+    prompt: |
+      {{ nodes.save.output.id }}: {{ nodes.read.output.type }} with {{ nodes.read.output.counterparty }}. File: {{ inputs.path }}
+
+      Against our list: {{ nodes.read.output.blockers ? nodes.read.output.blockers : 'nothing named' }}
+
+      Second reading: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+
+      {{ nodes.read.output.report }}
+
+      This is a preparation, not legal advice. Read the clauses yourself, and ask a lawyer when the stakes are high.
+    fields:
+      remark: { type: string, title: What to change or why, format: multiline }
+    options:
+      - { id: sign, label: Approve for signature, description: Someone with authority to sign does so outside this flow. }
+      - { id: changes, label: Ask for changes }
+      - { id: reject, label: Do not sign }
+      - { id: wait, label: Not yet, recommended: true }
+  signing:
+    type: record
+    action: update
+    kind: contract
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: signing }
+  rejected:
+    type: record
+    action: update
+    kind: contract
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: rejected }
+  letter:
+    type: agent
+    model: writer
+    prompt_file: legal-changes.md
+    output:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, format: markdown }
+  send:
+    type: human
+    prompt: |
+      Changes to ask of {{ nodes.read.output.counterparty }} for {{ nodes.save.output.id }}:
+
+      {{ nodes.letter.output.message }}
+
+      Edit it, send it yourself, then say what you did.
+    options:
+      - { id: sent, label: I sent it }
+      - { id: skip, label: Not sent, recommended: true }
+  # To send from here instead, add an `http` (or `tool`) node that sends, between `send` and `asked`.
+  asked:
+    type: record
+    action: update
+    kind: contract
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: changes }
+edges:
+  - read -> check -> save -> decide
+  - { from: decide, to: signing, when: "output.choice == 'sign'" }
+  - { from: decide, to: rejected, when: "output.choice == 'reject'" }
+  - { from: decide, to: letter, when: "output.choice == 'changes'" }
+  - letter -> send
+  - { from: send, to: asked, when: "output.choice == 'sent'" }
+outputs:
+  contract: nodes.save.output.id
+  decision: nodes.decide.output.choice

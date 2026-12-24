@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: a sent message is noted
+    inputs: { candidate: CAND-1 }
+    nodes:
+      get: { output: { id: CAND-1, title: Bo, status: declined, fields: {} } }
+      send: { choice: sent }
+    expect:
+      path: [get, draft, send, told]
+  - name: nothing is noted when it is not sent
+    inputs: { candidate: CAND-1 }
+    nodes:
+      get: { output: { id: CAND-1, title: Bo, status: declined, fields: {} } }
+    expect:
+      skipped: [told]
+  - name: a candidate who was not declined gets no message
+    inputs: { candidate: CAND-1 }
+    nodes:
+      get: { output: { id: CAND-1, title: Bo, status: interview, fields: {} } }
+    expect:
+      skipped: [draft, send]

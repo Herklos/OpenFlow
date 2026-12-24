@@ -1,0 +1,22 @@
+version: 1
+title: Contracts
+prefix: CTR
+statuses:
+  - { id: review, title: To decide }
+  - { id: changes, title: Changes asked }
+  - { id: signing, title: Approved to sign }
+  - { id: active, title: Signed }
+  - { id: rejected, done: true }
+  - { id: ended, done: true }
+fields:
+  counterparty: { type: string }
+  type: { type: string }
+  our_side: { type: string }
+  owner: { type: string }
+  file: { type: string }
+  blockers: { type: string, format: multiline, title: Against our list }
+  signed_on: { type: string, format: date }
+  end_date: { type: string, format: date }
+  notice_days: { type: number, title: Notice period (days) }
+  renewal: { type: string, enum: [unclear, auto, manual, none], default: unclear }
+  notice_by: { type: string, title: Give notice by, format: date }

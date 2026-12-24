@@ -1,0 +1,30 @@
+version: 1
+cases:
+  - name: done
+    inputs: { obligation: OBL-1 }
+    records:
+      obligation: [ { title: Report, due: 2026-03-20 } ]
+    nodes:
+      ask: { choice: done }
+    expect:
+      path: [get, mark, ask, done]
+  - name: does not apply
+    inputs: { obligation: OBL-1 }
+    records:
+      obligation: [ { title: Report } ]
+    nodes:
+      ask: { choice: dropped }
+    expect:
+      path: [ask, dropped]
+  - name: still open
+    inputs: { obligation: OBL-1 }
+    records:
+      obligation: [ { title: Report } ]
+    expect:
+      skipped: [done, dropped]
+  - name: a closed one is not asked
+    inputs: { obligation: OBL-1 }
+    records:
+      obligation: [ { title: Report, status: done } ]
+    expect:
+      skipped: [mark, ask]

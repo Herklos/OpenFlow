@@ -1,0 +1,19 @@
+version: 1
+title: Changes
+prefix: CHG
+statuses:
+  - { id: proposed, title: To decide }
+  - { id: approved }
+  - { id: done, done: true }
+  - { id: rolled_back, title: Rolled back, done: true }
+  - { id: rejected, done: true }
+fields:
+  asset: { type: link, kind: it-asset }
+  requester: { type: string }
+  urgency: { type: string, enum: [normal, emergency], default: normal }
+  risk: { type: string, enum: [medium, low, high], default: medium }
+  window: { type: string, format: datetime }
+  plan: { type: string, format: multiline }
+  rollback: { type: string, format: multiline }
+  verification: { type: string, format: multiline }
+  outcome: { type: string, format: multiline }

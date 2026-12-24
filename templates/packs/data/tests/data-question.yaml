@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: an accepted answer is given
+    inputs: { question: How many orders?, path: orders.csv }
+    nodes:
+      analyse: { output: { answer: "12", method: count, assumptions: none, confidence: high } }
+      recompute: { output: { verdict: agrees, notes: "12" } }
+      review: { choice: accept }
+    expect:
+      path: [about, analyse, recompute, review]
+      outputs: { answer: "12" }
+  - name: discarded by default
+    inputs: { question: q, path: orders.csv }
+    expect:
+      outputs: { answer: "" }
+      skipped: [gave_up]
+  - name: three answers sent back
+    inputs: { question: q, path: orders.csv }
+    nodes:
+      review: { choice: redo, note: Again }
+    expect:
+      visits: { analyse: 4, gave_up: 1 }

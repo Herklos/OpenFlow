@@ -1,0 +1,136 @@
+version: 1
+title: Approve a change
+description: Assess a change to a system, record it and ask a person to approve it, then ask how it went. The flow changes nothing itself.
+inputs:
+  change: { type: string, title: What and why, format: multiline, required: true }
+  asset: { type: string, title: Asset id, required: true, description: "Such as AST-1" }
+  window: { type: string, title: When, format: datetime, default: "" }
+  requester: { type: string, title: Requested by, default: "" }
+  urgency: { type: string, title: Urgency, enum: [normal, emergency], default: normal }
+nodes:
+  asset: { type: record, action: get, kind: it-asset, record: "{{ inputs.asset }}" }
+  unknown:
+    type: human
+    prompt: |
+      {{ inputs.asset }} is not an asset. Add it first (openflow record new it-asset title="..." owner=...), then propose the change again.
+    options:
+      - { id: seen, label: Seen }
+  clashes:
+    type: record
+    action: find
+    kind: change-request
+    where: "record.status == 'approved' && record.window && inputs.window && slice(record.window, 0, 10) == slice(inputs.window, 0, 10)"
+  assess:
+    type: agent
+    model: writer
+    prompt_file: operations-change.md
+    output:
+      type: object
+      required: [title, risk, why, plan, rollback, verification, missing]
+      properties:
+        title: { type: string }
+        risk: { type: string, enum: [medium, low, high] }
+        why: { type: string }
+        plan: { type: string, format: multiline }
+        rollback: { type: string, format: multiline }
+        verification: { type: string, format: multiline }
+        missing: { type: string }
+  save:
+    type: record
+    action: create
+    kind: change-request
+    fields:
+      title: "{{ nodes.assess.output.title ? nodes.assess.output.title : slice(inputs.change, 0, 80) }}"
+      asset: "{{ inputs.asset }}"
+      requester: "{{ inputs.requester }}"
+      urgency: "{{ inputs.urgency }}"
+      risk: "{{ nodes.assess.output.risk }}"
+      window: "{{ inputs.window ? inputs.window : null }}"
+      plan: "{{ nodes.assess.output.plan }}"
+      rollback: "{{ nodes.assess.output.rollback }}"
+      verification: "{{ nodes.assess.output.verification }}"
+    body: "{{ inputs.change }}"
+  approve:
+    type: human
+    assignee: "{{ nodes.asset.output.fields.owner }}"
+    due: "{{ inputs.window }}"
+    prompt: |
+      {{ nodes.save.output.id }} on {{ nodes.asset.output.title }} ({{ nodes.asset.output.fields.criticality }} criticality), asked by {{ inputs.requester ? inputs.requester : 'not said' }}.
+      {{ inputs.urgency == 'emergency' ? 'EMERGENCY: approve only if waiting would hurt more, and review it afterwards.' : '' }}
+      {{ inputs.change }}
+
+      Risk: {{ nodes.assess.output.risk }}. {{ nodes.assess.output.why }}
+      Plan: {{ nodes.assess.output.plan }}
+      Check it worked: {{ nodes.assess.output.verification }}
+      Roll back: {{ nodes.assess.output.rollback }}
+      Missing: {{ nodes.assess.output.missing }}
+      {{ len(nodes.clashes.output) > 0 ? 'SAME DAY as ' + join(pluck(nodes.clashes.output, 'id'), ', ') + '.' : '' }}
+      Do not approve your own change.
+    fields:
+      remark: { type: string, format: multiline }
+    options:
+      - { id: approve, label: Approve }
+      - { id: back, label: Send it back, recommended: true }
+      - { id: reject, label: Reject }
+  approved:
+    type: record
+    action: update
+    kind: change-request
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: approved }
+  # To open a ticket in your own tool, add an `http` (or `tool`) node here, after `approved`.
+  result:
+    type: human
+    assignee: "{{ inputs.requester }}"
+    due: "{{ inputs.window }}"
+    prompt: |
+      How did {{ nodes.save.output.id }} go? Check: {{ nodes.assess.output.verification }}
+    fields:
+      what: { type: string, title: What happened, format: multiline }
+    options:
+      - { id: done, label: Done and checked }
+      - { id: rolled_back, label: Rolled back }
+      - { id: broke, label: It caused an incident }
+      - { id: waiting, label: Not done yet, recommended: true }
+  done:
+    type: record
+    action: update
+    kind: change-request
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: done, outcome: "{{ nodes.result.output.fields.what }}" }
+  undone:
+    type: record
+    action: update
+    kind: change-request
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: rolled_back, outcome: "{{ nodes.result.output.fields.what }}" }
+  rejected:
+    type: record
+    action: update
+    kind: change-request
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: rejected, outcome: "{{ nodes.approve.output.fields.remark }}" }
+  returned:
+    type: record
+    action: update
+    kind: change-request
+    record: "{{ nodes.save.output.id }}"
+    fields: { outcome: "{{ nodes.approve.output.fields.remark }}" }
+  incident:
+    type: flow
+    flow: ops-incident
+    inputs: { report: "{{ nodes.save.output.id }} caused an incident. {{ nodes.result.output.fields.what }}", asset: "{{ inputs.asset }}" }
+edges:
+  - { from: asset, to: unknown, when: "!output.id" }
+  - { from: asset, to: clashes, when: "output.id" }
+  - clashes -> assess -> save -> approve
+  - { from: approve, to: approved, when: "output.choice == 'approve'" }
+  - { from: approve, to: rejected, when: "output.choice == 'reject'" }
+  - { from: approve, to: returned, when: "output.choice == 'back'" }
+  - approved -> result
+  - { from: result, to: done, when: "output.choice == 'done'" }
+  - { from: result, to: undone, when: "output.choice == 'rolled_back' || output.choice == 'broke'" }
+  - { from: undone, to: incident, when: "nodes.result.output.choice == 'broke'" }
+outputs:
+  change: nodes.save.output.id
+  decision: nodes.approve.output.choice

@@ -1,0 +1,20 @@
+version: 1
+cases:
+  - name: approved steps make a copy a person accepts
+    inputs: { path: in/sales.csv }
+    nodes:
+      approve: { choice: apply }
+      accept: { choice: use }
+    expect:
+      path: [rules, target, profile, approve, apply, verify, accept]
+      outputs: { file: data/clean/sales.csv }
+  - name: nothing is changed unless a person says so
+    inputs: { path: sales.csv }
+    expect:
+      skipped: [apply, gave_up]
+  - name: three proposals sent back
+    inputs: { path: sales.csv }
+    nodes:
+      approve: { choice: redo, note: Keep duplicates }
+    expect:
+      visits: { profile: 4, gave_up: 1 }

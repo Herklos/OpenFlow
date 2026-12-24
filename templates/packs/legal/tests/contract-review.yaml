@@ -1,0 +1,38 @@
+# Records are stubbed: a real one would depend on what the project already holds.
+version: 1
+cases:
+  - name: approved to sign
+    inputs: { path: inbox/contracts/globex.pdf }
+    nodes:
+      read: { output: { counterparty: Globex, type: services, report: "# Review", blockers: "" } }
+      check: { output: { verdict: ok, notes: Fine. } }
+      save: { output: { id: CTR-1 } }
+      decide: { choice: sign }
+    expect:
+      path: [read, check, save, decide, signing]
+      skipped: [rejected, letter]
+      outputs: { contract: CTR-1, decision: sign }
+  - name: rejected
+    inputs: { path: inbox/contracts/x.pdf }
+    nodes:
+      decide: { choice: reject }
+    expect:
+      path: [decide, rejected]
+  - name: changes are drafted and sent by a person
+    inputs: { path: inbox/contracts/x.pdf }
+    nodes:
+      decide: { choice: changes, fields: { remark: Cap the liability } }
+      send: { choice: sent }
+    expect:
+      path: [decide, letter, send, asked]
+  - name: nothing is sent or approved by itself
+    inputs: { path: inbox/contracts/x.pdf }
+    expect:
+      path: [decide]
+      skipped: [signing, rejected, letter, asked]
+  - name: an unsent letter leaves the status
+    inputs: { path: inbox/contracts/x.pdf }
+    nodes:
+      decide: { choice: changes }
+    expect:
+      skipped: [asked]

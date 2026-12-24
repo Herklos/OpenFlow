@@ -1,0 +1,32 @@
+version: 1
+cases:
+  - name: each interviewer is asked and a person makes the offer
+    inputs: { candidate: CAND-1, interviewers: [Sam, Kim] }
+    nodes:
+      get: { output: { id: CAND-1, title: Ana, status: interview, fields: { role: ROLE-1 } } }
+      ask: { choice: given, fields: { evidence: Built a parser } }
+      decide: { choice: offer }
+    expect:
+      path: [get, role, ask, together, notes, decide, offer]
+      skipped: [declined]
+      outputs: { decision: offer }
+  - name: a decline drafts a message
+    inputs: { candidate: CAND-1, interviewers: [Sam] }
+    nodes:
+      get: { output: { id: CAND-1, title: Ana, status: interview, fields: { role: ROLE-1 } } }
+      decide: { choice: decline }
+      tell: { output: { choice: sent } }
+    expect:
+      path: [decide, declined, tell]
+  - name: nobody decides, nothing changes
+    inputs: { candidate: CAND-1, interviewers: [Sam] }
+    nodes:
+      get: { output: { id: CAND-1, title: Ana, status: interview, fields: { role: ROLE-1 } } }
+    expect:
+      skipped: [offer, declined]
+  - name: only a candidate in interview gets feedback
+    inputs: { candidate: CAND-1, interviewers: [Sam] }
+    nodes:
+      get: { output: { id: CAND-1, status: hired, fields: {} } }
+    expect:
+      skipped: [ask, decide]

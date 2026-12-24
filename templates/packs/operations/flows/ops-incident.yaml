@@ -1,0 +1,95 @@
+version: 1
+title: Handle an incident
+description: Record an incident with a severity a person sets, follow it until it is closed and draft the review of a serious one.
+inputs:
+  report: { type: string, title: What is happening, format: multiline, required: true }
+  asset: { type: string, title: Asset id, default: "" }
+  reporter: { type: string, title: Reported by, default: "" }
+  started: { type: string, title: Since, format: datetime, default: "" }
+# To open incidents from your monitoring, point its webhook at this flow.
+nodes:
+  assess:
+    type: agent
+    model: writer
+    prompt_file: operations-incident.md
+    output:
+      type: object
+      required: [title, severity, impact, first_steps, unknowns]
+      properties:
+        title: { type: string }
+        severity: { type: string, enum: [sev3, sev1, sev2, sev4] }
+        impact: { type: string }
+        first_steps: { type: string, format: multiline }
+        unknowns: { type: string }
+  severity:
+    type: human
+    prompt: |
+      {{ nodes.assess.output.title }} {{ inputs.asset }}
+      {{ inputs.report }}
+
+      Impact: {{ nodes.assess.output.impact }}
+      Not known: {{ nodes.assess.output.unknowns }}
+      First steps: {{ nodes.assess.output.first_steps }}
+
+      Proposed: {{ nodes.assess.output.severity }}. You set it. sev1: down or data exposed; sev2: a main function broken; sev3: degraded, there is a way round; sev4: minor. If personal data may be exposed, tell whoever handles data protection now: legal deadlines can be short.
+    options:
+      - { id: sev1, label: sev1 }
+      - { id: sev2, label: sev2 }
+      - { id: sev3, label: sev3 }
+      - { id: sev4, label: sev4 }
+      - { id: none, label: Not an incident, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: incident
+    fields:
+      title: "{{ nodes.assess.output.title ? nodes.assess.output.title : slice(inputs.report, 0, 80) }}"
+      severity: "{{ nodes.severity.output.choice }}"
+      asset: "{{ inputs.asset ? inputs.asset : null }}"
+      reporter: "{{ inputs.reporter }}"
+      started: "{{ inputs.started ? inputs.started : now() }}"
+      impact: "{{ nodes.assess.output.impact }}"
+    body: "{{ inputs.report }}"
+  resolve:
+    type: human
+    remind: 4h
+    prompt: |
+      {{ nodes.save.output.id }} ({{ nodes.severity.output.choice }}) is open. Tell those affected what you know and when you will say more. Answer when it is over.
+    fields:
+      cause: { type: string, format: multiline }
+      followups: { type: string, title: "Follow ups, with who and by when", format: multiline }
+      resolved: { type: string, title: Resolved at, format: datetime }
+    options:
+      - { id: closed, label: Fixed and followed up }
+      - { id: mitigated, label: Mitigated only }
+      - { id: open, label: Still open, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: incident
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: "{{ nodes.resolve.output.choice }}"
+      cause: "{{ nodes.resolve.output.fields.cause }}"
+      followups: "{{ nodes.resolve.output.fields.followups }}"
+      resolved: "{{ nodes.resolve.output.fields.resolved }}"
+  review:
+    type: agent
+    model: writer
+    prompt_file: operations-review.md
+  keep:
+    type: record
+    action: update
+    kind: incident
+    record: "{{ nodes.save.output.id }}"
+    body: "{{ inputs.report }}\n\n{{ nodes.review.output.text }}"
+edges:
+  - assess -> severity
+  - { from: severity, to: save, when: "output.choice != 'none'" }
+  - save -> resolve
+  - { from: resolve, to: close, when: "output.choice != 'open'" }
+  - { from: close, to: review, when: "nodes.severity.output.choice in ['sev1', 'sev2']" }
+  - review -> keep
+outputs:
+  incident: nodes.save.output.id
+  severity: nodes.severity.output.choice

@@ -1,0 +1,95 @@
+version: 1
+title: Register a signed contract
+description: Read the signed copy, let a person check the dates, then record what each side must do and when. For a contract approved to sign.
+inputs:
+  contract: { type: string, title: Contract id, required: true }
+  signed_on: { type: string, title: Signed on, format: date, required: true }
+  path: { type: string, title: Signed copy, default: "", description: "Empty means the file that was reviewed" }
+nodes:
+  get: { type: record, action: get, kind: contract, record: "{{ inputs.contract }}" }
+  extract:
+    type: agent
+    model: writer
+    prompt_file: legal-obligations.md
+    output:
+      type: object
+      required: [summary, obligations]
+      properties:
+        summary: { type: string, format: markdown }
+        end_date: { type: string, format: date }
+        notice_days: { type: number }
+        obligations:
+          type: array
+          items:
+            type: object
+            required: [what, who, type]
+            properties:
+              what: { type: string }
+              who: { type: string, enum: [unclear, us, them, both] }
+              type: { type: string, enum: [other, notice, payment, delivery, report, renewal] }
+              due: { type: string, format: date }
+              clause: { type: string }
+  confirm:
+    type: human
+    assignee: "{{ nodes.get.output.fields.owner }}"
+    due: 3d
+    prompt: |
+      {{ inputs.contract }} ({{ nodes.get.output.title }}), signed {{ inputs.signed_on }}. {{ len(nodes.extract.output.obligations) }} obligations found.
+      End date read: {{ default(nodes.extract.output.end_date, 'none') }}. Notice period read, in days: {{ default(nodes.extract.output.notice_days, 'none') }}.
+
+      {{ nodes.extract.output.summary }}
+
+      Check every date against the signed copy. Fill a field only to correct what was read.
+    fields:
+      end_date: { type: string, title: Correct end date, format: date }
+      notice_days: { type: number, title: Correct notice period (days) }
+    options:
+      - { id: record, label: "Dates are right, record them" }
+      - { id: no, label: Do not record, recommended: true }
+  terms:
+    type: set
+    values:
+      end: "{{ nodes.confirm.output.fields.end_date ? nodes.confirm.output.fields.end_date : is_date(nodes.extract.output.end_date) ? nodes.extract.output.end_date : null }}"
+      days: "{{ default(nodes.confirm.output.fields.notice_days, nodes.extract.output.notice_days) }}"
+  notice_date:
+    type: set
+    values:
+      by: "{{ nodes.terms.output.end && nodes.terms.output.days ? add_days(nodes.terms.output.end, 0 - nodes.terms.output.days) : null }}"
+  active:
+    type: record
+    action: update
+    kind: contract
+    record: "{{ inputs.contract }}"
+    fields: { status: active, signed_on: "{{ inputs.signed_on }}", end_date: "{{ nodes.terms.output.end }}", notice_days: "{{ nodes.terms.output.days }}", notice_by: "{{ nodes.notice_date.output.by }}" }
+  add:
+    type: record
+    action: create
+    kind: obligation
+    for_each: { items: nodes.extract.output.obligations }
+    fields:
+      title: "{{ item.what ? item.what : inputs.contract }}"
+      contract: "{{ inputs.contract }}"
+      who: "{{ item.who }}"
+      type: "{{ item.type }}"
+      clause: "{{ item.clause }}"
+      owner: "{{ nodes.get.output.fields.owner }}"
+      due: "{{ is_date(item.due) ? item.due : null }}"
+  notice:
+    type: record
+    action: create
+    kind: obligation
+    fields:
+      title: "Give or waive notice on {{ inputs.contract }}"
+      contract: "{{ inputs.contract }}"
+      type: notice
+      who: us
+      owner: "{{ nodes.get.output.fields.owner }}"
+      due: "{{ nodes.notice_date.output.by }}"
+edges:
+  - { from: get, to: extract, when: "output.status == 'signing'" }
+  - extract -> confirm
+  - { from: confirm, to: terms, when: "output.choice == 'record'" }
+  - terms -> notice_date -> active -> add
+  - { from: active, to: notice, when: "nodes.notice_date.output.by" }
+outputs:
+  note: "{{ nodes.extract.output ? '' : 'Nothing read: ' + inputs.contract + ' is not a contract approved to sign.' }}"

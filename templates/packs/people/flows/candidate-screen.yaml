@@ -1,0 +1,84 @@
+version: 1
+title: Screen an application
+description: Set out what an application shows for each criterion of the role. A person decides; nothing scores or ranks. Put files in inbox/applications/<role id>/.
+inputs:
+  path: { type: string, title: Application file, required: true }
+  role: { type: string, title: Role id, required: true, description: "Such as ROLE-1" }
+triggers:
+  - { type: files, paths: ["inbox/applications/*/*"], inputs: { path: "{{ file.path }}", role: "{{ split(file.path, '/')[2] }}" } }
+nodes:
+  role: { type: record, action: get, kind: role, record: "{{ inputs.role }}" }
+  no_criteria:
+    type: human
+    prompt: |
+      {{ inputs.path }} was not read: {{ inputs.role }} is not a role with criteria.
+      Write the criteria first (openflow record set {{ inputs.role }} criteria="..."), then run candidate-screen again.
+    options:
+      - { id: seen, label: Seen }
+  read:
+    type: agent
+    model: writer
+    prompt_file: people-screen.md
+    output:
+      type: object
+      required: [name, evidence]
+      properties:
+        name: { type: string }
+        email: { type: string }
+        evidence: { type: string, format: markdown }
+        ask: { type: string, title: To ask the candidate }
+        flags: { type: string }
+  save:
+    type: record
+    action: create
+    kind: candidate
+    fields:
+      title: "{{ nodes.read.output.name ? nodes.read.output.name : inputs.path }}"
+      role: "{{ inputs.role }}"
+      email: "{{ nodes.read.output.email }}"
+      file: "{{ inputs.path }}"
+    body: "{{ nodes.read.output.evidence }}"
+  decide:
+    type: human
+    assignee: "{{ nodes.role.output.fields.hiring_manager }}"
+    due: 5d
+    prompt: |
+      {{ nodes.save.output.id }} for {{ nodes.role.output.title }}. Read the application itself too: {{ inputs.path }}
+
+      {{ nodes.read.output.evidence }}
+
+      To ask: {{ default(nodes.read.output.ask, 'nothing') }}
+      {{ nodes.read.output.flags }}
+      Decide on the criteria only, and write your reason.
+    fields:
+      reason: { type: string, title: Your job-related reason, format: multiline }
+    options:
+      - { id: interview, label: Invite to interview }
+      - { id: decline, label: Decline }
+      - { id: hold, label: Not yet, recommended: true }
+  interview:
+    type: record
+    action: update
+    kind: candidate
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: interview, decision_reason: "{{ nodes.decide.output.fields.reason }}" }
+  declined:
+    type: record
+    action: update
+    kind: candidate
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: declined, decision_reason: "{{ nodes.decide.output.fields.reason }}", keep_until: "{{ add_days(today(), 180) }}" }
+  tell:
+    type: flow
+    flow: candidate-decline
+    inputs: { candidate: "{{ nodes.save.output.id }}" }
+edges:
+  - { from: role, to: no_criteria, when: "!output.fields.criteria" }
+  - { from: role, to: read, when: "output.fields.criteria" }
+  - read -> save -> decide
+  - { from: decide, to: interview, when: "output.choice == 'interview'" }
+  - { from: decide, to: declined, when: "output.choice == 'decline'" }
+  - declined -> tell
+outputs:
+  candidate: nodes.save.output.id
+  decision: nodes.decide.output.choice
