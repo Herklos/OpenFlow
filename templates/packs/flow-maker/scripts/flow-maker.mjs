@@ -60,8 +60,10 @@ function draftFiles(dir = DRAFT, out = []) {
 
 /** What the branch already changed, refusing anything outside the files a flow is made of. */
 function committed(range) {
-  return lines(git(["diff", "--name-status", "--no-renames", range])).map((line) => {
-    const [status, path] = line.split("\t")
+  return lines(git(["diff", "--raw", "--no-renames", range])).map((line) => {
+    const [about, path] = line.split("\t")
+    const [, mode, , , status] = about.split(" ")
+    if (mode !== "000000" && !mode.startsWith("100")) refuse(`the branch adds a link or a submodule at ${path}: write plain files only`)
     if (!path.startsWith(".flows/") || !ALLOWED.test(path.slice(7))) refuse(`the branch changes ${path}, which making a flow may not do: undo that commit`)
     if (status === "D") refuse(`the branch deletes ${path}: deleting is left to the person, restore it`)
     return path.slice(7)
