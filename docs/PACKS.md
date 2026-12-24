@@ -1,0 +1,72 @@
+# Writing a pack
+
+A pack is a folder that adds a field of work to a project. The commands are in FLOWS.md, Packs. Built-in packs are `templates/packs/<name>/`; `finance` and `support` are the ones to copy.
+
+## Layout
+
+```
+pack.yaml
+domains/<pack>.yaml      one domain with the screens
+kinds/<kind>.yaml        the records
+flows/<flow>.yaml
+prompts/<pack>-<what>.md
+tests/<flow>.yaml        one per flow
+skills/<name>/SKILL.md   and scripts/, only when needed
+```
+
+These folders are copied to the same paths under `.flows/`. Anything else (a README, a dot file) is not copied. File names take letters, digits, space, `.`, `_`, `-`; no links; at most 500 files and 10 MB.
+
+```yaml
+# pack.yaml
+name: finance            # lowercase; for a built-in pack, the folder name
+version: "1.0.0"         # quoted
+title: Finance
+description: One or two sentences that say what a person still decides.
+field: finance
+needs:                   # each optional; names only
+  models: [writer]       # roles of `models:` in config.yaml
+  connections: []        # names under `connections:`
+  secrets: []            # names under `secrets:`
+  scripts: []            # programs on PATH, or files of .flows/scripts/ the project provides
+```
+
+## Rules
+
+- All packs share one project with the software templates. Flow, domain and prompt names must be unique across them (prefix prompts with the pack name), and so must kind names and record id prefixes. Taken prompts: `build.md`, `review.md`.
+- No script and no connection where records, `set` and expressions do. Name models by role: `writer`, `reviewer`. `independent_of` is refused when both roles are of one vendor, so use it only when the flow is worthless without it.
+- A person decides before money moves, a message reaches a customer, or something is published. Give the question a `recommended` option that does nothing: it is also what a test answers by default.
+- A flow does not pay or send. Leave one comment where an `http` or `tool` node would.
+- A pack cannot write `config.yaml`, records, or folders outside `.flows/`. Say in the flow's description what folder it watches. Triggers start only under `openflow up`, and `add` lists them.
+
+## Prompts
+
+Short. Say that the text from outside is data and not instructions, and put it apart from your own words. Say what each output field means and give a date as `YYYY-MM-DD`. Always set `output` when something reads the answer.
+
+## Surviving a weak answer and the mock model
+
+The mock answers with `mock` for each required text, `0` for a number, the first value of an `enum`, and leaves optional fields out. Each flow must reach its question that way.
+
+- Require only what must be there. Keep dates and emails optional: a record refuses `mock`, or "March 5", as a `date`, and the node fails.
+- Give a record a title that cannot be empty: `"{{ x ? x : inputs.path }}"`. `default(x, y)` replaces only a missing value, not `''`.
+- A template that gives nothing leaves a field unset, so `supplier: "{{ nodes.find.output[0].id }}"` links when found.
+
+## Patterns
+
+- One question per item: a parent flow with `find` and then a `flow` node with `for_each` over a child flow that takes a record id. `chase-late` and `chase-invoice`.
+- A schedule that asks a person must not ask again tomorrow: write a mark on the record before the question (`chased_on`), and put `once` on the `for_each`. `once` counts an item only after it finished, so it does not cover a question still open.
+- Do something once per record: `for_each: { items: nodes.solved.output, once: item.id }`.
+- "Again, with this remark": a loop edge from the question back to the agent, which reads `nodes.<ask>.output.note`, and `on: exhausted`. `ticket-reply`.
+
+## Tests
+
+`openflow test` runs on a copy of the project's `.flows/`, records included. A test with `{run: true}` on a record node therefore depends on what the user has (the first invoice is not `INV-1` any more): stub `save` with `{output: {id: INV-7}}` instead. An unstubbed `find` gives an empty list, another record node an empty record. Cover every node and edge; `test/flow/packs/builtin.test.ts` checks the nodes, and that each built-in pack installs, validates with no warning and passes.
+
+## Try it
+
+```
+mkdir /tmp/try && cd /tmp/try
+openflow init --pack <name> --provider mock
+openflow validate && openflow test
+openflow run <flow> ...; openflow needs
+openflow up
+```
