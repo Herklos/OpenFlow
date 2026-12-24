@@ -1,7 +1,7 @@
 name: flow-maker
 version: "1.0.0"
 title: Flow maker
-description: Say what you want done and get a flow for it, checked and tested. You accept the plan before anything is written and the result before it joins your project.
+description: Say what you want done and get a flow for it, checked and tested. You accept the plan before it is written and the result before it joins your project. Needs your .flows/ committed in git.
 field: automation
 needs:
   models: [writer, builder]
