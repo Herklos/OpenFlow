@@ -1,6 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
-import type { EdgeStatus, FlowEvent, FlowNode, Gesture, HumanRequest, Json, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { DashboardBlock, EdgeStatus, FlowEvent, FlowNode, Gesture, HumanRequest, InputSpec, Json, Look, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
@@ -63,7 +63,12 @@ export type DomainSummary = { name: string; title?: string; description?: string
 /** GET /api/flow/domains */
 export type DomainsPayload = { domains: DomainSummary[] }
 /** GET /api/flow/domains/:name */
-export type DomainPayload = { domain: DomainSummary; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[] }
+export type DomainPayload = { domain: DomainSummary; source: string; hash: string; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[] }
+
+/** PUT /api/flow/domains/:name. Same rules as saving a flow; omit base_hash to create. */
+export type SaveDomainBody = SaveFlowBody
+/** POST /api/flow/domains/:name/validate, body {source}. `screens` is what the unsaved text would give. */
+export type ValidateDomainPayload = { domain: DomainSummary }
 
 export type ScreenCard = {
   run: string
@@ -85,6 +90,8 @@ export type ScreenCard = {
   /** Subflows included. */
   cost_usd?: number
   error?: string
+  /** The values the board asked for with `card`, in its order. */
+  values?: TableCell[]
 }
 export type ScreenNeed = {
   kind: "human" | "interrupted" | "paused"
@@ -108,18 +115,29 @@ export type ConnectorState = "ok" | "missing" | "problem"
 export type ConnectorKind = "provider" | "command" | "skill" | "script" | "prompt" | "subflow" | "trigger" | "notify"
 export type ConnectorItem = { kind: ConnectorKind; name: string; state: ConnectorState; note?: string; models?: string[]; nodes: string[] }
 export type TableCell = string | number | boolean | null
+export type ValueHead = Look & { title: string }
+export type DocumentRef = { run: string; flow: string; title: string; status: RunStatus; at: string; excerpt: string }
+export type CalendarItem = { run: string; flow: string; title?: string; status: RunStatus; waiting: boolean; day: string }
+/** What a schedule will start. */
+export type CalendarPlan = { flow: string; day: string; at: string }
 export type MetricFigures = { total: number; succeeded: number; failed: number; cancelled: number; success_rate: number | null; median_duration_ms: number | null; cost_usd: number }
 
 export type ScreenBase = { owner: { kind: "flow" | "domain"; name: string }; id: string; title: string; at: string; flows: { name: string; title?: string }[]; problems: { path: string; message: string; run?: string }[] }
 /** GET /api/flow/screens/<flow|domain>/:owner/:id */
 export type ScreenPayload = ScreenBase & (
-  | { type: "board"; columns: { id: string; title: string; count: number; cards: ScreenCard[] }[] }
+  | { type: "board"; card: ValueHead[]; columns: { id: string; title: string; count: number; cards: ScreenCard[] }[] }
   | { type: "graph"; level: "flow"; flow: string; nodes: FlowGraphNode[]; edges: FlowGraphEdge[] }
   | { type: "graph"; level: "domain"; nodes: DomainGraphNode[]; edges: DomainGraphEdge[] }
   | { type: "timeline"; days: number; from: string; to: string; total: number; bars: ScreenCard[] }
-  | { type: "table"; columns: string[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
+  | { type: "table"; columns: ValueHead[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
   | { type: "needs"; needs: ScreenNeed[] }
   | { type: "connectors"; items: { flow: string; title?: string; state: ConnectorState; note?: string; items: ConnectorItem[] }[] }
+  | { type: "form"; flow: string; flow_title?: string; description?: string; intro?: string; submit?: string; inputs: Record<string, InputSpec>; recent: ScreenCard[] }
+  /** Newest first, at most 100. `open` is the one asked for with `?run=`, else the newest. */
+  | { type: "documents"; total: number; documents: DocumentRef[]; open?: DocumentRef & { value: Json; look: Look } }
+  /** Days are local, `YYYY-MM-DD`. `month` is `?month=YYYY-MM`, else the current one; items cover the weeks it touches. */
+  | { type: "calendar"; month: string; from: string; to: string; items: CalendarItem[]; planned: CalendarPlan[]; undated: number }
+  | { type: "dashboard"; blocks: (DashboardBlock & ScreenRef)[] }
   | ({ type: "metrics"; days: number; per_day: { day: string; total: number; succeeded: number; failed: number; cost_usd: number }[]; by_flow: ({ flow: string } & MetricFigures)[] } & MetricFigures)
 )
 
