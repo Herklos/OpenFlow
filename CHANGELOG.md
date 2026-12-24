@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.1 - 2026-12-24
 
 ### Added
 - API for the page: `/api/flow/rules`, the plan of an evaluation, and the gestures `eval` and `eval_stop`, which start and stop one in the running host, with its progress in the stream.
