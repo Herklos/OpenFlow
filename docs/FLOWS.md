@@ -330,7 +330,7 @@ A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, 
 
 | Command | Does |
 | --- | --- |
-| `openflow packs` | the built-in and the installed packs |
+| `openflow packs` | the built-in packs, each with what it does, and the installed ones |
 | `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>` |
 | `openflow packs update [name]` | the newer files from where the pack came. `--yes`, `--dry-run` |
 | `openflow packs remove <name>` | deletes the files the lock names that you did not change. `--dry-run` |
