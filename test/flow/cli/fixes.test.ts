@@ -57,3 +57,23 @@ test("test names the line and column of a mistake in a test file", (t) => {
   assert.equal(out.code, 1)
   assert.match(out.out, /\.flows\/tests\/ask\.yaml:4:5: error: cases\.0\.expcet: unknown key/)
 })
+
+test("a run that only waits for a far date is left to openflow up", (t) => {
+  const nap = "version: 1\nnodes:\n  nap: { type: wait, until: '2099-01-02T09:00' }\n  done: { type: set, values: {} }\nedges: [ nap -> done ]\n"
+  const p = project(t, { nap, outer: "version: 1\nnodes:\n  call: { type: flow, flow: nap }\n" })
+  for (const flow of ["nap", "outer"]) {
+    const run = p.cli(["run", flow])
+    assert.equal(run.code, 3, run.out + run.err)
+    assert.match(run.out, /it waits until 2099-01-02 09:00: `openflow up` carries it on/)
+  }
+})
+
+test("a run of a flow without outputs prints what its last node made", (t) => {
+  const p = project(t, {
+    file: "version: 1\nnodes:\n  save: { type: record, action: create, kind: note, fields: { title: Call the bank } }\n",
+    say: "version: 1\nnodes:\n  a: { type: set, values: { done: 2 } }\n",
+  })
+  p.write(".flows/kinds/note.yaml", "version: 1\nprefix: NOTE\nstatuses: [ { id: open } ]\nfields: {}\n")
+  assert.match(p.cli(["run", "file"]).out, /^save: NOTE-1 {2}Call the bank$/m)
+  assert.match(p.cli(["run", "say"]).out, /^a: \{"done":2\}$/m)
+})

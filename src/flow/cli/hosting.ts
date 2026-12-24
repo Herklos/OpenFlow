@@ -2,11 +2,12 @@
 import { join } from "node:path"
 import { acquireLock, LockHeld, type Lock } from "../../lock.ts"
 import { HostRunning, hostStatus, startHost, type Host } from "../host/index.ts"
+import { isObject } from "../def/expr-eval.ts"
 import { gestureResult, sendGesture } from "../host/inbox.ts"
 import { Engine, type Applied } from "../run/index.ts"
-import type { FlowsConfig, Gesture } from "../types.ts"
+import type { FlowsConfig, Gesture, Json, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
-import { CliError, type Context } from "./common.ts"
+import { CliError, oneLine, type Context } from "./common.ts"
 import { follow, treeOf, type Outcome } from "./follow.ts"
 
 /** Undefined when another host holds the lock. It fires no schedules. */
@@ -45,14 +46,48 @@ export function decideCommand(need: NeedItem): string {
   return `openflow decide ${need.run} ${need.node} ${first}${index}${fields}${others.length ? `   # or ${others.join(", ")}` : ""}`
 }
 
+/** The result of a run whose flow names no outputs: what its last node made, in a few lines. */
+const MAX_LINES = 5
+
+const recordLine = (value: Json) => (isObject(value) && typeof value.id === "string" && typeof value.title === "string" ? `${value.id}  ${oneLine(value.title)}` : undefined)
+
+function short(value: Json): string[] {
+  if (value === null || value === "") return []
+  if (typeof value === "string") return [oneLine(value)]
+  const record = recordLine(value)
+  if (record) return [record]
+  if (Array.isArray(value)) {
+    if (!value.length) return ["nothing"]
+    const lines = value.slice(0, MAX_LINES).map((item) => recordLine(item) ?? oneLine(JSON.stringify(item)))
+    return value.length > MAX_LINES ? [...lines, `and ${value.length - MAX_LINES} more`] : lines
+  }
+  if (isObject(value)) {
+    // A script gives {stdout, ...} and an agent without a schema {text}: the words say more than the shape.
+    const words = typeof value.stdout === "string" ? value.stdout : typeof value.text === "string" && Object.keys(value).length === 1 ? value.text : undefined
+    if (words !== undefined) return words.trim() ? [oneLine(words)] : []
+    if (!Object.keys(value).length) return []
+  }
+  return [oneLine(JSON.stringify(value))]
+}
+
+/** Without `outputs:` a run gives what its end nodes made, under their names. */
+function ending(run: RunState): string[] {
+  if (run.def.outputs) return run.outputs === undefined ? [] : [JSON.stringify(run.outputs, null, 2)]
+  return Object.entries((run.outputs ?? {}) as Record<string, Json>).flatMap(([node, output]) => {
+    const lines = output === null ? [] : short(output)
+    return lines.length === 1 ? [`${node}: ${lines[0]}`] : lines.length ? [`${node}:`, ...lines.map((line) => `  ${line}`)] : []
+  })
+}
+
 function report(context: Context, id: string, outcome: Outcome, json: boolean): number {
-  const { run, needs, lost } = outcome
+  const { run, needs, lost, until } = outcome
   const status = run?.status ?? "queued"
-  if (json) context.out(JSON.stringify({ run: id, flow: run?.flow, status, outputs: run?.outputs, error: run?.error, needs }))
+  if (json) context.out(JSON.stringify({ run: id, flow: run?.flow, status, outputs: run?.outputs, error: run?.error, needs, until }))
   else {
     context.out(`${id} ${status}`)
-    if (run?.outputs !== undefined) context.out(JSON.stringify(run.outputs, null, 2))
+    for (const line of run ? ending(run) : []) context.out(line)
     for (const need of needs) context.out(`decide with: ${decideCommand(need)}`)
+    if (until) context.out(`it waits until ${new Date(until).toLocaleString("sv-SE").slice(0, 16)}: \`openflow up\` carries it on`)
     if (status === "paused") context.out(run?.pause?.reason === "provider" ? `lift with: openflow providers resume ${run.pause.providers?.[0]}` : `resume with: openflow resume ${id}`)
     if (status === "failed") context.out(`see why with: openflow ${run?.error?.node ? `log ${id} ${run.error.node}` : `status ${id}`}`)
   }
@@ -108,7 +143,8 @@ export async function carry(context: Context, { root, id, host, gesture, header,
     if (host) {
       const others = host.engine.list().filter((r) => r.id !== id && r.parent?.run !== id && (r.status === "running" || r.status === "queued"))
       if (others.length) context.err(`waiting for ${others.length} other run(s) this host picked up (Ctrl+C to leave them for later)`)
-      await Promise.race([host.engine.idle(), new Promise((done) => stop.signal.addEventListener("abort", done))])
+      // Not `idle()` of all: a run waiting for a date is never idle.
+      await Promise.race([Promise.all(others.map((r) => host.engine.idle(r.id))), new Promise((done) => stop.signal.addEventListener("abort", done))])
     }
     return report(context, id, outcome, json)
   } finally {
