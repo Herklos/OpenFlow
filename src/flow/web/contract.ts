@@ -1,5 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
+import type { RecordsScreen } from "./contract-records.ts"
 import type { DashboardBlock, EdgeStatus, FlowEvent, FlowNode, Gesture, HumanRequest, InputSpec, Json, Look, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 
 /** GET /api/flow/info */
@@ -139,6 +140,7 @@ export type ScreenPayload = ScreenBase & (
   | { type: "documents"; total: number; documents: DocumentRef[]; open?: DocumentRef & { value: Json; look: Look } }
   /** Days are local, `YYYY-MM-DD`. `month` is `?month=YYYY-MM`, else the current one; items cover the weeks it touches. */
   | { type: "calendar"; month: string; from: string; to: string; items: CalendarItem[]; planned: CalendarPlan[]; undated: number }
+  | RecordsScreen
   | { type: "dashboard"; blocks: (DashboardBlock & ScreenRef)[] }
   | ({ type: "metrics"; days: number; per_day: { day: string; total: number; succeeded: number; failed: number; cost_usd: number }[]; by_flow: ({ flow: string } & MetricFigures)[] } & MetricFigures)
 )
