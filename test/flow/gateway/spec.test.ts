@@ -37,5 +37,5 @@ test("connections: of an agent node is checked before anything runs", () => {
   assert.match(bad, /"empty" declares no tools/)
   assert.match(bad, /"desk" has no tool "delete"/)
   assert.match(bad, /names a connection twice/)
-  assert.match(bad, /f\.connections\[0\]\.write/)
+  assert.match(bad, /f\.connections\.0\.write/)
 })
