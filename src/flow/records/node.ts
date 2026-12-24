@@ -7,9 +7,9 @@ import { checkValue } from "./fields.ts"
 import { loadKinds } from "./kinds.ts"
 import { sortProblem, unknownFields } from "./query.ts"
 
-export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "where", "sort", "limit"]
+export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "where", "sort", "limit", "required"]
 const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete"]
-const USED: Record<RecordAction, string[]> = { create: ["fields", "body"], update: ["record", "fields", "body"], get: ["record"], find: ["where", "sort", "limit"], delete: ["record"] }
+const USED: Record<RecordAction, string[]> = { create: ["fields", "body"], update: ["record", "fields", "body"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"] }
 
 const literal = (value: Json) => !JSON.stringify(value).includes("{{")
 
@@ -53,9 +53,10 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   if (sort !== undefined) node.sort = sort
   const limit = reader.int("limit", 1)
   if (limit !== undefined) node.limit = limit
+  if (reader.boolean("required")) node.required = true
 
   if (action) {
-    for (const key of ["record", "fields", "body", "where", "sort", "limit"]) {
+    for (const key of ["record", "fields", "body", "where", "sort", "limit", "required"]) {
       if (reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
     }
     if (USED[action].includes("record") && reader.get("record") === undefined) problems.error(at(path, "record"), `\`${action}\` needs \`record\`, the id of the record such as INV-1`)

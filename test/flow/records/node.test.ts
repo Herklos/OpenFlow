@@ -162,3 +162,10 @@ edges:
     assert.equal(listRecords(p.root, "invoice").records.length, 2)
   })
 })
+
+test("get with required fails on a missing record", async () => {
+  const p = records({ f: "version: 1\nnodes:\n  one: { type: record, action: get, kind: invoice, record: INV-7, required: true }\n" })
+  const engine = await p.engine()
+  const run = await finished(engine, await start(engine, "f"))
+  assert.deepEqual([run.status, run.error?.code, run.error?.message], ["failed", "unknown_record", 'there is no invoice "INV-7": check the id'])
+})

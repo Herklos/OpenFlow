@@ -324,7 +324,7 @@ Only the host writes them: through a `record` node, or through the `record` gest
 | --- | --- | --- |
 | `create` | `fields`, `body` | the record |
 | `update` | `record`, `fields`, `body` | the record; `fields` are merged, a written `null` removes one, a template that gives nothing changes nothing |
-| `get` | `record` | the record, or `null` when there is none |
+| `get` | `record`, `required` | the record, or `null` when there is none; with `required: true` a missing one fails with `unknown_record` |
 | `find` | `where`, `sort`, `limit` (100) | a list |
 | `delete` | `record` | `{id, deleted}` |
 
