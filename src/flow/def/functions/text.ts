@@ -7,13 +7,13 @@ import { formatDate, parseWhen } from "./dates.ts"
 const MAX_TEXT = 4 * 1024 * 1024
 const CURRENCY = /^[A-Z]{3}$/
 
-/** `1,234.50 EUR`, with the decimals the currency has. Without a currency, two. */
+/** `1,234.50 EUR`, with the decimals the currency has. What is not a code, which an agent may give, follows as written. */
 export function money(amount: number, currency: Json): string {
-  const code = currency === null ? "" : format(currency)
-  if (code && !CURRENCY.test(code)) throw new ExprError(`money() takes a currency code of three capital letters such as EUR, got ${JSON.stringify(code.slice(0, 20))}`)
+  const given = currency === null ? "" : format(currency).trim()
+  const code = /^[A-Za-z]{3}$/.test(given) ? given.toUpperCase() : ""
   const digits = (code ? new Intl.NumberFormat("en-US", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits : undefined) ?? 2
   const text = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)
-  return code ? `${text} ${code}` : text
+  return code || given ? `${text} ${code || given.slice(0, 20)}` : text
 }
 
 const PLACEHOLDER = /\{(\.|[A-Za-z_][A-Za-z0-9_.-]*)(?::(date|money(?: +[A-Za-z_][A-Za-z0-9_.-]*)?))?\}/g
@@ -27,8 +27,7 @@ function written(value: Json, how: string | undefined, read: (key: string) => Js
   if (how === undefined || typeof value !== "number") return format(value)
   // `money EUR` is a code, `money currency` a key of the item.
   const unit = how.slice(5).trim()
-  const code = CURRENCY.test(unit) || !unit ? unit : format(read(unit))
-  return money(value, CURRENCY.test(code) ? code : null)
+  return money(value, CURRENCY.test(unit) || !unit ? unit : read(unit))
 }
 
 /** `{name}` takes a key of the item, `{.}` the item itself. Each item stays on one line. */
