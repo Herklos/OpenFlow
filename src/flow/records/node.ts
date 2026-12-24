@@ -8,9 +8,9 @@ import { loadKinds } from "./kinds.ts"
 import { MAX_NOTE } from "./log.ts"
 import { sortProblem, unknownFields } from "./query.ts"
 
-export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "text", "where", "sort", "limit", "required"]
+export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "key", "text", "where", "sort", "limit", "required"]
 const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete", "note"]
-const USED: Record<RecordAction, string[]> = { create: ["fields", "body"], update: ["record", "fields", "body"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"] }
+const USED: Record<RecordAction, string[]> = { create: ["fields", "body", "key"], update: ["record", "fields", "body"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"] }
 
 const literal = (value: Json) => !JSON.stringify(value).includes("{{")
 
@@ -48,6 +48,12 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   if (record !== undefined) node.record = record
   const body = reader.string("body")
   if (body !== undefined) node.body = body
+  const key = reader.string("key")
+  if (key !== undefined) {
+    node.key = key
+    if (!Object.hasOwn(node.fields, key)) problems.error(at(path, "key"), `names a field that \`fields\` gives, such as \`title\`${didYouMean(key, Object.keys(node.fields))}`)
+    else if (key === "status") problems.error(at(path, "key"), "can not be `status`: name a field that tells one record from another")
+  }
   const text = reader.string("text")
   if (text !== undefined) node.text = text
   const where = reader.string("where")
@@ -59,7 +65,7 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   if (reader.boolean("required")) node.required = true
 
   if (action) {
-    for (const key of ["record", "fields", "body", "text", "where", "sort", "limit", "required"]) {
+    for (const key of ["record", "fields", "body", "key", "text", "where", "sort", "limit", "required"]) {
       if (reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
     }
     if (USED[action].includes("record") && reader.get("record") === undefined) problems.error(at(path, "record"), `\`${action}\` needs \`record\`, the id of the record such as INV-1`)

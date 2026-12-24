@@ -6,7 +6,7 @@ cases:
     nodes:
       read: { output: { vendor: Acme, total: 500, currency: EUR, gaps: nothing, lead_days: 5 } }
     expect:
-      path: [get, read, known, vendor, save]
+      path: [get, read, vendor, save]
       records: { supplier-quote: [ { id: QTE-1, request: PRQ-1, vendor: Acme, total: 500 } ], vendor: [ { id: VEN-1, title: Acme, status: active } ] }
   - name: a known supplier is not added twice
     inputs: { request: PRQ-1, path: inbox/quotes/a.pdf }
@@ -14,5 +14,4 @@ cases:
     nodes:
       read: { output: { vendor: acme, total: 0, currency: EUR, gaps: No price } }
     expect:
-      skipped: [vendor]
       records: { vendor: [ { id: VEN-1 } ], supplier-quote: [ { id: QTE-1, gaps: No price } ] }

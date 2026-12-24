@@ -43,7 +43,7 @@ Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `descrip
 | `flow` | `flow`, `inputs` (templates) | the child's `outputs` |
 | `set` | `values`, `save` (keys kept for later runs, read as `state.<key>`) | the values |
 | `wait` | `duration` / `duration_ms` (`30s 5m 2h 1d`) or `until` (a date) | |
-| `record` | `action: create|update|get|find|delete|note`, `kind`, `record` (an id), `fields`, `body`, `text`, `where`, `sort`, `limit`, `required` | the record; `find` a list |
+| `record` | `action: create|update|get|find|delete|note`, `kind`, `record` (an id), `fields`, `body`, `key` (of `create`: update the record with the same value), `text`, `where`, `sort`, `limit`, `required` | the record; `find` a list |
 | `file` | `action: read|write|append|list|move`, `path` or `glob`, `format`, `content`, `to`, `columns`, `header`, `delimiter`, `worktree_of`, `output` | content, or what was written |
 | `search` | `in` (knowledge sources), `query`, `limit`, `max_chars` | list of `{address, source, title, text, score}` |
 | `http` | `connection`, `method`, `url`, `query`, `headers`, `body`, `output_as: json|text|file`, `output`, `ok_status` | `{status, headers, body}` |
