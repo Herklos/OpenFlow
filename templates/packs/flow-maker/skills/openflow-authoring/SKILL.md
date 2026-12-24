@@ -59,7 +59,7 @@ A record `fields` value that renders empty changes nothing. `where` sees `record
 
 `{{ expr }}` in strings; `when`, `items`, `where` and `outputs` take a bare expression. Names: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|messages`, `run.id`, `state`, `item`, `index`; on an edge also `output`, `status`, `error`. A missing path is null.
 Operators `|| && ! == != < <= > >= in + - * / %` and `a ? b : c`. Subtraction needs spaces.
-Functions: `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice sum avg min max round abs number pluck where sort_by group_by unique concat range merge values replace slug or difference count money lines cited today now date is_date add_days days_between format_date`.
+Functions: `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice sum avg min max round abs number pluck where sort_by group_by unique concat range merge values replace slug or difference count money lines cited today now date is_date add_days add_months days_between format_date`.
 `lines(list, '- {name} {due:date}')` writes one line per item. Values placed in a script's `run` are quoted already: write `{{ x }}` bare.
 
 ## Example project

@@ -139,7 +139,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
-| `add_days(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
+| `add_days(d, n)`, `add_months(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; `add_months` gives the last day of a shorter month (31 January and 1 is 28 February); a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
 
 A readable date is `format_date(d, 'd MMM yyyy')`. A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
 

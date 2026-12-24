@@ -72,3 +72,13 @@ test("calendar days across month ends, leap days and daylight saving", () => {
   })
   zone("America/Santiago", () => assert.equal(run("add_days('2026-09-05', 1)"), "2026-09-06"))
 })
+
+test("add_months keeps the end of a month inside the month", () => {
+  assert.equal(run("add_months('2027-01-31', 1)"), "2027-02-28")
+  assert.equal(run("add_months('2028-01-31', 1)"), "2028-02-29")
+  assert.equal(run("add_months('2027-03-31', -1)"), "2027-02-28")
+  assert.equal(run("add_months('2027-12-15', 3)"), "2028-03-15")
+  assert.match(String(run("add_months('2027-01-31T09:30', 1)")), /^2027-02-28T09:30:00/)
+  assert.equal(run("add_months(null, 1)"), null)
+  assert.throws(() => run("add_months('2027-01-01', 1.5)"), /add_months\(\)/)
+})
