@@ -46,7 +46,9 @@ export function checkInputs(def: Pick<FlowDef, "inputs">, raw: Record<string, Js
   for (const name of Object.keys(raw)) if (!Object.hasOwn(def.inputs, name)) fail(name, "unknown input")
   for (const [name, spec] of Object.entries(def.inputs)) {
     let value = Object.hasOwn(raw, name) ? raw[name] : undefined
-    if (value === undefined || value === null) {
+    // What an empty box or a template that found nothing gives, where "" could only be refused.
+    const blank = value === "" && !spec.required && (spec.type === "number" || spec.kind !== undefined || spec.format === "date" || spec.format === "datetime")
+    if (value === undefined || value === null || blank) {
       if (spec.default !== undefined) inputs.push([name, structuredClone(spec.default)])
       else if (spec.required) fail(name, "is required")
       continue

@@ -113,3 +113,11 @@ test("mistakes in the new screens are errors", () => {
     "screens.4.blocks.2.width", "screens.4.blocks.0.screen", "screens.4.blocks.1.screen", "screens.4.blocks.2.screen",
   ])
 })
+
+test("an empty string to an optional number, date or record input counts as not given", async () => {
+  const { checkInputs } = await import("../../../src/flow/def/output.ts")
+  const inputs = { n: { type: "number" as const }, d: { type: "string" as const, format: "date" as const, default: "2027-01-01" }, k: { type: "string" as const, kind: "ticket" }, s: { type: "string" as const }, r: { type: "number" as const, required: true } }
+  const given = checkInputs({ inputs }, { n: "", d: "", k: "", s: "", r: 1 })
+  assert.deepEqual(given, { inputs: { d: "2027-01-01", s: "", r: 1 }, problems: [] })
+  assert.match(checkInputs({ inputs }, { r: "" }).problems[0]!.message, /expected number/)
+})
