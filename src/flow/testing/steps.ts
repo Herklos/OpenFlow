@@ -7,13 +7,13 @@ import { checkFields } from "../run/exec/human.ts"
 import type { FlowDef, FlowNode, HumanNode, Json } from "../types.ts"
 import type { Step } from "./file.ts"
 
-const KINDS = ["output", "fail", "choice", "run"] as const
+const KINDS = ["output", "fail", "choice", "run", "due"] as const
 const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
   agent: ["output", "fail"],
   script: ["output", "fail", "run"],
   flow: ["output", "fail", "run"],
   set: ["output", "fail"],
-  human: ["choice"],
+  human: ["choice", "due"],
   wait: [],
   http: ["output", "fail"],
   tool: ["output", "fail"],
@@ -73,6 +73,11 @@ export function checkStep(problems: Problems, path: string, node: FlowNode, flow
   }
   if (kind === "run") {
     if (raw.run !== true) problems.error(at(path, "run"), "must be true")
+    return { kind, times }
+  }
+  if (kind === "due") {
+    if (raw.due !== true) problems.error(at(path, "due"), "must be true")
+    if (node.type === "human" && !node.on_due) problems.error(at(path, "due"), `"${node.id}" has no on_due: nothing happens by itself when its date passes`)
     return { kind, times }
   }
   if (kind === "fail") {

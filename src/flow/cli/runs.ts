@@ -7,6 +7,7 @@ import { runDir } from "../run/journal.ts"
 import { runIds } from "../run/read.ts"
 import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
+import { askedLine } from "../run/state/due.ts"
 import { createRunIndex } from "../web/runs.ts"
 import { clean, CliError, findRun, oneLine, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
@@ -67,7 +68,7 @@ export const status: Command = (context, argv) => {
   // A question asked inside a subflow is answered there.
   const tree = new Set(treeOf(root, run.id).map((r) => r.id))
   const needs = readNeeds(root).filter((n) => tree.has(n.run))
-  for (const need of needs) context.out(`needs: ${need.run === run.id ? "" : `${need.run} `}${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${oneLine(need.request.prompt)}`)
+  for (const need of needs) context.out(`needs: ${need.run === run.id ? "" : `${need.run} `}${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${oneLine(need.request.prompt)}${askedLine(need.request) ? `  (${askedLine(need.request)})` : ""}`)
   if (run.error) context.out(`error: ${oneLine(run.error.message, 500)}`)
   if (run.outputs !== undefined) context.out(`outputs: ${JSON.stringify(run.outputs, null, 2)}`)
   const next = ways(root, run, needs)
@@ -81,6 +82,7 @@ export const needs: Command = (context, argv) => {
   if (!found.length) context.out("nothing waits for you")
   for (const need of found) {
     context.out(`${need.run}  ${need.flow}  ${need.node}${need.index === undefined ? "" : ` --index ${need.index}`}  (${need.request.options.map((o) => o.id).join("|")})`)
+    if (askedLine(need.request)) context.out(`  ${oneLine(askedLine(need.request))}`)
     const prompt = clean(need.request.prompt).trim()
     for (const line of (prompt.length > 4000 ? `${prompt.slice(0, 4000)}...` : prompt).split("\n")) context.out(`  ${line}`.trimEnd())
     context.out(`  > ${decideCommand(need)}`)
