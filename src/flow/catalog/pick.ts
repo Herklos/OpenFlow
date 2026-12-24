@@ -42,10 +42,14 @@ export function pickModels(catalog: Catalog | undefined, choice: Choice, config:
   }
   const signed = catalog.providers.filter((p) => p.signed_in).map((p) => p.id)
   const ids = [...ORDER.filter((id) => signed.includes(id)), ...signed.filter((id) => !ORDER.includes(id))]
-  const found = ids.flatMap((id) => best(id) ?? [])
+  const family = (m: ModelInfo) => makerOf(m.ref, config)
+  // The first of each maker under each provider: one gateway can serve two families.
+  const found = ids.flatMap((id) => {
+    const all = offer(id)?.signed_in ? ranked(catalog.models.filter((m) => m.provider === id)) : []
+    return all.filter((m, i) => all.findIndex((other) => family(other) === family(m)) === i)
+  })
   const builder = found[0]
   if (!builder) return { notes: [`no provider is signed in with a priced, tool-capable model: ${nextStep("anthropic", offer("anthropic"))}`] }
-  const family = (m: ModelInfo) => makerOf(m.ref, config)
   const other = found.find((m) => family(m) && family(m) !== family(builder))
   return {
     picked: { builder, reviewer: other ?? builder, writer: builder },

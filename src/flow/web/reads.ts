@@ -2,6 +2,7 @@
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
 import { basename, join } from "node:path"
 import { loadConfig, loadDomains, loadFlow, loadFlows } from "../def/index.ts"
+import { limitTable } from "../limits/table.ts"
 import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { hydrateUpTo, nodeDir } from "../run/journal.ts"
@@ -11,6 +12,7 @@ import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type S
 import type { LoadedFlow } from "../types.ts"
 import type { DomainPayload, DomainsPayload, FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload, ScreenPayload } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
+import { offered } from "./limits.ts"
 import type { RunIndex } from "./runs.ts"
 
 export const FLOW_NAME = /^[a-z][a-z0-9_-]{0,127}$/
@@ -138,7 +140,7 @@ async function providersPayload(root: string): Promise<ProvidersPayload> {
   const key = `${root}\0${JSON.stringify(loadConfig(root).config.providers)}`
   let hit = providerChecks.get(key)
   if (!hit || Date.now() - hit.at > PROVIDERS_TTL_MS) providerChecks.set(key, hit = { at: Date.now(), value: checkProviders(root) })
-  return { providers: await hit.value, skills: listSkills(root) }
+  return { providers: await hit.value, skills: listSkills(root), ...await offered(root) }
 }
 
 function screens(ctx: ReadContext): ScreenData {
@@ -183,6 +185,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "domains") return ok(domainsPayload(ctx))
     if (head === "needs") return ok({ needs: readNeeds(ctx.root) })
     if (head === "stats") return ok(statsPayload(ctx, query))
+    if (head === "limits") return ok(limitTable(ctx.root))
     if (head === "providers") return ok(await providersPayload(ctx.root))
   }
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))

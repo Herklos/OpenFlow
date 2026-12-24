@@ -36,8 +36,18 @@ export type LogPayload = { text: string; next: number; size: number }
 export type NeedItem = { run: string; flow: string; title?: string; node: string; node_title?: string; index?: number; request: HumanRequest }
 export type NeedsPayload = { needs: NeedItem[] }
 
-/** GET /api/flow/providers */
-export type ProvidersPayload = { providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]; skills: string[] }
+/** GET /api/flow/providers. `offered` is what opencode has; empty when it cannot be asked. `next` says how to sign in. */
+export type ProvidersPayload = {
+  providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]
+  skills: string[]
+  catalog?: { at: string; source: "server" | "cli" }
+  offered: { id: string; name: string; signed_in: boolean; how?: string; next?: string; models: { ref: string; context?: number; price?: { input: number; output: number } }[] }[]
+}
+
+/** GET /api/flow/limits. `level` is `all`, `provider`, `domain` or `flow`; `left` is null without a cap; `unknown` counts attempts whose cost is not in `spent`. */
+export type LimitsPayload = { since: string; unpriced: "ask" | "allow"; rows: { level: "all" | "provider" | "domain" | "flow"; name: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string }[] }
+/** PUT /api/flow/limits (write mode): null removes the cap. Answers with the new LimitsPayload; 409 `limits_changed` when `base` is stale. */
+export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; name: string; day_cost_usd: number | null; base: string }
 
 export type StatsUsage = { cost_usd: number; input_tokens: number; output_tokens: number }
 /** Rates are 0 to 1, and null when there is nothing to divide by; so are the percentiles. */

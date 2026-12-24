@@ -1,0 +1,76 @@
+import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { test } from "node:test"
+import { startFlowWeb } from "../../../src/flow/web/server.ts"
+import { project } from "../cli/helpers.ts"
+
+const FLOW = `version: 1
+# keep me
+nodes:
+  work: { type: agent, provider: cmd, model: xai/grok, prompt: go }
+`
+const CONFIG = `# top
+version: 1
+default_provider: cmd
+providers:
+  cmd: { type: command, command: [node] }
+limits:
+  run_cost_usd: 5 # per run
+`
+
+test("limits set and off edit the file that holds the cap and keep its comments", (t) => {
+  const p = project(t, { work: FLOW })
+  p.write(".flows/config.yaml", CONFIG)
+  p.write(".flows/domains/ops.yaml", "version: 1\nflows: [work] # ours\n")
+  const read = (path: string) => readFileSync(join(p.root, ".flows", path), "utf8")
+  const ok = (args: string[]) => { const r = p.cli(args); assert.equal(r.code, 0, r.out + r.err); return r }
+
+  assert.match(ok(["doctor"]).out, /warn +limits +no daily cap covers xai \(work\)/)
+  ok(["limits", "set", "20"])
+  ok(["limits", "set", "3", "--provider", "xai"])
+  assert.match(read("config.yaml"), /^# top\n[\s\S]*run_cost_usd: 5 # per run\n  day_cost_usd: 20\n  day_cost_by_provider:\n    xai: 3\n/)
+  ok(["limits", "set", "4", "--flow", "work"])
+  assert.match(read("flows/work.yaml"), /# keep me[\s\S]*budget:\n  day_cost_usd: 4/)
+  ok(["limits", "set", "2", "--domain", "ops"])
+  assert.match(read("domains/ops.yaml"), /flows: \[work\] # ours\nbudget:\n  day_cost_usd: 2/)
+  const table = ok(["limits"]).out
+  assert.match(table, /everything +\$20\.00 +\$0\.00 +\$20\.00/)
+  assert.match(table, /domain +ops +\$2\.00/)
+  assert.doesNotMatch(ok(["doctor"]).out, /no daily cap/)
+
+  for (const scope of [[], ["--provider", "xai"], ["--flow", "work"], ["--domain", "ops"]]) ok(["limits", "off", ...scope])
+  assert.equal(read("config.yaml"), CONFIG)
+  assert.equal(read("flows/work.yaml"), FLOW)
+  assert.equal(read("domains/ops.yaml"), "version: 1\nflows: [work] # ours\n")
+  assert.match(p.cli(["limits", "set", "1", "--flow", "wrok"]).err, /did you mean "work"/)
+  assert.match(p.cli(["limits", "set", "nothing"]).err, /above zero/)
+})
+
+test("GET and PUT /api/flow/limits, with a base that must be current", async (t) => {
+  const p = project(t, { work: FLOW })
+  p.write(".flows/config.yaml", CONFIG)
+  const token = "t".repeat(32)
+  const web = await startFlowWeb({ root: p.root, token, write: true, version: "0" })
+  t.after(() => web.close())
+  const url = new URL(web.url)
+  const api = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(`${url.origin}/api/flow/${path}`, {
+      method, body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { authorization: `Bearer ${token}`, origin: url.origin, "content-type": "application/json" },
+    })
+    return { status: res.status, body: await res.json() as any }
+  }
+  const first = await api("GET", "limits")
+  const all = first.body.rows.find((r: any) => r.level === "all")
+  assert.equal(all.day_cost_usd, null)
+  assert.equal(all.base, createHash("sha256").update(CONFIG).digest("hex"))
+  const saved = await api("PUT", "limits", { level: "all", name: "", day_cost_usd: 7, base: all.base })
+  assert.equal(saved.status, 200)
+  assert.equal(saved.body.rows[0].day_cost_usd, 7)
+  const stale = await api("PUT", "limits", { level: "all", name: "", day_cost_usd: 9, base: all.base })
+  assert.equal(stale.status, 409)
+  assert.equal((await api("PUT", "limits", { level: "all", day_cost_usd: -1, base: saved.body.rows[0].base })).status, 422)
+  assert.equal((await api("PUT", "limits", { level: "all", day_cost_usd: 1 })).status, 400)
+})

@@ -6,6 +6,7 @@ import { loadExpoBundle } from "../../web/expo/assets.ts"
 import { serveExpo } from "../../web/expo/serve.ts"
 import { isLocalRequest } from "../../web/remote/host.ts"
 import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from "./http.ts"
+import { saveLimit } from "./limits.ts"
 import { handleRead, type ReadContext } from "./reads.ts"
 import { createRunIndex } from "./runs.ts"
 import { createStream } from "./stream.ts"
@@ -66,6 +67,9 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     } else if (method === "PUT" && parts.length === 2 && parts[0] === "flows") {
       writable(req)
       return saveFlow(root, parts[1]!, await readJson(req, SOURCE_BODY_MAX))
+    } else if (method === "PUT" && parts.length === 1 && parts[0] === "limits") {
+      writable(req)
+      return saveLimit(root, await readJson(req, GESTURE_BODY_MAX))
     } else if (method === "POST" && parts.length === 1 && parts[0] === "validate") {
       requireWrite(req)
       return validate(root, await readJson(req, SOURCE_BODY_MAX))

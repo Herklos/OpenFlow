@@ -6,7 +6,8 @@ const COMMAND_MAKERS: Record<string, string> = { claude: "anthropic", codex: "op
 
 /** `adapter` is the name in config.yaml `providers`. */
 export function providerOf(config: FlowsConfig, adapter: string, model: string | undefined): string {
-  if (config.providers[adapter]?.type === "command") return COMMAND_MAKERS[adapter] ?? adapter
+  const maker = config.providers[adapter]?.type === "command" ? COMMAND_MAKERS[adapter] : undefined
+  if (maker) return maker
   const at = model?.indexOf("/") ?? -1
   return at > 0 ? model!.slice(0, at) : adapter
 }
