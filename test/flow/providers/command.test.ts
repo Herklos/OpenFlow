@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test, type TestContext } from "node:test"
 import { fillArgs } from "../../../src/flow/providers/command.ts"
@@ -16,6 +16,7 @@ if (mode === "echo") process.stdout.write(JSON.stringify({ args, stdin, env: pro
 if (mode === "json") console.log('{"type":"init"}\\n' + JSON.stringify({ data: { answer: "done", sid: "s-9", cost: 0.25 } }))
 if (mode === "quota") { console.error("Error: 429 usage limit reached for token " + process.env.EXTRA); process.exit(1) }
 if (mode === "broken") { console.error("cannot compile"); process.exit(2) }
+if (mode === "read") { try { console.log("read " + fs.readFileSync(args[0], "utf8")) } catch (e) { console.log("refused " + e.code) } }
 if (mode === "write") { try { fs.writeFileSync(args[0], "x"); console.log("wrote") } catch (e) { console.log("refused " + e.code) } }
 if (mode === "sleep") {
   const child = require("node:child_process").spawn("sleep", ["60"])
@@ -102,4 +103,11 @@ test("a read-only request mounts the working directory read-only", { skip: sandb
   const { root, provider } = setup(t, { sandbox: true }, "write", ["{cwd}/x"])
   assert.equal((await provider.run(request(root, { readonly: true }), () => {}, never)).text, "refused EROFS")
   assert.equal(existsSync(join(root, "x")), false)
+})
+
+test("sandboxed commands cannot read the secrets file", { skip: sandbox !== "on" }, async (t) => {
+  const { root, provider } = setup(t, { sandbox: true }, "read", ["{cwd}/.flows/secrets.env"])
+  mkdirSync(join(root, ".flows"), { recursive: true })
+  writeFileSync(join(root, ".flows", "secrets.env"), "KEY=super-secret-value\n")
+  assert.doesNotMatch((await provider.run(request(root), () => {}, never)).text, /super-secret/)
 })

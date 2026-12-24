@@ -127,13 +127,15 @@ export class OpencodeProvider implements AgentProvider {
     const agent = request.agent ?? this.config.agent
     // Shell writes are not covered by this; the engine's tree check is.
     const denied = request.readonly ? [{ action: "edit", resource: "*", effect: "deny" as const }] : []
-    const permissions = [...(isolated?.permissions ?? []), ...denied]
+    // Last, so that no allow above gives it back. It covers the read tool, sandbox or not.
+    const secrets = { action: "read", resource: "*.flows/secrets.env", effect: "deny" as const }
+    const permissions = [...(isolated?.permissions ?? []), ...denied, secrets]
     const made = await call(target, "POST", "/api/session", {
       title: request.title,
       ...(agent ? { agent } : {}),
       ...(model ? { model: modelRef(model) } : {}),
       location: { directory: request.cwd },
-      ...(permissions.length ? { permissions } : {}),
+      permissions,
       // The openflow plugin reads this: a node's session cannot decide human nodes.
       metadata: { openflow: { run: request.run, node: request.node } },
     }, signal)

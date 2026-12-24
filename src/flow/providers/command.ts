@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { effectiveSandboxDirs, protectedPaths, readDenies, sandboxEnv, sandboxStatus, wrapShell } from "../../sandbox.ts"
+import { secretsPath } from "../connect/secrets.ts"
 import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, type AgentResult, type FlowsConfig, type ProviderConfig, type Usage } from "../types.ts"
 import { cancelled, clean, fromText, nodeSecrets } from "./errors.ts"
 import { killGroup, stopGroup } from "./process.ts"
@@ -82,7 +83,7 @@ export class CommandProvider implements AgentProvider {
     const flows = join(request.root, ".flows")
     mkdirSync(flows, { recursive: true })
     const dirs = effectiveSandboxDirs([flows, ...protectedPaths(request.root, this.opts.env), ...(request.readonly ? [request.cwd] : [])])
-    const reads = readDenies(this.opts.env, this.opts.sandbox.deny_read, this.opts.sandbox.allow_read)
+    const reads = readDenies(this.opts.env, [...this.opts.sandbox.deny_read, secretsPath(request.root)], this.opts.sandbox.allow_read)
     const denied = effectiveSandboxDirs(reads.active)
     // The sandbox unsets variables it was not told about: name the ones this provider and node set.
     const sb = { network: this.opts.sandbox.network, env_allow: [...this.opts.sandbox.env_allow, ...Object.keys(this.config.env), ...Object.keys(request.env)] }
