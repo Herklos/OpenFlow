@@ -68,6 +68,7 @@ export const status: Command = (context, argv) => {
   const tree = new Set(treeOf(root, run.id).map((r) => r.id))
   const needs = readNeeds(root).filter((n) => tree.has(n.run))
   for (const need of needs) context.out(`needs: ${need.run === run.id ? "" : `${need.run} `}${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${oneLine(need.request.prompt)}`)
+  if (run.pause?.message) context.out(`paused: ${oneLine(run.pause.message, 500)}`)
   if (run.error) context.out(`error: ${oneLine(run.error.message, 500)}`)
   if (run.outputs !== undefined) context.out(`outputs: ${JSON.stringify(run.outputs, null, 2)}`)
   const next = ways(root, run, needs)

@@ -40,7 +40,7 @@ function describe(type: string, data: any): string | undefined {
   if (type === "node_waiting" && data.until) return `${at} waits until ${data.until}`
   if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}`
   if (type === "attempt_finished" && data.status === "failed") return `${at} attempt ${data.attempt} failed${why}`
-  if (type === "run_paused") return "run paused"
+  if (type === "run_paused") return `run paused${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
   if (type === "run_resumed") return "run resumed"
   if (type === "run_finished") return `run ${data.status}${why}`
 }

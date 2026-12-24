@@ -1,5 +1,7 @@
 // `up`: the host and the web page. `web`: the page alone.
+import { loadConfig, loadFlows } from "../def/index.ts"
 import { HostRunning, startHost, type Host } from "../host/index.ts"
+import { uncovered } from "../limits/cover.ts"
 import { startFlowWeb } from "../web/server.ts"
 import { CliError, parse, projectConfig, projectRoot, USAGE, version, whole, type Command, type Context } from "./common.ts"
 
@@ -23,6 +25,8 @@ async function serve(context: Context, argv: string[], name: "up" | "web"): Prom
     try { host = await startHost({ root, log: context.out }) } catch (e) {
       throw e instanceof HostRunning ? new CliError(e.message) : e
     }
+    const { config } = loadConfig(root)
+    for (const warning of uncovered(root, config, loadFlows(root, config))) context.err(`warning: ${warning}`)
   }
   const signal = stopped()
   let web: Awaited<ReturnType<typeof startFlowWeb>> | undefined

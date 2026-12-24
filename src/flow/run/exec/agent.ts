@@ -1,7 +1,7 @@
 // Agent nodes: prompt assembly, model fallback, the output contract with one repair turn, family independence.
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { familyOf } from "../../../config.ts"
+import { makerOf } from "../../catalog/families.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { promptSchema } from "../../def/value/look.ts"
 import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type FlowsConfig, type Json, type Usage } from "../../types.ts"
@@ -28,6 +28,8 @@ export type AgentJob = {
   /** Models already used by the nodes named in independent_of. */
   others: Record<string, string | undefined>
   skillText?: (name: string) => string | undefined
+  /** Why a fallback model may not be used now. */
+  refusal?: (model: string) => string | undefined
 }
 
 export function skillFile(root: string, name: string): string | undefined {
@@ -52,11 +54,7 @@ export function buildPrompt(job: AgentJob): { prompt: string; system?: string } 
 }
 
 function independence(job: AgentJob, model: string | undefined): string | undefined {
-  const known = (m: string | undefined) => {
-    if (!m) return
-    const family = familyOf(m, job.config.families)
-    return family.startsWith("unknown:") ? undefined : family
-  }
+  const known = (m: string | undefined) => (m ? makerOf(m, job.config) : undefined)
   for (const id of job.node.independent_of) {
     const mine = known(model)
     const theirs = known(job.others[id])
@@ -129,6 +127,12 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
     let result: AgentResult | undefined
     for (let i = 0; result === undefined; i++) {
       model = models[i]
+      const capped = i > 0 && model ? job.refusal?.(model) : undefined
+      if (capped && i + 1 < models.length) {
+        log(`[status] ${model} skipped: ${capped}`)
+        continue
+      }
+      if (capped) throw new ProviderError("budget", capped, "agent", true)
       const refused = independence(job, model)
       if (refused) return { ...fail("same_family", refused, false), model, usage }
       try {

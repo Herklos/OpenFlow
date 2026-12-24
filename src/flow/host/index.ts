@@ -3,6 +3,8 @@ import { mkdirSync, readdirSync, statSync, watch, type FSWatcher } from "node:fs
 import { join } from "node:path"
 import { acquireLock, LockHeld, readLock, type Lock } from "../../lock.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
+import { anyCap, readCaps } from "../limits/caps.ts"
+import { refreshCatalog } from "../limits/refresh.ts"
 import { createProviders, skillText } from "../providers/index.ts"
 import { Engine } from "../run/index.ts"
 import type { AgentProvider, FlowsConfig, Gesture, LoadedFlow } from "../types.ts"
@@ -15,6 +17,7 @@ import { createWatch } from "./watch.ts"
 export { gestureResult, sendGesture } from "./inbox.ts"
 
 const POLL_MS = 1000
+const CATALOG_AGE_MS = 6 * 3_600_000
 const PRUNE_MS = 60 * 60 * 1000
 
 export class HostRunning extends Error {
@@ -139,6 +142,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
     // Baselines come first: runs can end while the engine opens or takes a gesture.
     watching.see(flows, now())
     notifier.see()
+    // Before the first attempt: without prices a cap has to ask.
+    if (anyCap(readCaps(root, config))) await refreshCatalog(root, config, flows, CATALOG_AGE_MS)
     await running.open()
 
     const triggers = new Triggers(root, log)

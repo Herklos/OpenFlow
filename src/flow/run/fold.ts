@@ -44,8 +44,10 @@ export type Fold = {
   children: string[]
   /** What the run and its children had used at the last resume: the budget counts from there. */
   baseline: Usage
-  /** The day total at the last resume, for `limits.day_cost_usd`. */
-  day?: { day: string; cost: number }
+  /** What daily caps had counted when a person resumed, per level, and the models let through. */
+  day?: { day: string; cost?: number; at?: Record<string, number>; allow?: string[] }
+  /** Set while a daily cap holds the run. */
+  dayPause?: { since: string; level: string; model?: string }
 }
 
 export const TERMINAL = new Set(["succeeded", "failed", "cancelled"])
@@ -142,10 +144,12 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     run.started_at = ts
   } else if (event.type === "run_paused") {
     fold.paused = true
+    fold.dayPause = d.day
     // Journals before 0.15 give no reason: their state keeps no `pause`.
     if (d.reason) run.pause = { reason: d.reason, ...(d.message ? { message: d.message } : {}) }
   } else if (event.type === "run_resumed") {
     fold.paused = false
+    fold.dayPause = undefined
     delete run.pause
     if (d.spent) fold.baseline = d.spent
     if (d.day) fold.day = d.day
@@ -174,6 +178,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     run.started_at = undefined
     fold.started = false
     fold.paused = false
+    fold.dayPause = undefined
     delete run.pause
     fold.exhausted = undefined
     resetNodes(fold, d.reset, ts)

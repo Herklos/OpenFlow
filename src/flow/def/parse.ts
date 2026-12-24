@@ -45,12 +45,13 @@ function nodeDefaults(problems: Problems, raw: Record<string, Json>): Record<str
 }
 
 function budget(problems: Problems, raw: Record<string, Json>): Budget {
-  knownKeys(problems, "budget", raw, ["cost_usd", "tokens"])
+  knownKeys(problems, "budget", raw, ["cost_usd", "tokens", "day_cost_usd"])
   const reader = new Reader(problems, "budget", raw)
   const cost = amount(reader, "cost_usd")
   const tokens = reader.int("tokens", 1)
-  if (raw.cost_usd === undefined && raw.tokens === undefined) problems.error("budget", "needs cost_usd or tokens")
-  return { ...(cost === undefined ? {} : { cost_usd: cost }), ...(tokens === undefined ? {} : { tokens }) }
+  const day = amount(reader, "day_cost_usd")
+  if (raw.cost_usd === undefined && raw.tokens === undefined && raw.day_cost_usd === undefined) problems.error("budget", "needs cost_usd, tokens or day_cost_usd")
+  return { ...(cost === undefined ? {} : { cost_usd: cost }), ...(tokens === undefined ? {} : { tokens }), ...(day === undefined ? {} : { day_cost_usd: day }) }
 }
 
 function build(problems: Problems, raw: Record<string, Json>, name: string, ctx: ParseContext): Omit<Parsed, "flow"> & { def: FlowDef } {

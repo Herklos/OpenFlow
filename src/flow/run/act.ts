@@ -88,7 +88,7 @@ export function act(host: Host, live: Live, action: Action) {
   if (action.t === "start_node") return host.emit(live, "node_started", { node: node.id, visit: state.visit + 1, ...expand(live, node) })
   if (action.t === "node_done") return host.emit(live, "node_finished", { node: node.id, visit: state.visit, ...nodeResult(live, node) })
   if (action.t === "start_unit") {
-    if (node.type === "agent" && host.hold(live)) return
+    if (node.type === "agent" && host.hold(live, node)) return
     return launch(host, live, node, action.index)
   }
 
