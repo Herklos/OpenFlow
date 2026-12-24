@@ -9,6 +9,8 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | `.flows/config.yaml` | providers, named models, model families, limits, sandbox | yes |
 | `.flows/flows/<name>.yaml` | one flow per file; the file name is the flow name | yes |
 | `.flows/domains/<name>.yaml` | a group of flows and its screens | yes |
+| `.flows/kinds/<kind>.yaml` | what a record of a kind holds, see Records | yes |
+| `.flows/records/<kind>/<id>.md` | one record | yes |
 | `.flows/prompts/`, `.flows/scripts/`, `.flows/skills/<name>/SKILL.md` | what nodes refer to | yes |
 | `.flows/tests/<flow>.yaml` | the test cases of a flow, see Testing a flow | yes |
 | `.flows/runs/<run-id>/events.ndjson` | hash-chained journal of one run, the source of truth | no |
@@ -127,6 +129,49 @@ Agent output: with `output`, the engine appends the contract to the prompt, take
 
 `independent_of` compares model families from `families` in the config; the same family, or a model that is not known, refuses the node with `same_family`. A provider failure moves to the next `fallback_models` entry.
 
+## Records
+
+A record is something that outlives a run: a ticket, an invoice, a candidate, a decision. A kind says what it holds; the file name is the kind name (not `check`).
+
+```yaml
+# .flows/kinds/invoice.yaml
+version: 1
+title: Invoices
+prefix: INV
+statuses: [ { id: received }, { id: approved }, { id: paid, done: true }, { id: refused, done: true } ]
+fields:
+  supplier: { type: string, required: true }
+  amount: { type: number }
+  due: { type: string }
+  order: { type: link, kind: order }          # many: true for a list of ids
+```
+
+A field is declared like an input, or is a `link`. `id`, `kind`, `title`, `status`, `body`, `created_at`, `updated_at`, `updated_by`, `fields` and `hash` are taken. A new record gets the first status. With `title_field: name`, a record without a `title` takes that field. `openflow validate` checks kinds, with line numbers.
+
+A record is `.flows/records/<kind>/<id>.md`: front matter with `title`, `status`, `created_at`, `updated_at`, `updated_by` and `fields`, then the body in Markdown. Ids are `INV-1`, `INV-2`: the next free number. A change edits only what changed, so key order, comments and the body stay as they were. Links are checked when written, and a record that others link to cannot be deleted. A file edited by hand that no longer fits its kind is listed as a problem with its line and is never repaired in silence; the others are still read. A flow does not get such a record from `get` or `find`. Symbolic links are not followed.
+
+Only the host writes them: through a `record` node, or through the `record` gesture of a command or of the web page. With no host running, a command writes by itself under the same lock. A gesture's `base` is the hash the person saw; when the file differs it is refused with `conflict`, saying what is there now, and nothing is written. `updated_by` is the run id, or `owner`.
+
+```yaml
+- { id: save, type: record, action: create, kind: invoice, fields: { title: "{{ item.supplier }}", supplier: "{{ item.supplier }}", amount: "{{ item.amount }}" } }
+- { id: late, type: record, action: find, kind: invoice, where: "record.status == 'approved' && record.amount > 100", sort: due, limit: 50 }
+- { id: pay, type: record, action: update, kind: invoice, record: "{{ inputs.invoice }}", fields: { status: paid } }
+```
+
+| `action` | Keys | Output |
+| --- | --- | --- |
+| `create` | `fields`, `body` | the record |
+| `update` | `record`, `fields`, `body` | the record; `fields` are merged, a written `null` removes one, a template that gives nothing changes nothing |
+| `get` | `record` | the record, or `null` when there is none |
+| `find` | `where`, `sort`, `limit` (100) | a list |
+| `delete` | `record` | `{id, deleted}` |
+
+`record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` is done once per attempt: the file's `source` keeps run, node, item and visit, so a node that runs again after a crash returns the same record. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
+
+`openflow kinds`, `records [kind]` (`--where`, `--sort`, `--limit`, `--json`), `records check` (files that do not fit and broken links; exit 1), `record <id>`, `record new <kind> name=value...`, `record set <id> name=value... [--status s]`, `record delete <id>`. `name=` clears a field; `--body` or `--body-file` writes the text; `--base <hash>` (printed by `record <id>`) refuses the change if the record moved on. `search <words>` looks through records and through run ids, flows and titles.
+
+`GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more) and `GET /api/flow/records/:id` (with what links to it and the runs that wrote it). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
+
 ## Testing a flow
 
 `openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows.
@@ -153,16 +198,16 @@ cases:
 
 | Step | For | Meaning |
 | --- | --- | --- |
-| `{output}` | agent, script, subflow, set | the node's output. It must fit the output schema; an agent without one gives `{text}`; a text script gives `{stdout, stderr, exit_code}`, missing keys filled in; a subflow gives its `outputs` |
+| `{output}` | agent, script, subflow, set, record | the node's output. It must fit the output schema; an agent without one gives `{text}`; a text script gives `{stdout, stderr, exit_code}`, missing keys filled in; a subflow gives its `outputs` |
 | `{fail, code}` | the same | the attempt fails with this message. A number as `code` is a script's exit code, a string the error code. A failed script has the message as `stderr` |
 | `{choice, note, fields}` | human | the answer |
-| `{run: true}` | script, subflow | run it for real |
+| `{run: true}` | script, subflow, record | run it for real |
 
-A step is for one visit (every attempt and every `for_each` item of that visit gets it); in a list the last one repeats. With `times: n` it covers `n` visits, and after the last step's `n` visits the node gives its default answer again. The default answer is: for an agent, the smallest value that fits its output schema (or `{text}`); for a script, `{stdout: "", stderr: "", exit_code: 0}`, or the smallest value for its schema with `output_as: json`; for a subflow, each of the child's outputs as `null`; for a person, the recommended option, else the first. `set` nodes compute their values as usual. Waits, retry delays and node timeouts take no time.
+A step is for one visit (every attempt and every `for_each` item of that visit gets it); in a list the last one repeats. With `times: n` it covers `n` visits, and after the last step's `n` visits the node gives its default answer again. The default answer is: for an agent, the smallest value that fits its output schema (or `{text}`); for a script, `{stdout: "", stderr: "", exit_code: 0}`, or the smallest value for its schema with `output_as: json`; for a subflow, each of the child's outputs as `null`; for a person, the recommended option, else the first; for a record node, an empty list (`find`) or an empty record `TEST-1`. `set` nodes compute their values as usual. Waits, retry delays and node timeouts take no time.
 
 `expect.status` is `succeeded` when not given. `visits` counts node starts. `path` is an ordered subsequence of the node starts. `skipped` names nodes that did not run: skipped, or never reached. `outputs` compares the run's outputs, one key at a time. A failed case prints the path taken and the first difference; the exit code is 1.
 
-A mistake in a test file is printed with its line and column. The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless.
+A mistake in a test file is printed with its line and column. The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project; a record node that runs for real works on the records of that copy. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless.
 
 When every case of a file runs, a coverage line names the nodes and edges none of them took.
 
@@ -218,6 +263,7 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 | `timeline` | `days` (7) | runs that are still going or ended in the window, at most 200 |
 | `table` | `columns: [{title, value}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
 | `needs` | | decisions, interrupted nodes and runs paused over their budget, in child runs too |
+| `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, at most 1000 rows. A board groups by `group_by` (`status`), at most 100 rows a column; a calendar uses `date_field` (`created_at`); a tree hangs on a link to the same kind |
 | `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |
 | `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow |
 
