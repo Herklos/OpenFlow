@@ -42,20 +42,31 @@ export function needsOf(root: string, config: FlowsConfig, pack: Pack): Need[] {
   ]
 }
 
-/** Triggers, commands and outside calls of the pack's flows. A guess is not needed: it is all in the YAML. */
-export function risksOf(pack: Pack): string[] {
-  const out: string[] = []
-  for (const [path, data] of pack.files) {
+/** The flows of a pack as written, the unreadable ones left out. */
+function flowDocs(pack: Pack): [string, Record<string, Json>][] {
+  return [...pack.files].flatMap(([path, data]): [string, Record<string, Json>][] => {
     const name = /^flows\/([^/]+)\.yaml$/.exec(path)?.[1]
-    if (name === undefined) continue
-    let doc: Json
-    try { doc = yaml(data.toString("utf8")) as Json } catch { continue }
-    if (!isObject(doc)) continue
-    for (const trigger of Array.isArray(doc.triggers) ? doc.triggers : []) {
-      if (!isObject(trigger)) continue
-      const on = [trigger.cron, trigger.every, trigger.paths, trigger.branch, trigger.flow].filter(Boolean).join(" ")
-      out.push(`${name} starts by itself under \`openflow up\`: ${String(trigger.type)} ${on}`.trimEnd())
-    }
+    if (name === undefined) return []
+    try {
+      const doc = yaml(data.toString("utf8")) as Json
+      return isObject(doc) ? [[name, doc]] : []
+    } catch { return [] }
+  })
+}
+
+/** What `openflow up` will start without being asked. */
+export function triggersOf(pack: Pack): string[] {
+  return flowDocs(pack).flatMap(([name, doc]) => (Array.isArray(doc.triggers) ? doc.triggers : []).flatMap((trigger) => {
+    if (!isObject(trigger)) return []
+    const on = [trigger.cron, trigger.every, trigger.paths, trigger.branch, trigger.flow].filter(Boolean).join(" ")
+    return [`${name} starts by itself under \`openflow up\`: ${String(trigger.type)} ${on}`.trimEnd()]
+  }))
+}
+
+/** Commands and outside calls of the pack's flows. A guess is not needed: it is all in the YAML. */
+export function actionsOf(pack: Pack): string[] {
+  const out: string[] = []
+  for (const [name, doc] of flowDocs(pack)) {
     const nodes = Array.isArray(doc.nodes) ? doc.nodes.map((n) => [isObject(n) ? String(n.id) : "?", n] as const) : isObject(doc.nodes) ? Object.entries(doc.nodes) : []
     for (const [id, node] of nodes) {
       if (!isObject(node)) continue
@@ -71,3 +82,5 @@ export function risksOf(pack: Pack): string[] {
   }
   return out
 }
+
+export const risksOf = (pack: Pack): string[] => [...triggersOf(pack), ...actionsOf(pack)]

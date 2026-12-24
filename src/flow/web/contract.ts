@@ -204,5 +204,28 @@ export type ScreenPayload = ScreenBase & (
 /** Any failure. */
 export type ErrorPayload = { error: string; message: string; next?: string; problems?: Problem[]; /** With 409 `resends_writes`: what a `retry` gesture would send again. It goes through with `resend: true`. */ writes?: { run: string; node: string; index?: number; request: string }[] }
 
+/** `ok` is whether the need is met; `note` says what is set, or how to meet it. */
+export type PackNeed = { kind: "model" | "connection" | "secret" | "script"; name: string; ok: boolean; note: string }
+/**
+ * A built-in pack, or an installed one from a folder or a git address (`builtin: false`: known from
+ * .flows/packs.lock alone, so without description, field or needs). `installed` is the installed
+ * version; `changed` counts its files that were edited or deleted since.
+ */
+export type PackRow = { name: string; title: string; description: string; field: string; version: string; builtin: boolean; installed: string | null; changed: number; flows: string[]; domains: string[]; kinds: string[]; needs: PackNeed[] }
+/** GET /api/flow/packs */
+export type PacksPayload = { packs: PackRow[] }
+/**
+ * GET /api/flow/packs/:name/plan (built-in only): what adding it, or updating it, would do. `changed` is a file
+ * that is there with other content. With `conflicts` the POST is refused. `triggers` start by themselves under
+ * `openflow up`; `actions` are the commands and outside calls of its flows.
+ */
+export type PackPlanPayload = { name: string; version: string; installed: string | null; files: { path: string; state: "new" | "same" | "changed" }[]; deletes: string[]; conflicts: { path: string; why: string }[]; triggers: string[]; actions: string[] }
+/**
+ * POST /api/flow/packs/:name (write mode, body {}): adds the built-in pack, or updates it. 409 `pack_conflicts` with
+ * `problems` (one per file) and nothing written. In an update a file the person changed stays, and the new one is
+ * written beside it as `<path>.new`.
+ */
+export type PackInstallPayload = { pack: PackRow; written: string[]; deleted: string[]; kept: { path: string; why: string }[] }
+
 /** GET /api/flow/stream : server-sent events, event name = type. The client refetches what changed. */
 export type StreamEvent = { type: "hello" } | { type: "run"; id: string; seq: number; status: RunStatus } | { type: "flows" } | { type: "records" } | { type: "host"; running: boolean }

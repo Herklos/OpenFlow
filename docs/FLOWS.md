@@ -345,6 +345,7 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 - A git address is `https`, `ssh` (also `user@host:path`) or `file`, without a token in it. It is cloned shallow to a temporary folder, with hooks off and no submodules.
 - A pack holds no link, at most 500 files and 10 MB, and writes nothing outside the folders above. Files are not written through a link in the project.
 - A pack is code you take in: a script, a `{run: true}` test or an agent prompt of it acts with your rights once you run it.
+- Web: `GET /api/flow/packs` (each built-in and installed pack with its version, the installed one, how many of its files you changed, what it brings and needs), `GET /api/flow/packs/:name/plan` (the files, each `new`, `same` or `changed`; conflicts; what starts by itself) and `POST /api/flow/packs/:name` (write mode: add or update; `409 pack_conflicts` with the list, nothing written). The page names built-in packs only, never a folder or an address. A change to a pack sends the `flows` stream event.
 
 ## Testing a flow
 
