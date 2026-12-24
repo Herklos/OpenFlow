@@ -28,7 +28,7 @@ export function entries(data: Raw): Entry[] {
 }
 
 function flowNode({ id, effective: raw }: Entry): FlowNode {
-  const type = (["agent", "script", "human", "flow", "set", "wait"].includes(text(raw.type)) ? raw.type : "set") as NodeType
+  const type = (["agent", "script", "human", "flow", "set", "wait"].includes(text(raw.type)) ? raw.type : "set") as "agent" | "script" | "human" | "flow" | "set" | "wait"
   const retry = typeof raw.retry === "number" ? raw.retry : isRaw(raw.retry) ? Number(raw.retry.max) || 0 : 0
   const each = typeof raw.for_each === "string" ? { items: raw.for_each, max_parallel: 4 } : isRaw(raw.for_each) ? { items: text(raw.for_each.items), max_parallel: Number(raw.for_each.max_parallel) || 4 } : undefined
   const ui = isRaw(raw.ui) && typeof raw.ui.x === "number" && typeof raw.ui.y === "number" ? { x: raw.ui.x, y: raw.ui.y } : undefined

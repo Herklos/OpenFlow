@@ -21,7 +21,7 @@ export async function openHost(context: Context, root: string): Promise<Host | u
  * Applies a pause or a cancel with no host, without starting anything: only this run and its subflows are opened.
  * Undefined when a host holds the lock.
  */
-export async function applyHere(root: string, config: FlowsConfig, gesture: Exclude<Gesture, { type: "start" }>): Promise<Applied | undefined> {
+export async function applyHere(root: string, config: FlowsConfig, gesture: Exclude<Gesture, { type: "start" | "record" }>): Promise<Applied | undefined> {
   let lock: Lock
   try { lock = acquireLock(join(root, ".flows")) } catch (e) {
     if (e instanceof LockHeld) return

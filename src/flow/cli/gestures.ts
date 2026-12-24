@@ -10,7 +10,7 @@ import { CliError, findRun, pairs, parse, projectConfig, projectRoot, QUEUED, US
 import { fieldValue, treeOf } from "./follow.ts"
 import { applyHere, carry, decideCommand, openHost } from "./hosting.ts"
 
-type Owned = Exclude<Gesture, { type: "start" }>
+type Owned = Exclude<Gesture, { type: "start" | "record" }>
 
 async function send(context: Context, root: string, gesture: Owned, done: string): Promise<number> {
   const running = hostStatus(root).running

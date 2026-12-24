@@ -17,7 +17,7 @@ function watched(flows: LoadedFlow[]): Watched[] {
   const used = new Set<string>()
   for (const flow of flows) {
     for (const trigger of flow.def?.triggers ?? []) {
-      if (trigger.type === "schedule") continue
+      if (trigger.type !== "flow" && trigger.type !== "git") continue
       // By content, not position: reordering the list must not start the count again.
       const content = trigger.type === "flow" ? [trigger.flows, trigger.on, trigger.when] : [trigger.branch, trigger.paths]
       let key = `${trigger.type}:${flow.name}:${JSON.stringify(content)}`

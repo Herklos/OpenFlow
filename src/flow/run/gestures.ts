@@ -28,6 +28,7 @@ const no = (error: string, message: string): Applied => ({ ok: false, error, mes
 export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
   if (gesture.type === "start") return start(host, gesture)
   if (gesture.type === "retry") return retry(host, gesture)
+  if (gesture.type === "record") return no("not_built", "records are not built yet")
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)
   if (gesture.type === "decide") return decide(host, live, gesture)

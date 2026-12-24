@@ -37,7 +37,8 @@ export const validate: Command = (context, argv) => {
 function triggerText(trigger: Trigger): string {
   if (trigger.type === "schedule") return trigger.cron === undefined ? `every ${span(trigger.every_ms!)}` : `cron "${trigger.cron}"`
   if (trigger.type === "flow") return `after ${trigger.flows.join("|")} ${trigger.on}`
-  return `git ${trigger.branch ?? "HEAD"}`
+  if (trigger.type === "git") return `git ${trigger.branch ?? "HEAD"}`
+  return trigger.type === "files" ? `files ${trigger.paths.join(" ")}` : "webhook"
 }
 
 export const list: Command = (context, argv) => {
@@ -81,7 +82,10 @@ function detail(node: FlowNode): string {
   if (node.type === "script") return oneLine(node.run ?? node.file ?? "", 60)
   if (node.type === "human") return node.options.map((o) => o.id).join("|")
   if (node.type === "flow") return node.flow
-  if (node.type === "wait") return `${node.duration_ms}ms`
+  if (node.type === "wait") return node.until ?? `${node.duration_ms}ms`
+  if (node.type === "http") return oneLine(`${node.method} ${node.url}`, 60)
+  if (node.type === "tool") return `${node.connection}: ${node.tool}`
+  if (node.type === "record") return `${node.action} ${node.kind}`
   return Object.keys(node.values).join(" ")
 }
 

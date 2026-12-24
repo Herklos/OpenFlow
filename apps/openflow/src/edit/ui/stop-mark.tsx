@@ -8,6 +8,9 @@ const GLYPHS: Record<NodeType, string> = {
   flow: "M6.5 6.5h3v7h4M13.5 6.5h-4",
   set: "M6 8h8M6 12h8",
   wait: "M10 6v4l2.6 1.6",
+  http: "M6 10h8M11 7l3 3-3 3",
+  tool: "M7 13l6-6M6 8l2-2M12 14l2-2",
+  record: "M6.5 6h7v8h-7zM8.5 9h3M8.5 11.5h3",
 }
 
 export function StopMark({ type }: { type: NodeType }) {

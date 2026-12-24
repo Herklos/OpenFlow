@@ -36,7 +36,7 @@ export function writeGesture(root: string, gesture: Gesture): string {
 export function sendGesture(root: string, gesture: Gesture): { id: string; run?: string } {
   const sent = gesture.type === "start" && !gesture.run ? { ...gesture, run: newId() } : gesture
   const id = writeGesture(root, sent).slice(0, -".json".length)
-  return sent.run === undefined ? { id } : { id, run: sent.run }
+  return sent.type === "record" || sent.run === undefined ? { id } : { id, run: sent.run }
 }
 
 const readResult = (root: string, id: string): Applied | undefined => {
