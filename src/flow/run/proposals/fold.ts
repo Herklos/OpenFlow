@@ -1,8 +1,9 @@
-// The list of proposals as folded from the units of their node.
+// The list of proposals as folded from the units of their node. The web page folds journals too: nothing of node here.
 import type { NodeState } from "../../types.ts"
 import { unitKey, type NodeMeta } from "../fold.ts"
-import type { Picked } from "./finish.ts"
-import { LETTERS } from "./units.ts"
+
+export const LETTERS = "ABCDEFGH"
+export type Picked = { id: string; index: number; why: string }
 
 export function proposalsOf(node: NodeState, meta: NodeMeta) {
   node.proposals = meta.order!.map((index, i) => {

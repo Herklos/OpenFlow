@@ -4,16 +4,16 @@ import { bringsText, filesText, findPacks, inTheWay, missing, orderPacks } from 
 import type { PackPlanPayload, PackRow } from "../../../src/flow/web/contract.ts"
 
 const pack = (name: string, over: Partial<PackRow> = {}): PackRow =>
-  ({ name, title: name, description: "", field: name, version: "1.0.0", flows: [], domains: [], kinds: [], needs: [], builtin: true, installed: null, changed: 0, ...over })
+  ({ name, title: name, description: "", field: name, version: "1.0.0", flows: [], domains: [], kinds: [], roles: [], needs: [], builtin: true, installed: null, changed: 0, ...over })
 
 test("a pack says what it brings", () => {
-  const one = "a"
+  const one = { name: "a", title: "A" }
   assert.equal(bringsText(pack("x", { flows: [one, one], kinds: [one], domains: [one] })), "2 flows, 1 kind of records and 1 domain")
   assert.equal(bringsText(pack("x", { flows: [one] })), "1 flow")
 })
 
 test("added packs come first, and a search looks at flows and records too", () => {
-  const packs = [pack("sales"), pack("legal", { kinds: ["contract"] }), pack("people", { installed: "1.0.0" })]
+  const packs = [pack("sales"), pack("legal", { kinds: [{ name: "contract", title: "Contract" }] }), pack("people", { installed: "1.0.0" })]
   assert.deepEqual(orderPacks(packs).map((p) => p.name), ["people", "legal", "sales"])
   assert.deepEqual(findPacks(packs, " Contr ").map((p) => p.name), ["legal"])
   assert.equal(findPacks(packs, "").length, 3)

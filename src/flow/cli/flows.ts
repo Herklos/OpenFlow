@@ -7,6 +7,8 @@ import { refreshCatalog } from "../limits/refresh.ts"
 import { KIND_NAME, loadKinds } from "../records/kinds.ts"
 import { ruleProblems } from "../rules/check.ts"
 import { loadRules, RULES_FILE } from "../rules/load.ts"
+import { roleRows } from "../roles/list.ts"
+import { roleFile } from "../roles/load.ts"
 import { listRuns } from "../run/index.ts"
 import { cronWords } from "../host/cron-words.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
@@ -42,6 +44,11 @@ export const validate: Command = async (context, argv) => {
     const bad = domain.problems.some((p) => p.severity === "error")
     failed ||= bad
     if (!bad) context.out(`domain ${domain.name}: ok`)
+  }
+  // A role no flow uses is checked here too; one in use also shows at its nodes.
+  for (const { row } of name === undefined ? roleRows(root, config, all) : []) {
+    for (const p of row.used_by.length ? [] : row.problems) context.out(formatProblem(roleFile(row.name), p))
+    failed ||= !row.used_by.length && row.problems.some((p) => p.severity === "error")
   }
   const rules = loadRules(root)
   if (rules.source && (name === undefined || rules.rules.some((r) => r.flow === name))) {

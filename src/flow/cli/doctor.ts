@@ -18,6 +18,11 @@ import { runIds } from "../run/read.ts"
 import { formatProblem, oneLine, parse, projectRoot, USAGE, version, type Command } from "./common.ts"
 import { INSTALL } from "./init.ts"
 import { list } from "../run/suspend/index.ts"
+import { ruleProblems } from "../rules/check.ts"
+import { RULES_FILE } from "../rules/load.ts"
+import { serviceFor } from "../ops/service.ts"
+import { homedir } from "node:os"
+import { packageRoot } from "./common.ts"
 import { checks } from "./providers/providers.ts"
 import { suspendedNote } from "./providers/suspended.ts"
 import { spawnSync } from "node:child_process"
@@ -40,6 +45,7 @@ export const doctor: Command = async (context, argv) => {
   await refreshCatalog(root, config, flows, 60_000)
   for (const flow of flows) for (const p of [...problemsOf(root, flow), ...commitWarnings(root, flows, flow)]) row(p.severity === "error" ? "fail" : "warn", "flow", formatProblem(flow.file, p))
   row("ok", "flows", `${flows.length} found`)
+  for (const p of ruleProblems(root, flows)) row(p.severity === "error" ? "fail" : "warn", "rules", formatProblem(RULES_FILE, p))
   if (!problems.some((p) => p.severity === "error")) {
     // A provider that no agent node names does not stop a run.
     const used = new Set(flows.flatMap((f) => (f.def?.nodes ?? []).flatMap((n) => (n.type === "agent" || n.type === "chat" ? [n.provider] : []))))
@@ -61,6 +67,11 @@ export const doctor: Command = async (context, argv) => {
   row(sandbox === "on" ? "ok" : "warn", "sandbox", sandbox === "unavailable" ? `unavailable: script nodes with sandbox: true fail; ${sandboxAdvice()}` : sandbox)
   const host = hostStatus(root)
   row("ok", "host", host.running ? `running, pid ${host.pid}` : "not running")
+  // Only linux and macOS have a service to install.
+  if (process.platform === "linux" || process.platform === "darwin") {
+    const service = serviceFor({ platform: process.platform, root, node: process.execPath, bin: join(packageRoot(), "bin", "openflow"), home: homedir(), env: process.env, uid: process.getuid?.() ?? 0 })
+    row("ok", "service", existsSync(service.file) ? `installed: ${service.file}` : "not installed: schedules and due dates need a running host (openflow service install)")
+  }
   if (existsSync(join(root, INSTALL))) {
     const files = (JSON.parse(readFileSync(join(root, INSTALL), "utf8")) as { files: Record<string, string> }).files
     for (const [path, hash] of Object.entries(files)) {

@@ -245,6 +245,10 @@ export const init: Command = async (context, argv) => {
   const have = new Set(old.split("\n").map((line) => line.trim()))
   const missing = IGNORE.filter((line) => !have.has(line))
   if (missing.length) plan.push({ path: ".gitignore", data: `${old}${old && !old.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n` })
+  // Two machines that add to the same record's history merge without a conflict.
+  const attributes = join(dir, ".flows", ".gitattributes")
+  const set = existsSync(attributes) ? readFileSync(attributes, "utf8") : ""
+  if (!set.includes("records/**/*.log.jsonl")) plan.push({ path: ".flows/.gitattributes", data: `${set}${set && !set.endsWith("\n") ? "\n" : ""}records/**/*.log.jsonl merge=union\n` })
   plan.push({ path: INSTALL, data: `${JSON.stringify({ version: version(), files: hashes }, null, 2)}\n` })
   applyPlan(dir, plan)
 

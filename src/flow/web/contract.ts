@@ -238,7 +238,8 @@ export type PackNeed = { kind: "model" | "connection" | "secret" | "script"; nam
  * .flows/packs.lock alone, so without description, field or needs). `installed` is the installed
  * version; `changed` counts its files that were edited or deleted since.
  */
-export type PackRow = { name: string; title: string; description: string; field: string; version: string; builtin: boolean; installed: string | null; changed: number; flows: string[]; domains: string[]; kinds: string[]; needs: PackNeed[] }
+export type PackPart = { name: string; title: string }
+export type PackRow = { name: string; title: string; description: string; field: string; version: string; builtin: boolean; installed: string | null; changed: number; flows: PackPart[]; domains: PackPart[]; kinds: PackPart[]; roles: PackPart[]; needs: PackNeed[] }
 /** GET /api/flow/packs */
 export type PacksPayload = { packs: PackRow[] }
 /**
@@ -271,8 +272,7 @@ export type RecordImportPayload = {
 }
 
 /** `GET /api/flow/roles`. */
-import type { RoleRow } from "../roles/list.ts"
-export type { RoleRow }
+export type RoleRow = { name: string; title: string; model?: string; skills: string[]; connections: string[]; used_by: { flow: string; node: string }[]; problems: Problem[] }
 export type RolesPayload = { roles: RoleRow[] }
 
 /** `GET /api/flow/runs/:run/nodes/:node/messages?index=`. `turn` says whose move it is. */

@@ -2,12 +2,11 @@
 import { randomInt } from "node:crypto"
 import type { AgentNode, FlowNode, OutputSchema } from "../../types.ts"
 import { unitKey, type NodeMeta, type Unit } from "../fold.ts"
+import { LETTERS } from "./fold.ts"
 
 export type Proposing = AgentNode & { proposals: NonNullable<AgentNode["proposals"]> }
 
 export const isProposing = (node: FlowNode): node is Proposing => node.type === "agent" && !!node.proposals
-
-export const LETTERS = "ABCDEFGH"
 
 /** Which unit is `A`, which `B`: drawn once per visit and journaled, so an id says nothing about the model. */
 export function draw(count: number): number[] {

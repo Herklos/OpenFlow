@@ -1,9 +1,10 @@
 // Every role with the flows that use it: for `openflow roles` and the web page.
 import { loadConfig, loadFlows } from "../def/index.ts"
-import type { FlowsConfig, LoadedFlow, Problem } from "../types.ts"
+import type { RoleRow } from "../web/contract.ts"
+import type { FlowsConfig, LoadedFlow } from "../types.ts"
 import { loadRole, roleNames, type Role } from "./load.ts"
 
-export type RoleRow = { name: string; title: string; model?: string; skills: string[]; connections: string[]; used_by: { flow: string; node: string }[]; problems: Problem[] }
+export type { RoleRow }
 
 /** A judge of proposals uses a role too. A flow with errors has no definition and counts for none. */
 function users(flows: LoadedFlow[], name: string): RoleRow["used_by"] {

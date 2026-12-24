@@ -5,9 +5,9 @@ import { evaluate } from "../../def/index.ts"
 import type { Json, NodeError } from "../../types.ts"
 import { unitKey, type Fold, type Unit, type Worktree } from "../fold.ts"
 import { scopeOf } from "../scope.ts"
+import type { Picked } from "./fold.ts"
 import { idOf, succeeded, type Proposing } from "./units.ts"
 
-export type Picked = { id: string; index: number; why: string }
 export type ProposalsResult = { status: "succeeded" | "failed"; output?: Json; error?: NodeError; picked?: Picked }
 
 const failed = (code: string, message: string): ProposalsResult => ({ status: "failed", error: { code, message, retryable: false } })
