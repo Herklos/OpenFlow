@@ -1,3 +1,4 @@
+import { connectionList } from "../connect/status.ts"
 // GET endpoints. Everything is read from the files under .flows/.
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
 import { basename, join } from "node:path"
@@ -199,6 +200,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "needs") return ok({ needs: readNeeds(ctx.root) })
     if (head === "stats") return ok(statsPayload(ctx, query))
     if (head === "limits") return ok(limits(ctx.root))
+    if (head === "connections") return ok({ connections: connectionList(ctx.root, loadConfig(ctx.root).config) })
     if (head === "providers") return ok(await providersPayload(ctx.root))
   }
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))

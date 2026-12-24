@@ -104,7 +104,8 @@ export function act(host: Host, live: Live, action: Action) {
 
   const unit = live.fold.nodes[node.id]!.units[unitKey(action.index)]!
   const at: Position = { node: node.id, visit: state.visit, index: action.index, attempt: unit.attempts }
-  if (action.t === "fail_unit") return finishAttempt(host, live, at, { status: "failed", error: action.error })
+  // Timed out after the write left: trying again would send it twice.
+  if (action.t === "fail_unit") return finishAttempt(host, live, at, { status: "failed", error: unit.sent ? { ...action.error, retryable: false } : action.error })
   if (action.t === "remind") return host.emit(live, "node_reminded", { ...at, request: unit.request })
   if (action.t === "expire") {
     const checked = checkFields(unit.request!.fields, {})

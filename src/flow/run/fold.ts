@@ -18,6 +18,8 @@ export type Unit = {
   until?: string
   child?: string
   childWaiting?: boolean
+  /** This attempt let a write leave: it is never made again without a person or a new run. */
+  sent?: boolean
   /** The reminder of its question went out. */
   reminded?: boolean
 }
@@ -217,7 +219,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "attempt_started" && node && meta && current) {
     const next: Unit = unit ?? { index: d.index, state: "running", attempts: 0, failures: 0 }
     const attempt: Attempt = { n: d.attempt, started_at: ts, status: "running", model: d.model }
-    Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false })
+    Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false, sent: false })
     meta.units[unitKey(d.index)] = next
     node.attempts.push(attempt)
     if (d.model) node.model = d.model
@@ -251,6 +253,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     unit.child = d.run
     node.children[d.index ?? 0] = d.run
     fold.children.push(d.run)
+  } else if (event.type === "write_sent" && current && unit) {
+    unit.sent = true
   } else if (event.type === "node_interrupted" && node && current && unit) {
     endAttempt(unit, "interrupted", ts)
     unit.state = "interrupted"

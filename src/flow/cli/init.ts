@@ -20,7 +20,7 @@ import { CliError, packageRoot, parse, USAGE, version, type Command, type Contex
 
 export const PLUGIN_PATH = ".opencode/plugins/openflow.js"
 export const INSTALL = ".flows/install.json"
-const IGNORE = [".flows/runs/", ".flows/inbox/", ".flows/state/", ".flows/.lock"]
+const IGNORE = [".flows/runs/", ".flows/inbox/", ".flows/state/", ".flows/.lock", ".flows/secrets.env"]
 
 const templatesDir = () => process.env.OPENFLOW_TEMPLATES || join(packageRoot(), "templates", "flows")
 

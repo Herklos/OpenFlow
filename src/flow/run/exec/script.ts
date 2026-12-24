@@ -7,6 +7,8 @@ import { readDenies, sandboxEnv, sandboxUsable, wrapShell } from "../../../sandb
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import type { FlowsConfig, Json, ScriptNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
+import { byteMask, mask, maskCut } from "../../connect/mask.ts"
+import { secretsPath } from "../../connect/secrets.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
 
@@ -65,13 +67,26 @@ class Tail {
     }
   }
 
+  /** Masked before anyone cuts it: a cut through a value would leave half of it. */
   text() {
-    return Buffer.concat(this.parts).toString("utf8")
+    const whole = Buffer.concat(this.parts).toString("utf8")
+    return this.dropped ? maskCut(whole) : mask(whole)
   }
 }
 
 function executable(path: string): boolean {
   try { accessSync(path, constants.X_OK); return true } catch { return false }
+}
+
+/** `argv` inside the sandbox of scripts, adding to `env` what it needs; undefined when there is none here. */
+export function sandboxed(root: string, config: FlowsConfig, argv: string[], env: NodeJS.ProcessEnv, own: string[]): string[] | undefined {
+  const sb = config.sandbox
+  if (!usable(sb.network)) return
+  const protectedDirs = [join(root, ".flows")]
+  const deny = readDenies(env, [...sb.deny_read, secretsPath(root)], sb.allow_read).active
+  const opts = { network: sb.network, env_allow: [...sb.env_allow, "OPENFLOW_*", ...own] }
+  Object.assign(env, sandboxEnv(protectedDirs, process.platform, deny, opts))
+  return ["/bin/sh", "-c", wrapShell(`exec ${argv.map(quote).join(" ")}`, "/bin/sh", protectedDirs, process.platform, deny, opts)]
 }
 
 function prepare(job: ScriptJob) {
@@ -97,13 +112,9 @@ function prepare(job: ScriptJob) {
     argv = executable(file) ? [file, ...args] : [node.shell, file, ...args]
   }
   if (node.sandbox) {
-    const sb = job.config.sandbox
-    if (!usable(sb.network)) return { refused: true as const }
-    const protectedDirs = [join(root, ".flows")]
-    const deny = readDenies(env, sb.deny_read, sb.allow_read).active
-    const opts = { network: sb.network, env_allow: [...sb.env_allow, "OPENFLOW_*", ...Object.keys(own)] }
-    Object.assign(env, sandboxEnv(protectedDirs, process.platform, deny, opts))
-    argv = ["/bin/sh", "-c", wrapShell(`exec ${argv.map(quote).join(" ")}`, "/bin/sh", protectedDirs, process.platform, deny, opts)]
+    const wrapped = sandboxed(root, job.config, argv, env, Object.keys(own))
+    if (!wrapped) return { refused: true as const }
+    argv = wrapped
   }
   return { refused: false as const, argv, cwd, env, dir, stdin: node.stdin === undefined ? undefined : render(node.stdin) }
 }
@@ -137,11 +148,14 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
       clearTimeout(hard)
       if (signal.aborted) kill("SIGKILL")
       signal.removeEventListener("abort", stop)
+      for (const one of [out, err]) log.write(one.flush())
       log.end(() => done(outcome))
     }
     signal.addEventListener("abort", stop, { once: true })
-    child.stdout.on("data", (c: Buffer) => { stdout.add(c); if (!finished) log.write(c) })
-    child.stderr.on("data", (c: Buffer) => { stderr.add(c); if (!finished) log.write(c) })
+    const out = byteMask()
+    const err = byteMask()
+    child.stdout.on("data", (c: Buffer) => { stdout.add(c); if (!finished) log.write(out.push(c)) })
+    child.stderr.on("data", (c: Buffer) => { stderr.add(c); if (!finished) log.write(err.push(c)) })
     child.stdin.on("error", () => { /* the script closed stdin early */ })
     child.stdin.end(stdin ?? "")
     child.on("error", (e) => end(fail("spawn_failed", e.message)))

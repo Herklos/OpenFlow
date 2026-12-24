@@ -1,13 +1,16 @@
 // Starts one attempt of one node: journals it, then does the work.
 import { randomBytes } from "node:crypto"
-import type { AgentNode, FlowNode, ScriptNode, SubflowNode } from "../types.ts"
+import { ConnectError } from "../connect/error.ts"
+import type { AgentNode, FlowNode, HttpNode, ScriptNode, SubflowNode, ToolNode } from "../types.ts"
 import { runAgent } from "./exec/agent.ts"
 import { prepareChild } from "./exec/flow.ts"
+import { runHttp } from "./exec/http.ts"
 import { humanRequest } from "./exec/human.ts"
 import { runRecord } from "./exec/record.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
 import { runScript } from "./exec/script.ts"
 import { runSet } from "./exec/set.ts"
+import { runTool } from "./exec/tool.ts"
 import { ensureTree, planWorktree } from "./exec/worktree.ts"
 import { unitKey, type Fold, type Worktree } from "./fold.ts"
 import { newRunId, type Host, type Live, type Position } from "./live.ts"
@@ -69,8 +72,20 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
     }
   }
   if (node.type === "record") return finishAttempt(host, live, at, runRecord({ root, node, run: live.id, visit: at.visit, index, scope, now: host.now() }))
-  if (node.type !== "agent" && node.type !== "script") return finishAttempt(host, live, at, fail("not_built", `${node.type} nodes are not built yet`, false))
+  if (node.type === "http" || node.type === "tool") return startCall(host, live, node, at)
   startProcess(host, live, node, at, worktree)
+}
+
+function startCall(host: Host, live: Live, node: HttpNode | ToolNode, at: Position) {
+  const { root, killGraceMs } = host.options
+  const base = { root, config: host.options.config(), run: live.id, visit: at.visit, index: at.index, scope: scopeOf(live.fold, node.id, at.index) }
+  host.start(live, at, (signal) => {
+    const sending = () => {
+      if (signal.aborted) throw new ConnectError("aborted", "stopped before anything was sent")
+      host.emit(live, "write_sent", { ...at })
+    }
+    return node.type === "http" ? runHttp({ ...base, node, sending }, signal) : runTool({ ...base, node, sending, killGraceMs: killGraceMs ?? 2000 }, signal)
+  })
 }
 
 function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: Position, own?: Worktree) {

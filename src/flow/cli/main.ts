@@ -1,5 +1,7 @@
 // The `openflow` command.
 import { didYouMean } from "../def/check.ts"
+import { call } from "./connect/call.ts"
+import { connections } from "./connect/connections.ts"
 import { CliError, USAGE, version, type Command, type Context } from "./common.ts"
 import { doctor } from "./doctor.ts"
 import { board, domain, domains } from "./domains.ts"
@@ -52,6 +54,8 @@ const COMMANDS: Record<string, Entry> = {
   providers: { run: providers, usage: USAGE.providers, summary: "The providers, their sign-in and the next step; check asks a key, at no cost." },
   models: { run: models, usage: USAGE.models, summary: "The models opencode offers, with price and context size." },
   limits: { run: limits, usage: USAGE.limits, summary: "Daily spending caps: what is set, spent and left." },
+  connections: { run: connections, usage: USAGE.connections, summary: "The outside services, what they still need, and their tools." },
+  call: { run: call, usage: USAGE.call, summary: "Try one tool of an MCP connection; --write for one that may write." },
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
   up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
   web: { run: web, usage: USAGE.web, summary: "Serve the web page alone." },

@@ -7,7 +7,7 @@ import { HttpError, type Reply } from "../../web/http.ts"
 import { renderInputs } from "../flow-trigger.ts"
 import { newId, sendGesture } from "../inbox.ts"
 import { hasJournal, stateFile } from "../state.ts"
-import { secretValue } from "./secret.ts"
+import { secretValue } from "../../connect/secrets.ts"
 
 const MAX_BODY = 1024 * 1024
 const KEPT = 5000
@@ -51,7 +51,7 @@ export async function handleHook(root: string, req: IncomingMessage, name: strin
   const config = loadConfig(root).config
   const def = loadFlows(root, config).find((flow) => flow.name === name)?.def
   const trigger = def?.triggers.find((t): t is WebhookTrigger => t.type === "webhook")
-  const secret = trigger ? secretValue(config, trigger.secret) : undefined
+  const secret = trigger ? secretValue(root, config, trigger.secret) : undefined
   if (!proven(req, body, secret ?? NOBODY) || !secret) {
     const why = trigger && !secret ? `the variable of secret "${trigger.secret}" is not set` : "no webhook of that name takes this signature"
     options.log?.(`hook ${JSON.stringify(name.slice(0, 60))} refused: ${why}`)

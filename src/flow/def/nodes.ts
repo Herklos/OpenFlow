@@ -1,3 +1,4 @@
+import { HTTP_KEYS, parseConnectNode, TOOL_KEYS } from "../connect/nodes.ts"
 import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
 import { saved, timing, waiting } from "./auto/timing.ts"
@@ -8,7 +9,7 @@ import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.t
 
 export type NodeContext = RefContext & { root: string; config: FlowsConfig }
 
-export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "record"] as const
+export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record"] as const
 type NodeType = (typeof NODE_TYPES)[number]
 
 const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", "timeout_ms", "on_interrupt", "for_each", "ui"]
@@ -20,6 +21,8 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
   set: [...BASE, "values", "save"],
   wait: [...BASE, "duration", "duration_ms", "until"],
   record: [...BASE, ...RECORD_KEYS],
+  http: [...BASE, ...HTTP_KEYS],
+  tool: [...BASE, ...TOOL_KEYS],
 }
 
 /** Keys that replace each other: a default for one must not collide with the node's own other. */
@@ -191,6 +194,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     const values = template("values", reader.object("values") ?? {})
     return { ...base, type, values, ...saved(ctx, reader, values, item) }
   }
+  if (type === "http" || type === "tool") return parseConnectNode(ctx, type, reader, base, item)
   if (type === "record") return parseRecordNode(ctx, reader, base, item)
   return { ...base, type, ...waiting(ctx, reader, item) }
 }

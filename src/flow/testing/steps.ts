@@ -37,6 +37,12 @@ function checkOutput(problems: Problems, path: string, node: FlowNode, flows: Ma
     else knownKeys(problems, path, value, SCRIPT_TEXT)
   } else if ((node.type === "agent" || node.type === "script") && node.output) {
     for (const problem of validateOutput(node.output, value)) problems.error(path, `does not fit the output schema of "${node.id}": ${problem}`)
+  } else if (node.type === "tool") {
+    for (const problem of node.output ? validateOutput(node.output, value) : []) problems.error(path, `does not fit the output schema of "${node.id}": ${problem}`)
+  } else if (node.type === "http") {
+    if (!isObject(value)) return void problems.error(path, "an http node gives {status, headers, body}: write the parts the flow reads, such as {body: ...}")
+    knownKeys(problems, path, value, ["status", "headers", "body"])
+    if (node.output && value.body !== undefined) for (const problem of validateOutput(node.output, value.body)) problems.error(at(path, "body"), `does not fit the output schema of "${node.id}": ${problem}`)
   } else if (node.type === "flow") {
     const child = flows.get(node.flow)
     if (!isObject(value)) problems.error(path, "a subflow's output is a map of its outputs")
@@ -116,6 +122,8 @@ export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json
     if (node.action === "delete") return { id: "TEST-1", deleted: true }
     return { id: "TEST-1", kind: node.kind, title: "", status: "", fields: {}, body: "", created_at: "", updated_at: "", updated_by: "" }
   }
+  if (node.type === "http") return { status: 200, headers: {}, body: node.output ? minimal(node.output) : node.output_as === "text" ? "" : null }
+  if (node.type === "tool") return node.output ? minimal(node.output) : {}
   if (textScript(node)) return { stdout: "", stderr: "", exit_code: 0 }
   if ((node.type === "agent" || node.type === "script") && node.output) return minimal(node.output)
   if (node.type === "agent") return { text: `test reply of ${node.id}` }

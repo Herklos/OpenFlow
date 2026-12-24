@@ -1,6 +1,7 @@
 // The engine: journal first, fold, ask the scheduler, act. One per host process.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { maskData } from "../connect/mask.ts"
 import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { act, finishRun } from "./act.ts"
@@ -143,7 +144,7 @@ export class Engine {
     const written = live.journal.append(type, spill(root, live.id, data), this.now().toISOString())
     applyEvent(live.fold, hydrate(root, live.id, written))
     this.budgets.note(live.id, written)
-    keep(root, live.fold, type, data)
+    keep(root, live.fold, type, maskData(data))
     this.dirty.add(live.id)
     if ((type === "attempt_finished" || type === "node_decided") && typeof data.node === "string") this.saveOutput(live, data)
   }

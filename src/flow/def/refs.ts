@@ -5,7 +5,7 @@ import { references } from "./expr-parse.ts"
 import { segments, unsafePlaceholders } from "./template.ts"
 
 /** What an expression may read where it is written. */
-export type Allowed = { item?: boolean; edge?: boolean; record?: boolean }
+export type Allowed = { item?: boolean; edge?: boolean; record?: boolean; secret?: boolean }
 /** `refs` collects what was read, to check it against the output schemas once every node is parsed. */
 export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; /** Keys some set node saves. */ saved?: Set<string>; refs?: { path: string; ref: string }[] }
 
@@ -34,6 +34,8 @@ export function checkExpression(ctx: RefContext, path: string, expression: strin
       if (!allowed.edge) ctx.problems.error(path, `"${root}" exists only on an edge; use nodes.<id>.${root}`)
     } else if (root === "record") {
       if (!allowed.record) ctx.problems.error(path, `"record" exists only in the \`where\` of a record node`)
+    } else if (root === "secret") {
+      if (!allowed.secret) ctx.problems.error(path, "a secret is read only in the headers and env of a connection and the headers and query of an http node")
     } else if (root === "state") {
       if (name !== undefined && ctx.saved && !ctx.saved.has(name)) ctx.problems.error(path, `no set node saves "${name}"${didYouMean(name, [...ctx.saved])}`)
     } else if (root !== "run") ctx.problems.error(path, `unknown name "${root}"`)
@@ -76,6 +78,8 @@ function shapeOf(node: FlowNode): Shape {
     shape = { type: "object", properties: { ...fields(["choice", "note", "by"]), fields: { type: "object", properties: fields(Object.keys(node.fields)) } } }
   }
   else if (node.type === "record") shape = recordShape(node.action)
+  else if (node.type === "http") shape = { type: "object", properties: { ...fields(["status", "headers"]), body: node.output ?? {} } }
+  else if (node.type === "tool") shape = node.output ?? {}
   return node.for_each ? { type: "array", items: shape } : shape
 }
 

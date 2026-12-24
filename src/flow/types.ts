@@ -118,7 +118,7 @@ export type SetNode = NodeBase & { type: "set"; values: Record<string, Json>; /*
 export type WaitNode = NodeBase & { type: "wait"; duration_ms?: number; until?: string }
 export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; url: string; query: Record<string, Json>; headers: Record<string, string>; body?: Json; output_as: "json" | "text" | "file"; output?: OutputSchema; ok_status?: number[] }
 /** Calls one tool of an MCP server. */
-export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; effect: "read" | "write"; output?: OutputSchema }
+export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; /** Left out: the server's readOnlyHint decides, else it is a write. */ effect?: "read" | "write"; output?: OutputSchema }
 export type RecordAction = "create" | "update" | "get" | "find" | "delete"
 export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number }
 
@@ -254,7 +254,7 @@ export type RunStatus = "queued" | "running" | "waiting" | "paused" | "succeeded
 export type NodeStatus = "pending" | "running" | "waiting" | "retrying" | "interrupted" | "succeeded" | "failed" | "skipped" | "cancelled"
 export type EdgeStatus = "pending" | "taken" | "not_taken"
 
-export type NodeError = { code: string; message: string; retryable?: boolean }
+export type NodeError = { code: string; message: string; retryable?: boolean; /** The server asked to wait at least this long. */ retry_after_ms?: number }
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number }
 
 export type Attempt = { n: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; usage?: Usage; exit_code?: number }

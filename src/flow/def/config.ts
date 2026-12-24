@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { parseConnections, parseSecrets } from "../connect/config.ts"
+import { secretStates } from "../connect/secrets.ts"
 import type { FlowsConfig, Json, Problem, ProviderConfig } from "../types.ts"
 import { notifyTargets } from "./auto/notify.ts"
-import { secretEntries } from "./auto/secrets.ts"
 import { at, knownKeys, Problems, Reader, readYaml } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 
@@ -63,7 +64,7 @@ export function amount(reader: Reader, key: string): number | undefined {
 
 function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const config = defaults()
-  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "secrets"])
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "secrets", "connections"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
   config.max_runs = top.int("max_runs", 1) ?? config.max_runs
@@ -130,8 +131,10 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   }
   const port = section("web", ["port"]).int("port", 0)
   if (port !== undefined) config.web.port = port
-  const secrets = secretEntries(problems, top.object("secrets"))
+  const secrets = parseSecrets(problems, top.get("secrets"))
   if (secrets) config.secrets = secrets
+  const connections = parseConnections(problems, top.get("connections"), secrets)
+  if (connections) config.connections = connections
   const notify = notifyTargets(problems, top.get("notify"))
   if (notify) config.notify = notify
   return config
@@ -148,5 +151,7 @@ export function loadConfig(root: string): { config: FlowsConfig; problems: Probl
   const raw = readYaml(problems, source)
   const config = raw ? build(problems, raw) : defaults()
   problems.place()
+  // Every process reads the config first, so every value is masked before anything can print it.
+  secretStates(root, config)
   return { config, problems: problems.list }
 }

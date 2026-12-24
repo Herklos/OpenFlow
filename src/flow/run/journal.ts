@@ -3,6 +3,7 @@ import { createHash } from "node:crypto"
 import { appendFileSync, closeSync, fsyncSync, mkdirSync, openSync, readFileSync, statSync, truncateSync, writeSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { EventLog, hashEvent } from "../../events.ts"
+import { maskData } from "../connect/mask.ts"
 import type { FlowEvent, Json } from "../types.ts"
 
 const GENESIS = "0".repeat(64)
@@ -51,7 +52,7 @@ export class Journal {
   }
 
   append(type: string, data: Record<string, unknown>, ts: string): FlowEvent {
-    const clean = JSON.parse(JSON.stringify(data)) as Record<string, unknown>
+    const clean = maskData(JSON.parse(JSON.stringify(data)) as Record<string, unknown>)
     const base = { seq: this.seq + 1, ts, type, data: clean, prev: this.last }
     const event: FlowEvent = { ...base, hash: hashEvent(base) }
     writeSync(this.fd, `${JSON.stringify(event)}\n`)
@@ -75,7 +76,8 @@ const SPILLABLE = ["output", "outputs", "items"]
 
 /** Big values move to a file beside the journal. A literal {$file} value is moved too, so every ref in a journal is ours. */
 export function spill(root: string, run: string, data: Record<string, unknown>): Record<string, unknown> {
-  let out = data
+  let out = maskData(data)
+  data = out
   for (const key of SPILLABLE) {
     const value = data[key]
     if (value === undefined || value === null) continue

@@ -150,7 +150,14 @@ export type FlowGraphEdge = { id: string; from: string; to: string; on: string; 
 export type DomainGraphNode = { id: string; title?: string; valid: boolean; external: boolean; runs: RunCounts & { succeeded: number; failed: number } }
 export type DomainGraphEdge = { from: string; to: string; kind: "call" | "trigger"; on?: string; count: number }
 export type ConnectorState = "ok" | "missing" | "problem"
-export type ConnectorKind = "provider" | "command" | "skill" | "script" | "prompt" | "subflow" | "trigger" | "notify"
+export type ConnectorKind = "provider" | "command" | "skill" | "script" | "prompt" | "subflow" | "trigger" | "notify" | "connection"
+/** One entry of GET /api/flow/connections. Never a secret's value: only its name and where to set it. */
+export type ConnectionItem = {
+  name: string; type: "http" | "mcp"; title: string; target: string; state: "ok" | "missing"
+  missing: { secret: string; env: string; problem: string }[]; note?: string
+  /** The tools seen the last time the server was asked (`connections test` or `tools`). */
+  tools?: string[]
+}
 export type ConnectorItem = { kind: ConnectorKind; name: string; state: ConnectorState; note?: string; models?: string[]; nodes: string[] }
 export type TableCell = string | number | boolean | null
 export type ValueHead = Look & { title: string }

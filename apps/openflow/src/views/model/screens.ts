@@ -142,7 +142,7 @@ export function stackLoose<L extends { width: number; height: number; boxes: { i
 
 // ---- connectors and metrics --------------------------------------------------------------------------------
 
-export const KIND_NAMES: Record<ConnectorKind, string> = { provider: "Providers", command: "Commands", skill: "Skills", script: "Scripts", prompt: "Prompt files", subflow: "Subflows", trigger: "Triggers", notify: "Notifications" }
+export const KIND_NAMES: Record<ConnectorKind, string> = { provider: "Providers", command: "Commands", skill: "Skills", script: "Scripts", prompt: "Prompt files", subflow: "Subflows", trigger: "Triggers", notify: "Notifications", connection: "Connections" }
 export const STATE_LOOK: Record<ConnectorState, { word: string; mark: string }> = {
   ok: { word: "OK", mark: "succeeded" }, missing: { word: "Missing", mark: "failed" }, problem: { word: "Problem", mark: "interrupted" },
 }
