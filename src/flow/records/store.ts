@@ -124,7 +124,9 @@ export function fileNames(root: string, kind: string): string[] {
 
 function listKind(root: string, def: KindDef, out: Listed) {
   const records: StoredRecord[] = []
-  for (const name of fileNames(root, def.name)) {
+  const names = fileNames(root, def.name)
+  const dir = names.length ? kindDir(root, def.name) : ""
+  for (const name of names) {
     const id = name.slice(0, -".md".length)
     const file = `.flows/records/${def.name}/${name}`
     const problem = (message: string, at?: Broken) => out.problems.push({ file, kind: def.name, path: "", message, severity: "error", line: at?.line, column: at?.column })
@@ -132,7 +134,7 @@ function listKind(root: string, def: KindDef, out: Listed) {
       problem(`not a record file of this kind: its name is ${def.prefix}-<number>.md`)
       continue
     }
-    const read = readRecordFile(join(kindDir(root, def.name), name))
+    const read = readRecordFile(join(dir, name))
     if (!read) continue
     if ("broken" in read) {
       problem(read.broken.message, read.broken)

@@ -6,6 +6,8 @@ import { board, domain, domains } from "./domains.ts"
 import { create, list, show, validate } from "./flows.ts"
 import { cancel, decide, pause, resume, retry } from "./gestures.ts"
 import { init } from "./init.ts"
+import { kinds, records, search } from "./records/read.ts"
+import { record } from "./records/record.ts"
 import { run } from "./run.ts"
 import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
@@ -31,6 +33,10 @@ const COMMANDS: Record<string, Entry> = {
   pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
   resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
   retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or from the one named." },
+  kinds: { run: kinds, usage: USAGE.kinds, summary: "The kinds of records in .flows/kinds/." },
+  records: { run: records, usage: USAGE.records, summary: "The records, or those of one kind; `records check` finds what is wrong." },
+  record: { run: record, usage: USAGE.record, summary: "Show one record, or add, change or delete one." },
+  search: { run: search, usage: USAGE.search, summary: "Records that have the words, and runs by id, flow and title." },
   domains: { run: domains, usage: USAGE.domains, summary: "The groups of flows in .flows/domains/." },
   domain: { run: domain, usage: USAGE.domain, summary: "One domain: its screens and flows." },
   board: { run: board, usage: USAGE.board, summary: "The runs of a domain or a flow, in columns." },
