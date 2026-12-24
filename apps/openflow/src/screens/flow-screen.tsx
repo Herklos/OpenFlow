@@ -1,90 +1,99 @@
 import { useState } from "react"
-import { useLocalSearchParams } from "expo-router"
-import { ScrollView, View } from "react-native"
-import { Button } from "../../../openboard/src/components/ui/button"
-import { Card } from "../../../openboard/src/components/ui/card"
-import { Dialog } from "../../../openboard/src/components/ui/dialog"
-import { SkeletonList } from "../../../openboard/src/components/ui/feedback/skeleton"
-import { EmptyState } from "../../../openboard/src/components/ui/feedback/state"
-import { SegmentedControl } from "../../../openboard/src/components/ui/form/segmented-control"
-import { useTheme, useViewport } from "../../../openboard/src/theme"
-import type { FlowNode } from "../../../../src/flow/types.ts"
+import { useLocalSearchParams, useRouter } from "expo-router"
+import { useViewport } from "../../../openboard/src/theme"
 import type { FlowPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
+import { EditScreen } from "../edit/index"
+import type { Selection } from "../graph/contract.ts"
 import { GraphView } from "../graph/graph-view"
-import { nodeTitle, TYPE_NAMES, nodeDetail } from "../model/node-text.ts"
 import { flowsKey } from "../model/stream.ts"
-import { dim, LoadError, Problems, Row, TextLink } from "../ui/parts"
-import { RunDialog } from "../ui/run-dialog"
-import { RunRow } from "../ui/run-row"
-import { Code, T } from "../ui/text"
-import { useNow } from "../ui/use-now.ts"
+import { useShell } from "../shell/context.ts"
+import { Empty, Loading, LoadError, Problems } from "../ui/banner"
+import { Button } from "../ui/button"
+import { Dialog } from "../ui/dialog"
+import { Segmented } from "../ui/segmented"
+import { TextLink } from "../ui/text"
+import { FlowInspect, selectionTitle } from "./flow-inspect"
+import { RunTable } from "./run-table"
 import { YamlTab, type Draft } from "./yaml-tab"
 
 type Tab = "graph" | "yaml" | "runs"
 
-function Definition({ node }: { node: FlowNode }) {
-  const { theme } = useTheme()
-  const text = node.type === "agent" || node.type === "human" ? node.prompt : node.type === "script" ? node.run ?? node.file ?? "" : ""
-  return (
-    <View style={{ gap: theme.space[3] }}>
-      <T step="row" color="ink2">{TYPE_NAMES[node.type]}, {nodeDetail(node)}</T>
-      {node.description ? <T step="row">{node.description}</T> : null}
-      {text ? <Code label={node.type === "script" ? "Command" : "Prompt"}>{text}</Code> : null}
-    </View>
-  )
-}
-
-export function FlowScreen() {
-  const { theme } = useTheme()
-  const { isPhone } = useViewport()
+function FlowView({ name }: { name: string }) {
+  const { width } = useViewport()
+  const side = width >= 1024
+  const router = useRouter()
+  const shell = useShell()
   const flow = useFlow()
-  const { name = "" } = useLocalSearchParams<{ name: string }>()
-  const found = useResource<FlowPayload>(flow.client, name ? `/flows/${encodeURIComponent(name)}` : null, flowsKey(flow.live))
+  const { edit } = useLocalSearchParams<{ edit?: string }>()
+  const found = useResource<FlowPayload>(flow.client, `/flows/${encodeURIComponent(name)}`, flowsKey(flow.live))
   const [tab, setTab] = useState<Tab>("graph")
-  const [running, setRunning] = useState(false)
-  const [selected, setSelected] = useState("")
+  const [editing, setEditing] = useState(edit === "1")
+  const [selected, setSelected] = useState<Selection>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
-  const now = useNow()
   const data = found.data
   const def = data?.flow.def
   const problems = data?.flow.problems ?? []
   const invalid = !def || problems.some((p) => p.severity === "error")
-  const node = def?.nodes.find((n) => n.id === selected)
   const why = invalid ? "Fix the errors in this flow first." : flow.blocked
-  const pad = theme.space[4]
+  const unsaved = Boolean(draft && draft.source !== draft.original)
+  if (!data) return <div className="of-page"><div className="of-column">{found.error ? <><LoadError error={found.error} /><TextLink href="/">See all flows</TextLink></> : <Loading />}</div></div>
+  if (editing) return <EditScreen name={name} flow={data.flow} source={data.source} onSaved={flow.refresh} onExit={() => { setEditing(false); router.setParams({ edit: undefined }) }} />
+  const own = selected ? problems.filter((p) => p.path.includes(selected.id)) : []
+  const inspect = def && selected ? <FlowInspect def={def} selected={selected} problems={own} /> : null
+  const heading = def && selected ? selectionTitle(def, selected) : ""
   return (
-    <View style={{ flex: 1, minHeight: 0 }}>
-      <View style={{ padding: pad, gap: theme.space[3], borderBottomWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface1 }}>
-        <Row wrap={false} gap={12}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <T step="drawer" weight="700" level={1}>{def?.title ?? name}</T>
-            {def?.description ? <T step="row" color="ink2" lines={isPhone ? 2 : 1}>{def.description}</T> : null}
-          </View>
-          <Button disabled={Boolean(why) || !data} style={dim(Boolean(why))} title={why || undefined} onPress={() => setRunning(true)}>Run</Button>
-        </Row>
-        <SegmentedControl<Tab> accessibilityLabel="View" value={tab} onChange={setTab} options={[{ value: "graph", label: "Graph" }, { value: "yaml", label: draft && draft.source !== draft.original ? "YAML, unsaved" : "YAML" }, { value: "runs", label: "Runs" }]} />
-      </View>
-      {found.error && !data ? <View style={{ padding: pad }}><LoadError error={found.error} /></View> : null}
-      {!data && found.loading ? <View style={{ padding: pad }}><SkeletonList /></View> : null}
-      {!name ? <EmptyState title="No flow picked" action={<TextLink href="/">See all flows</TextLink>} /> : null}
-      {data && tab === "graph" ? (
-        <View style={{ flex: 1, minHeight: 0 }}>
-          {problems.length ? <View style={{ padding: pad, maxHeight: 200 }}><ScrollView><Problems problems={problems} /></ScrollView></View> : null}
-          {def ? <GraphView nodes={def.nodes} edges={def.edges} selected={selected} onSelect={setSelected} /> : <EmptyState title="No graph to show" body="The file cannot be read as a flow. Fix it in the YAML tab." />}
-        </View>
+    <div className="of-screen">
+      <div className="of-bar">
+        <div className="name">
+          <h1>{def?.title ?? name}</h1>
+          {def?.description ? <div className="meta"><span>{def.description}</span></div> : null}
+        </div>
+        <div className="tools">
+          <Segmented<Tab> label="View" value={tab} onChange={setTab} options={[{ value: "graph", label: "Graph" }, { value: "yaml", label: unsaved ? "YAML, unsaved" : "YAML" }, { value: "runs", label: "Runs" }]} />
+          <Button disabled={unsaved} title={unsaved ? "Save or discard the YAML changes first." : undefined} onPress={() => setEditing(true)}>Edit</Button>
+          <Button kind="primary" disabled={Boolean(why)} title={why || undefined} onPress={() => shell.run(name)}>Run</Button>
+        </div>
+      </div>
+      {tab === "graph" ? (
+        <>
+          {problems.length ? <div className="of-problem-strip"><Problems problems={problems} /></div> : null}
+          <div className="of-split">
+            {def
+              ? <GraphView def={def} selected={selected} onSelect={setSelected} />
+              : <div className="of-page"><div className="of-column"><Empty title="No graph to show" body="This file has errors, so there is no graph yet. Fix them in the YAML view or in Edit." action={<Button onPress={() => setTab("yaml")}>Open the YAML</Button>} /></div></div>}
+            {side && inspect ? (
+              <aside className="of-inspector" aria-label={heading}>
+                <div className="of-inspector-head">
+                  <h2>{heading}</h2>
+                  <Button kind="quiet" small onPress={() => setSelected(null)}>Close</Button>
+                </div>
+                {inspect}
+              </aside>
+            ) : null}
+          </div>
+        </>
       ) : null}
-      {data && tab === "yaml" ? <YamlTab name={name} payload={data} draft={draft} setDraft={setDraft} /> : null}
-      {data && tab === "runs" ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: pad }}>
-          {data.runs.length ? <Card padding="compact" style={{ paddingHorizontal: 0, paddingVertical: 0 }}>{data.runs.map((run) => <RunRow key={run.id} run={run} now={now} showFlow={false} />)}</Card> : <EmptyState title="No runs yet" body="Press Run to start the first one." />}
-        </ScrollView>
+      {tab === "yaml" ? <YamlTab name={name} payload={data} draft={draft} setDraft={setDraft} /> : null}
+      {tab === "runs" ? (
+        <div className="of-page">
+          <div className="of-column wide">
+            {data.runs.length ? <RunTable runs={data.runs} showFlow={false} /> : <Empty title="No runs yet" body="Press Run to start the first one." />}
+          </div>
+        </div>
       ) : null}
-      <Dialog open={Boolean(node)} onClose={() => setSelected("")} title={node ? nodeTitle(node) : ""} testID="definition">
-        {node ? <Definition node={node} /> : null}
-      </Dialog>
-      <RunDialog key={String(running)} name={running ? name : ""} onClose={() => setRunning(false)} />
-    </View>
+      {!side ? (
+        <Dialog open={Boolean(inspect) && tab === "graph"} onClose={() => setSelected(null)} title={heading} testID="definition">
+          {inspect}
+        </Dialog>
+      ) : null}
+    </div>
   )
+}
+
+export function FlowScreen() {
+  const { name = "" } = useLocalSearchParams<{ name: string }>()
+  if (!name) return <div className="of-page"><div className="of-column"><Empty title="No flow picked" action={<TextLink href="/">See all flows</TextLink>} /></div></div>
+  return <FlowView key={name} name={name} />
 }

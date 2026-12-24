@@ -1,5 +1,5 @@
-import { FlowsScreen } from "../screens/flows-screen"
+import { OverviewScreen } from "../screens/overview-screen"
 
 export default function Route() {
-  return <FlowsScreen />
+  return <OverviewScreen />
 }

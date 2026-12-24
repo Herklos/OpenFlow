@@ -1,0 +1,87 @@
+.of-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; touch-action: none; user-select: none; cursor: grab; background: var(--panel); }
+.of-stage:active { cursor: grabbing; }
+.of-stage.wiring { cursor: crosshair; }
+.of-stage:focus-visible { outline-offset: -3px; }
+.of-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.of-track { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.of-rail path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.of-rail .line, .of-rail .tip { stroke: var(--rail); stroke-width: 2.5; }
+.of-rail.idle .line, .of-rail.idle .tip { stroke: var(--rail); stroke-width: 1.5; }
+.of-rail.off .line { stroke: var(--rail); stroke-width: 1.5; stroke-dasharray: 4 6; }
+.of-rail.off .tip { stroke: var(--rail); stroke-width: 1.5; }
+.of-rail.lit .line, .of-rail.lit .tip { stroke: var(--ink); stroke-width: 3.5; }
+.of-rail.problem .line, .of-rail.problem .tip { stroke: var(--failed); }
+.of-rail.hover .line, .of-rail.hover .tip, .of-rail.selected .line, .of-rail.selected .tip { stroke: var(--ink); stroke-width: 4; }
+.of-rail .bed { stroke: var(--rail); stroke-width: 1.5; }
+.of-rail .line.filling { stroke-dasharray: 1; animation: of-fill 0.4s ease-out both; }
+@keyframes of-fill { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.of-rail .hit { stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+.of-wire { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 6 5; stroke-linecap: round; }
+
+.of-label {
+  position: absolute; transform: translate(-50%, -50%); z-index: 1; display: flex; align-items: center; gap: 6px; height: 20px; padding: 0 7px;
+  border: 0; border-radius: 4px; background: var(--panel); color: var(--ink2); font-size: 12px; line-height: 16px; white-space: nowrap; cursor: pointer;
+}
+.of-label.lit { color: var(--ink); font-weight: 600; }
+.of-label.problem { color: var(--failed); font-weight: 600; }
+.of-label.vertical { transform: translate(-50%, -50%) rotate(-90deg); }
+.of-label.full { z-index: 5; height: 28px; padding: 0 10px; border-radius: 6px; background: var(--ink); color: var(--on-ink); font-weight: 600; cursor: default; }
+.of-label.full button, .of-insert { display: flex; align-items: center; justify-content: center; border-radius: 50%; cursor: pointer; padding: 0; }
+.of-label.full button { width: 22px; height: 22px; margin-right: -6px; border: 0; background: var(--plate); color: var(--ink); font-size: 16px; line-height: 16px; }
+.of-insert { position: absolute; z-index: 2; transform: translate(-50%, -50%); width: 20px; height: 20px; border: 1.5px solid var(--rail); background: var(--plate); color: var(--ink2); }
+.of-insert:hover, .of-insert:focus-visible { border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+
+.of-stop-place { position: absolute; z-index: 3; }
+.of-stop {
+  box-sizing: border-box; width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 14px; text-align: left;
+  border: 1px solid var(--rail); border-radius: 6px; background: var(--plate); color: var(--ink); cursor: pointer;
+}
+.of-stop:hover { border-color: var(--ink); }
+.of-type-icon { flex: none; color: var(--ink2); }
+.of-stop-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.of-stop-title { font-size: 15px; font-weight: 600; line-height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.of-stop-sub { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; color: var(--ink2); white-space: nowrap; overflow: hidden; }
+.of-stop-sub > span:not(.of-status) { overflow: hidden; text-overflow: ellipsis; }
+.tb .of-stop { gap: 8px; padding: 0 10px; }
+.tb .of-stop-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 18px; overflow-wrap: anywhere; }
+.tb .of-stop-text { gap: 0; }
+.of-stop.run.st-pending, .of-stop.run.st-skipped, .of-stop.run.st-cancelled { background: var(--panel); border-color: var(--groove); }
+.of-stop.run.st-pending .of-stop-title, .of-stop.run.st-skipped .of-stop-title, .of-stop.run.st-cancelled .of-stop-title { color: var(--ink2); }
+.of-stop.run.st-skipped { border-style: dashed; border-color: var(--rail); }
+.of-stop.run.st-succeeded { border-color: var(--done); }
+.of-stop.run.st-running, .of-stop.run.st-retrying, .of-stop.run.st-failed { border: 2.5px solid var(--state); }
+.of-stop.run.st-waiting, .of-stop.run.st-interrupted { background: var(--waiting-fill); border: 2.5px solid var(--waiting); }
+.of-stop.run.st-waiting .of-type-icon, .of-stop.run.st-interrupted .of-type-icon { color: var(--ink); }
+.of-stop.selected { outline: 3px solid var(--ink); outline-offset: 3px; }
+.of-stop.target { outline: 3px dashed var(--ink); outline-offset: 3px; }
+.of-stop.has-error { border: 2.5px solid var(--failed); }
+.of-stop.has-warning { border: 2.5px solid var(--waiting); }
+.of-problem-badge { position: absolute; top: -9px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; background: var(--failed); color: var(--plate); }
+.of-problem-badge.warning { background: var(--waiting); }
+
+.editing .of-stop[data-grab] { cursor: move; }
+.of-wire-edge { position: absolute; right: -6px; top: 8px; bottom: 8px; width: 12px; cursor: crosshair; }
+.tb .of-wire-edge { left: 8px; right: 8px; top: auto; bottom: -6px; width: auto; height: 12px; }
+.of-add {
+  position: absolute; z-index: 4; right: -11px; top: 50%; margin-top: -11px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1.5px solid var(--ink); background: var(--plate); color: var(--ink); cursor: crosshair; opacity: 0;
+}
+.tb .of-add { right: auto; left: 50%; margin-left: -11px; top: auto; bottom: -11px; }
+.of-stop-place:hover .of-add, .of-add:focus-visible, .of-stop.selected ~ .of-add { opacity: 1; }
+.of-add:hover { background: var(--ink); color: var(--on-ink); }
+@media (hover: none) { .of-add { opacity: 1; width: 28px; height: 28px; right: -14px; margin-top: -14px; } .tb .of-add { margin-left: -14px; bottom: -14px; right: auto; } }
+
+/* Phones zoom by pinching: only Fit stays, out of the way of the stops. */
+@media (max-width: 599px) { .of-stage-tools .of-btn:not(:last-child) { display: none; } }
+.of-stage-tools { position: absolute; z-index: 6; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--plate); border: 1px solid var(--groove); cursor: default; }
+
+.of-strip { display: block; flex: none; overflow: visible; }
+.of-strip .rail { fill: none; stroke: var(--rail); stroke-width: 1.5; stroke-linecap: round; }
+.of-strip .rail.off { stroke-dasharray: 2 3; }
+.of-strip .rail.lit { stroke: var(--ink); stroke-width: 2.5; }
+.of-strip .dot { fill: var(--ink2); }
+.of-strip .dot.st-pending, .of-strip .dot.st-skipped, .of-strip .dot.st-cancelled { fill: var(--plate); stroke: var(--rail); stroke-width: 1.5; }
+.of-strip .dot.st-succeeded { fill: var(--done); }
+.of-strip .dot.st-failed { fill: var(--failed); }
+.of-strip .dot.st-running, .of-strip .dot.st-retrying { fill: var(--running); stroke: var(--plate); stroke-width: 2; animation: of-pulse 1.8s ease-in-out infinite; }
+.of-strip .dot.st-waiting, .of-strip .dot.st-interrupted { fill: var(--waiting-fill); stroke: var(--waiting); stroke-width: 2.5; }
