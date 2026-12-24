@@ -43,7 +43,7 @@ Stops are plates with a 6 px radius, stage tools and dialogs 10 px, buttons 6 px
 **Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *Running now*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Create a flow. Search filters flows. The recommended choice is the primary button, and the note is behind Add a note. `needs` keeps its own address for links and shows only the first section.
 
 **Flow** (`/flow?name=`). The stage fills the page, with a toolbar: Edit, YAML, Runs, Run. In Edit the graph is changed directly:
-- Add a step from a palette of the nine types, in three groups (work, people and records, the outside world), or from the `+` on a stop and on track (which inserts between), in a list that opens beside the `+`.
+- Add a step from a palette of the nine types, in three groups (people and AI, work, data and flow), or from the `+` on a stop and on track (which inserts between), in a list that opens beside the `+`.
 - Drag from the edge of a stop to another to connect. A connection backwards becomes a loop and asks for its limit.
 - Click a stop or a track to edit it in the inspector, with real fields: provider, model, skills, prompt, output shape, worktree, retries, conditions.
 - Drag a stop to place it. Tidy up restores the automatic layout.
