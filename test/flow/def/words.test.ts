@@ -35,3 +35,10 @@ test("an unquoted comma in an inline map says to quote the text", () => {
   const flow = parse("version: 1\ninputs:\n  name: { type: string, title: Name, as printed }\nnodes:\n  a: { type: set, values: {} }\n")
   assert.deepEqual(errors(flow), ['inputs.name.as printed: unknown key "as printed": quote text that has a comma'])
 })
+
+test("items that collect one path are warned about", () => {
+  const warned = (node: string) => parse(`version: 1\nnodes:\n  a: { type: script, run: ls, for_each: "[1, 2]", ${node} }\n`).problems.filter((p) => p.severity === "warning").map((p) => p.path)
+  assert.deepEqual(warned("artifacts: [out/a.md]"), ["nodes.a.artifacts.0"])
+  assert.deepEqual(warned("artifacts: ['out/{{ index }}.md', 'out/{{ item }}.md']"), [])
+  assert.deepEqual(warned("cwd: 'work/{{ item }}', artifacts: [out/a.md]"), [])
+})

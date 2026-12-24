@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Budget, FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow } from "../types.ts"
 import { duration, ID, knownKeys, type Locate, Problems, Reader, readYaml } from "./check.ts"
+import { sharedArtifacts } from "./auto/shared.ts"
 import { parseTriggers } from "./auto/triggers.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { parseScreens } from "./domain/screens.ts"
@@ -72,6 +73,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   if (nodes.length === entries.length) {
     checkStructure(problems, nodes, edges)
     checkWrites(problems, nodes, edges)
+    sharedArtifacts(problems, nodes)
   }
 
   for (const node of nodes) {
