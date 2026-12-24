@@ -1,9 +1,12 @@
 // Checks of a loaded flow that the parser does not make: cron expressions and self-firing git triggers.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { cachedCatalog } from "../../catalog/cache.ts"
+import { modelWarnings } from "../../catalog/check.ts"
 import { parseCron } from "../../host/cron.ts"
 import type { LoadedFlow, Problem } from "../../types.ts"
 import { locate } from "../check.ts"
+import { loadConfig } from "../config.ts"
 
 /** What the loader found, and cron expressions it does not read into. */
 export function problemsOf(root: string, flow: LoadedFlow, source?: string): Problem[] {
@@ -15,7 +18,8 @@ export function problemsOf(root: string, flow: LoadedFlow, source?: string): Pro
     }
     return []
   })
-  return [...flow.problems, ...cron]
+  const models = modelWarnings(root, loadConfig(root).config, flow, cachedCatalog(root), source)
+  return [...flow.problems, ...cron, ...models]
 }
 
 const COMMITS = /\bgit\b[^\n]*?\s(commit|merge|push|rebase|cherry-pick)(\s|$)/

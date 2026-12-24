@@ -3,16 +3,18 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
+import { refreshCatalog } from "../limits/refresh.ts"
 import { listRuns } from "../run/index.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
 import { CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, span, USAGE, type Command } from "./common.ts"
 
-export const validate: Command = (context, argv) => {
+export const validate: Command = async (context, argv) => {
   const args = parse(argv, {}, 0, 1, USAGE.validate)
   const root = projectRoot(context.cwd)
   const config = projectConfig(root)
   const [name] = args.args
   const all = loadFlows(root, config)
+  await refreshCatalog(root, config, all, 60 * 60_000)
   const domains = loadDomains(root, all).filter((domain) => name === undefined || domain.name === name)
   const flows = name === undefined ? all : domains.length ? all.filter((flow) => flow.name === name) : [pickFlow(all, name)]
   for (const p of loadConfig(root).problems) context.out(formatProblem(".flows/config.yaml", p))

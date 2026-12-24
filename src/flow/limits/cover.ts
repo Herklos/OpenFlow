@@ -1,0 +1,24 @@
+// The paid providers that no daily cap covers, for `doctor` and `up`.
+import { cachedCatalog } from "../catalog/cache.ts"
+import type { FlowsConfig, LoadedFlow } from "../types.ts"
+import { readCaps } from "./caps.ts"
+import { kindOf } from "./price.ts"
+import { providersUsed } from "./table.ts"
+
+export function uncovered(root: string, config: FlowsConfig, flows: LoadedFlow[]): string[] {
+  const caps = readCaps(root, config)
+  if (caps.day !== undefined) return []
+  const catalog = cachedCatalog(root)
+  const open = new Map<string, Set<string>>()
+  for (const use of providersUsed(config, flows)) {
+    if (kindOf(config, use.adapter, use.model, catalog) === "free") continue
+    if (caps.providers[use.provider] !== undefined || caps.flows[use.flow] !== undefined) continue
+    if (caps.domains.some((d) => d.cap !== undefined && d.flows.includes(use.flow))) continue
+    open.set(use.provider, (open.get(use.provider) ?? new Set()).add(use.flow))
+  }
+  return [...open].map(([provider, names]) => {
+    const list = [...names].sort()
+    const shown = list.length > 4 ? `${list.slice(0, 4).join(", ")} and ${list.length - 4} more` : list.join(", ")
+    return `no daily cap covers ${provider} (${shown}): set one with \`openflow limits set <dollars> --provider ${provider}\``
+  })
+}
