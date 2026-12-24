@@ -12,3 +12,5 @@
 @media (max-width: 599px) {
   .of-pack-parts > div { grid-template-columns: minmax(0, 1fr); }
 }
+.of-pack-group + .of-pack-group { margin-top: 24px; }
+.of-pack-group h2 { margin-bottom: 8px; font-size: 15px; line-height: 22px; font-weight: 800; }

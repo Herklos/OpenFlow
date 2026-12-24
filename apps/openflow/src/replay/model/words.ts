@@ -17,10 +17,13 @@ const RUN_END: Record<string, string> = { succeeded: "the run succeeded", failed
 /** The label of a person's choice at a stop, or undefined where the stop is not a person's to decide. */
 export type ChoiceOf = (node: string, choice?: string) => string | undefined
 
-export function sentence(event: FlowEvent, titleOf: (node: string) => string, choiceOf: ChoiceOf = () => undefined): string {
+/** What a part of a step is called: an item, or a proposal. */
+export type PartOf = (node: string, index: number) => string
+
+export function sentence(event: FlowEvent, titleOf: (node: string) => string, choiceOf: ChoiceOf = () => undefined, partOf: PartOf = (_, index) => `item ${index + 1}`): string {
   const d = event.data as Record<string, any>
   const who = d.node ? titleOf(str(d.node)) : "the run"
-  const item = d.index === undefined ? who : `${who}, item ${Number(d.index) + 1},`
+  const item = d.index === undefined || d.request?.picking ? who : `${who}, ${partOf(str(d.node), Number(d.index))},`
   switch (event.type) {
     case "run_created": return "the run was created"
     case "run_started": return "the run started"

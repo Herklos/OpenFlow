@@ -1,6 +1,7 @@
 // One lane per stop that ran: its attempts and waits, the decisions and failures, and the sidings where work went back.
 import { memo } from "react"
-import type { RunState } from "../../../../src/flow/types.ts"
+import type { NodeState, RunState } from "../../../../src/flow/types.ts"
+import { partName } from "../model/node-text.ts"
 import { StatusMark } from "../ui"
 import { ticks, type Axis } from "./model/axis.ts"
 import type { Bar, Lane, Timeline } from "./model/timeline.ts"
@@ -12,8 +13,8 @@ const ROW = 14
 const PAD = 8
 export const laneHeight = (lane: Lane) => PAD * 2 + lane.rows * ROW + (lane.rows - 1) * 2
 
-const describe = (lane: Lane, bar: Bar, end: number) =>
-  `${lane.title}${bar.index === undefined ? "" : `, item ${bar.index + 1}`}, ${bar.kind === "wait" ? "waited" : `attempt ${bar.attempt} ${bar.status}`}, ${span((bar.open ? end : bar.end) - bar.start)}`
+const describe = (lane: Lane, bar: Bar, end: number, state?: NodeState) =>
+  `${lane.title}${bar.index === undefined ? "" : `, ${partName(bar.index, state)}`}, ${bar.kind === "wait" ? "waited" : `attempt ${bar.attempt} ${bar.status}`}, ${span((bar.open ? end : bar.end) - bar.start)}`
 
 /** The names, each with the state it had at the moment shown. */
 export function LaneNames({ line, shown }: { line: Timeline; shown: RunState }) {
@@ -45,7 +46,7 @@ function Siding({ from, to, x }: { from: number; to: number; x: number }) {
   )
 }
 
-export const LanePlot = memo(function LanePlot({ line, axis, end }: { line: Timeline; axis: Axis; end: number }) {
+export const LanePlot = memo(function LanePlot({ line, axis, end, nodes }: { line: Timeline; axis: Axis; end: number; nodes: RunState["nodes"] }) {
   const tops = new Map<string, number>()
   let height = 0
   for (const lane of line.lanes) {
@@ -61,7 +62,7 @@ export const LanePlot = memo(function LanePlot({ line, axis, end }: { line: Time
           <span className="rp-lane-rail" style={{ top: PAD + ROW / 2 }} />
           {lane.bars.map((bar, i) => {
             const x = axis.toX(bar.start)
-            return <span key={i} className={`rp-bar ${bar.kind} ${bar.status}`} title={describe(lane, bar, end)} style={{ left: pct(x), width: pct(axis.toX(bar.open ? end : bar.end) - x), top: PAD + bar.row * (ROW + 2), height: ROW }} />
+            return <span key={i} className={`rp-bar ${bar.kind} ${bar.status}`} title={describe(lane, bar, end, nodes[lane.node])} style={{ left: pct(x), width: pct(axis.toX(bar.open ? end : bar.end) - x), top: PAD + bar.row * (ROW + 2), height: ROW }} />
           })}
         </div>
       ))}

@@ -4,10 +4,11 @@ import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
 import { DecideForm } from "../forms/decide-form"
+import { Proposals } from "../forms/proposals"
 import { Talk } from "../forms/talk"
 import { ResendDialog } from "../forms/resend-dialog"
 import { elapsed, plural, usageText } from "../model/format.ts"
-import { errorText, nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
+import { errorText, needItem, nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
 import { canRetryFrom } from "../model/status.ts"
 import { runKey } from "../model/stream.ts"
 import { Button } from "../ui/button"
@@ -15,6 +16,7 @@ import { Row } from "../ui/row"
 import { Status } from "../ui/status"
 import { Text, TextLink } from "../ui/text"
 import { LogTail } from "./log-tail"
+import { PartLogs } from "./part-logs"
 import { filesOf } from "./model/files.ts"
 import { decided, NodeOutput } from "./node-output"
 import { RunFiles } from "./run-files"
@@ -45,13 +47,16 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
     output_tokens: a.usage?.output_tokens === undefined ? sum.output_tokens : (sum.output_tokens ?? 0) + a.usage.output_tokens,
     cost_usd: a.usage?.cost_usd === undefined ? sum.cost_usd : (sum.cost_usd ?? 0) + a.usage.cost_usd,
   }), {} as { input_tokens?: number; output_tokens?: number; cost_usd?: number })
+  // Who wrote which proposal is told once one is picked.
+  const proposals = node.type === "agent" && node.proposals ? state.proposals ?? [] : []
+  const secret = node.type === "agent" && node.proposals?.pick === "person" && !proposals.some((p) => p.picked)
   const model = state.model ?? attempts[attempts.length - 1]?.model
   const command = node.type === "script"
   const does = node.type === "script" ? "Command" : node.type === "http" ? "Request" : node.type === "tool" ? "Calls" : node.type === "record" ? "Does" : "Runs"
   const files = filesOf(run, node.id)
   const facts: [string, string, boolean][] = [
     ["Type", TYPE_NAMES[node.type], false],
-    [node.type === "human" ? "" : does, node.type === "human" ? "" : nodeDetail(node, model), command],
+    [node.type === "human" ? "" : does, node.type === "human" ? "" : secret ? `${proposals.length || "Several"} proposals` : nodeDetail(node, model), command],
     ["Visit", state.visit > 1 ? String(state.visit) : "", false],
     ["Time", elapsed(state.started_at, state.ended_at, now), false],
     ["Usage", Object.values(usage).some(Boolean) ? usageText(usage) : "", false],
@@ -61,7 +66,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
   const eachItem = Boolean(node.for_each && state.items?.total)
   const failed = eachItem ? state.items!.failed : 0
   const log = (index: number | undefined) => (state.visit && (node.type === "agent" || node.type === "script")
-    ? <LogTail run={run.id} node={node.id} visit={state.visit} index={index} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} output={node.for_each ? undefined : state.output} />
+    ? <LogTail run={run.id} node={node.id} visit={state.visit} index={index} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} output={node.for_each || index !== undefined ? undefined : state.output} />
     : null)
   return (
     <div className="of-panel-body">
@@ -74,11 +79,12 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
       )) : null}
       {requests.map((need) => (
         <section key={`${need.run}/${need.node}/${need.index ?? ""}`} className="of-decide">
-          <h3>{need.index === undefined ? (need.request.kind === "interrupted" ? "This step was interrupted" : need.request.kind === "tool" ? "The agent asks to use a tool" : need.request.chat ? "Conversation" : "Your decision") : `Your decision, item ${need.index + 1}`}</h3>
+          <h3>{!needItem(need) ? (need.request.kind === "interrupted" ? "This step was interrupted" : need.request.kind === "tool" ? "The agent asks to use a tool" : need.request.chat ? "Conversation" : need.request.picking ? "Proposals" : "Your decision") : `Your decision${needItem(need)}`}</h3>
           {need.run === run.id ? null : <Text size={13} tone="ink2">Asked by <TextLink href={`/run?id=${encodeURIComponent(need.run)}&node=${encodeURIComponent(need.node)}`}>{need.title ?? need.flow}</TextLink></Text>}
           <DecideForm need={need} />
         </section>
       ))}
+      {node.type === "agent" && proposals.length && !requests.some((n) => n.request.picking) ? <section><h3>Proposals</h3><Proposals node={node} state={state} /></section> : null}
       <dl className="of-facts">
         {facts.filter(([, v]) => v).map(([k, v, mono]) => (
           <div key={k}><dt>{k}</dt><dd className={mono ? "mono" : undefined} title={v}>{v}</dd></div>
@@ -99,8 +105,8 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
         </section>
       ) : null}
       {files.length ? <RunFiles run={run} files={files} /> : null}
-      {eachItem ? null : log(undefined)}
-      {attempts.length && !eachItem && node.type !== "human" ? (
+      {proposals.length ? (secret ? null : <PartLogs state={state} log={log} />) : eachItem ? null : log(undefined)}
+      {attempts.length && !eachItem && !proposals.length && node.type !== "human" ? (
         <section>
           <h3>Attempts</h3>
           <ul className="of-attempts">

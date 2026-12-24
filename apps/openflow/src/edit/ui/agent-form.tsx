@@ -8,6 +8,7 @@ import { CommonSettings } from "./common-settings"
 import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, NumberSetting, Setting, TextSetting, asText, type Bound } from "./controls"
 import { ChoicesEditor, PairsEditor, ShapeEditor } from "./lists"
 import { OutputFiles } from "./steps/more-settings"
+import { ProposalsSetting, RoleSetting } from "./steps/proposals-form"
 import { GrantsSetting, KnowledgeSetting } from "./steps/reach"
 
 export type Lookups = ReturnType<typeof useLookups>
@@ -64,6 +65,7 @@ function Worker({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
   const usual = lookups.providers.find((p) => p.default)
   return (
     <>
+      <RoleSetting bound={bound} lookups={lookups} />
       <ChoiceSetting
         bound={bound}
         path={["provider"]}
@@ -102,6 +104,7 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
       <Prompt bound={bound} label="Instructions" refs={refs} />
       <Worker bound={bound} lookups={lookups} />
       <ShapeEditor bound={bound} path={["output"]} title="Answer it must give" />
+      <ProposalsSetting bound={bound} lookups={lookups} />
       <Workspace bound={bound} own />
       {others.length || independent.length ? (
         <CheckList label="Must use a different model family than" name="independent_of" options={others} chosen={independent} problems={bound.problems("independent_of")} empty="" onChange={(next) => bound.set(["independent_of"], next, "Change the model family rule")} />

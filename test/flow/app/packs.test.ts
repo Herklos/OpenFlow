@@ -1,6 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs"
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { bringsText, filesText, findPacks, inTheWay, missing, orderPacks } from "../../../apps/openflow/src/packs/model.ts"
+import { bringsText, filesText, findPacks, groupPacks, inTheWay, missing, orderPacks } from "../../../apps/openflow/src/packs/model.ts"
 import type { PackPlanPayload, PackRow } from "../../../src/flow/web/contract.ts"
 
 const pack = (name: string, over: Partial<PackRow> = {}): PackRow =>
@@ -24,4 +25,12 @@ test("a plan counts its files and names the ones in the way", () => {
   assert.equal(filesText(plan), "1 new file, 1 already there")
   assert.deepEqual(inTheWay(plan), ["c"])
   assert.deepEqual(missing(pack("x", { needs: [{ kind: "secret", name: "KEY", ok: false, note: "" }] })).length, 1)
+})
+
+test("the field of every pack that comes with it belongs to a group", () => {
+  const dir = new URL("../../../templates/packs/", import.meta.url)
+  const packs = readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory())
+    .map((d) => pack(d.name, { field: /^field: *"?([^"\n]*)/m.exec(readFileSync(new URL(`${d.name}/pack.yaml`, dir), "utf8"))?.[1] ?? "" }))
+  assert.ok(packs.length > 20)
+  assert.deepEqual(groupPacks(packs, () => false).find(([title]) => title === "Other")?.[1].map((p) => `${p.name}: ${p.field}`) ?? [], [])
 })

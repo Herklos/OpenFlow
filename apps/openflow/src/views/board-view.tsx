@@ -7,6 +7,7 @@ import { Board } from "../blocks/board"
 import { valueText } from "../data/format.ts"
 import { DecideForm } from "../forms/decide-form"
 import { isLive } from "../model/status.ts"
+import { needItem } from "../model/node-text.ts"
 import { Empty } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
@@ -58,7 +59,7 @@ export function BoardView({ screen }: { screen: BoardScreen }) {
       <Dialog open={Boolean(open) && asked.length > 0} onClose={() => setAnswering("")} title={open ? open.title ?? titles[open.flow] ?? open.flow : ""} testID="answer" wide>
         {asked.map((need) => (
           <div key={needKey(need)} className="of-answer">
-            <h3>{need.node_title ?? need.node}{need.index === undefined ? "" : `, item ${need.index + 1}`}</h3>
+            <h3>{need.node_title ?? need.node}{needItem(need)}</h3>
             <DecideForm need={need} />
           </div>
         ))}

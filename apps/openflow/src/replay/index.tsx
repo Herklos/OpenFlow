@@ -2,6 +2,7 @@
 // `at` is null when live, otherwise the moment shown (ms since 1970): actions still apply to now, so say so.
 import { useMemo, useState, type ReactNode } from "react"
 import type { RunState } from "../../../../src/flow/types.ts"
+import { partName } from "../model/node-text.ts"
 import { useNow } from "../ui"
 import { ReplayBar } from "./bar.tsx"
 import { buildAxis } from "./model/axis.ts"
@@ -44,9 +45,9 @@ export function useReplay(run: RunState): { shown: RunState; at: number | null; 
       const chosen = choice ?? (shown.nodes[id]?.output as { choice?: string } | undefined)?.choice
       return chosen === undefined ? undefined : node.options?.find((o) => o.id === chosen)?.label ?? chosen
     }
-    const what = sentence(events[i]!, titleOf, choiceOf)
+    const what = sentence(events[i]!, titleOf, choiceOf, (id, index) => partName(index, run.nodes[id]))
     const when = position(line.times[0]!, controls.cursor?.time ?? end, end)
-    bar = <ReplayBar line={line} axis={axis} end={end} shown={shown} what={what} when={when} count={events.length} controls={controls} width={width} onWidth={setWidth} />
+    bar = <ReplayBar line={line} axis={axis} end={end} shown={shown} nodes={run.nodes} what={what} when={when} count={events.length} controls={controls} width={width} onWidth={setWidth} />
   }
   return { shown, at: past ? controls.cursor!.time : null, bar }
 }

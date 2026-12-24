@@ -10,7 +10,7 @@ import { pct, scrub } from "./pointer.ts"
 import { Track } from "./track.tsx"
 import type { Controls } from "./use-cursor.ts"
 
-export type BarProps = { line: Timeline; axis: Axis; end: number; shown: RunState; what: string; when: string; count: number; controls: Controls; width: number; onWidth: (width: number) => void }
+export type BarProps = { line: Timeline; axis: Axis; end: number; shown: RunState; /** Of the run as it is now: they name the parts of a step. */ nodes: RunState["nodes"]; what: string; when: string; count: number; controls: Controls; width: number; onWidth: (width: number) => void }
 
 function useWidth(onWidth: (width: number) => void) {
   const ref = useRef<HTMLDivElement>(null)
@@ -23,7 +23,7 @@ function useWidth(onWidth: (width: number) => void) {
   return ref
 }
 
-export function ReplayBar({ line, axis, end, shown, what, when, count, controls, width, onWidth }: BarProps) {
+export function ReplayBar({ line, axis, end, shown, nodes, what, when, count, controls, width, onWidth }: BarProps) {
   const { cursor, playing } = controls
   const [prefs, setPrefs] = usePrefs()
   const track = useWidth(onWidth)
@@ -100,7 +100,7 @@ export function ReplayBar({ line, axis, end, shown, what, when, count, controls,
               <div className="rp-grid">
                 <LaneNames line={line} shown={shown} />
                 <div className="rp-plot" {...press}>
-                  <LanePlot line={line} axis={axis} end={end} />
+                  <LanePlot line={line} axis={axis} end={end} nodes={nodes} />
                   <span className="rp-future" style={{ left: pct(x) }} hidden={!past} />
                   <span className="rp-headline" style={{ left: pct(x) }} />
                 </div>

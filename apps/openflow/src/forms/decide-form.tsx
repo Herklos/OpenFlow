@@ -9,6 +9,7 @@ import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
 import { Field, TextArea } from "../ui/field"
 import { ToolCall } from "../blocks/tool-call"
+import { ProposalsRequest } from "./proposals"
 import { TalkRequest } from "./talk"
 import { Fold } from "../data/fold"
 import { Markdown } from "../ui/markdown.ts"
@@ -107,13 +108,14 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
   )
 }
 
-/** The form for a request, by what is asked: a choice, a tool call to allow, or a conversation. */
+/** The form for a request, by what is asked: a choice, a tool call to allow, proposals to pick from, or a conversation. */
 export function DecideForm(props: { need: NeedItem; listed?: boolean; onDone?: () => void }) {
-  if (!props.need.request.chat) return <Decide {...props} />
+  const { chat, picking } = props.need.request
+  if (!chat && !picking) return <Decide {...props} />
   return (
     <div className="of-stack" style={{ gap: 12 }}>
       {props.listed ? null : <RequestFacts request={props.need.request} />}
-      <TalkRequest need={props.need} onDone={props.onDone} />
+      {picking ? <ProposalsRequest need={props.need} onDone={props.onDone} /> : <TalkRequest need={props.need} onDone={props.onDone} />}
     </div>
   )
 }

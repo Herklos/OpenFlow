@@ -1,14 +1,18 @@
-// /settings?section=: what flows may spend, who runs their agents, and which outside services they reach.
+// /settings?section=: what flows may spend, who runs their agents and how well, and which outside services they reach.
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { Segmented } from "../ui/segmented"
 import { ConnectionsSection } from "./connections-section"
+import { EvalsSection } from "./evals/evals-section"
 import { ProvidersSection } from "./providers-section"
+import { RolesSection } from "./roles-section"
 import { SpendingSection } from "./spending-section"
 import "../styles/settings.css"
 
 const SECTIONS = [
   { value: "spending", label: "Spending", view: SpendingSection },
   { value: "providers", label: "Providers", view: ProvidersSection },
+  { value: "roles", label: "Roles", view: RolesSection },
+  { value: "evals", label: "Evaluations", view: EvalsSection },
   { value: "connections", label: "Connections", view: ConnectionsSection },
 ] as const
 
