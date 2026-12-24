@@ -406,7 +406,7 @@ When the question was asked inside a subflow, `decide <parent run> <flow node> <
 
 `add` and `packs` are under Packs.
 
-`new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows.
+`new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows; `new --kind <name>` writes a small commented record kind (see Records).
 
 `init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked, and the template flows name opencode models.
 

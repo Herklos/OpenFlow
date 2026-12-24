@@ -28,7 +28,7 @@ const COMMANDS: Record<string, Entry> = {
   init: { run: init, usage: USAGE.init, summary: "Add the templates and the plugin to a project, without overwriting edited files." },
   add: { run: add, usage: USAGE.add, summary: "Install a pack of flows, kinds and screens; shows what it writes and needs first." },
   packs: { run: packs, usage: USAGE.packs, summary: "The built-in and installed packs; update or remove one." },
-  new: { run: create, usage: USAGE.new, summary: "Write a small commented flow, or a copy of another one." },
+  new: { run: create, usage: USAGE.new, summary: "Write a small commented flow, or a copy of another one; --kind writes a record kind." },
   validate: { run: validate, usage: USAGE.validate, summary: "Check flows; problems are printed as file:line:column." },
   list: { run: list, usage: USAGE.list, summary: "The flows, their required inputs, triggers and last run." },
   show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph." },

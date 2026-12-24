@@ -109,6 +109,12 @@ test("list shows triggers, show prints Mermaid, new writes a flow that runs", (t
   assert.equal(p.cli(["new", "copy", "--from", "nightly"]).code, 0)
   assert.match(readFileSync(join(p.root, ".flows/flows/copy.yaml"), "utf8"), /every: 1d/)
   assert.match(p.cli(["new", "x", "--from", "nightli"]).err, /did you mean "nightly"/)
+  assert.equal(p.cli(["new", "--kind", "invoice"]).code, 0)
+  assert.match(p.cli(["new", "--kind", "inventory"]).out, /created/)
+  assert.match(readFileSync(join(p.root, ".flows/kinds/inventory.yaml"), "utf8"), /prefix: INVE\n/)
+  assert.equal(p.cli(["validate"]).code, 0)
+  assert.match(p.cli(["record", "new", "invoice", "title=Paper"]).out, /INV-1/)
+  assert.match(p.cli(["new", "--kind", "invoice"]).err, /already exists/)
 })
 
 test("validate prints file, line and column", (t) => {

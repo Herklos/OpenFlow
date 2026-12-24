@@ -4,10 +4,10 @@ import { join } from "node:path"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
-import { loadKinds } from "../records/kinds.ts"
+import { KIND_NAME, loadKinds } from "../records/kinds.ts"
 import { listRuns } from "../run/index.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
-import { CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, span, USAGE, type Command } from "./common.ts"
+import { CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, span, USAGE, type Command, type Context } from "./common.ts"
 
 export const validate: Command = async (context, argv) => {
   const args = parse(argv, {}, 0, 1, USAGE.validate)
@@ -122,6 +122,43 @@ export const show: Command = (context, argv) => {
   return 0
 }
 
+const kindFile = (name: string, prefix: string) => `# What one ${name} holds. Check it with "openflow validate", add one with "openflow record new ${name} title=...".
+# A record is .flows/records/${name}/${prefix}-1.md, and is in git.
+version: 1
+title: "${name}"
+prefix: ${prefix}
+# A new record gets the first status. done: true marks the ones that need no more work.
+statuses:
+  - { id: open }
+  - { id: done, done: true }
+# Every record has a title, a status and a text body. These are what else it holds.
+fields:
+  owner: { type: string, title: Who looks after it }
+  due: { type: string, format: date }
+  # amount: { type: number, format: money, unit: EUR }
+  # priority: { type: string, enum: [low, normal, high], default: normal }
+  # parent: { type: link, kind: ${name} }      # the id of another record; many: true for a list
+`
+
+/** Three letters of the name, lengthened until no other kind has them. */
+function freePrefix(name: string, taken: Set<string | undefined>): string {
+  const letters = name.toUpperCase().replace(/[^A-Z0-9]/g, "")
+  for (let length = 3; length <= Math.min(letters.length, 10); length++) if (!taken.has(letters.slice(0, length))) return letters.slice(0, length)
+  for (let n = 2; ; n++) if (!taken.has(`${letters.slice(0, 3)}${n}`)) return `${letters.slice(0, 3)}${n}`
+}
+
+function createKind(context: Context, root: string, name: string): number {
+  if (!KIND_NAME.test(name) || name === "check") throw new CliError(`invalid kind name "${name}": use [a-z][a-z0-9_-]*, and not "check"`)
+  const path = `.flows/kinds/${name}.yaml`
+  if (existsSync(join(root, path))) throw new CliError(`${path} already exists`)
+  const prefix = freePrefix(name, new Set(loadKinds(root).map((k) => k.def?.prefix)))
+  mkdirSync(join(root, ".flows", "kinds"), { recursive: true })
+  writeFileSync(join(root, path), kindFile(name, prefix), { flag: "wx" })
+  context.out(`created ${path}`)
+  context.out(`add one with: openflow record new ${name} title='...'`)
+  return 0
+}
+
 const scaffold = (name: string) => `# ${name}: say here what this flow is for.
 # Check it with "openflow validate ${name}", run it with "openflow run ${name} task='...'".
 version: 1
@@ -153,8 +190,14 @@ outputs:
 `
 
 export const create: Command = (context, argv) => {
-  const args = parse(argv, { from: "string" }, 1, 1, USAGE.new)
+  const args = parse(argv, { from: "string", kind: "string" }, 0, 1, USAGE.new)
   const root = projectRoot(context.cwd)
+  const kind = args.text("kind")
+  if (kind !== undefined) {
+    if (args.args.length || args.text("from") !== undefined) throw new CliError(`give either a flow name or --kind: ${USAGE.new}`)
+    return createKind(context, root, kind)
+  }
+  if (!args.args.length) throw new CliError(`usage: openflow ${USAGE.new}`)
   const config = projectConfig(root)
   const name = args.args[0]!
   if (!/^[a-z][a-z0-9_-]*$/.test(name)) throw new CliError(`invalid flow name "${name}": use [a-z][a-z0-9_-]*`)
