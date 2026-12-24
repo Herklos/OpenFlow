@@ -6,6 +6,7 @@ max_executions: 4
 # The provider of every agent node that does not name one. Set it to `mock` to try
 # every flow with no model and no network: the mock answers with the smallest value
 # that fits the node's output schema, so reviews accept and task lists are empty.
+# It changes no file, so build-task stops at `stuck` ("the builder changed nothing").
 default_provider: opencode
 
 providers:

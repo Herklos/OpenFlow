@@ -69,6 +69,11 @@ The card board of OpenBoard is the `board` screen, with runs as cards. Its colum
 - A rejection, a failed check and a person's note all go back into the same builder session.
 - Deploys pass a human gate before every attempt.
 - The mock provider runs every flow with no model.
+- A builder that changes nothing is not sent on: `commit.sh` answers exit 3 when the branch has no difference from the base, and exit 4 when a review or a person sent the work back and no new commit came. `build-task` then asks at `stuck`, with that reason. After exit 3 `override` ends the run without an approval; after exit 4 the branch has work, and `override` goes on to `approve`.
+
+## Trying the flows with `mock`
+
+The mock answers in text and changes no file. So `build-task`, and `bug-fix`, `chore` and `spec-change` through it, stop at `stuck` with "the builder changed nothing": that is the expected end, answer `stop`. To see the approval and the merge without a model, use `openflow test build-task`, whose cases stand in for the commit, or point the builder at a command provider that writes a file.
 
 ## Limits of the format met while porting
 

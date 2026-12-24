@@ -7,6 +7,8 @@ import { drive, open, rejectFirst, repo, statuses, succeeded, writes } from "./h
 const check = "test \"$(cat feature.txt)\" = good"
 const task = { task: "add feature.txt saying good", check }
 const good = writes("feature.txt", () => "good\n")
+/** Passes the check and differs each round, as a builder that answers a review must. */
+const changing = writes("feature.txt", (call) => `good${"\n".repeat(call)}`)
 
 test("build-task: test, review, approval and merge of the reviewed commit", async () => {
   const project = repo()
@@ -39,7 +41,7 @@ test("build-task: a failing check and a rejection both send the builder back", a
 
 test("build-task: a fourth rejection goes to a person", async () => {
   const project = repo()
-  const { engine, fake } = await open(project, { build: writes("feature.txt", () => "good\n"), review: rejectFirst(9) })
+  const { engine, fake } = await open(project, { build: changing, review: rejectFirst(9) })
   const { run, asked } = await drive(engine, "build-task", task, { stuck: ["stop"] })
   succeeded(run)
   assert.equal(fake.calls.filter((c) => c.node === "review").length, 4)
@@ -60,7 +62,7 @@ test("build-task: a check that never passes goes to a person, who may override",
 
 test("build-task: a person can send the work back with a note", async () => {
   const project = repo()
-  const { engine, fake } = await open(project, { build: good })
+  const { engine, fake } = await open(project, { build: changing })
   const { run } = await drive(engine, "build-task", task, { approve: [{ choice: "changes", note: "also mention it" }, "merge"] })
   succeeded(run)
   assert.match(fake.calls.filter((c) => c.node === "build")[1]!.prompt, /also mention it/)
@@ -79,11 +81,11 @@ test("build-task: a branch that changes .flows/ is refused before the test", asy
 test("bug-fix and chore run build-task and merge", async () => {
   for (const [flow, inputs] of [["bug-fix", { bug: "it is broken", check }], ["chore", { change: "tidy", check }]] as const) {
     const project = repo()
-    const { engine } = await open(project, { build: good, review: rejectFirst(1) })
+    const { engine } = await open(project, { build: changing, review: rejectFirst(1) })
     const { run } = await drive(engine, flow, inputs, { approve: ["merge"] })
     succeeded(run)
     assert.equal(run.outputs!.merged, true, flow)
-    assert.equal(project.read("feature.txt"), "good\n")
+    assert.equal(project.read("feature.txt").trim(), "good")
   }
 })
 
@@ -123,4 +125,32 @@ test("spec-change: a rejected spec builds nothing", async () => {
   succeeded(run)
   assert.equal(statuses(run).split, "skipped")
   assert.equal(fake.calls.filter((c) => c.node === "build").length, 0)
+})
+
+test("build-task: a builder that changes nothing goes to stuck, and override merges nothing", async () => {
+  const project = repo()
+  const { engine, fake } = await open(project)
+  const { run, asked } = await drive(engine, "build-task", task, { stuck: ["override"] })
+  succeeded(run)
+  assert.deepEqual(asked.map((a) => a.node), ["stuck"])
+  assert.match(asked[0]!.prompt, /the builder changed nothing: the branch has no difference from/)
+  assert.equal(fake.calls.filter((c) => c.node === "build").length, 1)
+  assert.equal(fake.calls.filter((c) => c.node === "review").length, 0)
+  assert.equal(run.outputs!.approved, false)
+  assert.equal(run.outputs!.merged, false)
+})
+
+test("build-task: no new change after a review comment or a note goes to stuck", async () => {
+  for (const [review, answers] of [
+    [rejectFirst(9), { stuck: ["override"], approve: ["keep"] }],
+    [undefined, { approve: [{ choice: "changes", note: "rename it" }, "keep"], stuck: ["override"] }],
+  ] as const) {
+    const project = repo()
+    const { engine, fake } = await open(project, { build: good, ...(review ? { review } : {}) })
+    const { run, asked } = await drive(engine, "build-task", task, structuredClone(answers) as never)
+    succeeded(run)
+    assert.equal(fake.calls.filter((c) => c.node === "build").length, 2)
+    assert.equal(fake.calls.filter((c) => c.node === "review").length, 1)
+    assert.match(asked.find((a) => a.node === "stuck")!.prompt, /nothing after the work was sent back/)
+  }
 })

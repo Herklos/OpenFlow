@@ -58,3 +58,22 @@ cases:
       visits: { build: 2, approve: 2 }
       skipped: [merge]
       outputs: { approved: false }
+  - name: a builder that changes nothing asks no one to merge
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      commit: { output: { exit_code: 3, stderr: the builder changed nothing } }
+      stuck: { choice: override }
+    expect:
+      visits: { build: 1, stuck: 1 }
+      skipped: [test, review, approve, merge]
+      outputs: { approved: false, merged: false }
+  - name: no new change after a review comment asks a person
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      commit:
+        - { output: { stdout: "abc123\n" } }
+        - { output: { stdout: "abc123\n", exit_code: 4, stderr: the builder changed nothing after the work was sent back } }
+      review: { output: { verdict: reject, notes: no help text } }
+    expect:
+      visits: { build: 2, review: 1, stuck: 1 }
+      skipped: [approve, merge]

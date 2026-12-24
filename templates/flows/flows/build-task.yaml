@@ -20,6 +20,10 @@ nodes:
     env:
       BASE: "{{ nodes.build.worktree.base }}"
       MESSAGE: "{{ slice(inputs.task, 0, 72) }}"
+      # Set once a review or a person has sent the work back.
+      PREVIOUS: "{{ nodes.review.output.verdict == 'reject' || nodes.approve.output.choice == 'changes' ? trim(default(nodes.commit.output.stdout, '')) : '' }}"
+    # 3 and 4: nothing to test or review, see commit.sh.
+    ok_codes: [0, 3, 4]
   test:
     type: script
     worktree_of: build
@@ -48,6 +52,7 @@ nodes:
       The work on {{ nodes.build.worktree.branch }} did not get through.
       Task: {{ inputs.task }}
       Commit step: {{ nodes.commit.status }}. Check: {{ nodes.test.status }}. Review: {{ nodes.review.output.notes }}
+      {{ trim(default(nodes.commit.output.stderr, '')) }}
       The worktree is at {{ nodes.build.worktree.path }}.
     options:
       - { id: override, label: Go on to approval anyway }
@@ -73,7 +78,10 @@ nodes:
       BASE: "{{ nodes.build.worktree.base }}"
       COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
 edges:
-  - build -> commit -> test -> review
+  - build -> commit
+  - { from: commit, to: test, when: "output.exit_code == 0" }
+  - { from: commit, to: stuck, when: "output.exit_code != 0" }
+  - test -> review
   - { from: commit, to: build, on: failure, loop: { max: 3 } }
   - { from: test, to: build, on: failure, loop: { max: 3 } }
   - { from: review, to: build, when: "output.verdict == 'reject'", loop: { max: 3 } }
@@ -82,7 +90,8 @@ edges:
   - { from: review, to: stuck, on: exhausted }
   - { from: review, to: stuck, when: "output.verdict == 'blocked'" }
   - { from: review, to: approve, when: "output.verdict == 'accept'" }
-  - { from: stuck, to: approve, when: "output.choice == 'override'" }
+  # With no difference from the base there is nothing to approve, whatever was chosen.
+  - { from: stuck, to: approve, when: "output.choice == 'override' && nodes.commit.output.exit_code != 3" }
   - { from: approve, to: build, when: "output.choice == 'changes'", loop: { max: 5, renew: true } }
   - { from: approve, to: merge, when: "output.choice == 'merge'" }
 outputs:
