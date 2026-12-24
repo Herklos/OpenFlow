@@ -6,7 +6,7 @@ import { runCase } from "../testing/run.ts"
 import type { AgentProvider, FlowEvent, FlowsConfig, Json, NodeError, RunState } from "../types.ts"
 import type { EvalCase } from "./file.ts"
 import { askJudge } from "./judge.ts"
-import { Meter, tally } from "./meter.ts"
+import { Meter, tally, type MeterOptions } from "./meter.ts"
 import type { Combo, Plan } from "./plan.ts"
 import { saveResult } from "./results.ts"
 import type { CheckResult, EvalAttempt, EvalResult } from "./types.ts"
@@ -18,8 +18,8 @@ export type RunOptions = {
   allowUnpriced?: boolean
   providers?: (config: FlowsConfig, root: string) => Map<string, AgentProvider>
   env?: NodeJS.ProcessEnv
-  onAttempt?: (attempt: EvalAttempt, done: number, of: number) => void
-}
+  onAttempt?: (attempt: EvalAttempt, done: number, of: number, path: string) => void
+} & Pick<MeterOptions, "limitName" | "halted" | "signal" | "onSpent">
 
 /** Failures that are the model's answer, not a case that did not run. */
 const ANSWERED = new Set(["invalid_output", "max_tool_calls", "wrote_files"])
@@ -121,6 +121,7 @@ export async function runEval(plan: Plan, options: RunOptions = {}): Promise<{ r
   const { root, config, file } = plan
   const meter = new Meter({
     root, config, flow: file.flow, maxCost: options.maxCost, allowUnpriced: options.allowUnpriced ?? false,
+    limitName: options.limitName, halted: options.halted, signal: options.signal, onSpent: options.onSpent,
     estimate: (adapter, model) => {
       const planned = plan.calls.find((c) => c.adapter === adapter && c.model === model)
       return planned?.cost === undefined ? 0 : planned.cost / (planned.calls - planned.unpriced)
@@ -147,7 +148,11 @@ export async function runEval(plan: Plan, options: RunOptions = {}): Promise<{ r
     all: for (let n = 1; n <= plan.repeat; n++) {
       for (const test of file.cases) {
         for (const combo of plan.combos) {
-          if (meter.stopped) break all
+          meter.stopped ??= options.halted?.()
+          if (meter.stopped) {
+            result.stopped = `${meter.stopped}. ${result.attempts.length} of ${of} case runs were done`
+            break all
+          }
           const done = await attempt(plan, space, meter, providers, combo, test, n)
           Object.assign(result, meter.total)
           // A case cut short by a limit is neither passed nor failed.
@@ -157,7 +162,7 @@ export async function runEval(plan: Plan, options: RunOptions = {}): Promise<{ r
           }
           result.attempts.push(done)
           path = saveResult(root, result, path)
-          options.onAttempt?.(done, result.attempts.length, of)
+          options.onAttempt?.(done, result.attempts.length, of, path)
         }
       }
     }

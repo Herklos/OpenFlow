@@ -8,9 +8,11 @@ import { RECORD_ID } from "../records/fields.ts"
 import { KIND_NAME } from "../records/kinds.ts"
 import { readRun } from "../run/index.ts"
 import { resendMessage, resends, retryPlan } from "../run/items/resend.ts"
+import { isEvalGesture, readEvalGesture } from "../evals/gesture.ts"
 import { gestureResult, hostStatus, sendGesture } from "../host/index.ts"
+import type { HostGesture } from "../host/inbox.ts"
 import { domainSummary } from "../screens/index.ts"
-import type { Gesture, Json, LoadedFlow, Problem } from "../types.ts"
+import type { Json, LoadedFlow, Problem } from "../types.ts"
 import type { GesturePayload, SaveDomainPayload, ValidateDomainPayload } from "./contract.ts"
 import { errorReply, HttpError, ok, type Reply } from "./http.ts"
 import { FLOW_NAME, flowPath, RUN_ID, screens, type ReadContext } from "./reads.ts"
@@ -106,9 +108,14 @@ export function saveDomain(ctx: ReadContext, name: string, body: Record<string, 
 const bad = (message: string) => new HttpError(400, "invalid_gesture", message)
 
 /** A clean copy of the gesture: only known keys, checked types, and `by` set here. */
-export function readGesture(value: unknown): Gesture {
+export function readGesture(value: unknown): HostGesture {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw bad("`gesture` must be an object.")
   const g = value as Record<string, unknown>
+  if (isEvalGesture(g.type)) {
+    const read = readEvalGesture(g)
+    if ("reason" in read) throw bad(`${read.reason}.`)
+    return read.gesture
+  }
   // The same limits the host applies to the inbox, so nothing is accepted here and rejected there.
   const text = (key: string, pattern?: RegExp, max = 500): string => {
     const v = g[key]
@@ -151,17 +158,18 @@ export function readGesture(value: unknown): Gesture {
 
 const STATUS: Record<string, number> = {
   unknown_run: 404, unknown_flow: 404, unknown_node: 404,
-  finished: 409, stale: 409, not_finished: 409, child_run: 409, run_exists: 409, not_reached: 409,
+  finished: 409, not_finished: 409, child_run: 409, run_exists: 409, not_reached: 409,
   invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, invalid_run: 422, no_node: 422,
   unknown_record: 404, unknown_kind: 404, conflict: 409, linked: 409,
   resends_writes: 409,
   busy: 409, turns_exhausted: 409, not_chat: 422, invalid_text: 422,
   invalid_kind: 422, invalid_record: 422, missing_link: 422, unsafe_path: 422,
+  plan_changed: 409, unpriced_calls: 409, eval_running: 409, day_cap: 409, not_running: 409, no_host: 409, stale: 409, invalid_eval: 422,
   closed: 503,
 }
 
 /** Asked here too: with no host the gesture is only queued, and the refusal would reach nobody. */
-function refuseResend(root: string, gesture: Gesture) {
+function refuseResend(root: string, gesture: HostGesture) {
   if (gesture.type !== "retry" || gesture.resend) return
   const run = readRun(root, gesture.run)
   // A run at work only tries a failed reply again: nothing is sent twice.
@@ -172,8 +180,12 @@ function refuseResend(root: string, gesture: Gesture) {
   if (writes.length) throw new HttpError(409, "resends_writes", resendMessage(writes), { writes })
 }
 
-async function apply(root: string, gesture: Gesture): Promise<Reply> {
+async function apply(root: string, gesture: HostGesture): Promise<Reply> {
   refuseResend(root, gesture)
+  // Queued, it would spend money whenever a host next starts.
+  if (isEvalGesture(gesture.type) && !(await hostStatus(root)).running) {
+    throw new HttpError(409, "no_host", "No host is running to evaluate. Start openflow up, then try again.")
+  }
   const sent = await sendGesture(root, gesture)
   const run = gesture.type === "start" ? sent.run : undefined
   const queued: GesturePayload = { ok: true, queued: true, run }

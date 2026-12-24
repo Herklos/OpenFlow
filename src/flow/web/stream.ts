@@ -2,6 +2,7 @@
 import { readdirSync, statSync, watch, type FSWatcher } from "node:fs"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { join } from "node:path"
+import { listProgress, progressDir } from "../evals/progress.ts"
 import { hostStatus } from "../host/index.ts"
 import { runDir, runsDir } from "../run/journal.ts"
 import type { StreamEvent } from "./contract.ts"
@@ -34,6 +35,7 @@ export function createStream(options: { root: string; runs: RunIndex; pingMs?: n
   let seen = new Map<string, number>()
   let flows = ""
   let records = ""
+  let evals = new Map<string, string>()
   let host = false
   let scanning: Promise<void> | undefined
 
@@ -60,7 +62,7 @@ export function createStream(options: { root: string; runs: RunIndex; pingMs?: n
   }
 
   const look = async (announce: boolean) => {
-    const dirs = new Set([flowsDir, join(flowsDir, "flows"), join(flowsDir, "domains"), runsDir(root)])
+    const dirs = new Set([flowsDir, join(flowsDir, "flows"), join(flowsDir, "domains"), runsDir(root), progressDir(root)])
     const next = new Map<string, number>()
     for (const { seq, summary } of runs.scan()) {
       next.set(summary.id, seq)
@@ -75,6 +77,12 @@ export function createStream(options: { root: string; runs: RunIndex; pingMs?: n
     const kept = `${signature(join(flowsDir, "kinds"))}|${signature(join(flowsDir, "records"))}`
     if (announce && kept !== records) broadcast({ type: "records" })
     records = kept
+    const rows = new Map(listProgress(root).map((p) => [p.name, p]))
+    for (const [name, p] of rows) {
+      if (!announce || evals.get(name) === JSON.stringify(p)) continue
+      broadcast({ type: "eval", name, running: p.running, done: p.done, total: p.total, spent_usd: p.spent_usd, ...(p.stopped ? { stopped: p.stopped } : {}) })
+    }
+    evals = new Map([...rows].map(([name, p]) => [name, JSON.stringify(p)]))
     const { running } = await hostStatus(root)
     if (announce && running !== host) broadcast({ type: "host", running })
     host = running

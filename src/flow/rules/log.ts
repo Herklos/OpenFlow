@@ -2,8 +2,9 @@
 import { statSync } from "node:fs"
 import { journalPath } from "../run/journal.ts"
 import { readEvents, runIds } from "../run/read.ts"
+import type { Answered } from "./types.ts"
 
-export type Answered = { at: string; run: string; flow: string; node: string; index?: number; visit: number; choice: string; rule: string }
+export type { Answered }
 
 const cache = new Map<string, { signature: string; answers: Answered[] }>()
 

@@ -3,11 +3,13 @@
 ## Unreleased
 
 ### Added
+- API for the page: `/api/flow/rules`, the plan of an evaluation, and the gestures `eval` and `eval_stop`, which start and stop one in the running host, with its progress in the stream.
 - Web page: Settings has Knowledge (what agents can look things up in) and Notices (quiet hours and the daily digest).
 - Web page: a result of an evaluation held against an earlier one, and the tools an agent's step used.
 - Editor: `key` on a step that creates a record, and `when` for the items of a step.
 
 ### Changed
+- Only one evaluation runs at a time in a project.
 - An input that picks a record offers what fits the other inputs, when its `when` reads them.
 
 ### Fixed

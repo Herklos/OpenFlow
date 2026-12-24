@@ -41,7 +41,7 @@ export class Meter {
     const { root, config, flow, maxCost, estimate, allowUnpriced } = this.options
     const spent = this.total.cost_usd
     if (maxCost !== undefined && (spent >= maxCost || spent + estimate(adapter, model) > maxCost + 1e-9)) {
-      return `--max-cost $${maxCost} would be passed: $${spent.toFixed(4)} spent`
+      return `${this.options.limitName ?? "--max-cost"} $${maxCost} would be passed: $${spent.toFixed(4)} spent`
     }
     const catalog = cachedCatalog(root)
     const day = this.ledger.day()
@@ -55,10 +55,14 @@ export class Meter {
     return {
       name: provider.name,
       run: async (request, onEvent, signal) => {
-        this.stopped ??= this.refusal(adapter, request.model, request.node)
+        const { halted, signal: closing, onSpent } = this.options
+        this.stopped ??= halted?.() ?? this.refusal(adapter, request.model, request.node)
         if (this.stopped) throw new ProviderError("eval_stopped", this.stopped, "agent", false)
         for (const sum of [this.total, this.current]) sum.calls++
-        const result = await provider.run(request, onEvent, signal)
+        const result = await provider.run(request, onEvent, closing ? AbortSignal.any([signal, closing]) : signal).catch((e) => {
+          if (closing?.aborted) this.stopped ??= halted?.()
+          throw e
+        })
         const model = request.model ?? result.model
         const cost = costOf(config, adapter, model, cachedCatalog(root), result)
         for (const sum of [this.total, this.current]) {
@@ -66,6 +70,7 @@ export class Meter {
           else sum.cost_usd += cost
         }
         recordSpent(root, { ts: new Date().toISOString(), flows: [flow], node: request.node, adapter, model, cost })
+        onSpent?.(this.total)
         // The engine of the throwaway project has nothing to add to it.
         return { ...result, ...(result.usage || cost !== undefined ? { usage: { ...result.usage, cost_usd: cost } } : {}) }
       },
@@ -83,4 +88,11 @@ export type MeterOptions = {
   estimate: (adapter: string, model: string | undefined) => number
   /** A person saw that these have no price and said to go on. */
   allowUnpriced: boolean
+  /** What the limit of `maxCost` is called where the person set it. */
+  limitName?: string
+  /** Why no further call may be made: someone asked to stop. */
+  halted?: () => string | undefined
+  /** Ends the call that is being made. */
+  signal?: AbortSignal
+  onSpent?: (total: Tally) => void
 }

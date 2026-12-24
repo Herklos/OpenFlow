@@ -3,21 +3,20 @@ import { loadFlows } from "../../def/index.ts"
 import { foldAll } from "../../run/fold.ts"
 import { hydrate } from "../../run/journal.ts"
 import { readEvents, readNeeds } from "../../run/read.ts"
-import { ruleProblems } from "../../rules/check.ts"
 import { judge } from "../../rules/judge.ts"
 import { loadRules, RULES_FILE } from "../../rules/load.ts"
-import { answeredByRules, countToday, midnight } from "../../rules/log.ts"
+import { countToday } from "../../rules/log.ts"
+import { ruleAnswers, ruleList } from "../../rules/web.ts"
 import { CliError, formatProblem, oneLine, parse, projectConfig, projectRoot, USAGE, whole, type Command, type Context } from "../common.ts"
 import { hostStatus } from "../../host/index.ts"
 
 const EXAMPLE = `- { flow: invoice-intake, node: approve, when: "nodes.read.output.amount < 50", choose: approve, max_per_day: 20 }`
 
 function list(context: Context, root: string, json: boolean): number {
-  const { rules, source } = loadRules(root)
-  const problems = ruleProblems(root, loadFlows(root, projectConfig(root)))
+  const { source } = loadRules(root)
+  const { rules, problems } = ruleList(root, projectConfig(root))
   if (json) {
-    const today = countToday(root, new Date())
-    context.out(JSON.stringify({ rules: rules.map((r) => ({ ...r, today: today.get(r.name) ?? 0 })), problems }, null, 2))
+    context.out(JSON.stringify({ rules, problems }, null, 2))
     return 0
   }
   for (const p of problems) context.out(formatProblem(RULES_FILE, p))
@@ -25,9 +24,8 @@ function list(context: Context, root: string, json: boolean): number {
     context.out(source.trim() ? "no rule can be used" : `no rules: write ${RULES_FILE}, a list such as\n  ${EXAMPLE}`)
     return 0
   }
-  const today = countToday(root, new Date())
   for (const r of rules) {
-    const limit = r.max_per_day === undefined ? `${today.get(r.name) ?? 0} today` : `${today.get(r.name) ?? 0} of ${r.max_per_day} today`
+    const limit = r.max_per_day === undefined ? `${r.today} today` : `${r.today} of ${r.max_per_day} today`
     context.out(`${r.name}: ${r.flow} ${r.node} -> ${r.choose}${r.when === undefined ? "" : `  when ${oneLine(r.when)}`}  (${limit}${r.allow_writes ? ", may write" : ""})`)
   }
   return 0
@@ -66,8 +64,7 @@ function attempt(context: Context, root: string): number {
 }
 
 function history(context: Context, root: string, days: number | undefined, json: boolean): number {
-  const since = days === undefined ? undefined : new Date(Date.parse(midnight(new Date())) - (days - 1) * 86_400_000).toISOString()
-  const answers = answeredByRules(root, since)
+  const answers = ruleAnswers(root, days)
   if (json) context.out(JSON.stringify({ answers }))
   else if (!answers.length) context.out("no rule has answered anything yet")
   else for (const a of answers) context.out(`${new Date(a.at).toLocaleString("sv-SE")}  ${a.run}  ${a.flow} ${a.node}${a.index === undefined ? "" : `[${a.index}]`} -> ${a.choice}  by ${a.rule}`)

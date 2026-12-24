@@ -5,6 +5,7 @@ import { addCase } from "../../evals/add.ts"
 import { listEvals } from "../../evals/file.ts"
 import { EvalError, loadEval, planEval, type Plan } from "../../evals/plan.ts"
 import { compareResults } from "../../evals/compare.ts"
+import { claimEval, EvalBusy } from "../../evals/progress.ts"
 import { listResults, readResult, resultDir, resultFiles, summarize } from "../../evals/results.ts"
 import { runEval } from "../../evals/run.ts"
 import { CliError, findRun, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
@@ -116,18 +117,22 @@ export const evaluate: Command = async (context, argv) => {
       return 1
     }
     if (!(await confirm(context, `Make these ${plan.total.calls} calls?`, yes))) return 1
+    const claim = claimEval(root, { name, by: "terminal", total: plan.repeat * plan.file.cases.length * plan.combos.length, max_cost_usd: maxCost })
+    let stopped: string | undefined = "it failed"
     const { result, path } = await runEval(plan, {
       maxCost,
       allowUnpriced: !yes,
-      onAttempt: (a, done, of) => {
+      onSpent: (t) => claim.update({ calls: t.calls, spent_usd: t.cost_usd, unpriced_calls: t.unpriced_calls }),
+      onAttempt: (a, done, of, path) => {
+        claim.update({ done, result: path })
         if (!json) context.out(`  ${done}/${of}  ${a.status === "passed" ? "ok   " : a.status === "failed" ? "FAIL " : "error"}  ${oneLine(a.case, 50)}  ${a.model} / ${a.prompt}  ${price(a.cost_usd, a.unpriced_calls, a.calls)}`)
       },
-    })
+    }).then((done) => { stopped = done.result.stopped; return done }).finally(() => claim.finish(stopped))
     const file = relative(root, path)
     if (json) context.out(JSON.stringify({ file, result, summary: summarize(result) }, null, 2))
     else printResult(context, result, file)
     return !result.stopped && result.attempts.every((a) => a.status === "passed") ? 0 : 1
   } catch (e) {
-    throw e instanceof EvalError ? new CliError(e.message) : e
+    throw e instanceof EvalError || e instanceof EvalBusy ? new CliError(e.message) : e
   }
 }

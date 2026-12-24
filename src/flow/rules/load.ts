@@ -5,21 +5,11 @@ import { parseDocument } from "yaml"
 import { at, knownKeys, locate, Problems, Reader } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import type { Json, Problem } from "../types.ts"
+import type { Rule } from "./types.ts"
 
 export const RULES_FILE = ".flows/rules.yaml"
 
-export type Rule = {
-  /** What the journal and `rules log` call it: `name`, else `<flow>/<node>` with a number for the second. */
-  name: string
-  /** Its place in the list. */
-  at: number
-  flow: string
-  node: string
-  when?: string
-  choose: string
-  max_per_day?: number
-  allow_writes: boolean
-}
+export type { Rule }
 
 export type LoadedRules = { rules: Rule[]; problems: Problem[]; source: string }
 

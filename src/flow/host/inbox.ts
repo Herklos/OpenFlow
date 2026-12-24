@@ -3,7 +3,12 @@ import { randomBytes } from "node:crypto"
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Applied } from "../run/index.ts"
+import { isEvalGesture, readEvalGesture } from "../evals/gesture.ts"
+import type { EvalGesture } from "../evals/types.ts"
 import type { Gesture } from "../types.ts"
+
+/** What the inbox takes: the engine's gestures, and those the host handles itself. */
+export type HostGesture = Gesture | EvalGesture
 
 // A webhook body of 1 MB, escaped again as inputs.
 export const MAX_BYTES = 4 * 1024 * 1024
@@ -27,17 +32,17 @@ function publish(dir: string, name: string, text: string) {
   renameSync(temp, join(dir, name))
 }
 
-export function writeGesture(root: string, gesture: Gesture): string {
+export function writeGesture(root: string, gesture: HostGesture): string {
   const name = `${Date.now()}-${randomBytes(4).toString("hex")}.json`
   publish(inboxDir(root), name, JSON.stringify(gesture))
   return name
 }
 
 /** A `start` without a run id gets one here, so the sender can follow it. */
-export function sendGesture(root: string, gesture: Gesture): { id: string; run?: string } {
+export function sendGesture(root: string, gesture: HostGesture): { id: string; run?: string } {
   const sent = gesture.type === "start" && !gesture.run ? { ...gesture, run: newId() } : gesture
   const id = writeGesture(root, sent).slice(0, -".json".length)
-  return sent.type === "record" || sent.type === "import" || sent.run === undefined ? { id } : { id, run: sent.run }
+  return "run" in sent && sent.run !== undefined ? { id, run: sent.run } : { id }
 }
 
 const readResult = (root: string, id: string): Applied | undefined => {
@@ -83,8 +88,9 @@ const CHECKS: Record<Kind, (v: unknown) => boolean> = {
   rows: (v) => Array.isArray(v) && v.length <= 5000 && v.every((row) => isMap(row) && Number.isSafeInteger(row.row) && isMap(row.values)),
 }
 
-export function checkGesture(value: unknown): { gesture: Gesture } | { reason: string } {
+export function checkGesture(value: unknown): { gesture: HostGesture } | { reason: string } {
   if (!isMap(value)) return { reason: "not a JSON object" }
+  if (isEvalGesture(value.type)) return readEvalGesture(value)
   const type = value.type
   if (typeof type !== "string" || !Object.hasOwn(SHAPES, type)) return { reason: "unknown gesture type" }
   const { required, optional } = SHAPES[type]!
@@ -105,7 +111,7 @@ function reject(root: string, name: string, reason: string) {
   writeFileSync(join(dir, `${name}.reason`), `${reason}\n`)
 }
 
-function read(path: string): { gesture: Gesture } | { reason: string } {
+function read(path: string): { gesture: HostGesture } | { reason: string } {
   const stat = lstatSync(path)
   if (!stat.isFile()) return { reason: "not a regular file" }
   if (stat.size > MAX_BYTES) return { reason: "file is too large" }
@@ -119,7 +125,7 @@ const listed = (dir: string): string[] => {
 }
 
 /** Applies what waits, oldest first. The result is written before the gesture goes, so it is not applied twice. */
-export async function drainInbox(root: string, apply: (gesture: Gesture) => Promise<Applied>, log: (line: string) => void): Promise<void> {
+export async function drainInbox(root: string, apply: (gesture: HostGesture, sentAt: number) => Promise<Applied>, log: (line: string) => void): Promise<void> {
   for (const name of listed(inboxDir(root))) {
     if (!name.endsWith(".json") || name.startsWith(".")) continue
     const path = join(inboxDir(root), name)
@@ -135,7 +141,7 @@ export async function drainInbox(root: string, apply: (gesture: Gesture) => Prom
           continue
         }
         let result: Applied
-        try { result = await apply(checked.gesture) } catch (e) {
+        try { result = await apply(checked.gesture, Number.parseInt(name, 10)) } catch (e) {
           result = { ok: false, error: "engine_error", message: (e as Error).message }
         }
         // The engine is closing: the gesture stays for the next host.
