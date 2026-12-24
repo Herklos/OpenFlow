@@ -43,7 +43,7 @@ const COMMANDS: Record<string, Entry> = {
   cancel: { run: cancel, usage: USAGE.cancel, summary: "Cancel a run." },
   pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
   resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
-  retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or the one named; --all redoes items that succeeded." },
+  retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or the one named; --all redoes items that succeeded, --yes sends again writes the run already sent." },
   kinds: { run: kinds, usage: USAGE.kinds, summary: "The kinds of records in .flows/kinds/." },
   records: { run: records, usage: USAGE.records, summary: "The records, or those of one kind; `records check` finds what is wrong." },
   record: { run: record, usage: USAGE.record, summary: "Show one record, or add, change or delete one." },

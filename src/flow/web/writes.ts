@@ -6,6 +6,8 @@ import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadFlows, parseDomain } from "../def/index.ts"
 import { RECORD_ID } from "../records/fields.ts"
 import { KIND_NAME } from "../records/kinds.ts"
+import { readRun } from "../run/index.ts"
+import { resendMessage, resends, retryPlan } from "../run/items/resend.ts"
 import { gestureResult, hostStatus, sendGesture } from "../host/index.ts"
 import { domainSummary } from "../screens/index.ts"
 import type { Gesture, Json, LoadedFlow, Problem } from "../types.ts"
@@ -140,7 +142,8 @@ export function readGesture(value: unknown): Gesture {
   if (g.type === "pause" || g.type === "resume") return { type: g.type, run }
   if (g.type === "retry") {
     if (g.all !== undefined && typeof g.all !== "boolean") throw bad("`all` must be true or false.")
-    return { type: "retry", run, node: optional("node", node), ...(g.all ? { all: true } : {}) }
+    if (g.resend !== undefined && typeof g.resend !== "boolean") throw bad("`resend` must be true or false.")
+    return { type: "retry", run, node: optional("node", node), ...(g.all ? { all: true } : {}), ...(g.resend ? { resend: true } : {}) }
   }
   throw bad("Unknown gesture type.")
 }
@@ -150,11 +153,23 @@ const STATUS: Record<string, number> = {
   finished: 409, stale: 409, not_finished: 409, child_run: 409, run_exists: 409, not_reached: 409,
   invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, invalid_run: 422, no_node: 422,
   unknown_record: 404, unknown_kind: 404, conflict: 409, linked: 409,
+  resends_writes: 409,
   invalid_kind: 422, invalid_record: 422, missing_link: 422, unsafe_path: 422,
   closed: 503,
 }
 
+/** Asked here too: with no host the gesture is only queued, and the refusal would reach nobody. */
+function refuseResend(root: string, gesture: Gesture) {
+  if (gesture.type !== "retry" || gesture.resend) return
+  const run = readRun(root, gesture.run)
+  const plan = run && retryPlan(run, gesture.node)
+  if (!run || !plan || "error" in plan) return
+  const writes = resends((id) => readRun(root, id), run, plan.reset, !!gesture.all)
+  if (writes.length) throw new HttpError(409, "resends_writes", resendMessage(writes), { writes })
+}
+
 async function apply(root: string, gesture: Gesture): Promise<Reply> {
+  refuseResend(root, gesture)
   const sent = await sendGesture(root, gesture)
   const run = gesture.type === "start" ? sent.run : undefined
   const queued: GesturePayload = { ok: true, queued: true, run }

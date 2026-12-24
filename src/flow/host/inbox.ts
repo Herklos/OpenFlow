@@ -62,7 +62,7 @@ const SHAPES: Record<string, { required: Record<string, Kind>; optional: Record<
   cancel: { required: { run: "run" }, optional: { note: "text" } },
   pause: { required: { run: "run" }, optional: {} },
   resume: { required: { run: "run" }, optional: {} },
-  retry: { required: { run: "run" }, optional: { node: "string", all: "flag" } },
+  retry: { required: { run: "run" }, optional: { node: "string", all: "flag", resend: "flag" } },
   record: { required: { action: "action", kind: "string" }, optional: { id: "string", title: "string", status: "string", fields: "map", body: "body", base: "string" } },
 }
 

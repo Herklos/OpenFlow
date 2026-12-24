@@ -277,6 +277,8 @@ export type NodeState = {
   items?: { total: number; done: number; failed: number; skipped?: number }
   worktree?: { path: string; branch: string; base: string }
   artifacts?: Artifact[]
+  /** The writes of an `http` or `tool` node that left, in any visit, by item: what `retry` may send again. */
+  sent?: { index?: number; ok: boolean }[]
   failed?: { index: number; error: NodeError }[]
   model?: string
   started_at?: string
@@ -366,6 +368,6 @@ export type Gesture =
   | { type: "pause"; run: string }
   | { type: "resume"; run: string }
   /** Restart a finished or failed run from `node`; upstream outputs are kept. */
-  | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean }
+  | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean; /** Yes, send the writes again that the run already sent. */ resend?: boolean }
   /** A person's change to a record. `base` is the hash they saw. */
   | { type: "record"; action: "create" | "update" | "delete"; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }

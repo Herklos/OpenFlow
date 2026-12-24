@@ -42,6 +42,8 @@ export type NodeMeta = {
   now?: string
   /** for_each with `once`: the kept key of each item. */
   once?: string[]
+  /** The first visit since a loop sent the work back: what earlier visits created is not taken over. */
+  since?: number
 }
 
 export type Fold = {
@@ -247,6 +249,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     if (d.model) node.model = d.model
     if (d.session) meta.sessions[unitKey(d.index)] ??= d.session
     settle(unit, d.status === "succeeded", ts, d.output, d.error)
+    const left = node.sent?.find((s) => s.index === d.index)
+    if (left && unit.sent) left.ok = d.status === "succeeded"
     if (d.artifacts) unit.artifacts = d.artifacts
     if (d.suspended) {
       unit.failures--
@@ -274,6 +278,10 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     fold.children.push(d.run)
   } else if (event.type === "write_sent" && current && unit) {
     unit.sent = true
+    node.sent ??= []
+    const mine = node.sent.find((s) => s.index === d.index)
+    if (mine) mine.ok = false
+    else node.sent.push({ ...(d.index === undefined ? {} : { index: d.index as number }), ok: false })
   } else if (event.type === "node_interrupted" && node && current && unit) {
     endAttempt(unit, "interrupted", ts)
     unit.state = "interrupted"
@@ -298,7 +306,12 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       for (const id of d.loop.renew ?? []) run.edges[id]!.loops = 0
       resetNodes(fold, d.loop.reset, ts)
       // Work sent back by a loop is done again, every item of it.
-      for (const id of d.loop.reset as string[]) delete fold.nodes[id]?.previous
+      for (const id of d.loop.reset as string[]) {
+        const m = fold.nodes[id]
+        if (!m) continue
+        delete m.previous
+        m.since = run.nodes[id]!.visit + 1
+      }
       const target = run.def.edges.find((e) => e.id === d.loop.edge)!.to
       fold.forced = [...fold.forced.filter((id) => !d.loop.reset.includes(id)), target]
     }

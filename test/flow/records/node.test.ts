@@ -123,3 +123,42 @@ cases:
     assert.deepEqual(snapshot(), before)
   })
 })
+
+describe("record create across retries and loops", () => {
+  const AGAIN = (fail: string) => `version: 1
+inputs: { n: { type: string, default: A } }
+nodes:
+  save: { type: record, action: create, kind: invoice, fields: { title: "{{ inputs.n }}", supplier: S, amount: "{{ save_count }}" } }
+  check: { type: script, run: "${fail}", sandbox: false }
+edges: [ save -> check ]
+`.replace('"{{ save_count }}"', "5")
+
+  test("a retry from above updates the record the run made", async () => {
+    const p = records({ f: AGAIN("test -f ok") })
+    const engine = await p.engine()
+    const id = await start(engine, "f")
+    assert.equal((await finished(engine, id)).status, "failed")
+    p.write(".flows/records/invoice/INV-1.md", readFileSync(join(p.root, ".flows", "records", "invoice", "INV-1.md"), "utf8").replace("status: received", "status: approved"))
+    p.write("ok", "")
+    assert.ok((await engine.apply({ type: "retry", run: id, node: "save" })).ok)
+    const run = await finished(engine, id)
+    assert.equal(run.status, "succeeded", JSON.stringify(run.error))
+    assert.deepEqual(listRecords(p.root, "invoice").records.map((r) => [r.id, r.status]), [["INV-1", "approved"]])
+    assert.equal(run.nodes.save!.visit, 2)
+  })
+
+  test("each round of a loop of the flow makes its own record", async () => {
+    const p = records({ f: `version: 1
+nodes:
+  save: { type: record, action: create, kind: invoice, fields: { title: x, supplier: s } }
+  check: { type: script, run: "test $(cat n 2>/dev/null || echo 0) -ge 1 || { echo 1 > n; exit 1; }", sandbox: false }
+edges:
+  - save -> check
+  - { from: check, to: save, on: failure, loop: 2 }
+` })
+    const engine = await p.engine()
+    const run = await finished(engine, await start(engine, "f"))
+    assert.equal(run.status, "succeeded", JSON.stringify(run.error))
+    assert.equal(listRecords(p.root, "invoice").records.length, 2)
+  })
+})

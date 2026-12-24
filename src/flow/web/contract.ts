@@ -198,7 +198,7 @@ export type ScreenPayload = ScreenBase & (
 )
 
 /** Any failure. */
-export type ErrorPayload = { error: string; message: string; next?: string; problems?: Problem[] }
+export type ErrorPayload = { error: string; message: string; next?: string; problems?: Problem[]; /** With 409 `resends_writes`: what a `retry` gesture would send again. It goes through with `resend: true`. */ writes?: { run: string; node: string; index?: number; request: string }[] }
 
 /** GET /api/flow/stream : server-sent events, event name = type. The client refetches what changed. */
 export type StreamEvent = { type: "hello" } | { type: "run"; id: string; seq: number; status: RunStatus } | { type: "flows" } | { type: "records" } | { type: "host"; running: boolean }
