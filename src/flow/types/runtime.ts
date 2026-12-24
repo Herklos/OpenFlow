@@ -13,7 +13,7 @@ export type NodeError = { code: string; message: string; retryable?: boolean; /*
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number }
 
 export type Attempt = { n: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; usage?: Usage; exit_code?: number }
-export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json> }; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn }
+export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json>; writes?: boolean; description?: string }; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn; /** The person picks one of the proposals: the options are their ids. */ picking?: boolean }
 /** Set on the question of a `chat` node: it is the person's turn. `prompt` is what to read. */
 export type ChatTurn = {
   /** Replies of the agent so far. */
@@ -56,7 +56,11 @@ export type ChatState = {
 /** `path` is relative to the run folder. */
 export type Artifact = { name: string; path: string; size: number; type: string; visit: number; index?: number }
 
+/** One of the proposals of an agent node. `model` is there once one of them is picked. */
+export type Proposal = { id: string; index: number; output?: Json; model?: string; picked?: boolean; why?: string; error?: NodeError }
+
 export type NodeState = {
+  proposals?: Proposal[]
   id: string
   status: NodeStatus
   /** The run is paused and this node has nothing at work: its `status` is `waiting`, and no person is asked about it. */

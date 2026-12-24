@@ -55,7 +55,25 @@ export type OutputSchema = Look & { type: "object" | "array" | "string" | "numbe
 /** One entry of `connections:`. `tools` are names, `*` matches any text; left out, every tool. */
 export type ConnectionGrant = { name: string; tools?: string[]; write: "refuse" | "ask" | "allow" }
 
-export type AgentNode = NodeBase & {
+/** `standing` is the body of the role, pinned with the run; the role's settings are already on the node. */
+export type RoleUse = { role?: string; standing?: string }
+
+export type Judge = RoleUse & { provider: string; model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
+/** Several attempts at one agent step, of which one is picked. */
+export type Proposals = {
+  count: number
+  /** Taken in turn: the first proposal the first model, and so on round. */
+  models?: string[]
+  /** `models` with the names of config.yaml resolved, as a run pins them. */
+  choices?: { model: string; fallback_models: string[] }[]
+  pick: "judge" | "person" | "first_valid"
+  /** `first_valid`: an expression over `output`. */
+  check?: string
+  judge?: Judge
+}
+
+export type AgentNode = NodeBase & RoleUse & {
+  proposals?: Proposals
   /** Connections whose tools the agent may call while it works. */
   connections?: ConnectionGrant[]
   /** Calls of those tools in one attempt. Default 100. */
@@ -129,7 +147,7 @@ export type HumanNode = NodeBase & {
 }
 
 /** A person and an agent talk until the person ends it with one of `options`. With `output`, the agent then writes it and the person confirms. */
-export type ChatNode = NodeBase & {
+export type ChatNode = NodeBase & RoleUse & {
   type: "chat"
   provider: string
   model?: string

@@ -11,6 +11,7 @@ import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData, type ScreenQuery } from "../screens/index.ts"
 import type { LoadedFlow } from "../types.ts"
 import type { DomainPayload, DomainsPayload, FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload, ScreenPayload } from "./contract.ts"
+import { roleRows } from "../roles/list.ts"
 import { connectionRows } from "./connections.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import { limits, offered } from "./limits.ts"
@@ -202,6 +203,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "domains") return ok(domainsPayload(ctx))
     if (head === "needs") return ok({ needs: readNeeds(ctx.root), suspended: suspendedProviders(ctx.root) })
     if (head === "stats") return ok(statsPayload(ctx, query))
+    if (head === "roles") return ok({ roles: roleRows(ctx.root).map((one) => one.row) })
     if (head === "limits") return ok(limits(ctx.root))
     if (head === "connections") return ok(connectionRows(ctx.root))
     if (head === "providers") return ok(await providersPayload(ctx.root))

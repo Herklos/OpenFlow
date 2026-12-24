@@ -4,6 +4,7 @@ import type { Budget, FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlo
 import { duration, ID, knownKeys, type Locate, Problems, Reader, readYaml } from "./check.ts"
 import { sharedArtifacts } from "./auto/shared.ts"
 import { parseTriggers } from "./auto/triggers.ts"
+import { withRole } from "../roles/apply.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { parseScreens } from "./domain/screens.ts"
 import { amount } from "./config.ts"
@@ -69,7 +70,12 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   const entries = rawNodes(problems, top.get("nodes"))
   const keys = entries.flatMap(([, node]) => (Array.isArray(node.save) ? node.save.filter((key) => typeof key === "string") : []))
   const nodeContext: NodeContext = { problems, inputs, saved: new Set(keys), nodes: new Set(entries.map(([id]) => id)), root: ctx.root, config: ctx.config, refs: [] }
-  const nodes = entries.flatMap(([id, node]) => parseNode(nodeContext, id, withDefaults(node, defaults)) ?? [])
+  const nodes = entries.flatMap(([id, raw]) => {
+    const { node, body } = withRole(nodeContext, id, raw, defaults)
+    const parsed = parseNode(nodeContext, id, withDefaults(node, defaults))
+    if (parsed && body && (parsed.type === "agent" || parsed.type === "chat")) parsed.standing = body
+    return parsed ?? []
+  })
   const edges = parseEdges(nodeContext, top.get("edges"))
   // A node that could not be read would only add misleading graph errors.
   if (nodes.length === entries.length) {

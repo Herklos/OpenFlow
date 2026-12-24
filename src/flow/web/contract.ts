@@ -269,3 +269,8 @@ export type RecordImportPayload = {
   done?: { created: string[]; updated: string[]; unchanged: number; refused: PlanRow[] }
   queued?: boolean
 }
+
+/** `GET /api/flow/roles`. */
+import type { RoleRow } from "../roles/list.ts"
+export type { RoleRow }
+export type RolesPayload = { roles: RoleRow[] }

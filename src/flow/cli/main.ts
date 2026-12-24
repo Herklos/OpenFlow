@@ -25,6 +25,7 @@ import { providers } from "./providers/providers.ts"
 import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
 import { say, talk } from "../talk/cli.ts"
+import { roles } from "../roles/cli.ts"
 import { stats } from "./stats.ts"
 import { test } from "./test.ts"
 
@@ -40,6 +41,7 @@ const COMMANDS: Record<string, Entry> = {
   show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph." },
   test: { run: test, usage: USAGE.test, summary: "Run the test cases of the flows, with no model." },
   run: { run, usage: USAGE.run, summary: "Start a run and follow it to its end or to a question." },
+  roles: { run: roles, usage: USAGE.roles, summary: "The roles agents can take, and the flows that use them." },
   runs: { run: runs, usage: USAGE.runs, summary: "The runs, newest first." },
   status: { run: status, usage: USAGE.status, summary: "One run: its nodes, what they cost and what can be done." },
   log: { run: log, usage: USAGE.log, summary: "The log, prompt or output of a node." },
@@ -81,7 +83,7 @@ const COMMANDS: Record<string, Entry> = {
 /** By what a person wants to do, the most used first. */
 const GROUPS: [string, string[]][] = [
   ["start", ["init", "up", "doctor", "web"]],
-  ["write", ["new", "validate", "test", "list", "show"]],
+  ["write", ["new", "validate", "test", "list", "show", "roles"]],
   ["run", ["run", "cancel", "pause", "resume", "retry"]],
   ["answer", ["needs", "decide", "talk", "say", "rules", "digest"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],

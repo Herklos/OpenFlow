@@ -56,7 +56,12 @@ function closure(files: Map<string, Buffer>, name: string): Map<string, Buffer> 
       if ((key === "prompt_file" || key === "system_file") && typeof item === "string") add(`prompts/${item}`)
       else if (key === "file" && typeof item === "string") add(`scripts/${item}`)
       else if (key === "flow" && typeof item === "string") add(`flows/${item}.yaml`)
-      else if (key === "skills" && Array.isArray(item)) {
+      else if ((key === "role" || key === "extends") && typeof item === "string") {
+        const path = `roles/${item}.md`
+        add(path)
+        const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(files.get(path)?.toString("utf8") ?? "")?.[1]
+        if (front) walk(yaml(front))
+      } else if (key === "skills" && Array.isArray(item)) {
         for (const skill of item) for (const path of files.keys()) if (path.startsWith(`skills/${skill}/`)) add(path)
       } else walk(item)
     }
