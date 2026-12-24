@@ -73,6 +73,7 @@ a[dir].of-cal-run.plan { border: 1px dashed var(--ink2); color: var(--ink2); }
 .of-agenda a[dir].of-cal-run.plan { border-color: var(--ink2); background: transparent; }
 .of-agenda .of-btn { align-self: flex-start; }
 
+.of-dash .of-section-head h2 { font-size: 18px; line-height: 24px; }
 .of-dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 32px 16px; align-items: start; }
 .of-block { grid-column: span 12; min-width: 0; container-type: inline-size; }
 .of-block.half { grid-column: span 6; }

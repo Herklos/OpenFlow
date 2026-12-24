@@ -33,7 +33,7 @@ test("a value reads in one line", () => {
 })
 
 test("a date alone is the same day in every time zone", () => {
-  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 1)))
+  const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 1)))
   assert.equal(valueText("2026-01-01", { format: "date" }), day)
   assert.equal(valueText("soon", { format: "date" }), "soon")
   assert.equal(valueText("2026-13-45", { format: "date" }), "2026-13-45")

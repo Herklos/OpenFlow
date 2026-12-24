@@ -16,6 +16,7 @@ const excerpt = (value: Json): string => cut(text(value).slice(0, 4000)
   .replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
   .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, "$1")
   .replace(/\*\*|__|`/g, "")
+  .replace(/\s*\|\s*/g, " ")
   .replace(/\s+/g, " "))
 
 /** The look declared in the output schema, when the expression is a plain `nodes.x.output.y` path. */

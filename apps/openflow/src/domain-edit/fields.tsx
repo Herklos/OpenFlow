@@ -106,12 +106,23 @@ export function Order({ name, index, count, onMove, onRemove }: { name: string; 
   )
 }
 
-export function Item({ title, order, children }: { title: string; order: ReactNode; children: ReactNode }) {
+/** One item of a list. With `brief`, it is closed and says what it holds in a line; an empty one starts open. */
+export function Item({ title, order, brief, problems = false, children }: { title: string; order: ReactNode; brief?: string; problems?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(!brief)
+  const shown = open || problems
   return (
     <fieldset className="of-ed-block">
       <legend className="of-hidden">{title}</legend>
-      <div className="head"><h3>{title}</h3>{order}</div>
-      {children}
+      <div className="head">
+        {brief === undefined ? <h3>{title}</h3> : (
+          <h3><button type="button" className="of-ed-open" aria-expanded={shown} onClick={() => setOpen(!shown)}>
+            <Icon d={shown ? "M3 5.500 7 9.500l4-4" : "M5.500 3 9.500 7l-4 4"} />
+            <span>{title}{shown ? null : <small>{brief}</small>}</span>
+          </button></h3>
+        )}
+        {order}
+      </div>
+      {shown ? children : null}
     </fieldset>
   )
 }

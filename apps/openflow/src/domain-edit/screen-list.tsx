@@ -39,7 +39,7 @@ export function ScreenList({ editor, picked, onPick, onAdd, onMove, onRemove }: 
             >
               <button type="button" className="pick" aria-current={picked === i} onClick={() => onPick(i)}>
                 <span className="title">{name}</span>
-                <span className="sub">{screenName(screen.type)}</span>
+                {name === screenName(screen.type) ? null : <span className="sub">{screenName(screen.type)}</span>}
                 {wrong ? <span className="wrong"><StatusMark status="failed" />{wrong === 1 ? "1 error" : `${wrong} errors`}</span> : null}
               </button>
               <Order name={name} index={i} count={screens.length} onMove={(to) => onMove(i, to)} onRemove={() => onRemove(i)} />

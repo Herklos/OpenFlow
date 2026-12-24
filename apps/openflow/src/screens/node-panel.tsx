@@ -79,7 +79,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
         </section>
       ) : null}
       {eachItem ? null : log(undefined)}
-      {attempts.length && node.type !== "human" ? (
+      {attempts.length && !eachItem && node.type !== "human" ? (
         <section>
           <h3>Attempts</h3>
           <ul className="of-attempts">

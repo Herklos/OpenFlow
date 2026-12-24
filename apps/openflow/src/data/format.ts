@@ -1,6 +1,9 @@
 // How a value reads in one line: table cells, cards and calendars say it the same way (docs/UI.md, "Reusable parts").
 import type { Json, Look } from "../../../../src/flow/types.ts"
 
+/** The page is in English, so its dates and numbers are too, whatever the browser is set to. */
+const LOCALE = "en-GB"
+
 const MAX_LINE = 200
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/
 const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/
@@ -39,15 +42,15 @@ export function durationWords(seconds: number): string {
 export function moneyText(value: number, code: string | undefined): string {
   if (code) {
     try {
-      return new Intl.NumberFormat(undefined, { style: "currency", currency: code }).format(value)
+      return new Intl.NumberFormat(LOCALE, { style: "currency", currency: code }).format(value)
     } catch {
       return `${numberText(value)} ${code}`
     }
   }
-  return new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
+  return new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
 }
 
-export const numberText = (value: number): string => new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 }).format(value)
+export const numberText = (value: number): string => new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 6 }).format(value)
 
 /** A date alone is a day on the calendar, not a moment: it is never moved into the reader's time zone. */
 export function dateText(value: string, format: "date" | "datetime"): string | undefined {
@@ -55,12 +58,12 @@ export function dateText(value: string, format: "date" | "datetime"): string | u
   if (day) {
     const at = new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])))
     if (at.getUTCMonth() !== Number(day[2]) - 1) return
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(at)
+    return new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeZone: "UTC" }).format(at)
   }
   if (!DATE_TIME.test(value)) return
   const at = new Date(value)
   if (Number.isNaN(at.getTime())) return
-  return new Intl.DateTimeFormat(undefined, format === "date" ? { dateStyle: "medium" } : { dateStyle: "medium", timeStyle: "short" }).format(at)
+  return new Intl.DateTimeFormat(LOCALE, format === "date" ? { dateStyle: "medium" } : { dateStyle: "medium", timeStyle: "short" }).format(at)
 }
 
 const oneLine = (text: string): string => {

@@ -19,12 +19,17 @@ const hrefOf = (n: NeedItem) => `/run?id=${encodeURIComponent(n.run)}&node=${enc
 const stepName = (n: NeedItem) => `${n.node_title ?? n.node}${n.index === undefined ? "" : `, item ${n.index + 1}`}`
 const leftText = (count: number) => (count ? `Answered. ${count} left.` : "Answered. Nothing else is waiting.")
 
-/** More than eight are easier to read under their flow; the oldest still comes first in each. */
-function grouped(needs: NeedItem[]): [string, NeedItem[]][] {
-  if (needs.length <= 8) return [["", needs]]
-  const groups = new Map<string, NeedItem[]>()
-  for (const need of needs) groups.set(need.flow, [...groups.get(need.flow) ?? [], need])
-  return [...groups]
+/**
+ * More than eight are easier to read under their flow; the oldest still comes first in each. Once a list is grouped
+ * it stays so, with the flows in the same order, or every answer would move the rows that are left.
+ */
+function useGrouped(needs: NeedItem[]): [string, NeedItem[]][] {
+  const [flows, setFlows] = useState<string[]>([])
+  const missing = needs.length > 8 || flows.length ? [...new Set(needs.map((n) => n.flow))].filter((f) => !flows.includes(f)) : []
+  const all = missing.length ? [...flows, ...missing] : flows
+  if (missing.length) setFlows(all)
+  if (!all.length) return [["", needs]]
+  return all.map((flow): [string, NeedItem[]] => [flow, needs.filter((n) => n.flow === flow)]).filter(([, list]) => list.length)
 }
 
 /** Which requests were answered here, and which one comes after. */
@@ -51,16 +56,17 @@ function walk(e: KeyboardEvent<HTMLElement>) {
   rows[Math.min(rows.length - 1, Math.max(0, rows.indexOf(row) + step))]?.focus()
 }
 
-type RowProps = { need: NeedItem; state?: RunState; flowTitle: string; now: number; open: boolean; sent: boolean; expands: boolean; onPress: () => void }
+type RowProps = { need: NeedItem; state?: RunState; flowTitle: string; grouped: boolean; now: number; open: boolean; sent: boolean; expands: boolean; onPress: () => void }
 
-function Row({ need, state, flowTitle, now, open, sent, expands, onPress }: RowProps) {
+/** `grouped`: the flow is the heading above, so the row does not repeat it. */
+function Row({ need, state, flowTitle, grouped, now, open, sent, expands, onPress }: RowProps) {
   const run = need.title ?? state?.def.title ?? flowTitle
   return (
     <button type="button" className="of-wrow" data-row={keyOf(need)} disabled={sent} aria-expanded={expands ? open : undefined} aria-current={!expands && open ? "true" : undefined} onClick={onPress}>
       {sent ? <StatusMark status="succeeded" size={14} /> : <StatusMark status={need.request.kind === "interrupted" ? "interrupted" : "waiting"} size={14} />}
       <span className="what">
         <span className="step">{stepName(need)}</span>
-        <span className="sub">{run}{run === flowTitle ? null : <span>{flowTitle}</span>}</span>
+        <span className="sub">{run}{grouped || run === flowTitle ? null : <span>{flowTitle}</span>}</span>
       </span>
       <span className="drawing">{state ? <Strip def={state.def} run={state} width={160} /> : null}</span>
       <span className="age">{sent ? "Sent" : ago(need.request.since, now)}</span>
@@ -89,7 +95,7 @@ function useRows(needs: NeedItem[]) {
 /** Rows that open in place. With one or two, the first is open already. */
 export function WaitingList({ needs, limit, more }: { needs: NeedItem[]; limit?: number; more?: string }) {
   const shown = limit ? needs.slice(0, limit) : needs
-  const groups = grouped(shown)
+  const groups = useGrouped(shown)
   const order = groups.flatMap(([, list]) => list)
   const { done, pending, answered } = useAnswered(order)
   const [opened, setOpened] = useState<string | null | undefined>(undefined)
@@ -116,7 +122,7 @@ export function WaitingList({ needs, limit, more }: { needs: NeedItem[]; limit?:
               const key = keyOf(need)
               return (
                 <li key={key}>
-                  <Row need={need} state={states[need.run]} flowTitle={title(need.flow)} now={now} expands open={open === key} sent={done.has(key)} onPress={() => setOpened(open === key ? null : key)} />
+                  <Row need={need} state={states[need.run]} flowTitle={title(need.flow)} grouped={Boolean(flow)} now={now} expands open={open === key} sent={done.has(key)} onPress={() => setOpened(open === key ? null : key)} />
                   {open === key ? <Question need={need} onDone={() => finish(key)} /> : null}
                 </li>
               )
@@ -132,7 +138,7 @@ export function WaitingList({ needs, limit, more }: { needs: NeedItem[]; limit?:
 
 /** Rows on the left, the question on the right; an answer moves on to the next. `after` sits under the rows. */
 export function WaitingSplit({ needs, after }: { needs: NeedItem[]; after?: ReactNode }) {
-  const groups = grouped(needs)
+  const groups = useGrouped(needs)
   const order = groups.flatMap(([, list]) => list)
   const { done, pending, answered } = useAnswered(order)
   const wide = useSplitWide()
@@ -159,7 +165,7 @@ export function WaitingSplit({ needs, after }: { needs: NeedItem[]; after?: Reac
               const key = keyOf(need)
               return (
                 <li key={key}>
-                  <Row need={need} state={states[need.run]} flowTitle={title(need.flow)} now={now} expands={false} open={Boolean(current) && keyOf(current!) === key} sent={done.has(key)} onPress={() => setPicked(key)} />
+                  <Row need={need} state={states[need.run]} flowTitle={title(need.flow)} grouped={Boolean(flow)} now={now} expands={false} open={Boolean(current) && keyOf(current!) === key} sent={done.has(key)} onPress={() => setPicked(key)} />
                 </li>
               )
             })}

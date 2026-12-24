@@ -52,7 +52,8 @@
 .of-compact { display: block; max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .of-data .num .of-compact { margin-left: auto; }
 .of-data .of-value-link { display: block; max-width: 32ch; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.of-item { min-height: 24px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.of-item { min-height: 24px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: left; cursor: pointer; }
+.of-item .name { text-decoration: underline; text-underline-offset: 3px; }
 .of-item[aria-expanded="true"] { font-weight: 800; text-decoration-thickness: 2px; }
 .of-item-open .of-compact, .of-panel-body .of-compact { max-width: 26ch; }
 .of-item-open { gap: 8px; padding-left: 10px; border-left: 2px solid var(--ink); }
@@ -68,3 +69,7 @@ textarea.of-input.of-grow { field-sizing: content; min-height: 76px; max-height:
 .of-checks input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .of-entries { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .of-entries > div { display: flex; align-items: center; gap: 6px; width: 100%; }
+
+/* Short choices sit in a row. */
+.of-ed-block .of-ed-checks { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.of-ed-block .of-ed-checks > legend, .of-ed-block .of-ed-checks > p { flex: 1 0 100%; }

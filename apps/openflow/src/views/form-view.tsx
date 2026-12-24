@@ -70,7 +70,7 @@ export function FormView({ screen }: { screen: Form }) {
       <div className="of-column">
         <div className="of-form-page">
           <div className="main">
-            <h2>{screen.flow_title ?? screen.flow}</h2>
+            <h2>{screen.title === "Form" ? screen.flow_title ?? screen.flow : screen.title}</h2>
             {screen.intro ? <div className="of-prompt-text">{markdown(screen.intro)}</div> : screen.description ? <p className="about">{screen.description}</p> : null}
             <Intake key={screen.flow} screen={screen} again={false} />
           </div>

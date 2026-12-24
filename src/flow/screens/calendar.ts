@@ -15,13 +15,13 @@ const SCAN_MAX = 1000
 
 const noon = (year: number, month: number, day: number) => new Date(year, month, day, 12)
 
-/** The weeks, Monday to Sunday, that the month touches. */
+/** The weeks that the month touches, with room for one that starts on a Saturday or a Sunday. */
 function weeks(month: string) {
   const [year, number] = month.split("-").map(Number) as [number, number]
   const first = noon(year, number - 1, 1)
   const last = noon(year, number, 0)
-  const from = noon(year, number - 1, 1 - ((first.getDay() + 6) % 7))
-  const to = noon(year, number - 1, last.getDate() + ((7 - last.getDay()) % 7))
+  const from = noon(year, number - 1, 1 - Math.max(first.getDay(), (first.getDay() + 6) % 7, (first.getDay() + 1) % 7))
+  const to = noon(year, number - 1, last.getDate() + Math.max(6 - last.getDay(), (7 - last.getDay()) % 7, (12 - last.getDay()) % 7))
   return { from, to }
 }
 

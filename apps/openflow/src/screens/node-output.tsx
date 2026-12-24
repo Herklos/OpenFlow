@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from "react"
 import type { FlowNode, Json, NodeState, OutputSchema, RunState } from "../../../../src/flow/types.ts"
-import { itemLine, itemOrder, itemRows, type ItemRow } from "../data/items.ts"
-import { isObj } from "../data/shape.ts"
+import { itemLine, itemNames, itemOrder, itemRows, type ItemRow } from "../data/items.ts"
+import { isDiff, isObj } from "../data/shape.ts"
 import { DataTable } from "../data/table"
 import { Value } from "../data/value"
 import { pretty } from "../model/format.ts"
 import { choiceLabel } from "../model/node-text.ts"
-import { statusLook } from "../model/status.ts"
 import { useEvents } from "../replay/use-events.ts"
 import { Button } from "../ui/button"
 import { Status } from "../ui/status"
@@ -21,7 +20,7 @@ export function decided(node: FlowNode, state: NodeState): string | undefined {
 const schemaOf = (node: FlowNode): OutputSchema | undefined => (node.type === "agent" || node.type === "script" ? node.output : undefined)
 
 function Block({ label, text }: { label: string; text: string }) {
-  return <div><Text size={12} tone="ink2">{label}</Text><Code label={label}>{text}</Code></div>
+  return <div><Text size={12} tone="ink2">{label}</Text>{isDiff(text) ? <Value value={text} look={{ format: "diff" }} label={label} /> : <Code label={label}>{text}</Code>}</div>
 }
 
 function view(node: FlowNode, value: Json, exit: number | undefined, label: string): ReactNode {
@@ -62,6 +61,8 @@ function Items({ run, node, state, at, log }: ItemsProps) {
   const first = rows[0] && ["failed", "waiting", "interrupted", "running"].includes(rows[0].status) ? rows[0].index : null
   const open = picked === undefined ? first : picked
   const row = rows.find((r) => r.index === open)
+  const names = itemNames(run, node)
+  const nameOf = (index: number) => names[index] || `Item ${index + 1}`
   const output = (r: ItemRow) => r.output ?? (Array.isArray(state.output) ? state.output[r.index] : undefined) ?? undefined
   if (!journal.events.length) {
     return journal.error
@@ -73,23 +74,22 @@ function Items({ run, node, state, at, log }: ItemsProps) {
     <>
       <DataTable
         label={`Items of ${node.id}`}
-        columns={[{ title: "Item" }, { title: "State" }, { title: "Result" }]}
+        columns={[{ title: "Item" }, { title: "Result" }]}
         rows={rows.map((r) => {
           const line = itemLine({ ...r, output: output(r) })
           return {
             key: String(r.index),
             cells: [
-              <button type="button" className="of-item" aria-expanded={r.index === open} onClick={() => setPicked(r.index === open ? null : r.index)}>Item {r.index + 1}</button>,
-              <Status status={r.status} />,
+              <button type="button" className="of-item" aria-expanded={r.index === open} onClick={() => setPicked(r.index === open ? null : r.index)}><span className="name">{nameOf(r.index)}</span><Status status={r.status} /></button>,
               <span className="of-compact" title={line}>{line}</span>,
             ],
-            sort: [r.index + 1, statusLook(r.status).label, line || null],
+            sort: [names[r.index] || r.index + 1, line || null],
           }
         })}
       />
       {row ? (
         <div className="of-item-open">
-          <Text size={13} weight={800}>Item {row.index + 1}</Text>
+          <Text size={13} weight={800}>{nameOf(row.index)}</Text>
           {row.error ? <Text size={13} tone="failed">{row.error}</Text> : null}
           {value === undefined ? (row.error ? null : <Text size={13} tone="ink2">No output yet.</Text>) : view(node, value, undefined, `Output of item ${row.index + 1}`)}
           {log && row.status !== "pending" && row.status !== "skipped" ? log(row.index) : null}

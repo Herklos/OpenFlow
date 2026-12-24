@@ -1,4 +1,5 @@
 // The lists inside a screen: board columns, value columns (table and card) and dashboard blocks.
+import { plainName } from "../data/format.ts"
 import type { Ref } from "../edit/model/available.ts"
 import { CheckList } from "../edit/ui/controls"
 import { Button } from "../ui/button"
@@ -6,6 +7,9 @@ import { Select } from "../ui/select"
 import { Errors, ExprField, Item, Order, problemsAt, Rest, SelectField, textAt, TextField, write } from "./fields"
 import { append, blockChoices, FORMATS, freeName, idOf, itemsOf, listOf, move, remove, screenName, screensOf, STATUSES, valueAt, WIDTHS, type Path, type Plain } from "./model.ts"
 import type { DomainEditor } from "./use-domain-editor.ts"
+
+/** Whether something is wrong inside the item, which keeps it open. */
+const under = (editor: DomainEditor, path: Path) => editor.problems.some((p) => p.path.startsWith(`${path.join(".")}.`))
 
 type Props = { editor: DomainEditor; path: Path }
 
@@ -30,9 +34,9 @@ export function BoardColumns({ editor, path, steps, refs }: Props & { steps: str
       <Errors problems={editor.problems.filter((p) => p.path === path.join("."))} />
       {list.items.map((column, i) => {
         const at = [...path, i]
-        const name = textAt(editor, [...at, "title"]) || textAt(editor, [...at, "id"]) || `Column ${i + 1}`
+        const name = textAt(editor, [...at, "title"]) || plainName(textAt(editor, [...at, "id"])) || `Column ${i + 1}`
         return (
-          <Item key={i} title={name} order={list.order(i, name)}>
+          <Item key={i} title={name} order={list.order(i, name)} brief={[...listOf(column.status), ...listOf(column.nodes), textAt(editor, [...at, "when"])].filter(Boolean).join(", ")} problems={under(editor, at)}>
             <Rest editor={editor} path={at} known={["id", "title", "status", "nodes", "when"]} />
             <TextField editor={editor} path={[...at, "title"]} label="Title" placeholder={textAt(editor, [...at, "id"])} />
             <TextField editor={editor} path={[...at, "id"]} label="Name" mono />
@@ -60,7 +64,7 @@ export function ValueColumns({ editor, path, refs, title, noun, empty }: Props &
         const at = [...path, i]
         const name = textAt(editor, [...at, "title"]) || `${noun} ${i + 1}`
         return (
-          <Item key={i} title={name} order={list.order(i, name)}>
+          <Item key={i} title={name} order={list.order(i, name)} brief={textAt(editor, [...at, "value"])} problems={under(editor, at)}>
             <Rest editor={editor} path={at} known={["title", "value", "format", "unit"]} />
             <TextField editor={editor} path={[...at, "title"]} label="Title" />
             <ExprField editor={editor} path={[...at, "value"]} label="Value" placeholder="inputs.topic" refs={refs} />

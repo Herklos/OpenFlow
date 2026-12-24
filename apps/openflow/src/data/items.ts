@@ -1,5 +1,6 @@
 // The items of a `for_each` step, one row each, read from the journal of the run.
-import type { FlowEvent, Json, NodeStatus } from "../../../../src/flow/types.ts"
+import type { FlowEvent, FlowNode, Json, NodeStatus, RunState } from "../../../../src/flow/types.ts"
+import { evaluate } from "../../../../src/flow/def/expr-eval.ts"
 import { valueText } from "./format.ts"
 import { isObj } from "./shape.ts"
 
@@ -41,12 +42,25 @@ export function itemOrder(rows: ItemRow[]): ItemRow[] {
   return [...rows].sort((a, b) => rank(a) - rank(b) || a.index - b.index)
 }
 
+/** Marks of markdown at the start of a line and around words, which say nothing in one line. */
+const bare = (line: string) => line.replace(/^(#{1,6}|>|[-*+]|\d+[.)]) +/, "").replace(/\*\*|__|`/g, "")
+
+/** What each item stands for, from the list the step ran over. Empty when the list can't be worked out from the run. */
+export function itemNames(run: Pick<RunState, "inputs" | "nodes" | "id" | "flow">, node: FlowNode): string[] {
+  if (!node.for_each) return []
+  const nodes = Object.fromEntries(Object.values(run.nodes).map((n) => [n.id, { output: n.output ?? null, status: n.status, error: null, visit: n.visit, worktree: null }]))
+  try {
+    const items = evaluate(node.for_each.items, { inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow } })
+    return Array.isArray(items) ? items.map((item) => (typeof item === "string" ? valueText(bare(item.trim().split("\n", 1)[0]!)) : valueText(item))) : []
+  } catch { return [] }
+}
+
 /** One line of what an item came to. */
 export function itemLine(row: ItemRow): string {
   if (row.error) return row.error.split("\n", 1)[0]!
   let value = row.output
   if (value === undefined) return ""
   if (isObj(value)) value = Object.values(value).find((part) => typeof part === "string" && part.trim()) ?? value
-  if (typeof value === "string") return valueText(value.trim().split("\n", 1)[0]!.replace(/^#{1,6} +/, ""))
+  if (typeof value === "string") return valueText(bare(value.trim().split("\n", 1)[0]!))
   return valueText(value)
 }

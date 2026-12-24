@@ -1,5 +1,6 @@
 // What runs wrote, as pages: the list, and the picked one at a reading measure. The pick is `run` in the address.
 import { useState, type KeyboardEvent } from "react"
+import { dateText } from "../data/format.ts"
 import { Link, useRouter } from "expo-router"
 import type { DocumentRef, ScreenPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
@@ -13,7 +14,7 @@ import { runHref } from "./model/screens.ts"
 
 type Documents = Extract<ScreenPayload, { type: "documents" }>
 
-const dated = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+const dated = (at: string) => dateText(at, "date") ?? at
 
 function Entry({ doc }: { doc: DocumentRef }) {
   return (

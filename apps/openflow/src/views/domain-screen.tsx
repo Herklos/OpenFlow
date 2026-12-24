@@ -82,19 +82,19 @@ function DomainView({ name }: { name: string }) {
   const current = pickScreen(domain.screens, screen)
   return (
     <div className="of-screen">
-      <div className="of-bar">
+      <div className="of-bar domain">
         <div className="name">
           <h1 className="of-domain-name"><DomainMark color={domain.color} /><span>{domain.title ?? domain.name}</span></h1>
           <div className="meta">
-            {domain.description ? <span>{domain.description}</span> : null}
+            {domain.description ? <span className="about">{domain.description}</span> : null}
             <span>{countsText(domain.runs)}</span>
           </div>
         </div>
         <div className="tools">
-          {current ? <Segmented label="Screen" value={current.id} onChange={(id) => router.setParams({ screen: id })} options={domain.screens.map((s) => ({ value: s.id, label: s.title }))} /> : null}
           {found.data.flows.length ? <Start flows={found.data.flows} /> : null}
           <Button onPress={() => router.setParams({ edit: "1" })}>Edit</Button>
         </div>
+        {current ? <div className="tabs"><Segmented label="Screen" value={current.id} onChange={(id) => router.setParams({ screen: id })} options={domain.screens.map((s) => ({ value: s.id, label: s.title }))} /></div> : null}
       </div>
       {domain.problems.length ? <div className="of-problem-strip"><Problems problems={domain.problems} /></div> : null}
       {current ? <ScreenView key={current.id} owner="domain" name={name} id={current.id} /> : <div className="of-page"><div className="of-column"><Empty title="No screens to show" body="Fix the errors in the domain file." action={<Button onPress={() => router.setParams({ edit: "1" })}>Edit the domain</Button>} /></div></div>}

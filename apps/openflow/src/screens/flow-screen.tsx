@@ -32,6 +32,9 @@ function FlowView({ name }: { name: string }) {
   const { edit, screen } = useLocalSearchParams<{ edit?: string; screen?: string }>()
   const found = useResource<FlowPayload>(flow.client, `/flows/${encodeURIComponent(name)}`, flowsKey(flow.live))
   const [tab, setTab] = useState<Tab>(screen ? `s:${screen}` : "graph")
+  // A link to a screen of the flow that is already open.
+  const [asked, setAsked] = useState(screen)
+  if (asked !== screen) { setAsked(screen); if (screen) setTab(`s:${screen}`) }
   const [editing, setEditing] = useState(edit === "1")
   const [selected, setSelected] = useState<Selection>(null)
   const [draft, setDraft] = useState<Draft | null>(null)

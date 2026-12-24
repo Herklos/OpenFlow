@@ -53,7 +53,7 @@ test("the page starts a run, follows it, answers it and saves the flow", { skip:
   await shows("Ship it")
   assert.equal(await page.read("location.hash"), "")
   await click("Run ship")
-  await type('[aria-label="topic"]', "owls")
+  await type('[aria-label="Topic"]', "owls")
   await click("Start run")
   await node("draft", "Running")
   // Nothing is reloaded from here on: the changes arrive over the stream.
