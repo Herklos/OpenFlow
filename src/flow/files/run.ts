@@ -153,7 +153,8 @@ function perform(job: FileJob, base: string): Json {
   if (node.action === "move") return move(job, base, given)
   if (node.action === "list") {
     const folder = path?.replace(/\/+$/, "")
-    if (folder !== undefined && !isFolder(resolveIn(base, folder || ".", false))) return []
+    const top = folder === "" || folder === "."
+    if (folder !== undefined && !top && !isFolder(resolveIn(base, folder, false))) return []
     return matches(base, glob ?? `${folder === "." ? "" : `${literal(folder!)}/`}*`, false).map((file) => {
       const stat = statSync(resolveIn(base, file, false))
       return { path: file, name: basename(file), size: stat.size, modified: stat.mtime.toISOString() }

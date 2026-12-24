@@ -2,7 +2,7 @@
 import { rmSync } from "node:fs"
 import { join } from "node:path"
 import { acquireLock, LockHeld, type Lock } from "../../../lock.ts"
-import { gestureResult, inboxDir, sendGesture } from "../../host/inbox.ts"
+import { gestureResult, inboxDir, MAX_BYTES, sendGesture } from "../../host/inbox.ts"
 import { applyRecord, type RecordGesture } from "../../records/gesture.ts"
 import { applyImport, type ImportGesture } from "../../records/transfer/apply.ts"
 import type { Applied } from "../../run/index.ts"
@@ -36,6 +36,9 @@ export async function writeRecord(root: string, gesture: RecordGesture | ImportG
       } finally {
         lock.release()
       }
+    }
+    if (sent === undefined && gesture.type === "import" && Buffer.byteLength(JSON.stringify(gesture)) > MAX_BYTES - 1024) {
+      return { ok: false, error: "too_large", message: "the running host takes at most 4 MB at once: import the file in parts, or stop the host first" }
     }
     sent ??= sendGesture(root, gesture).id
     const answered = await gestureResult(root, sent, 100)
