@@ -72,7 +72,7 @@ test("a restart while the judge is at work does not ask for the proposals again"
 
 test("a person picks; one that fails is left out; the last one left needs no pick", async () => {
   const p = project({ f: flow("{ count: 3, models: [one, two], pick: person }") }, CONFIG)
-  p.fake.script = (request) => (request.model === "other/two" ? new Error("no") : "fine")
+  p.fake.script = (request, call) => (request.model === "other/two" ? new Error("no") : `fine ${call}`)
   const engine = await p.engine()
   const id = await start(engine, "f")
   await engine.idle(id)
@@ -144,4 +144,27 @@ test("what proposals cannot be joined with is told", () => {
   assert.match(said, /proposals\.count/)
   assert.match(said, /for_each/)
   assert.match(said, /session: new only/)
+})
+
+test("proposals that all say the same are not asked about", async () => {
+  for (const pick of ["{ count: 3, pick: person }", "{ count: 3, judge: { prompt: best } }"]) {
+    const p = project({ f: flow(pick) }, CONFIG)
+    p.fake.script = () => "the same"
+    const engine = await p.engine()
+    const id = await start(engine, "f")
+    await engine.idle(id)
+    assert.equal(engine.get(id)!.status, "succeeded")
+    assert.equal(p.fake.calls.length, 3)
+    assert.equal(picked(engine.get(id)!).id, "A")
+    assert.match(picked(engine.get(id)!).why!, /same answer/)
+  }
+})
+
+test("a person reads the fields of each proposal, not one line of JSON", async () => {
+  const p = project({ f: flow("{ count: 2, pick: person }", "output: { type: object, required: [subject, body], properties: { subject: { type: string }, body: { type: string } } }").replace("{{ nodes.write.output.text }}", "{{ nodes.write.output.subject }}") }, CONFIG)
+  p.fake.script = (_, call) => JSON.stringify({ subject: `Hello ${call}`, body: "first line\nsecond line" })
+  const engine = await p.engine()
+  const id = await start(engine, "f")
+  await engine.idle(id)
+  assert.match(engine.needs()[0]!.request.prompt, /### Proposal A\n\nsubject: Hello \d\nbody:\n  first line\n  second line/)
 })

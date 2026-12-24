@@ -14,7 +14,7 @@ import { createRunIndex } from "../web/runs.ts"
 import { list as suspendedProviders } from "../run/suspend/index.ts"
 import { usd } from "../limits/price.ts"
 import { suspendedNeeds } from "./providers/suspended.ts"
-import { clean, CliError, findRun, oneLine, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
+import { clean, CliError, findRun, headline, oneLine, questionLines, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
 
@@ -98,7 +98,7 @@ export const status: Command = (context, argv) => {
   // A question asked inside a subflow is answered there.
   const tree = new Set(treeOf(root, run.id).map((r) => r.id))
   const needs = readNeeds(root).filter((n) => tree.has(n.run))
-  for (const need of needs) context.out(`needs: ${need.run === run.id ? "" : `${need.run} `}${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${oneLine(need.request.prompt)}${askedLine(need.request) ? `  (${askedLine(need.request)})` : ""}`)
+  for (const need of needs) context.out(`needs: ${need.run === run.id ? "" : `${need.run} `}${need.node}${need.index === undefined ? "" : `[${need.index}]`}: ${headline(need.request.prompt)}${askedLine(need.request) ? `  (${askedLine(need.request)})` : ""}`)
   if (run.pause?.message) context.out(`paused: ${oneLine(run.pause.message, 500)}`)
   if (run.error) context.out(`error: ${oneLine(run.error.message, 500)}`)
   if (run.note) context.out(`note: ${oneLine(run.note, 500)}`)
@@ -127,8 +127,11 @@ export const needs: Command = (context, argv) => {
   for (const need of found) {
     context.out(`${need.run}  ${need.flow}  ${need.node}${need.index === undefined ? "" : ` --index ${need.index}`}  (${need.request.options.map((o) => o.id).join("|")})`)
     if (askedLine(need.request)) context.out(`  ${oneLine(askedLine(need.request))}`)
-    const prompt = clean(need.request.prompt).trim()
-    for (const line of (prompt.length > 4000 ? `${prompt.slice(0, 4000)}...` : prompt).split("\n")) context.out(`  ${line}`.trimEnd())
+    // Proposals are long: their question by its first line, and where to read them.
+    const lines = need.request.picking
+      ? [`  ${headline(need.request.prompt)}`, `  openflow status ${need.run} gives each one's --index; openflow log ${need.run} ${need.node} --output --index <n> shows it`]
+      : questionLines(need.request.prompt)
+    for (const line of lines) context.out(line)
     for (const [name, spec] of Object.entries(need.request.fields)) {
       context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : neededFor(need, name)].filter(Boolean).join(", ")}`)
     }

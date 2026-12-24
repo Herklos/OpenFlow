@@ -1,5 +1,6 @@
 // Proposals run as units of their node: index 0..count-1, and one more (index count) that picks.
 import { randomInt } from "node:crypto"
+import { isDeepStrictEqual } from "node:util"
 import type { AgentNode, FlowNode, OutputSchema } from "../../types.ts"
 import { unitKey, type NodeMeta, type Unit } from "../fold.ts"
 import { LETTERS } from "./fold.ts"
@@ -30,10 +31,16 @@ export const settled = (node: Proposing, meta: NodeMeta) =>
 export const succeeded = (node: Proposing, meta: NodeMeta): Unit[] =>
   (meta.order ?? []).flatMap((index) => (meta.units[unitKey(index)]?.state === "done" ? [meta.units[unitKey(index)]!] : []))
 
+/** The same answer from every proposal leaves nothing to choose. Worktrees can differ in what they changed. */
+export function agreed(node: Proposing, meta: NodeMeta): boolean {
+  const [first, ...rest] = succeeded(node, meta)
+  return node.isolation !== "worktree" && node.proposals.pick !== "first_valid" && rest.length > 0 && rest.every((unit) => isDeepStrictEqual(unit.output, first!.output))
+}
+
 /** A judge or a person is asked only when there is something to choose between. */
 export function totalUnits(node: Proposing, meta: NodeMeta): number {
   const { count, pick } = node.proposals
-  if (pick === "first_valid" || (settled(node, meta) && succeeded(node, meta).length < 2)) return count
+  if (pick === "first_valid" || (settled(node, meta) && (succeeded(node, meta).length < 2 || agreed(node, meta)))) return count
   return count + 1
 }
 

@@ -35,6 +35,27 @@ function flowUsage(def: FlowDef): string {
   return [`usage: openflow run ${def.name} ${line}`.trimEnd(), ...about].join("\n")
 }
 
+const EXAMPLES: Record<string, string> = { date: "2026-01-31", datetime: "2026-01-31T09:00", email: "name@example.com", url: "https://example.com", duration: "3600" }
+
+function example(name: string, spec: InputSpec): string {
+  const value = spec.default ?? spec.enum?.[0] ?? EXAMPLES[spec.format ?? ""] ?? (spec.kind ? `<${spec.kind} id>` : { string: "...", number: 10, boolean: true, json: spec.format === "list" ? ["a"] : {} }[spec.type])
+  const text = typeof value === "string" ? value : JSON.stringify(value)
+  return `${name}=${/^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`}`
+}
+
+/** `run <flow> --help`; false when the arguments name no flow of this project, for the general help. */
+export function flowHelp(context: Context, argv: string[]): boolean {
+  let root: string
+  try { root = projectRoot(context.cwd) } catch { return false }
+  const def = loadFlows(root, projectConfig(root)).find((f) => argv.includes(f.name))?.def
+  if (!def) return false
+  const needed = Object.entries(def.inputs).filter(([, spec]) => spec.required && spec.default === undefined)
+  const words = [def.title, def.description].filter((w): w is string => !!w).map((w) => oneLine(w))
+  const rest = Object.keys(def.inputs).length ? [] : ["it takes no inputs"]
+  context.out([...words, flowUsage(def), ...rest, "", `example: openflow run ${[def.name, ...needed.map(([name, spec]) => example(name, spec))].join(" ")}`, `options: openflow ${USAGE.run}`].join("\n"))
+  return true
+}
+
 export const run: Command = async (context, argv) => {
   const args = parse(argv, { input: "list", "input-file": "string", title: "string", detach: "boolean", json: "boolean" }, 1, Infinity, USAGE.run)
   const root = projectRoot(context.cwd)

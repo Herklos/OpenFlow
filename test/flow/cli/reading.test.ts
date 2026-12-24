@@ -25,3 +25,29 @@ test("every reading command takes --json", (t) => {
   assert.ok(json("doctor").checks.length)
   for (const args of [["limits"], ["kinds"], ["records"], ["domains"], ["stats"], ["connections"], ["digest"], ["eval"]]) json(...args)
 })
+
+const GREET = `version: 1
+title: Greeting
+inputs:
+  who: { type: string, required: true, description: Who to greet }
+  tone: { type: string, enum: [warm, plain], default: warm }
+nodes:
+  ask:
+    type: human
+    prompt: "Send this to {{ inputs.who }}?\\nSecond line."
+`
+
+test("run <flow> --help shows its inputs, a waiting run its question, and digest what is asked", (t) => {
+  const p = project(t, { greet: GREET })
+  const help = p.cli(["run", "greet", "--help"]).out
+  assert.match(help, /who\s+string, required\s+Who to greet/)
+  assert.match(help, /tone\s+string, default "warm", one of \["warm","plain"\]/)
+  assert.match(help, /example: openflow run greet who=\.\.\./)
+  assert.match(p.cli(["run", "--help"]).out, /^usage: openflow run <flow>/)
+  const waiting = p.cli(["run", "greet", "who=Ada"])
+  assert.equal(waiting.code, 3)
+  assert.match(waiting.out, /ask asks:\n  Send this to Ada\?\n  Second line\.\ndecide with:/)
+  const status = p.cli(["status", "last"]).out
+  assert.match(status, /needs: ask: Send this to Ada\?\n/)
+  assert.match(p.cli(["digest"]).out, /, ask \(r-.*\): Send this to Ada\?/)
+})

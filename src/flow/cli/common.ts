@@ -173,6 +173,15 @@ export const oneLine = (text: string, max = 200) => {
   return line.length > max ? `${line.slice(0, max - 3)}...` : line
 }
 
+/** The first line of a question: what a list of them shows. */
+export const headline = (text: string, max = 200) => oneLine(clean(text).trim().split("\n")[0]!, max)
+
+/** A question in full, as lines indented under what names it. */
+export function questionLines(prompt: string): string[] {
+  const text = clean(prompt).trim()
+  return (text.length > 4000 ? `${text.slice(0, 4000)}...` : text).split("\n").map((line) => `  ${line}`.trimEnd())
+}
+
 export function packageRoot(): string {
   for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
     if (existsSync(join(dir, "package.json"))) return dir

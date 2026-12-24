@@ -1,4 +1,7 @@
-// What waits, what is late, what failed and what was spent since the last digest. No prompts, inputs or outputs.
+// What waits, what is late, what failed and what was spent since the last digest. Of a question only its first
+// line; no inputs or outputs.
+import { headline } from "../cli/common.ts"
+import { mask } from "../connect/mask.ts"
 import { usd } from "../limits/price.ts"
 import { basename, resolve } from "node:path"
 import { answeredByRules, type Answered } from "../rules/log.ts"
@@ -11,7 +14,7 @@ export type Digest = {
   at: string
   since: string
   project: string
-  waiting: { run: string; flow: string; title?: string; node: string; index?: number; assignee?: string; due?: string; late: boolean }[]
+  waiting: { run: string; flow: string; title?: string; node: string; index?: number; assignee?: string; due?: string; late: boolean; asks: string }[]
   failed: { run: string; flow: string; title?: string; node?: string }[]
   spent: { cost_usd: number; tokens: number }
   rules: { rule: string; run: string; flow: string; node: string; choice: string }[]
@@ -47,7 +50,7 @@ function words(d: Omit<Digest, "text">): string {
   const late = d.waiting.filter((w) => w.late)
   return [
     `openflow ${d.project}`,
-    ...section(`waiting for you: ${d.waiting.length}${late.length ? `, ${late.length} late` : ""}`, [...late, ...d.waiting.filter((w) => !w.late)], (w) => `${w.late ? "LATE " : ""}${where(w)}`),
+    ...section(`waiting for you: ${d.waiting.length}${late.length ? `, ${late.length} late` : ""}`, [...late, ...d.waiting.filter((w) => !w.late)], (w) => `${w.late ? "LATE " : ""}${where(w)}${w.asks ? `: ${w.asks}` : ""}`),
     ...section(`failed: ${d.failed.length}`, d.failed, where),
     ...section(`answered by rules: ${d.rules.length}`, d.rules, (r) => `${r.rule} chose ${r.choice}: ${where(r)}`),
     ...(d.spent.cost_usd || d.spent.tokens ? [`spent: ${usd(d.spent.cost_usd)}, ${d.spent.tokens} tokens`] : []),
@@ -62,7 +65,7 @@ export function buildDigest(root: string, since: string, now: Date, only?: strin
   const at = now.toISOString()
   const waiting = readNeeds(root).filter((n) => wanted(n.flow)).map((n) => ({
     run: n.run, flow: n.flow, title: n.title, node: n.node, index: n.index, assignee: n.request.assignee, due: n.request.due,
-    late: !!n.request.due && n.request.due <= at,
+    late: !!n.request.due && n.request.due <= at, asks: mask(headline(n.request.prompt, 100)),
   }))
   const failed = listRuns(root)
     .filter((r) => r.status === "failed" && !r.parent && wanted(r.flow) && (r.ended_at ?? "") >= since)
