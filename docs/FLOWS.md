@@ -163,7 +163,7 @@ A `human` node also takes:
 
 | Key | Meaning |
 | --- | --- |
-| `assignee` | who is asked, a template; shown and sent in notifications, never checked |
+| `due` | a duration from the question (`2d`) or a date, as written or from a template (`"{{ item.urgent ? '4h' : '2d' }}"`); a plain date is due when that day is over |
 | `due` | a duration from the question (`2d`), or a date; a plain date is due when that day is over |
 | `remind` | a duration or a date; sends one more `needs` notification with `reminder: true` |
 | `on_due` | the option taken by itself when `due` passes, with `by: due` and the fields' defaults. Without it the question stays open and is shown as late |
