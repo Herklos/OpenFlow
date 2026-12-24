@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 - 2026-12-24
+
+### Added
+- OpenFlow: the `openflow` command runs graphs of agents, scripts, people and other flows, saved under `.flows/`. It has its own web page (Flows, Runs, Needs me, a live graph), an opencode plugin and 15 flow templates. See `docs/FLOWS.md` and `docs/PORTING.md`. The package is now named `openflow` and still installs `openboard`.
+
 ## 0.13.0 - 2026-12-23
 
 ### Added
