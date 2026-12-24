@@ -9,6 +9,7 @@ import { calendar } from "./calendar.ts"
 import { connectors } from "./connectors.ts"
 import { cardRuns, DONE, flowTitles, problemList, waitingRuns, type ScreenData } from "./data.ts"
 import { documents } from "./documents.ts"
+import { figures } from "./figures.ts"
 import { form } from "./form.ts"
 import { graph } from "./graph.ts"
 import { needs, table, timeline } from "./lists.ts"
@@ -61,6 +62,7 @@ export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, me
     case "needs": return { ...base, ...needs(data, scope) }
     case "connectors": return { ...base, ...connectors(data, scope) }
     case "records": return { ...base, ...records(data, screen, report) }
+    case "figures": return { ...base, ...figures(data, screen, report) }
     case "metrics": return { ...base, ...metrics(data, screen, scope) }
     case "form": return { ...base, ...form(data, screen, screen.flow ?? (owner.kind === "flow" ? owner.name : names[0]!), report) }
     case "documents": return { ...base, ...documents(data, screen, scope, report, query.run) }

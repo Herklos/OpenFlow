@@ -15,6 +15,7 @@ import { CalendarView } from "./calendar-view"
 import { ConnectorsView } from "./connectors-view"
 import { DashboardView } from "./dashboard-view"
 import { DocumentsView } from "./documents-view"
+import { FiguresView } from "./figures-view"
 import { FormView } from "./form-view"
 import { GraphScreen } from "./graph-screen"
 import { MetricsView } from "./metrics-view"
@@ -49,6 +50,7 @@ function Body({ screen, block, stale, run, month }: { screen: ScreenPayload; blo
     case "needs": return <NeedsView screen={screen} />
     case "connectors": return <ConnectorsView screen={screen} />
     case "metrics": return <MetricsView screen={screen} />
+    case "figures": return <FiguresView screen={screen} />
     case "form": return <FormView screen={screen} />
     case "records": return <RecordsView data={fromScreen(screen)} month={month} embedded={block?.width} more={block ? screenHref(screen.owner, block) : undefined} />
     case "documents": return <DocumentsView screen={screen} wanted={run} stale={stale} href={block ? screenHref(screen.owner, block) : undefined} />
@@ -73,7 +75,7 @@ function useScreen(path: string, query: string) {
   const flow = useFlow()
   const last = useRef<{ path: string; data: ScreenPayload }>(undefined)
   // Records change without a run: their screen watches them too.
-  const records = last.current?.path === path && last.current.data.type === "records" ? `.${recordsKey(flow.live)}` : ""
+  const records = last.current?.path === path && (last.current.data.type === "records" || last.current.data.type === "figures") ? `.${recordsKey(flow.live)}` : ""
   const found = useResource<ScreenPayload>(flow.client, path + query, flowsKey(flow.live) + records)
   if (found.data) last.current = { path, data: found.data }
   const screen = found.data ?? (last.current?.path === path ? last.current.data : undefined)

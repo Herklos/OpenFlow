@@ -4,12 +4,14 @@ description: Leads and deals, each with a next step. A salesperson decides and s
 color: "#15803d"
 flows: [lead-qualify, call-prep, sales-proposal, sales-follow-ups, sales-follow-up]
 screens:
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: next, width: half }, { screen: pipeline } ] }
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: next, width: half }, { screen: value, width: half }, { screen: expected, width: half }, { screen: pipeline } ] }
   - { id: pipeline, type: records, title: Pipeline, kind: deal, view: board }
   - { id: next, type: records, title: Next steps, kind: deal, view: calendar, date_field: next_step_on, where: "record.status != 'won' && record.status != 'lost'" }
   - { id: stuck, type: records, title: No next step, kind: deal, view: table, columns: [status, company, amount, last_touch], where: "record.status != 'won' && record.status != 'lost' && !record.next_step_on" }
   - { id: leads, type: records, title: Leads, kind: lead, view: board }
   - { id: forecast, type: records, title: Open amounts, kind: deal, view: table, columns: [status, company, amount, close_on, next_step], where: "record.status != 'won' && record.status != 'lost'" }
+  - { id: value, type: figures, title: Open value, kind: deal, where: "record.status != 'won' && record.status != 'lost'", figures: [ { title: Open amount, of: amount }, { title: Average, of: amount, as: average }, { title: Largest, of: amount, as: max }, { title: Open deals } ], by: status, measure: { of: amount } }
+  - { id: expected, type: figures, title: Expected close, kind: deal, where: "record.status != 'won' && record.status != 'lost'", figures: [ { title: Open amount, of: amount }, { title: Without a date, where: "!record.close_on" } ], by: { field: close_on, every: month }, measure: { of: amount } }
   - { id: new, type: form, title: New lead, flow: lead-qualify, submit: Qualify it }
   - { id: needs, type: needs }
   - { id: calls, type: documents, title: Call briefs, flows: [call-prep], value: nodes.prepare.output.brief, name: nodes.get.output.title, format: markdown }

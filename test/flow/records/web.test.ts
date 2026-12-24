@@ -68,6 +68,27 @@ test("the records screen for a board, a table, a calendar and a tree", async () 
   assert.deepEqual([tree.group_by, tree.rows.map((r: { parent?: string }) => r.parent)], ["parent", [undefined, "ORD-1"]])
 })
 
+const TAKES = (when = "") => `version: 1
+title: Chase it
+inputs:
+  note: { type: string }
+  bill: { type: string, kind: invoice, required: true${when} }
+nodes:
+  save: { type: set, values: { done: true } }
+`
+
+test("a record gives the flows that can start with it", async () => {
+  const p = records({ chase: TAKES(), big: TAKES(`, when: "record.amount > 100"`), broken: `${TAKES()}  x: { type: nope }\n`, plain: FLOW })
+  createRecord(p.writer(), "order", { title: "Root" })
+  createRecord(p.writer(), "invoice", { fields: { title: "Small", supplier: "s", amount: 40 } })
+  createRecord(p.writer(), "invoice", { fields: { title: "Large", supplier: "s", amount: 400 } })
+  const web = await serve(p.root)
+  const flows = async (id: string) => (await call(web, `/api/flow/records/${id}`)).json.flows
+  assert.deepEqual(await flows("INV-1"), [{ name: "chase", input: "bill", title: "Chase it" }])
+  assert.deepEqual((await flows("INV-2")).map((f: { name: string }) => f.name), ["big", "chase"])
+  assert.deepEqual(await flows("ORD-1"), [])
+})
+
 test("a domain's records screen is checked against the kind", () => {
   const p = records({ f: FLOW })
   p.write(".flows/domains/money.yaml", "version: 1\nflows: [f]\nscreens:\n  - { type: records, kind: invoice, view: tree }\n  - { id: b, type: records, kind: invoice, group_by: nope }\n")

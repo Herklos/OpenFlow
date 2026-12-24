@@ -4,12 +4,13 @@ description: Events and the tasks that get them there. A person approves plans a
 color: "#be185d"
 flows: [event-plan, event-invite, event-debrief, event-chase, event-task-chase]
 screens:
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deadlines, width: half }, { screen: events } ] }
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deadlines, width: half }, { screen: spending }, { screen: events } ] }
   - { id: events, type: records, title: Events, kind: event, view: board }
   - { id: dates, type: records, title: Event dates, kind: event, view: calendar, date_field: date }
   - { id: tasks, type: records, title: Tasks, kind: event-task, view: board }
   - { id: deadlines, type: records, title: Deadlines, kind: event-task, view: calendar, date_field: due, where: "record.status == 'todo' || record.status == 'doing'" }
   - { id: budget, type: records, title: Budgets, kind: event, view: table, columns: [status, date, headcount, budget, estimate, spent] }
+  - { id: spending, type: figures, title: Spent against budget, kind: event, where: "record.status != 'cancelled'", figures: [ { title: Budget, of: budget }, { title: Estimated, of: estimate }, { title: Spent, of: spent }, { title: Events } ], by: title, measure: { of: spent } }
   - { id: new, type: form, title: Plan an event, flow: event-plan, submit: Draft the plan }
   - { id: needs, type: needs }
   - { id: debriefs, type: documents, title: Debriefs, flows: [event-debrief], value: nodes.draft.output.summary, name: nodes.get.output.title, format: markdown }
