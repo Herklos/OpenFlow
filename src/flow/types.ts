@@ -174,7 +174,14 @@ export type Screen = { id: string; title?: string; flows?: string[] } & (
   /** Other screens of the same owner side by side. A dashboard cannot hold a dashboard or a form. */
   | { type: "dashboard"; blocks: DashboardBlock[] }
   | { type: "records"; kind: string; view: RecordView; group_by?: string; date_field?: string; columns?: string[]; where?: string }
+  /** Numbers over the records of one kind, and the same number per group or period. */
+  | { type: "figures"; kind: string; where?: string; figures: Figure[]; by?: { field: string; every?: Period }; measure: Measure }
 )
+export type FigureAs = "count" | "sum" | "average" | "min" | "max"
+/** `of` is a field; `count` takes none. */
+export type Measure = { of?: string; as: FigureAs }
+export type Figure = Measure & { title: string; where?: string }
+export type Period = "week" | "month" | "quarter" | "year"
 /** `value` is an expression over run, nodes and inputs. */
 export type ValueColumn = Look & { title: string; value: string }
 export type DashboardBlock = { screen: string; width: "full" | "half" | "third" }

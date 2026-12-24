@@ -36,7 +36,7 @@ export const USAGE = {
   search: "search <word>... [--json]",
   domains: "domains [--json]",
   domain: "domain <name> [--json]",
-  board: "board [domain|flow] [--json]",
+  board: "board [domain|flow] [figures screen] [--json]",
   test: "test [flow] [--case name] [--json] | test --init <flow>",
   stats: "stats [--days n] [--flow name] [--json]",
   decide: "decide <run> <node> <choice> [--note t] [--field k=v]... [--index n] [--detach]",

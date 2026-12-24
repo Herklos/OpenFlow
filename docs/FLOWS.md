@@ -443,6 +443,7 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 | `table` | `columns: [{title, value, format, unit}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
 | `needs` | | decisions, interrupted nodes and runs paused over their budget, in child runs too |
 | `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, at most 1000 rows. A board groups by `group_by` (`status`), at most 100 rows a column; a calendar uses `date_field` (`created_at`); a tree hangs on a link to the same kind |
+| `figures` | `kind`, `where`, `figures`, `by`, `measure` | sums and counts over the records of a kind, and a bar per group or period |
 | `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |
 | `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow |
 | `form` | `flow`, `intro`, `submit` | a page to start `flow` from: its inputs, a button labelled `submit`, the 10 latest runs of it |
@@ -457,6 +458,26 @@ screens:
   - { id: due, type: calendar, date: inputs.due }
   - { id: home, type: dashboard, blocks: [ { screen: docs, width: half }, { screen: due, width: half } ] }
 ```
+
+```yaml
+  - id: value
+    type: figures
+    title: Open value
+    kind: deal
+    where: "record.status != 'lost'"
+    figures:
+      - { title: Open amount, of: amount }
+      - { title: Largest, of: amount, as: max }
+      - { title: Deals }
+    by: status
+    measure: { of: amount }
+```
+
+**figures**: `where` picks the records the screen counts, and each of at most 6 `figures` may narrow them with its own. `as` is `count`, `sum`, `average`, `min` or `max`; without `of` it is `count`, with `of` it is `sum`. `of` names a number field, or for `min` and `max` also a date field (or `created_at`, `updated_at`). Without `figures` there is one count. `sum` of nothing is 0; `average`, `min` and `max` of nothing are `null` and read "None yet". Sums and averages are rounded to two decimals.
+
+`by` draws the bars: `status`, `title` (one bar per record), a field that is not long text, a list or data, or `{ field, every: week | month | quarter | year }` for a date; a date field named alone is by month. Weeks start on Monday. Periods between the first and the last with no records are there with zero; only the latest 60 are sent (`by.earlier` counts the records before them, `by.undated` those without a date). Other groups follow the order of the statuses or choices, else the largest first, records without the value last; a group exists only when it has records, and after 20 the rest is one group "Other". `measure` (`of`, `as`, numbers only) says what each group shows, by default the count.
+
+The payload is `{ type: "figures", kind: { name, title }, total, figures: [{ title, value, look }], by?: { title, every?, undated?, earlier? }, measure?: { title, look }, groups?: [{ id, title, value, count, where? }], hidden? }`. A group's `where` selects its records; "Other" and periods of a time field have none. `hidden` is the number of records when the screen's `where` leaves none. `openflow board <domain|flow> <screen>` prints a figures screen.
 
 **form**: `flow` is required in a domain with more than one flow; a flow's own form needs none.
 
