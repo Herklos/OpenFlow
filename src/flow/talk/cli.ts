@@ -115,7 +115,8 @@ export const talk: Command = async (context, argv) => {
     // What the person was already asked is in the history; a result or a failure is shown again.
     const now = readNeeds(root).find(mine)
     if (now) {
-      const { error, draft, full, turns } = now.request.chat!
+      // Without `chat` it is a write the agent asks about in the middle of its reply.
+      const { error, draft, full, turns = 0 } = now.request.chat ?? {}
       if (turns >= 2 || error || draft !== undefined) context.out(`  type a message, or ${commandsOf(now)}`)
       if (error || draft !== undefined || full) context.out(clean(now.request.prompt))
       const gesture = await answer(now)

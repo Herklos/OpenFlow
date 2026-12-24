@@ -1,6 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
-import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
@@ -274,3 +274,8 @@ export type RecordImportPayload = {
 import type { RoleRow } from "../roles/list.ts"
 export type { RoleRow }
 export type RolesPayload = { roles: RoleRow[] }
+
+/** `GET /api/flow/runs/:run/nodes/:node/messages?index=`. `turn` says whose move it is. */
+export type MessagesPayload = { messages: { n: number; by: "agent" | "person"; who?: string; at: string; text: string }[]; turn: "agent" | "person"; turns: number; max_turns?: number; draft?: Json }
+/** `GET /api/flow/runs/:run/nodes/:node/proposals`. `model` is left out until one is picked. */
+export type ProposalsPayload = { proposals: { id: string; output?: Json; model?: string; picked?: boolean; why?: string; error?: NodeError }[] }

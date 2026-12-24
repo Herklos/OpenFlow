@@ -16,6 +16,7 @@ import { connectionRows } from "./connections.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import { limits, offered } from "./limits.ts"
 import { packList, packPlan } from "./packs.ts"
+import { nodeRead } from "./nodes.ts"
 import { handleRecords } from "./records.ts"
 import type { RunIndex } from "./runs.ts"
 
@@ -220,5 +221,6 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     existingRun(ctx, id!)
     return ok({ events: hydrateUpTo(ctx.root, id!, readEvents(ctx.root, id!, count(query.get("after"), 0)), EVENT_FILES_MAX) })
   }
+  if (parts.length === 5 && head === "runs" && tail === "nodes") return nodeRead(existingRun(ctx, id!), parts[3]!, parts[4]!, count(query.get("index")))
   if (parts.length === 3 && head === "runs" && tail === "log") return ok(logPayload(ctx, id!, query))
 }

@@ -83,7 +83,8 @@ export function foldChat(fold: Fold, event: FlowEvent, state: NodeState, meta: N
       chat.messages.push(message)
       delete chat.ending
       delete chat.draft
-      if (unit.request || (unit.state === "running" && !chat.replying)) {
+      // A question about a write is the attempt's own: it stays open, and the attempt goes on.
+      if (unit.request?.kind === "human" || (unit.state === "running" && !chat.replying && !unit.request)) {
         delete chat.error
         goOn(unit)
       }
@@ -97,7 +98,8 @@ export function foldChat(fold: Fold, event: FlowEvent, state: NodeState, meta: N
     delete chat.error
     goOn(unit)
   } else if (event.type === "node_decided") {
-    chat.done = true
+    // While the agent replies, what was decided is a write it asked about.
+    if (!chat.replying) chat.done = true
   } else if (event.type === "node_reminded") {
     chat.reminded = true
   } else if (event.type === "node_interrupted") {
