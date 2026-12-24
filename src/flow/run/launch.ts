@@ -4,6 +4,7 @@ import type { AgentNode, FlowNode, ScriptNode, SubflowNode } from "../types.ts"
 import { runAgent } from "./exec/agent.ts"
 import { prepareChild } from "./exec/flow.ts"
 import { humanRequest } from "./exec/human.ts"
+import { runRecord } from "./exec/record.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
 import { runScript } from "./exec/script.ts"
 import { runSet } from "./exec/set.ts"
@@ -61,6 +62,7 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
       return finishAttempt(host, live, at, fail("subflow_failed", messageOf(e)))
     }
   }
+  if (node.type === "record") return finishAttempt(host, live, at, runRecord({ root, node, run: live.id, visit: at.visit, index, scope, now: host.now() }))
   if (node.type !== "agent" && node.type !== "script") return finishAttempt(host, live, at, fail("not_built", `${node.type} nodes are not built yet`, false))
   startProcess(host, live, node, at, worktree)
 }

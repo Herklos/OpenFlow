@@ -57,7 +57,7 @@ function signature(root: string): string {
     } catch { /* missing */ }
   }
   add(join(root, ".flows", "config.yaml"))
-  for (const dir of ["flows", "prompts", "skills"]) {
+  for (const dir of ["flows", "kinds", "prompts", "skills"]) {
     try {
       for (const name of readdirSync(join(root, ".flows", dir), { recursive: true })) add(join(root, ".flows", dir, String(name)))
     } catch { /* missing */ }

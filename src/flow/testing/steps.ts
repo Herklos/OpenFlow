@@ -17,7 +17,7 @@ const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
   wait: [],
   http: ["output", "fail"],
   tool: ["output", "fail"],
-  record: ["output", "fail"],
+  record: ["output", "fail", "run"],
 }
 const SCRIPT_TEXT = ["stdout", "stderr", "exit_code"]
 
@@ -105,6 +105,11 @@ export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json
   if (node.type === "flow") {
     const child = flows.get(node.flow)
     return Object.fromEntries((child ? childOutputs(child) : []).map((key) => [key, null]))
+  }
+  if (node.type === "record") {
+    if (node.action === "find") return []
+    if (node.action === "delete") return { id: "TEST-1", deleted: true }
+    return { id: "TEST-1", kind: node.kind, title: "", status: "", fields: {}, body: "", created_at: "", updated_at: "", updated_by: "" }
   }
   if (textScript(node)) return { stdout: "", stderr: "", exit_code: 0 }
   if ((node.type === "agent" || node.type === "script") && node.output) return minimal(node.output)

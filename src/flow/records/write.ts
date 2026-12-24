@@ -1,0 +1,159 @@
+// Changing records. The caller holds .flows/.lock, so ids are not taken twice and no update is lost.
+import { randomBytes } from "node:crypto"
+import { linkSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { didYouMean } from "../def/check.ts"
+import { equal } from "../def/expr-eval.ts"
+import type { Json, KindDef, LoadedKind } from "../types.ts"
+import { checkValue, isEmpty, linksOf } from "./fields.ts"
+import { changedFile, newFile, readBody, storedBody, type Source } from "./format.ts"
+import { backlinks, linkProblem } from "./links.ts"
+import { fileNames, fit, getRecord, idNumber, kindDir, listRecords, MAX_RECORD_BYTES, pickKind, readRecordFile, recordPath, RecordError, relativeFile, type StoredRecord } from "./store.ts"
+
+export type Writer = { root: string; kinds: LoadedKind[]; by: string; now: Date }
+export type Values = { title?: Json; status?: Json; fields?: Record<string, Json>; body?: string }
+
+const bad = (message: string) => new RecordError("invalid_fields", message)
+
+/** `title` and `status` may be given beside `fields` or among them. */
+function separate(values: Values): { title?: Json; status?: Json; fields: Record<string, Json> } {
+  const { title = values.title, status = values.status, ...fields } = values.fields ?? {}
+  return { title, status, fields }
+}
+
+function checkStatus(def: KindDef, status: Json): string {
+  const ids = def.statuses.map((s) => s.id)
+  if (typeof status === "string" && ids.includes(status)) return status
+  throw bad(`status ${JSON.stringify(status)} is not a status of ${def.name}: use ${ids.join(", ")}`)
+}
+
+function checkTitle(title: Json | undefined): string {
+  const line = typeof title === "string" || typeof title === "number" ? String(title).replace(/[\r\n]+/g, " ").trim() : ""
+  if (!line) throw bad("a record needs a title: give title=...")
+  if (line.length > 500) throw bad("title is longer than 500 characters; put the rest in the body")
+  return line
+}
+
+function checkFieldValues(writer: Writer, def: KindDef, fields: Record<string, Json>) {
+  const names = Object.keys(def.fields)
+  for (const [name, value] of Object.entries(fields)) {
+    if (!Object.hasOwn(def.fields, name)) throw bad(`kind "${def.name}" has no field "${name}"${didYouMean(name, [...names, "title", "status"])}: it has ${names.join(", ") || "none"}`)
+    const spec = def.fields[name]!
+    if (isEmpty(value)) {
+      if (spec.required) throw bad(`field "${name}" is required and cannot be empty`)
+      continue
+    }
+    const wrong = checkValue(spec, value)
+    if (wrong) throw bad(`field "${name}" ${wrong}`)
+    for (const id of linksOf(spec, value)) {
+      const problem = spec.type === "link" ? linkProblem(writer.root, writer.kinds, spec.kind, id) : undefined
+      if (problem) throw new RecordError("missing_link", `field "${name}": ${problem}`)
+    }
+  }
+}
+
+/** Written beside the target first, so a reader never sees half a file. */
+function publish(path: string, text: string, replace: boolean): boolean {
+  if (Buffer.byteLength(text) > MAX_RECORD_BYTES) throw bad("the record would be larger than 1 MB")
+  mkdirSync(dirname(path), { recursive: true })
+  const temp = join(dirname(path), `.${randomBytes(6).toString("hex")}.tmp`)
+  writeFileSync(temp, text, { flag: "wx" })
+  try {
+    if (replace) renameSync(temp, path)
+    else linkSync(temp, path)
+    return true
+  } catch (error) {
+    if (!replace && (error as NodeJS.ErrnoException).code === "EEXIST") return false
+    throw error
+  } finally {
+    rmSync(temp, { force: true })
+  }
+}
+
+const sameSource = (a: Source | undefined, b: Source) => !!a && a.run === b.run && a.node === b.node && a.visit === b.visit && a.index === b.index
+
+function read(root: string, def: KindDef, id: string): StoredRecord {
+  const found = getRecord(root, def, id)
+  if (!found) throw new RecordError("unknown_record", `no record ${id}`)
+  return found.record
+}
+
+/** With `source`, the record an earlier try of the same attempt made is returned instead of a second one. */
+export function createRecord(writer: Writer, kind: string, values: Values, source?: Source): StoredRecord {
+  const def = pickKind(writer.kinds, kind)
+  if (source) {
+    const made = listRecords(writer.root, kind, writer.kinds).records.find((r) => sameSource(r.source, source))
+    if (made) return made
+  }
+  const given = separate(values)
+  const fields: Record<string, Json> = {}
+  for (const [name, spec] of Object.entries(def.fields)) {
+    const value = given.fields[name] ?? (spec.type === "link" ? undefined : spec.default)
+    if (!isEmpty(value)) fields[name] = value!
+    else if (spec.required) throw bad(`field "${name}" is required`)
+  }
+  checkFieldValues(writer, def, { ...given.fields, ...fields })
+  const title = checkTitle(isEmpty(given.title) && def.title_field !== "title" ? fields[def.title_field] : given.title)
+  const status = isEmpty(given.status) ? def.statuses[0]!.id : checkStatus(def, given.status!)
+  const text = newFile({ title, status, now: writer.now.toISOString(), by: writer.by, source, fields, body: values.body ?? "" })
+  kindDir(writer.root, kind)
+  const taken = fileNames(writer.root, kind).filter((name) => name.startsWith(`${def.prefix}-`)).map((name) => idNumber(name.slice(0, -".md".length)))
+  let number = Math.max(0, ...taken.filter(Number.isSafeInteger))
+  for (;;) {
+    const id = `${def.prefix}-${++number}`
+    if (publish(recordPath(writer.root, kind, id), text, false)) return read(writer.root, def, id)
+  }
+}
+
+/** What the person who is refused needs to see: the value on disk of each thing they tried to change. */
+function conflict(record: StoredRecord, values: Values): RecordError {
+  const given = separate(values)
+  const names = [...new Set(["status", ...(given.title === undefined ? [] : ["title"]), ...Object.keys(given.fields), ...(values.body === undefined ? [] : ["body"])])]
+  const now = names.map((name) => {
+    const value = name === "status" || name === "title" || name === "body" ? record[name] : record.fields[name] ?? null
+    return `${name} ${JSON.stringify(value)?.slice(0, 120)}`
+  })
+  return new RecordError("conflict", `${record.id} changed since you saw it (last written ${record.updated_at} by ${record.updated_by}). It now has ${now.join(", ")}. Nothing was written: look at it again, then repeat your change.`)
+}
+
+function checkBase(root: string, def: KindDef, id: string, base: string | undefined, values: Values) {
+  if (base === undefined) return
+  const read = readRecordFile(recordPath(root, def.name, id))
+  if (!read) throw new RecordError("conflict", `${id} was deleted since you saw it. Nothing was written.`)
+  // A short hash, as `openflow record` prints it, is enough.
+  if (base.length >= 8 && read.hash.startsWith(base)) return
+  throw "parts" in read ? conflict(fit(def, id, read.parts, read.hash).record, values) : new RecordError("conflict", `${relativeFile(def.name, id)} changed since you saw it and cannot be read now. Nothing was written.`)
+}
+
+/** Merges `values` into the record. A field set to null is removed. Nothing is written when nothing differs. */
+export function updateRecord(writer: Writer, kind: string, id: string, values: Values, base?: string): StoredRecord {
+  const def = pickKind(writer.kinds, kind)
+  checkBase(writer.root, def, id, base, values)
+  const record = read(writer.root, def, id)
+  const given = separate(values)
+  const title = isEmpty(given.title) ? undefined : checkTitle(given.title)
+  const status = isEmpty(given.status) ? undefined : checkStatus(def, given.status!)
+  const fields = Object.fromEntries(Object.entries(given.fields).filter(([name, value]) => !equal(value, record.fields[name] ?? null)))
+  // Only what changes is checked: a field that was already wrong stays listed as a problem and is not repaired here.
+  checkFieldValues(writer, def, fields)
+  const body = values.body === undefined || readBody(storedBody(values.body)) === record.body ? undefined : values.body
+  const change = { title: title === record.title ? undefined : title, status: status === record.status ? undefined : status, fields, body }
+  if (change.title === undefined && change.status === undefined && body === undefined && !Object.keys(fields).length) return record
+  const path = recordPath(writer.root, kind, id)
+  const current = readRecordFile(path) as { parts: Parameters<typeof changedFile>[0] }
+  publish(path, changedFile(current.parts, { ...change, now: writer.now.toISOString(), by: writer.by }, def), true)
+  return read(writer.root, def, id)
+}
+
+/** False when there was nothing to delete. A record that others link to stays, so that no link is left dangling. */
+export function deleteRecord(writer: Writer, kind: string, id: string, base?: string): boolean {
+  const def = pickKind(writer.kinds, kind)
+  if (!id.startsWith(`${def.prefix}-`)) throw new RecordError("unknown_record", `${JSON.stringify(id.slice(0, 80))} is not an id of kind "${kind}"`)
+  const path = recordPath(writer.root, kind, id)
+  if (!readRecordFile(path)) return false
+  checkBase(writer.root, def, id, base, {})
+  const from = backlinks(writer.root, writer.kinds, kind, id).filter((link) => link.id !== id)
+  if (from.length) throw new RecordError("linked", `${id} is linked from ${from.slice(0, 5).map((l) => `${l.id} (${l.field})`).join(", ")}${from.length > 5 ? ` and ${from.length - 5} more` : ""}: change or delete those first`)
+  rmSync(path)
+  return true
+}

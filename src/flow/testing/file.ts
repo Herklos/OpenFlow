@@ -33,7 +33,7 @@ export type TestFile = { flow: string; cases: Case[]; problems: Problem[] }
 const STATUSES = ["succeeded", "failed", "cancelled", "paused"] as const
 
 /** The node a key of `nodes` names, following subflows for `a.b`. */
-function nodeAt(flows: Map<string, FlowDef>, def: FlowDef, key: string): FlowNode | undefined {
+export function nodeAt(flows: Map<string, FlowDef>, def: FlowDef, key: string): FlowNode | undefined {
   const [head, ...rest] = key.split(".")
   const node = def.nodes.find((n) => n.id === head)
   if (!node || !rest.length) return node

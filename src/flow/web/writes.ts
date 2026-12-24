@@ -4,6 +4,8 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, w
 import { dirname, join } from "node:path"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
+import { RECORD_ID } from "../records/fields.ts"
+import { KIND_NAME } from "../records/kinds.ts"
 import { gestureResult, hostStatus, sendGesture } from "../host/index.ts"
 import type { Gesture, Json, LoadedFlow, Problem } from "../types.ts"
 import type { GesturePayload } from "./contract.ts"
@@ -92,6 +94,12 @@ export function readGesture(value: unknown): Gesture {
     return v as Record<string, Json>
   }
   const node = /^[a-z][a-z0-9_-]*$/
+  if (g.type === "record") {
+    const action = text("action", /^(create|update|delete)$/) as "create" | "update" | "delete"
+    // An empty body is a change too, so it is not read as an absent one.
+    const body = g.body === "" ? "" : optional("body", undefined, 200_000)
+    return { type: "record", action, kind: text("kind", KIND_NAME), id: optional("id", RECORD_ID), title: optional("title"), status: optional("status"), fields: map("fields"), body, base: optional("base") }
+  }
   if (g.type === "start") return { type: "start", flow: text("flow", FLOW_NAME), inputs: map("inputs") ?? {}, run: optional("run", RUN_ID), title: optional("title"), trigger: "manual" }
   const run = text("run", RUN_ID)
   if (g.type === "decide") return { type: "decide", run, node: text("node", node), index: whole("index"), visit: whole("visit"), choice: text("choice"), note: optional("note", undefined, 20_000), fields: map("fields"), by: "you" }
@@ -105,6 +113,8 @@ const STATUS: Record<string, number> = {
   unknown_run: 404, unknown_flow: 404, unknown_node: 404,
   finished: 409, stale: 409, not_finished: 409, child_run: 409, run_exists: 409, not_reached: 409,
   invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, invalid_run: 422, no_node: 422,
+  unknown_record: 404, unknown_kind: 404, conflict: 409, linked: 409,
+  invalid_kind: 422, invalid_record: 422, missing_link: 422, unsafe_path: 422,
   closed: 503,
 }
 
@@ -116,7 +126,7 @@ async function apply(root: string, gesture: Gesture): Promise<Reply> {
   const result = await gestureResult(root, sent.id, RESULT_TIMEOUT_MS)
   if (!result) return ok(queued)
   if (!result.ok) throw new HttpError(STATUS[result.error] ?? 400, result.error, result.message)
-  return ok({ ok: true, queued: false, run: gesture.type === "start" ? result.run ?? run : undefined } satisfies GesturePayload)
+  return ok({ ok: true, queued: false, run: gesture.type === "start" ? result.run ?? run : undefined, data: result.data } satisfies GesturePayload)
 }
 
 /** A repeated click_id gets the first answer instead of a second gesture. */

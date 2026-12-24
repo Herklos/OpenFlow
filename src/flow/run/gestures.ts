@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { forwardIn, loopRegion } from "../def/index.ts"
+import { applyRecord } from "../records/gesture.ts"
 import type { FlowDef, Gesture, Json, RunState } from "../types.ts"
 import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
@@ -13,7 +14,7 @@ import { newRunId, type Host, type Live } from "./live.ts"
 /** What only the host adds to a start: a gesture from the inbox cannot carry these. */
 export type HostStart = Omit<Extract<Gesture, { type: "start" }>, "trigger"> & { trigger?: RunState["trigger"]; cause?: RunState["cause"] }
 
-export type Applied = { ok: true; run?: string } | { ok: false; error: string; message: string }
+export type Applied = { ok: true; run?: string; data?: Json } | { ok: false; error: string; message: string }
 
 export type GestureHost = Host & {
   live(id: string): Live | undefined
@@ -28,7 +29,7 @@ const no = (error: string, message: string): Applied => ({ ok: false, error, mes
 export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
   if (gesture.type === "start") return start(host, gesture)
   if (gesture.type === "retry") return retry(host, gesture)
-  if (gesture.type === "record") return no("not_built", "records are not built yet")
+  if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now())
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)
   if (gesture.type === "decide") return decide(host, live, gesture)

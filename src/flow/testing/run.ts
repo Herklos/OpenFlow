@@ -2,12 +2,13 @@
 // scripts and subflows through the engine's stub hook. Time is moved by hand.
 import { loadConfig, renderTemplate } from "../def/index.ts"
 import { prepareChild } from "../run/exec/flow.ts"
+import { renderValues } from "../run/exec/record.ts"
 import { fail, messageOf, type Outcome } from "../run/exec/outcome.ts"
 import { Engine, readEvents } from "../run/index.ts"
 import type { EngineOptions } from "../run/index.ts"
 import { textOf, type Scope } from "../run/scope.ts"
 import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowsConfig, type RunState, type ScriptNode } from "../types.ts"
-import type { Case, Step } from "./file.ts"
+import { nodeAt, type Case, type Step } from "./file.ts"
 import { scratch } from "./scratch.ts"
 import { defaultChoice, defaultOutput, pick } from "./steps.ts"
 
@@ -39,7 +40,7 @@ function scripted(look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>,
     starts()
     const found = look((scope.run as { id: string }).id, node.id)
     const step = pick(steps[found?.key ?? node.id], visit)
-    if (node.type !== "script" && node.type !== "flow" && node.type !== "set") return
+    if (node.type !== "script" && node.type !== "flow" && node.type !== "set" && node.type !== "record") return
     try {
       if (node.type === "script") {
         if (node.worktree_of !== undefined && !(scope.nodes as Record<string, { worktree: unknown }>)[node.worktree_of]?.worktree) {
@@ -47,6 +48,10 @@ function scripted(look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>,
         }
         if (step?.kind === "run") return
         renderScript(node, scope)
+      } else if (node.type === "record") {
+        // For real it reads and writes the records of the scratch copy, never those of the project.
+        if (step?.kind === "run") return
+        renderValues(node, scope)
       } else if (node.type === "flow") {
         // The inputs of a subflow are checked even when the child does not run.
         const prepared = prepareChild(root, config(), node, scope)
@@ -91,7 +96,8 @@ function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map
 
 export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>): Promise<CaseRun> {
   const config = loadConfig(project).config
-  const whole = Object.values(test.nodes).some((steps) => steps.some((s) => s.kind === "run"))
+  // A record node runs on the copy of .flows/; only a script or a subflow needs the files of the project.
+  const whole = Object.entries(test.nodes).some(([key, steps]) => steps.some((s) => s.kind === "run") && nodeAt(flows, flows.get(flow)!, key)?.type !== "record")
   const branch = config.base_branch ?? "main"
   const space = scratch(project, whole, branch)
   const { root } = space
