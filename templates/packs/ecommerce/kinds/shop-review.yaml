@@ -1,0 +1,12 @@
+version: 1
+title: Reviews
+prefix: PREV
+statuses:
+  - { id: new, title: To answer }
+  - { id: answered, done: true }
+  - { id: noted, title: No answer needed, done: true }
+fields:
+  product: { type: string }
+  rating: { type: number }
+  safety: { type: string, title: Safety or legal concern }
+  answer: { type: string, format: multiline }

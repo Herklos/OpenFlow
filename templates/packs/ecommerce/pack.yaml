@@ -1,0 +1,7 @@
+name: ecommerce
+version: "1.0.0"
+title: Online shop
+description: Load products from a CSV, write their descriptions, and handle reviews and returns. A person publishes every text and decides every refund.
+field: ecommerce
+needs:
+  models: [writer, reviewer]

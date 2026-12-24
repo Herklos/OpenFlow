@@ -1,0 +1,17 @@
+version: 1
+cases:
+  - name: a refund a person made closes the return
+    inputs: { message: Arrived broken, order: "A-1" }
+    nodes:
+      sort: { output: { title: Broken mug, reason: damaged, reply: Sorry. } }
+      decide: { choice: refunded, fields: { refunded: 12, answer: Refunded. } }
+    records: { shop-return: [ { title: Earlier, order: "A-1" } ] }
+    expect:
+      path: [sort, save, earlier, decide, close, noted]
+      records: { shop-return: [ { id: RMA-2, status: refunded, refunded: 12, reason: damaged } ] }
+  - name: left open by default
+    inputs: { message: Changed my mind }
+    records: { shop-return: [] }
+    expect:
+      skipped: [close, noted]
+      records: { shop-return: [ { id: RMA-1, status: received } ] }

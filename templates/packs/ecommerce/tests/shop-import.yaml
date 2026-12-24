@@ -1,0 +1,11 @@
+version: 1
+cases:
+  - name: new SKUs are created and known ones get price and stock
+    inputs: { file: inbox/products/a.csv }
+    records: { shop-product: [ { title: Old mug, sku: MUG, price: 5, stock: 1, description: Kept } ] }
+    nodes:
+      rows: { output: [ { sku: MUG, name: Mug, price: 6, stock: 3 }, { sku: CUP, name: Cup, price: 4, stock: 9 }, { sku: CUP, name: Cup, price: 4, stock: 9 } ] }
+    expect:
+      path: [rows, have, split, add, known, refresh]
+      outputs: { added: 1, updated: 1, repeated_rows: 1 }
+      records: { shop-product: [ { id: PRD-1, title: Old mug, price: 6, stock: 3, description: Kept }, { id: PRD-2, title: Cup, sku: CUP, status: new } ] }

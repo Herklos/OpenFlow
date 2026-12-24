@@ -1,0 +1,79 @@
+version: 1
+title: Handle a return request
+description: Record a return, sort out what the customer says and draft the answer. A person decides what is refunded, replaced or declined; the flow moves no money and sends nothing.
+inputs:
+  message: { type: string, title: What the customer wrote, format: multiline, required: true }
+  order: { type: string, title: Order number, default: "" }
+  customer: { type: string, title: Customer, default: "" }
+nodes:
+  sort:
+    type: agent
+    model: writer
+    prompt_file: ecommerce-return.md
+    output:
+      type: object
+      required: [title, reason, reply]
+      properties:
+        title: { type: string }
+        reason: { type: string, enum: [other, damaged, wrong-item, not-as-described, changed-mind, late] }
+        product: { type: string }
+        reply: { type: string, format: multiline }
+        check: { type: string }
+  save:
+    type: record
+    action: create
+    kind: shop-return
+    fields:
+      title: "{{ or(nodes.sort.output.title, slice(inputs.message, 0, 60)) }}"
+      order: "{{ inputs.order }}"
+      customer: "{{ inputs.customer }}"
+      product: "{{ nodes.sort.output.product }}"
+      reason: "{{ nodes.sort.output.reason }}"
+      decide_by: "{{ add_days(today(), 2) }}"
+    body: "{{ inputs.message }}"
+  earlier: { type: record, action: find, kind: shop-return, where: "record.order != '' && record.order == inputs.order && record.id != nodes.save.output.id" }
+  decide:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }}, order {{ or(inputs.order, 'not given') }}: {{ nodes.sort.output.reason }}
+      {{ len(nodes.earlier.output) > 0 ? 'This order already has ' + join(pluck(nodes.earlier.output, 'id'), ', ') + '.' : '' }}
+      {{ nodes.sort.output.check }}
+
+      Draft answer:
+      {{ nodes.sort.output.reply }}
+
+      Your return policy and the law where the customer lives decide what they are owed. Refund or replace in your shop, send the answer yourself, then say what you did.
+    fields:
+      answer: { type: string, title: Answer as sent, format: multiline, default: "{{ nodes.sort.output.reply }}" }
+      refunded: { type: number, title: Amount refunded, format: money, unit: EUR }
+    options:
+      - { id: refunded, label: I refunded it, requires: [refunded, answer] }
+      - { id: replaced, label: I sent a replacement, requires: [answer] }
+      - { id: waiting, label: I asked for the goods back, requires: [answer] }
+      - { id: declined, label: I declined it, requires: [answer] }
+      - { id: later, label: Decide later, recommended: true }
+    due: 2d
+  # A rule in .flows/rules.yaml could answer this for you, for example
+  #   - { flow: shop-return, node: decide, when: "nodes.sort.output.reason == 'late'", choose: later }
+  # Keep money out of rules: nothing here refunds, and a rule that records a refund would claim one happened.
+  close:
+    type: record
+    action: update
+    kind: shop-return
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: "{{ nodes.decide.output.choice }}"
+      answer: "{{ nodes.decide.output.fields.answer }}"
+      refunded: "{{ nodes.decide.output.fields.refunded }}"
+  noted:
+    type: record
+    action: note
+    kind: shop-return
+    record: "{{ nodes.save.output.id }}"
+    text: "Decision: {{ nodes.decide.output.choice }}. {{ nodes.decide.output.note }}"
+edges:
+  - sort -> save -> earlier -> decide
+  - { from: decide, to: close, when: "output.choice != 'later'" }
+  - { from: close, to: noted }
+outputs:
+  return: nodes.save.output.id

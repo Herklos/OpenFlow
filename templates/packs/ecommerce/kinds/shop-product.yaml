@@ -1,0 +1,15 @@
+# Change `unit` to your currency.
+version: 1
+title: Products
+prefix: PRD
+statuses:
+  - { id: new, title: No description yet }
+  - { id: listed }
+  - { id: retired, done: true }
+fields:
+  sku: { type: string, title: SKU }
+  category: { type: string }
+  price: { type: number, format: money, unit: EUR }
+  stock: { type: number }
+  facts: { type: string, title: Product facts, format: multiline }
+  description: { type: string, format: multiline }

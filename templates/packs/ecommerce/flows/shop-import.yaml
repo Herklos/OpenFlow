@@ -1,0 +1,47 @@
+version: 1
+title: Load products from a CSV
+description: Put a product export in inbox/products/ with the columns sku, name, category, price, stock and facts. New SKUs become products; known ones get the new price and stock. Descriptions are never overwritten.
+inputs:
+  file: { type: string, title: Product CSV, required: true, description: "Such as inbox/products/spring.csv" }
+triggers:
+  - { type: files, paths: ["inbox/products/*.csv"], inputs: { file: "{{ file.path }}" } }
+nodes:
+  rows:
+    type: file
+    action: read
+    path: "{{ inputs.file }}"
+    columns: { sku: string, name: string, category: string, price: number, stock: number, facts: string }
+  have: { type: record, action: find, kind: shop-product, limit: 5000 }
+  split:
+    type: set
+    values:
+      new: "{{ difference(difference(unique(pluck(nodes.rows.output, 'sku')), pluck(nodes.have.output, 'fields.sku')), ['']) }}"
+      twice: "{{ len(pluck(nodes.rows.output, 'sku')) - len(unique(pluck(nodes.rows.output, 'sku'))) }}"
+  add:
+    type: record
+    action: create
+    kind: shop-product
+    for_each: { items: nodes.split.output.new, max_parallel: 1 }
+    fields:
+      title: "{{ or(first(where(nodes.rows.output, 'sku', item)).name, item) }}"
+      sku: "{{ item }}"
+      category: "{{ first(where(nodes.rows.output, 'sku', item)).category }}"
+      price: "{{ first(where(nodes.rows.output, 'sku', item)).price }}"
+      stock: "{{ first(where(nodes.rows.output, 'sku', item)).stock }}"
+      facts: "{{ first(where(nodes.rows.output, 'sku', item)).facts }}"
+  known: { type: record, action: find, kind: shop-product, where: "record.sku in pluck(nodes.rows.output, 'sku') && !(record.sku in nodes.split.output.new)", limit: 5000 }
+  refresh:
+    type: record
+    action: update
+    kind: shop-product
+    record: "{{ item.id }}"
+    for_each: { items: nodes.known.output, max_parallel: 1 }
+    fields:
+      price: "{{ first(where(nodes.rows.output, 'sku', item.fields.sku)).price }}"
+      stock: "{{ first(where(nodes.rows.output, 'sku', item.fields.sku)).stock }}"
+edges:
+  - rows -> have -> split -> add -> known -> refresh
+outputs:
+  added: len(nodes.split.output.new)
+  updated: len(nodes.known.output)
+  repeated_rows: nodes.split.output.twice
