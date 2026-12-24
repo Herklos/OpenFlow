@@ -10,8 +10,8 @@ import { RESERVED } from "./fields.ts"
 
 export const KIND_NAME = /^[a-z][a-z0-9_-]{0,63}$/
 const PREFIX = /^[A-Z][A-Z0-9]{0,9}$/
-/** `openflow records check` is a command. */
-const TAKEN_NAMES = ["check"]
+/** `openflow records check`, `import` and `export` are commands. */
+const TAKEN_NAMES = ["check", "import", "export"]
 
 function statuses(problems: Problems, raw: Json | undefined): RecordStatus[] {
   if (!Array.isArray(raw) || !raw.length) {

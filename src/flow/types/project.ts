@@ -63,6 +63,9 @@ export type FlowDef = {
 export type Problem = { path: string; message: string; severity: "error" | "warning"; line?: number; column?: number }
 export type LoadedFlow = { name: string; file: string; def?: FlowDef; problems: Problem[]; hash: string }
 
+// ---- knowledge: named sources searched by words -------------------------------------------------------------
+export type KnowledgeSource = { paths: string[] } | { kind: string; where?: string } | { runs: string }
+
 // ---- project config: .flows/config.yaml --------------------------------------------------------------------
 export type ProviderConfig =
   | { type: "opencode"; model?: string; agent?: string; url?: string; password_env?: string; bin?: string }
@@ -88,6 +91,7 @@ export type FlowsConfig = {
   limits?: { run_cost_usd?: number; run_tokens?: number; day_cost_usd?: number; /** Per provider id, such as `xai`. */ day_cost_by_provider?: Record<string, number>; unpriced?: "ask" | "allow" }
   notify?: Notify[]
   connections?: Record<string, Connection>
+  knowledge?: Record<string, KnowledgeSource>
   /** A secret comes from the environment or from .flows/secrets.env, which git ignores. It is read as `secret.<name>`. */
   secrets?: Record<string, { env: string }>
 }

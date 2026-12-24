@@ -1,4 +1,5 @@
 import type { FlowNode, InputSpec, Json, RecordNode } from "../types.ts"
+import { fileShape } from "../files/parse.ts"
 import { at, didYouMean, type Problems } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { references } from "./expr-parse.ts"
@@ -77,7 +78,9 @@ function shapeOf(node: FlowNode): Shape {
   else if (node.type === "human") {
     shape = { type: "object", properties: { ...fields(["choice", "note", "by"]), fields: { type: "object", properties: fields(Object.keys(node.fields)) } } }
   }
+  else if (node.type === "file") shape = fileShape(node)
   else if (node.type === "record") shape = recordShape(node.action)
+  else if (node.type === "search") shape = { type: "array", items: { type: "object", properties: fields(["address", "source", "title", "text", "score"]) } }
   else if (node.type === "http") shape = { type: "object", properties: { ...fields(["status", "headers"]), body: node.output ?? {} } }
   else if (node.type === "tool") shape = node.output ?? {}
   return node.for_each ? { type: "array", items: shape } : shape

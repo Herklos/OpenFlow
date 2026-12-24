@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { mask, streamMask } from "../../connect/mask.ts"
 import { makerOf } from "../../catalog/families.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
+import { knowledgeSection } from "../../knowledge/prompt.ts"
 import { promptSchema } from "../../def/value/look.ts"
 import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type FlowsConfig, type Json, type Usage } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
@@ -53,6 +54,7 @@ export function buildPrompt(job: AgentJob): { prompt: string; system?: string } 
     if (text === undefined) throw new Error(`unknown skill "${name}"`)
     parts.push(`## Skill: ${name}\n\n${text.trim()}`)
   }
+  if (node.knowledge?.length) parts.push(knowledgeSection(job.root, job.config, node.knowledge, scope, parts[0]!))
   parts.push(DATA_NOTE)
   if (node.output) parts.push(`## Output\n\nEnd your reply with one JSON value that matches this schema:\n\n\`\`\`json\n${JSON.stringify(promptSchema(node.output), null, 2)}\n\`\`\``)
   return { prompt: parts.join("\n\n"), system: node.system === undefined ? undefined : render(node.system) }

@@ -47,7 +47,7 @@ const COMMANDS: Record<string, Entry> = {
   kinds: { run: kinds, usage: USAGE.kinds, summary: "The kinds of records in .flows/kinds/." },
   records: { run: records, usage: USAGE.records, summary: "The records, or those of one kind; `records check` finds what is wrong." },
   record: { run: record, usage: USAGE.record, summary: "Show one record, or add, change, delete or note one." },
-  search: { run: search, usage: USAGE.search, summary: "Records that have the words, and runs by id, flow and title." },
+  search: { run: search, usage: USAGE.search, summary: "Records and runs that have the words; --in searches a knowledge source." },
   domains: { run: domains, usage: USAGE.domains, summary: "The groups of flows in .flows/domains/." },
   domain: { run: domain, usage: USAGE.domain, summary: "One domain: its screens and flows." },
   board: { run: board, usage: USAGE.board, summary: "The runs of a domain or a flow, in columns." },

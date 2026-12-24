@@ -249,3 +249,16 @@ export type PackInstallPayload = { pack: PackRow; written: string[]; deleted: st
 
 /** GET /api/flow/stream : server-sent events, event name = type. The client refetches what changed. */
 export type StreamEvent = { type: "hello" } | { type: "run"; id: string; seq: number; status: RunStatus } | { type: "flows" } | { type: "records" } | { type: "host"; running: boolean }
+
+/** A row of an import file and what it does. `row` as a spreadsheet numbers it. */
+export type PlanRow = { row: number; action: "create" | "update" | "same" | "refused"; id?: string; title?: string; changes?: { field: string; from: Json; to: Json }[]; message?: string }
+
+/** `POST /api/flow/records/import` with `{kind, text, format, map?, key?, skip_invalid?}` gives the plan; with `confirm: token` it writes (`done`, or `queued` when the host has not answered). */
+export type RecordImportPayload = {
+  kind: string
+  columns: { column: string; field: string | null }[]
+  rows: PlanRow[]
+  token: string
+  done?: { created: string[]; updated: string[]; unchanged: number; refused: PlanRow[] }
+  queued?: boolean
+}

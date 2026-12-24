@@ -132,6 +132,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `difference(a, b)`, `count(list, key, value)` | the items of `a` that are not in `b`; how many items have that value |
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
 | `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
+| `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
 | `add_days(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
 
@@ -294,6 +295,63 @@ Sandboxed scripts, MCP servers and command providers cannot read `.flows/secrets
 
 **Commands.** `openflow connections` lists each connection and the secrets still missing. `connections test [name]` reaches it, `connections tools <name> [--json]` lists its tools and their arguments, and `call <connection> <tool> [name=value ...]` tries one (`--write` for one that may write). `doctor` warns about missing secrets. In `openflow test`, `http` and `tool` nodes send nothing: a step gives `{output}` (for `http`, the parts of `{status, headers, body}` that matter) or `{fail, code}`. `GET /api/flow/connections` gives `{connections: [{name, type, title, target, state, missing, note?, tools?}]}`.
 
+## Files and tables
+
+A `file` node reads and changes files, with no model.
+
+```yaml
+- { id: rows, type: file, action: read, path: inbox/orders.csv, columns: { item: string, amount: number, due: date } }
+- { id: out, type: file, action: write, path: "out/{{ run.id }}.csv", content: "{{ nodes.rows.output }}" }
+- { id: log, type: file, action: append, path: log.md, content: "- {{ today() }}: {{ len(nodes.rows.output) }} orders" }
+- { id: done, type: file, action: move, glob: "inbox/*.csv", to: processed/ }
+```
+
+| `action` | Keys | Output |
+| --- | --- | --- |
+| `read` | `path` or `glob`, `format`, `columns`, `header`, `delimiter`, `output` | what the file holds; with `glob` a list of `{path, name, content}` |
+| `write` | `path`, `content` | `{path, bytes, rows}` (`rows` for CSV) |
+| `append` | `path`, `content` (text, markdown or csv) | the same, for what was added |
+| `list` | `path` (a folder) or `glob` | a list of `{path, name, size, modified}`; empty when the folder is not there |
+| `move` | `path` or `glob`, `to` | `{from, path}`, or a list of them |
+
+`format` is `text`, `json`, `yaml`, `csv` or `markdown`, guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`; else text). Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
+
+- Paths and globs are relative to the project, or with `worktree_of: <node>` to that node's worktree, which is what a script with `worktree_of` sees. A value inside a glob matches only itself. `write` and `append` create folders and replace the file in one step. `move` with a `to` that ends in `/` (or is a folder, or with `glob`) moves into it, and never replaces a file.
+- Nothing leaves that folder, after links are followed. `.git`, `.flows/secrets.env` and `.flows/{state,runs,inbox}` are refused for reading and writing; `.flows/{config.yaml,records,packs.lock}` are not written. Globs skip `.flows`, `.git` and links.
+- CSV: the first row names the columns (`header: false` with `columns` for a file without one). `,`, `;` and tabs are recognized (`delimiter` sets one), as are quotes, line breaks in cells and a byte order mark. `columns` is a list of names, or a map of name to `string`, `number`, `boolean`, `date`, `datetime` or `json`; only those columns are given. A number is `1234.50`, or `1.234,50` in a file not separated by commas; a date is `YYYY-MM-DD`. A value that does not fit fails the node, naming row and column. An empty cell is `''` for a string and `null` otherwise.
+- A cell that begins with `=`, `+`, `-` or `@` and is not a number is written with a leading `'`, so a spreadsheet does not run it; reading takes it off.
+- A node run again after a crash, or by `retry`, does not append or move a second time. Each round of a loop appends.
+- A file is at most 10 MB, a `glob` read 25 MB together, a match list 10,000 files.
+
+In a flow test a `file` node touches nothing: it gives an empty result of its kind, or `{output}` or `{fail}`; `{run: true}` runs it in a copy of the project.
+
+## Knowledge
+
+Named sources that agents and flows search by words.
+
+```yaml
+# .flows/config.yaml
+knowledge:
+  handbook: { paths: ["docs/**/*.md"] }                                    # files of the project
+  answers: { kind: ticket, where: "record.status == 'solved'" }             # records
+  decisions: { runs: decision-record }                                     # what succeeded runs of a flow put out
+```
+
+```yaml
+- { id: find, type: search, in: [handbook, answers], query: "{{ inputs.message }}", limit: 5 }
+- { id: reply, type: agent, prompt: "Answer {{ inputs.message }}", knowledge: [handbook, { source: answers, query: "{{ inputs.message }}", limit: 3 }] }
+```
+
+- The search finds words, not meanings (BM25, with no model and no service): a passage that says the same in other words is not found. Case and accents are ignored, and simple endings of English, French, Spanish and German are removed.
+- A source is cut in passages, Markdown by heading, long ones between paragraphs. A passage has an address: `docs/x.md#heading`, a record id, or a run id.
+- A `search` node gives `[{address, source, title, text, score}]`, the best first: 5 unless `limit` says more, and at most `max_chars` of text when given.
+- An agent with `knowledge:` gets, for each entry, the best passages in its prompt under `## Knowledge`, marked as data and not instructions, each with its address: 5 and 4,000 characters unless `limit` and `max_chars` say otherwise. Without `query` the node's prompt is the question.
+- `cited(nodes.reply.output.text, nodes.find.output)` lists the addresses a text names that were not given: paths, run ids, ids in `[brackets]`, and bare record ids with the prefix of a passage given.
+- The index is kept in `.flows/state/knowledge/` and brought up to date before each search, by file time, size and content (records by their hash). 2,000 Markdown files of 4 KB are first read in about a second, and searched after that in under one.
+- `paths` follow the rules of `file` nodes: nothing outside the project, `.git`, `.flows` or `secrets.env`, and no links. A file over 2 MB or one that is not text is left out.
+- `openflow search --in <source> <words>` shows what a flow would find (`--limit`, `--json`); without words it brings the index up to date and counts what it holds, and `--rebuild` starts it over.
+- In a flow test a `search` node gives an empty list, or `{output}`; `{run: true}` searches the copy of the project.
+
 ## Records
 
 A record is something that outlives a run: a ticket, an invoice, a candidate, a decision. A kind says what it holds; the file name is the kind name (not `check`).
@@ -346,9 +404,19 @@ A note is Markdown of at most 10,000 characters. It does not touch the record fi
 
 A node writes its note once for a run, node and item (the entry keeps them as `source`): not again when the same visit is run again after a crash, nor with the same text when the run is retried. Each round of a loop writes its own.
 
-`openflow kinds`, `records [kind]` (`--where`, `--sort`, `--limit`, `--json`), `records check` (files that do not fit and broken links; exit 1), `record <id>`, `record new <kind> name=value...`, `record set <id> name=value... [--status s]`, `record delete <id>`, `record note <id> "text"`, `record log <id>` (`--json`; newest first). `name=` clears a field; `--body` or `--body-file` writes the text; `--base <hash>` (printed by `record <id>`) refuses the change if the record moved on. `search <words>` looks through records and through run ids, flows and titles.
+`openflow kinds`, `records [kind]` (`--where`, `--sort`, `--limit`, `--json`), `records check` (files that do not fit and broken links; exit 1), `record <id>`, `record new <kind> name=value...`, `record set <id> name=value... [--status s]`, `record delete <id>`, `record note <id> "text"`, `record log <id>` (`--json`; newest first). `name=` clears a field; `--body` or `--body-file` writes the text; `--base <hash>` (printed by `record <id>`) refuses the change if the record moved on. `search <words>` looks through records and through run ids, flows and titles (`search --in` is under Knowledge).
 
 `GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more) and `GET /api/flow/records/:id` (with what links to it, the runs that wrote it, and `history`: the newest 100 entries of `history_total`, newest first). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
+
+### Import and export
+
+`openflow records import <file.csv|file.json> --kind <kind>` reads a list, shows what would be created, changed or refused row by row, and writes. `openflow records export [kind] [--where expr] [--format csv|json]` prints one (CSV needs a kind; JSON without one gives every record).
+
+- A column is the field with its name or `title`, else what `--map "Supplier name=supplier"` says (`--map "Notes="` leaves it out). `id`, `title`, `status` and `body` are columns too; the others that are no field are named and left out. CSV is read as for a `file` node, cells by the field's type (a list of links as `INV-1, INV-2`). JSON is a list of maps, with its values as they are.
+- `--key <field>` (or `title`, `id`) changes the record that has the same value instead of making one, so an import can be repeated. With `--key id` an empty id makes a new record. Without `--key` every row is created. An empty cell changes nothing; a JSON `null` clears the field.
+- While any row is refused (a value that does not fit, a missing required field or link, a key twice) nothing is written; `--skip-invalid` writes the others. `--dry-run` only shows. At most 5,000 rows.
+- Export then import with `--key` changes nothing. Cells that a spreadsheet would run as formulas are written with a leading `'`.
+- The page does it in two steps: `POST /api/flow/records/import` `{kind, format: csv|json, text, map?, key?, skip_invalid?}` answers `{columns, rows, token}`; the same with `confirm: <token>` writes and adds `done`. `409 import_changed` when the plan is no longer the one shown.
 
 ## Packs
 

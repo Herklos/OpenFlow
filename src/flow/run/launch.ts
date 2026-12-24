@@ -3,6 +3,8 @@ import { randomBytes } from "node:crypto"
 import { resolve } from "node:path"
 import { ConnectError } from "../connect/error.ts"
 import { renderTemplate } from "../def/index.ts"
+import { runFile } from "../files/run.ts"
+import { runSearch } from "../knowledge/run.ts"
 import { withArtifacts } from "./artifacts/collect.ts"
 import type { AgentNode, FlowNode, HttpNode, ScriptNode, SubflowNode, ToolNode } from "../types.ts"
 import { runAgent } from "./exec/agent.ts"
@@ -77,6 +79,11 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
     }
   }
   if (node.type === "record") return finishAttempt(host, live, at, runRecord({ root, node, run: live.id, visit: at.visit, since: meta.since, index, scope, now: host.now() }))
+  if (node.type === "search") return finishAttempt(host, live, at, runSearch(root, config, node, scope))
+  if (node.type === "file") {
+    const tree = node.worktree_of === undefined ? undefined : borrowed(live.fold, node.worktree_of, index)
+    return finishAttempt(host, live, at, runFile({ root, node, tree, run: live.id, visit: at.visit, since: meta.since, index, scope }))
+  }
   if (node.type === "http" || node.type === "tool") return startCall(host, live, node, at)
   startProcess(host, live, node, at, worktree)
 }
