@@ -11,6 +11,7 @@ kinds/<kind>.yaml        the records
 flows/<flow>.yaml
 prompts/<pack>-<what>.md
 tests/<flow>.yaml        one per flow
+evals/<name>.yaml        cases to compare models and prompts on, only where it is worth paying for
 skills/<name>/SKILL.md   and scripts/, only when needed
 ```
 

@@ -548,6 +548,36 @@ A mistake in a test file is printed with its line and column. The parser, the sc
 
 When every case of a file runs, a coverage line names the nodes and edges none of them took.
 
+## Evaluation
+
+Whether a new prompt or a cheaper model is as good. `.flows/evals/<name>.yaml`:
+
+```yaml
+version: 1
+flow: ticket-triage
+node: sort                 # one agent node; without it every agent node of the flow asks its model
+models: [writer, openai/gpt-6.2-sol]     # default: the node's own
+prompts: [support-triage.md, short.md]   # files in .flows/prompts/; default: the node's own
+repeat: 3
+cases:
+  - name: charged twice
+    inputs: { message: "I was charged twice" }
+    nodes: {}              # answers of earlier nodes, as in a test; `now` and `records` work too
+    checks:
+      - "output.category == 'billing'"          # over output, inputs and nodes
+      - { judge: reviewer, ask: "Is the summary true to the message?" }
+```
+
+`openflow eval <name> [--models a,b] [--prompts x.md] [--repeat n] [--max-cost 2]` shows the calls per model and an estimate from catalog prices, then asks; with no terminal it needs `--yes`, and `--dry-run` only shows the plan. A call with no known price is counted as unpriced, never as free. `openflow eval` lists them.
+
+- Each case runs on the engine in a throwaway folder, as a test does: only the evaluated nodes ask a model, scripts, people and subflows answer as in a test, and tools that write are refused. The folder holds `.flows/` and the opencode settings, or the whole project for a node with `knowledge`, `access` or a worktree, or with `project: true` in the file.
+- `--max-cost` and the daily caps are asked before every call, and what was spent counts for the caps like the calls of a run. An evaluation that stops says how far it got.
+- A judge sees the question, the inputs and the answer, never the model or the prompt name. One of the same family as the judged model is reported.
+- A case that did not run (a provider failed, a judge gave no verdict) is counted apart from one that failed its checks; a reply that breaks the output schema fails. With `repeat` a case reads `3 of 5`.
+- The table is by model and prompt: cases and checks passed, cost, time, and the cases that differ. Each result is kept in `.flows/evals/results/` with hashes of the prompts, the flow and each case. `openflow eval compare <name>` holds the last two against each other (or name two result files) and says which rows are not comparable.
+- `openflow eval add <run> <node> [--eval name]` turns a real run into a case: its inputs, the answers of the nodes before, and as checks what a person corrected afterwards (an edited field of a question, a record field changed by hand). With no correction the checks only repeat the model: edit them. The file goes into git, so take personal data out first.
+- `--json` on each; `GET /api/flow/evals` and `/api/flow/evals/:name` read them. Nothing starts from the page.
+
 ## Journal events
 
 `run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by, rule?), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt), `tool_called` (node, visit, index?, attempt, connection, tool, arguments_hash, ok). A `node_waiting` whose request is of kind `tool` leaves the attempt running. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.

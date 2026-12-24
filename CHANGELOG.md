@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `openflow eval`: cases for an agent node, compared by model and prompt, with the number of calls and an estimate shown first; `eval add` turns a real run into a case. The support pack has one.
 - A `figures` screen: counts, sums and averages over records, by status, another field or month, with bars. The sales, events and operations packs have one.
 - Notes and history of a record, kept in `<id>.log.jsonl` beside it: who changed what, `openflow record note` and `record log`, and a `note` action for the record node.
 - `deadline: true` on a date field of a kind: an open record past it is shown as late.
