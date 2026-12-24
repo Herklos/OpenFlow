@@ -1,0 +1,83 @@
+// `openflow packs`, `packs update` and `packs remove`.
+import { join } from "node:path"
+import { readLock } from "../../packs/lock.ts"
+import { readPack } from "../../packs/manifest.ts"
+import { apply, changed, planRemove, planUpdate } from "../../packs/plan.ts"
+import { builtinNames, fetchPack } from "../../packs/source.ts"
+import { didYouMean } from "../../def/check.ts"
+import { CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
+import { packsDir, report } from "./add.ts"
+import { confirm, showChanges, showPack } from "./show.ts"
+
+function rootOrNone(cwd: string): string | undefined {
+  try { return projectRoot(cwd) } catch { return undefined }
+}
+
+function listPacks(context: Context) {
+  const root = rootOrNone(context.cwd)
+  const lock = root === undefined ? new Map() : readLock(root)
+  context.out("built in:")
+  for (const name of builtinNames(packsDir())) {
+    const { manifest } = readPack(join(packsDir(), name))
+    context.out(`  ${name.padEnd(12)} ${manifest.version.padEnd(8)} ${oneLine(manifest.title)}${lock.has(name) ? "  (installed)" : ""}`)
+  }
+  context.out(lock.size ? "installed:" : "installed: none (openflow add <name|folder|git address>)")
+  for (const [name, one] of lock) context.out(`  ${name.padEnd(12)} ${oneLine(one.version).padEnd(8)} from ${one.source.type === "builtin" ? "openflow" : oneLine(one.source.location)}`)
+}
+
+export const packs: Command = async (context, argv) => {
+  const args = parse(argv, { yes: "boolean", "dry-run": "boolean" }, 0, 2, USAGE.packs)
+  const [action, name] = args.args
+  if (action === undefined) {
+    listPacks(context)
+    return 0
+  }
+  if ((action !== "update" && action !== "remove") || (action === "remove" && name === undefined)) throw new CliError(`usage: openflow ${USAGE.packs}`)
+  const root = projectRoot(context.cwd)
+  let lock = readLock(root)
+  if (name !== undefined && !lock.has(name)) throw new CliError(`no installed pack "${name}"${didYouMean(name, [...lock.keys()])}: openflow packs lists them`)
+  const dry = args.flag("dry-run")
+
+  if (action === "remove") {
+    const changes = planRemove(root, lock, name!)
+    showChanges(context, changes)
+    if (dry) context.out("dry run: nothing removed")
+    else {
+      apply(root, changes)
+      context.out(`removed ${name}: ${changes.deletes.length} files deleted, ${changes.kept.length} kept. Records and runs are not touched.`)
+      report(context, root, changes.kept.map((k) => `.flows/${k.path}`))
+    }
+    return 0
+  }
+
+  const names = name === undefined ? [...lock.keys()] : [name]
+  if (!names.length) context.out("no packs installed")
+  let failed = false
+  for (const one of names) {
+    try {
+      const pack = fetchPack(lock.get(one)!.source, packsDir(), root)
+      const changes = planUpdate(root, lock, one, pack)
+      if (!changed(lock, one, changes)) {
+        context.out(`${one} ${oneLine(pack.manifest.version)}: up to date`)
+        continue
+      }
+      showPack(context, root, projectConfig(root), pack)
+      showChanges(context, changes)
+      if (dry) {
+        context.out("dry run: nothing written")
+        continue
+      }
+      if (!(await confirm(context, `Update ${one}?`, args.flag("yes")))) continue
+      apply(root, changes)
+      lock = changes.lock
+      context.out(`updated ${one} to ${oneLine(pack.manifest.version)}`)
+      if (changes.writes.some((w) => w.how === "new")) context.out("compare each .new file with yours, take what you want, then delete it")
+      report(context, root, changes.writes.map((w) => `.flows/${w.path}`))
+    } catch (error) {
+      if (names.length === 1) throw error
+      failed = true
+      context.err(`openflow: ${one}: ${(error as Error).message}`)
+    }
+  }
+  return failed ? 1 : 0
+}

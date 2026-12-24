@@ -1,0 +1,16 @@
+version: 1
+title: Turn solved tickets into help pages
+description: Once a day, draft a help page from each newly solved ticket. A person publishes it, by moving it on the board.
+triggers:
+  - { type: schedule, every: 1d }
+nodes:
+  solved: { type: record, action: find, kind: ticket, where: "record.status == 'solved' && record.reply", limit: 50 }
+  write:
+    type: flow
+    flow: help-page
+    for_each: { items: nodes.solved.output, on_error: continue, once: "item.id" }
+    inputs: { ticket: "{{ item.id }}" }
+edges:
+  - solved -> write
+outputs:
+  solved: len(nodes.solved.output)

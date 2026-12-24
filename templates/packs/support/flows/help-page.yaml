@@ -1,0 +1,31 @@
+version: 1
+title: Draft one help page
+description: Draft a help page from a solved ticket. It stays a draft until a person publishes it.
+inputs:
+  ticket: { type: string, title: Ticket id, required: true }
+nodes:
+  get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}" }
+  write:
+    type: agent
+    model: writer
+    prompt_file: support-help.md
+    output:
+      type: object
+      required: [title, question, page]
+      properties:
+        title: { type: string }
+        question: { type: string }
+        page: { type: string, format: markdown }
+  save:
+    type: record
+    action: create
+    kind: help-page
+    fields:
+      title: "{{ nodes.write.output.title ? nodes.write.output.title : inputs.ticket }}"
+      question: "{{ nodes.write.output.question }}"
+      ticket: "{{ inputs.ticket }}"
+    body: "{{ nodes.write.output.page }}"
+edges:
+  - get -> write -> save
+outputs:
+  page: nodes.save.output.id

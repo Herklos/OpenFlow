@@ -6,11 +6,16 @@ import { parse as yaml } from "yaml"
 import { sandboxStatus } from "../../sandbox.ts"
 import { applyPlan, planFiles } from "../../install.ts"
 import { boardRoot, isLinkedWorktree } from "../../root.ts"
+import { readLock } from "../packs/lock.ts"
+import { planAdd } from "../packs/plan.ts"
+import { builtinNames, fetchPack } from "../packs/source.ts"
 import { catalogOf } from "../catalog/cache.ts"
 import { CHOICES, pickModels, type Choice } from "../catalog/pick.ts"
 import { editModels, hasModels, templateModels } from "../catalog/write.ts"
 import { loadConfig } from "../def/index.ts"
 import { sandboxAdvice } from "../run/exec/script.ts"
+import { install, packsDir } from "./packs/add.ts"
+import { showChanges, showPack } from "./packs/show.ts"
 import { CliError, packageRoot, parse, USAGE, version, type Command, type Context } from "./common.ts"
 
 export const PLUGIN_PATH = ".opencode/plugins/openflow.js"
@@ -130,8 +135,21 @@ function advise(context: Context, name: string) {
   }
 }
 
+/** Asked for by name on the command line and shipped with openflow, so it is not asked again. */
+function addBuiltin(context: Context, root: string, name: string) {
+  const lock = readLock(root)
+  if (lock.has(name)) return context.out(`${name} is already installed: openflow packs update ${name}`)
+  const source = { type: "builtin", location: name } as const
+  const pack = fetchPack(source, packsDir(), root)
+  const changes = planAdd(root, lock, pack, source, [])
+  showPack(context, root, loadConfig(root).config, pack)
+  showChanges(context, changes)
+  if (changes.conflicts.length) throw new CliError(`${name} is not installed: see openflow add ${name}`)
+  install(context, root, changes, name)
+}
+
 export const init: Command = async (context, argv) => {
-  const args = parse(argv, { force: "boolean", template: "string", provider: "string", models: "string", list: "boolean" }, 0, 1, USAGE.init)
+  const args = parse(argv, { force: "boolean", template: "string", provider: "string", models: "string", list: "boolean", pack: "string" }, 0, 1, USAGE.init)
   const flag = args.text("provider")
   if (flag !== undefined && !(PROVIDERS as readonly string[]).includes(flag)) throw new CliError(`--provider takes one of ${PROVIDERS.join(", ")}, got ${flag}`)
   const asked = args.text("models")
@@ -141,6 +159,11 @@ export const init: Command = async (context, argv) => {
     for (const line of list(all)) context.out(line)
     return 0
   }
+  const pack = args.text("pack")
+  if (pack !== undefined && args.text("template") !== undefined) throw new CliError("--pack and --template do not go together")
+  if (pack !== undefined && !builtinNames(packsDir()).includes(pack)) {
+    throw new CliError(`--pack takes a built-in pack (${builtinNames(packsDir()).join(", ")}); for a folder or a git address run openflow init, then openflow add ${pack}`)
+  }
   const target = resolve(context.cwd, args.args[0] ?? ".")
   if (existsSync(target) && !statSync(target).isDirectory()) throw new CliError(`${target} is not a directory`)
   mkdirSync(target, { recursive: true })
@@ -148,7 +171,8 @@ export const init: Command = async (context, argv) => {
   if (isLinkedWorktree(target) && dir !== realpathSync(target)) throw new CliError(`${target} is a linked git worktree of ${dir}: run openflow init there`)
 
   const template = args.text("template")
-  const files = template === undefined ? all : closure(all, template)
+  const shared = () => new Map([...all].filter(([path]) => path === "config.yaml" || path === ".gitignore"))
+  const files = pack !== undefined ? shared() : template === undefined ? all : closure(all, template)
   const wanted = Object.fromEntries([...files].map(([path, data]) => [`.flows/${path}`, data]))
   const bundle = join(packageRoot(), "dist", "flow-plugin.js")
   if (existsSync(bundle)) wanted[PLUGIN_PATH] = readFileSync(bundle)
@@ -208,5 +232,6 @@ export const init: Command = async (context, argv) => {
   if (sandboxStatus(loadConfig(dir).config.sandbox) === "unavailable") {
     context.err(`warning: no usable sandbox, so script nodes fail with sandbox_unavailable: ${sandboxAdvice()}, or set "sandbox: false" on them`)
   }
+  if (pack !== undefined) addBuiltin(context, dir, pack)
   return 0
 }

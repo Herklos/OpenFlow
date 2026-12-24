@@ -1,0 +1,21 @@
+version: 1
+title: Chase late payers
+description: Each weekday, draft a reminder for every invoice owed to us that is past due and was not chased for a week. A person sends each one.
+triggers:
+  - { type: schedule, cron: "0 9 * * 1-5" }
+nodes:
+  late:
+    type: record
+    action: find
+    kind: invoice
+    where: "record.direction == 'to_collect' && record.status == 'sent' && record.due && record.due < today() && (!record.chased_on || days_between(record.chased_on, today()) >= 7)"
+    sort: due
+  chase:
+    type: flow
+    flow: chase-invoice
+    for_each: { items: nodes.late.output, on_error: continue, once: "item.id + ' ' + default(item.fields.chased_on, 'never')" }
+    inputs: { invoice: "{{ item.id }}" }
+edges:
+  - late -> chase
+outputs:
+  late: len(nodes.late.output)

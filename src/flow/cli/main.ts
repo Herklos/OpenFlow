@@ -6,6 +6,8 @@ import { board, domain, domains } from "./domains.ts"
 import { create, list, show, validate } from "./flows.ts"
 import { cancel, decide, pause, resume, retry } from "./gestures.ts"
 import { init } from "./init.ts"
+import { add } from "./packs/add.ts"
+import { packs } from "./packs/manage.ts"
 import { kinds, records, search } from "./records/read.ts"
 import { record } from "./records/record.ts"
 import { run } from "./run.ts"
@@ -21,6 +23,8 @@ type Entry = { run: Command; usage: string; summary: string }
 
 const COMMANDS: Record<string, Entry> = {
   init: { run: init, usage: USAGE.init, summary: "Add the templates and the plugin to a project, without overwriting edited files." },
+  add: { run: add, usage: USAGE.add, summary: "Install a pack of flows, kinds and screens; shows what it writes and needs first." },
+  packs: { run: packs, usage: USAGE.packs, summary: "The built-in and installed packs; update or remove one." },
   new: { run: create, usage: USAGE.new, summary: "Write a small commented flow, or a copy of another one." },
   validate: { run: validate, usage: USAGE.validate, summary: "Check flows; problems are printed as file:line:column." },
   list: { run: list, usage: USAGE.list, summary: "The flows, their required inputs, triggers and last run." },

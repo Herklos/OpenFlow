@@ -13,6 +13,7 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | `.flows/records/<kind>/<id>.md` | one record | yes |
 | `.flows/prompts/`, `.flows/scripts/`, `.flows/skills/<name>/SKILL.md` | what nodes refer to | yes |
 | `.flows/tests/<flow>.yaml` | the test cases of a flow, see Testing a flow | yes |
+| `.flows/packs.lock` | the installed packs and the hash of each of their files, see Packs | yes |
 | `.flows/runs/<run-id>/events.ndjson` | hash-chained journal of one run, the source of truth | no |
 | `.flows/runs/<run-id>/nodes/<node>/<visit>[.<index>]/` | `prompt.md`, `output.json`, `log.txt` | no |
 | `.flows/inbox/` | gestures waiting for the host | no |
@@ -265,6 +266,28 @@ Only the host writes them: through a `record` node, or through the `record` gest
 
 `GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more) and `GET /api/flow/records/:id` (with what links to it and the runs that wrote it). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
 
+## Packs
+
+A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ scripts/ tests/`, which go to the same paths under `.flows/`. Writing one: docs/PACKS.md.
+
+| Command | Does |
+| --- | --- |
+| `openflow packs` | the built-in and the installed packs |
+| `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>` |
+| `openflow packs update [name]` | the newer files from where the pack came. `--yes`, `--dry-run` |
+| `openflow packs remove <name>` | deletes the files the lock names that you did not change. `--dry-run` |
+| `openflow init --pack <name>` | config and one built-in pack, without the software templates |
+
+Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase late payers, monthly summary) and `support` (triage, draft and approve a reply, escalate, help pages from solved tickets). A person decides on each invoice and each message to a customer.
+
+- Before anything is written, `add` lists the files, what the pack needs and whether the project has it, its scripts, and what its flows start by themselves or run. Then it asks; without a terminal it needs `--yes`. Nothing from a pack runs at install.
+- A file that is there with other content is a conflict: all are listed and nothing is written, unless `--replace <path>` names each.
+- `update` replaces a file only when it is as the pack wrote it. For one you changed, the new version of a changed file is written beside it as `<file>.new`. A file you deleted stays deleted. A file the pack dropped is deleted when unchanged.
+- Records and runs are never touched.
+- A git address is `https`, `ssh` (also `user@host:path`) or `file`, without a token in it. It is cloned shallow to a temporary folder, with hooks off and no submodules.
+- A pack holds no link, at most 500 files and 10 MB, and writes nothing outside the folders above. Files are not written through a link in the project.
+- A pack is code you take in: a script, a `{run: true}` test or an agent prompt of it acts with your rights once you run it.
+
 ## Testing a flow
 
 `openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows.
@@ -320,6 +343,8 @@ A run is named by its id, by a unique start or end of it, or by `last` (the newe
 With no host running, `decide`, `resume` and `retry` start one for that run (it fires no schedules), apply the gesture, follow the run from its top to its end or to the next question, and exit with the codes of `run`: 0 succeeded, 1 failed, 3 waiting for a person. Like `run`, that host also carries the other unfinished runs and waits for them. `pause` and `cancel` apply and return without starting any node. `--detach` queues the gesture for the next host instead (exit 2). With a host running, gestures go to it as before. A gesture the run cannot take is refused before anything is queued: `retry` of a run that has not ended, `resume` of one that is not paused, `pause` or `cancel` of a finished one. With no host, a subflow run cannot be paused: pause its parent.
 
 When the question was asked inside a subflow, `decide <parent run> <flow node> <choice>` answers it if exactly one waits below that node (`--index` picks the item of a `for_each` node), and otherwise prints the command of each. `status` shows the duration, model, tokens and cost of each node (subflows included, and in the total of the run; the duration counts from the first start, also after a retry), and under `next:` the commands that move the run on, those of questions asked in its subflows included. `log <run> <node>` prints the log, or with `--prompt` or `--output` what the agent was asked and what the node returned; `--visit n` picks an earlier visit. `needs` prints each question in full with its command. `list` shows required inputs, triggers and the last run of each flow. `show <flow> --mermaid` prints the graph as Mermaid.
+
+`add` and `packs` are under Packs.
 
 `new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows.
 

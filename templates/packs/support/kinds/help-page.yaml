@@ -1,0 +1,10 @@
+version: 1
+title: Help pages
+prefix: HELP
+statuses:
+  - { id: draft, title: Draft to check }
+  - { id: published, done: true }
+  - { id: dropped, done: true }
+fields:
+  question: { type: string }
+  ticket: { type: link, kind: ticket }

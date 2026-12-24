@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: the page is saved as a draft
+    inputs: { ticket: TCK-1 }
+    nodes:
+      write: { output: { title: Reset a password, question: How do I reset it?, page: "# Reset" } }
+      save: { output: { id: HELP-4 } }
+    expect:
+      path: [get, write, save]
+      outputs: { page: HELP-4 }

@@ -1,0 +1,26 @@
+version: 1
+cases:
+  - name: a reply a person sent leaves the ticket with the customer
+    inputs: { ticket: TCK-1 }
+    nodes:
+      get: { output: { id: TCK-1, title: Cannot sign in, fields: { category: question, email: a@example.test } } }
+      draft: { output: { reply: Please reset your password. } }
+      check: { output: { verdict: ok, notes: Fine. } }
+      approve: { choice: sent }
+    expect:
+      path: [get, pages, draft, check, approve, answered]
+      skipped: [escalate]
+  - name: a draft can be asked again
+    inputs: { ticket: TCK-1 }
+    nodes:
+      approve: [ { choice: redo, note: Shorter }, { choice: sent } ]
+    expect:
+      visits: { draft: 2, approve: 2 }
+      outputs: { choice: sent }
+  - name: after three drafts it is escalated
+    inputs: { ticket: TCK-1 }
+    nodes:
+      approve: { choice: redo }
+    expect:
+      visits: { draft: 4, escalate: 1 }
+      skipped: [answered]

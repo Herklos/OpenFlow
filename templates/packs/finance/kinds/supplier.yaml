@@ -1,0 +1,11 @@
+version: 1
+title: Suppliers
+prefix: SUP
+title_field: name
+statuses:
+  - { id: active }
+  - { id: blocked, title: Do not pay, done: true }
+fields:
+  name: { type: string, required: true }
+  email: { type: string }
+  notes: { type: string, format: multiline }

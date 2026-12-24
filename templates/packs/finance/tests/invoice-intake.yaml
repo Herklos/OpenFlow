@@ -1,0 +1,21 @@
+# Records are stubbed: a real one would depend on what the project already holds.
+version: 1
+cases:
+  - name: a person approves and the invoice is approved
+    inputs: { path: inbox/invoices/acme.pdf }
+    nodes:
+      read: { output: { supplier: Acme, number: A-12, amount: 120.5, currency: EUR, date: 2026-03-01, due: 2026-03-31 } }
+      save: { output: { id: INV-7 } }
+      approve: { choice: approve }
+    expect:
+      path: [read, save, approve, approved]
+      skipped: [refused]
+      outputs: { decision: approve, invoice: INV-7 }
+  - name: nothing is approved unless a person says so
+    inputs: { path: inbox/invoices/unreadable.pdf }
+    nodes:
+      read: { output: { supplier: "", number: "", amount: 0, currency: "", concerns: This is not an invoice } }
+      save: { output: { id: INV-8 } }
+    expect:
+      path: [approve, refused]
+      skipped: [approved]

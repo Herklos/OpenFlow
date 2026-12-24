@@ -1,0 +1,30 @@
+version: 1
+title: Escalate late tickets
+description: Mark the new tickets that are past their reply date as escalated and tell a person. Nothing is sent to customers.
+triggers:
+  - { type: schedule, every: 1h }
+nodes:
+  late:
+    type: record
+    action: find
+    kind: ticket
+    where: "record.status == 'new' && record.reply_by && record.reply_by < today()"
+    sort: reply_by
+  escalate:
+    type: record
+    action: update
+    kind: ticket
+    for_each: { items: nodes.late.output, once: "item.id" }
+    record: "{{ item.id }}"
+    fields: { status: escalated }
+  tell:
+    type: human
+    prompt: |
+      Past their reply date and now escalated: {{ join(pluck(nodes.late.output, 'id'), ', ') }}.
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - late -> escalate
+  - { from: escalate, to: tell, when: "len(output) > 0" }
+outputs:
+  late: len(nodes.late.output)

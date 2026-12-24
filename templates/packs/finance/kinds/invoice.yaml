@@ -1,0 +1,23 @@
+# Change `unit` to your currency. `direction` says who pays: to_pay (we do) or to_collect (they owe us).
+version: 1
+title: Invoices
+prefix: INV
+statuses:
+  - { id: received, title: To check }
+  - { id: approved, title: "Approved, to pay" }
+  - { id: sent, title: "Sent, awaiting payment" }
+  - { id: paid, done: true }
+  - { id: refused, done: true }
+fields:
+  direction: { type: string, enum: [to_pay, to_collect], default: to_pay }
+  party: { type: string, title: Supplier or customer }
+  supplier: { type: link, kind: supplier }
+  email: { type: string, title: Customer email }
+  number: { type: string, title: Invoice number }
+  amount: { type: number, format: money, unit: EUR }
+  currency: { type: string, title: Currency on the invoice }
+  date: { type: string, format: date }
+  due: { type: string, format: date }
+  file: { type: string }
+  reminders: { type: number, title: Reminders sent, default: 0 }
+  chased_on: { type: string, title: Last drafted a reminder, format: date }

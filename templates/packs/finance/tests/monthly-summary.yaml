@@ -1,0 +1,9 @@
+version: 1
+cases:
+  - name: last month is summed up
+    now: 2026-03-01T08:00
+    nodes:
+      write: { output: { text: "# February" } }
+    expect:
+      path: [period, invoices, month, figures, write]
+      outputs: { summary: "# February" }
