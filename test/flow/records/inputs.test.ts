@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { loadConfig, loadFlow } from "../../../src/flow/def/index.ts"
+import { loadKinds } from "../../../src/flow/records/kinds.ts"
 import { createRecord } from "../../../src/flow/records/write.ts"
 import { prepareFlow } from "../../../src/flow/run/exec/flow.ts"
 import { records } from "./fixture.ts"
@@ -30,4 +31,19 @@ test("a wrong kind, field or type is named when the flow is checked", () => {
   assert.match(problems("type: string, kind: invoice, when: \"record.sttus == 'x'\""), /inputs\.invoice\.when: no field "sttus"/)
   assert.match(problems("type: number, kind: invoice"), /goes with `type: string`/)
   assert.match(problems("type: string, when: \"record.status\""), /only goes with `kind`/)
+})
+
+test("`when` of a record input may read the other inputs", async () => {
+  const when = `supplier: { type: string }\n  invoice: { type: string, kind: invoice, when: "record.supplier == inputs.supplier" }`
+  const p = records({ pay: `version: 1\ninputs:\n  ${when}\nnodes:\n  a: { type: set, values: { x: 1 } }\n`, bad: flow(`type: string, kind: invoice, when: "record.supplier == inputs.nobody"`) })
+  const { config } = loadConfig(p.root)
+  assert.deepEqual(loadFlow(p.root, config, "pay")!.problems, [])
+  assert.match(loadFlow(p.root, config, "bad")!.problems[0]!.message, /unknown input "nobody"/)
+  createRecord(p.writer(), "invoice", { title: "Paper", fields: { supplier: "Acme" } })
+  createRecord(p.writer(), "invoice", { title: "Ink", fields: { supplier: "Other" } })
+  const { queryRecords } = await import("../../../src/flow/records/list.ts")
+  const offered = (inputs?: Record<string, string>) => queryRecords(p.root, loadKinds(p.root), { kind: "invoice", where: "record.supplier == inputs.supplier", inputs }).records.map((r) => r.title)
+  assert.deepEqual(offered({ supplier: "Acme" }), ["Paper"])
+  assert.deepEqual(offered({}), ["Paper", "Ink"])
+  assert.throws(() => offered(), /unknown name "inputs"/)
 })
