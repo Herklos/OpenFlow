@@ -4,6 +4,7 @@ import { loadConfig, renderTemplate } from "../def/index.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { listRecords } from "../records/store.ts"
 import { didYouMean } from "../def/check.ts"
+import { makerOf } from "../catalog/families.ts"
 import { createRecord } from "../records/write.ts"
 import { prepareChild } from "../run/exec/flow.ts"
 import { renderValues } from "../run/exec/record.ts"
@@ -121,6 +122,19 @@ function usesGit(flows: Map<string, FlowDef>, flow: string, seen = new Set<strin
     ("access" in node && node.access === "read") || (node.type === "flow" && usesGit(flows, node.flow, seen)))
 }
 
+/**
+ * No model is asked, so the names flows use (`builder`, `reviewer`) each stand for a maker of their own:
+ * a case is not about which models this project can reach.
+ */
+function standIns(config: FlowsConfig, flows: Map<string, FlowDef>): Pick<FlowsConfig, "models" | "families"> {
+  const used = [...flows.values()].flatMap((def) => def.nodes.flatMap((node) => (node.type === "agent" && node.model && !makerOf(node.model, config) && !node.model.includes("/") ? [node.model] : [])))
+  const names = [...new Set([...Object.keys(config.models ?? {}), ...used])]
+  return {
+    models: Object.fromEntries(names.map((name) => [name, [`openflow-test/${name}/`]])),
+    families: [...names.map((name) => ({ contains: `openflow-test/${name}/`, family: `test-${name}` })), ...config.families],
+  }
+}
+
 /** Ids follow the order of the file, from 1. */
 function seed(root: string, test: Case) {
   if (!test.records) return
@@ -137,7 +151,10 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
   const space = pool.open(whole, whole || usesGit(flows, flow))
   const remove = () => { space.remove(); if (!shared) pool.close() }
   const { root } = space
-  const settings = (): FlowsConfig => ({ ...loadConfig(root).config, worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch })
+  const settings = (): FlowsConfig => {
+    const now = loadConfig(root).config
+    return { ...now, ...standIns(now, flows), worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch }
+  }
 
   try { seed(root, test) } catch (e) {
     remove()
