@@ -112,7 +112,7 @@ An empty string given to an optional number, `date`, `datetime` or `kind` run in
 models: { builder: xai/grok-4.7, reviewer: [openai/gpt-6.2-sol, google/gemini-3-pro] }
 ```
 
-A list is the model and then its fallbacks, which go before the node's own `fallback_models` (those may be names too). A name in the map wins over a model reference spelled the same. A `model` that is not in the map is passed to the provider as written, so a config without `models` behaves as before. Names are resolved when a run is created, subflow runs included, and the run pins the result; the flow files and `openflow validate` see the names. Changing provider means changing the map, not the flows.
+A list is the model and then its fallbacks, which go before the node's own `fallback_models` (those may be names too). A name in the map wins over a model reference spelled the same. A `model` that is not in the map is passed to the provider as written, so a config without `models` behaves as before. Names are resolved when a run is created, subflow runs included, and the run pins the result; the flow files and `openflow validate` see the names. Changing provider means changing the map, not the flows. A name that is not `provider/model` while the default provider is opencode (`sonnet`, `opus` and the other short names of claude) is named by `validate` and `doctor`, with the command that fixes it (`openflow init --models claude`).
 
 ## Expressions and templates
 
@@ -257,6 +257,8 @@ Several attempts at one `agent` step, of which one goes on.
 - `person`: a question with one option per proposal (`decide <run> <node> B`, the note is the reason).
 - `first_valid`: the first, by letter, that passes `check`, an expression over `output`. The node fails when none does.
 - The node's output is the picked one. `nodes.<id>.proposals` lists `{id, model, output, picked, why}`. `status` shows them, and `log <run> <node> --index <n>` what one of them did.
+- When all that are left give the same output, the first is taken without asking anyone, and `why` says so (not with `isolation: worktree`, where what was changed can differ).
+- In the question a person reads each proposal under its own heading, a line per field.
 - A proposal that fails after its `retry` is left out; with one left nothing is asked, with none the node fails.
 - Each proposal and the judge is an attempt of its own: they count against `concurrency`, caps and budgets, and after a restart only those not done are made again.
 - With `isolation: worktree` each works in its own, the judge or person also sees what each changed, and the worktrees and branches of those not picked are deleted. When a loop sends the node round again, the new proposals start from the picked branch as committed.
@@ -428,7 +430,7 @@ Named sources that agents and flows search by words.
 # .flows/config.yaml
 knowledge:
   handbook: { paths: ["docs/**/*.md"] }                                    # files of the project
-  answers: { kind: ticket, where: "record.status == 'solved'" }             # records
+  answers: { kind: ticket, where: "record.status == 'solved'", fields: [summary, reply] }   # records, and only these fields
   decisions: { runs: decision-record }                                     # what succeeded runs of a flow put out
 ```
 
@@ -439,7 +441,7 @@ knowledge:
 
 - A source can also be its own file, `.flows/knowledge/<name>.yaml` with the same keys (`paths`, `kind` and `where`, or `runs`), which is what packs bring. A name the config has too means the config's source, and `validate` warns of it.
 - The search finds words, not meanings (BM25, with no model and no service): a passage that says the same in other words is not found. Case and accents are ignored, and simple endings of English, French, Spanish and German are removed.
-- A source is cut in passages, Markdown by heading, long ones between paragraphs. A passage has an address: `docs/x.md#heading`, a record id, or a run id.
+- A source is cut in passages, Markdown by heading, long ones between paragraphs. A passage has an address: `docs/x.md#heading`, a record id, or a run id. A source of records reads every field and the body unless `fields` names some (`body` is one of the names): name them when records hold people's names or addresses, since passages go to the model. The title is always read.
 - A `search` node gives `[{address, source, title, text, score}]`, the best first: 5 unless `limit` says more, and at most `max_chars` of text when given.
 - An agent with `knowledge:` gets, for each entry, the best passages in its prompt under `## Knowledge`, marked as data and not instructions, each with its address: 5 and 4,000 characters unless `limit` and `max_chars` say otherwise. Without `query` the node's prompt is the question.
 - `cited(nodes.reply.output.text, nodes.find.output)` lists the addresses a text names that were not given: paths, run ids, ids in `[brackets]`, and bare record ids with the prefix of a passage given.
@@ -530,7 +532,7 @@ A note is Markdown of at most 10,000 characters. It does not touch the record fi
 
 A node writes its note once for a run, node and item (the entry keeps them as `source`): not again when the same visit is run again after a crash, nor with the same text when the run is retried. Each round of a loop writes its own.
 
-`openflow kinds`, `records [kind]` (`--where`, `--sort`, `--limit`, `--json`), `records check` (files that do not fit and broken links; exit 1), `record <id>`, `record new <kind> name=value...`, `record set <id> name=value... [--status s]`, `record delete <id>`, `record note <id> "text"`, `record log <id>` (`--json`; newest first). `name=` clears a field; `--body` or `--body-file` writes the text; `--base <hash>` (printed by `record <id>`) refuses the change if the record moved on. `search <words>` looks through records and through run ids, flows and titles (`search --in` is under Knowledge).
+`openflow kinds` (a field with a `format` shows it, `money EUR`, in place of its type), `records [kind]` (`--where`, `--sort`, `--limit`, `--json`), `records check` (files that do not fit and broken links; exit 1), `record <id>`, `record new <kind> name=value...`, `record set <id> name=value... [--status s]`, `record delete <id>`, `record note <id> "text"`, `record log <id>` (`--json`; newest first). `name=` clears a field; `--body` or `--body-file` writes the text; `--base <hash>` (printed by `record <id>`) refuses the change if the record moved on. `search <words>` looks through records and through run ids, flows and titles (`search --in` is under Knowledge).
 
 `GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more) and `GET /api/flow/records/:id` (with what links to it, the runs that wrote it, and `history`: the newest 100 entries of `history_total`, newest first). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
 
@@ -634,8 +636,9 @@ cases:
 
 `openflow eval <name> [--models a,b] [--prompts x.md] [--repeat n] [--max-cost 2]` shows the calls per model and an estimate from catalog prices, then asks; with no terminal it needs `--yes`, and `--dry-run` only shows the plan. A call with no known price is counted as unpriced, never as free. `openflow eval` lists them.
 
-- Each case runs on the engine in a throwaway folder, as a test does: only the evaluated nodes ask a model, once a case also where they have `proposals`; scripts, people and subflows answer as in a test, and tools that write are refused. The folder holds `.flows/` and the opencode settings, or the whole project for a node with `knowledge`, `access` or a worktree, or with `project: true` in the file.
+- Each case runs on the engine in a throwaway folder, as a test does: only the evaluated nodes ask a model, scripts, people and subflows answer as in a test, and tools that write are refused. An evaluation judges one attempt, so `proposals` are left out, and the plan says so. The folder holds `.flows/` and the opencode settings, or the whole project for a node with `knowledge`, `access` or a worktree, or with `project: true` in the file.
 - `--max-cost` and the daily caps are asked before every call, and what was spent counts for the caps like the calls of a run. An evaluation that stops says how far it got.
+- A judge is a model name or a role, whose model and instructions it takes. A failed check shows the value it saw. An amount above zero and under a cent reads `<$0.01`.
 - A judge sees the question, the inputs and the answer, never the model or the prompt name. One of the same family as the judged model is reported.
 - A case that did not run (a provider failed, a judge gave no verdict) is counted apart from one that failed its checks; a reply that breaks the output schema fails. With `repeat` a case reads `3 of 5`.
 - The table is by model and prompt: cases and checks passed, cost, time, and the cases that differ. Each result is kept in `.flows/evals/results/` with hashes of the prompts, the flow and each case. `openflow eval compare <name>` holds the last two against each other (or name two result files) and says which rows are not comparable.
@@ -654,19 +657,23 @@ cases:
 
 A run is named by its id, by a unique start or end of it, or by `last` (the newest top-level run).
 
+Every command that only reads takes `--json`: `list`, `show`, `runs`, `status`, `needs`, `files`, `verify`, `roles`, `packs`, `rules`, `doctor`, and `records`, `stats`, `models` and the rest. `log` prints text as it is.
+
 `run <flow> name=value...` takes inputs as arguments (also `--input`, `--input-file`). A missing or unknown input prints the usage line of the flow with the type, default and description of each input.
 
 With no host running, `decide`, `resume` and `retry` start one for that run (it fires no schedules), apply the gesture, follow the run from its top to its end or to the next question, and exit with the codes of `run`: 0 succeeded, 1 failed, 3 waiting for a person. A run that only waits for a date more than 5 minutes away is left: they say until when, exit 3, and `openflow up` carries it on (`run` does the same). A run of a flow without `outputs:` prints the output of its last node in short: a record as its id and title, a text as its first line. Like `run`, that host also carries the other unfinished runs and waits for them. `pause` and `cancel` apply and return without starting any node. `--detach` queues the gesture for the next host instead (exit 2). With a host running, gestures go to it as before. A gesture the run cannot take is refused before anything is queued: `retry` of a run that has not ended, `resume` of one that is not paused, `pause` or `cancel` of a finished one. With no host, a subflow run cannot be paused: pause its parent.
 
-`decide <run> <choice>`, with no node, answers the question of the run or of its subflows when only one waits. For a question asked inside a subflow, the parent run also takes its node's name or the flow node that called (`--index` picks the item of a `for_each` node); when more than one waits, the command of each is printed. `status` shows the duration, model, tokens and cost of each node (subflows included, and in the total of the run; the duration counts from the first start, also after a retry), and under `next:` the commands that move the run on, those of questions asked in its subflows included. `log <run> <node>` prints the log, or with `--prompt` or `--output` what the agent was asked and what the node returned; `--visit n` picks an earlier visit. `needs` prints each question in full with its command. `list` shows required inputs, triggers and the last run of each flow. `show <flow> --mermaid` prints the graph as Mermaid.
+`decide <run> <choice>`, with no node, answers the question of the run or of its subflows when only one waits. For a question asked inside a subflow, the parent run also takes its node's name or the flow node that called (`--index` picks the item of a `for_each` node); when more than one waits, the command of each is printed. `status` shows the duration, model, tokens and cost of each node (subflows included, and in the total of the run; the duration counts from the first start, also after a retry), and under `next:` the commands that move the run on, those of questions asked in its subflows included. `log <run> <node>` prints the log, or with `--prompt` or `--output` what the agent was asked and what the node returned; `--visit n` picks an earlier visit. `needs` prints each question in full with its command (a pick between proposals by its first line), and so does the end of a `run` that waits, before the command. `status` and `digest` show the first line of a question. `run <flow> --help` lists that flow's inputs (type, required, options, description) with an example command. `list` shows required inputs, triggers and the last run of each flow. `show <flow> --mermaid` prints the graph as Mermaid.
 
 `talk <run> [node]` holds the conversation of a `chat` node in the terminal: type a message, `/done` or another option id (words after it are a note), `/retry` after a failed turn, or `/quit` to leave it waiting; lines may be piped in. `say <run> [node] "text"` sends one message and, like `decide`, carries the run on and prints the reply, also while another host runs the flow (exit 3 while it is the person's turn). `run` in a terminal also asks at a conversation. The gesture is `say {run, node, index?, text}`, also for the web.
 
 `add` and `packs` are under Packs.
 
+Inside a git worktree that has its own `.flows/`, `validate` and `test` check that copy, not the main checkout's, and say so; every other command works on the main checkout.
+
 `new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows; `new --kind <name>` writes a small commented record kind (see Records).
 
-`init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked. A new config for `claude` names its aliases under `models:` (builder `sonnet`, reviewer `opus`, writer `sonnet`), which are one maker: a review with `independent_of` needs another provider. For `codex` and `gemini` the block is commented out, to be filled in. The `mock` provider answers with the smallest value that fits, so lists are empty; `mock: { type: mock, items: 1 }` puts that many items in each.
+`init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked. A new config for `claude` names its aliases under `models:` (builder `sonnet`, reviewer `opus`, writer `sonnet`), which are one maker: a review with `independent_of` needs another provider. For `codex` and `gemini` the block is commented out, to be filled in. The `mock` provider answers with the smallest value that fits, so lists are empty; `mock: { type: mock, items: 1 }` puts that many items in each, and `cost_usd: 0.05` makes each reply cost that, so money limits can be tried without a model.
 
 ## Domains and screens
 
@@ -841,6 +848,8 @@ quiet: "22:00-07:00"
 ```
 
 At `at` each day (or at the next start of a host, when none ran then) the target gets `{id, event: "digest", at, since, project, waiting, failed, spent: {cost_usd, tokens}, rules, text, hint}`: what waits and what of it is late, and since the last digest the runs that failed, the answers of rules and the spend. `text` says it in words. No prompts, inputs or outputs. With nothing to say nothing is sent; `flows` limits it. A target seen for the first time gets its first digest the next time `at` comes. `openflow digest [--days n] [--json]` prints it without sending.
+
+The web page reads and changes `quiet`, the digest entries and `knowledge` through `GET/POST /api/flow/config`, keeping comments and checking the text as reading the file does; a save with a stale `base` is refused. A digest entry from the page takes `on`, `at` and `url`; a command is only written by hand, and command entries stay as they are.
 
 ## Running unattended
 

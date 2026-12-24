@@ -6,6 +6,7 @@ import { gitBin } from "../../root.ts"
 import { SECRETS_FILE, secretsPath, secretStates } from "../connect/secrets.ts"
 import { connectionList } from "../connect/status.ts"
 import { sandboxStatus } from "../../sandbox.ts"
+import { unusableModels } from "../catalog/check.ts"
 import { uncovered } from "../limits/cover.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
@@ -28,18 +29,22 @@ import { suspendedNote } from "./providers/suspended.ts"
 import { spawnSync } from "node:child_process"
 
 export const doctor: Command = async (context, argv) => {
-  parse(argv, {}, 0, 0, USAGE.doctor)
+  const json = parse(argv, { json: "boolean" }, 0, 0, USAGE.doctor).flag("json")
   const root = projectRoot(context.cwd)
   let failed = false
+  const checked: { level: string; name: string; detail: string }[] = []
   const row = (level: "ok" | "warn" | "fail", name: string, detail: string) => {
     failed ||= level === "fail"
-    context.out(`${level.padEnd(4)}  ${name.padEnd(10)} ${detail}`)
+    if (json) checked.push({ level, name, detail })
+    else context.out(`${level.padEnd(4)}  ${name.padEnd(10)} ${detail}`)
   }
   row("ok", "version", `openflow ${version()}, node ${process.versions.node}`)
   const git = spawnSync(gitBin(), ["rev-parse", "--git-dir"], { cwd: root })
   row(git.status === 0 ? "ok" : "warn", "git", git.status === 0 ? "repository" : "not a git repository: worktree nodes will fail")
   const { config, problems } = loadConfig(root)
   for (const p of problems) row(p.severity === "error" ? "fail" : "warn", "config", formatProblem(".flows/config.yaml", p))
+  const unusable = unusableModels(config)
+  for (const p of unusable) row("warn", "models", `${p.path}: ${p.message}`)
   if (!problems.length) row("ok", "config", ".flows/config.yaml")
   const flows = loadFlows(root, config)
   await refreshCatalog(root, config, flows, 60_000)
@@ -83,5 +88,6 @@ export const doctor: Command = async (context, argv) => {
   if (rejected) row("warn", "inbox", `${rejected} rejected files in .flows/inbox/rejected/`)
   const broken = runIds(root).filter((id) => !verifyRun(root, id).ok)
   row(broken.length ? "fail" : "ok", "journals", broken.length ? `broken: ${broken.join(" ")}` : "chains verify")
+  if (json) context.out(JSON.stringify({ ok: !failed, checks: checked }, null, 2))
   return failed ? 1 : 0
 }

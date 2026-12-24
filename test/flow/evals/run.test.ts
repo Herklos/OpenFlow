@@ -115,3 +115,29 @@ test("a flow that lists its nodes, with proposals: each case asks the model of t
   assert.deepEqual(seen.map((r) => r.model).sort(), ["acme/large", "acme/large", "acme/small", "acme/small"])
   assert.ok(result.attempts.every((a) => a.calls === 1 && !Array.isArray(a.output)))
 })
+
+test("proposals are left out and said, a role can judge, and a failed check shows what it saw", async (t) => {
+  const flow = FLOW.replace("    model: writer\n", "    model: writer\n    proposals: { count: 3, pick: person }\n")
+  const evals = EVAL.replace("models: [writer, big]", "models: [writer]").replace(`checks: ["output.category == 'bill'"]`, "checks: [{ judge: editor, ask: Is it right? }]")
+  const p = project(t, { ".flows/flows/triage.yaml": flow, ".flows/evals/triage.yaml": evals, ".flows/roles/editor.md": "---\nmodel: reviewer\n---\nYou are a strict editor." })
+  const plan = planEval(p.root, "triage")
+  assert.equal(plan.total.calls, 3)
+  assert.match(plan.notes.join("\n"), /proposals of sort are left out/)
+  const seen: AgentRequest[] = []
+  const { result } = await runEval(plan, { providers: scripted(seen) })
+  assert.equal(seen.length, 3)
+  const judged = seen.find((r) => r.node === "eval-judge")!
+  assert.equal(judged.model, "openai/gpt-x")
+  assert.match(judged.prompt, /^You are a strict editor\./)
+  assert.deepEqual(result.attempts.map((a) => a.status), ["passed", "failed"])
+  assert.equal(result.attempts[1]!.checks[0]!.why, 'saw output.category is "bill"')
+})
+
+test("a mock with a cost is paid: the plan prices it and --max-cost stops it", async (t) => {
+  const p = project(t, { ".flows/config.yaml": CONFIG.replace("{ type: mock }", "{ type: mock, cost_usd: 0.5 }") })
+  const plan = planEval(p.root, "triage")
+  assert.equal(plan.total.cost_usd, 2)
+  const { result } = await runEval(plan, { maxCost: 1 })
+  assert.equal(result.cost_usd, 1)
+  assert.match(result.stopped!, /--max-cost/)
+})

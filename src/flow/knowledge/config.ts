@@ -14,7 +14,7 @@ function source(problems: Problems, path: string, value: Json): KnowledgeSource 
   if (!isObject(value)) return void problems.error(path, "must be a map with `paths`, `kind` or `runs`")
   const given = ["paths", "kind", "runs"].filter((key) => Object.hasOwn(value, key))
   if (given.length !== 1) return void problems.error(path, "needs exactly one of `paths` (files), `kind` (records) and `runs` (a flow)")
-  knownKeys(problems, path, value, given[0] === "kind" ? ["kind", "where"] : given)
+  knownKeys(problems, path, value, given[0] === "kind" ? ["kind", "where", "fields"] : given)
   const reader = new Reader(problems, path, value)
   if (given[0] === "paths") {
     const paths = reader.strings("paths")
@@ -35,7 +35,9 @@ function source(problems: Problems, path: string, value: Json): KnowledgeSource 
   if (where !== undefined) {
     try { references(where) } catch (error) { problems.error(at(path, "where"), (error as Error).message) }
   }
-  return where === undefined ? { kind } : { kind, where }
+  const fields = reader.strings("fields")
+  if (fields && !fields.length) problems.error(at(path, "fields"), "needs at least one field, or leave it out to read all")
+  return { kind, ...(where === undefined ? {} : { where }), ...(fields ? { fields } : {}) }
 }
 
 export function knowledgeConfig(problems: Problems, value: Json | undefined): Record<string, KnowledgeSource> | undefined {

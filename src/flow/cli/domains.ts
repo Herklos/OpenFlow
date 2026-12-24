@@ -1,4 +1,5 @@
 // `domains`, `domain` and `board`: the screens of .flows/domains/ and of the flows, in a terminal.
+import { usd } from "../limits/price.ts"
 import { loadDomains, loadFlows } from "../def/index.ts"
 import { readLock } from "../packs/lock.ts"
 import { domainDetail, domainSummary, flowScreens, ownerOf, resolveScreen, screenData, type Owner, type ScreenData } from "../screens/index.ts"
@@ -81,7 +82,7 @@ export function age(ms: number | undefined): string {
 function cardLines(card: ScreenCard, heads: Board["card"]): string[] {
   const more = card.active_count > 1 ? ` +${card.active_count - 1}` : ""
   const at = card.active[0] ? `${card.active[0].title}${more}` : card.status
-  const facts = [at, age(card.duration_ms), card.cost_usd ? `$${card.cost_usd.toFixed(2)}` : ""].filter(Boolean).join("  ")
+  const facts = [at, age(card.duration_ms), card.cost_usd ? usd(card.cost_usd) : ""].filter(Boolean).join("  ")
   return [
     `${card.waiting ? "! " : ""}${card.title ?? card.flow}`,
     `${card.title ? `${card.flow}  ` : ""}${facts}`,

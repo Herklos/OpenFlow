@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { boardRoot } from "../../root.ts"
+import { boardRoot, isLinkedWorktree } from "../../root.ts"
 import { didYouMean } from "../def/check.ts"
 import { loadConfig } from "../def/index.ts"
 import { listRuns, readRun } from "../run/index.ts"
@@ -19,17 +19,17 @@ export class CliError extends Error {}
 export const USAGE = {
   init: "init [dir] [--force] [--template <name>] [--provider <opencode|claude|codex|gemini|mock>] [--models <claude|xai|openai|mistral|mixed>] [--pack <name>]... [--list]",
   add: "add <built-in name|folder|git address> [--yes] [--dry-run] [--replace path]...",
-  packs: "packs | packs update [name] [--yes] [--dry-run] | packs remove <name> [--dry-run]",
+  packs: "packs [--json] | packs update [name] [--yes] [--dry-run] | packs remove <name> [--dry-run]",
   new: "new <flow> [--from <flow>] | new --kind <name>",
   validate: "validate [name]",
-  list: "list",
-  show: "show <flow> [--mermaid]",
+  list: "list [--json]",
+  show: "show <flow> [--mermaid] [--json]",
   run: "run <flow> [name=value]... [--input k=v]... [--input-file f] [--title t] [--detach] [--json]",
-  runs: "runs [--flow <name>] [--status <status>]",
-  status: "status <run>",
+  runs: "runs [--flow <name>] [--status <status>] [--json]",
+  status: "status <run> [--json]",
   log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",
-  needs: "needs",
-  files: "files <run> [--copy dir]",
+  needs: "needs [--json]",
+  files: "files <run> [--copy dir] [--json]",
   kinds: "kinds [--json]",
   records: "records [kind] [--where expr] [--sort [-]field] [--limit n] [--json] | records check [kind] | records import <file.csv|json> --kind k [--map \"Column=field\"]... [--key field] [--dry-run] [--skip-invalid] | records export [kind] [--where expr] [--format csv|json]",
   record: "record <id> [--json] | record new <kind> name=value... | record set <id> name=value... | record delete <id> | record note <id> text | record log <id> [--json]  [--status s] [--body text] [--body-file f] [--base hash]",
@@ -38,7 +38,7 @@ export const USAGE = {
   domain: "domain <name> [--json]",
   board: "board [domain|flow] [figures screen] [--json]",
   test: "test [flow] [--case name] [--json] | test --init <flow>",
-  roles: "roles [name]",
+  roles: "roles [name] [--json]",
   stats: "stats [--days n] [--flow name] [--json]",
   eval: "eval [name] [--models a,b] [--prompts a.md,b.md] [--repeat n] [--max-cost dollars] [--dry-run] [--yes] [--json] | eval add <run> <node> [--eval name] | eval compare <name> | eval compare <result> <result>",
   decide: "decide <run> [node] <choice> [--note t] [--field k=v]... [--index n] [--detach]",
@@ -48,20 +48,20 @@ export const USAGE = {
   pause: "pause <run> [--detach]",
   resume: "resume <run> [--detach]",
   retry: "retry <run> [node] [--all] [--yes] [--detach]",
-  verify: "verify [run]",
+  verify: "verify [run] [--json]",
   providers: "providers [--all] [--json] | providers check [id] | providers resume <id>",
   models: "models [provider] [--json]",
   limits: "limits [--json] | limits set <dollars> | limits off, with [--domain d | --flow f | --provider p]",
   connections: "connections [--json] | connections test [name] | connections tools <name> [--json]",
   call: "call <connection> <tool> [name=value]... [--write]",
   mcp: "mcp",
-  doctor: "doctor",
+  doctor: "doctor [--json]",
   backup: "backup [file]",
   restore: "restore <file> [--force]",
   repair: "repair <run>",
   service: "service install [--yes] [--env-file f] | service status | service remove",
   digest: "digest [--days n] [--json]",
-  rules: "rules | rules try | rules log [--days n] [--json]",
+  rules: "rules [--json] | rules try | rules log [--days n] [--json]",
   up: "up [--port n] [--no-web] [--read-only]",
   web: "web [--port n] [--read-only]",
 }
@@ -107,6 +107,20 @@ export function projectRoot(cwd: string): string {
     if (existsSync(join(dir, ".flows"))) return dir
     if (dirname(dir) === dir) throw new CliError(`no .flows/ in ${resolve(cwd)} or above: run openflow init`)
   }
+}
+
+/** For `validate` and `test`: a linked worktree with a `.flows/` of its own is checked as it is, not the main checkout. */
+export function checkedRoot(context: Context): string {
+  if (isLinkedWorktree(context.cwd)) {
+    for (let dir = resolve(context.cwd); ; dir = dirname(dir)) {
+      if (existsSync(join(dir, ".flows", "flows")) || existsSync(join(dir, ".flows", "config.yaml"))) {
+        context.err(`checking the .flows/ of this worktree: ${dir}`)
+        return dir
+      }
+      if (existsSync(join(dir, ".git")) || dirname(dir) === dir) break
+    }
+  }
+  return projectRoot(context.cwd)
 }
 
 export function projectConfig(root: string): FlowsConfig {
@@ -171,6 +185,15 @@ export const clean = (text: string) => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, 
 export const oneLine = (text: string, max = 200) => {
   const line = clean(text).replace(/\s+/g, " ").trim()
   return line.length > max ? `${line.slice(0, max - 3)}...` : line
+}
+
+/** The first line of a question: what a list of them shows. */
+export const headline = (text: string, max = 200) => oneLine(clean(text).trim().split("\n")[0]!, max)
+
+/** A question in full, as lines indented under what names it. */
+export function questionLines(prompt: string): string[] {
+  const text = clean(prompt).trim()
+  return (text.length > 4000 ? `${text.slice(0, 4000)}...` : text).split("\n").map((line) => `  ${line}`.trimEnd())
 }
 
 export function packageRoot(): string {

@@ -19,7 +19,7 @@ import { rules } from "./ops/rules.ts"
 import { digest } from "./ops/digest.ts"
 import { service } from "./ops/service.ts"
 import { backup, repair, restore } from "./ops/backup.ts"
-import { run } from "./run.ts"
+import { flowHelp, run } from "./run.ts"
 import { limits } from "./providers/limits.ts"
 import { models } from "./providers/models.ts"
 import { providers } from "./providers/providers.ts"
@@ -121,6 +121,7 @@ async function main(context: Context, argv: string[]): Promise<number> {
     return 1
   }
   if (rest.includes("--help") || rest.includes("-h")) {
+    if (name === "run" && flowHelp(context, rest)) return 0
     context.out(helpOf(name))
     return 0
   }

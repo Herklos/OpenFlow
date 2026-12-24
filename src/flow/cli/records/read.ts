@@ -29,7 +29,7 @@ export const kinds: Command = (context, argv) => {
     const total = count(name)
     context.out(`${name.padEnd(16)} ${def.prefix}-n  ${total} record${total === 1 ? "" : "s"}${def.title ? `  ${oneLine(def.title, 60)}` : ""}`)
     context.out(`  status: ${def.statuses.map((s) => s.id).join(", ")}`)
-    const fields = Object.entries(def.fields).map(([field, spec]) => `${field} (${spec.type === "link" ? `link to ${spec.kind}${spec.many ? ", many" : ""}` : spec.type}${spec.required ? ", required" : ""})`)
+    const fields = Object.entries(def.fields).map(([field, spec]) => `${field} (${spec.type === "link" ? `link to ${spec.kind}${spec.many ? ", many" : ""}` : `${spec.format ?? spec.type}${spec.unit ? ` ${spec.unit}` : ""}`}${spec.required ? ", required" : ""})`)
     context.out(`  fields: ${fields.join(", ") || "none"}`)
   }
   return all.some((k) => !k.def) ? 1 : 0

@@ -9,6 +9,8 @@ function newestSource(srcDir: string): number {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) walk(path)
+      // The build writes it, and `git checkout` after a build makes it newer than dist/.
+      else if (entry.name === "generated.ts") continue
       else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx") || entry.name === "app.css") {
         const mtime = statSync(path).mtimeMs
         if (mtime > max) max = mtime

@@ -21,6 +21,8 @@ function checkSource(ctx: NodeContext, path: string, name: string) {
   if ("kind" in source) {
     const def = loadKinds(ctx.root).find((k) => k.name === source.kind)?.def
     if (!def) return ctx.problems.error(path, `source "${name}" reads the kind "${source.kind}", which is not in .flows/kinds/ or does not load`)
+    const unknown = source.fields?.find((field) => field !== "body" && !Object.hasOwn(def.fields, field))
+    if (unknown) ctx.problems.error(path, `source "${name}" reads the field "${unknown}", which the kind "${source.kind}" does not have`)
     const wrong = source.where === undefined ? undefined : whereProblem(source.where, [def])
     if (wrong) ctx.problems.error(path, `source "${name}", where: ${wrong}`)
   }

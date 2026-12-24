@@ -18,6 +18,16 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
 const shown = (node: Proposing, output: Json | undefined) =>
   node.output ? JSON.stringify(output ?? null, null, 2) : textOf((output as { text?: Json } | null)?.text ?? output ?? null)
 
+/** For a person: a line per field, and longer texts under their name, in place of JSON. */
+function readable(node: Proposing, output: Json | undefined): string {
+  if (!node.output || !output || typeof output !== "object" || Array.isArray(output)) return shown(node, output)
+  return Object.entries(output).map(([name, value]) => {
+    const list = Array.isArray(value) && value.length && value.every((v) => typeof v !== "object")
+    const text = list ? (value as Json[]).map((v) => `- ${v}`).join("\n") : typeof value === "string" ? value : JSON.stringify(value)
+    return list || text.includes("\n") ? `${name}:\n${text.replace(/^/gm, "  ")}` : `${name}: ${text}`
+  }).join("\n")
+}
+
 /** What a proposal changed in its own worktree, committed or not. */
 export function changesOf(tree: Worktree): string {
   const git = (args: string[]) => spawnSync(gitBin(), args, { cwd: tree.path, encoding: "utf8", timeout: 30_000, env: gitEnv(), maxBuffer: 8 * 1024 * 1024 }).stdout ?? ""
@@ -25,14 +35,14 @@ export function changesOf(tree: Worktree): string {
   return [git(["diff", tree.base, "--"]), ...added.slice(0, 50).map((file) => git(["diff", "--no-index", "--", "/dev/null", file]))].join("")
 }
 
-function section(node: Proposing, meta: NodeMeta, unit: Unit, max: number): string {
+function section(node: Proposing, meta: NodeMeta, unit: Unit, max: number, show = shown): string {
   const tree = meta.worktrees[unitKey(unit.index)]
   const diff = tree ? changesOf(tree) : ""
   const changed = tree ? `\n\nFiles changed:\n\n\`\`\`diff\n${cut(diff, max) || "(none)"}\n\`\`\`` : ""
-  return `### Proposal ${idOf(meta.order!, unit.index!)}\n\n${cut(shown(node, unit.output), max)}${changed}`
+  return `### Proposal ${idOf(meta.order!, unit.index!)}\n\n${cut(show(node, unit.output), max)}${changed}`
 }
 
-const sections = (node: Proposing, meta: NodeMeta, max: number) => succeeded(node, meta).map((unit) => section(node, meta, unit, max)).join("\n\n")
+const sections = (node: Proposing, meta: NodeMeta, max: number, show?: typeof shown) => succeeded(node, meta).map((unit) => section(node, meta, unit, max, show)).join("\n\n")
 
 export function judgeAppendix(fold: Fold, node: Proposing): string {
   let asked = node.prompt
@@ -46,7 +56,7 @@ export function pickRequest(fold: Fold, node: Proposing, since: string): HumanRe
   const ids = succeeded(node, meta).map((unit) => idOf(meta.order!, unit.index!))
   return {
     kind: "human", picking: true, since, fields: {},
-    prompt: mask(`Which proposal of "${node.title ?? node.id}" should go on?\n\n${sections(node, meta, FOR_PERSON)}`),
+    prompt: mask(`Which proposal of "${node.title ?? node.id}" should go on?\n\n${sections(node, meta, FOR_PERSON, readable)}`),
     options: ids.map((id) => ({ id, label: `Proposal ${id}` })),
   }
 }

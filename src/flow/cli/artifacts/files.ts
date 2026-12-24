@@ -8,10 +8,14 @@ import { treeOf } from "../follow.ts"
 const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
 
 export const files: Command = (context, argv) => {
-  const args = parse(argv, { copy: "string" }, 1, 1, USAGE.files)
+  const args = parse(argv, { copy: "string", json: "boolean" }, 1, 1, USAGE.files)
   const root = projectRoot(context.cwd)
   const run = findRun(root, args.args[0]!)
   const found = treeOf(root, run.id).flatMap(artifactsOf)
+  if (args.flag("json") && args.text("copy") === undefined) {
+    context.out(JSON.stringify({ run: run.id, files: found }, null, 2))
+    return 0
+  }
   if (!found.length) {
     context.out(`${run.id} has no files: a node keeps them when it lists them under \`artifacts\``)
     return 0

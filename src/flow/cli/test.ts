@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { SHARE, testInParallel } from "../testing/parallel.ts"
 import { scaffold, testDir, testedFlows, testFlow, validFlows, type CaseResult, type FlowResult } from "../testing/index.ts"
-import { clean, CliError, formatProblem, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "./common.ts"
+import { clean, CliError, formatProblem, oneLine, parse, projectConfig, checkedRoot, USAGE, type Command, type Context } from "./common.ts"
 
 const show = (value: unknown) => oneLine(typeof value === "string" ? value : JSON.stringify(value), 300)
 
@@ -31,7 +31,7 @@ function print(context: Context, result: FlowResult) {
 
 export const test: Command = async (context, argv) => {
   const args = parse(argv, { case: "string", json: "boolean", init: "boolean" }, 0, 1, USAGE.test)
-  const root = projectRoot(context.cwd)
+  const root = checkedRoot(context)
   projectConfig(root)
   const flows = validFlows(root)
   const [name] = args.args

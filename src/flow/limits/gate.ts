@@ -2,7 +2,7 @@
 import type { Caps } from "./caps.ts"
 import { modelKey, type Day, type Entry } from "./ledger.ts"
 import { describe, levelsOf, type Counted, type Level } from "./levels.ts"
-import { kindOf, providerOf } from "./price.ts"
+import { kindOf, providerOf, usd } from "./price.ts"
 import { totalOf, type Priced } from "./totals.ts"
 
 export type Attempt = { flows: string[]; node: string; adapter: string; model?: string }
@@ -13,7 +13,7 @@ export type DayPause = { since: string; level: string; model?: string }
 export type World = Priced & { caps: Caps; day: Day; entries: Entry[]; running: Attempt[]; grant?: Grant }
 export type Verdict = { go: true } | { go: false; wait: true } | { go: false; wait?: false; pause: DayPause; why: string }
 
-export const money = (n: number) => `$${n.toFixed(2)}`
+export const money = (n: number) => usd(n)
 
 const counted = (world: World, attempt: Attempt): Counted => ({ flows: attempt.flows, provider: providerOf(world.config, attempt.adapter, attempt.model) })
 

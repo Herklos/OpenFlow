@@ -1,4 +1,5 @@
 // `openflow stats`: the figures as aligned tables.
+import { usd } from "../limits/price.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import { CliError, oneLine, parse, projectRoot, whole, USAGE, type Command } from "./common.ts"
 
@@ -11,7 +12,7 @@ const duration = (ms: number | null) => {
   return s < 86_400 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m` : `${Math.floor(s / 86_400)}d ${Math.floor(s / 3600) % 24}h`
 }
 const percent = (rate: number | null) => (rate === null ? "-" : `${Math.round(rate * 100)}%`)
-const cost = (usd: number) => `$${usd.toFixed(usd && usd < 1 ? 4 : 2)}`
+const cost = (n: number) => usd(n, n && n < 1 ? 4 : 2)
 
 /** Text columns to the left, figures to the right. */
 function table(head: string[], rows: string[][], text = 1): string[] {

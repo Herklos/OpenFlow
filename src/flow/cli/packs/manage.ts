@@ -13,9 +13,14 @@ function rootOrNone(cwd: string): string | undefined {
   try { return projectRoot(cwd) } catch { return undefined }
 }
 
-function listPacks(context: Context) {
+function listPacks(context: Context, json: boolean) {
   const root = rootOrNone(context.cwd)
   const lock = root === undefined ? new Map() : readLock(root)
+  if (json) {
+    const builtin = builtinNames(packsDir()).map((name) => ({ name, description: readPack(join(packsDir(), name)).manifest.description }))
+    const installed = [...lock].map(([name, one]) => ({ name, version: one.version, source: one.source }))
+    return context.out(JSON.stringify({ builtin, installed }, null, 2))
+  }
   context.out("built in:")
   for (const name of builtinNames(packsDir())) {
     const { manifest } = readPack(join(packsDir(), name))
@@ -26,10 +31,10 @@ function listPacks(context: Context) {
 }
 
 export const packs: Command = async (context, argv) => {
-  const args = parse(argv, { yes: "boolean", "dry-run": "boolean" }, 0, 2, USAGE.packs)
+  const args = parse(argv, { yes: "boolean", "dry-run": "boolean", json: "boolean" }, 0, 2, USAGE.packs)
   const [action, name] = args.args
   if (action === undefined) {
-    listPacks(context)
+    listPacks(context, args.flag("json"))
     return 0
   }
   if ((action !== "update" && action !== "remove") || (action === "remove" && name === undefined)) throw new CliError(`usage: openflow ${USAGE.packs}`)

@@ -24,7 +24,7 @@ const defaults = (): FlowsConfig => ({
 const PROVIDER_KEYS = {
   opencode: ["type", "model", "agent", "url", "password_env", "bin"],
   command: ["type", "command", "model", "prompt", "result", "result_path", "session_path", "cost_path", "resume_args", "env", "sandbox"],
-  mock: ["type", "model", "script", "items"],
+  mock: ["type", "model", "script", "items", "cost_usd"],
 }
 
 const present = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T
@@ -42,7 +42,7 @@ function provider(problems: Problems, path: string, value: Json): ProviderConfig
   if (type === "opencode") {
     return present({ type, model, agent: reader.string("agent"), url: reader.string("url"), password_env: reader.string("password_env"), bin: reader.string("bin") })
   }
-  if (type === "mock") return present({ type, model, script: reader.string("script"), items: reader.int("items", 0) })
+  if (type === "mock") return present({ type, model, script: reader.string("script"), items: reader.int("items", 0), cost_usd: amount(reader, "cost_usd") })
   const command = reader.strings("command")
   if (!command?.length) return void problems.error(at(path, "command"), "a command provider needs a non-empty list of strings")
   return present({
@@ -150,6 +150,19 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   return config
 }
 
+function readInto(problems: Problems, source: string): FlowsConfig {
+  const raw = readYaml(problems, source)
+  const config = raw ? build(problems, raw) : defaults()
+  problems.place()
+  return config
+}
+
+/** The checks of reading the file, on text that is not written yet. */
+export function checkConfig(source: string): { config: FlowsConfig; problems: Problem[] } {
+  const problems = new Problems()
+  return { config: readInto(problems, source), problems: problems.list }
+}
+
 export function loadConfig(root: string): { config: FlowsConfig; problems: Problem[] } {
   const problems = new Problems()
   let source = ""
@@ -158,9 +171,7 @@ export function loadConfig(root: string): { config: FlowsConfig; problems: Probl
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") problems.error("", `cannot read .flows/config.yaml: ${(error as Error).message}`)
   }
-  const raw = readYaml(problems, source)
-  const config = raw ? build(problems, raw) : defaults()
-  problems.place()
+  const config = readInto(problems, source)
   // Every process reads the config first, so every value is masked before anything can print it.
   secretStates(root, config)
   const kept = knowledgeFiles(root, config.knowledge ?? {})

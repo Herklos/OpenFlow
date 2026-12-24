@@ -6,7 +6,7 @@ import type { Json, NodeError } from "../../types.ts"
 import { unitKey, type Fold, type Unit, type Worktree } from "../fold.ts"
 import { scopeOf } from "../scope.ts"
 import type { Picked } from "./fold.ts"
-import { idOf, succeeded, type Proposing } from "./units.ts"
+import { agreed, idOf, succeeded, type Proposing } from "./units.ts"
 
 export type ProposalsResult = { status: "succeeded" | "failed"; output?: Json; error?: NodeError; picked?: Picked }
 
@@ -31,6 +31,7 @@ export function proposalsResult(fold: Fold, node: Proposing): ProposalsResult {
     }
   }
   if (done.length === 1) return take(done[0]!, "the only proposal that succeeded")
+  if (agreed(node, meta)) return take(done[0]!, `all ${done.length} proposals gave the same answer, so nobody was asked`)
   const picker = meta.units[unitKey(count)]!
   if (picker.state !== "done") return { status: "failed", error: picker.error ?? { code: "failed", message: "no proposal was picked" } }
   const answer = picker.output as { pick?: string; why?: string; choice?: string; note?: string; by?: string }

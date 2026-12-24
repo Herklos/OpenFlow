@@ -145,3 +145,13 @@ describe("knowledge files", () => {
     assert.match(wrong[0]!.message, /exactly one of/)
   })
 })
+
+test("a source of records with `fields` gives only those", () => {
+  const p = setup()
+  const read = (fields: string) => {
+    p.write(".flows/config.yaml", `version: 1\nknowledge: { all: { kind: ticket${fields} } }\n`)
+    return ask(p, "late", ["all"])[0]!.text
+  }
+  assert.match(read(""), /money[\s\S]*bank holiday/)
+  assert.match(read(", fields: [topic]"), /^topic: money$/)
+})

@@ -1,5 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
+import type { KnowledgeSource, NotifyOn } from "../types.ts"
 import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 import type { EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 
@@ -76,6 +77,15 @@ export type LimitRow = { level: "all" | "provider" | "domain" | "flow"; name: st
 export type LimitsPayload = { since: string; resets_at: string; unpriced: "ask" | "allow"; uncovered: string[]; rows: LimitRow[] }
 /** PUT /api/flow/limits (write mode): null removes the cap. Answers with the new LimitsPayload; 409 `limits_changed` when `base` is stale. */
 export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; name: string; day_cost_usd: number | null; base: string }
+
+/** GET /api/flow/config. `notify` holds the digest entries; one with `command: true` runs a command, which the page neither sees nor changes. */
+export type DigestEntry = { on: NotifyOn[]; at: string; url?: string; command?: true }
+export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; problems: Problem[] }
+/**
+ * POST /api/flow/config (write mode): what is left out stays. `notify` replaces the digest entries with a url, `knowledge` all sources,
+ * `quiet: null` removes it. Answers with the new ConfigPayload; 409 `config_changed` when `base` is stale, 422 when it would not load.
+ */
+export type SaveConfigBody = { base: string; quiet?: string | null; notify?: { on: NotifyOn[]; at: string; url: string }[]; knowledge?: Record<string, KnowledgeSource> }
 
 export type StatsUsage = { cost_usd: number; input_tokens: number; output_tokens: number }
 /** Rates are 0 to 1, and null when there is nothing to divide by; so are the percentiles. */

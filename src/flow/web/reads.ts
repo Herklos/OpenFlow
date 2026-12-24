@@ -16,6 +16,7 @@ import { roleRows } from "../roles/list.ts"
 import { connectionRows } from "./connections.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import { limits, offered } from "./limits.ts"
+import { configPayload } from "./config.ts"
 import { packList, packPlan } from "./packs.ts"
 import { nodeRead } from "./nodes.ts"
 import { handleRecords } from "./records.ts"
@@ -32,7 +33,7 @@ export type ReadContext = { root: string; write: boolean; version: string; runs:
 
 export const flowPath = (root: string, name: string) => join(root, ".flows", "flows", `${name}.yaml`)
 
-function summaries(ctx: ReadContext): FlowSummary[] {
+export function summaries(ctx: Pick<ReadContext, "root" | "runs">): FlowSummary[] {
   const runs = ctx.runs.list()
   return loadFlows(ctx.root, loadConfig(ctx.root).config).map((flow: LoadedFlow) => {
     const own = runs.filter((r) => r.flow === flow.name)
@@ -207,6 +208,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "stats") return ok(statsPayload(ctx, query))
     if (head === "roles") return ok({ roles: roleRows(ctx.root).map((one) => one.row) })
     if (head === "limits") return ok(limits(ctx.root))
+    if (head === "config") return ok(configPayload(ctx.root))
     if (head === "connections") return ok(connectionRows(ctx.root))
     if (head === "providers") return ok(await providersPayload(ctx.root))
     if (head === "evals") return ok(evalsPayload(ctx.root))

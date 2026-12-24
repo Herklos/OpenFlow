@@ -1,6 +1,7 @@
 // `validate`, `list`, `show` and `new`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { unusableModels } from "../catalog/check.ts"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
@@ -11,12 +12,14 @@ import { roleRows } from "../roles/list.ts"
 import { roleFile } from "../roles/load.ts"
 import { listRuns } from "../run/index.ts"
 import { cronWords } from "../host/cron-words.ts"
+import { summaries } from "../web/reads.ts"
+import { createRunIndex } from "../web/runs.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
-import { CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, type Command, type Context } from "./common.ts"
+import { checkedRoot, CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, type Command, type Context } from "./common.ts"
 
 export const validate: Command = async (context, argv) => {
   const args = parse(argv, {}, 0, 1, USAGE.validate)
-  const root = projectRoot(context.cwd)
+  const root = checkedRoot(context)
   const config = projectConfig(root)
   const [name] = args.args
   const all = loadFlows(root, config)
@@ -24,7 +27,7 @@ export const validate: Command = async (context, argv) => {
   const domains = loadDomains(root, all).filter((domain) => name === undefined || domain.name === name)
   const kinds = loadKinds(root).filter((kind) => name === undefined || kind.name === name)
   const flows = name === undefined ? all : domains.length || kinds.length ? all.filter((flow) => flow.name === name) : [pickFlow(all, name)]
-  for (const p of loadConfig(root).problems) context.out(formatProblem(".flows/config.yaml", p))
+  for (const p of [...loadConfig(root).problems, ...unusableModels(config)]) context.out(formatProblem(".flows/config.yaml", p))
   let failed = false
   for (const kind of kinds) {
     for (const p of kind.problems) context.out(formatProblem(kind.file, p))
@@ -70,9 +73,13 @@ function triggerText(trigger: Trigger): string {
 }
 
 export const list: Command = (context, argv) => {
-  parse(argv, {}, 0, 0, USAGE.list)
+  const args = parse(argv, { json: "boolean" }, 0, 0, USAGE.list)
   const root = projectRoot(context.cwd)
   const flows = loadFlows(root, projectConfig(root))
+  if (args.flag("json")) {
+    context.out(JSON.stringify({ flows: summaries({ root, runs: createRunIndex(root) }) }, null, 2))
+    return 0
+  }
   if (!flows.length) context.out("no flows in .flows/flows/")
   const runs = listRuns(root)
   for (const flow of flows) {
@@ -121,11 +128,15 @@ function detail(node: FlowNode): string {
 }
 
 export const show: Command = (context, argv) => {
-  const args = parse(argv, { mermaid: "boolean" }, 1, 1, USAGE.show)
+  const args = parse(argv, { mermaid: "boolean", json: "boolean" }, 1, 1, USAGE.show)
   const root = projectRoot(context.cwd)
   const flow = pickFlow(loadFlows(root, projectConfig(root)), args.args[0]!)
   if (!flow.def) throw new CliError(`${flow.name} is invalid: openflow validate ${flow.name}`)
   const def = flow.def
+  if (args.flag("json")) {
+    context.out(JSON.stringify({ flow }, null, 2))
+    return 0
+  }
   if (args.flag("mermaid")) {
     context.out(mermaid(def))
     return 0

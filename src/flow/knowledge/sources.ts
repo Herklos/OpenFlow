@@ -49,15 +49,15 @@ function files(root: string, globs: string[], skipped: string[]): Doc[] {
   })
 }
 
-function records(root: string, kind: string, where: string | undefined, skipped: string[]): Doc[] {
+function records(root: string, { kind, where, fields: only }: Extract<KnowledgeSource, { kind: string }>, skipped: string[]): Doc[] {
   const found = queryRecords(root, loadKinds(root), { kind, where })
   const broken = found.records.filter((r) => r.broken)
   if (broken.length) skipped.push(`left out, they do not fit their kind: ${broken.map((r) => r.id).join(", ")}`)
   return found.records.filter((r) => !r.broken).map((record): Doc => {
-    const fields = Object.entries(record.fields).flatMap(([name, value]) => (value === null || value === "" ? [] : [`${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`]))
-    const text = [...fields, "", record.body].join("\n")
+    const fields = Object.entries(record.fields).flatMap(([name, value]) => (value === null || value === "" || (only && !only.includes(name)) ? [] : [`${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`]))
+    const text = [...fields, "", ...(!only || only.includes("body") ? [record.body] : [])].join("\n")
     const load = () => ({ text: `${record.title}\n${text}`, cut: () => markdown(text).map((c) => ({ ...c, anchor: "", title: [record.title, c.title].filter(Boolean).join(" > ") })) })
-    return { key: record.id, stamp: record.hash, load }
+    return { key: record.id, stamp: only ? `${record.hash}:${only.join()}` : record.hash, load }
   })
 }
 
@@ -80,6 +80,6 @@ function runs(root: string, flow: string): Doc[] {
 
 export function documents(root: string, source: KnowledgeSource, skipped: string[]): Doc[] {
   if ("paths" in source) return files(root, source.paths, skipped)
-  if ("kind" in source) return records(root, source.kind, source.where, skipped)
+  if ("kind" in source) return records(root, source, skipped)
   return runs(root, source.runs)
 }

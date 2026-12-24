@@ -105,6 +105,6 @@ export class MockProvider implements AgentProvider {
     const session = request.session ?? `mock-${request.run}-${request.node}-${++this.count}`
     onEvent({ kind: "text", text, session })
     const model = request.model ?? this.config.model
-    return { text, session, ...(model ? { model } : {}), usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 } }
+    return { text, session, ...(model ? { model } : {}), usage: { input_tokens: 0, output_tokens: 0, cost_usd: this.config.cost_usd ?? 0 } }
   }
 }
