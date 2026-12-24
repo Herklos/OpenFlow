@@ -4,6 +4,7 @@ import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
 import { DecideForm } from "../forms/decide-form"
+import { Talk } from "../forms/talk"
 import { ResendDialog } from "../forms/resend-dialog"
 import { elapsed, plural, usageText } from "../model/format.ts"
 import { errorText, nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
@@ -35,7 +36,9 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
   const clock = useNow(!past && (state.status === "running" || state.status === "waiting"))
   const now = at ?? clock
   const waiting = state.status === "waiting" || state.status === "interrupted"
-  const requests = waiting && !past ? requestsFor(run, node, state, flow.needs) : []
+  // A conversation is drawn as one, also when the agent is to speak or when it has ended.
+  const chats = node.type === "chat" ? (state.chat ?? []) : []
+  const requests = waiting && !past && !chats.length ? requestsFor(run, node, state, flow.needs) : []
   const attempts = state.attempts
   const usage = attempts.reduce((sum, a) => ({
     input_tokens: a.usage?.input_tokens === undefined ? sum.input_tokens : (sum.input_tokens ?? 0) + a.usage.input_tokens,
@@ -63,9 +66,15 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
   return (
     <div className="of-panel-body">
       <Status status={state.status} size={15} label={decided(node, state)} />
+      {node.type === "chat" ? chats.map((chat) => (
+        <section key={`chat ${state.visit} ${chat.index ?? ""}`}>
+          <h3>{chat.index === undefined ? "Conversation" : `Conversation, item ${chat.index + 1}`}</h3>
+          <Talk run={run} node={node} chat={chat} at={at} />
+        </section>
+      )) : null}
       {requests.map((need) => (
         <section key={`${need.run}/${need.node}/${need.index ?? ""}`} className="of-decide">
-          <h3>{need.index === undefined ? (need.request.kind === "interrupted" ? "This step was interrupted" : "Your decision") : `Your decision, item ${need.index + 1}`}</h3>
+          <h3>{need.index === undefined ? (need.request.kind === "interrupted" ? "This step was interrupted" : need.request.kind === "tool" ? "The agent asks to use a tool" : need.request.chat ? "Conversation" : "Your decision") : `Your decision, item ${need.index + 1}`}</h3>
           {need.run === run.id ? null : <Text size={13} tone="ink2">Asked by <TextLink href={`/run?id=${encodeURIComponent(need.run)}&node=${encodeURIComponent(need.node)}`}>{need.title ?? need.flow}</TextLink></Text>}
           <DecideForm need={need} />
         </section>
@@ -113,7 +122,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
             <Button disabled={Boolean(flow.blocked)} busy={busy === "retry"} onPress={() => { void send({ type: "retry", run: run.id, node: node.id, ...(eachItem ? { all: true } : {}) }, `Retrying from ${node.id}.`) }}>{eachItem ? "Run every item again" : "Retry from this step"}</Button>
           </Row>
           <Text size={12} tone="ink2">{flow.blocked || (failed ? "A retry keeps the items that finished. Either way, what follows runs again." : "Keeps the outputs before it and runs it and what follows again.")}</Text>
-      <ResendDialog gesture={gesture} />
+          <ResendDialog gesture={gesture} />
           {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
         </section>
       ) : null}

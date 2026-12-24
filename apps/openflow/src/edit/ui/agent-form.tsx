@@ -1,13 +1,14 @@
-// An agent step: who does it, what it is told, and what it must answer.
+// An agent step and a conversation: who does it, what it is told, and what it must answer.
 import { Button, Select } from "../../ui"
 import { references } from "../model/available.ts"
 import { isRaw } from "../model/doc.ts"
 import { setField } from "../model/fields.ts"
 import type { useLookups } from "../state/use-lookups.ts"
 import { CommonSettings } from "./common-settings"
-import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, Setting, TextSetting, asText, type Bound } from "./controls"
-import { PairsEditor, ShapeEditor } from "./lists"
+import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, NumberSetting, Setting, TextSetting, asText, type Bound } from "./controls"
+import { ChoicesEditor, PairsEditor, ShapeEditor } from "./lists"
 import { OutputFiles } from "./steps/more-settings"
+import { GrantsSetting, KnowledgeSetting } from "./steps/reach"
 
 export type Lookups = ReturnType<typeof useLookups>
 
@@ -44,7 +45,7 @@ export function Prompt({ bound, label, refs }: { bound: Bound; label: string; re
   const id = bound.target.kind === "node" ? bound.target.id : ""
   if (file === undefined) return <LongSetting bound={bound} path={["prompt"]} label={label} rows={10} refs={refs} />
   const node = bound.editor.def?.nodes.find((n) => n.id === id)
-  const known = node && (node.type === "agent" || node.type === "human") ? node.prompt : ""
+  const known = node && (node.type === "agent" || node.type === "human" || node.type === "chat") ? node.prompt : ""
   const inline = () => bound.editor.apply((text) => setField(setField(text, bound.target, ["prompt_file"], undefined), bound.target, ["prompt"], known || "Describe the task."), "Write the prompt in the flow")
   return (
     <div className="of-ed-setting">
@@ -54,19 +55,15 @@ export function Prompt({ bound, label, refs }: { bound: Bound; label: string; re
   )
 }
 
-export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
-  const id = bound.target.kind === "node" ? bound.target.id : ""
-  const model = bound.editor.model!
-  const refs = references(model, id)
+const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : typeof value === "string" ? [value] : [])
+
+/** Who does the work and what it may reach: the same for a step and for a conversation. */
+function Worker({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
   const chosen = bound.get(["provider"])
   const provider = lookups.providers.find((p) => (chosen ? p.name === chosen : p.default))
   const usual = lookups.providers.find((p) => p.default)
-  const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : typeof value === "string" ? [value] : [])
-  const others = model.nodes.filter((n) => n.id !== id && n.effective.type === "agent").map((n) => n.id)
-  const independent = list(bound.get(["independent_of"]))
   return (
     <>
-      <Prompt bound={bound} label="Instructions" refs={refs} />
       <ChoiceSetting
         bound={bound}
         path={["provider"]}
@@ -76,20 +73,70 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
       />
       <TextSetting bound={bound} path={["model"]} label="Model" placeholder={provider?.model ?? "The provider's model"} mono />
       <CheckList label="Skills" name="skills" options={lookups.skills} chosen={list(bound.get(["skills"]))} problems={bound.problems("skills")} empty="This project has no skills under .flows/skills/." onChange={(next) => bound.set(["skills"], next, "Change skills")} />
+      <KnowledgeSetting bound={bound} sources={lookups.knowledge} />
+      <GrantsSetting bound={bound} />
+    </>
+  )
+}
+
+function WorkerMore({ bound }: { bound: Bound }) {
+  return (
+    <>
+      <TextSetting bound={bound} path={["agent"]} label="Agent profile" />
+      {bound.get(["system_file"]) !== undefined ? <TextSetting bound={bound} path={["system_file"]} label="System prompt file" mono /> : <LongSetting bound={bound} path={["system"]} label="System prompt" rows={3} />}
+      <PairsEditor bound={bound} path={["env"]} title="Environment variables" add="Add a variable" empty="None." base="NAME" />
+    </>
+  )
+}
+
+const Fallbacks = ({ bound }: { bound: Bound }) => <ListSetting bound={bound} path={["fallback_models"]} label="Fallback models" hint="Tried in order when the provider fails. Separate with commas." />
+
+export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
+  const id = bound.target.kind === "node" ? bound.target.id : ""
+  const model = bound.editor.model!
+  const refs = references(model, id)
+  const others = model.nodes.filter((n) => n.id !== id && n.effective.type === "agent").map((n) => n.id)
+  const independent = list(bound.get(["independent_of"]))
+  return (
+    <>
+      <Prompt bound={bound} label="Instructions" refs={refs} />
+      <Worker bound={bound} lookups={lookups} />
       <ShapeEditor bound={bound} path={["output"]} title="Answer it must give" />
       <Workspace bound={bound} own />
       {others.length || independent.length ? (
         <CheckList label="Must use a different model family than" name="independent_of" options={others} chosen={independent} problems={bound.problems("independent_of")} empty="" onChange={(next) => bound.set(["independent_of"], next, "Change the model family rule")} />
       ) : null}
       <More>
-        <ListSetting bound={bound} path={["fallback_models"]} label="Fallback models" hint="Tried in order when the provider fails. Separate with commas." />
+        <Fallbacks bound={bound} />
         <ChoiceSetting bound={bound} path={["session"]} label="Later visits" fallback="new" options={[{ value: "new", label: "Start a new session" }, { value: "continue", label: "Continue the first session" }]} />
         <CommonSettings bound={bound} refs={refs} />
         <OutputFiles bound={bound} />
-        <TextSetting bound={bound} path={["agent"]} label="Agent profile" />
-        {bound.get(["system_file"]) !== undefined ? <TextSetting bound={bound} path={["system_file"]} label="System prompt file" mono /> : <LongSetting bound={bound} path={["system"]} label="System prompt" rows={3} />}
-        <PairsEditor bound={bound} path={["env"]} title="Environment variables" add="Add a variable" empty="None." base="NAME" />
+        <WorkerMore bound={bound} />
         {isRaw(bound.get(["options"])) ? <p className="of-ed-hint">This step passes extra options to the provider. Edit them in the YAML tab.</p> : null}
+      </More>
+    </>
+  )
+}
+
+/** A conversation: what the agent is after, who starts, and what comes out of it. */
+export function ChatForm({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
+  const refs = references(bound.editor.model!, bound.target.kind === "node" ? bound.target.id : "")
+  return (
+    <>
+      <Prompt bound={bound} label="Instructions for the agent" refs={refs} />
+      <ChoiceSetting bound={bound} path={["opens"]} label="Who speaks first" fallback="agent" options={[{ value: "agent", label: "The agent" }, { value: "person", label: "The person" }]} />
+      <ShapeEditor bound={bound} path={["output"]} title="What it writes down at the end" empty="Nothing. Add fields, and the agent fills them in from the conversation for the person to confirm." />
+      <ChoicesEditor bound={bound} usual={[{ id: "done", label: "Done" }]} title="Ways to end it" />
+      <Worker bound={bound} lookups={lookups} />
+      <TextSetting bound={bound} path={["assignee"]} label="Who is asked" placeholder="Ana" hint="A name, shown with the conversation and sent in notifications." />
+      <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d or 4h, or a value that gives a date." />
+      <More>
+        <NumberSetting bound={bound} path={["max_turns"]} label="Answers of the agent at most" placeholder="40" />
+        <TextSetting bound={bound} path={["remind"]} label="Remind" placeholder="1d" hint="Such as 1d, or a value that gives a date." />
+        <Fallbacks bound={bound} />
+        <Workspace bound={bound} own={false} />
+        <CommonSettings bound={bound} refs={refs} />
+        <WorkerMore bound={bound} />
       </More>
     </>
   )

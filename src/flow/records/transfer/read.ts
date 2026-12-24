@@ -9,7 +9,7 @@ import { RecordError } from "../store.ts"
 /** `row` as a spreadsheet numbers it (the first row of names is 1); for JSON the place in the list, from 1. */
 export type ImportRow = { row: number; values: Record<string, Json> }
 /** `delimiter` is there for CSV only: every value is then text, to be read by the field's type. */
-export type ImportFile = { columns: { column: string; field: string | null }[]; rows: ImportRow[]; delimiter?: string }
+export type ImportFile = { columns: { column: string; field: string | null; /** The first value in it. */ sample?: string }[]; rows: ImportRow[]; delimiter?: string }
 export type ImportFormat = "csv" | "json"
 
 /** Written by the engine, so they are passed over without a word. */
@@ -47,6 +47,11 @@ export function mapColumns(def: KindDef, columns: string[], map: Record<string, 
   return out
 }
 
+function sampleOf(rows: ImportRow[], column: string): { sample?: string } {
+  const value = rows.map((row) => (Object.hasOwn(row.values, column) ? row.values[column] : undefined)).find((v) => v !== undefined && v !== null && v !== "")
+  return value === undefined ? {} : { sample: (typeof value === "string" ? value : JSON.stringify(value)).slice(0, 100) }
+}
+
 function jsonRows(text: string): Record<string, Json>[] {
   let value: unknown
   try { value = JSON.parse(stripBom(text)) } catch (error) { throw bad(`the file is not JSON: ${(error as Error).message}`) }
@@ -74,7 +79,7 @@ export function readImport(def: KindDef, text: string, format: ImportFormat, map
   const mapped = mapColumns(def, columns, map)
   if (rows.length && !mapped.some((c) => c.field)) throw bad(`no column is a field of kind "${def.name}" (${columns.join(", ")}): use --map "<column>=<field>"`)
   return {
-    columns: mapped.filter((c) => c.field || !BOOKKEEPING.includes(c.column)),
+    columns: mapped.filter((c) => c.field || !BOOKKEEPING.includes(c.column)).map((c) => ({ ...c, ...sampleOf(rows, c.column) })),
     rows: rows.map(({ row, values }) => ({ row, values: Object.fromEntries(mapped.flatMap((c) => (c.field && Object.hasOwn(values, c.column) ? [[c.field, values[c.column]!]] : []))) })),
     ...(delimiter === undefined ? {} : { delimiter }),
   }

@@ -51,6 +51,8 @@ export type NeedsPayload = { needs: NeedItem[]; suspended: SuspendedProvider[] }
 export type ProvidersPayload = {
   providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]
   skills: string[]
+  /** Names of the knowledge sources in the config. */
+  knowledge?: string[]
   /** Providers not used until a person lifts them with `openflow providers resume`. */
   suspended?: SuspendedProvider[]
   catalog?: { at: string; source: "server" | "cli" }
@@ -263,7 +265,7 @@ export type PlanRow = { row: number; action: "create" | "update" | "same" | "ref
 /** `POST /api/flow/records/import` with `{kind, text, format, map?, key?, skip_invalid?}` gives the plan; with `confirm: token` it writes (`done`, or `queued` when the host has not answered). */
 export type RecordImportPayload = {
   kind: string
-  columns: { column: string; field: string | null }[]
+  columns: { column: string; field: string | null; sample?: string }[]
   rows: PlanRow[]
   token: string
   done?: { created: string[]; updated: string[]; unchanged: number; refused: PlanRow[] }

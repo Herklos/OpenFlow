@@ -143,7 +143,7 @@ async function providersPayload(root: string): Promise<ProvidersPayload> {
   const key = `${root}\0${JSON.stringify(loadConfig(root).config.providers)}`
   let hit = providerChecks.get(key)
   if (!hit || Date.now() - hit.at > PROVIDERS_TTL_MS) providerChecks.set(key, hit = { at: Date.now(), value: checkProviders(root) })
-  return { providers: await hit.value, skills: listSkills(root), suspended: suspendedProviders(root), ...await offered(root) }
+  return { providers: await hit.value, skills: listSkills(root), knowledge: Object.keys(loadConfig(root).config.knowledge ?? {}), suspended: suspendedProviders(root), ...await offered(root) }
 }
 
 export function screens(ctx: ReadContext): ScreenData {

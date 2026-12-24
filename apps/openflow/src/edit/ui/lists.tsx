@@ -44,7 +44,7 @@ function ValueText({ value, label, onChange }: { value: Plain | undefined; label
   return <div onBlur={() => setTyped(null)}><Input label={label} value={typed ?? shown} onChange={change} /></div>
 }
 
-export function ShapeEditor({ bound, path, title }: { bound: Bound; path: Path; title: string }) {
+export function ShapeEditor({ bound, path, title, empty = "Free text. Add fields to require a structured answer that later steps can read." }: { bound: Bound; path: Path; title: string; empty?: string }) {
   const value = bound.get(path)
   const fields = fieldsOf(value)
   const [yaml, setYaml] = useState<string | null>(null)
@@ -80,7 +80,7 @@ export function ShapeEditor({ bound, path, title }: { bound: Bound; path: Path; 
   return (
     <section className="of-ed-section" onBlur={bound.editor.seal}>
       <Head title={title} name={path.join(".")} />
-      {rows.length ? null : <p className="of-ed-hint">Free text. Add fields to require a structured answer that later steps can read.</p>}
+      {rows.length ? null : <p className="of-ed-hint">{empty}</p>}
       {rows.map((field, i) => (
         <div className="of-ed-item" key={i}>
           <div className="of-ed-cols">
@@ -155,10 +155,12 @@ export function PairsEditor({ bound, path, title, add, empty, base = "name", ini
 
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
 
-export function ChoicesEditor({ bound }: { bound: Bound }) {
+/** `usual`: the choices there are when none are written. */
+export function ChoicesEditor({ bound, usual = [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }], title = "Choices" }: { bound: Bound; usual?: { id: string; label: string }[]; title?: string }) {
+  const ids: Plain[] = usual.map((o) => o.id)
   const value = bound.get(["options"])
   const written = Array.isArray(value) ? value : []
-  const rows = (written.length ? written : ["approve", "reject"]).map((o) => (isRaw(o) ? o : { id: asText(o), label: asText(o) }))
+  const rows = (written.length ? written : ids).map((o) => (isRaw(o) ? o : { id: asText(o), label: asText(o) }))
   // Editing a default choice writes the list out in full first.
   const set = (i: number, key: "id" | "label" | "recommended", next: Plain | undefined) => {
     const option = written[i]
@@ -167,11 +169,11 @@ export function ChoicesEditor({ bound }: { bound: Bound }) {
     all[i] = { ...rows[i], [key]: next ?? "" }
     bound.set(["options"], all, "Change a choice")
   }
-  const remove = (i: number) => bound.set(["options"], (written.length ? written : ["approve", "reject"]).filter((_, at) => at !== i), "Remove a choice")
+  const remove = (i: number) => bound.set(["options"], (written.length ? written : ids).filter((_, at) => at !== i), "Remove a choice")
   return (
     <section className="of-ed-section" onBlur={bound.editor.seal}>
-      <Head title="Choices" name="options" />
-      {written.length ? null : <p className="of-ed-hint">Approve and reject, unless you change them.</p>}
+      <Head title={title} name="options" />
+      {written.length ? null : <p className="of-ed-hint">{usual.map((o) => o.label).join(" and ")}, unless you change it.</p>}
       {rows.map((option, i) => (
         <div className="of-ed-item" key={i}>
           <div className="of-ed-cols">
@@ -185,7 +187,7 @@ export function ChoicesEditor({ bound }: { bound: Bound }) {
         </div>
       ))}
       <Problem bound={bound} path="options" />
-      <Button small onPress={() => bound.set(["options"], [...(written.length ? written : ["approve", "reject"]), freeName(rows.map((o) => asText(o.id)), "choice")], "Add a choice")}>Add a choice</Button>
+      <Button small onPress={() => bound.set(["options"], [...(written.length ? written : ids), freeName(rows.map((o) => asText(o.id)), "choice")], "Add a choice")}>Add a choice</Button>
     </section>
   )
 }

@@ -7,7 +7,7 @@ export function useLookups() {
   const { client } = useFlow()
   const providers = useResource<ProvidersPayload>(client, "/providers", "")
   const flows = useResource<FlowsPayload>(client, "/flows", "")
-  return { providers: providers.data?.providers ?? [], skills: providers.data?.skills ?? [], flows: flows.data?.flows ?? [] }
+  return { providers: providers.data?.providers ?? [], skills: providers.data?.skills ?? [], knowledge: providers.data?.knowledge ?? [], flows: flows.data?.flows ?? [] }
 }
 
 export function useSubflow(name: string) {

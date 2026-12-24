@@ -42,6 +42,11 @@ function view(node: FlowNode, value: Json, exit: number | undefined, label: stri
     const { headers: _, ...reply } = value
     return <Value value={reply} label={label} />
   }
+  // The choice is in the status line, and the talk is above: what is left is what the agent wrote.
+  if (node.type === "chat" && isObj(value)) {
+    const { choice: _choice, turns: _turns, ...written } = value
+    return Object.keys(written).length ? <Value value={written} schema={node.output} label={label} /> : <Text size={13} tone="ink2">Ended with: {choiceLabel(node, value)}</Text>
+  }
   const shown = <Value value={value} schema={schemaOf(node)} label={label} />
   if (node.type !== "script") return shown
   const streams = isObj(value) && typeof value.stdout === "string" && typeof value.stderr === "string" ? value : undefined

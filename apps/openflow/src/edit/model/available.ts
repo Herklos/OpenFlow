@@ -13,6 +13,9 @@ function outputsOf(raw: Record<string, Plain>): string[] {
   if (raw.type === "http") return ["status", "headers", "body", ...properties(raw.output).map(([name]) => `body.${name}`)]
   // A search gives a list, so it has no fields of its own; a deletion is not promised anything.
   if (raw.type === "record") return raw.action === "create" || raw.action === "update" || raw.action === "get" || raw.action === "note" ? ["id", "title", "status"] : []
+  if (raw.type === "chat") return ["choice", "turns", ...properties(raw.output).map(([name]) => name)]
+  if (raw.type === "file" && (raw.action === "write" || raw.action === "append" || raw.action === "move")) return ["path"]
+  if (raw.type === "search") return []
   if (isRaw(raw.output)) return properties(raw.output).map(([name]) => name)
   if (raw.type === "agent") return ["text"]
   if (raw.type === "script") return raw.output_as === "json" ? [] : ["stdout", "stderr", "exit_code"]
@@ -48,9 +51,9 @@ export function references(model: Model, node: string): Ref[] {
 export function conditions(model: Model, from: string): string[] {
   const source = model.nodes.find((n) => n.id === from)?.effective
   if (!source) return []
-  if (source.type === "human") {
+  if (source.type === "human" || source.type === "chat") {
     const options = model.def.nodes.find((n) => n.id === from)
-    return options?.type === "human" ? options.options.map((o) => `output.choice == '${o.id}'`) : []
+    return options?.type === "human" || options?.type === "chat" ? options.options.map((o) => `output.choice == '${o.id}'`) : []
   }
   return properties(source.output).flatMap(([name, spec]) => {
     if (!isRaw(spec)) return []

@@ -8,6 +8,8 @@ import { coerceForm, initialForm, untouched, type FormValues } from "../model/in
 import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
 import { Field, TextArea } from "../ui/field"
+import { ToolCall } from "../blocks/tool-call"
+import { TalkRequest } from "./talk"
 import { Fold } from "../data/fold"
 import { Markdown } from "../ui/markdown.ts"
 import { Row } from "../ui/row"
@@ -42,7 +44,7 @@ function marked(request: NeedItem["request"]): NeedItem["request"]["fields"] {
 }
 
 /** A waiting request: what is asked, the choices, a note and any fields. `listed`: the row above says who and by when. */
-export function DecideForm({ need, listed, onDone }: { need: NeedItem; listed?: boolean; onDone?: () => void }) {
+function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; onDone?: () => void }) {
   const { blocked } = useFlow()
   const { send, busy, error } = useGesture()
   const [note, setNote] = useState("")
@@ -78,7 +80,7 @@ export function DecideForm({ need, listed, onDone }: { need: NeedItem; listed?: 
   return (
     <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
       {listed ? null : <RequestFacts request={need.request} />}
-      <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>
+      {need.request.call ? <ToolCall call={need.request.call} /> : <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>}
       <InputsForm specs={marked(need.request)} values={values} errors={errors} onChange={change} />
       {noting ? (
         <Field label="Note (optional)">
@@ -101,6 +103,17 @@ export function DecideForm({ need, listed, onDone }: { need: NeedItem; listed?: 
       </Row>
       {blocked ? <Text size={12} tone="ink2">{blocked}</Text> : null}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
+    </div>
+  )
+}
+
+/** The form for a request, by what is asked: a choice, a tool call to allow, or a conversation. */
+export function DecideForm(props: { need: NeedItem; listed?: boolean; onDone?: () => void }) {
+  if (!props.need.request.chat) return <Decide {...props} />
+  return (
+    <div className="of-stack" style={{ gap: 12 }}>
+      {props.listed ? null : <RequestFacts request={props.need.request} />}
+      <TalkRequest need={props.need} onDone={props.onDone} />
     </div>
   )
 }

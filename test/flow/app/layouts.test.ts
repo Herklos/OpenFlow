@@ -19,7 +19,7 @@ test("a field takes one column", () => {
   const columns = [{ name: "A", field: "name" }, { name: "B", field: null }]
   assert.deepEqual(mapOf(assign(columns, "B", "name")), { A: null, B: "name" })
   assert.deepEqual(mapOf(assign(columns, "A", null)), { A: null, B: null })
-  assert.deepEqual(fieldOptions(kind).map((o) => o.value), ["", "status", "name", "amount"])
+  assert.deepEqual(fieldOptions(kind).map((o) => o.value), ["", "title", "status", "id", "body", "name", "amount"])
   assert.deepEqual(keyOptions(kind, columns).map((o) => o.value), ["", "name"])
 })
 
