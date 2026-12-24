@@ -48,7 +48,9 @@ export async function runTool(job: ConnectJob<ToolNode> & { killGraceMs: number 
   const file = join(nodeDir(job.root, job.run, node.id, job.visit, job.index), "log.txt")
   const stream = byteMask()
   let logged = 0
+  let torn = false
   const append = (chunk: Buffer) => {
+    if (chunk.length) torn = chunk.at(-1) !== 10
     if (logged < MAX_STDERR) appendFileSync(file, chunk.subarray(0, MAX_STDERR - logged))
     logged += chunk.length
   }
@@ -69,6 +71,8 @@ export async function runTool(job: ConnectJob<ToolNode> & { killGraceMs: number 
     } finally {
       await client.close()
       append(stream.flush())
+      // What the server left half written does not run into the next line.
+      if (torn) append(Buffer.from("\n"))
     }
     const output = maskData(toolOutput(result))
     if (result.isError === true) {

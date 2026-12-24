@@ -237,10 +237,10 @@ connections:
 
 ```yaml
 - { id: tickets, type: http, connection: helpdesk, url: /tickets, query: { status: open } }
-- { id: note, type: tool, connection: notes, tool: create_page, arguments: { title: "${{ nodes.tickets.output.body.title }}" }, effect: write }
+- { id: note, type: tool, connection: notes, tool: create_page, arguments: { title: "{{ nodes.tickets.output.body.title }}" }, effect: write }
 ```
 
-A connection also takes `title` and `timeout`. `sandbox` (default false) runs a command in the sandbox of scripts.
+A connection also takes `title` and `timeout`. A secret is written `${{ secret.name }}`; every other template is `{{ ... }}`, where a `$` before it is an ordinary character. `sandbox` (default false) runs a command in the sandbox of scripts.
 
 **Secrets.** A value comes from the environment, else from `.flows/secrets.env` (`NAME=value` lines; keep it mode 0600; `init` git-ignores it). `secret.<name>` is readable only in `connections.*.headers` and `env` and in the `headers` and `query` of an `http` node, written on its own. Every value is replaced by `***` in journals, logs, outputs, errors, prompts and the web API, also JSON-escaped, percent- or base64-encoded or split over two chunks. A value under 6 characters is not used. Masking cannot see a value that something transformed in another way (reversed, hashed, spaced out), and an agent can read `.flows/secrets.env` like any file of the project: put secrets agents must never see in the environment. Sandboxed scripts and MCP servers cannot read the file.
 
