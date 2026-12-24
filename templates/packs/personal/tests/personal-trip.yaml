@@ -5,7 +5,7 @@ cases:
     inputs: { destination: Porto, start: 2026-05-01, end: 2026-05-05 }
     records: {}
     nodes:
-      plan: { output: { outline: o, costs: c, verify: v, tasks: [ { title: Check passport, due: 2026-03-15 }, { title: Book train } ] } }
+      plan: { output: { outline: o, costs: c, verify: v, tasks: [ { title: Check passport, due: 2026-03-15 }, { title: Book train, due: '' } ] } }
       approve: { choice: keep }
     expect:
       path: [dates, plan, approve, save, tasks]

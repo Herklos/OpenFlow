@@ -12,23 +12,21 @@ import { Button } from "../ui/button"
 import { markdown } from "../ui/markdown.ts"
 import { domainHref } from "../views/model/screens.ts"
 import { filesText, inTheWay } from "./model.ts"
-import type { PackPlan, PackRow } from "./types.ts"
+import type { PackPlanPayload, PackRow } from "../../../../src/flow/web/contract.ts"
 
-type Named = { name: string; title?: string }
-
-function Names({ title, items, href }: { title: string; items: Named[]; href?: (name: string) => string }) {
+function Names({ title, items, href }: { title: string; items: string[]; href?: (name: string) => string }) {
   if (!items.length) return null
   return (
     <div>
       <dt>{title}</dt>
       <dd>
-        <ul>{items.map((item) => <li key={item.name}>{href ? <Link href={href(item.name) as "/flow"} className="of-link">{item.title ?? plainName(item.name)}</Link> : item.title ?? plainName(item.name)}</li>)}</ul>
+        <ul>{items.map((name) => <li key={name}>{href ? <Link href={href(name) as "/flow"} className="of-link">{plainName(name)}</Link> : plainName(name)}</li>)}</ul>
       </dd>
     </div>
   )
 }
 
-function Add({ pack, plan, onAdded }: { pack: PackRow; plan: PackPlan; onAdded: () => void }) {
+function Add({ pack, plan, onAdded }: { pack: PackRow; plan: PackPlanPayload; onAdded: () => void }) {
   const flow = useFlow()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState("")
@@ -66,8 +64,9 @@ function Add({ pack, plan, onAdded }: { pack: PackRow; plan: PackPlan; onAdded: 
 export function PackDetail({ pack, onAdded }: { pack: PackRow; onAdded: () => void }) {
   const { client, live } = useFlow()
   const added = Boolean(pack.installed)
-  const found = useResource<PackPlan>(client, added ? null : `/packs/${encodeURIComponent(pack.name)}/plan`, `${live.flows}`)
+  const found = useResource<PackPlanPayload>(client, added ? null : `/packs/${encodeURIComponent(pack.name)}/plan`, `${live.flows}`)
   const plan = found.data
+  const notes = plan ? [...plan.triggers, ...plan.actions] : []
   return (
     <>
       <dl className="of-pack-parts">
@@ -81,7 +80,7 @@ export function PackDetail({ pack, onAdded }: { pack: PackRow; onAdded: () => vo
             ))}</ul></dd>
           </div>
         ) : null}
-        {plan?.risks.length ? <div><dt>Good to know</dt><dd><ul>{plan.risks.map((risk) => <li key={risk} className="of-md">{markdown(risk)}</li>)}</ul></dd></div> : null}
+        {notes.length ? <div><dt>Good to know</dt><dd><ul>{notes.map((risk) => <li key={risk} className="of-md">{markdown(risk)}</li>)}</ul></dd></div> : null}
       </dl>
       {added && pack.installed !== pack.version ? <div><p className="of-note">Version {pack.version} is there, and yours is {pack.installed}. An update keeps the files you changed.</p><CopyLine text={`openflow packs update ${pack.name}`} label="the update command" /></div> : null}
       {found.error ? <LoadError error={found.error} /> : null}
@@ -95,7 +94,7 @@ export function PackDetail({ pack, onAdded }: { pack: PackRow; onAdded: () => vo
           <Add pack={pack} plan={plan} onAdded={onAdded} />
         </>
       ) : null}
-      {added && pack.domains.length ? <div className="of-actions">{pack.domains.map((d) => <Link key={d.name} href={domainHref(d.name)} className="of-link">Open {d.title ?? plainName(d.name)}</Link>)}</div> : null}
+      {added && pack.domains.length ? <div className="of-actions">{pack.domains.map((name) => <Link key={name} href={domainHref(name)} className="of-link">Open {plainName(name)}</Link>)}</div> : null}
     </>
   )
 }

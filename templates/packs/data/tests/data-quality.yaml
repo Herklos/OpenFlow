@@ -26,9 +26,3 @@ cases:
     expect:
       path: [decide]
       skipped: [accepted, usable]
-  - name: an unknown dataset is not checked
-    inputs: { dataset: DSET-9 }
-    records:
-      dataset: [ { title: Sales } ]
-    expect:
-      skipped: [check, save]

@@ -3,7 +3,8 @@ import { at, knownKeys, type Problems, Reader } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { validateOutput } from "../def/index.ts"
 import { minimal } from "../providers/mock.ts"
-import { checkFields } from "../run/exec/human.ts"
+import { isTemplated } from "../def/spec.ts"
+import { checkFields, unrendered } from "../run/exec/human.ts"
 import type { FlowDef, FlowNode, HumanNode, Json } from "../types.ts"
 import type { Step } from "./file.ts"
 
@@ -54,7 +55,10 @@ function checkChoice(problems: Problems, path: string, node: HumanNode, choice: 
   if (!node.options.some((o) => o.id === choice)) {
     problems.error(at(path, "choice"), `"${node.id}" has no option "${choice}": choose one of ${node.options.map((o) => o.id).join(", ")}`)
   }
-  const checked = checkFields(node.fields, fields)
+  const option = node.options.find((o) => o.id === choice)
+  // A templated default may fill in what the option requires: only the run can tell.
+  const requires = option?.requires?.filter((name) => !isTemplated(node.fields[name]?.default))
+  const checked = checkFields(unrendered(node.fields), fields, option && { ...option, requires })
   if ("problem" in checked) problems.error(at(path, "fields"), checked.problem)
 }
 
@@ -108,7 +112,7 @@ export function pick(steps: Step[] | undefined, visit: number): Step | undefined
   }
 }
 
-export function defaultChoice(node: HumanNode): string {
+export function defaultChoice(node: Pick<HumanNode, "options">): string {
   return (node.options.find((o) => o.recommended) ?? node.options[0])?.id ?? "approve"
 }
 

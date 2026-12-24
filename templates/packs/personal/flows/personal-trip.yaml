@@ -30,10 +30,6 @@ nodes:
             properties:
               title: { type: string }
               due: { type: string, format: date }
-  lines:
-    type: set
-    for_each: { items: nodes.plan.output.tasks }
-    values: { text: "- {{ default(item.due, 'no date') }}  {{ item.title }}" }
   approve:
     type: human
     prompt: |
@@ -46,7 +42,7 @@ nodes:
 
       Check with official sources: {{ nodes.plan.output.verify }}
       Checklist:
-      {{ join(pluck(nodes.lines.output, 'text'), '\n') }}
+      {{ lines(nodes.plan.output.tasks, '- {title}  {due:date}') }}
     options:
       - { id: keep, label: Keep this plan }
       - { id: redo, label: Plan again (say what to change) }
@@ -60,7 +56,7 @@ nodes:
       title: "{{ inputs.destination + ' ' + inputs.start }}"
       start: "{{ inputs.start }}"
       end: "{{ inputs.end }}"
-      budget: "{{ inputs.budget ? inputs.budget : null }}"
+      budget: "{{ or(inputs.budget, null) }}"
     body: |
       {{ nodes.plan.output.outline }}
 
@@ -75,7 +71,7 @@ nodes:
     kind: note
     for_each: { items: nodes.plan.output.tasks, max_parallel: 1 }
     fields:
-      title: "{{ item.title ? item.title : 'Trip task' }}"
+      title: "{{ or(item.title, 'Trip task') }}"
       status: open
       trip: "{{ nodes.save.output.id }}"
       due: "{{ is_date(item.due) && item.due >= today() ? item.due : null }}"
@@ -84,7 +80,7 @@ nodes:
 edges:
   - { from: dates, to: plan, when: "output.ok" }
   - { from: dates, to: bad_dates, when: "!output.ok" }
-  - plan -> lines -> approve
+  - plan -> approve
   - { from: approve, to: save, when: "output.choice == 'keep'" }
   - save -> tasks
   - { from: approve, to: plan, when: "output.choice == 'redo'", loop: { max: 3 } }

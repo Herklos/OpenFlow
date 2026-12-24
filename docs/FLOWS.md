@@ -94,6 +94,8 @@ inputs:
 
 `unit` is otherwise a word after the number (kg, pages). An unknown format, one that does not suit the type, and `items` without `format: list` are errors. Table columns, board card values and `documents` screens take looks too.
 
+`kind: <kind>` on a run input or a human field (with `type: string`) means the value is the id of a record of that kind: `candidate: { type: string, title: Candidate, kind: candidate, when: "record.status == 'interview'", required: true }`. The page then offers a list to pick from, the record's page offers the flows that take it, and a value that names no record is refused when a run starts (also from a subflow or a webhook) or a question is answered. `when`, over `record`, only limits what is offered: a flow still checks the status itself. In `openflow test` a case without `records` may name any id.
+
 A format does not change which values are valid, with one rule: a `date` (`YYYY-MM-DD`, a real day), `datetime` (ISO 8601 such as `2026-03-01T14:30`, a zone is optional), `email` or `url` (`http` or `https`) given as a run input (also by a subflow node or a trigger), a default, an `enum` value or a human field must be written as one. An optional value may be empty. `items` are suggestions and are not enforced. An agent's output is checked for `date`, `datetime`, `email` and `url` with its schema (an optional field may be empty), so the model is asked again before a record refuses the value; script, `tool` and `http` outputs are not. In the output contract put in an agent's prompt, `format` and `unit` are turned into words in `description` (`due` above would read `YYYY-MM-DD`), so the schema stays plain JSON Schema.
 
 ## Named models
@@ -125,10 +127,14 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `pluck(list, key)`, `where(list, key, value)`, `sort_by(list, key)`, `group_by(list, key)` | `key` may be a dotted path; `group_by` gives a map of lists; `sort_by` without a key sorts the items, nulls last |
 | `unique(list)`, `concat(a, b, ...)`, `range(n)`, `merge(a, b, ...)`, `values(map)` | a later map wins in `merge`; `range(3)` is `[0, 1, 2]` |
 | `replace(text, from, to)`, `slug(text)` | every occurrence; `slug` gives `deja-vu-again` |
+| `or(a, b, ...)` | the first that is not `null`, empty text or an empty list |
+| `difference(a, b)`, `count(list, key, value)` | the items of `a` that are not in `b`; how many items have that value |
+| `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
+| `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
 | `add_days(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
 
-A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
+A readable date is `format_date(d, 'd MMM yyyy')`. A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
 
 ## Keeping things between runs
 
@@ -153,6 +159,12 @@ A `human` node also takes:
 | `remind` | a duration or a date; sends one more `needs` notification with `reminder: true` |
 | `on_due` | the option taken by itself when `due` passes, with `by: due` and the fields' defaults. Without it the question stays open and is shown as late |
 
+A field's `default` may be a template, rendered when the question is asked, so the person edits a proposed value instead of typing it again: `amount: { type: number, default: "{{ nodes.read.output.amount }}" }`. A value that does not fit the field (wrong type, format or `enum`), is empty or cannot be computed is left out, and the question still opens. `on_due` does not accept a templated default as filling a `required` field.
+
+An option may have `when`, an expression read when the question is asked (with `item` and `index` under `for_each`): `{ id: pay, when: nodes.read.output.amount < 1000 }`. One whose `when` is false is not offered, to a person, to `on_due` (the question then stays open and is shown as late) or to a flow test. With none left the node fails with `no_options`.
+
+An option may also have `requires: [field, ...]`, such as `{ id: reject, requires: [reason] }`: choosing it needs those fields filled in (empty text and an empty list do not count), otherwise the answer is refused and nothing is journaled. The option in the question carries `requires`, so a page can show it. An `on_due` option that requires a field needs a default written out for it.
+
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
 
 ## How a run moves
@@ -164,7 +176,7 @@ Dates act while `openflow up` (or a command following the run) is at work, and s
    A `max` counts for the whole run: an outer loop does not reset an inner one.
 5. A loop edge that would exceed `max` is not taken; `on: exhausted` edges of that node resolve instead. With no such edge the run fails with `loop_exhausted`. When the loop does not exhaust, `exhausted` edges are `not_taken`.
 6. A node that fails, after its retries, with no taken `failure` or `always` edge (loop included) fails the run; other running nodes are cancelled.
-7. The run succeeds when nothing is running, waiting or startable.
+7. The run succeeds when nothing is running, waiting or startable. When a node ran and none of its edges was taken because a `when` did not hold, the end of the run says so in a `note` (the last node that ran and the edges not taken), shown by `run` and `status`.
 
 While a run is paused, a node with no attempt at work has `held: true` and status `waiting`, so nothing shows it as running; `status` prints `held`, and a run summary lists such steps in `held`. An attempt already at work goes on and stays `running`.
 
@@ -172,7 +184,7 @@ While a run is paused, a node with no attempt at work has `held: true` and statu
 
 Retries use `delay_ms * backoff^(n-1)`. A timeout is a failure with code `timeout`. Status `waiting` on a run means every active node is waiting for a person or a timer.
 
-`for_each` runs items with `max_parallel`; one failed item fails the node once the others end. The per-item outputs are journaled, so a restart does not repeat finished items.
+`for_each` runs items with `max_parallel`; one failed item fails the node once the others end. Messages name an item by its index, as `--index` takes it, and by its `key` or value in short form: `item 2 (report.csv)`. `nodes.<id>.failed` holds that as `name`. The per-item outputs are journaled, so a restart does not repeat finished items.
 
 `for_each: { items, max_parallel, on_error: continue|stop, key, needs }`. With `on_error: stop`, no further item starts after one has failed (its retries used up); items already running finish. `key` and `needs` go together: expressions over `item` (and `index`) giving an item's name and the list of names it waits for. They are read once, when the node starts, and journaled. An item starts when everything it needs succeeded, in parallel with others where it can, and is skipped when one of them failed or was skipped. An unknown need, a repeated key or a cycle fails the node with `invalid_items` before anything runs. Skipped items are counted in `items.skipped` when the node ends, and the output holds `null` for them.
 
@@ -192,7 +204,7 @@ A retried run does not create a second record: see Records. It does send an `htt
 
 ### Artifacts
 
-`artifacts: ["out/*.pdf"]` on an `agent` or `script` node copies what matches into `.flows/runs/<id>/files/<node>/<visit>[.<item>]/` when an attempt succeeds. Globs are relative to the folder the node works in (its `cwd`, its worktree, else the project) and take templates, whose values match only themselves. Nothing outside that folder is read and links are not followed. A file is at most 20 MB and a run keeps at most 100 MB: past that the node fails with `artifacts`, saying which file. `nodes.<id>.artifacts` lists them as `{name, path, size, type, visit, index?}`; `path` is under the run's folder, so a script reads `.flows/runs/{{ run.id }}/` followed by it. Pruning a run removes its files.
+`artifacts: ["out/*.pdf"]` on an `agent` or `script` node copies what matches into `.flows/runs/<id>/files/<node>/<visit>[.<item>]/` when an attempt succeeds. Globs are relative to the folder the node works in (its `cwd`, its worktree, else the project) and take templates, whose values match only themselves. Nothing outside that folder is read and links are not followed. A file is at most 20 MB and a run keeps at most 100 MB: past that the node fails with `artifacts`, saying which file. `nodes.<id>.artifacts` lists them as `{name, path, size, type, visit, index?}`; `path` is under the run's folder, so a script reads `.flows/runs/{{ run.id }}/` followed by it. Pruning a run removes its files. Under `for_each` the items work in one folder, so `validate` warns when no part of a path (or of `cwd`) depends on `item` or `index`, unless each item has its own worktree.
 
 `openflow files <run> [--copy dir]` lists the files of a run and its subflows, or copies them to `dir/<node>/[<item>/]<name>`. `GET /api/flow/runs/:id/files/<node>/<name>` (`?index=` picks the item; `<visit>[.<item>]/<name>` also works) serves one, with the token. Only images, plain text and PDF are shown in place; HTML, SVG and everything else is a download, never a page of this origin.
 
@@ -314,7 +326,7 @@ Only the host writes them: through a `record` node, or through the `record` gest
 | --- | --- | --- |
 | `create` | `fields`, `body` | the record |
 | `update` | `record`, `fields`, `body` | the record; `fields` are merged, a written `null` removes one, a template that gives nothing changes nothing |
-| `get` | `record` | the record, or `null` when there is none |
+| `get` | `record`, `required` | the record, or `null` when there is none; with `required: true` a missing one fails with `unknown_record` |
 | `find` | `where`, `sort`, `limit` (100) | a list |
 | `delete` | `record` | `{id, deleted}` |
 

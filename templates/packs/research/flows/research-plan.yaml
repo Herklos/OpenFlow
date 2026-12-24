@@ -44,7 +44,7 @@ nodes:
     action: create
     kind: question
     fields:
-      title: "{{ nodes.frame.output.title ? nodes.frame.output.title : slice(inputs.question, 0, 80) }}"
+      title: "{{ or(nodes.frame.output.title, slice(inputs.question, 0, 80)) }}"
       question: "{{ nodes.frame.output.question }}"
       include: "{{ nodes.frame.output.include }}"
       exclude: "{{ nodes.frame.output.exclude }}"

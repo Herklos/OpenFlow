@@ -23,10 +23,10 @@ nodes:
     type: set
     values:
       checks: "{{ len(nodes.checks.output) }}"
-      passed: "{{ len(where(nodes.checks.output, 'fields.verdict', 'pass')) }}"
-      failed: "{{ len(where(nodes.checks.output, 'fields.verdict', 'fail')) }}"
-      unclear: "{{ len(where(nodes.checks.output, 'fields.verdict', 'unclear')) }}"
-      used_despite_problems: "{{ len(where(nodes.checks.output, 'status', 'accepted')) }}"
+      passed: "{{ count(nodes.checks.output, 'fields.verdict', 'pass') }}"
+      failed: "{{ count(nodes.checks.output, 'fields.verdict', 'fail') }}"
+      unclear: "{{ count(nodes.checks.output, 'fields.verdict', 'unclear') }}"
+      used_despite_problems: "{{ count(nodes.checks.output, 'status', 'accepted') }}"
       datasets_with_problem: "{{ len(nodes.problems.output) }}"
   write:
     type: agent

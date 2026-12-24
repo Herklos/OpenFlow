@@ -2,11 +2,11 @@ version: 1
 title: Register a signed contract
 description: Read the signed copy, let a person check the dates, then record what each side must do and when. For a contract approved to sign.
 inputs:
-  contract: { type: string, title: Contract id, required: true }
+  contract: { type: string, title: Contract, kind: contract, when: "record.status == 'signing'", required: true }
   signed_on: { type: string, title: Signed on, format: date, required: true }
   path: { type: string, title: Signed copy, default: "", description: "Empty means the file that was reviewed" }
 nodes:
-  get: { type: record, action: get, kind: contract, record: "{{ inputs.contract }}" }
+  get: { type: record, action: get, kind: contract, record: "{{ inputs.contract }}", required: true }
   extract:
     type: agent
     model: writer
@@ -39,35 +39,30 @@ nodes:
 
       {{ nodes.extract.output.summary }}
 
-      Check every date against the signed copy. Fill a field only to correct what was read.
+      Check every date against the signed copy, and correct the fields below where they differ.
     fields:
-      end_date: { type: string, title: Correct end date, format: date }
-      notice_days: { type: number, title: Correct notice period (days) }
+      end_date: { type: string, title: End date, format: date, default: "{{ nodes.extract.output.end_date }}" }
+      notice_days: { type: number, title: Notice period (days), default: "{{ nodes.extract.output.notice_days }}" }
     options:
       - { id: record, label: "Dates are right, record them" }
       - { id: no, label: Do not record, recommended: true }
-  terms:
-    type: set
-    values:
-      end: "{{ nodes.confirm.output.fields.end_date ? nodes.confirm.output.fields.end_date : is_date(nodes.extract.output.end_date) ? nodes.extract.output.end_date : null }}"
-      days: "{{ default(nodes.confirm.output.fields.notice_days, nodes.extract.output.notice_days) }}"
   notice_date:
     type: set
     values:
-      by: "{{ nodes.terms.output.end && nodes.terms.output.days ? add_days(nodes.terms.output.end, 0 - nodes.terms.output.days) : null }}"
+      by: "{{ nodes.confirm.output.fields.end_date && nodes.confirm.output.fields.notice_days ? add_days(nodes.confirm.output.fields.end_date, 0 - nodes.confirm.output.fields.notice_days) : null }}"
   active:
     type: record
     action: update
     kind: contract
     record: "{{ inputs.contract }}"
-    fields: { status: active, signed_on: "{{ inputs.signed_on }}", end_date: "{{ nodes.terms.output.end }}", notice_days: "{{ nodes.terms.output.days }}", notice_by: "{{ nodes.notice_date.output.by }}" }
+    fields: { status: active, signed_on: "{{ inputs.signed_on }}", end_date: "{{ nodes.confirm.output.fields.end_date }}", notice_days: "{{ nodes.confirm.output.fields.notice_days }}", notice_by: "{{ nodes.notice_date.output.by }}" }
   add:
     type: record
     action: create
     kind: obligation
     for_each: { items: nodes.extract.output.obligations }
     fields:
-      title: "{{ item.what ? item.what : inputs.contract }}"
+      title: "{{ or(item.what, inputs.contract) }}"
       contract: "{{ inputs.contract }}"
       who: "{{ item.who }}"
       type: "{{ item.type }}"
@@ -88,8 +83,8 @@ nodes:
 edges:
   - { from: get, to: extract, when: "output.status == 'signing'" }
   - extract -> confirm
-  - { from: confirm, to: terms, when: "output.choice == 'record'" }
-  - terms -> notice_date -> active -> add
+  - { from: confirm, to: notice_date, when: "output.choice == 'record'" }
+  - notice_date -> active -> add
   - { from: active, to: notice, when: "nodes.notice_date.output.by" }
 outputs:
   note: "{{ nodes.extract.output ? '' : 'Nothing read: ' + inputs.contract + ' is not a contract approved to sign.' }}"

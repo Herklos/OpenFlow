@@ -16,14 +16,6 @@ cases:
     expect:
       path: [which, course, ask_rubric]
       skipped: [assess]
-  - name: nothing is recorded without a mark
-    inputs: { path: coursework/CRS-1/s014.txt }
-    nodes:
-      course: { output: [ { id: CRS-1, title: Fractions } ] }
-      decide: { choice: record }
-    expect:
-      path: [decide, stop]
-      skipped: [save]
   - name: left unrecorded
     inputs: { path: coursework/CRS-1/s014.txt }
     nodes:

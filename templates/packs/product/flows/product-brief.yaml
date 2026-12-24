@@ -2,10 +2,10 @@ version: 1
 title: Write a product brief
 description: Draft a brief for an idea from the feedback filed under it. A person approves, sends back or parks it.
 inputs:
-  idea: { type: string, title: Idea id, required: true }
+  idea: { type: string, title: Idea, kind: idea, required: true }
   context: { type: string, title: Constraints or notes, format: multiline, default: "" }
 nodes:
-  get: { type: record, action: get, kind: idea, record: "{{ inputs.idea }}" }
+  get: { type: record, action: get, kind: idea, record: "{{ inputs.idea }}", required: true }
   feedback:
     type: record
     action: find
@@ -43,9 +43,9 @@ nodes:
       Success metric: {{ nodes.draft.output.metric }}. Target: {{ default(nodes.draft.output.target, 'not set') }}.
       Open questions: {{ join(nodes.draft.output.open_questions, '; ') }}
     fields:
-      review_on: { type: string, title: Check the outcome on, format: date, description: Empty means in 90 days }
+      review_on: { type: string, title: Check the outcome on, format: date, default: "{{ add_days(today(), 90) }}" }
     options:
-      - { id: approve, label: Approve }
+      - { id: approve, label: Approve, requires: [review_on] }
       - { id: redo, label: Draft it again }
       - { id: park, label: Park it }
       - { id: drop, label: Discard the draft, recommended: true }
@@ -54,11 +54,11 @@ nodes:
     action: create
     kind: brief
     fields:
-      title: "{{ nodes.draft.output.title ? nodes.draft.output.title : inputs.idea }}"
+      title: "{{ or(nodes.draft.output.title, inputs.idea) }}"
       idea: "{{ inputs.idea }}"
       metric: "{{ nodes.draft.output.metric }}"
       target: "{{ nodes.draft.output.target }}"
-      review_on: "{{ nodes.decide.output.fields.review_on ? nodes.decide.output.fields.review_on : add_days(today(), 90) }}"
+      review_on: "{{ nodes.decide.output.fields.review_on }}"
     body: "{{ nodes.draft.output.brief }}"
   briefed:
     type: record
@@ -71,13 +71,13 @@ nodes:
     action: create
     kind: brief
     fields:
-      title: "{{ nodes.draft.output.title ? nodes.draft.output.title : inputs.idea }}"
+      title: "{{ or(nodes.draft.output.title, inputs.idea) }}"
       status: parked
       idea: "{{ inputs.idea }}"
       metric: "{{ nodes.draft.output.metric }}"
     body: "{{ nodes.draft.output.brief }}"
 edges:
-  - { from: get, to: feedback, when: "output.id" }
+  - get -> feedback
   - { from: feedback, to: thin, when: "len(output) == 0" }
   - { from: feedback, to: draft, when: "len(output) > 0" }
   - { from: thin, to: draft, when: "output.choice == 'write'" }

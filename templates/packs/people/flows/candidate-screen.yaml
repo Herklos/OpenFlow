@@ -3,7 +3,7 @@ title: Screen an application
 description: Set out what an application shows for each criterion of the role. A person decides; nothing scores or ranks. Put files in inbox/applications/<role id>/.
 inputs:
   path: { type: string, title: Application file, required: true }
-  role: { type: string, title: Role id, required: true, description: "Such as ROLE-1" }
+  role: { type: string, title: Role, kind: role, required: true, description: "Such as ROLE-1" }
 triggers:
   - { type: files, paths: ["inbox/applications/*/*"], inputs: { path: "{{ file.path }}", role: "{{ split(file.path, '/')[2] }}" } }
 nodes:
@@ -33,7 +33,7 @@ nodes:
     action: create
     kind: candidate
     fields:
-      title: "{{ nodes.read.output.name ? nodes.read.output.name : inputs.path }}"
+      title: "{{ or(nodes.read.output.name, inputs.path) }}"
       role: "{{ inputs.role }}"
       email: "{{ nodes.read.output.email }}"
       file: "{{ inputs.path }}"
@@ -47,14 +47,14 @@ nodes:
 
       {{ nodes.read.output.evidence }}
 
-      To ask: {{ default(nodes.read.output.ask, 'nothing') }}
+      To ask: {{ or(nodes.read.output.ask, 'nothing') }}
       {{ nodes.read.output.flags }}
       Decide on the criteria only, and write your reason.
     fields:
       reason: { type: string, title: Your job-related reason, format: multiline }
     options:
-      - { id: interview, label: Invite to interview }
-      - { id: decline, label: Decline }
+      - { id: interview, label: Invite to interview, requires: [reason] }
+      - { id: decline, label: Decline, requires: [reason] }
       - { id: hold, label: Not yet, recommended: true }
   interview:
     type: record

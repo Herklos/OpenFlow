@@ -178,6 +178,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     run.status = d.status
     run.outputs = d.outputs
     run.error = d.error
+    if (d.note) run.note = d.note
     run.ended_at = ts
     delete run.pause
     fold.forced = []
@@ -193,6 +194,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     run.status = "queued"
     run.outputs = undefined
     run.error = undefined
+    delete run.note
     run.ended_at = undefined
     run.first_started_at ??= run.started_at
     run.started_at = undefined

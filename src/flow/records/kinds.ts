@@ -96,6 +96,9 @@ export function holdingKinds<T>(read: () => T): T {
   try { return read() } finally { held = undefined }
 }
 
+/** Unchanged files are not parsed again. */
+let last: { key: string; kinds: LoadedKind[] } | undefined
+
 /** Every kind file, the broken ones with their problems and no `def`. */
 export function loadKinds(root: string): LoadedKind[] {
   const known = held?.get(root)
@@ -112,9 +115,11 @@ function readKinds(root: string): LoadedKind[] {
   } catch {
     return []
   }
-  const all = files.map((file) => {
+  const sources = files.map((file) => ({ file, read: readFlowFile(root, "kinds", file) }))
+  const key = JSON.stringify([root, sources])
+  if (last?.key === key) return last.kinds
+  const all = sources.map(({ file, read }) => {
     const name = file.slice(0, -".yaml".length)
-    const read = readFlowFile(root, "kinds", file)
     if ("text" in read) return parse(read.text, name)
     const problems = new Problems()
     problems.error("", read.error)
@@ -135,5 +140,6 @@ function readKinds(root: string): LoadedKind[] {
     problems.place()
     if (def && !problems.failed) kind.def = def
   }
-  return all.map((one) => one.kind)
+  last = { key, kinds: all.map((one) => one.kind) }
+  return last.kinds
 }

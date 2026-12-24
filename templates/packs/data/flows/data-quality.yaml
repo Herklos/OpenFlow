@@ -2,10 +2,10 @@ version: 1
 title: Check a dataset
 description: Check a dataset's file against its rules and record the result. When it does not pass, its owner decides whether it may be used.
 inputs:
-  dataset: { type: string, title: Dataset id, required: true }
+  dataset: { type: string, title: Dataset, kind: dataset, required: true }
   path: { type: string, title: File, default: "", description: "Empty means the file of the dataset" }
 nodes:
-  get: { type: record, action: get, kind: dataset, record: "{{ inputs.dataset }}" }
+  get: { type: record, action: get, kind: dataset, record: "{{ inputs.dataset }}", required: true }
   check:
     type: agent
     model: writer
@@ -24,7 +24,7 @@ nodes:
     fields:
       title: "{{ nodes.get.output.title }} {{ today() }}"
       dataset: "{{ inputs.dataset }}"
-      file: "{{ inputs.path ? inputs.path : nodes.get.output.fields.file }}"
+      file: "{{ or(inputs.path, nodes.get.output.fields.file) }}"
       verdict: "{{ nodes.check.output.verdict }}"
       rows: "{{ nodes.check.output.rows }}"
       failures: "{{ nodes.check.output.failures }}"
@@ -49,7 +49,7 @@ nodes:
     fields:
       note: { type: string, title: Why, format: multiline }
     options:
-      - { id: accept, label: Use it as it is }
+      - { id: accept, label: Use it as it is, requires: [note] }
       - { id: hold, label: Do not use until fixed, recommended: true }
   accepted:
     type: record
@@ -64,7 +64,7 @@ nodes:
     record: "{{ inputs.dataset }}"
     fields: { status: good }
 edges:
-  - { from: get, to: check, when: "output.id" }
+  - get -> check
   - check -> save -> mark
   - { from: mark, to: decide, when: "nodes.check.output.verdict != 'pass'" }
   - { from: decide, to: accepted, when: "output.choice == 'accept'" }

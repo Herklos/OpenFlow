@@ -15,7 +15,7 @@ cases:
   - name: rejected
     inputs: { path: inbox/contracts/x.pdf }
     nodes:
-      decide: { choice: reject }
+      decide: { choice: reject, fields: { remark: Unlimited liability } }
     expect:
       path: [decide, rejected]
   - name: changes are drafted and sent by a person
@@ -33,6 +33,6 @@ cases:
   - name: an unsent letter leaves the status
     inputs: { path: inbox/contracts/x.pdf }
     nodes:
-      decide: { choice: changes }
+      decide: { choice: changes, fields: { remark: Shorten the term } }
     expect:
       skipped: [asked]

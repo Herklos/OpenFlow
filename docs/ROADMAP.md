@@ -24,7 +24,7 @@ OpenFlow was installed in a fresh project and used from the command line only, o
 | `hello` fails on a machine with no sandbox tool | A new user's first run fails with no hint | Say what to install, warn at `init` | 1 |
 | Errors carry no line number | You search the YAML by hand | Print file, line and column | 1 |
 | Run ids are 22 characters, typed in full | Every command is a copy and paste | Accept prefixes and `last` | 1 |
-| `run hello name=Paul` and `run helo` give no help | Trial and error | Accept the short form, suggest the nearest name | 1 |
+| `run hello name=the owner` and `run helo` give no help | Trial and error | Accept the short form, suggest the nearest name | 1 |
 | An output field that does not exist gives empty text | A wrong prompt goes to the model silently | Warn at validation when a schema exists | 1 |
 | The only way to start a flow is to copy one | Slow first flow | `openflow new` | 1 |
 | Branches cannot be checked without a model | Loops and rejections stay untested | `openflow test` | 1 |
@@ -147,6 +147,6 @@ Fourteen fields are planned as packs: software, product, content, support, sales
 
 - **More doors to the outside.** Connections and webhooks bring other people's text into prompts and let flows write elsewhere. Writes ask a person after an interruption, secrets never reach a prompt, and validation points out a write that no person approves.
 
-## Decisions for Paul
+## Open decisions
 
 1. The first daily cap for real runs. It is a setting now; the amount is still open, and nothing paid runs before it.

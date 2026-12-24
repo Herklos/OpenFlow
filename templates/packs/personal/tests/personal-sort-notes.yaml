@@ -5,7 +5,7 @@ cases:
     records:
       goal: [ { title: Order finances } ]
     nodes:
-      split: { output: { notes: [ { title: Call the bank, type: task, due: 2026-03-06, goal: GOAL-1 }, { title: Kite idea, type: idea, goal: GOAL-99 } ] } }
+      split: { output: { notes: [ { title: Call the bank, type: task, due: 2026-03-06, goal: GOAL-1 }, { title: Kite idea, type: idea, goal: GOAL-99, due: '' } ] } }
       approve: { choice: file }
     expect:
       path: [goals, split, approve, save]

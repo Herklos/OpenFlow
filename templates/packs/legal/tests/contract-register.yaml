@@ -5,10 +5,10 @@ cases:
     records:
       contract: [ { title: Globex services, status: signing, owner: Kim, file: c.pdf } ]
     nodes:
-      extract: { output: { summary: two, end_date: 2026-12-31, notice_days: 90, obligations: [ { what: Pay the fee, who: us, type: payment, due: 2026-02-01 }, { what: Send a report, who: them, type: report } ] } }
+      extract: { output: { summary: two, end_date: 2026-12-31, notice_days: 90, obligations: [ { what: Pay the fee, who: us, type: payment, due: 2026-02-01 }, { what: Send a report, who: them, type: report, due: '' } ] } }
       confirm: { choice: record }
     expect:
-      path: [get, extract, confirm, terms, notice_date, active, add]
+      path: [get, extract, confirm, notice_date, active, add]
       visits: { notice: 1 }
   - name: no end date, no notice obligation
     inputs: { contract: CTR-1, signed_on: 2026-01-10 }

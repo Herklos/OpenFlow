@@ -56,7 +56,7 @@ function describe(type: string, data: any): string | undefined {
   if (type === "attempt_finished" && data.status === "failed") return `${at} attempt ${data.attempt} failed${why}`
   if (type === "run_paused") return `run paused${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
   if (type === "run_resumed") return "run resumed"
-  if (type === "run_finished") return `run ${data.status}${why}`
+  if (type === "run_finished") return `run ${data.status}${why}${data.note ? `: ${oneLine(data.note, 500)}` : ""}`
 }
 
 async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promise<Gesture | undefined> {

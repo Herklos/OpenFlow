@@ -2,9 +2,9 @@ version: 1
 title: Tell a candidate no
 description: Draft the message to a declined candidate. A person sends it, or not.
 inputs:
-  candidate: { type: string, title: Candidate id, required: true }
+  candidate: { type: string, title: Candidate, kind: candidate, when: "record.status == 'declined'", required: true }
 nodes:
-  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}" }
+  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}", required: true }
   draft:
     type: agent
     model: writer

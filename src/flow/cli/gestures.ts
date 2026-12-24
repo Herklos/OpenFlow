@@ -77,7 +77,7 @@ export const decide: Command = (context, argv) => {
   if (!options.includes(choice)) throw new CliError(`choose one of: ${options.join(", ")}`)
   const fields = Object.fromEntries(Object.entries(pairs(args.list("field"), "--field"))
     .map(([name, value]) => [name, fieldValue(need.request.fields[name]?.type ?? "string", value)]))
-  const checked = checkFields(need.request.fields, fields)
+  const checked = checkFields(need.request.fields, fields, need.request.options.find((o) => o.id === choice))
   if ("problem" in checked) throw new CliError(checked.problem)
   // The visit makes a late answer stale instead of answering a question not yet asked.
   const gesture: Owned = {

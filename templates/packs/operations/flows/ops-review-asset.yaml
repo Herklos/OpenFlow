@@ -2,10 +2,10 @@ version: 1
 title: Review access or a vendor
 description: Prepare the access review of a system or the review of a vendor. Its owner decides; nothing is removed or cancelled by the flow.
 inputs:
-  asset: { type: string, title: Asset id, required: true }
+  asset: { type: string, title: Asset, kind: it-asset, required: true }
   evidence: { type: string, title: Evidence file, default: "", description: "Such as an export of accounts, or the vendor's security report" }
 nodes:
-  get: { type: record, action: get, kind: it-asset, record: "{{ inputs.asset }}" }
+  get: { type: record, action: get, kind: it-asset, record: "{{ inputs.asset }}", required: true }
   mark:
     type: record
     action: update
@@ -50,7 +50,7 @@ nodes:
       review_note: "{{ nodes.decide.output.fields.actions }}"
       status: "{{ nodes.decide.output.choice == 'retire' ? 'retiring' : null }}"
 edges:
-  - { from: get, to: mark, when: "output.id" }
+  - get -> mark
   - mark -> prepare -> decide
   - { from: decide, to: reviewed, when: "output.choice != 'later'" }
 outputs:

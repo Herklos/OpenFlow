@@ -72,7 +72,7 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
         renderValues(node, scope)
       } else if (node.type === "flow") {
         // The inputs of a subflow are checked even when the child does not run.
-        const prepared = prepareChild(root, config(), node, scope)
+        const prepared = prepareChild(root, config(), node, scope, !live)
         if (!prepared.ok) return fail(prepared.error, prepared.message, false)
       }
     } catch (e) {
@@ -192,6 +192,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     killGraceMs: 200,
     stub: (node, at, scope) => answer(node, at.visit, scope),
     holdDue: true,
+    anyRecord: !test.records,
   }
   engine = new Engine(options)
 
@@ -233,7 +234,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
       const visit = engine.get(need.run)!.nodes[need.node]!.visit
       const step = pick(test.nodes[key], visit)
       const given = step?.kind === "choice" ? step : undefined
-      let choice = given?.choice ?? (node.type === "human" ? defaultChoice(node) : "")
+      let choice = given?.choice ?? defaultChoice(need.request)
       count()
       let by: string | undefined
       let note = given?.note

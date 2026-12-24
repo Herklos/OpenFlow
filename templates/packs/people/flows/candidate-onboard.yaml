@@ -2,11 +2,11 @@ version: 1
 title: Onboard a new hire
 description: Once the offer is signed, write a first month plan and hand each step to whoever does it, with a date.
 inputs:
-  candidate: { type: string, title: Candidate id, required: true }
+  candidate: { type: string, title: Candidate, kind: candidate, when: "record.status == 'offer'", required: true }
   start_date: { type: string, title: First day, format: date, required: true }
   manager: { type: string, title: Manager, default: "" }
 nodes:
-  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}" }
+  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}", required: true }
   signed:
     type: human
     prompt: |

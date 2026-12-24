@@ -3,7 +3,7 @@ title: Clean a file
 description: Look at a data file, propose cleaning steps, and after a person approves them write a cleaned copy to data/clean/. The original is not changed.
 inputs:
   path: { type: string, title: Data file, required: true }
-  dataset: { type: string, title: Dataset id, default: "", description: "Its rules say what a good file is" }
+  dataset: { type: string, title: Dataset, kind: dataset, default: "", description: "Its rules say what a good file is" }
 nodes:
   rules:
     type: record

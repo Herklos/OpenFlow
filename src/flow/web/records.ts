@@ -48,7 +48,7 @@ function startable(root: string, record: StoredRecord): RecordFlow[] {
   const out: RecordFlow[] = []
   for (const { name, def, problems } of loadFlows(root, loadConfig(root).config)) {
     if (!def || problems.some((p) => p.severity === "error")) continue
-    const specs = Object.entries(def.inputs) as [string, InputSpec & { kind?: string; when?: string }][]
+    const specs = Object.entries(def.inputs) 
     const found = specs.find(([, spec]) => spec.kind === record.kind)
     if (!found || !holds(found[1].when, record)) continue
     out.push({ name, input: found[0], ...(def.title ? { title: def.title } : {}), ...(def.description ? { description: def.description } : {}) })

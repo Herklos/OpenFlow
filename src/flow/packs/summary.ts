@@ -1,4 +1,5 @@
 // What a pack needs from the project, and what it will do on its own: said before anything is copied.
+import { cronWords } from "../host/cron-words.ts"
 import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, join } from "node:path"
 import { parse as yaml } from "yaml"
@@ -54,12 +55,19 @@ function flowDocs(pack: Pack): [string, Record<string, Json>][] {
   })
 }
 
+function startWords(trigger: Record<string, Json>): string {
+  if (typeof trigger.cron === "string") return cronWords(trigger.cron)
+  if (trigger.type === "schedule") return `every ${String(trigger.every)}`
+  if (trigger.type === "files") return `for each new file in ${[trigger.paths].flat().join(", ")}`
+  if (trigger.type === "flow") return `after ${[trigger.flow ?? trigger.flows].flat().join(", ")}`
+  return trigger.type === "git" ? "when the branch moves" : `on a ${String(trigger.type)} call`
+}
+
 /** What `openflow up` will start without being asked. */
 export function triggersOf(pack: Pack): string[] {
   return flowDocs(pack).flatMap(([name, doc]) => (Array.isArray(doc.triggers) ? doc.triggers : []).flatMap((trigger) => {
     if (!isObject(trigger)) return []
-    const on = [trigger.cron, trigger.every, trigger.paths, trigger.branch, trigger.flow].filter(Boolean).join(" ")
-    return [`${name} starts by itself under \`openflow up\`: ${String(trigger.type)} ${on}`.trimEnd()]
+    return [`${name} starts by itself under \`openflow up\`: ${startWords(trigger)}`]
   }))
 }
 

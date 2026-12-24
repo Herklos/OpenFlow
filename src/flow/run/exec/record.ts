@@ -54,7 +54,10 @@ function perform(job: RecordJob): Json {
   if (node.action === "update") return output(updateRecord(writer, node.kind, id, values))
   if (node.action === "delete") return { id, deleted: deleteRecord(writer, node.kind, id) }
   const found = getRecord(root, def, id)
-  if (!found) return null
+  if (!found) {
+    if (node.required) throw new RecordError("unknown_record", `there is no ${node.kind} "${id}": check the id`)
+    return null
+  }
   if (found.record.broken) {
     throw new RecordError("invalid_record", `${relativeFile(def.name, id)} does not fit its kind: ${found.problems.filter((p) => p.severity === "error").map((p) => `${p.path}: ${p.message}`).join("; ")}`)
   }

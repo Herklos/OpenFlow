@@ -18,6 +18,9 @@ export type InputSpec = Look & {
   required?: boolean
   default?: Json
   enum?: Json[]
+  /** The value is the id of a record of this kind. `when`, over `record`, says which records are offered. */
+  kind?: string
+  when?: string
 }
 
 export type Retry = { max: number; delay_ms: number; backoff: number }
@@ -95,7 +98,7 @@ export type ScriptNode = NodeBase & {
   sandbox: boolean
 }
 
-export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean }
+export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string; /** Fields that must be filled in to choose it. */ requires?: string[] }
 export type HumanNode = NodeBase & {
   type: "human"
   prompt: string
@@ -120,7 +123,7 @@ export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "
 /** Calls one tool of an MCP server. */
 export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; /** Left out: the server's readOnlyHint decides, else it is a write. */ effect?: "read" | "write"; output?: OutputSchema }
 export type RecordAction = "create" | "update" | "get" | "find" | "delete"
-export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number }
+export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
 
 export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode
 export type NodeType = FlowNode["type"]
@@ -281,7 +284,7 @@ export type NodeState = {
   artifacts?: Artifact[]
   /** The writes of an `http` or `tool` node that left, in any visit, by item: what `retry` may send again. */
   sent?: { index?: number; ok: boolean }[]
-  failed?: { index: number; error: NodeError }[]
+  failed?: { index: number; error: NodeError; name?: string }[]
   model?: string
   started_at?: string
   ended_at?: string
@@ -295,6 +298,8 @@ export type RunState = {
   def: FlowDef
   inputs: Record<string, Json>
   outputs?: Json
+  /** On a succeeded run that a condition stopped: the last node that ran and the edges not taken. */
+  note?: string
   error?: NodeError & { node?: string }
   parent?: { run: string; node: string; index?: number }
   trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook"

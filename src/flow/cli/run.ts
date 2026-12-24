@@ -1,4 +1,5 @@
 // `openflow run`: with its own host when none is running, else through the inbox.
+import { missingRecord } from "../records/inputs.ts"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { problemsOf } from "../def/auto/warnings.ts"
@@ -45,6 +46,9 @@ export const run: Command = async (context, argv) => {
   const raw = { ...inputsOf(context, args.text("input-file"), args.list("input")), ...pairs(assigned, "an input") }
   const checked = checkInputs(flow.def, raw)
   if (checked.problems.length) throw new CliError([...checked.problems.map((p) => `${p.path}: ${p.message}`), flowUsage(flow.def)].join("\n"))
+
+  const missing = missingRecord(root, flow.def.inputs, checked.inputs)
+  if (missing) throw new CliError(`inputs.${missing.name}: ${missing.message}\nopenflow records ${flow.def.inputs[missing.name]!.kind} lists them`)
 
   const id = newId()
   const title = args.text("title")

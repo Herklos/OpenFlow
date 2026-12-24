@@ -38,35 +38,23 @@ nodes:
     action: create
     kind: feedback
     fields:
-      title: "{{ nodes.read.output.title ? nodes.read.output.title : slice(inputs.text, 0, 80) }}"
+      title: "{{ or(nodes.read.output.title, slice(inputs.text, 0, 80)) }}"
       source: "{{ inputs.source }}"
       customer: "{{ inputs.customer }}"
       type: "{{ nodes.read.output.type }}"
       problem: "{{ nodes.read.output.problem }}"
       severity: "{{ nodes.read.output.severity }}"
     body: "{{ inputs.text }}"
-  ask_match:
+  ask:
     type: human
     prompt: |
       {{ nodes.save.output.id }} ({{ nodes.read.output.type }}, severity {{ nodes.read.output.severity }}): {{ nodes.read.output.problem }}
 
       {{ inputs.text }}
 
-      It seems to belong to {{ nodes.match.output[0].id }}: {{ nodes.match.output[0].title }}.
+      {{ len(nodes.match.output) > 0 ? 'It seems to belong to ' + nodes.match.output[0].id + ': ' + nodes.match.output[0].title + '.' : 'No open idea matches. Is this a problem worth tracking?' }}
     options:
-      - { id: link, label: Add it to that idea }
-      - { id: new, label: It is a different problem }
-      - { id: defect, label: It is a defect }
-      - { id: aside, label: Set aside, recommended: true }
-  ask_new:
-    type: human
-    prompt: |
-      {{ nodes.save.output.id }} ({{ nodes.read.output.type }}, severity {{ nodes.read.output.severity }}): {{ nodes.read.output.problem }}
-
-      {{ inputs.text }}
-
-      No open idea matches. Is this a problem worth tracking?
-    options:
+      - { id: link, label: Add it to that idea, when: len(nodes.match.output) > 0 }
       - { id: new, label: Track it as a new idea }
       - { id: defect, label: It is a defect }
       - { id: aside, label: Set aside, recommended: true }
@@ -76,7 +64,7 @@ nodes:
     kind: idea
     join: any
     fields:
-      title: "{{ nodes.read.output.title ? nodes.read.output.title : nodes.save.output.id }}"
+      title: "{{ or(nodes.read.output.title, nodes.save.output.id) }}"
       problem: "{{ nodes.read.output.problem }}"
       mentions: 1
   count:
@@ -110,15 +98,11 @@ nodes:
     fields: { status: aside }
 edges:
   - ideas -> read -> match -> save
-  - { from: save, to: ask_match, when: "len(nodes.match.output) > 0" }
-  - { from: save, to: ask_new, when: "len(nodes.match.output) == 0" }
-  - { from: ask_match, to: count, when: "output.choice == 'link'" }
-  - { from: ask_match, to: create_idea, when: "output.choice == 'new'" }
-  - { from: ask_new, to: create_idea, when: "output.choice == 'new'" }
-  - { from: ask_match, to: defect, when: "output.choice == 'defect'" }
-  - { from: ask_new, to: defect, when: "output.choice == 'defect'" }
-  - { from: ask_match, to: aside, when: "output.choice == 'aside'" }
-  - { from: ask_new, to: aside, when: "output.choice == 'aside'" }
+  - save -> ask
+  - { from: ask, to: count, when: "output.choice == 'link'" }
+  - { from: ask, to: create_idea, when: "output.choice == 'new'" }
+  - { from: ask, to: defect, when: "output.choice == 'defect'" }
+  - { from: ask, to: aside, when: "output.choice == 'aside'" }
   - count -> link
   - create_idea -> link
 outputs:

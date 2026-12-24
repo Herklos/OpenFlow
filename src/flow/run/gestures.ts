@@ -1,4 +1,5 @@
 // Owner gestures. Each is checked against the folded state, then journaled.
+import { missingRecord } from "../records/inputs.ts"
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { applyRecord } from "../records/gesture.ts"
@@ -62,7 +63,7 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id)) return no("invalid_run", `not a run id: ${id}`)
   // The same gesture may arrive twice from the inbox.
   if (existsSync(journalPath(root, id))) return host.lookup(id)?.flow === gesture.flow ? { ok: true, run: id } : no("run_exists", `run ${id} already exists`)
-  const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {})
+  const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {}, host.options.anyRecord)
   if (!prepared.ok) return no(prepared.error, prepared.message)
   host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title ?? titleOf(prepared.data) })
   return { ok: true, run: id }
@@ -81,9 +82,12 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
     return no("stale", passed ? `the due date of "${gesture.node}" passed first: "${String(passed.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
   }
   const request = unit.request
-  if (!request.options.some((o) => o.id === gesture.choice)) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
-  const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>)
+  const option = request.options.find((o) => o.id === gesture.choice)
+  if (!option) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
+  const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>, option)
   if ("problem" in checked) return no("invalid_fields", checked.problem)
+  const missing = missingRecord(host.options.root, request.fields, checked.fields)
+  if (missing) return no("invalid_fields", `field "${missing.name}": ${missing.message}`)
   host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner" })
   return { ok: true, run: live.id }
 }
