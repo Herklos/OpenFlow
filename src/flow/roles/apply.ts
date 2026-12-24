@@ -11,7 +11,7 @@ export function roleAt(ctx: NodeContext, path: string, name: Json | undefined): 
   if (typeof name !== "string") return void ctx.problems.error(path, "must be the name of a file in .flows/roles/")
   const known = roleNames(ctx.root)
   if (!known.includes(name)) {
-    return void ctx.problems.error(path, `unknown role "${name}"${didYouMean(name, known)}: write ${roleFile(name)}${known.length ? ` or use ${known.join(", ")}` : ""}`)
+    return void ctx.problems.error(path, `unknown role "${name}"${didYouMean(name, known)}. Write ${roleFile(name)}${known.length ? ` or use ${known.join(", ")}` : ""}`)
   }
   const role = loadRole(ctx.root, ctx.config, name)
   for (const p of role.problems) {

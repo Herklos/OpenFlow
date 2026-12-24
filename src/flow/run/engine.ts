@@ -102,7 +102,7 @@ export class Engine {
       for (const node of fold.run.def.nodes) {
         for (const unit of Object.values(fold.nodes[node.id]!.units)) {
           if (!unit.request) continue
-          out.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.index, request: structuredClone(unit.request) })
+          out.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.request.picking ? undefined : unit.index, request: structuredClone(unit.request) })
         }
       }
     }
