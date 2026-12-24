@@ -349,7 +349,7 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 
 ## Testing a flow
 
-`openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows. Each case runs in a scratch copy of `.flows/`, made a git repository only when the flow asks git for something (a worktree, `access: read`); with several test files they are shared out between as many processes as the machine has cores.
+`openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows. Each case runs in a scratch copy of `.flows/`, made a git repository only when the flow asks git for something (a worktree, `access: read`); with several test files they are shared out between as many processes as the machine has cores. No model is asked, so each name under `models:` stands for a maker of its own and a case does not fail for the models a project happens to name.
 
 ```yaml
 version: 1
@@ -409,7 +409,7 @@ With no host running, `decide`, `resume` and `retry` start one for that run (it 
 
 `new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows; `new --kind <name>` writes a small commented record kind (see Records).
 
-`init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked. A new config for `claude` names its aliases under `models:` (builder `sonnet`, reviewer `opus`, writer `sonnet`), which are one maker: a review with `independent_of` needs another provider. For `codex` and `gemini` the block is commented out, to be filled in.
+`init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked. A new config for `claude` names its aliases under `models:` (builder `sonnet`, reviewer `opus`, writer `sonnet`), which are one maker: a review with `independent_of` needs another provider. For `codex` and `gemini` the block is commented out, to be filled in. The `mock` provider answers with the smallest value that fits, so lists are empty; `mock: { type: mock, items: 1 }` puts that many items in each.
 
 ## Domains and screens
 

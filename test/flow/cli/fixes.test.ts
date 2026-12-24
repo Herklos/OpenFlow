@@ -77,3 +77,11 @@ test("a run of a flow without outputs prints what its last node made", (t) => {
   assert.match(p.cli(["run", "file"]).out, /^save: NOTE-1 {2}Call the bank$/m)
   assert.match(p.cli(["run", "say"]).out, /^a: \{"done":2\}$/m)
 })
+
+test("the mock provider fills each list with as many items as it is told", (t) => {
+  const plan = "version: 1\nnodes:\n  plan: { type: agent, provider: mock, prompt: plan, output: { type: object, required: [tasks], properties: { tasks: { type: array, items: { type: string } } } } }\noutputs: { tasks: nodes.plan.output.tasks }\n"
+  const p = project(t, { plan })
+  assert.match(p.cli(["run", "plan"]).out, /"tasks": \[\]/)
+  p.write(".flows/config.yaml", "version: 1\ndefault_provider: mock\nproviders:\n  mock: { type: mock, items: 1 }\n")
+  assert.match(p.cli(["run", "plan"]).out, /"tasks": \[\n +"mock"\n/)
+})
