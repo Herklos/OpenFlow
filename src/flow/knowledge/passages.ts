@@ -40,7 +40,7 @@ export function markdown(source: string): Cut[] {
   let lines: string[] = []
   let fence = ""
   const close = () => {
-    const title = [name, ...above.map((h) => h.heading)].filter((h, i, all) => h && h !== all[i - 1]).join(" > ")
+    const title = [name === above[0]?.heading ? "" : name, ...above.map((h) => h.heading)].filter(Boolean).join(" > ")
     for (const part of chunks(lines.join("\n").trim())) if (part) out.push({ anchor, title, text: part })
     lines = []
   }

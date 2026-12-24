@@ -12,6 +12,8 @@ export function stem(word: string): string {
   if (out.endsWith("ing") && out.length >= 6) out = out.slice(0, -3).replace(/([bdgmnprt])\1$/, "$1")
   else if (out.endsWith("ed") && out.length >= 5) out = out.slice(0, -2).replace(/([bdgmnprt])\1$/, "$1")
   else if (out.endsWith("en") && out.length >= 5) out = out.slice(0, -2)
+  // French past participles: facturée as facturé.
+  if (out.endsWith("ee") && out.length >= 7) return out.slice(0, -2)
   return out.endsWith("e") && out.length >= 4 ? out.slice(0, -1) : out
 }
 
