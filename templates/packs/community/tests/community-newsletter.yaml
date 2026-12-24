@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a sent issue is kept and the notes move away
+    nodes:
+      news: { output: [ { name: a.md, content: Picnic } ] }
+      send: [ { choice: redo, fields: { note: Shorter } }, { choice: sent, fields: { subject: March, body: Picnic } } ]
+    expect:
+      path: [news, joined, draft, send, draft, send, issue, used]
+  - name: not sent unless a person does
+    nodes:
+      news: { output: [ { name: a.md, content: Picnic } ] }
+    expect:
+      skipped: [issue, used]
+  - name: no notes, no issue
+    expect:
+      skipped: [draft, send]

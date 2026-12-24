@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: an overturned suspension restores the member
+    inputs: { case: MODC-1, appeal: It was a joke }
+    records:
+      community-member: [ { title: Bo, status: suspended } ]
+      moderation-case: [ { title: Threats, member: MEMB-1, status: suspended } ]
+    nodes:
+      decide: { choice: overturn, fields: { by: Kim, reason: Context shows it } }
+    expect:
+      path: [case, rules, assess, decide, noted, overturned, restore]
+      records: { community-member: [ { id: MEMB-1, status: active } ], moderation-case: [ { id: MODC-1, status: overturned } ] }
+  - name: an upheld decision changes nothing
+    inputs: { case: MODC-1, appeal: Unfair }
+    records: { moderation-case: [ { title: Spam, status: warned } ] }
+    nodes:
+      decide: { choice: uphold, fields: { by: Kim, reason: Rule is clear } }
+    expect:
+      skipped: [overturned, restore]
+      records: { moderation-case: [ { id: MODC-1, status: warned } ] }
+  - name: it waits for a person
+    inputs: { case: MODC-1, appeal: Unfair }
+    records: { moderation-case: [ { title: Spam, status: warned } ] }
+    expect:
+      skipped: [noted, overturned]

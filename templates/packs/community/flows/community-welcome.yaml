@@ -1,0 +1,39 @@
+version: 1
+title: Welcome a member
+description: Record a new member and draft a welcome. A person sends it, or not.
+inputs:
+  name: { type: string, title: Name, required: true }
+  email: { type: string, title: Email, format: email, default: "" }
+  intro: { type: string, title: What they said about themselves, format: multiline, default: "" }
+nodes:
+  guide: { type: file, action: read, glob: "community/welcome*.md" }
+  member:
+    type: record
+    action: create
+    kind: community-member
+    fields: { title: "{{ inputs.name }}", email: "{{ inputs.email }}", interests: "{{ inputs.intro }}", joined: "{{ today() }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: community-welcome.md
+    output:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, format: multiline }
+  send:
+    type: human
+    due: 2d
+    prompt: |
+      Welcome for {{ inputs.name }} ({{ nodes.member.output.id }}), to {{ or(inputs.email, 'no address given') }}. Send it yourself, then say what you did.
+    fields:
+      message: { type: string, title: Message as you sent it, format: multiline, default: "{{ nodes.draft.output.message }}" }
+    options:
+      - { id: sent, label: I sent it, requires: [message] }
+      - { id: skip, label: Do not send, recommended: true }
+  active: { type: record, action: update, kind: community-member, record: "{{ nodes.member.output.id }}", fields: { status: active } }
+edges:
+  - guide -> member -> draft -> send
+  - { from: send, to: active, when: "output.choice == 'sent'" }
+outputs:
+  member: nodes.member.output.id

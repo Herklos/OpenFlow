@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: a sent welcome makes the member active
+    inputs: { name: Ana }
+    records: { community-member: [] }
+    nodes:
+      send: { choice: sent, fields: { message: Hello } }
+    expect:
+      path: [guide, member, draft, send, active]
+      records: { community-member: [ { id: MEMB-1, status: active } ] }
+  - name: nothing is sent unless a person does
+    inputs: { name: Ana }
+    expect:
+      skipped: [active]
