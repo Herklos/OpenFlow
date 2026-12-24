@@ -25,14 +25,14 @@ import { test } from "./test.ts"
 type Entry = { run: Command; usage: string; summary: string }
 
 const COMMANDS: Record<string, Entry> = {
-  init: { run: init, usage: USAGE.init, summary: "Add the templates and the plugin to a project, without overwriting edited files." },
-  add: { run: add, usage: USAGE.add, summary: "Install a pack of flows, kinds and screens; shows what it writes and needs first." },
+  init: { run: init, usage: USAGE.init, summary: "Set a project up: templates and plugin, keeping edited files." },
+  add: { run: add, usage: USAGE.add, summary: "Install a pack, after showing what it writes and needs." },
   packs: { run: packs, usage: USAGE.packs, summary: "The built-in and installed packs; update or remove one." },
-  new: { run: create, usage: USAGE.new, summary: "Write a small commented flow, or a copy of another one; --kind writes a record kind." },
+  new: { run: create, usage: USAGE.new, summary: "Write a commented flow, a copy of one, or a record kind (--kind)." },
   validate: { run: validate, usage: USAGE.validate, summary: "Check flows; problems are printed as file:line:column." },
   list: { run: list, usage: USAGE.list, summary: "The flows, their required inputs, triggers and last run." },
   show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph." },
-  test: { run: test, usage: USAGE.test, summary: "Run the cases of .flows/tests with no model and no change to the project." },
+  test: { run: test, usage: USAGE.test, summary: "Run the test cases of the flows, with no model." },
   run: { run, usage: USAGE.run, summary: "Start a run and follow it to its end or to a question." },
   runs: { run: runs, usage: USAGE.runs, summary: "The runs, newest first." },
   status: { run: status, usage: USAGE.status, summary: "One run: its nodes, what they cost and what can be done." },
@@ -43,7 +43,7 @@ const COMMANDS: Record<string, Entry> = {
   cancel: { run: cancel, usage: USAGE.cancel, summary: "Cancel a run." },
   pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
   resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
-  retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or the one named; --all redoes items that succeeded, --yes sends again writes the run already sent." },
+  retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or the one named." },
   kinds: { run: kinds, usage: USAGE.kinds, summary: "The kinds of records in .flows/kinds/." },
   records: { run: records, usage: USAGE.records, summary: "The records, or those of one kind; `records check` finds what is wrong." },
   record: { run: record, usage: USAGE.record, summary: "Show one record, or add, change or delete one." },
@@ -53,7 +53,7 @@ const COMMANDS: Record<string, Entry> = {
   board: { run: board, usage: USAGE.board, summary: "The runs of a domain or a flow, in columns." },
   stats: { run: stats, usage: USAGE.stats, summary: "Success, duration, waiting time and cost, by flow, node and model." },
   verify: { run: verify, usage: USAGE.verify, summary: "Check the hash chain of the journals." },
-  providers: { run: providers, usage: USAGE.providers, summary: "The providers, their sign-in and the next step; check asks a key, at no cost." },
+  providers: { run: providers, usage: USAGE.providers, summary: "The model providers, their sign-in and the next step." },
   models: { run: models, usage: USAGE.models, summary: "The models opencode offers, with price and context size." },
   limits: { run: limits, usage: USAGE.limits, summary: "Daily spending caps: what is set, spent and left." },
   connections: { run: connections, usage: USAGE.connections, summary: "The outside services, what they still need, and their tools." },
@@ -63,14 +63,25 @@ const COMMANDS: Record<string, Entry> = {
   web: { run: web, usage: USAGE.web, summary: "Serve the web page alone." },
 }
 
+/** By what a person wants to do, the most used first. */
+const GROUPS: [string, string[]][] = [
+  ["start", ["init", "up", "doctor", "web"]],
+  ["write", ["new", "validate", "test", "list", "show"]],
+  ["run", ["run", "cancel", "pause", "resume", "retry"]],
+  ["answer", ["needs", "decide"]],
+  ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
+  ["records", ["records", "record", "search", "kinds"]],
+  ["money and models", ["limits", "providers", "models", "connections", "call"]],
+  ["packs", ["add", "packs"]],
+]
+
 const help = () => [
   "openflow: run flows of agents, scripts and people",
+  ...GROUPS.flatMap(([title, names]) => ["", `${title}:`, ...names.map((name) => `  ${name.padEnd(12)} ${COMMANDS[name]!.summary}`)]),
   "",
-  ...Object.values(COMMANDS).map((c) => `  openflow ${c.usage}`),
-  "  openflow --version | --help | <command> --help",
-  "",
+  "openflow <command> --help gives its arguments; openflow --version the version.",
   "A run is named by its id, a unique start or end of it, or `last`.",
-  "exit codes of run (and of decide, resume, retry with no host): 0 succeeded, 1 failed, 2 queued, 3 waiting for a person",
+  "exit codes of run (and of decide, resume, retry with no host): 0 succeeded, 1 failed, 2 queued, 3 waiting",
 ].join("\n")
 
 const helpOf = (name: string) => `usage: openflow ${COMMANDS[name]!.usage}\n${COMMANDS[name]!.summary}`

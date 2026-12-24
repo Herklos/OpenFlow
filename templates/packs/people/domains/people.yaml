@@ -4,10 +4,10 @@ description: Hiring and onboarding. A person makes every decision about a candid
 color: "#be185d"
 flows: [candidate-screen, candidate-interview, candidate-feedback, candidate-decline, candidate-onboard]
 screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: interviews, width: half }, { screen: candidates } ] }
   - { id: candidates, type: records, title: Candidates, kind: candidate, view: board }
   - { id: roles, type: records, title: Roles, kind: role, view: table, columns: [title, hiring_manager, criteria] }
   - { id: interviews, type: records, title: Interviews, kind: candidate, view: calendar, date_field: interview_at }
   - { id: retention, type: records, title: Delete after, kind: candidate, view: calendar, date_field: keep_until }
   - { id: apply, type: form, title: Add an application, flow: candidate-screen, submit: Read it }
   - { id: needs, type: needs }
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: interviews, width: half }, { screen: candidates } ] }

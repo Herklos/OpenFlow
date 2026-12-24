@@ -330,7 +330,7 @@ A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, 
 
 | Command | Does |
 | --- | --- |
-| `openflow packs` | the built-in and the installed packs |
+| `openflow packs` | the built-in packs, each with what it does, and the installed ones |
 | `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>` |
 | `openflow packs update [name]` | the newer files from where the pack came. `--yes`, `--dry-run` |
 | `openflow packs remove <name>` | deletes the files the lock names that you did not change. `--dry-run` |
@@ -345,10 +345,11 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 - A git address is `https`, `ssh` (also `user@host:path`) or `file`, without a token in it. It is cloned shallow to a temporary folder, with hooks off and no submodules.
 - A pack holds no link, at most 500 files and 10 MB, and writes nothing outside the folders above. Files are not written through a link in the project.
 - A pack is code you take in: a script, a `{run: true}` test or an agent prompt of it acts with your rights once you run it.
+- Web: `GET /api/flow/packs` (each built-in and installed pack with its version, the installed one, how many of its files you changed, what it brings and needs), `GET /api/flow/packs/:name/plan` (the files, each `new`, `same` or `changed`; conflicts; what starts by itself) and `POST /api/flow/packs/:name` (write mode: add or update; `409 pack_conflicts` with the list, nothing written). The page names built-in packs only, never a folder or an address. A change to a pack sends the `flows` stream event.
 
 ## Testing a flow
 
-`openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows.
+`openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows. Each case runs in a scratch copy of `.flows/`, made a git repository only when the flow asks git for something (a worktree, `access: read`); with several test files they are shared out between as many processes as the machine has cores. No model is asked, so each name under `models:` stands for a maker of its own and a case does not fail for the models a project happens to name.
 
 ```yaml
 version: 1
@@ -394,21 +395,21 @@ When every case of a file runs, a coverage line names the nodes and edges none o
 
 `status` and `needs` name the failed items of a fan-out, with the `log <run> <node> --index <n>` that shows why.
 
-`openflow --help` lists the commands and `openflow <command> --help` prints one. A mistyped command or flow name is answered with the nearest one.
+`openflow --help` lists the commands by what you want to do, one line each, and `openflow <command> --help` prints one. A mistyped command or flow name is answered with the nearest one.
 
 A run is named by its id, by a unique start or end of it, or by `last` (the newest top-level run).
 
 `run <flow> name=value...` takes inputs as arguments (also `--input`, `--input-file`). A missing or unknown input prints the usage line of the flow with the type, default and description of each input.
 
-With no host running, `decide`, `resume` and `retry` start one for that run (it fires no schedules), apply the gesture, follow the run from its top to its end or to the next question, and exit with the codes of `run`: 0 succeeded, 1 failed, 3 waiting for a person. Like `run`, that host also carries the other unfinished runs and waits for them. `pause` and `cancel` apply and return without starting any node. `--detach` queues the gesture for the next host instead (exit 2). With a host running, gestures go to it as before. A gesture the run cannot take is refused before anything is queued: `retry` of a run that has not ended, `resume` of one that is not paused, `pause` or `cancel` of a finished one. With no host, a subflow run cannot be paused: pause its parent.
+With no host running, `decide`, `resume` and `retry` start one for that run (it fires no schedules), apply the gesture, follow the run from its top to its end or to the next question, and exit with the codes of `run`: 0 succeeded, 1 failed, 3 waiting for a person. A run that only waits for a date more than 5 minutes away is left: they say until when, exit 3, and `openflow up` carries it on (`run` does the same). A run of a flow without `outputs:` prints the output of its last node in short: a record as its id and title, a text as its first line. Like `run`, that host also carries the other unfinished runs and waits for them. `pause` and `cancel` apply and return without starting any node. `--detach` queues the gesture for the next host instead (exit 2). With a host running, gestures go to it as before. A gesture the run cannot take is refused before anything is queued: `retry` of a run that has not ended, `resume` of one that is not paused, `pause` or `cancel` of a finished one. With no host, a subflow run cannot be paused: pause its parent.
 
-When the question was asked inside a subflow, `decide <parent run> <flow node> <choice>` answers it if exactly one waits below that node (`--index` picks the item of a `for_each` node), and otherwise prints the command of each. `status` shows the duration, model, tokens and cost of each node (subflows included, and in the total of the run; the duration counts from the first start, also after a retry), and under `next:` the commands that move the run on, those of questions asked in its subflows included. `log <run> <node>` prints the log, or with `--prompt` or `--output` what the agent was asked and what the node returned; `--visit n` picks an earlier visit. `needs` prints each question in full with its command. `list` shows required inputs, triggers and the last run of each flow. `show <flow> --mermaid` prints the graph as Mermaid.
+`decide <run> <choice>`, with no node, answers the question of the run or of its subflows when only one waits. For a question asked inside a subflow, the parent run also takes its node's name or the flow node that called (`--index` picks the item of a `for_each` node); when more than one waits, the command of each is printed. `status` shows the duration, model, tokens and cost of each node (subflows included, and in the total of the run; the duration counts from the first start, also after a retry), and under `next:` the commands that move the run on, those of questions asked in its subflows included. `log <run> <node>` prints the log, or with `--prompt` or `--output` what the agent was asked and what the node returned; `--visit n` picks an earlier visit. `needs` prints each question in full with its command. `list` shows required inputs, triggers and the last run of each flow. `show <flow> --mermaid` prints the graph as Mermaid.
 
 `add` and `packs` are under Packs.
 
 `new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows; `new --kind <name>` writes a small commented record kind (see Records).
 
-`init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked, and the template flows name opencode models.
+`init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked. A new config for `claude` names its aliases under `models:` (builder `sonnet`, reviewer `opus`, writer `sonnet`), which are one maker: a review with `independent_of` needs another provider. For `codex` and `gemini` the block is commented out, to be filled in. The `mock` provider answers with the smallest value that fits, so lists are empty; `mock: { type: mock, items: 1 }` puts that many items in each.
 
 ## Domains and screens
 

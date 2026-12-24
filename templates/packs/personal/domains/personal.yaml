@@ -4,6 +4,7 @@ description: Your goals, notes and plans. You decide.
 color: "#be185d"
 flows: [personal-weekly-review, personal-sort-notes, personal-trip, personal-compare]
 screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: goals } ] }
   - { id: goals, type: records, title: Goals, kind: goal, view: board }
   - { id: notes, type: records, title: Notes, kind: note, view: board }
   - { id: dates, type: records, title: Due, kind: note, view: calendar, date_field: due, where: "record.status == 'open' || record.status == 'inbox'" }
@@ -13,4 +14,3 @@ screens:
   - { id: buy, type: form, title: Compare a purchase, flow: personal-compare, submit: Compare }
   - { id: needs, type: needs }
   - { id: reviews, type: documents, title: Weekly reviews, flows: [personal-weekly-review], value: nodes.reflect.output.text, name: nodes.period.output.week, format: markdown }
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: goals } ] }

@@ -3,6 +3,13 @@
 ## 0.16.0 - unreleased
 
 ### Added
+- Connections and secrets: `http` nodes and `tool` nodes (MCP servers, over stdio or HTTP) read and write outside services. Secret values are masked everywhere, a write is not sent again without asking, and `openflow connections` and `call` try them.
+- Records: kinds in `.flows/kinds/`, one Markdown file per record, the `record` node, and `openflow records`, `record`, `kinds` and `search`.
+- Functions on lists, text and dates in expressions; `state` and `for_each.once` between runs; `wait.until`; a person's step with `assignee`, `due`, `remind` and `on_due`; triggers on new files and webhooks.
+- `retry` keeps the items that succeeded, `idle_timeout`, `artifacts` and `openflow files`, and a provider that keeps failing is set aside until it is lifted.
+- `openflow providers` and `models`, `init --models`, daily spending caps (`openflow limits`) for everything, a provider, a domain or a flow.
+- Packs: `openflow add`, `packs update` and `packs remove`, `init --pack`, and built-in packs for product, content, support, sales, finance, people, research, operations, data, legal, education, events and personal work, each opening on its dashboard. The web server can list them and add one.
+- `openflow new --kind`, `expect.records` in test cases, and `mock: { items: 1 }` to fill the lists of a made-up reply.
 - Web page: Settings with today's spending and daily caps, providers and their models, and connections that can be tested.
 - Web page: Records as a board, table, calendar and tree, a page per record, and forms to create and edit them. Records also work as a screen of a domain, which the domain editor can set up.
 - The flow editor has forms for the nine step types, for due dates and assignees of a person's step, and for file and webhook triggers.
@@ -11,6 +18,12 @@
 - Web page: files of a run with small pictures, retry of only the failed items, and a provider that stopped can be used again from Overview.
 
 ### Changed
+- `openflow test` takes under a tenth of a second a case on a project with every pack, and no longer depends on the models the project names.
+- `openflow --help` is grouped by what you want to do, and `openflow packs` says what each pack does.
+- `decide <run> <choice>` answers the one question that waits, in a subflow too.
+- `run`, `decide`, `resume` and `retry` no longer wait for a date more than 5 minutes away: they exit 3 and leave the run to `openflow up`.
+- A run of a flow without `outputs:` prints what its end nodes made in short.
+- `init` with `claude` writes model names that the `claude` command takes; with `codex` or `gemini` it leaves them to be filled in.
 - Waiting requests are grouped by flow, and a question of a subflow can be answered from the run that started it.
 - A retry that would send something outside again lists it and asks first. A choice that needs a field says which.
 - Overview groups flows under their domains when there are many, and a waiting request is headed by its run.

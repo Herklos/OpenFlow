@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { USAGE } from "../../../src/flow/cli/common.ts"
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -77,7 +78,8 @@ test("validate, list, show, providers, version and help", (t) => {
   assert.equal(bad.code, 1)
   assert.match(bad.out, /triggers\.0\.cron: cron minute/)
   assert.match(p.cli(["--version"]).out, /^openflow \d+\.\d+\.\d+\n$/)
-  assert.match(p.cli(["--help"]).out, /openflow up/)
+  const help = p.cli(["--help"]).out
+  for (const name of Object.keys(USAGE)) assert.equal(help.match(new RegExp(`^  ${name.replace(/[A-Z]/g, "")} +\\S`, "gm"))?.length, 1, `one line for ${name}`)
   assert.equal(p.cli(["nope"]).code, 1)
   assert.match(p.cli(["needs"]).out, /nothing waits/)
 })
@@ -93,10 +95,13 @@ test("init picks or takes a provider and keeps an edited config", (t) => {
   const done = cli(["init", dir, "--provider", "claude"])
   assert.equal(done.code, 0, done.err)
   assert.match(read(".flows/config.yaml"), /^default_provider: claude$[\s\S]*^ {2}claude:\n {4}type: command\n[\s\S]*^ {2}# codex:/m)
-  assert.match(done.err, /cannot run the opencode models that `models:`.*such as sonnet/)
+  assert.match(read(".flows/config.yaml"), /^models:\n {2}builder: sonnet\n {2}reviewer: opus\n {2}writer: sonnet$/m)
+  assert.match(done.err, /a reviewer from another maker needs another provider/)
+  assert.doesNotMatch(done.err, /opencode models/)
   cli(["init", dir])
   assert.match(read(".flows/config.yaml"), /^default_provider: claude$/m)
 
+  assert.match(cli(["init", `${dir}-gemini`, "--provider", "codex"]).err, /name codex models under `models:`/)
   writeFileSync(join(dir, ".flows/config.yaml"), `${read(".flows/config.yaml")}# mine\n`)
   const codex = cli(["init", dir, "--provider", "codex"])
   assert.match(codex.err, /NOT CHECKED/)

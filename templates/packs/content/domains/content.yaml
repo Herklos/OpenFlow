@@ -4,10 +4,10 @@ description: Articles and their assets. A person approves everything that is pub
 color: "#c2410c"
 flows: [article-write, article-translate, content-refresh, content-refresh-one, content-newsletter]
 screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: planned, width: half }, { screen: articles } ] }
   - { id: articles, type: records, title: Articles, kind: article, view: board }
   - { id: planned, type: records, title: Editorial calendar, kind: article, view: calendar, date_field: publish_on }
   - { id: assets, type: records, title: Assets and rights, kind: content-asset, view: table, columns: [status, type, article, source, licence] }
   - { id: new, type: form, title: New article, flow: article-write, submit: Outline it }
   - { id: needs, type: needs }
   - { id: drafts, type: documents, title: Drafts, flows: [article-write], value: nodes.draft.output.body, name: inputs.topic, format: markdown }
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: planned, width: half }, { screen: articles } ] }

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { holdingKinds } from "../records/kinds.ts"
 import type { FlowsConfig, LoadedFlow, SubflowNode } from "../types.ts"
 import { dueProblems } from "./auto/due.ts"
 import { findCycle } from "./graph.ts"
@@ -42,7 +43,10 @@ function crossCheck(root: string, all: Map<string, Parsed>): void {
 }
 
 /** `draft` is a flow text not yet saved: it is read in place of its file. */
-export function loadFlows(root: string, config: FlowsConfig, draft?: { name: string; source: string }): LoadedFlow[] {
+export const loadFlows = (root: string, config: FlowsConfig, draft?: { name: string; source: string }): LoadedFlow[] =>
+  holdingKinds(() => readFlows(root, config, draft))
+
+function readFlows(root: string, config: FlowsConfig, draft?: { name: string; source: string }): LoadedFlow[] {
   const dir = join(root, ".flows", "flows")
   let files: string[] = []
   try {

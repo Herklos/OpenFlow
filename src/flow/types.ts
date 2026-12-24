@@ -216,7 +216,7 @@ export type LoadedFlow = { name: string; file: string; def?: FlowDef; problems: 
 export type ProviderConfig =
   | { type: "opencode"; model?: string; agent?: string; url?: string; password_env?: string; bin?: string }
   | { type: "command"; command: string[]; model?: string; prompt: "stdin" | "arg"; result: "text" | "json"; result_path?: string; session_path?: string; cost_path?: string; resume_args?: string[]; env: Record<string, string>; sandbox: boolean }
-  | { type: "mock"; model?: string; script?: string }
+  | { type: "mock"; model?: string; script?: string; /** How many items each array of a made-up reply has; none by default. */ items?: number }
 
 export type FlowsConfig = {
   version: 1

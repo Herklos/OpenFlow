@@ -8,6 +8,7 @@ import { serveExpo } from "../../web/expo/serve.ts"
 import { isLocalRequest } from "../../web/remote/host.ts"
 import { testConnection } from "./connections.ts"
 import { sendFile } from "./files.ts"
+import { installPack } from "./packs.ts"
 import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from "./http.ts"
 import { resumeProvider, saveLimit } from "./limits.ts"
 import { handleRead, type ReadContext } from "./reads.ts"
@@ -88,6 +89,10 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     } else if (method === "POST" && parts.length === 1 && parts[0] === "validate") {
       requireWrite(req)
       return validate(root, await readJson(req, SOURCE_BODY_MAX))
+    } else if (method === "POST" && parts.length === 2 && parts[0] === "packs") {
+      writable(req)
+      await readJson(req, GESTURE_BODY_MAX)
+      return installPack(root, parts[1]!)
     } else if (method === "POST" && parts.length === 1 && parts[0] === "gesture") {
       writable(req)
       return gesture(await readJson(req, GESTURE_BODY_MAX))
