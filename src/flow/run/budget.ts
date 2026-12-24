@@ -185,9 +185,11 @@ export class Budgets {
     const spent = usageOf(this.tree(live.fold))
     const pause = live.fold.dayPause
     const since = midnight(this.host.now())
-    if (!pause || pause.since !== since) return { spent }
+    if (!pause) return { spent }
     const { at, allow } = grantOf(live.fold.day, since)
+    // A yes to a model holds for the day it is given; a total from before midnight is already gone.
     if (pause.level === "unpriced") return { spent, day: { day: since, at, allow: [...allow, pause.model!] } }
+    if (pause.since !== since) return { spent }
     // Only the level that stopped the run is granted again.
     const [kind, ...name] = pause.level.split(":")
     const config = this.host.config()
