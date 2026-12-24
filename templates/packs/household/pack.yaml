@@ -1,0 +1,7 @@
+name: household
+version: "1.0.0"
+title: Household
+description: Bills, chores and maintenance, and documents that expire. You are reminded and you decide; nothing is paid or renewed for you.
+field: household
+needs:
+  models: [writer]

@@ -1,0 +1,17 @@
+version: 1
+cases:
+  - name: added after a person checked it
+    inputs: { path: inbox/bills/a.pdf }
+    records: { household-bill: [] }
+    nodes:
+      read: { output: { payee: Water Co, amount: 30, due_on: "2027-02-01" } }
+      confirm: { choice: add, fields: { amount: 30, due_on: "2027-02-01", repeats: quarterly } }
+    expect:
+      path: [read, same, confirm, save]
+      records: { household-bill: [ { id: BILL-1, payee: Water Co, repeats: quarterly, status: to-pay } ] }
+  - name: not added by default
+    inputs: { path: inbox/bills/a.pdf }
+    records: { household-bill: [] }
+    expect:
+      skipped: [save]
+      records: { household-bill: [] }

@@ -1,0 +1,13 @@
+version: 1
+title: Household
+description: Bills, chores, upkeep and papers that run out. Nothing is paid by these flows.
+color: "#4d7c0f"
+flows: [household-bill, household-due, household-chores, household-expiry]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: bills, width: half }, { screen: owed }, { screen: tasks } ] }
+  - { id: bills, type: records, title: Bills, kind: household-bill, view: calendar, date_field: due_on, where: "record.status != 'paid'" }
+  - { id: tasks, type: records, title: Chores and upkeep, kind: household-task, view: table, columns: [status, type, who, next_on, every_days, last_done] }
+  - { id: papers, type: records, title: Documents, kind: household-document, view: table, columns: [status, holder, expires_on, where_kept] }
+  - { id: owed, type: figures, title: Bills to pay, kind: household-bill, where: "record.status != 'paid'", figures: [ { title: Open amount, of: amount }, { title: Bills } ], by: { field: due_on, every: month }, measure: { of: amount } }
+  - { id: new, type: form, title: Add a bill, flow: household-bill, submit: Read it }
+  - { id: needs, type: needs }

@@ -1,0 +1,14 @@
+# Record where a paper is, not its number or a copy of it: anyone with access to the project can read this.
+version: 1
+title: Documents that expire
+prefix: HDOC
+statuses:
+  - { id: valid }
+  - { id: renewing }
+  - { id: lapsed, title: No longer needed, done: true }
+fields:
+  holder: { type: string }
+  expires_on: { type: string, title: Expires, format: date, deadline: true }
+  notice_days: { type: number, title: Remind me this many days before }
+  where_kept: { type: string, title: Where it is kept }
+  asked_on: { type: string, title: Last asked, format: date }
