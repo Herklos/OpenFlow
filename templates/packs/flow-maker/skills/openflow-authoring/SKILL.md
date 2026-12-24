@@ -36,10 +36,10 @@ Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `descrip
 
 | type | its keys | output |
 | --- | --- | --- |
-| `agent` | `prompt` or `prompt_file`, `system` or `system_file`, `model` (a name under `models:`), `fallback_models`, `provider`, `agent`, `skills`, `knowledge`, `output`, `isolation: worktree`, `worktree_of`, `access: read`, `independent_of`, `session: new|continue`, `env`, `options`, `connections`, `max_tool_calls`, `artifacts`, `idle_timeout` / `idle_timeout_ms` | the `output` schema, else `{text}` |
+| `agent` | `prompt` or `prompt_file`, `system` or `system_file`, `model` (a name under `models:`), `fallback_models`, `provider`, `agent`, `skills`, `knowledge`, `output`, `isolation: worktree`, `worktree_of`, `access: read`, `independent_of`, `session: new|continue`, `env`, `options`, `connections`, `max_tool_calls`, `role`, `proposals`, `artifacts`, `idle_timeout` / `idle_timeout_ms` | the `output` schema, else `{text}` |
 | `script` | `run` or `file` (under scripts/), `args`, `shell`, `cwd`, `worktree_of`, `env`, `stdin`, `output_as: text|json`, `output`, `ok_codes`, `sandbox`, `artifacts`, `idle_timeout` | `{stdout, stderr, exit_code}`, or the JSON |
 | `human` | `prompt` or `prompt_file`, `options`, `fields`, `assignee`, `due`, `remind`, `on_due` | `{choice, note, fields, by}` |
-| `chat` | `prompt` or `prompt_file`, `opens: agent|person`, `output`, `options`, `max_turns`, `assignee`, `due`, `remind`, and of an agent: `provider model fallback_models agent system system_file skills knowledge connections max_tool_calls access worktree_of env idle_timeout idle_timeout_ms` | `{choice, turns, ...output}` |
+| `chat` | `prompt` or `prompt_file`, `opens: agent|person`, `output`, `options`, `max_turns`, `assignee`, `due`, `remind`, and of an agent: `provider model fallback_models agent system system_file skills knowledge connections max_tool_calls role access worktree_of env idle_timeout idle_timeout_ms` | `{choice, turns, ...output}` |
 | `flow` | `flow`, `inputs` (templates) | the child's `outputs` |
 | `set` | `values`, `save` (keys kept for later runs, read as `state.<key>`) | the values |
 | `wait` | `duration` / `duration_ms` (`30s 5m 2h 1d`) or `until` (a date) | |
@@ -50,6 +50,8 @@ Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `descrip
 | `tool` | `connection`, `tool`, `arguments`, `effect: read|write`, `output` | the tool's result |
 
 Human and chat `options`: `[{ id, label, description, recommended, when, requires: [field] }]` (chat options take no `when` or `requires`). Default: approve, reject. A field's `default` may be a template, so the person edits a proposal. `on_due` names the option taken when `due` passes; never let it lead to a send, a merge or a deletion.
+
+`role: <name>` takes an agent's model, skills, access, connections and standing instructions from `.flows/roles/<name>.md`. `proposals: { count: 2-8, models, pick: judge|person|first_valid, judge: { role, model, prompt }, check }` runs an agent step several times and keeps one. A `knowledge` source is named under `knowledge:` in `config.yaml` or is a file `knowledge/<name>.yaml`, with `paths` (globs), `kind` (with `where`) or `runs` (a flow).
 
 A record `fields` value that renders empty changes nothing. `where` sees `record.status`, `record.title`, `record.<field>`, and `item` under `for_each`. `sort: -due` reverses.
 
