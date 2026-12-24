@@ -8,6 +8,7 @@ import { init } from "./init.ts"
 import { run } from "./run.ts"
 import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
+import { stats } from "./stats.ts"
 
 type Entry = { run: Command; usage: string; summary: string }
 
@@ -27,6 +28,7 @@ const COMMANDS: Record<string, Entry> = {
   pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
   resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
   retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or from the one named." },
+  stats: { run: stats, usage: USAGE.stats, summary: "Success, duration, waiting time and cost, by flow, node and model." },
   verify: { run: verify, usage: USAGE.verify, summary: "Check the hash chain of the journals." },
   providers: { run: providers, usage: USAGE.providers, summary: "The providers and whether they can be used." },
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },

@@ -1,14 +1,16 @@
-// The process that runs flows. It holds .flows/.lock, applies the inbox, fires triggers and prunes old runs.
+// The process that runs flows. It holds .flows/.lock, applies the inbox, fires triggers, sends notifications and prunes old runs.
 import { mkdirSync, readdirSync, statSync, watch, type FSWatcher } from "node:fs"
 import { join } from "node:path"
 import { acquireLock, LockHeld, readLock, type Lock } from "../../lock.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
 import { createProviders, skillText } from "../providers/index.ts"
 import { Engine } from "../run/index.ts"
-import type { AgentProvider, FlowsConfig, LoadedFlow } from "../types.ts"
+import type { AgentProvider, FlowsConfig, Gesture, LoadedFlow } from "../types.ts"
 import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
+import { createNotifier } from "./notify.ts"
 import { pruneRuns } from "./prune.ts"
 import { Triggers } from "./triggers.ts"
+import { createWatch } from "./watch.ts"
 
 export { gestureResult, sendGesture } from "./inbox.ts"
 
@@ -28,8 +30,10 @@ export type HostOptions = {
   root: string
   log?: (line: string) => void
   now?: () => Date
-  /** Off for a host that only carries one run. */
+  /** Off for a host that only carries one run: it starts nothing on its own, but still notifies. */
   schedule?: boolean
+  /** Wait before the second try of a notification; the third waits twice this. */
+  notifyRetryMs?: number
 }
 
 export type Host = { engine: Engine; close(): Promise<void> }
@@ -130,6 +134,11 @@ export async function startHost(options: HostOptions): Promise<Host> {
     }
 
     mkdirSync(inboxDir(root), { recursive: true })
+    const watching = createWatch(root, log)
+    const notifier = createNotifier({ root, log, now, targets: () => config.notify ?? [], retryMs: options.notifyRetryMs })
+    // Baselines come first: runs can end while the engine opens or takes a gesture.
+    watching.see(flows, now())
+    notifier.see()
     await running.open()
 
     const triggers = new Triggers(root, log)
@@ -150,11 +159,16 @@ export async function startHost(options: HostOptions): Promise<Host> {
         again = false
         try {
           reload()
+          watching.see(flows, now())
+          notifier.see()
           await drainInbox(root, (gesture) => running.apply(gesture), log)
           if (options.schedule !== false && !closed) {
             await triggers.tick(flows, now(), (flow, inputs, run) =>
               running.apply({ type: "start", flow, inputs, run, trigger: "schedule" as "manual" }))
+            // A run started here may end at once and set off the next one.
+            if (await watching.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
           }
+          notifier.tick()
           housekeeping()
         } catch (e) {
           log(`host: ${(e as Error).message}`)
@@ -183,6 +197,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
       watcher?.close()
       await busy
       await running.close()
+      await notifier.flush()
       await providers.close()
       lock.release()
     })()

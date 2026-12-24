@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto"
-import type { Budget, FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow, Trigger } from "../types.ts"
-import { at, duration, ID, knownKeys, type Locate, Problems, Reader, readYaml } from "./check.ts"
+import type { Budget, FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow } from "../types.ts"
+import { duration, ID, knownKeys, type Locate, Problems, Reader, readYaml } from "./check.ts"
+import { parseTriggers } from "./auto/triggers.ts"
 import { amount } from "./config.ts"
 import { checkStructure, parseEdges } from "./edges.ts"
 import { isObject } from "./expr-eval.ts"
 import { NODE_KEYS, NODE_TYPES, parseNode, withDefaults, type NodeContext } from "./nodes.ts"
-import { checkInputs } from "./output.ts"
 import { checkExpression, checkOutputPaths, checkTemplate, type RefContext } from "./refs.ts"
 import { inputSpecs } from "./spec.ts"
 
@@ -43,36 +43,6 @@ function nodeDefaults(problems: Problems, raw: Record<string, Json>): Record<str
   return raw
 }
 
-function triggers(ctx: RefContext, raw: Json | undefined): Trigger[] {
-  const { problems } = ctx
-  if (raw === undefined || raw === null) return []
-  if (!Array.isArray(raw)) {
-    problems.error("triggers", "must be a list")
-    return []
-  }
-  return raw.flatMap((item, i): Trigger[] => {
-    const path = `triggers.${i}`
-    if (!isObject(item)) {
-      problems.error(path, "must be a map")
-      return []
-    }
-    knownKeys(problems, path, item, ["type", "every", "every_ms", "cron", "inputs"])
-    const reader = new Reader(problems, path, item)
-    if (reader.get("type") !== "schedule") problems.error(at(path, "type"), "must be schedule")
-    const every = duration(reader, "every")
-    const cron = reader.string("cron")
-    const timed = reader.get("every") !== undefined || reader.get("every_ms") !== undefined
-    if (timed === (reader.get("cron") !== undefined)) problems.error(path, "needs exactly one of `every` and `cron`")
-    if (every === 0) problems.error(at(path, "every"), "must be more than zero")
-    if (cron !== undefined && cron.trim().split(/\s+/).length !== 5) problems.error(at(path, "cron"), "must have five fields")
-    const trigger: Trigger = { type: "schedule", inputs: reader.object("inputs") ?? {} }
-    if (every !== undefined) trigger.every_ms = every
-    if (cron !== undefined) trigger.cron = cron
-    for (const problem of checkInputs(ctx, trigger.inputs).problems) problems.error(at(path, problem.path), problem.message)
-    return [trigger]
-  })
-}
-
 function budget(problems: Problems, raw: Record<string, Json>): Budget {
   knownKeys(problems, "budget", raw, ["cost_usd", "tokens"])
   const reader = new Reader(problems, "budget", raw)
@@ -103,7 +73,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
     else if (ctx.flowNames && !ctx.flowNames.includes(node.flow)) problems.error(path, `unknown subflow "${node.flow}"`)
   }
 
-  const def: FlowDef = { version: 1, name, inputs, concurrency: top.int("concurrency", 1) ?? 4, triggers: triggers(nodeContext, top.get("triggers")), nodes, edges }
+  const def: FlowDef = { version: 1, name, inputs, concurrency: top.int("concurrency", 1) ?? 4, triggers: parseTriggers(nodeContext, top.get("triggers")), nodes, edges }
   const title = top.string("title")
   if (title !== undefined) def.title = title
   const description = top.string("description")

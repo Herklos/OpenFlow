@@ -13,7 +13,7 @@ import { verifyRun } from "../run/index.ts"
 import { runIds } from "../run/read.ts"
 import type { FlowsConfig } from "../types.ts"
 import { formatProblem, oneLine, parse, projectConfig, projectRoot, USAGE, version, type Command } from "./common.ts"
-import { problemsOf } from "./flows.ts"
+import { commitWarnings, problemsOf } from "./flows.ts"
 import { INSTALL } from "./init.ts"
 import { spawnSync } from "node:child_process"
 
@@ -57,7 +57,7 @@ export const doctor: Command = async (context, argv) => {
   for (const p of problems) row(p.severity === "error" ? "fail" : "warn", "config", formatProblem(".flows/config.yaml", p))
   if (!problems.length) row("ok", "config", ".flows/config.yaml")
   const flows = loadFlows(root, config)
-  for (const flow of flows) for (const p of problemsOf(root, flow)) row(p.severity === "error" ? "fail" : "warn", "flow", formatProblem(flow.file, p))
+  for (const flow of flows) for (const p of [...problemsOf(root, flow), ...commitWarnings(root, flows, flow)]) row(p.severity === "error" ? "fail" : "warn", "flow", formatProblem(flow.file, p))
   row("ok", "flows", `${flows.length} found`)
   if (!problems.some((p) => p.severity === "error")) {
     for (const p of await checks(root, config)) {

@@ -1,6 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
-import type { FlowEvent, Gesture, HumanRequest, Json, LoadedFlow, NodeStatus, Problem, RunState, RunStatus, Usage } from "../types.ts"
+import type { FlowEvent, Gesture, HumanRequest, Json, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, Usage } from "../types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
@@ -33,6 +33,18 @@ export type NeedsPayload = { needs: NeedItem[] }
 
 /** GET /api/flow/providers */
 export type ProvidersPayload = { providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]; skills: string[] }
+
+export type StatsUsage = { cost_usd: number; input_tokens: number; output_tokens: number }
+/** Rates are 0 to 1, and null when there is nothing to divide by; so are the percentiles. */
+export type StatsRow = StatsUsage & {
+  runs: number; succeeded: number; failed: number; cancelled: number; active: number
+  success_rate: number | null; median_ms: number | null; p90_ms: number | null; waiting_ms: number
+  loop_rounds: number; reviewed_runs: number; first_pass_rate: number | null
+}
+export type StatsNode = StatsUsage & { flow: string; node: string; type: NodeType; runs: number; visits: number; attempts: number; failed_attempts: number; median_ms: number | null; p90_ms: number | null; waiting_ms: number }
+export type StatsModel = StatsUsage & { model: string; attempts: number; failed_attempts: number; median_ms: number | null; p90_ms: number | null }
+/** GET /api/flow/stats?days=&flow= */
+export type StatsPayload = { days: number; since: string; total: StatsRow; flows: (StatsRow & { flow: string })[]; nodes: StatsNode[]; models: StatsModel[] }
 
 /** POST /api/flow/gesture (write mode). `run` is set for `start`. `queued` means no host is running yet. */
 export type GestureBody = { gesture: Gesture; click_id?: string }

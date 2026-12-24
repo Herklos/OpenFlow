@@ -65,3 +65,13 @@ edges:
 outputs:
   spec: nodes.spec.output.path
   tasks: nodes.tasks.output
+
+# Hand-off from an incident, off by default. Uncomment to start a specification change when an
+# incident triage ends without a fix. It starts by itself; a person still approves the specification.
+# triggers:
+#   - type: flow
+#     flow: incident-triage
+#     on: succeeded
+#     when: run.outputs.fixed != true
+#     inputs:
+#       request: "Change what the incident report in {{ run.outputs.path }} calls for."

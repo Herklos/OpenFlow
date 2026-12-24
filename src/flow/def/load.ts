@@ -26,6 +26,12 @@ function crossCheck(all: Map<string, Parsed>): void {
       }
     }
   }
+  for (const { flow } of all.values()) {
+    for (const [i, trigger] of (flow.def?.triggers ?? []).entries()) {
+      if (trigger.type !== "flow") continue
+      for (const name of trigger.flows.filter((name) => !all.has(name))) flow.problems.push({ path: `triggers.${i}.flows`, message: `unknown flow "${name}"`, severity: "error" })
+    }
+  }
   for (const { flow } of all.values()) if (flow.problems.some((problem) => problem.severity === "error")) delete flow.def
 }
 

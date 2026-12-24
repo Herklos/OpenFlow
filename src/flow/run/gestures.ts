@@ -10,6 +10,9 @@ import { TERMINAL, unitKey, type Unit } from "./fold.ts"
 import { journalPath } from "./journal.ts"
 import { newRunId, type Host, type Live } from "./live.ts"
 
+/** What only the host adds to a start: a gesture from the inbox cannot carry these. */
+export type HostStart = Omit<Extract<Gesture, { type: "start" }>, "trigger"> & { trigger?: RunState["trigger"]; cause?: RunState["cause"] }
+
 export type Applied = { ok: true; run?: string } | { ok: false; error: string; message: string }
 
 export type GestureHost = Host & {
@@ -41,7 +44,7 @@ function setPaused(host: GestureHost, live: Live, paused: boolean) {
   for (const child of host.children(live.id)) setPaused(host, child, paused)
 }
 
-function start(host: GestureHost, gesture: Extract<Gesture, { type: "start" }>): Applied {
+function start(host: GestureHost, gesture: HostStart): Applied {
   const { root } = host.options
   const id = gesture.run ?? newRunId(host.now(), randomBytes(2).toString("hex"))
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id)) return no("invalid_run", `not a run id: ${id}`)
@@ -49,7 +52,7 @@ function start(host: GestureHost, gesture: Extract<Gesture, { type: "start" }>):
   if (existsSync(journalPath(root, id))) return host.lookup(id)?.flow === gesture.flow ? { ok: true, run: id } : no("run_exists", `run ${id} already exists`)
   const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {})
   if (!prepared.ok) return no(prepared.error, prepared.message)
-  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", title: gesture.title })
+  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title })
   return { ok: true, run: id }
 }
 
