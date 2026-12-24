@@ -9,7 +9,7 @@ import { humanOptions, outputSchema } from "../def/spec.ts"
 import { parseWhen } from "../def/functions/dates.ts"
 import type { ChatNode, HumanOption, Json, NodeBase } from "../types.ts"
 
-export const CHAT_KEYS = ["provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "opens", "options", "max_turns", "assignee", "due", "remind", "access", "worktree_of", "env", "idle_timeout", "idle_timeout_ms", "knowledge", "connections", "max_tool_calls"]
+export const CHAT_KEYS = ["provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "opens", "options", "max_turns", "assignee", "due", "remind", "access", "worktree_of", "env", "idle_timeout", "idle_timeout_ms", "knowledge", "connections", "max_tool_calls", "role"]
 export const CHAT_TURNS = 40
 
 function options(ctx: NodeContext, reader: Reader): HumanOption[] {
@@ -51,6 +51,7 @@ export function parseChat(ctx: NodeContext, reader: Reader, base: NodeBase, item
     return value
   }
   const optional = {
+    role: reader.string("role"),
     model: reader.string("model"),
     agent: reader.string("agent"),
     system: template("system", inline(ctx, reader, "system")),

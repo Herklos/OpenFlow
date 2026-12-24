@@ -6,8 +6,7 @@ inputs:
 nodes:
   audit:
     type: agent
-    model: reviewer
-    skills: [verify]
+    role: auditor
     session: continue
     prompt: |
       Audit this and change nothing: {{ inputs.subject }}

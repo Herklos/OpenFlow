@@ -17,6 +17,8 @@ import { hydrate } from "../run/journal.ts"
 import type { EngineOptions } from "../run/index.ts"
 import { textOf, type Scope } from "../run/scope.ts"
 import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowEvent, type FlowNode, type FlowRecord, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
+import { namedBy } from "../talk/node.ts"
+import { JUDGE_HEADING } from "../run/proposals/judge.ts"
 import { chatOf } from "../talk/transcript.ts"
 import { nodeAt, type Case, type Step } from "./file.ts"
 import { scratches } from "./scratch.ts"
@@ -131,6 +133,9 @@ function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map
       if (node.type === "chat" && !(node.output && request.prompt.includes("## Output"))) {
         return { text: `test reply of ${node.id}`, session: `s-${request.node}`, model: request.model }
       }
+      // The judge of proposals takes the first it is shown.
+      const first = node.type === "agent" && node.proposals && request.prompt.includes(JUDGE_HEADING) ? /### Proposal ([A-H])/.exec(request.prompt)?.[1] : undefined
+      if (first) return { text: JSON.stringify({ pick: first, why: "picked by the test" }), session: `s-${request.node}`, model: request.model }
       const given = step?.kind === "output" || (step?.kind === "chat" && step.output !== undefined) ? step.output : undefined
       const output = given ?? defaultOutput(node, flows)
       const reply = node.type === "agent" && !node.output ? (output as { text: string }).text : JSON.stringify(output)
@@ -153,7 +158,7 @@ function usesGit(flows: Map<string, FlowDef>, flow: string, seen = new Set<strin
  * a case is not about which models this project can reach.
  */
 function standIns(config: FlowsConfig, flows: Map<string, FlowDef>): Pick<FlowsConfig, "models" | "families"> {
-  const used = [...flows.values()].flatMap((def) => def.nodes.flatMap((node) => ((node.type === "agent" || node.type === "chat") && node.model && !makerOf(node.model, config) && !node.model.includes("/") ? [node.model] : [])))
+  const used = [...flows.values()].flatMap((def) => def.nodes.flatMap((node) => (node.type === "agent" || node.type === "chat" ? namedBy(node).filter((model) => !makerOf(model, config) && !model.includes("/")) : [])))
   const names = [...new Set([...Object.keys(config.models ?? {}), ...used])]
   return {
     models: Object.fromEntries(names.map((name) => [name, [`openflow-test/${name}/`]])),

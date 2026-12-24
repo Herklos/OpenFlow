@@ -102,7 +102,7 @@ export class Engine {
       for (const node of fold.run.def.nodes) {
         for (const unit of Object.values(fold.nodes[node.id]!.units)) {
           if (!unit.request) continue
-          out.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.index, request: structuredClone(unit.request) })
+          out.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.request.picking ? undefined : unit.index, request: structuredClone(unit.request) })
         }
       }
     }
@@ -167,15 +167,21 @@ export class Engine {
     this.dirty.add(live.id)
     if (type === "node_started" && data.kept) copyKeptFiles(root, live.id, data.node as string, data.visit as number, data.kept as Kept)
     if ((type === "attempt_finished" || type === "node_decided") && typeof data.node === "string") this.saveOutput(live, data)
+    // What was picked is the node's output, read as that of any other node.
+    if (type === "node_finished" && data.picked) this.writeOutput(live, data, data.output)
   }
 
   private saveOutput(live: Live, data: Record<string, unknown>) {
     const index = data.index as number | undefined
     const unit = live.fold.nodes[data.node as string]?.units[unitKey(index)]
-    if (unit?.state !== "done") return
+    if (unit?.state === "done") this.writeOutput(live, data, unit.output)
+  }
+
+  private writeOutput(live: Live, data: Record<string, unknown>, output: unknown) {
+    const index = data.picked ? undefined : (data.index as number | undefined)
     const dir = nodeDir(this.options.root, live.id, data.node as string, data.visit as number, index)
     mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, "output.json"), JSON.stringify(unit.output ?? null, null, 2))
+    writeFileSync(join(dir, "output.json"), JSON.stringify(output ?? null, null, 2))
   }
 
   private create(id: string, data: Record<string, unknown>): Live {

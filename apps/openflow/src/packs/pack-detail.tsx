@@ -12,15 +12,15 @@ import { Button } from "../ui/button"
 import { markdown } from "../ui/markdown.ts"
 import { domainHref } from "../views/model/screens.ts"
 import { filesText, inTheWay } from "./model.ts"
-import type { PackPlanPayload, PackRow } from "../../../../src/flow/web/contract.ts"
+import type { PackPart, PackPlanPayload, PackRow } from "../../../../src/flow/web/contract.ts"
 
-function Names({ title, items, href }: { title: string; items: string[]; href?: (name: string) => string }) {
+function Names({ title, items, href }: { title: string; items: PackPart[]; href?: (name: string) => string }) {
   if (!items.length) return null
   return (
     <div>
       <dt>{title}</dt>
       <dd>
-        <ul>{items.map((name) => <li key={name}>{href ? <Link href={href(name) as "/flow"} className="of-link">{plainName(name)}</Link> : plainName(name)}</li>)}</ul>
+        <ul>{items.map(({ name, title }) => <li key={name}>{href ? <Link href={href(name) as "/flow"} className="of-link">{title}</Link> : title}</li>)}</ul>
       </dd>
     </div>
   )
@@ -72,6 +72,7 @@ export function PackDetail({ pack, onAdded }: { pack: PackRow; onAdded: () => vo
       <dl className="of-pack-parts">
         <Names title="Flows" items={pack.flows} href={added ? (name) => `/flow?name=${encodeURIComponent(name)}` : undefined} />
         <Names title="Records" items={pack.kinds} href={added ? (name) => `/records?kind=${encodeURIComponent(name)}` : undefined} />
+        <Names title="Roles" items={pack.roles} />
         {pack.needs.length ? (
           <div>
             <dt>Needs</dt>
@@ -94,7 +95,7 @@ export function PackDetail({ pack, onAdded }: { pack: PackRow; onAdded: () => vo
           <Add pack={pack} plan={plan} onAdded={onAdded} />
         </>
       ) : null}
-      {added && pack.domains.length ? <div className="of-actions">{pack.domains.map((name) => <Link key={name} href={domainHref(name)} className="of-link">Open {plainName(name)}</Link>)}</div> : null}
+      {added && pack.domains.length ? <div className="of-actions">{pack.domains.map(({ name, title }) => <Link key={name} href={domainHref(name)} className="of-link">Open {title}</Link>)}</div> : null}
     </>
   )
 }

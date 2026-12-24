@@ -3,6 +3,7 @@ import { closeSync, fstatSync, openSync, readdirSync, readFileSync, readSync } f
 import { join } from "node:path"
 import { hostStatus } from "../host/index.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
+import { proposalLines, unitName } from "../run/proposals/words.ts"
 import { runDir } from "../run/journal.ts"
 import { runIds } from "../run/read.ts"
 import { itemLabel } from "../run/items/label.ts"
@@ -79,7 +80,7 @@ export const status: Command = (context, argv) => {
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
     const detail = figures(node, summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total))
     context.out(`  ${node.id.padEnd(16)} ${node.held ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}`)
-    for (const line of failedItems(run.id, node)) context.out(`      ${line}`)
+    for (const line of [...failedItems(run.id, node), ...proposalLines(node)]) context.out(`      ${line}`)
   }
   // A question asked inside a subflow is answered there.
   const tree = new Set(treeOf(root, run.id).map((r) => r.id))
@@ -122,7 +123,7 @@ export const needs: Command = (context, argv) => {
 }
 
 /** One file of one visit (the latest by default), per item. */
-function files(root: string, run: string, node: string, kind: string, index?: number, wanted?: number): { name: string; file: string }[] {
+function files(root: string, run: string, node: string, kind: string, index?: number, wanted?: number, state?: NodeState): { name: string; file: string }[] {
   const base = join(runDir(root, run), "nodes", node)
   let names: string[]
   try { names = readdirSync(base) } catch { return [] }
@@ -133,7 +134,7 @@ function files(root: string, run: string, node: string, kind: string, index?: nu
   const visit = wanted ?? Math.max(...all.map((a) => a.visit))
   return all.filter((a) => a.visit === visit && (index === undefined || a.index === index))
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .map((a) => ({ name: `${node} visit ${a.visit}${a.index === undefined ? "" : ` item ${a.index}`}`, file: join(nodeDir(root, run, node, a.visit, a.index), kind) }))
+    .map((a) => ({ name: `${node} visit ${a.visit}${a.index === undefined || !state ? (a.index === undefined ? "" : ` item ${a.index}`) : unitName(state, a.index)}`, file: join(nodeDir(root, run, node, a.visit, a.index), kind) }))
 }
 
 function copy(context: Context, file: string, offset: number): number {
@@ -177,7 +178,11 @@ export const log: Command = async (context, argv) => {
   if (visit !== undefined && (visit < 1 || visit > visits)) throw new CliError(`${node} in ${id} has ${visits} visit(s)`)
   if (args.flag("prompt") || args.flag("output")) {
     for (const [wanted, kind] of [["prompt", "prompt.md"], ["output", "output.json"]] as const) {
-      if (args.flag(wanted) && !dump(context, files(root, id, node, kind, index, visit))) context.err(`no ${wanted}`)
+      if (!args.flag(wanted)) continue
+      let found = files(root, id, node, kind, index, visit, run.nodes[node])
+      // The output of a node with proposals is the picked one; each proposal's own is read with --index.
+      if (kind === "output.json" && index === undefined && run.nodes[node]!.proposals?.some((p) => p.picked)) found = [{ name: node, file: join(nodeDir(root, id, node, visit ?? visits), kind) }]
+      if (!dump(context, found)) context.err(`no ${wanted}`)
     }
     return 0
   }
@@ -187,7 +192,7 @@ export const log: Command = async (context, argv) => {
     const state = readRun(root, id)!.nodes[node]!.status
     const live = state === "pending" || state === "running" || state === "retrying"
     const moving = args.flag("follow") && visit === undefined && live && hostStatus(root).running
-    const found = files(root, id, node, "log.txt", index, visit)
+    const found = files(root, id, node, "log.txt", index, visit, run.nodes[node])
     for (const { name, file } of found) {
       const offset = offsets.get(file) ?? 0
       if (found.length > 1 && shown !== name && copy({ ...context, out: () => {} }, file, offset) > offset) {

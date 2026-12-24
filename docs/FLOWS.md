@@ -14,6 +14,8 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | `.flows/records/<kind>/<id>.md` | one record | yes |
 | `.flows/records/<kind>/<id>.log.jsonl` | its notes and changes | yes |
 | `.flows/prompts/`, `.flows/scripts/`, `.flows/skills/<name>/SKILL.md` | what nodes refer to | yes |
+| `.flows/roles/<name>.md` | a role an agent or chat node takes, see Roles | yes |
+| `.flows/.gitattributes` | written by `init`: the history of records merges as a union (`records/**/*.log.jsonl merge=union`) | yes |
 | `.flows/tests/<flow>.yaml` | the test cases of a flow, see Testing a flow | yes |
 | `.flows/rules.yaml` | rules that answer questions, see Rules that answer | yes |
 | `.flows/packs.lock` | the installed packs and the hash of each of their files, see Packs | yes |
@@ -209,6 +211,57 @@ A person and an agent talk until the person ends it.
 - After `max_turns` replies nothing more can be said and the person chooses.
 - The provider's session is continued and told the new messages only. When it can not be continued (lost, or a command without `{session}`), the whole conversation is replayed into a new one from the journal. What a person writes is never read as a template.
 - A chat in a subflow is answered from the parent run, as its questions are; an item of a fan-out is named by `--index`.
+- A chat takes `connections`, `max_tool_calls` and `knowledge` as an agent node does. A write that is asked for in the middle of a reply is its own question; what is said meanwhile waits for the next turn.
+- `GET /api/flow/runs/:run/nodes/:node/messages?index=` gives `{messages: [{n, by, who?, at, text}], turn: agent|person, turns, max_turns, draft?}`.
+## Roles
+
+A role says once who an agent is, for every step that needs one: `.flows/roles/<name>.md`, settings between two `---` lines, then the standing instructions.
+
+```markdown
+---
+title: Editor
+extends: writer            # one other role; this one wins, and its text comes first
+model: writer
+skills: [draft]
+access: read
+---
+Cut what is not needed. Keep the author's words.
+```
+
+```yaml
+- { id: edit, type: agent, role: editor, prompt: "Edit {{ nodes.draft.output.text }}" }
+```
+
+The keys are `title`, `extends`, `model`, `fallback_models`, `skills`, `access`, `connections`, `isolation` and `env`. An agent or chat node names a role with `role:` (also under `defaults`). What the node says wins over the role, and the role over `defaults`; `env` is joined name by name, and a node with a `model` of its own does not take the role's `fallback_models`. A chat takes no `isolation`, and neither does a node with `worktree_of`. The body goes before the node's `system`, as written: it is not a template. A run pins what the role said with its definition, so editing a role changes no run in progress.
+
+`validate` reports an unknown role (with the nearest name), roles that extend each other in a circle, and a skill or connection a role names that is not there; a model name that is not one is a warning. `openflow roles` lists the roles and the steps that use them, `openflow roles <name>` shows one. `GET /api/flow/roles` gives `{roles: [{name, title, model?, skills, connections, used_by: [{flow, node}], problems}]}`. A pack can bring roles; before it is added it says which connections they hand out.
+
+## Proposals
+
+Several attempts at one `agent` step, of which one goes on.
+
+```yaml
+- id: title
+  type: agent
+  prompt: "Propose a title for {{ inputs.text }}"
+  proposals:
+    count: 3                       # 2 to 8; left out, one per model
+    models: [writer, xai/grok-4.7] # taken in turn; left out, the node's model
+    pick: judge                    # judge, person or first_valid
+    judge: { role: editor, prompt: "Which one is clearest?" }
+```
+
+- `judge`: an agent sees the proposals as `Proposal A`, `B`, ..., in an order drawn for the run and with no model named, and answers which and why. `judge` takes `role`, `model`, `fallback_models`, `system`, `prompt` and `skills`.
+- `person`: a question with one option per proposal (`decide <run> <node> B`, the note is the reason).
+- `first_valid`: the first, by letter, that passes `check`, an expression over `output`. The node fails when none does.
+- The node's output is the picked one. `nodes.<id>.proposals` lists `{id, model, output, picked, why}`. `status` shows them, and `log <run> <node> --index <n>` what one of them did.
+- A proposal that fails after its `retry` is left out; with one left nothing is asked, with none the node fails.
+- Each proposal and the judge is an attempt of its own: they count against `concurrency`, caps and budgets, and after a restart only those not done are made again.
+- With `isolation: worktree` each works in its own, the judge or person also sees what each changed, and the worktrees and branches of those not picked are deleted. When a loop sends the node round again, the new proposals start from the picked branch as committed.
+- Without `isolation: worktree` they share one folder: use it for proposals that answer, not for ones that change files.
+- Not with `for_each`, `session: continue` or a connection with `write: allow`.
+- `GET /api/flow/runs/:run/nodes/:node/proposals` gives `{proposals: [{id, output?, model?, picked?, why?, error?}]}`; `model` is left out until one is picked.
+
 ## How a run moves
 
 1. Nodes with no incoming forward edge start. A forward edge is any edge without `loop`.
@@ -412,7 +465,7 @@ helpdesk:
 
 The agent gets the granted tools, named `<connection>_<tool>`; `tools` takes names with `*`, and left out means all. A tool of an `http` connection has `name`, `method` (GET), `path` (under `base_url`; `{x}` takes the argument `x`), `description`, `arguments` (`type`, `description`, `required`) and `effect`. The other arguments go into the query of a GET, HEAD or DELETE, else into a JSON body. What writes is decided as for `tool` nodes.
 
-**Writes.** `write: refuse` (default) leaves writing tools out of the list and refuses a call of one. `allow` makes the call. `ask` holds the call and puts a request of kind `tool` in `openflow needs`, with the connection, the tool and the exact arguments; answer `openflow decide <run> <node> allow|refuse`. The wait counts neither against `timeout` nor `idle_timeout`. After a restart the question is gone with its attempt, the call is not made, and `on_interrupt` applies. A write is journaled (`write_sent`) before it leaves; an attempt that has written is not retried or given to a fallback model, and after a restart a person is asked.
+**Writes.** `write: refuse` (default) leaves writing tools out of the list and refuses a call of one. `allow` makes the call, and `validate` warns about it. `ask` holds the call and puts a request of kind `tool` in `openflow needs`, with the connection, the tool, its description, `writes: true` and the exact arguments; answer `openflow decide <run> <node> allow|refuse`. The wait counts neither against `timeout` nor `idle_timeout`. After a restart the question is gone with its attempt, the call is not made, and `on_interrupt` applies. A write is journaled (`write_sent`) before it leaves; an attempt that has written is not retried or given to a fallback model, and after a restart a person is asked.
 
 Each call is a line in the node's log and an event `tool_called`. A result is masked, cut at 100 KB and labelled as text from outside. One attempt makes at most `max_tool_calls` (100).
 
@@ -488,7 +541,7 @@ A node writes its note once for a run, node and item (the entry keeps them as `s
 
 ## Packs
 
-A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ scripts/ tests/`, which go to the same paths under `.flows/`. Writing one: docs/PACKS.md.
+A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ roles/ scripts/ tests/`, which go to the same paths under `.flows/`. Writing one: docs/PACKS.md.
 
 | Command | Does |
 | --- | --- |
@@ -511,7 +564,7 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 - A git address is `https`, `ssh` (also `user@host:path`) or `file`, without a token in it. It is cloned shallow to a temporary folder, with hooks off and no submodules.
 - A pack holds no link, at most 500 files and 10 MB, and writes nothing outside the folders above. Files are not written through a link in the project.
 - A pack is code you take in: a script, a `{run: true}` test or an agent prompt of it acts with your rights once you run it.
-- Web: `GET /api/flow/packs` (each built-in and installed pack with its version, the installed one, how many of its files you changed, what it brings and needs), `GET /api/flow/packs/:name/plan` (the files, each `new`, `same` or `changed`; conflicts; what starts by itself) and `POST /api/flow/packs/:name` (write mode: add or update; `409 pack_conflicts` with the list, nothing written). The page names built-in packs only, never a folder or an address. A change to a pack sends the `flows` stream event.
+- Web: `GET /api/flow/packs` (each built-in and installed pack with its version, the installed one, how many of its files you changed, what it brings (`flows`, `domains`, `kinds` and `roles`, each `{name, title}`) and needs), `GET /api/flow/packs/:name/plan` (the files, each `new`, `same` or `changed`; conflicts; what starts by itself) and `POST /api/flow/packs/:name` (write mode: add or update; `409 pack_conflicts` with the list, nothing written). The page names built-in packs only, never a folder or an address. A change to a pack sends the `flows` stream event.
 
 ## Testing a flow
 
@@ -586,7 +639,7 @@ cases:
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by, rule?), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt), `tool_called` (node, visit, index?, attempt, connection, tool, arguments_hash, ok). A `node_waiting` whose request is of kind `tool` leaves the attempt running. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?, order?: with proposals, which unit is `A`, `B`, ...), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by, rule?), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt), `tool_called` (node, visit, index?, attempt, connection, tool, arguments_hash, ok). A `node_waiting` whose request is of kind `tool` leaves the attempt running. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped` and, with proposals, `picked` (`{id, index, why}`), the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
 
@@ -709,7 +762,7 @@ Payloads (`DomainsPayload`, `DomainPayload`, `ScreenPayload` in `web/contract.ts
 
 Agents and sandboxed scripts cannot write `.flows/`. Gestures come from the CLI, the web page in write mode, or the owner agent; an agent node cannot decide a human node. Text from inputs, outputs and people is data.
 
-`openflow doctor` fails on a problem of a provider that an agent node names, and only warns about one no flow uses.
+`openflow doctor` fails on a problem of a provider that an agent node names, and only warns about one no flow uses. It also lists problems of `rules.yaml` and says whether the service of Running unattended is installed.
 
 ## Triggers
 

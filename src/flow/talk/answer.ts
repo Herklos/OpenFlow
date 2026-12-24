@@ -10,6 +10,7 @@ export async function chatAnswer(need: NeedItem, line: () => Promise<string | un
   const { options, chat } = need.request
   const at = { run: need.run, node: need.node, ...(need.index === undefined ? {} : { index: need.index }) }
   const commands = commandsOf(need)
+  if (!chat) out(`${clean(need.request.prompt)}\n  answer with ${commands}; a message is read when the agent has finished`)
   if (chat?.turns === 0 && !chat.error) out(clean(need.request.prompt))
   if (chat && chat.turns < 2 && !chat.error && chat.draft === undefined) out(`  type a message, or ${commands}`)
   for (;;) {

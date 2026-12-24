@@ -76,7 +76,7 @@ function runNeeds(root: string, id: string): NeedItem[] {
     for (const node of fold.run.def.nodes) {
       for (const unit of Object.values(fold.nodes[node.id]!.units)) {
         if (!unit.request) continue
-        needs.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.index, request: unit.request })
+        needs.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.request.picking ? undefined : unit.index, request: unit.request })
       }
     }
   }

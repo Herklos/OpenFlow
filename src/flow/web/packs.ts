@@ -19,7 +19,16 @@ function reading<T>(read: () => T): T {
   }
 }
 
-const named = (paths: string[], folder: string) => paths.flatMap((path) => new RegExp(`^${folder}/([^/]+)\\.yaml$`).exec(path)?.[1] ?? []).sort()
+/** The names a pack brings in one folder, each with the title its file gives. */
+function parts(root: string, pack: Pack | undefined, paths: string[], folder: string, ending = "yaml") {
+  const found = paths.flatMap((path) => new RegExp(`^${folder}/([^/]+)\\.${ending}$`).exec(path)?.[1] ?? []).sort()
+  return found.map((name) => {
+    const path = `${folder}/${name}.${ending}`
+    const text = (pack?.files.get(path) ?? current(root, path))?.toString("utf8") ?? ""
+    const title = /^title:[ \t]*(.+?)[ \t]*$/m.exec(text)?.[1]?.replace(/^(["'])(.*)\1$/, "$2")
+    return { name, title: title || name }
+  })
+}
 
 const edited = (root: string, one: Installed) =>
   Object.entries(one.files).filter(([path, hash]) => { const have = current(root, path); return !have || hashOf(have) !== hash }).length
@@ -31,7 +40,7 @@ function row(root: string, name: string, lock: Lock, pack: Pack | undefined): Pa
   return {
     name, title: about.title, description: about.description, field: about.field, version: about.version, builtin: !!pack,
     installed: installed?.version ?? null, changed: installed ? edited(root, installed) : 0,
-    flows: named(paths, "flows"), domains: named(paths, "domains"), kinds: named(paths, "kinds"),
+    flows: parts(root, pack, paths, "flows"), domains: parts(root, pack, paths, "domains"), kinds: parts(root, pack, paths, "kinds"), roles: parts(root, pack, paths, "roles", "md"),
     needs: pack ? needsOf(root, loadConfig(root).config, pack) : [],
   }
 }

@@ -14,7 +14,7 @@ test("the page lists the packs, sees what one writes and adds or updates it", as
 
   const finance = await one("finance")
   assert.deepEqual([finance.installed, finance.changed, finance.builtin], [null, 0, true])
-  assert.ok(finance.flows.includes("invoice-intake") && finance.domains.includes("finance") && finance.kinds.includes("invoice"))
+  assert.ok([finance.flows, finance.domains, finance.kinds].every((list: { name: string; title: string }[], i) => list.some((one) => one.name === ["invoice-intake", "finance", "invoice"][i] && one.title)))
   assert.ok(finance.title && finance.description && finance.field && finance.needs.every((need) => need.note))
 
   const plan = (await get("/api/flow/packs/finance/plan")).body as PackPlanPayload

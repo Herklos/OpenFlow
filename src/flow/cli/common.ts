@@ -38,6 +38,7 @@ export const USAGE = {
   domain: "domain <name> [--json]",
   board: "board [domain|flow] [figures screen] [--json]",
   test: "test [flow] [--case name] [--json] | test --init <flow>",
+  roles: "roles [name]",
   stats: "stats [--days n] [--flow name] [--json]",
   eval: "eval [name] [--models a,b] [--prompts a.md,b.md] [--repeat n] [--max-cost dollars] [--dry-run] [--yes] [--json] | eval add <run> <node> [--eval name] | eval compare <name> | eval compare <result> <result>",
   decide: "decide <run> [node] <choice> [--note t] [--field k=v]... [--index n] [--detach]",

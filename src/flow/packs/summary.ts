@@ -89,7 +89,20 @@ export function actionsOf(pack: Pack): string[] {
     if (path.startsWith("tests/") && /run:\s*true/.test(data.toString("utf8"))) out.push(`${path}: openflow test runs some of its commands for real`)
     if (path.startsWith("evals/") && /run:\s*true/.test(data.toString("utf8"))) out.push(`${path}: openflow eval runs some of its commands for real`)
   }
-  return out
+  return [...out, ...rolesOf(pack)]
+}
+
+/** What a pack's roles hand to every agent that takes one. */
+function rolesOf(pack: Pack): string[] {
+  return [...pack.files].flatMap(([path, data]) => {
+    const name = /^roles\/([^/]+)\.md$/.exec(path)?.[1]
+    const front = name === undefined ? undefined : /^---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(data.toString("utf8"))?.[1]
+    if (front === undefined) return []
+    let doc: Json
+    try { doc = yaml(front) as Json } catch { return [] }
+    const grants = isObject(doc) && Array.isArray(doc.connections) ? doc.connections : []
+    return grants.map((g) => `role ${name} lets its agents use the connection ${isObject(g) ? `${String(g.name)}${g.write === "allow" ? " and write to it without asking" : g.write === "ask" ? " and ask to write to it" : ""}` : String(g)}`)
+  })
 }
 
 export const risksOf = (pack: Pack): string[] => [...triggersOf(pack), ...actionsOf(pack)]

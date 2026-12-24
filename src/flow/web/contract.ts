@@ -1,6 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
-import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 import type { EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 
 /** GET /api/flow/info */
@@ -251,7 +251,8 @@ export type PackNeed = { kind: "model" | "connection" | "secret" | "script"; nam
  * .flows/packs.lock alone, so without description, field or needs). `installed` is the installed
  * version; `changed` counts its files that were edited or deleted since.
  */
-export type PackRow = { name: string; title: string; description: string; field: string; version: string; builtin: boolean; installed: string | null; changed: number; flows: string[]; domains: string[]; kinds: string[]; needs: PackNeed[] }
+export type PackPart = { name: string; title: string }
+export type PackRow = { name: string; title: string; description: string; field: string; version: string; builtin: boolean; installed: string | null; changed: number; flows: PackPart[]; domains: PackPart[]; kinds: PackPart[]; roles: PackPart[]; needs: PackNeed[] }
 /** GET /api/flow/packs */
 export type PacksPayload = { packs: PackRow[] }
 /**
@@ -282,3 +283,12 @@ export type RecordImportPayload = {
   done?: { created: string[]; updated: string[]; unchanged: number; refused: PlanRow[] }
   queued?: boolean
 }
+
+/** `GET /api/flow/roles`. */
+export type RoleRow = { name: string; title: string; model?: string; skills: string[]; connections: string[]; used_by: { flow: string; node: string }[]; problems: Problem[] }
+export type RolesPayload = { roles: RoleRow[] }
+
+/** `GET /api/flow/runs/:run/nodes/:node/messages?index=`. `turn` says whose move it is. */
+export type MessagesPayload = { messages: { n: number; by: "agent" | "person"; who?: string; at: string; text: string }[]; turn: "agent" | "person"; turns: number; max_turns?: number; draft?: Json }
+/** `GET /api/flow/runs/:run/nodes/:node/proposals`. `model` is left out until one is picked. */
+export type ProposalsPayload = { proposals: { id: string; output?: Json; model?: string; picked?: boolean; why?: string; error?: NodeError }[] }

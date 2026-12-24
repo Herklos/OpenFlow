@@ -21,7 +21,7 @@ export const orderPacks = (packs: PackRow[]): PackRow[] =>
 export function findPacks(packs: PackRow[], text: string): PackRow[] {
   const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean)
   return packs.filter((p) => {
-    const all = [p.name, p.title, p.description, p.field, ...p.flows, ...p.kinds].join(" ").toLowerCase()
+    const all = [p.name, p.title, p.description, p.field, ...[...p.flows, ...p.kinds].flatMap((part) => [part.name, part.title])].join(" ").toLowerCase()
     return words.every((w) => all.includes(w))
   })
 }

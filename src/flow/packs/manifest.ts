@@ -6,7 +6,7 @@ import { at, knownKeys, Problems, Reader, readYaml } from "../def/check.ts"
 export class PackError extends Error {}
 
 export const PACK_NAME = /^[a-z][a-z0-9_-]{0,39}$/
-export const PACK_DIRS = ["flows", "domains", "kinds", "prompts", "skills", "scripts", "tests", "evals"]
+export const PACK_DIRS = ["flows", "domains", "kinds", "prompts", "skills", "roles", "scripts", "tests", "evals"]
 export const MAX_FILES = 500
 export const MAX_BYTES = 10 * 1024 * 1024
 const NEEDS = ["connections", "secrets", "scripts", "models"] as const

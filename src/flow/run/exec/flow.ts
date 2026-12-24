@@ -10,13 +10,19 @@ export type Prepared = { ok: true; data: { flow: string; def: RunState["def"]; i
 /** Replaces names from `config.models` in the def a run pins. The source and the loaded flow keep the names. */
 export function namedModels(def: FlowDef, config: FlowsConfig): FlowDef {
   const models = config.models
-  if (!models) return def
-  const named = (name: string) => (Object.hasOwn(models, name) ? models[name]! : [name])
+  if (!models && !def.nodes.some((node) => node.type === "agent" && node.proposals)) return def
+  const named = (name: string) => (models && Object.hasOwn(models, name) ? models[name]! : [name])
   const nodes = def.nodes.map((node) => {
     if (node.type !== "agent" && node.type !== "chat") return node
-    const [model, ...rest] = node.model === undefined ? [] : named(node.model)
-    const fallback_models = [...new Set([...rest, ...node.fallback_models.flatMap(named)])]
-    return { ...node, ...(model === undefined ? {} : { model }), fallback_models }
+    const pinned = <T extends { model?: string; fallback_models: string[] }>(one: T): T => {
+      const [model, ...rest] = one.model === undefined ? [] : named(one.model)
+      const fallback_models = [...new Set([...rest, ...one.fallback_models.flatMap(named)])]
+      return { ...one, ...(model === undefined ? {} : { model }), fallback_models }
+    }
+    if (node.type === "chat" || !node.proposals) return pinned(node)
+    const { models: names, judge } = node.proposals
+    const choices = names?.map((name) => pinned({ model: name, fallback_models: node.fallback_models })) as { model: string; fallback_models: string[] }[] | undefined
+    return { ...pinned(node), proposals: { ...node.proposals, ...(choices ? { choices } : {}), ...(judge ? { judge: pinned(judge) } : {}) } }
   })
   return { ...def, nodes }
 }

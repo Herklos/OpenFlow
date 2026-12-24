@@ -41,6 +41,7 @@ export function parseGrants(ctx: NodeContext, path: string, raw: Json | undefine
         if (!declared.some((tool) => matches(pattern, tool))) problems.error(at(where, "tools"), `"${name}" has no tool "${pattern}"${didYouMean(pattern, declared)}`)
       }
     }
+    if (write === "allow") problems.warn(at(where, "write"), `the agent writes to ${name} without anyone being asked: use write: ask unless every such write is harmless`)
     return [{ name, write, ...(tools ? { tools } : {}) }]
   })
   if (new Set(grants.map((g) => g.name)).size < grants.length) problems.error(path, "names a connection twice: give it one entry")

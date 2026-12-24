@@ -18,7 +18,7 @@ export type GrantJournal = {
   sending(call: ToolCall): void
   called(call: ToolCall & { ok: boolean }): void
   /** Asks a person about a write. `gone` withdraws the question. */
-  ask(call: { connection: string; tool: string; arguments: Record<string, Json> }, gone: AbortSignal): Promise<{ allow: boolean; note?: string }>
+  ask(call: { connection: string; tool: string; arguments: Record<string, Json>; writes: boolean; description: string }, gone: AbortSignal): Promise<{ allow: boolean; note?: string }>
 }
 export type GrantHooks = GrantJournal & {
   log(line: string): void
@@ -72,7 +72,7 @@ export async function openGrant({ root, config, grants, limit = MAX_CALLS, signa
     try {
       if (tool.write && tool.policy === "ask") {
         // One question at a time: the person answers each with its own arguments.
-        const turn = queue.then(() => hooks.ask({ connection: tool.connection, tool: tool.tool, arguments: maskData(args) }, AbortSignal.any([gone, alive])))
+        const turn = queue.then(() => hooks.ask({ connection: tool.connection, tool: tool.tool, arguments: maskData(args), writes: true, description: mask(tool.description).slice(0, 1000) }, AbortSignal.any([gone, alive])))
         queue = turn.catch(() => {})
         const answer = await turn
         if (!answer.allow) return no(`a person refused this call${answer.note ? `: ${answer.note}` : ""}. It was not made.`)

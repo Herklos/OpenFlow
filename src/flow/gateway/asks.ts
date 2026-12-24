@@ -13,7 +13,7 @@ export function answer(live: Live, at: Position, allow: boolean, note?: string):
   waiting?.({ allow, ...(note ? { note } : {}) })
 }
 
-function request(node: string, call: { connection: string; tool: string; arguments: Record<string, Json> }, since: string): HumanRequest {
+function request(node: string, call: NonNullable<HumanRequest["call"]>, since: string): HumanRequest {
   return {
     kind: "tool", since, fields: {}, call,
     prompt: `The agent of "${node}" wants to call ${call.tool} on ${call.connection}, which writes, with:\n\n${JSON.stringify(call.arguments, null, 2).replace(/^/gm, "    ")}`,

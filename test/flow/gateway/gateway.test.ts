@@ -80,7 +80,9 @@ test("write: ask waits for a person, outside the timeout, with the exact argumen
   const waiting = () => engine.get(run)!.nodes.work!.request
   await until(waiting)
   assert.equal(waiting()!.kind, "tool")
-  assert.deepEqual(waiting()!.call, { connection: "notes", tool: "add_note", arguments: { title: "one" } })
+  const { description, ...call } = waiting()!.call!
+  assert.deepEqual(call, { connection: "notes", tool: "add_note", arguments: { title: "one" }, writes: true })
+  assert.ok(description)
   assert.deepEqual(waiting()!.options.map((o) => o.id), ["allow", "refuse"])
   assert.equal(engine.needs().length, 1)
   assert.equal(engine.get(run)!.status, "waiting")

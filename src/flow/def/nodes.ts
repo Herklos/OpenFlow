@@ -11,6 +11,7 @@ import { saved, timing, waiting } from "./auto/timing.ts"
 import { at, didYouMean, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
+import { parseProposals } from "../run/proposals/parse.ts"
 import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.ts"
 
 export type NodeContext = RefContext & { root: string; config: FlowsConfig }
@@ -22,7 +23,7 @@ const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", 
 /** Keys of the nodes that run something: agent and script. */
 const WORK = ["artifacts", "idle_timeout", "idle_timeout_ms"]
 export const NODE_KEYS: Record<NodeType, string[]> = {
-  agent: [...BASE, ...WORK, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls"],
+  agent: [...BASE, ...WORK, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls", "role", "proposals"],
   script: [...BASE, ...WORK, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
   human: [...BASE, "prompt", "prompt_file", "options", "fields", "assignee", "due", "remind", "on_due"],
   flow: [...BASE, "flow", "inputs"],
@@ -180,7 +181,8 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       env: template("env", reader.env("env")),
       options: reader.object("options") ?? {},
     }
-    return set(node, {
+    set(node, { role: reader.string("role") })
+    set(node, {
       connections: parseGrants(ctx, at(path, "connections"), reader.get("connections"), provider),
       max_tool_calls: reader.int("max_tool_calls", 1),
       model: reader.string("model"),
@@ -191,6 +193,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       worktree_of: reader.string("worktree_of"),
       access: reader.oneOf("access", ["write", "read"] as const),
     })
+    return set(node, { proposals: parseProposals(ctx, reader, node, item) })
   }
   if (type === "script") {
     const command = reader.string("run")

@@ -48,7 +48,7 @@ export function treeOf(root: string, id: string): RunState[] {
 }
 
 function describe(type: string, data: any): string | undefined {
-  const at = data.index === undefined ? data.node : `${data.node}[${data.index}]`
+  const at = data.index === undefined || data.picking || data.request?.picking ? data.node : `${data.node}[${data.index}]`
   const why = data.error ? `: ${oneLine(data.error.message ?? data.error.code)}` : ""
   if (type === "chat_message") return data.by === "agent" ? `${at}: ${clean(data.text).replace(/\n/g, "\n    ")}` : undefined
   if (type === "node_waiting" && data.request?.chat) {

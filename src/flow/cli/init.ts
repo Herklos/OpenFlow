@@ -56,7 +56,12 @@ function closure(files: Map<string, Buffer>, name: string): Map<string, Buffer> 
       if ((key === "prompt_file" || key === "system_file") && typeof item === "string") add(`prompts/${item}`)
       else if (key === "file" && typeof item === "string") add(`scripts/${item}`)
       else if (key === "flow" && typeof item === "string") add(`flows/${item}.yaml`)
-      else if (key === "skills" && Array.isArray(item)) {
+      else if ((key === "role" || key === "extends") && typeof item === "string") {
+        const path = `roles/${item}.md`
+        add(path)
+        const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(files.get(path)?.toString("utf8") ?? "")?.[1]
+        if (front) walk(yaml(front))
+      } else if (key === "skills" && Array.isArray(item)) {
         for (const skill of item) for (const path of files.keys()) if (path.startsWith(`skills/${skill}/`)) add(path)
       } else walk(item)
     }
@@ -240,6 +245,10 @@ export const init: Command = async (context, argv) => {
   const have = new Set(old.split("\n").map((line) => line.trim()))
   const missing = IGNORE.filter((line) => !have.has(line))
   if (missing.length) plan.push({ path: ".gitignore", data: `${old}${old && !old.endsWith("\n") ? "\n" : ""}${missing.join("\n")}\n` })
+  // Two machines that add to the same record's history merge without a conflict.
+  const attributes = join(dir, ".flows", ".gitattributes")
+  const set = existsSync(attributes) ? readFileSync(attributes, "utf8") : ""
+  if (!set.includes("records/**/*.log.jsonl")) plan.push({ path: ".flows/.gitattributes", data: `${set}${set && !set.endsWith("\n") ? "\n" : ""}records/**/*.log.jsonl merge=union\n` })
   plan.push({ path: INSTALL, data: `${JSON.stringify({ version: version(), files: hashes }, null, 2)}\n` })
   applyPlan(dir, plan)
 

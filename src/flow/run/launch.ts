@@ -8,10 +8,12 @@ import { runFile } from "../files/run.ts"
 import { runSearch } from "../knowledge/run.ts"
 import { withArtifacts } from "./artifacts/collect.ts"
 import { launchChat } from "../talk/turn.ts"
-import type { AgentNode, FlowNode, HttpNode, ScriptNode, SubflowNode, ToolNode } from "../types.ts"
+import type { AgentNode, FlowNode, FlowsConfig, HttpNode, ScriptNode, SubflowNode, ToolNode } from "../types.ts"
 import { runAgent } from "./exec/agent.ts"
 import { prepareChild } from "./exec/flow.ts"
 import { runHttp } from "./exec/http.ts"
+import { judgeAppendix, pickRequest } from "./proposals/judge.ts"
+import { isPicker, isProposing, variant } from "./proposals/units.ts"
 import { humanRequest, NoOptions } from "./exec/human.ts"
 import { runRecord } from "./exec/record.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
@@ -41,14 +43,23 @@ export function borrowed(fold: Fold, id: string, index?: number): Worktree | und
   return fold.nodes[id]?.worktrees[unitKey(index)] ?? fold.run.nodes[id]?.worktree
 }
 
-export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
+export function launch(host: Host, live: Live, declared: FlowNode, index?: number) {
   const { root } = host.options
   const config = host.options.config()
-  const meta = live.fold.nodes[node.id]!
-  const state = live.fold.run.nodes[node.id]!
+  const meta = live.fold.nodes[declared.id]!
+  const state = live.fold.run.nodes[declared.id]!
+  let node = declared
+  let appendix: string | undefined
+  if (isProposing(declared)) {
+    if (isPicker(declared, index)) {
+      if (declared.proposals.pick === "person") return host.emit(live, "node_waiting", { node: node.id, visit: state.visit, index, request: pickRequest(live.fold, declared, host.now().toISOString()) })
+      appendix = judgeAppendix(live.fold, declared)
+    }
+    node = variant(declared, meta, index!)
+  }
   const at: Position = { node: node.id, visit: state.visit, index, attempt: (meta.units[unitKey(index)]?.attempts ?? 0) + 1 }
   const scope = scopeOf(live.fold, node.id, index)
-  const worktree = node.type === "agent" && node.isolation === "worktree" ? meta.worktrees[unitKey(index)] ?? planWorktree(root, config, live.id, node.id, index) : undefined
+  const worktree = node.type === "agent" && node.isolation === "worktree" ? meta.worktrees[unitKey(index)] ?? proposalTree(root, config, live.id, declared, state.visit, meta.picked, index) : undefined
   if (node.type === "chat") return launchChat(host, live, node, at, scope)
   const model = node.type === "agent" ? node.model ?? config.providers[node.provider]?.model : undefined
   const item = index === undefined ? undefined : meta.items?.[index]
@@ -88,7 +99,14 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
     return finishAttempt(host, live, at, runFile({ root, node, tree, run: live.id, visit: at.visit, since: meta.since, index, scope }))
   }
   if (node.type === "http" || node.type === "tool") return startCall(host, live, node, at)
-  startProcess(host, live, node, at, worktree)
+  startProcess(host, live, node, at, worktree, appendix)
+}
+
+/** Proposals of a later visit get trees of their own, started from what was picked before. */
+function proposalTree(root: string, config: FlowsConfig, run: string, node: FlowNode, visit: number, picked: Worktree | undefined, index?: number): Worktree {
+  if (!isProposing(node) || visit === 1) return planWorktree(root, config, run, node.id, index)
+  const tree = planWorktree(root, config, run, `${node.id}.v${visit}`, index)
+  return picked ? { ...tree, base: picked.branch } : tree
 }
 
 function startCall(host: Host, live: Live, node: HttpNode | ToolNode, at: Position) {
@@ -103,7 +121,7 @@ function startCall(host: Host, live: Live, node: HttpNode | ToolNode, at: Positi
   })
 }
 
-function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: Position, own?: Worktree) {
+function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: Position, own?: Worktree, appendix?: string) {
   const { root, providers, skillText, killGraceMs } = host.options
   const config = host.options.config()
   const run = live.fold.run
@@ -130,7 +148,7 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
   if (!provider) return finishAttempt(host, live, at, fail("unknown_provider", `no provider "${node.provider}"`, false))
   const job = {
     root, config, node, ...where, attempt: at.attempt, provider, skillText,
-    refusal: (model: string) => host.refusal(live, node, model),
+    appendix, refusal: (model: string) => host.refusal(live, node, model),
     title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree,
     session: node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
     others: Object.fromEntries(node.independent_of.map((id) => [id, run.nodes[id]?.model])),
