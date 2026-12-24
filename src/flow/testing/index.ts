@@ -6,6 +6,7 @@ import type { FlowDef, NodeError, Problem, RunStatus } from "../types.ts"
 import { compare, coverage, pathText, type Coverage, type Difference } from "./compare.ts"
 import { parseTestFile, type Case } from "./file.ts"
 import { runCase, type CaseRun } from "./run.ts"
+import { scratches } from "./scratch.ts"
 
 export { scaffold } from "./scaffold.ts"
 
@@ -50,11 +51,16 @@ export async function testFlow(root: string, flow: string, flows: Map<string, Fl
   }
   if (result.problems.length) return result
   const runs: CaseRun[] = []
-  for (const test of parsed.cases) {
-    if (only !== undefined && test.name !== only) continue
-    const done = await runCase(root, flow, test, flows)
-    runs.push(done)
-    result.cases.push(judge(test, done))
+  const pool = scratches(root, loadConfig(root).config.base_branch ?? "main")
+  try {
+    for (const test of parsed.cases) {
+      if (only !== undefined && test.name !== only) continue
+      const done = await runCase(root, flow, test, flows, pool)
+      runs.push(done)
+      result.cases.push(judge(test, done))
+    }
+  } finally {
+    pool.close()
   }
   if (only === undefined) result.coverage = coverage(flows.get(flow)!, runs)
   return result

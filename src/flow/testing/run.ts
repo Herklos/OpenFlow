@@ -15,7 +15,7 @@ import type { EngineOptions } from "../run/index.ts"
 import { textOf, type Scope } from "../run/scope.ts"
 import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowRecord, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
 import { nodeAt, type Case, type Step } from "./file.ts"
-import { scratch } from "./scratch.ts"
+import { scratches } from "./scratch.ts"
 import { defaultChoice, defaultOutput, pick } from "./steps.ts"
 
 const MAX_STARTS = 300
@@ -112,6 +112,15 @@ function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map
   }
 }
 
+/** Whether a node of the flow, or of one it calls, asks git for something. */
+function usesGit(flows: Map<string, FlowDef>, flow: string, seen = new Set<string>()): boolean {
+  if (seen.has(flow)) return false
+  seen.add(flow)
+  return !!flows.get(flow)?.nodes.some((node) =>
+    ("isolation" in node && node.isolation === "worktree") || ("worktree_of" in node && node.worktree_of !== undefined) ||
+    ("access" in node && node.access === "read") || (node.type === "flow" && usesGit(flows, node.flow, seen)))
+}
+
 /** Ids follow the order of the file, from 1. */
 function seed(root: string, test: Case) {
   if (!test.records) return
@@ -119,17 +128,19 @@ function seed(root: string, test: Case) {
   for (const { kind, values: { body, ...fields } } of test.records) createRecord(writer, kind, { fields, ...(typeof body === "string" ? { body } : {}) })
 }
 
-export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>): Promise<CaseRun> {
+export async function runCase(project: string, flow: string, test: Case, flows: Map<string, FlowDef>, shared?: ReturnType<typeof scratches>): Promise<CaseRun> {
   const config = loadConfig(project).config
   // A record node runs on the copy of .flows/; only a script or a subflow needs the files of the project.
   const whole = Object.entries(test.nodes).some(([key, steps]) => steps.some((s) => s.kind === "run") && nodeAt(flows, flows.get(flow)!, key)?.type !== "record")
   const branch = config.base_branch ?? "main"
-  const space = scratch(project, whole, branch)
+  const pool = shared ?? scratches(project, branch)
+  const space = pool.open(whole, whole || usesGit(flows, flow))
+  const remove = () => { space.remove(); if (!shared) pool.close() }
   const { root } = space
   const settings = (): FlowsConfig => ({ ...loadConfig(root).config, worktrees_dir: undefined, base_branch: whole ? config.base_branch : branch })
 
   try { seed(root, test) } catch (e) {
-    space.remove()
+    remove()
     return { path: [], taken: [], trouble: `records: ${messageOf(e)}` }
   }
 
@@ -251,6 +262,6 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     return { path: [], taken: [], trouble: trouble ?? messageOf(e) }
   } finally {
     await engine.close()
-    space.remove()
+    remove()
   }
 }

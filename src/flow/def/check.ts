@@ -145,12 +145,25 @@ export function locate(source: string): Locate {
   return locator(parseDocument(source, { lineCounter: lines }), lines)
 }
 
+/** A start reads every flow and kind again: a text is parsed once, and each reading builds its own value. */
+const seen = new Map<string, { document: ReturnType<typeof parseDocument>; lines: LineCounter }>()
+
+function parsedYaml(source: string) {
+  let found = seen.get(source)
+  if (!found) {
+    const lines = new LineCounter()
+    found = { document: parseDocument(source, { uniqueKeys: true, lineCounter: lines }), lines }
+    if (seen.size >= 500) seen.clear()
+    seen.set(source, found)
+  }
+  return found
+}
+
 /** Parses YAML into a map; `undefined` after reporting why not. An empty document is an empty map. */
 export function readYaml(problems: Problems, source: string): Record<string, Json> | undefined {
   try {
     if (source.length > 1024 * 1024) throw new Error("the file is larger than 1 MB")
-    const lines = new LineCounter()
-    const document = parseDocument(source, { uniqueKeys: true, lineCounter: lines })
+    const { document, lines } = parsedYaml(source)
     if (document.errors.length) {
       for (const error of document.errors) {
         const at = error.linePos?.[0]

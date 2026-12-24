@@ -1,9 +1,9 @@
 // `openflow test`: run the cases in .flows/tests/ with no model, and write nothing to the project.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { SHARE, testInParallel } from "../testing/parallel.ts"
 import { scaffold, testDir, testedFlows, testFlow, validFlows, type CaseResult, type FlowResult } from "../testing/index.ts"
 import { clean, CliError, formatProblem, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "./common.ts"
-
 
 const show = (value: unknown) => oneLine(typeof value === "string" ? value : JSON.stringify(value), 300)
 
@@ -51,10 +51,12 @@ export const test: Command = async (context, argv) => {
 
   const tested = testedFlows(root)
   if (name !== undefined && !tested.includes(name)) throw new CliError(`no .flows/tests/${name}.yaml: openflow test --init ${name} writes one`)
-  const chosen = name === undefined ? tested : [name]
+  const share = process.env[SHARE]?.split(",")
+  const chosen = share ?? (name === undefined ? tested : [name])
+  const together = only === undefined ? await testInParallel(root, chosen) : undefined
   const results: FlowResult[] = []
   for (const flow of chosen) {
-    const result = await testFlow(root, flow, flows, only)
+    const result = together?.find((r) => r.flow === flow) ?? (await testFlow(root, flow, flows, only))
     // With --case and no flow, files without that case say nothing.
     if (only !== undefined && !result.cases.length && !result.problems.length) continue
     results.push(result)

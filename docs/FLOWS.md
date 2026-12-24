@@ -348,7 +348,7 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 
 ## Testing a flow
 
-`openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows.
+`openflow test [flow] [--case name] [--json]` runs the cases of `.flows/tests/<flow>.yaml` with no model and no network. `openflow test --init <flow>` writes a first file. `openflow init` installs the tests of the template flows. Each case runs in a scratch copy of `.flows/`, made a git repository only when the flow asks git for something (a worktree, `access: read`); with several test files they are shared out between as many processes as the machine has cores.
 
 ```yaml
 version: 1
