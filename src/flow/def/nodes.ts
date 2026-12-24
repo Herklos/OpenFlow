@@ -11,7 +11,7 @@ type NodeType = (typeof NODE_TYPES)[number]
 
 const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", "timeout_ms", "on_interrupt", "for_each", "ui"]
 export const NODE_KEYS: Record<NodeType, string[]> = {
-  agent: [...BASE, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "isolation", "worktree_of", "independent_of", "session", "env", "options"],
+  agent: [...BASE, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options"],
   script: [...BASE, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
   human: [...BASE, "prompt", "prompt_file", "options", "fields"],
   flow: [...BASE, "flow", "inputs"],
@@ -72,17 +72,27 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     const where = at(path, "for_each")
     let items: string | undefined
     let parallel = 4
+    const extra: { on_error?: "continue" | "stop"; key?: string; needs?: string } = {}
     if (typeof spec === "string") items = spec
     else if (isObject(spec)) {
-      knownKeys(problems, where, spec, ["items", "max_parallel"])
+      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "key", "needs"])
       const inner = new Reader(problems, where, spec)
       items = inner.string("items")
       parallel = inner.int("max_parallel", 1) ?? 4
+      const onError = inner.oneOf("on_error", ["continue", "stop"] as const)
+      if (onError) extra.on_error = onError
+      for (const key of ["key", "needs"] as const) {
+        const text = inner.string(key)
+        if (text === undefined) continue
+        checkExpression(ctx, at(where, key), text, { item: true })
+        extra[key] = text
+      }
+      if ((extra.key === undefined) !== (extra.needs === undefined)) problems.error(where, "`key` and `needs` go together")
     }
     if (items === undefined) problems.error(where, "needs an expression, or a map with `items`")
     else {
       checkExpression(ctx, at(where, "items"), items)
-      base.for_each = { items, max_parallel: parallel }
+      base.for_each = { items, max_parallel: parallel, ...extra }
     }
   }
   const ui = reader.object("ui")
@@ -132,6 +142,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       system: template("system", inline(ctx, reader, "system")),
       output: schema(),
       worktree_of: reader.string("worktree_of"),
+      access: reader.oneOf("access", ["write", "read"] as const),
     })
   }
   if (type === "script") {

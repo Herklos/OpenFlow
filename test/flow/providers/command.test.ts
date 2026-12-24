@@ -97,3 +97,9 @@ test("sandboxed commands cannot write .flows/ and keep their env", { skip: sandb
   const echo = setup(t, { sandbox: true, env: { EXTRA: "kept" } }, "echo")
   assert.equal(JSON.parse((await echo.provider.run(request(echo.root), () => {}, never)).text).env, "kept")
 })
+
+test("a read-only request mounts the working directory read-only", { skip: sandbox !== "on" }, async (t) => {
+  const { root, provider } = setup(t, { sandbox: true }, "write", ["{cwd}/x"])
+  assert.equal((await provider.run(request(root, { readonly: true }), () => {}, never)).text, "refused EROFS")
+  assert.equal(existsSync(join(root, "x")), false)
+})

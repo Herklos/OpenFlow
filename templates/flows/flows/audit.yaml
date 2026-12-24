@@ -6,7 +6,7 @@ inputs:
 nodes:
   audit:
     type: agent
-    model: openai/gpt-6.2-sol
+    model: reviewer
     skills: [verify]
     session: continue
     prompt: |

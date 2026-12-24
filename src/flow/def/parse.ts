@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
-import type { FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow, Trigger } from "../types.ts"
+import type { Budget, FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow, Trigger } from "../types.ts"
 import { at, duration, ID, knownKeys, Problems, Reader, readYaml } from "./check.ts"
+import { amount } from "./config.ts"
 import { checkStructure, parseEdges } from "./edges.ts"
 import { isObject } from "./expr-eval.ts"
 import { NODE_KEYS, NODE_TYPES, parseNode, withDefaults, type NodeContext } from "./nodes.ts"
@@ -72,8 +73,17 @@ function triggers(ctx: RefContext, raw: Json | undefined): Trigger[] {
   })
 }
 
+function budget(problems: Problems, raw: Record<string, Json>): Budget {
+  knownKeys(problems, "budget", raw, ["cost_usd", "tokens"])
+  const reader = new Reader(problems, "budget", raw)
+  const cost = amount(reader, "cost_usd")
+  const tokens = reader.int("tokens", 1)
+  if (raw.cost_usd === undefined && raw.tokens === undefined) problems.error("budget", "needs cost_usd or tokens")
+  return { ...(cost === undefined ? {} : { cost_usd: cost }), ...(tokens === undefined ? {} : { tokens }) }
+}
+
 function build(problems: Problems, raw: Record<string, Json>, name: string, ctx: ParseContext): Omit<Parsed, "flow"> & { def: FlowDef } {
-  knownKeys(problems, "", raw, ["version", "name", "title", "description", "inputs", "concurrency", "timeout", "timeout_ms", "triggers", "outputs", "nodes", "edges", "defaults"])
+  knownKeys(problems, "", raw, ["version", "name", "title", "description", "inputs", "concurrency", "timeout", "timeout_ms", "triggers", "budget", "outputs", "nodes", "edges", "defaults"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== 1) problems.error("version", "must be 1")
   if (top.get("name") !== undefined && top.get("name") !== name) problems.error("name", `the file name is the flow name, "${name}"`)
@@ -100,6 +110,8 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   if (description !== undefined) def.description = description
   const timeout = duration(top, "timeout")
   if (timeout !== undefined) def.timeout_ms = timeout
+  const limit = top.object("budget")
+  if (limit) def.budget = budget(problems, limit)
   const outputs = top.object("outputs")
   if (outputs) {
     for (const [key, value] of Object.entries(outputs)) {

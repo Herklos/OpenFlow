@@ -28,6 +28,8 @@ export type NodeMeta = {
   invalid?: NodeError
   sessions: Record<string, string>
   worktrees: Record<string, Worktree>
+  /** for_each with `needs`: for each item, the indices it waits for. */
+  needs?: number[][]
 }
 
 export type Fold = {
@@ -38,6 +40,12 @@ export type Fold = {
   started: boolean
   paused: boolean
   exhausted?: string
+  /** Every child run ever started, earlier visits included. */
+  children: string[]
+  /** What the run and its children had used at the last resume: the budget counts from there. */
+  baseline: Usage
+  /** The day total at the last resume, for `limits.day_cost_usd`. */
+  day?: { day: string; cost: number }
 }
 
 export const TERMINAL = new Set(["succeeded", "failed", "cancelled"])
@@ -52,7 +60,7 @@ export function createFold(first: FlowEvent, id: string): Fold {
     id: d.id ?? id, flow: d.flow, title: d.title, status: "queued", def: d.def, inputs: d.inputs ?? {}, parent: d.parent,
     trigger: d.trigger ?? "manual", nodes: {}, edges: {}, usage: {}, created_at: first.ts, seq: first.seq,
   }
-  const fold: Fold = { run, nodes: {}, forced: [], started: false, paused: false }
+  const fold: Fold = { run, nodes: {}, forced: [], started: false, paused: false, children: [], baseline: {} }
   for (const node of d.def.nodes) {
     run.nodes[node.id] = freshNode(node.id)
     fold.nodes[node.id] = freshMeta()
@@ -131,13 +139,22 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   if (event.type === "run_started") {
     fold.started = true
     run.started_at = ts
-  } else if (event.type === "run_paused") fold.paused = true
-  else if (event.type === "run_resumed") fold.paused = false
+  } else if (event.type === "run_paused") {
+    fold.paused = true
+    // Journals before 0.15 give no reason: their state keeps no `pause`.
+    if (d.reason) run.pause = { reason: d.reason, ...(d.message ? { message: d.message } : {}) }
+  } else if (event.type === "run_resumed") {
+    fold.paused = false
+    delete run.pause
+    if (d.spent) fold.baseline = d.spent
+    if (d.day) fold.day = d.day
+  }
   else if (event.type === "run_finished") {
     run.status = d.status
     run.outputs = d.outputs
     run.error = d.error
     run.ended_at = ts
+    delete run.pause
     fold.forced = []
     for (const [id, m] of Object.entries(fold.nodes)) {
       for (const u of Object.values(m.units)) endAttempt(u, "cancelled", ts)
@@ -155,6 +172,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     run.started_at = undefined
     fold.started = false
     fold.paused = false
+    delete run.pause
     fold.exhausted = undefined
     resetNodes(fold, d.reset, ts)
     for (const edge of run.def.edges) if (d.reset.includes(edge.from)) run.edges[edge.id]!.loops = 0
@@ -171,6 +189,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     meta.units = {}
     meta.invalid = d.invalid
     meta.items = Array.isArray(d.items) ? d.items : undefined
+    meta.needs = d.needs
     node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0 } : undefined
     fold.forced = fold.forced.filter((id) => id !== node.id)
   } else if (event.type === "attempt_started" && node && meta && current) {
@@ -206,6 +225,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "child_started" && node && current && unit) {
     unit.child = d.run
     node.children[d.index ?? 0] = d.run
+    fold.children.push(d.run)
   } else if (event.type === "node_interrupted" && node && current && unit) {
     endAttempt(unit, "interrupted", ts)
     unit.state = "interrupted"
@@ -213,6 +233,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     node.status = d.status
     if (d.output !== undefined) node.output = d.output
     node.error = d.error
+    if (d.skipped && node.items) node.items.skipped = d.skipped
     node.ended_at = ts
     node.request = undefined
     meta.active = false
@@ -225,6 +246,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     if (d.exhausted) fold.exhausted = d.node
     if (d.loop) {
       run.edges[d.loop.edge]!.loops++
+      for (const id of d.loop.renew ?? []) run.edges[id]!.loops = 0
       resetNodes(fold, d.loop.reset, ts)
       const target = run.def.edges.find((e) => e.id === d.loop.edge)!.to
       fold.forced = [...fold.forced.filter((id) => !d.loop.reset.includes(id)), target]

@@ -9,7 +9,7 @@ inputs:
 nodes:
   draft:
     type: agent
-    model: xai/grok-4.5
+    model: writer
     skills: [draft]
     session: continue
     prompt: |
@@ -31,9 +31,10 @@ nodes:
     on_interrupt: rerun
   critique:
     type: agent
-    model: openai/gpt-6.2-sol
+    model: reviewer
     skills: [verify]
     independent_of: draft
+    access: read
     prompt: |
       Critique this draft {{ inputs.kind }} before a person is asked to approve it. Do not edit it.
       Request: {{ inputs.request }}

@@ -1,6 +1,6 @@
 version: 1
 title: Specification change
-description: Write and approve a specification, split it into tasks, then build the tasks one after another in dependency order.
+description: Write and approve a specification, split it into tasks, then build the tasks in dependency order, side by side where they are independent.
 inputs:
   request: { type: string, required: true }
   check: { type: string, default: npm test }
@@ -11,7 +11,7 @@ nodes:
     inputs: { kind: specification, dir: docs/specs, request: "{{ inputs.request }}" }
   split:
     type: agent
-    model: xai/grok-4.5
+    model: writer
     skills: [plan]
     session: continue
     prompt: |
@@ -48,8 +48,8 @@ nodes:
   tasks:
     type: flow
     flow: build-task
-    # One at a time: each worktree starts from the branch as it is after the merge of the task before.
-    for_each: { items: nodes.order.output, max_parallel: 1 }
+    # A task starts after the tasks it depends on, so its worktree starts from the branch with their merges.
+    for_each: { items: nodes.order.output, key: item.id, needs: item.depends_on, max_parallel: 3 }
     inputs:
       check: "{{ inputs.check }}"
       task: |

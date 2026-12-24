@@ -32,7 +32,10 @@ test("the commented command providers parse once uncommented", () => {
 test("builder, planner and reviewer come from different families", () => {
   const project = repo()
   const { config } = loadConfig(project.root)
-  const family = (model: string) => config.families.find((f) => model.includes(f.contains))?.family
+  const family = (name: string) => {
+    const model = config.models?.[name]?.[0] ?? name
+    return config.families.find((f) => model.includes(f.contains))?.family
+  }
   for (const flow of loadFlows(project.root, config)) {
     for (const node of flow.def!.nodes) {
       if (node.type !== "agent") continue

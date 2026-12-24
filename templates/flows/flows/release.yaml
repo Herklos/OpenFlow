@@ -13,7 +13,7 @@ nodes:
     env: { VERSION: "{{ inputs.version }}", CHECK: "{{ inputs.check }}" }
   notes:
     type: agent
-    model: xai/grok-4.5
+    model: writer
     skills: [draft]
     session: continue
     prompt: |
@@ -26,9 +26,10 @@ nodes:
       {{ nodes.approve.output.choice == 'changes' ? nodes.approve.output.note : '' }}
   review:
     type: agent
-    model: openai/gpt-6.2-sol
+    model: reviewer
     skills: [verify]
     independent_of: notes
+    access: read
     prompt: |
       Check these release notes against the commits. Is anything missing, wrong or claimed without a commit?
       Commits:

@@ -11,7 +11,7 @@ nodes:
     on_interrupt: rerun
   plan:
     type: agent
-    model: xai/grok-4.7
+    model: builder
     skills: [plan]
     prompt: |
       Write the deployment plan for commit {{ trim(nodes.preflight.output.stdout) }} to {{ inputs.target }}:
@@ -35,9 +35,10 @@ nodes:
     env: { TARGET: "{{ inputs.target }}", COMMIT: "{{ trim(nodes.preflight.output.stdout) }}" }
   verify:
     type: agent
-    model: openai/gpt-6.2-sol
+    model: reviewer
     skills: [verify]
     independent_of: plan
+    access: read
     prompt: |
       Verify this deployment of {{ trim(nodes.preflight.output.stdout) }} to {{ inputs.target }}. Change nothing.
       Plan:

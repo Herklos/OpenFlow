@@ -262,6 +262,8 @@ export type AgentRequest = {
   env: Record<string, string>
   options: { [key: string]: Json }
   isolated: boolean
+  /** `access: read`: the provider passes what it can to keep the agent from writing. */
+  readonly?: boolean
 }
 export type AgentResult = { text: string; session?: string; model?: string; usage?: Usage }
 export type AgentEvent = { kind: "text" | "tool" | "status"; text: string; session?: string }

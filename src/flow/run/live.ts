@@ -34,6 +34,8 @@ export type Host = {
   emit(live: Live, type: string, data: Record<string, unknown>): void
   create(id: string, data: Record<string, unknown>): Live
   lookup(id: string): RunState | undefined
+  /** Pauses the run tree instead of starting an agent attempt when a budget is used up. */
+  hold(live: Live): boolean
   start(live: Live, at: Position, work: (signal: AbortSignal) => Promise<Outcome>): void
 }
 

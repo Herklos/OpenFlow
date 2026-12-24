@@ -6,7 +6,7 @@ inputs:
 nodes:
   research:
     type: agent
-    model: xai/grok-4.7
+    model: builder
     skills: [plan]
     prompt: |
       Investigate this product question using the repository and the material it holds. Change nothing.

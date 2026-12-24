@@ -4,7 +4,7 @@ import type { FlowEdge, Json } from "../types.ts"
 import type { Fold } from "./fold.ts"
 import { scopeOf } from "./scope.ts"
 
-export type Resolution = { node: string; edges: Record<string, "taken" | "not_taken">; loop?: { edge: string; reset: string[] }; exhausted?: boolean }
+export type Resolution = { node: string; edges: Record<string, "taken" | "not_taken">; loop?: { edge: string; reset: string[]; renew?: string[] }; exhausted?: boolean }
 
 export function resolveEdges(fold: Fold, id: string): Resolution {
   const run = fold.run
@@ -22,7 +22,10 @@ export function resolveEdges(fold: Fold, id: string): Resolution {
     if (result.loop || edge.on === "exhausted" || !on(edge) || !holds(edge)) continue
     if (run.edges[edge.id]!.loops >= edge.loop.max) overdue = true
     else {
-      result.loop = { edge: edge.id, reset: loopRegion(run.def, edge.to) }
+      const reset = loopRegion(run.def, edge.to)
+      // Renewing edges keep their own counts, so two of them can not renew each other for ever.
+      const renew = edge.loop.renew ? run.def.edges.filter((e) => e.loop && !e.loop.renew && e.id !== edge.id && reset.includes(e.from)).map((e) => e.id) : []
+      result.loop = { edge: edge.id, reset, ...(renew.length ? { renew } : {}) }
       result.edges[edge.id] = "taken"
     }
   }

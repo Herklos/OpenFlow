@@ -83,3 +83,10 @@ test("abort interrupts the session", async (t) => {
   await assert.rejects(running, { code: "cancelled" })
   assert.ok(seen.some((s) => s.path.endsWith("/interrupt")))
 })
+
+test("a read-only request denies edits in the new session", async (t) => {
+  const { root, provider, seen } = await fake(t, { idle: { outcome: "succeeded" } })
+  await provider.run(request(root, { readonly: true, isolated: true }), () => {}, never)
+  const rules = seen.find((s) => s.path === "/api/session")!.body.permissions
+  assert.deepEqual(rules.at(-1), { action: "edit", resource: "*", effect: "deny" })
+})

@@ -11,7 +11,7 @@ nodes:
     on_interrupt: rerun
   summarize:
     type: agent
-    model: xai/grok-4.5
+    model: writer
     skills: [plan]
     session: continue
     prompt: |

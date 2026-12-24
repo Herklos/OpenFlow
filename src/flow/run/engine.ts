@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { act, finishRun } from "./act.ts"
+import { Budgets } from "./budget.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
 import { applyEvent, foldAll, TERMINAL, unitKey } from "./fold.ts"
 import { applyGesture, type Applied, type GestureHost } from "./gestures.ts"
@@ -22,9 +23,18 @@ export class Engine {
   private timer: unknown
   private pumping = false
   private closed = false
+  private budgets: Budgets
 
   constructor(options: EngineOptions) {
     this.options = options
+    this.budgets = new Budgets({
+      root: options.root,
+      config: () => options.config(),
+      now: () => this.now(),
+      live: (id) => this.runs.get(id),
+      children: (id) => this.host().children(id),
+      emit: (live, type, data) => this.emit(live, type, data),
+    })
   }
 
   async open(): Promise<void> {
@@ -119,6 +129,8 @@ export class Engine {
       live: (id) => this.runs.get(id),
       reopen: (id) => this.reopen(id),
       children: (id) => [...this.runs.values()].filter((l) => l.fold.run.parent?.run === id),
+      hold: (live) => this.budgets.hold(live),
+      allowance: (live) => this.budgets.allowance(live),
     }
   }
 
@@ -126,6 +138,7 @@ export class Engine {
     const { root } = this.options
     const written = live.journal.append(type, spill(root, live.id, data), this.now().toISOString())
     applyEvent(live.fold, hydrate(root, live.id, written))
+    this.budgets.note(live.id, written)
     this.dirty.add(live.id)
     if ((type === "attempt_finished" || type === "node_decided") && typeof data.node === "string") this.saveOutput(live, data)
   }

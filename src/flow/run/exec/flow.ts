@@ -1,10 +1,24 @@
 // Subflow nodes: the definition and inputs of the child run, and what its end means for the parent.
 import { checkInputs, loadFlow, renderTemplate } from "../../def/index.ts"
-import type { FlowsConfig, Json, RunState, SubflowNode } from "../../types.ts"
+import type { FlowDef, FlowsConfig, Json, RunState, SubflowNode } from "../../types.ts"
 import type { Scope } from "../scope.ts"
 import { fail, type Outcome } from "./outcome.ts"
 
 export type Prepared = { ok: true; data: { flow: string; def: RunState["def"]; inputs: Record<string, Json> } } | { ok: false; error: string; message: string }
+
+/** Replaces names from `config.models` in the def a run pins. The source and the loaded flow keep the names. */
+export function namedModels(def: FlowDef, config: FlowsConfig): FlowDef {
+  const models = config.models
+  if (!models) return def
+  const named = (name: string) => (Object.hasOwn(models, name) ? models[name]! : [name])
+  const nodes = def.nodes.map((node) => {
+    if (node.type !== "agent") return node
+    const [model, ...rest] = node.model === undefined ? [] : named(node.model)
+    const fallback_models = [...new Set([...rest, ...node.fallback_models.flatMap(named)])]
+    return { ...node, ...(model === undefined ? {} : { model }), fallback_models }
+  })
+  return { ...def, nodes }
+}
 
 /** Loads a flow and checks its inputs. Shared by `start` and subflow nodes. */
 export function prepareFlow(root: string, config: FlowsConfig, name: string, raw: Record<string, Json>): Prepared {
@@ -14,7 +28,7 @@ export function prepareFlow(root: string, config: FlowsConfig, name: string, raw
   if (!loaded.def || errors.length) return { ok: false, error: "invalid_flow", message: errors.map((p) => `${p.path}: ${p.message}`).join("; ") || "the flow does not load" }
   const checked = checkInputs(loaded.def, raw)
   if (checked.problems.length) return { ok: false, error: "invalid_inputs", message: checked.problems.map((p) => `${p.path}: ${p.message}`).join("; ") }
-  return { ok: true, data: { flow: name, def: loaded.def, inputs: checked.inputs } }
+  return { ok: true, data: { flow: name, def: namedModels(loaded.def, config), inputs: checked.inputs } }
 }
 
 export function prepareChild(root: string, config: FlowsConfig, node: SubflowNode, scope: Scope): Prepared {

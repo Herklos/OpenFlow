@@ -7,7 +7,7 @@ inputs:
 nodes:
   build:
     type: agent
-    model: xai/grok-4.7
+    model: builder
     skills: [build]
     isolation: worktree
     session: continue
@@ -29,9 +29,10 @@ nodes:
     env: { CHECK: "{{ inputs.check }}" }
   review:
     type: agent
-    model: openai/gpt-6.2-sol
+    model: reviewer
     skills: [verify]
     independent_of: build
+    access: read
     worktree_of: build
     prompt_file: review.md
     output:
@@ -82,7 +83,7 @@ edges:
   - { from: review, to: stuck, when: "output.verdict == 'blocked'" }
   - { from: review, to: approve, when: "output.verdict == 'accept'" }
   - { from: stuck, to: approve, when: "output.choice == 'override'" }
-  - { from: approve, to: build, when: "output.choice == 'changes'", loop: { max: 5 } }
+  - { from: approve, to: build, when: "output.choice == 'changes'", loop: { max: 5, renew: true } }
   - { from: approve, to: merge, when: "output.choice == 'merge'" }
 outputs:
   approved: "nodes.approve.output.choice == 'merge' || nodes.approve.output.choice == 'keep'"
