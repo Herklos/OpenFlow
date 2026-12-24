@@ -1,42 +1,42 @@
 // Budgets, checked before an agent attempt starts. Usage is read from the journals; nothing here is state of a run.
-import { statSync } from "node:fs"
-import type { FlowEvent, FlowsConfig, Usage } from "../types.ts"
+import { cachedCatalog } from "../catalog/cache.ts"
+import { readCaps } from "../limits/caps.ts"
+import { judge, money, grantOf, type Attempt, type DayPause, type Verdict, type World } from "../limits/gate.ts"
+import { Ledger, midnight, nextMidnight } from "../limits/ledger.ts"
+import { totalOf } from "../limits/totals.ts"
+import type { LevelKind } from "../limits/levels.ts"
+import type { AgentNode, FlowEvent, FlowsConfig, Usage } from "../types.ts"
 import { foldAll, TERMINAL, type Fold } from "./fold.ts"
-import { journalPath } from "./journal.ts"
 import type { Live } from "./live.ts"
-import { readEvents, runIds } from "./read.ts"
+import { readEvents } from "./read.ts"
 
 export type BudgetHost = {
   root: string
   config(): FlowsConfig
   now(): Date
   live(id: string): Live | undefined
+  lives(): Iterable<Live>
   children(id: string): Live[]
   emit(live: Live, type: string, data: Record<string, unknown>): void
+  /** `openflow test` spends nothing: daily caps do not apply. */
+  testing: boolean
 }
 
 type Spent = { cost: number; tokens: number }
-type DayRun = { cost: number; counted: boolean }
 
 const spentOf = (u: Usage): Spent => ({ cost: u.cost_usd ?? 0, tokens: (u.input_tokens ?? 0) + (u.output_tokens ?? 0) })
 const plus = (a: Spent, b: Spent): Spent => ({ cost: a.cost + b.cost, tokens: a.tokens + b.tokens })
 const usageOf = (s: Spent): Usage => ({ cost_usd: s.cost, input_tokens: s.tokens })
-const money = (n: number) => `$${n.toFixed(2)}`
-
-function midnight(now: Date): string {
-  const day = new Date(now)
-  day.setHours(0, 0, 0, 0)
-  return day.toISOString()
-}
 
 export class Budgets {
   private host: BudgetHost
   /** Totals of ended child trees: they cannot change. */
   private ended = new Map<string, Spent>()
-  private today?: { since: string; runs: Map<string, DayRun> }
+  private ledger: Ledger
 
   constructor(host: BudgetHost) {
     this.host = host
+    this.ledger = new Ledger(host.root, () => host.now())
   }
 
   private fold(id: string): Fold | undefined {
@@ -64,48 +64,67 @@ export class Budgets {
     return total
   }
 
-  // ---- the day limit -----------------------------------------------------------------------------------------
-
-  private load(id: string, since: string): DayRun {
-    const run: DayRun = { cost: 0, counted: false }
-    try {
-      for (const event of readEvents(this.host.root, id)) add(run, event, since)
-    } catch { /* a broken journal is reported by doctor */ }
-    return run
-  }
-
-  private day(): { since: string; runs: Map<string, DayRun> } {
-    const since = midnight(this.host.now())
-    if (this.today?.since === since) return this.today
-    const runs = new Map<string, DayRun>()
-    for (const id of runIds(this.host.root)) {
-      // A journal not written since midnight has no start or resume today.
-      try { if (statSync(journalPath(this.host.root, id)).mtime.toISOString() < since) continue } catch { continue }
-      runs.set(id, this.load(id, since))
-    }
-    return this.today = { since, runs }
-  }
-
-  /** Cost of the runs started or resumed today, `including` those about to be. */
-  private dayCost(including: string[]): number {
-    const { since, runs } = this.day()
-    for (const id of including) {
-      const run = runs.get(id) ?? this.load(id, since)
-      run.counted = true
-      runs.set(id, run)
-    }
-    let total = 0
-    for (const run of runs.values()) if (run.counted) total += run.cost
-    return total
-  }
-
   /** Called for every event the engine appends, so the day total needs no second read. */
   note(id: string, event: FlowEvent) {
-    const today = this.today
-    if (!today || !["run_started", "run_resumed", "attempt_finished"].includes(event.type)) return
-    const known = today.runs.get(id)
-    if (known) add(known, event, today.since)
-    else today.runs.set(id, this.load(id, today.since))
+    this.ledger.note(id, event)
+  }
+
+  // ---- daily caps --------------------------------------------------------------------------------------------
+
+  private attempt(chain: Live[], node: AgentNode, model = node.model ?? this.host.config().providers[node.provider]?.model): Attempt {
+    return { flows: chain.map((l) => l.fold.run.flow), node: node.id, adapter: node.provider, model }
+  }
+
+  private running(): Attempt[] {
+    const out: Attempt[] = []
+    for (const live of this.host.lives()) {
+      for (const node of live.fold.run.def.nodes) {
+        const meta = live.fold.nodes[node.id]!
+        if (node.type !== "agent" || !meta.active) continue
+        const chain = this.chain(live)
+        for (const unit of Object.values(meta.units)) if (unit.state === "running") out.push(this.attempt(chain, node, unit.attempt?.model))
+      }
+    }
+    return out
+  }
+
+  private world(chain: Live[]): World {
+    const config = this.host.config()
+    return {
+      config, catalog: cachedCatalog(this.host.root), caps: readCaps(this.host.root, config),
+      day: this.ledger.day(), entries: this.ledger.entries(), running: this.running(), grant: chain.at(-1)!.fold.day,
+    }
+  }
+
+  private judge(live: Live, node: AgentNode, model?: string): Verdict {
+    if (this.host.testing) return { go: true }
+    const chain = this.chain(live)
+    return judge(this.world(chain), this.attempt(chain, node, model))
+  }
+
+  /** The attempt would go over a cap together with those running: it is asked about again when one ends. */
+  waits(live: Live, node: AgentNode): boolean {
+    const verdict = this.judge(live, node)
+    return !verdict.go && !!verdict.wait
+  }
+
+  /** Why a fallback model may not be used, if it may not. */
+  refusal(live: Live, node: AgentNode, model: string): string | undefined {
+    const verdict = this.judge(live, node, model)
+    return verdict.go || verdict.wait ? undefined : verdict.why
+  }
+
+  /** A run a daily cap paused goes on by itself on the next day. */
+  dawn(live: Live): boolean {
+    const pause = live.fold.dayPause
+    if (!live.fold.paused || !pause || pause.level === "unpriced" || pause.since >= midnight(this.host.now())) return false
+    this.host.emit(live, "run_resumed", { midnight: true })
+    return true
+  }
+
+  nextDawn(live: Live): number | undefined {
+    const pause = live.fold.dayPause
+    return live.fold.paused && pause && pause.level !== "unpriced" ? nextMidnight(new Date(pause.since)) : undefined
   }
 
   // ---- checks ------------------------------------------------------------------------------------------------
@@ -140,38 +159,39 @@ export class Budgets {
         if (budget.tokens !== undefined && tokens >= budget.tokens) return `used ${tokens} tokens, ${budget.what} is ${budget.tokens}`
       }
     }
-    const daily = limits?.day_cost_usd
-    if (daily === undefined) return
-    const top = chain.at(-1)!.fold
-    const total = this.dayCost([])
-    const cost = total - (top.day?.day === this.today!.since ? top.day.cost : 0)
-    if (cost >= daily) return `spent ${money(cost)} today, the daily limit is ${money(daily)}`
   }
 
   /** True when the attempt must not start: the top run and its children are then paused. */
-  hold(live: Live): boolean {
+  hold(live: Live, node: AgentNode): boolean {
     const chain = this.chain(live)
     const why = this.over(chain)
-    if (why === undefined) return false
-    this.pause(chain.at(-1)!, `${why}; resume to allow as much again`)
+    if (why !== undefined) {
+      this.pause(chain.at(-1)!, `${why}; resume to allow as much again`)
+      return true
+    }
+    const verdict = this.judge(live, node)
+    if (verdict.go || verdict.wait) return false
+    this.pause(chain.at(-1)!, verdict.why, verdict.pause)
     return true
   }
 
-  private pause(live: Live, message: string) {
-    if (!live.fold.paused) this.host.emit(live, "run_paused", { reason: "budget", message })
-    for (const child of this.host.children(live.id)) this.pause(child, message)
+  private pause(live: Live, message: string, day?: DayPause) {
+    if (!live.fold.paused) this.host.emit(live, "run_paused", { reason: "budget", message, ...(day ? { day } : {}) })
+    for (const child of this.host.children(live.id)) this.pause(child, message, day)
   }
 
   /** What `run_resumed` records, so that the next checks count from here. */
   allowance(live: Live): Record<string, unknown> {
     const spent = usageOf(this.tree(live.fold))
-    if (this.host.config().limits?.day_cost_usd === undefined) return { spent }
-    const cost = this.dayCost([live.id, ...this.host.children(live.id).map((c) => c.id)])
-    return { spent, day: { day: this.today!.since, cost } }
+    const pause = live.fold.dayPause
+    const since = midnight(this.host.now())
+    if (!pause || pause.since !== since) return { spent }
+    const { at, allow } = grantOf(live.fold.day, since)
+    if (pause.level === "unpriced") return { spent, day: { day: since, at, allow: [...allow, pause.model!] } }
+    // Only the level that stopped the run is granted again.
+    const [kind, ...name] = pause.level.split(":")
+    const config = this.host.config()
+    const total = totalOf(readCaps(this.host.root, config), { kind: kind as LevelKind, name: name.join(":") }, this.ledger.entries(), { config, catalog: cachedCatalog(this.host.root) })
+    return { spent, day: { day: since, at: { ...at, [pause.level]: total.spent }, allow } }
   }
-}
-
-function add(run: DayRun, event: FlowEvent, since: string) {
-  if ((event.type === "run_started" || event.type === "run_resumed") && event.ts >= since) run.counted = true
-  if (event.type === "attempt_finished") run.cost += (event.data.usage as Usage | undefined)?.cost_usd ?? 0
 }

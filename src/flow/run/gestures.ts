@@ -41,7 +41,8 @@ export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
 }
 
 function setPaused(host: GestureHost, live: Live, paused: boolean) {
-  if (live.fold.paused !== paused) host.emit(live, paused ? "run_paused" : "run_resumed", paused ? { reason: "owner" } : host.allowance(live))
+  // A pause by the owner also takes over from a daily cap, which would lift itself at midnight.
+  if (live.fold.paused !== paused || (paused && live.fold.dayPause)) host.emit(live, paused ? "run_paused" : "run_resumed", paused ? { reason: "owner" } : host.allowance(live))
   for (const child of host.children(live.id)) setPaused(host, child, paused)
 }
 

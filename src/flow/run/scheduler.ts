@@ -1,6 +1,6 @@
 // Decides the next step from the folded state alone. It changes nothing: the engine journals, then acts.
 import { forwardIn, out, startNodes } from "../def/index.ts"
-import type { FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
+import type { AgentNode, FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
 import { TERMINAL, unitKey, type Fold, type NodeMeta, type Unit } from "./fold.ts"
 
 export type Action =
@@ -27,6 +27,8 @@ export type World = {
   executing: number
   executingHere: number
   child(id: string): RunState | undefined
+  /** A daily cap leaves no room for this agent node until a running attempt ends. */
+  waits?(node: AgentNode): boolean
 }
 
 export type Plan = { action?: Action; wake?: number; blocked: boolean }
@@ -168,7 +170,7 @@ export function plan(fold: Fold, world: World): Plan {
         open++
       }
       if (!due.length) continue
-      if (executes(node) && (world.executing >= world.config.max_executions || world.executingHere >= run.def.concurrency)) {
+      if ((executes(node) && (world.executing >= world.config.max_executions || world.executingHere >= run.def.concurrency)) || (node.type === "agent" && world.waits?.(node))) {
         result.blocked = true
         continue
       }

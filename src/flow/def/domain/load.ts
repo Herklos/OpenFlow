@@ -4,6 +4,7 @@ import { readdirSync } from "node:fs"
 import { join } from "node:path"
 import type { DomainDef, Json, LoadedDomain, LoadedFlow, Screen } from "../../types.ts"
 import { ID, knownKeys, Problems, Reader, readFlowFile, readYaml } from "../check.ts"
+import { amount } from "../config.ts"
 import { parseScreens } from "./screens.ts"
 
 const COLOR = /^(#[0-9a-fA-F]{3,8}|[a-z]{1,20})$/
@@ -16,7 +17,7 @@ const defaultScreens = (): Screen[] => [
 ]
 
 function build(problems: Problems, raw: Record<string, Json>, name: string, flows: LoadedFlow[]): DomainDef {
-  knownKeys(problems, "", raw, ["version", "name", "title", "description", "color", "flows", "screens"])
+  knownKeys(problems, "", raw, ["version", "name", "title", "description", "color", "flows", "screens", "budget"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== 1) problems.error("version", 'must be 1: add "version: 1"')
   if (top.get("name") !== undefined && top.get("name") !== name) problems.error("name", `the file name is the domain name, "${name}"`)
@@ -49,6 +50,12 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, flow
   if (title !== undefined) def.title = title
   const description = top.string("description")
   if (description !== undefined) def.description = description
+  const budget = top.object("budget")
+  if (budget) {
+    knownKeys(problems, "budget", budget, ["day_cost_usd"])
+    const cap = amount(new Reader(problems, "budget", budget), "day_cost_usd")
+    if (cap !== undefined) def.budget = { day_cost_usd: cap }
+  }
   const color = top.string("color")
   if (color !== undefined) {
     if (COLOR.test(color)) def.color = color
