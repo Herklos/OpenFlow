@@ -9,6 +9,7 @@ import { DomainMark } from "../domain-edit/mark"
 import { Strip } from "../graph/strip"
 import { elapsed } from "../model/format.ts"
 import { isMoving, sortByTitle } from "../model/groups.ts"
+import { asDrawn } from "../model/status.ts"
 import { flowsKey, runsKey } from "../model/stream.ts"
 import { useShell } from "../shell/context.ts"
 import { Empty, Loading, LoadError } from "../ui/banner"
@@ -17,6 +18,7 @@ import { Input } from "../ui/field"
 import { Section } from "../blocks/section"
 import { Status } from "../ui/status"
 import { domainHref } from "../views/model/screens.ts"
+import { StoppedProviders } from "../settings/kit/stopped-providers"
 import { FlowRows } from "./flow-rows"
 import { runPlace } from "./run-table"
 import { WaitingList } from "./waiting-list"
@@ -27,7 +29,7 @@ function Running({ runs, titles }: { runs: RunSummary[]; titles: Record<string, 
   return (
     <ul className="of-list">
       {runs.map((run) => {
-        const state = states[run.id]
+        const state = states[run.id] && asDrawn(states[run.id]!)
         const place = runPlace(run, state)
         const title = run.title ?? titles[run.flow] ?? state?.def.title ?? run.flow
         return (
@@ -68,13 +70,14 @@ export function OverviewScreen() {
         <h1 className="of-hidden">Overview</h1>
         {found.error ? <LoadError error={found.error} /> : null}
         {!flows && found.loading ? <Loading lines={6} /> : null}
-        {flow.needs.length ? (
-          <Section title="Waiting for you" count={flow.needs.length}>
-            <WaitingList needs={flow.needs} limit={5} more="/needs" />
+        {flow.needs.length || flow.suspended.length ? (
+          <Section title="Waiting for you" count={flow.needs.length + flow.suspended.length}>
+            <StoppedProviders />
+            {flow.needs.length ? <WaitingList needs={flow.needs} limit={5} more="/needs" /> : null}
           </Section>
         ) : null}
         {moving.length ? (
-          <Section title="Running now">
+          <Section title="In progress">
             <Running runs={moving} titles={titles} />
           </Section>
         ) : null}

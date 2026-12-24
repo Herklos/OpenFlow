@@ -1,4 +1,5 @@
 import type { InputSpec, Json } from "../../../../src/flow/types.ts"
+import { choiceText } from "../data/format.ts"
 
 /** Raw form state. A missing key means the person left the field alone. A list is held as JSON text. */
 export type FormValues = Record<string, string | boolean>
@@ -86,7 +87,7 @@ export function initialForm(specs: Record<string, InputSpec>): FormValues {
 
 /** Choices for an enum input. The value is JSON text so the type survives a <select>. */
 export function enumOptions(spec: InputSpec): { value: string; label: string }[] {
-  const options = (spec.enum ?? []).map((item) => ({ value: JSON.stringify(item), label: typeof item === "string" ? item : JSON.stringify(item) }))
+  const options = (spec.enum ?? []).map((item) => ({ value: JSON.stringify(item), label: typeof item === "string" ? choiceText(item) : JSON.stringify(item) }))
   if (spec.default === undefined) options.unshift({ value: "", label: spec.required ? "Choose one" : "Not set" })
   return options
 }

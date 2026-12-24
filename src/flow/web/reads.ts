@@ -198,7 +198,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "flows") return ok({ flows: summaries(ctx) })
     if (head === "runs") return ok(runsPayload(ctx, query))
     if (head === "domains") return ok(domainsPayload(ctx))
-    if (head === "needs") return ok({ needs: readNeeds(ctx.root) })
+    if (head === "needs") return ok({ needs: readNeeds(ctx.root), suspended: suspendedProviders(ctx.root) })
     if (head === "stats") return ok(statsPayload(ctx, query))
     if (head === "limits") return ok(limits(ctx.root))
     if (head === "connections") return ok(connectionRows(ctx.root))

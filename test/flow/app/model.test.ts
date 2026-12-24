@@ -1,10 +1,12 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { ago, duration, usageText } from "../../../apps/openflow/src/model/format.ts"
+import { choiceText } from "../../../apps/openflow/src/data/format.ts"
+import { errorText } from "../../../apps/openflow/src/model/node-text.ts"
 import { coerceForm, enumOptions, initialForm } from "../../../apps/openflow/src/model/inputs.ts"
-import { RUN_STATUSES, runActions, statusLook } from "../../../apps/openflow/src/model/status.ts"
+import { asDrawn, RUN_STATUSES, runActions, statusLook } from "../../../apps/openflow/src/model/status.ts"
 import { appendLog, describeEvent, mergeEvents } from "../../../apps/openflow/src/model/timeline.ts"
-import type { InputSpec, FlowEvent } from "../../../src/flow/types.ts"
+import type { InputSpec, FlowEvent, RunState } from "../../../src/flow/types.ts"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -47,7 +49,7 @@ test("a required boolean left off is false", () => {
 })
 
 test("enum choices offer a blank only without a default", () => {
-  assert.equal(enumOptions(specs.area!)[0]!.label, "web")
+  assert.equal(enumOptions(specs.area!)[0]!.label, "Web")
   assert.deepEqual(enumOptions(specs.level!)[0], { value: "", label: "Not set" })
 })
 
@@ -116,4 +118,17 @@ test("a new flow has a safe name and a source the parser accepts", () => {
   assert.deepEqual(found.problems, [])
   assert.equal(found.def!.title, 'Say "hi": now')
   rmSync(root, { recursive: true, force: true })
+})
+
+test("a paused run draws the step it holds as paused", () => {
+  const node = (id: string, status: string, attempt?: string) => ({ id, status, visit: 1, children: [], attempts: attempt ? [{ n: 1, started_at: "", status: attempt }] : [] })
+  const run = { status: "paused", nodes: { a: node("a", "running", "failed"), b: node("b", "running", "running"), c: node("c", "succeeded", "succeeded") } } as unknown as RunState
+  assert.deepEqual(Object.values(asDrawn(run).nodes).map((n) => n.status), ["paused", "running", "succeeded"])
+  const going = { ...run, status: "running" } as RunState
+  assert.equal(asDrawn(going), going)
+})
+
+test("choices read as words, names stay as written", () => {
+  assert.deepEqual(["to_pay", "ok", "gpt-6", "in-review", "EUR"].map(choiceText), ["To pay", "Ok", "gpt-6", "In review", "EUR"])
+  assert.equal(errorText({ code: "items_failed", message: "1 of 4 items failed; item 1: no address" }), "1 of 4 items failed, no address")
 })

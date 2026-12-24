@@ -40,7 +40,7 @@ Stops are plates with a 6 px radius, stage tools and dialogs 10 px, buttons 6 px
 
 ## Screens
 
-**Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *Running now*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Create a flow. Search filters flows. The recommended choice is the primary button, and the note is behind Add a note. `needs` keeps its own address for links and shows only the first section.
+**Overview** (`/`). One column, most urgent first. *Waiting for you*: each request with its strip, prompt and choices, answered in place. *In progress*: strips that move live, with the current stop and elapsed time. *Flows*: rows with strip, title, description, last result, and Run. An empty section is not drawn; with no flows the page offers Create a flow. Search filters flows. The recommended choice is the primary button, and the note is behind Add a note. `needs` keeps its own address for links and shows only the first section.
 
 **Flow** (`/flow?name=`). The stage fills the page, with a toolbar: Edit, YAML, Runs, Run. In Edit the graph is changed directly:
 - Add a step from a palette of the nine types, in three groups (people and AI, work, data and flow), or from the `+` on a stop and on track (which inserts between), in a list that opens beside the `+`.
@@ -51,7 +51,7 @@ Stops are plates with a 6 px radius, stage tools and dialogs 10 px, buttons 6 px
 
 A flow without inputs starts at once; one with inputs asks for them first.
 
-**Run** (`/run?id=`). The stage lit with the state of the run, the inspector on the right, and the **replay** bar along the bottom: every event on a time axis, one lane per stop, with bars for attempts. Dragging the head shows the run as it was at that moment; Live returns to now. Actions sit in the header; Cancel run asks first, because it stands where Run stood a moment before. The inspector shows output as text and named values, with the raw JSON one click away, and a person's step says what they chose instead of "Succeeded". An idle stretch over a minute that takes more than a quarter of the run is drawn as a short break in the line.
+**Run** (`/run?id=`). The stage lit with the state of the run, the inspector on the right, and the **replay** bar along the bottom: every event on a time axis, one lane per stop, with bars for attempts. Dragging the head shows the run as it was at that moment; Live returns to now. Actions sit in the header; Cancel run asks first, because it stands where Run stood a moment before. The inspector shows output as text and named values, with the raw JSON one click away, and a person's step says what they chose instead of "Succeeded". A step over a list names its items and shows their files, and a failed one offers to retry only what failed. A question asked by a subflow is answered on the step that started it. A run paused for a provider says so above the graph. An idle stretch over a minute that takes more than a quarter of the run is drawn as a short break in the line.
 
 **Runs** (`/runs`). A dense table with strips, filters by flow and status, grouped by day.
 
@@ -90,7 +90,7 @@ Every screen for a new subject is made of these, so a value or a question looks 
 
 - `blocks/board`: columns of cards of any kind, with drag, a drop hint, narrow empty columns and one column at a time on a phone. Runs and records both use it.
 - `blocks/month`: a month of days, or an agenda on a phone. Runs and records both use it.
-- `settings/kit`: a meter against a limit, a line to copy, a fold, a state word with its mark, and links to the flows that use something.
+- `settings/kit`: providers that stopped with the button that lets runs use them again (Overview, Needs you, the run and Settings), a meter against a limit, a line to copy, a fold, a state word with its mark, and links to the flows that use something.
 - `edit/ui/steps`: one form per step type, made of the settings controls. A new step type is a form here and an entry in `edit/model/steps.ts`.
 
 **Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, runs and actions (Run a flow, Create a flow, switch theme).

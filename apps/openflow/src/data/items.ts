@@ -11,9 +11,14 @@ export function itemRows(events: FlowEvent[], node: string, visit: number, total
   const rows: ItemRow[] = Array.from({ length: total }, (_, index) => ({ index, status: "pending" }))
   const asked = new Set<number>()
   for (const event of events) {
-    const data = event.data as { node?: string; visit?: number; index?: number; status?: string; output?: Json; error?: { message?: string }; request?: { kind?: string }; child?: boolean; choice?: string; note?: string; fields?: Json; by?: string }
+    const data = event.data as { node?: string; visit?: number; index?: number; status?: string; output?: Json; error?: { message?: string }; request?: { kind?: string }; child?: boolean; choice?: string; note?: string; fields?: Json; by?: string; kept?: { visit: number; items: [number, number][] } }
     if (data.node !== node || data.visit !== visit) continue
     if (at !== null && Date.parse(event.ts) > at) break
+    if (event.type === "node_started" && data.kept) {
+      // A retry keeps the items that had finished: they stand as they were.
+      const before = itemRows(events, node, data.kept.visit, Math.max(0, ...data.kept.items.map(([, from]) => from + 1)), false)
+      for (const [to, from] of data.kept.items) if (rows[to] && before[from]) rows[to] = { ...before[from], index: to }
+    }
     const row = rows[data.index ?? -1]
     if (!row) continue
     const set = (status: NodeStatus, output?: Json, error?: string) => Object.assign(row, { status, output, error })

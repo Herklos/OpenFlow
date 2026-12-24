@@ -50,6 +50,7 @@
 .of-stop.run.st-skipped { border-style: dashed; border-color: var(--rail); }
 .of-stop.run.st-succeeded { border-color: var(--done); }
 .of-stop.run.st-running, .of-stop.run.st-retrying, .of-stop.run.st-failed { border: 2.5px solid var(--state); }
+.of-stop.run.st-paused { border: 2px solid var(--waiting); }
 .of-stop.run.st-waiting, .of-stop.run.st-interrupted { background: var(--waiting-fill); border: 2.5px solid var(--waiting); }
 .of-stop.run.st-waiting .of-type-icon, .of-stop.run.st-interrupted .of-type-icon { color: var(--ink); }
 /* The waiting hue is too pale for words on its own fill: they are ink, the mark keeps the hue. */
@@ -86,4 +87,4 @@
 .of-strip .dot.st-succeeded { fill: var(--done); }
 .of-strip .dot.st-failed { fill: var(--failed); }
 .of-strip .dot.st-running, .of-strip .dot.st-retrying { fill: var(--running); stroke: var(--plate); stroke-width: 2; animation: of-pulse 1.8s ease-in-out infinite; }
-.of-strip .dot.st-waiting, .of-strip .dot.st-interrupted { fill: var(--waiting-fill); stroke: var(--waiting); stroke-width: 2.5; }
+.of-strip .dot.st-waiting, .of-strip .dot.st-interrupted, .of-strip .dot.st-paused { fill: var(--waiting-fill); stroke: var(--waiting); stroke-width: 2.5; }

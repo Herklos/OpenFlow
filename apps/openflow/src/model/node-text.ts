@@ -1,6 +1,9 @@
 import type { FlowEdge, FlowNode, Json } from "../../../../src/flow/types.ts"
 import { clip, duration } from "./format.ts"
 
+/** The engine numbers items from 0, as `--index` does. The page names them, so it leaves the number out. */
+export const errorText = (error: { code: string; message: string }): string => (error.code === "items_failed" ? error.message.replace(/; item \d+:/, ",") : error.message)
+
 export const nodeTitle = (node: FlowNode): string => node.title ?? node.id
 
 export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record" }

@@ -4,11 +4,12 @@ import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
 import { DecideForm } from "../forms/decide-form"
-import { elapsed, usageText } from "../model/format.ts"
-import { nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
+import { elapsed, plural, usageText } from "../model/format.ts"
+import { errorText, nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
 import { canRetryFrom } from "../model/status.ts"
 import { runKey } from "../model/stream.ts"
 import { Button } from "../ui/button"
+import { Row } from "../ui/row"
 import { Status } from "../ui/status"
 import { Text, TextLink } from "../ui/text"
 import { LogTail } from "./log-tail"
@@ -18,6 +19,8 @@ import { RunFiles } from "./run-files"
 
 function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: NeedItem[]): NeedItem[] {
   const listed = needs.filter((n) => n.run === run.id && n.node === node.id)
+  // A question of a run this step started is answered here too, and says which run asks.
+  if (!listed.length && state.children.length) return needs.filter((n) => state.children.includes(n.run))
   if (listed.length || !state.request) return listed
   return [{ run: run.id, flow: run.flow, node: node.id, request: state.request }]
 }
@@ -51,6 +54,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
   ]
   // With items, the log belongs to the item that is open, and is drawn with it.
   const eachItem = Boolean(node.for_each && state.items?.total)
+  const failed = eachItem ? state.items!.failed : 0
   const log = (index: number | undefined) => (state.visit && (node.type === "agent" || node.type === "script")
     ? <LogTail run={run.id} node={node.id} visit={state.visit} index={index} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} output={node.for_each ? undefined : state.output} />
     : null)
@@ -58,8 +62,9 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
     <div className="of-panel-body">
       <Status status={state.status} size={15} label={decided(node, state)} />
       {requests.map((need) => (
-        <section key={`${need.index ?? ""}`} className="of-decide">
+        <section key={`${need.run}/${need.node}/${need.index ?? ""}`} className="of-decide">
           <h3>{need.index === undefined ? (need.request.kind === "interrupted" ? "This step was interrupted" : "Your decision") : `Your decision, item ${need.index + 1}`}</h3>
+          {need.run === run.id ? null : <Text size={13} tone="ink2">Asked by <TextLink href={`/run?id=${encodeURIComponent(need.run)}&node=${encodeURIComponent(need.node)}`}>{need.title ?? need.flow}</TextLink></Text>}
           <DecideForm need={need} />
         </section>
       ))}
@@ -71,7 +76,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
       {state.error ? (
         <section>
           <h3>Error</h3>
-          <Text size={13} tone="failed">{state.error.message}</Text>
+          <Text size={13} tone="failed">{errorText(state.error)}</Text>
           <Text size={12} tone="ink2" mono>{state.error.code}</Text>
         </section>
       ) : null}
@@ -82,7 +87,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
           {state.children.map((id) => <TextLink key={id} href={`/run?id=${encodeURIComponent(id)}`}>{id}</TextLink>)}
         </section>
       ) : null}
-      {files.length ? <RunFiles run={run.id} files={files} /> : null}
+      {files.length ? <RunFiles run={run} files={files} /> : null}
       {eachItem ? null : log(undefined)}
       {attempts.length && !eachItem && node.type !== "human" ? (
         <section>
@@ -101,8 +106,11 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
       ) : null}
       {!past && canRetryFrom(run.status) && state.status !== "pending" ? (
         <section>
-          <Button disabled={Boolean(flow.blocked)} busy={busy === "retry"} onPress={() => { void send({ type: "retry", run: run.id, node: node.id }, `Retrying from ${node.id}.`) }}>Retry from this step</Button>
-          <Text size={12} tone="ink2">{flow.blocked || "Keeps the outputs before it and runs it and what follows again."}</Text>
+          <Row gap={8} wrap>
+            {failed ? <Button disabled={Boolean(flow.blocked)} busy={busy === "retry"} onPress={() => { void send({ type: "retry", run: run.id, node: node.id }, `Retrying ${plural(failed, "failed item")}.`) }}>Retry {plural(failed, "failed item")}</Button> : null}
+            <Button disabled={Boolean(flow.blocked)} busy={busy === "retry"} onPress={() => { void send({ type: "retry", run: run.id, node: node.id, ...(eachItem ? { all: true } : {}) }, `Retrying from ${node.id}.`) }}>{eachItem ? "Run every item again" : "Retry from this step"}</Button>
+          </Row>
+          <Text size={12} tone="ink2">{flow.blocked || (failed ? "A retry keeps the items that finished. Either way, what follows runs again." : "Keeps the outputs before it and runs it and what follows again.")}</Text>
           {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
         </section>
       ) : null}

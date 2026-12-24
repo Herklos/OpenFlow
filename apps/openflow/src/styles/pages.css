@@ -30,7 +30,6 @@
 .of-prompt-text code { font-family: var(--mono); font-size: 13px; padding: 0 4px; border-radius: 4px; background: var(--panel); }
 .of-prompt-text pre code { padding: 0; font-size: inherit; background: none; }
 .of-prompt-text a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
-.of-prompt-text.folded { max-height: 88px; overflow: hidden; -webkit-mask-image: linear-gradient(black 60%, transparent); mask-image: linear-gradient(black 60%, transparent); }
 .of-add-note { align-self: flex-start; }
 .of-more { border: 0; background: none; padding: 4px 0; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
 

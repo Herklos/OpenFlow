@@ -5,6 +5,7 @@ import { useResource } from "../api/use-resource.ts"
 import { Banner, Empty, Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Input } from "../ui/field"
+import { StoppedProviders } from "./kit/stopped-providers"
 import { CopyLine } from "./kit/copy-line"
 import { ProviderRow } from "./provider-row"
 import { LONG_LIST, shownProviders } from "./providers.ts"
@@ -23,6 +24,7 @@ export function ProvidersSection() {
     <>
       <div className="of-settings-intro"><p>The services that run your agents, and whether this machine is signed in to them.</p></div>
       {found.error ? <LoadError error={found.error} /> : null}
+      <StoppedProviders />
       {data.catalog ? null : <Banner tone="failed">opencode could not say which providers it has. Check that it is installed on this machine, with openflow doctor.</Banner>}
       {long && all ? <div className="of-settings-search"><Input label="Search providers" placeholder="Search providers" value={search} onChange={setSearch} /></div> : null}
       {shown.length ? (

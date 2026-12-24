@@ -34,14 +34,16 @@ export type LogPayload = { text: string; next: number; size: number }
 
 /** GET /api/flow/needs : human nodes and interrupted nodes, oldest first. */
 export type NeedItem = { run: string; flow: string; title?: string; node: string; node_title?: string; index?: number; request: HumanRequest }
-export type NeedsPayload = { needs: NeedItem[] }
+/** A provider no run uses until a person lifts it, and the runs that need it wait. */
+export type SuspendedProvider = { provider: string; since: string; code: string; message: string }
+export type NeedsPayload = { needs: NeedItem[]; suspended: SuspendedProvider[] }
 
 /** GET /api/flow/providers. `offered` is what opencode has; empty when it cannot be asked. `next` says how to sign in. */
 export type ProvidersPayload = {
   providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]
   skills: string[]
   /** Providers not used until a person lifts them with `openflow providers resume`. */
-  suspended?: { provider: string; since: string; code: string; message: string }[]
+  suspended?: SuspendedProvider[]
   catalog?: { at: string; source: "server" | "cli" }
   offered: { id: string; name: string; signed_in: boolean; how?: string; next?: string; /** Flows whose agents call it. */ flows: string[]; models: { ref: string; context?: number; price?: { input: number; output: number } }[] }[]
 }

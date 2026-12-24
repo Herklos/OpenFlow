@@ -28,7 +28,7 @@ export function RunSummaryPanel({ run, total }: { run: RunState; total: Usage })
       {run.parent ? <TextLink href={`/run?id=${encodeURIComponent(run.parent.run)}`}>Started by {run.parent.node} of run {run.parent.run}</TextLink> : null}
       {usageText(total) ? <section><h3>Usage</h3><Text size={13}>{usageText(total)}</Text></section> : null}
       {Object.keys(run.inputs).length ? <Values title="Inputs" value={run.inputs} schema={{ type: "object", properties: run.def.inputs } as unknown as OutputSchema} /> : null}
-      {files.length ? <RunFiles run={run.id} files={files} steps /> : null}
+      {files.length ? <RunFiles run={run} files={files} steps /> : null}
       {run.outputs !== undefined ? <Values title="Outputs" value={run.outputs as Json} /> : null}
     </div>
   )

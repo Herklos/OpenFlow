@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.16.0 - unreleased
+
+### Added
+- Web page: Settings with today's spending and daily caps, providers and their models, and connections that can be tested.
+- Web page: Records as a board, table, calendar and tree, a page per record, and forms to create and edit them. Records also work as a screen of a domain, which the domain editor can set up.
+- The flow editor has forms for the nine step types, for due dates and assignees of a person's step, and for file and webhook triggers.
+- Web page: files of a run with small pictures, retry of only the failed items, and a provider that stopped can be used again from Overview.
+
+### Changed
+- Waiting requests are grouped by flow, and a question of a subflow can be answered from the run that started it.
+- Run inputs and outputs are drawn as values, with the raw JSON one click away. Choices such as `to_pay` read as words.
+- An error under a field goes when the field is typed in, and numbers accept a decimal comma.
+
 ## 0.15.0 - 2026-12-24
 
 ### Added

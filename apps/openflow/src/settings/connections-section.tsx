@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { ConnectionRow, ConnectionsPayload } from "../../../../src/flow/web/contract.ts"
 import type { ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
@@ -68,8 +68,12 @@ export function ConnectionsSection() {
   const flow = useFlow()
   const found = useResource<ConnectionsPayload>(flow.client, "/connections", `${flow.live.all}.${flow.live.flows}`)
   const [data, setData] = useFresh(found.data)
+  const first = useRef<string[] | undefined>(undefined)
   if (!data) return found.error ? <LoadError error={found.error} /> : <Loading />
-  const list = orderConnections(data.connections)
+  // The order is that of the first look: a row stays where it is when a test changes its state.
+  first.current ??= orderConnections(data.connections).map((c) => c.name)
+  const place = (name: string) => (first.current!.indexOf(name) + 1 || Number.MAX_SAFE_INTEGER)
+  const list = [...data.connections].sort((a, b) => place(a.name) - place(b.name))
   return (
     <>
       {found.error ? <LoadError error={found.error} /> : null}

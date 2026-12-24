@@ -46,6 +46,7 @@ const Block = ({ children }: { children: ReactNode }) => <Fold>{children}</Fold>
 function text(value: string, look: Look | undefined, label: string): ReactNode {
   const format = look?.format
   if (!value.trim()) return <span className="of-none">Empty</span>
+  if (look && "enum" in look && look.enum) return <span>{valueText(value, look)}</span>
   if (format === "code") return <Block><pre className="of-code" aria-label={label} tabIndex={0}>{value}</pre></Block>
   if (format === "diff" || (!format && isDiff(value))) return <Block><Diff text={value} label={label} /></Block>
   if (format === "markdown" || (!format && looksMarkdown(value))) return <Block><div className="of-md">{markdown(value)}</div></Block>

@@ -7,23 +7,12 @@ import { coerceForm, initialForm, untouched, type FormValues } from "../model/in
 import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
 import { Field, TextArea } from "../ui/field"
+import { Fold } from "../data/fold"
 import { Markdown } from "../ui/markdown.ts"
 import { Row } from "../ui/row"
 import { Text } from "../ui/text"
 import { InputsForm } from "./inputs-form"
 import "../styles/data.css"
-
-/** A long question is folded, so the choices stay within reach. */
-function Prompt({ text }: { text: string }) {
-  const long = text.length > 280 || text.split("\n").length > 5
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="of-prompt">
-      <div className={long && !open ? "of-prompt-text folded" : "of-prompt-text"}><Markdown text={text} /></div>
-      {long ? <button type="button" className="of-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Show less" : "Show all"}</button> : null}
-    </div>
-  )
-}
 
 function RequestFacts({ request }: { request: NeedItem["request"] }) {
   const now = useNow()
@@ -39,8 +28,8 @@ function RequestFacts({ request }: { request: NeedItem["request"] }) {
   )
 }
 
-/** A waiting request: what is asked, the choices, a note and any fields. */
-export function DecideForm({ need, onDone }: { need: NeedItem; onDone?: () => void }) {
+/** A waiting request: what is asked, the choices, a note and any fields. `listed`: the row above says who and by when. */
+export function DecideForm({ need, listed, onDone }: { need: NeedItem; listed?: boolean; onDone?: () => void }) {
   const { blocked } = useFlow()
   const { send, busy, error } = useGesture()
   const [note, setNote] = useState("")
@@ -73,8 +62,8 @@ export function DecideForm({ need, onDone }: { need: NeedItem; onDone?: () => vo
   }
   return (
     <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
-      <RequestFacts request={need.request} />
-      <Prompt text={need.request.prompt} />
+      {listed ? null : <RequestFacts request={need.request} />}
+      <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>
       <InputsForm specs={need.request.fields} values={values} errors={errors} onChange={change} />
       {noting ? (
         <Field label="Note (optional)">

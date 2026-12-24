@@ -86,6 +86,16 @@ test("items come from the journal, failed first", () => {
   assert.deepEqual(past.map((r) => r.status), ["running", "running", "pending"])
 })
 
+test("a retry shows the items it kept as they were", () => {
+  const events = [
+    event(1, "attempt_finished", { index: 0, status: "succeeded", output: "first" }),
+    event(2, "attempt_finished", { index: 1, status: "failed", error: { message: "boom" } }),
+    event(3, "node_started", { visit: 2, kept: { visit: 1, items: [[0, 0]] } }),
+    event(4, "attempt_finished", { visit: 2, index: 1, status: "succeeded", output: "second" }),
+  ]
+  assert.deepEqual(itemRows(events, "each", 2, 2, true).map((r) => [r.index, r.status, r.output]), [[0, "succeeded", "first"], [1, "succeeded", "second"]])
+})
+
 const specs: Record<string, InputSpec> = {
   wait: { type: "number", format: "duration", default: 5400 },
   tags: { type: "json", format: "list", items: ["a", "b"], default: ["a"] },

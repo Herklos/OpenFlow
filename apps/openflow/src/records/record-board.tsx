@@ -10,6 +10,9 @@ import { applyPending, conflictText, fieldTitle, fieldValue, groupColumns, movab
 import type { RecordsData } from "./records-view"
 import { useRecordGesture } from "./use-record-gesture.ts"
 
+/** A card is read at a glance; the rest is on the page of the record. */
+const CARD_FIELDS = 5
+
 export function RecordBoard({ data, limit }: { data: RecordsData; limit?: number }) {
   const { kind, group_by: by, refs } = data
   const { blocked } = useFlow()
@@ -57,7 +60,7 @@ export function RecordBoard({ data, limit }: { data: RecordsData; limit?: number
         opensOn={(columns.find((c) => c.count) ?? columns[0])?.id ?? ""}
         onMove={moves ? (id, to) => { void move(id, to, false) } : undefined}
         card={(record, column, drag) => {
-          const fields = data.columns.filter((name) => name !== by && name !== "title" && name !== "status" && fieldValue(record, name) !== null && fieldValue(record, name) !== "")
+          const fields = data.columns.filter((name) => name !== by && name !== "title" && name !== "status" && fieldValue(record, name) !== null && fieldValue(record, name) !== "").slice(0, CARD_FIELDS)
           const titles = columns.map((c) => c.title)
           const label = (c: Column) => (titles.indexOf(c.title) === titles.lastIndexOf(c.title) ? c.title : `${c.title} (${String(c.value)})`)
           return (

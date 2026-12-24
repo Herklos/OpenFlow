@@ -15,6 +15,11 @@ export function plainName(name: string): string {
   return text ? text[0]!.toUpperCase() + text.slice(1) : name
 }
 
+/** A choice as words: `to_pay` reads "To pay". A value with capitals, digits or dots is a name and stays as written. */
+export const choiceText = (value: string): string => (/^[a-z]+([_-][a-z]+)*$/.test(value) ? plainName(value) : value)
+
+const isChoice = (look: Look | undefined): boolean => Array.isArray((look as { enum?: unknown } | undefined)?.enum)
+
 /** Whether a column of such values is set to the right. */
 export function isNumeric(look: Look | undefined, value: Json | undefined): boolean {
   const format = look?.format
@@ -96,6 +101,7 @@ export function valueText(value: Json | undefined, look?: Look): string {
   }
   if (typeof value === "string") {
     if (!value.trim()) return "Empty"
+    if (isChoice(look)) return choiceText(value)
     if (format === "date" || format === "datetime" || DATE_ONLY.test(value)) {
       const said = dateText(value, format === "datetime" ? "datetime" : "date")
       if (said) return said

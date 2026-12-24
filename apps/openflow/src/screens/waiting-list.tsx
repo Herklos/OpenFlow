@@ -90,7 +90,7 @@ function Question({ need, onDone, title }: { need: NeedItem; onDone: () => void;
     <div className="of-question">
       {title ? <h2 tabIndex={-1}>{stepName(need)}</h2> : null}
       {need.request.kind === "interrupted" ? <p className="note">The host stopped while this step was running.</p> : null}
-      <DecideForm need={need} onDone={onDone} />
+      <DecideForm need={need} listed onDone={onDone} />
       <TextLink href={hrefOf(need)}>Open the run</TextLink>
     </div>
   )

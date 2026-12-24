@@ -9,8 +9,8 @@ import { useNow } from "../api/use-now.ts"
 import { useResource } from "../api/use-resource.ts"
 import { GraphView } from "../graph/graph-view"
 import { elapsed } from "../model/format.ts"
-import { nodeTitle } from "../model/node-text.ts"
-import { isLive, runActions, type RunAction } from "../model/status.ts"
+import { errorText, nodeTitle } from "../model/node-text.ts"
+import { asDrawn, isLive, runActions, type RunAction } from "../model/status.ts"
 import { runKey } from "../model/stream.ts"
 import { useReplay } from "../replay/index"
 import { Empty, Loading, LoadError } from "../ui/banner"
@@ -19,6 +19,7 @@ import { Dialog } from "../ui/dialog"
 import { Row } from "../ui/row"
 import { Status } from "../ui/status"
 import { Text, TextLink } from "../ui/text"
+import { StoppedProviders } from "../settings/kit/stopped-providers"
 import { NodePanel } from "./node-panel"
 import { RunSummaryPanel } from "./run-summary"
 
@@ -33,7 +34,9 @@ function Header({ run }: { run: RunState }) {
   const flow = useFlow()
   const { send, busy, error } = useGesture()
   const now = useNow(isLive(run.status))
-  const actions = runActions(run.status)
+  // Resuming before the provider is back would only pause again.
+  const stopped = run.pause?.reason === "provider" && flow.suspended.some((s) => run.pause!.providers?.includes(s.provider))
+  const actions = runActions(run.status).filter((action) => action !== "resume" || !stopped)
   const [asking, setAsking] = useState(false)
   const act = (action: RunAction) => send({ type: action, run: run.id }, ACTIONS[action].done)
   return (
@@ -46,7 +49,8 @@ function Header({ run }: { run: RunState }) {
           <TextLink href={`/flow?name=${encodeURIComponent(run.flow)}`}>{run.flow}</TextLink>
           <span className="id">{run.id}</span>
         </div>
-        {run.error ? <Text size={13} tone="failed">{run.error.node ? `${run.error.node}: ` : ""}{run.error.message}</Text> : null}
+        {run.error ? <Text size={13} tone="failed">{run.error.node ? `${run.error.node}: ` : ""}{errorText(run.error)}</Text> : null}
+        {run.status === "paused" && run.pause?.message && run.pause.reason !== "provider" ? <Text size={13}>{run.pause.message}</Text> : null}
         {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
       </div>
       <div className="tools">
@@ -76,16 +80,17 @@ function Header({ run }: { run: RunState }) {
 }
 
 const needsLook = (run: RunState): string =>
-  Object.values(run.nodes).find((n) => n.status === "waiting" && n.request)?.id
+  Object.values(run.nodes).find((n) => n.status === "waiting" && (n.request || n.children.length))?.id
   ?? Object.values(run.nodes).find((n) => n.status === "interrupted" || n.status === "failed")?.id
-  ?? Object.values(run.nodes).find((n) => n.status === "running" || n.status === "retrying")?.id
+  ?? Object.values(run.nodes).find((n) => n.status === "running" || n.status === "retrying" || (n.status as string) === "paused")?.id
   ?? ""
 
 function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?: string }) {
   const { isPhone, width } = useViewport()
   // The side column needs room next to the graph; narrower screens get a sheet.
   const side = width >= 1024
-  const { shown, at, bar } = useReplay(run)
+  const { shown: folded, at, bar } = useReplay(run)
+  const shown = asDrawn(folded)
   // `undefined`: nothing picked yet, so a wide screen follows the stop that needs looking at.
   const [picked, setPicked] = useState<string | undefined>(wanted)
   useEffect(() => { if (wanted) setPicked(wanted) }, [wanted])
@@ -96,6 +101,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
   return (
     <div className="of-screen">
       <Header run={run} />
+      {run.status === "paused" && run.pause?.reason === "provider" ? <div className="of-run-stopped"><StoppedProviders only={run.pause.providers} /></div> : null}
       <div className="of-split">
         <GraphView def={run.def} run={shown} selected={node ? { kind: "node", id: node.id } : null} onSelect={(next) => setPicked(next?.kind === "node" ? next.id : "")} />
         {side ? (
@@ -108,7 +114,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
                 </div>
                 {panel}
               </>
-            ) : <RunSummaryPanel run={shown} total={shown === run ? total : shown.usage} />}
+            ) : <RunSummaryPanel run={shown} total={folded === run ? total : shown.usage} />}
           </aside>
         ) : null}
       </div>

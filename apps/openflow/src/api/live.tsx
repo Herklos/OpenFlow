@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
-import type { InfoPayload, NeedItem, NeedsPayload } from "../../../../src/flow/web/contract.ts"
-import { initialLive, liveReducer, runsKey, type LiveState } from "../model/stream.ts"
+import type { InfoPayload, NeedItem, NeedsPayload, SuspendedProvider } from "../../../../src/flow/web/contract.ts"
+import { initialLive, liveReducer, flowsKey, type LiveState } from "../model/stream.ts"
 import { createClient, type ApiError, type Client } from "./client.ts"
 import { runLive } from "./live-loop.ts"
 import { readToken } from "./token.ts"
@@ -12,6 +12,8 @@ export type Flow = {
   info?: InfoPayload
   infoError?: ApiError
   needs: NeedItem[]
+  /** Providers that stopped and wait for a person. */
+  suspended: SuspendedProvider[]
   needsError?: ApiError
   needsLoading: boolean
   hostRunning: boolean
@@ -57,7 +59,7 @@ export function FlowProvider({ children }: { children: ReactNode }) {
     }
   }, [])
   const info = useResource<InfoPayload>(client, "/info", `${live.all}`)
-  const needs = useResource<NeedsPayload>(client, "/needs", runsKey(live))
+  const needs = useResource<NeedsPayload>(client, "/needs", flowsKey(live))
   const say = useMemo(() => (text: string) => {
     setNotice(text)
     clearTimeout(timer.current)
@@ -68,7 +70,7 @@ export function FlowProvider({ children }: { children: ReactNode }) {
   const value: Flow = {
     client, live, hostRunning, blocked, notice, say,
     info: info.data, infoError: info.error,
-    needs: needs.data?.needs ?? [], needsError: needs.error, needsLoading: needs.loading,
+    needs: needs.data?.needs ?? [], suspended: needs.data?.suspended ?? [], needsError: needs.error, needsLoading: needs.loading,
     refresh: () => dispatch({ type: "poll" }),
   }
   return <Context.Provider value={value}>{children}</Context.Provider>
