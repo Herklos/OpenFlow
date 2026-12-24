@@ -16,6 +16,9 @@ export function globProblem(glob: string): string | undefined {
   if (parts.some((p) => PRIVATE.has(p))) return "must not name .flows or .git"
 }
 
+/** A segment below which folder names can not be judged one by one: `**`, or part of a `{a,b/c}` group. */
+const open = (part: string) => part === "**" || (part.includes("{") && part.includes("**")) || part.split("{").length !== part.split("}").length
+
 /** A template value inside a glob matches only itself. */
 export const literal = (text: string) => text.replace(new RegExp(MAGIC, "g"), "[$&]")
 
@@ -23,7 +26,7 @@ export const literal = (text: string) => text.replace(new RegExp(MAGIC, "g"), "[
 export function findFiles(folder: string, glob: string): { files: string[]; links: string[] } {
   const pattern = glob.replace(/^(\.\/)+/, "")
   const parts = pattern.split("/")
-  const deep = parts.indexOf("**")
+  const deep = parts.findIndex(open)
   const files: string[] = []
   const links: string[] = []
   let visits = 0
@@ -35,7 +38,7 @@ export function findFiles(folder: string, glob: string): { files: string[]; link
       const path = rel ? `${rel}/${entry.name}` : entry.name
       if (PRIVATE.has(entry.name)) continue
       if (entry.isDirectory()) {
-        if (entry.name === "node_modules" && !parts.includes("node_modules")) continue
+        if (entry.name === "node_modules" && !parts.some((part) => part.includes("node_modules"))) continue
         const bounded = deep === -1 || depth < deep
         if (bounded && (depth >= parts.length - 1 || !matchesGlob(entry.name, parts[depth]!))) continue
         walk(path, depth + 1)

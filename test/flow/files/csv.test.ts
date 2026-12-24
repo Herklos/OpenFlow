@@ -34,3 +34,20 @@ describe("csv", () => {
     assert.deepEqual(convert("boolean", "Yes"), { value: true })
   })
 })
+
+test("a {a,b} glob that holds folders matches all it names", async (t) => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs")
+  const { tmpdir } = await import("node:os")
+  const { dirname, join } = await import("node:path")
+  const { findFiles } = await import("../../../src/flow/run/artifacts/glob.ts")
+  const root = mkdtempSync(join(tmpdir(), "openflow-glob-"))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  for (const path of ["a/x.md", "b/c/x.md", "d/e/f/x.md", "node_modules/m/x.md"]) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), "")
+  }
+  const found = (glob: string) => findFiles(root, glob).files
+  assert.deepEqual(found("{a,b/c}/*.md"), ["a/x.md", "b/c/x.md"])
+  assert.deepEqual(found("{a,d/**}/x.md"), ["a/x.md", "d/e/f/x.md"])
+  assert.deepEqual(found("{a,node_modules/m}/x.md"), ["a/x.md", "node_modules/m/x.md"])
+})
