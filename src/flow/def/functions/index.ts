@@ -3,6 +3,7 @@ import type { Json } from "../../types.ts"
 import { equal, format, isObject, member } from "../expr-eval.ts"
 import { ExprError } from "../expr-tokens.ts"
 import { clockOf } from "./clock.ts"
+import { lines, money } from "./text.ts"
 import { addDays, dayOf, dayText, daysBetween, formatDate, readWhen, timeText } from "./dates.ts"
 
 export const MAX_ITEMS = 10_000
@@ -139,6 +140,14 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
     if (!isObject(x)) throw new ExprError(`merge() needs maps, got ${kind(x)}`)
     return Object.entries(x)
   })),
+  difference: ([a, b]) => {
+    const out = new Set(list("difference", b!).map((item) => canonical(item)))
+    return list("difference", a!).filter((item) => !out.has(canonical(item)))
+  },
+  count: ([x, key, value]) => list("count", x!).filter((item) => equal(pick(item, key!), value!)).length,
+  or: (args) => args.find((x) => x !== null && x !== "" && !(Array.isArray(x) && !x.length)) ?? null,
+  money: ([x, currency]) => (x === null || x === "" ? null : money(num("money", x!), currency!)),
+  lines: ([x, template]) => lines(list("lines", x!), format(template!), pick),
   values: ([x]) => (isObject(x) ? bounded("values", Object.values(x)) : []),
   replace: ([x, from, to]) => replace(format(x!), format(from!), format(to!)),
   slug: ([x]) => slug(format(x!)),

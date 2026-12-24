@@ -125,10 +125,14 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `pluck(list, key)`, `where(list, key, value)`, `sort_by(list, key)`, `group_by(list, key)` | `key` may be a dotted path; `group_by` gives a map of lists; `sort_by` without a key sorts the items, nulls last |
 | `unique(list)`, `concat(a, b, ...)`, `range(n)`, `merge(a, b, ...)`, `values(map)` | a later map wins in `merge`; `range(3)` is `[0, 1, 2]` |
 | `replace(text, from, to)`, `slug(text)` | every occurrence; `slug` gives `deja-vu-again` |
+| `or(a, b, ...)` | the first that is not `null`, empty text or an empty list |
+| `difference(a, b)`, `count(list, key, value)` | the items of `a` that are not in `b`; how many items have that value |
+| `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
+| `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
 | `add_days(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
 
-A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
+A readable date is `format_date(d, 'd MMM yyyy')`. A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
 
 ## Keeping things between runs
 
