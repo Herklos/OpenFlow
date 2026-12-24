@@ -1,5 +1,5 @@
 // State is a pure fold of the journal. RunState is what others see; `Fold.nodes` is the scheduler's bookkeeping.
-import { remember, restore, type Previous } from "./items/kept.ts"
+import { remember, restore, type Previous } from "./items/remember.ts"
 import type { Artifact, Attempt, FlowDef, FlowEvent, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
 
 export type Worktree = { path: string; branch: string; base: string }
@@ -223,8 +223,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     meta.now = d.now ?? ts
     meta.once = d.once
     node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0 } : undefined
-    node.failed = undefined
-    node.artifacts = undefined
+    delete node.failed
+    delete node.artifacts
     const kept = restore(meta, d.kept, node.children)
     if (kept.length) node.artifacts = kept
     fold.forced = fold.forced.filter((id) => id !== node.id)

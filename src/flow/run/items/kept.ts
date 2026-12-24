@@ -1,25 +1,11 @@
-// A retried fan-out keeps the items that succeeded. The fold remembers them when the run is retried; the next start
-// of the node decides which are still the same items, and journals that as `kept`.
+// A retried fan-out keeps the items that succeeded. The fold remembers them when the run is retried (remember.ts);
+// the next start of the node decides which are still the same items, and journals that as `kept`.
 import { cpSync, existsSync } from "node:fs"
 import { evaluate } from "../../def/index.ts"
-import type { Artifact, ForEach, Json } from "../../types.ts"
-import type { NodeMeta, Unit } from "../fold.ts"
+import type { ForEach, Json } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import type { Scope } from "../scope.ts"
-
-export type Previous = { visit: number; items: Json[]; units: Record<string, Unit>; children: string[] }
-/** `items` pairs an index of the new list with the index it had in `visit`. */
-export type Kept = { visit: number; items: [number, number][] }
-
-/** Only a fan-out that left something undone is remembered: one that had finished every item runs all again. */
-export function remember(meta: NodeMeta, visit: number, children: string[]) {
-  if (!meta.items?.length) return
-  const units = Object.values(meta.units)
-  // Cut off before it got anywhere after an earlier retry: what was remembered then still holds.
-  if (!units.length) return
-  if (units.filter((u) => u.state === "done").length === meta.items.length) return void delete meta.previous
-  meta.previous = { visit, items: meta.items, units: { ...meta.units }, children: [...children] }
-}
+import type { Kept, Previous } from "./remember.ts"
 
 /** The same item is the one with the same `key`, or without a key the same value. Kept items must have kept needs. */
 export function matchKept(each: ForEach, previous: Previous, items: Json[], needs: number[][] | undefined, scope: Scope, isolated: boolean): Kept | undefined {
@@ -43,21 +29,6 @@ export function matchKept(each: ForEach, previous: Previous, items: Json[], need
     for (const i of from.keys()) if (needs![i]!.some((j) => !from.has(j))) dropped = from.delete(i)
   }
   return from.size ? { visit: previous.visit, items: [...from] } : undefined
-}
-
-/** Puts the remembered units back as the fold starts the node again. */
-export function restore(meta: NodeMeta, kept: Kept | undefined, children: string[]): Artifact[] {
-  const previous = meta.previous
-  delete meta.previous
-  if (!previous || !kept) return []
-  return kept.items.flatMap(([to, from]) => {
-    const unit = previous.units[String(from)]
-    if (!unit) return []
-    const artifacts = unit.artifacts?.map((a) => ({ ...a, index: to }))
-    meta.units[String(to)] = { ...unit, index: to, attempt: undefined, ...(artifacts ? { artifacts } : {}) }
-    if (previous.children[from]) children[to] = previous.children[from]!
-    return artifacts ?? []
-  })
 }
 
 /** Logs, prompts and outputs of the kept items go to the new visit, where `log` and the web page look. */
