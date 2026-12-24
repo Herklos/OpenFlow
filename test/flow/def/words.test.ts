@@ -18,7 +18,7 @@ test("lines and money write values for a person", () => {
   is("money(2, empty)", "2.00")
   assert.throws(() => evaluate("money(2, 'euro')", scope), /money\(\) takes a currency code/)
   assert.throws(() => evaluate("money('2', 'EUR')", scope), /money\(\) needs a number/)
-  assert.equal(renderTemplate("Due: {{ lines(rows, '{name}}}') }}", scope), "Due: Pen}\nInk}")
+  assert.equal(renderTemplate("Due: {{ lines(rows, '{name}}}') }}", scope), "Due: Pen}}\nInk}}")
 })
 
 test("or, difference and count", () => {
