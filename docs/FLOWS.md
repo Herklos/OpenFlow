@@ -108,7 +108,7 @@ A list is the model and then its fallbacks, which go before the node's own `fall
 
 `{{ expr }}` inside a string is replaced; a string that is exactly one `{{ expr }}` keeps the value's type. `when`, `for_each.items` and `outputs` strings take a bare expression (`outputs` also takes templates).
 
-Scope: `inputs`, `nodes.<id>.output|status|error|visit|worktree`, `run.id|flow`, `state.<key>` (see Keeping things between runs), `item` and `index` under `for_each`, and on an edge `output`, `status` and `error` of the source node.
+Scope: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|artifacts`, `run.id|flow`, `state.<key>` (see Keeping things between runs), `item` and `index` under `for_each`, and on an edge `output`, `status` and `error` of the source node.
 
 Grammar: literals (`'x'`, `"x"`, numbers, `true`, `false`, `null`, `[a, b]`), paths with `.name`, `[0]`, `['key']`, operators `|| && ! == != < <= > >= in + - * / %`, ternary, and the functions `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice` and those below. No assignment, no host access. A missing path is `null`, never an error. A template prints `null` as an empty string and objects as JSON.
 
@@ -174,6 +174,22 @@ Retries use `delay_ms * backoff^(n-1)`. A timeout is a failure with code `timeou
 
 `loop: { max, renew: true }`: taking the edge sets back to zero the counts of the other loop edges that leave nodes in its region, so work sent back gets its rounds again. Its own count stays, and edges that also say `renew` keep theirs, so a run still ends.
 
+`allow_failed: true` (with `on_error: continue`) lets the node succeed although items failed: the output holds `null` in their places, and `nodes.<id>.failed` lists them as `{index, error}` (empty when all succeeded).
+
+### Retry
+
+`retry <run> [node]` (also the web page) starts an ended run again from the failed node, keeping the outputs above it. A `for_each` node that did not finish every item keeps those that succeeded and runs the rest; `retry --all` runs every item again. A kept item is the same one: the same `key`, or without one the same value; with `needs`, only when what it needs is kept too, and in its own worktree only at its old index. `node_started` says what was kept (`kept: {visit, items: [[new, old]]}`). A node that had finished every item (a failed one it was allowed to have is not finished) runs all of them again, and so does work a loop sends back. The `retry:` of a node repeats only the failed items anyway. With `once`, what this run finished is kept, not left out.
+
+### Silence
+
+`idle_timeout: 10m` on an `agent` or `script` node ends an attempt that has given no output, and no event from its provider, for that long: it fails with `idle` and is retried like any failure.
+
+### Artifacts
+
+`artifacts: ["out/*.pdf"]` on an `agent` or `script` node copies what matches into `.flows/runs/<id>/files/<node>/<visit>[.<item>]/` when an attempt succeeds. Globs are relative to the folder the node works in (its `cwd`, its worktree, else the project) and take templates, whose values match only themselves. Nothing outside that folder is read and links are not followed. A file is at most 20 MB and a run keeps at most 100 MB: past that the node fails with `artifacts`, saying which file. `nodes.<id>.artifacts` lists them as `{name, path, size, type, visit, index?}`; `path` is under the run's folder, so a script reads `.flows/runs/{{ run.id }}/` followed by it. Pruning a run removes its files.
+
+`openflow files <run> [--copy dir]` lists the files of a run and its subflows, or copies them to `dir/<node>/[<item>/]<name>`. `GET /api/flow/runs/:id/files/<node>/<name>` (`?index=` picks the item; `<visit>[.<item>]/<name>` also works) serves one, with the token. Only images, plain text and PDF are shown in place; HTML, SVG and everything else is a download, never a page of this origin.
+
 ## Budgets
 
 A flow may set `budget: { cost_usd, tokens, day_cost_usd }`, and the config `limits: { run_cost_usd, run_tokens, day_cost_usd, day_cost_by_provider, unpriced }`. Tokens are input plus output. They are checked before an agent attempt starts; attempts already running are not cut, so a run can end up over its budget by what they spend. When a limit is reached the run is paused, `pause` is `{reason: budget, message}`, and `resume` starts a new allowance of the same size: usage counts from the last resume (for the daily caps below, see there).
@@ -209,6 +225,10 @@ OpenFlow runs opencode, so every provider opencode supports works as `provider/m
 - A model in a flow that opencode does not offer is a validation warning with the nearest name. Only providers whose models the catalog lists are judged, and nothing is said without a catalog.
 - `openflow init --models claude|xai|openai|mistral|mixed` writes `models:` for `builder`, `reviewer` and `writer` from the newest priced, tool-capable models offered; `mixed` gives builder and reviewer different families. When nothing can be chosen, a new config gets the block commented out.
 - Families (who may review whom, `independent_of`) are those of `families:` in the config, then the known makers; a gateway such as OpenRouter or Bedrock takes the family of the model behind it.
+
+### Suspended providers
+
+A sign-in error, or three account or quota errors in a row (across runs), suspends the model's provider; the state is kept in `.flows/state/suspended.json`. Its models are passed over for the `fallback_models` of other providers. A node left with none does not fail: the run pauses with reason `provider` and the attempt does not count. All runs waiting for a provider share one question: one `needs` notification, and one entry in `openflow needs`. `openflow providers` shows the suspension; `openflow providers resume <id>` lifts it, as does a `providers check` that finds the key valid, and every run that waited goes on (with no host, at the next one). A run you paused stays paused.
 
 ## Read-only agents
 
@@ -307,9 +327,11 @@ When every case of a file runs, a coverage line names the nodes and edges none o
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node), `node_started` (node, visit), `attempt_started` (node, visit, index?, attempt, model?, worktree?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
+
+`status` and `needs` name the failed items of a fan-out, with the `log <run> <node> --index <n>` that shows why.
 
 `openflow --help` lists the commands and `openflow <command> --help` prints one. A mistyped command or flow name is answered with the nearest one.
 
@@ -462,7 +484,7 @@ notify:
 
 Every host notifies, also the one of `openflow run`. A `command` is run without a shell in the project directory and gets one line of JSON on stdin; exit code 0 is success. A `url` gets it by POST; a 2xx answer is success and redirects are not followed. Both have 10 seconds. With `secret_env` the request carries `X-OpenFlow-Signature: sha256=<hex hmac of the body>`; while the variable is not set nothing is sent there (`validate` and `doctor` warn).
 
-The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget`, `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent.
+The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget` (a suspended provider asks as `needs` with reason `provider`), `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent.
 
 Delivery never holds up a run. Each event gets up to three tries per target, and is delivered at least once: what was sent or given up is kept in `.flows/state/notify.json`, and a host that starts again sends what is missing, with the same `id`. A target seen for the first time (or changed) hears only what happens from then on. A host that closes gives each untried notification one try and leaves retries to the next one.
 
