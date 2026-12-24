@@ -133,7 +133,7 @@ function advise(context: Context, root: string, name: string) {
   if (name === "opencode" || name === "mock") return
   const foreign = Object.entries(loadConfig(root).config.models ?? {}).filter(([, refs]) => refs[0]!.includes("/"))
   if (!foreign.length) return
-  context.err(`warning: ${name} cannot run the opencode models that \`models:\` in .flows/config.yaml names (${foreign.map(([role, refs]) => `${role}: ${refs[0]}`).join(", ")}). Change them to models ${name} knows${name === "claude" ? ", such as sonnet" : ""} before the first run (a reviewer needs another family than the author), or pick --provider opencode, or mock to try the flows with no model`)
+  context.err(`warning: ${name} cannot run the opencode models that \`models:\` in .flows/config.yaml names (${foreign.map(([role, refs]) => `${role}: ${refs[0]}`).join(", ")}). Change them to models ${name} knows${name === "claude" ? ", such as sonnet," : ""} before the first run (a reviewer needs another family than the author), or pick --provider opencode, or mock to try the flows with no model`)
 }
 
 /** Asked for by name on the command line and shipped with openflow, so it is not asked again. */
