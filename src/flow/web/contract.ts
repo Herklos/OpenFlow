@@ -69,7 +69,7 @@ export type EvalPlanPayload = {
 }
 /** GET /api/flow/rules?days= : the rules with today's count, their problems, and what they answered (oldest first). */
 export type RulesPayload = { rules: (Rule & { today: number })[]; problems: Problem[]; answers: Answered[] }
-export type { EvalGesture, EvalProgress }
+export type { EvalGesture, EvalProgress, Rule }
 export type { EvalAttempt, EvalCell, EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 
 /** GET /api/flow/needs : human nodes and interrupted nodes, oldest first. */

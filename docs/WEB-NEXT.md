@@ -54,5 +54,5 @@ A person says what should happen in their own words. An agent with the flow refe
 
 ## Waiting for the engine
 
-- Rules and what they answered: a tab in Settings with today's count of each and its latest answers, linked to their runs. It needs `GET /api/flow/rules` with what `openflow rules --json` and `rules log --json` give.
-- Starting an evaluation: the button shows the plan first. It needs `GET /api/flow/evals/:name/plan?models=&prompts=&repeat=` with what `--dry-run` works out (calls and estimate per model, unpriced calls, notes, and a hash of the plan), and a gesture `{type: "eval", name, models?, prompts?, repeat?, max_cost_usd, allow_unpriced?, plan}` refused when the plan has changed, with its progress (`done` of `total`, spent, or why it stopped) in the stream.
+- Changing rules from the page: they are written in `.flows/rules.yaml`. It would need a save with a `base`, as `/api/flow/config` has.
+- Turning a run into a case (`openflow eval add`) from the step of a run: it needs a gesture, and a look at what personal data the case would hold.

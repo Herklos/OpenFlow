@@ -1,10 +1,10 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { CONNECTION_STATES, EXAMPLE_YAML, orderConnections, replaceConnection, testedText } from "../../../apps/openflow/src/settings/connections.ts"
-import { findModels, nextStep, providerLine, providerState, shownProviders , type Offer } from "../../../apps/openflow/src/settings/providers.ts"
-import { capReached, capShare, dollars, flowRows, idleFlow, leftText, parseCap, todayText, uncoveredText, unpricedText } from "../../../apps/openflow/src/settings/spending.ts"
-import type { ConnectionRow } from "../../../src/flow/web/contract-settings.ts"
-import type { LimitRow, LimitsPayload } from "../../../src/flow/web/contract.ts"
+import { CONNECTION_STATES, EXAMPLE_YAML, orderConnections, replaceConnection, testedText } from "../../../../apps/openflow/src/settings/connections.ts"
+import { findModels, nextStep, providerLine, providerState, shownProviders , type Offer } from "../../../../apps/openflow/src/settings/providers.ts"
+import { capReached, capShare, dollars, flowRows, idleFlow, leftText, parseCap, todayText, uncoveredText, unpricedText } from "../../../../apps/openflow/src/settings/spending.ts"
+import type { ConnectionRow } from "../../../../src/flow/web/contract-settings.ts"
+import type { LimitRow, LimitsPayload } from "../../../../src/flow/web/contract.ts"
 
 const row = (more: Partial<LimitRow> = {}): LimitRow => ({ level: "flow", name: "a", day_cost_usd: null, spent: 0, left: null, unknown: 0, base: "x", ...more })
 

@@ -5,6 +5,7 @@ import { ConnectionsSection } from "./connections-section"
 import { EvalsSection } from "./evals/evals-section"
 import { KnowledgeSection } from "./project/knowledge-section"
 import { NoticesSection } from "./project/notices-section"
+import { RulesSection } from "./project/rules-section"
 import { ProvidersSection } from "./providers-section"
 import { RolesSection } from "./roles-section"
 import { SpendingSection } from "./spending-section"
@@ -16,6 +17,7 @@ const SECTIONS = [
   { value: "roles", label: "Roles", view: RolesSection },
   { value: "evals", label: "Evaluations", view: EvalsSection },
   { value: "knowledge", label: "Knowledge", view: KnowledgeSection },
+  { value: "rules", label: "Rules", view: RulesSection },
   { value: "notices", label: "Notices", view: NoticesSection },
   { value: "connections", label: "Connections", view: ConnectionsSection },
 ] as const

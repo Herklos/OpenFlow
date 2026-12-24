@@ -11,7 +11,7 @@ import { dateText } from "../../data/format.ts"
 import { DataTable } from "../../data/table"
 import { Value } from "../../data/value"
 import { plural } from "../../model/format.ts"
-import { flowsKey } from "../../model/stream.ts"
+import { evalsKey } from "../../model/stream.ts"
 import { Loading, LoadError, Problems } from "../../ui/banner"
 import { Button } from "../../ui/button"
 import { Field } from "../../ui/field"
@@ -19,6 +19,7 @@ import { Select } from "../../ui/select"
 import { flowHref } from "../../views/model/screens.ts"
 import { TextLink } from "../../ui/text"
 import { Against } from "./eval-against"
+import { EvalAtWork, StartEval } from "./eval-start"
 import { attemptsOf, caseInputs, cellId, cellName, cellTime, costText, passedText, promptName, reasonText } from "./evals.ts"
 import { CopyLine } from "../kit/copy-line"
 import { Disclosure } from "../kit/disclosure"
@@ -72,7 +73,7 @@ function Result({ payload, result, summary, schema }: { payload: EvalPayload; re
 
 export function EvalDetail({ name, onBack }: { name: string; onBack: () => void }) {
   const flow = useFlow()
-  const found = useResource<EvalPayload>(flow.client, `/evals/${encodeURIComponent(name)}`, flowsKey(flow.live))
+  const found = useResource<EvalPayload>(flow.client, `/evals/${encodeURIComponent(name)}`, evalsKey(flow.live))
   const payload = found.data
   const [at, setAt] = useState("0")
   const [against, setAgainst] = useState("")
@@ -85,7 +86,7 @@ export function EvalDetail({ name, onBack }: { name: string; onBack: () => void 
   const shown = payload?.results[Number(at)] ?? payload?.results[0]
   return (
     <div className="of-eval">
-      <div className="of-actions"><Button small onPress={onBack}>All evaluations</Button></div>
+      <div className="of-actions"><Button small onPress={onBack}>All evaluations</Button>{payload ? <StartEval payload={payload} /> : null}</div>
       <div className="of-eval-head">
         <h2>{name}</h2>
         {payload?.flow ? <p className="of-note"><TextLink href={flowHref(payload.flow)}>{def?.title ?? payload.flow}</TextLink>{payload.node ? `, step ${payload.node}` : ""}{payload.cases ? `. ${plural(payload.cases.length, "case")}` : ""}</p> : null}
@@ -93,6 +94,7 @@ export function EvalDetail({ name, onBack }: { name: string; onBack: () => void 
       {found.error ? <LoadError error={found.error} /> : null}
       {!payload && !found.error ? <Loading /> : null}
       {payload ? <Problems problems={payload.problems} /> : null}
+      {payload?.progress ? <EvalAtWork progress={payload.progress} told={Boolean(payload.results[0]?.result.stopped)} /> : null}
       {payload && payload.results.length > 1 ? (
         <div className="of-eval-when">
           <Field label="Result"><Select value={at} onChange={(next) => { setAt(next); setAgainst("") }} options={dates} /></Field>
@@ -101,7 +103,7 @@ export function EvalDetail({ name, onBack }: { name: string; onBack: () => void 
       ) : null}
       {shown && old ? <Against before={old.result} after={shown.result} /> : null}
       {payload && shown ? <Result key={at} payload={payload} result={shown.result} summary={shown.summary} schema={node?.type === "agent" ? node.output : undefined} /> : null}
-      {payload && !shown ? <><p>It has not run yet. Start it in the terminal: it says what it will cost and asks first.</p><CopyLine text={`openflow eval ${name}`} label="the command" /></> : null}
+      {payload && !shown && !payload.progress?.running ? <><p>It has not run yet. Run it here, or in the terminal. Either way you see what it will cost first.</p><CopyLine text={`openflow eval ${name}`} label="the command" /></> : null}
     </div>
   )
 }

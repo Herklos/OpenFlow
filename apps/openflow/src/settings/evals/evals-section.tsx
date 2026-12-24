@@ -1,4 +1,4 @@
-// Evaluations: how each model and prompt did on the same cases. They are started in the terminal, since they cost money.
+// Evaluations: how each model and prompt did on the same cases.
 import { useLocalSearchParams, useRouter } from "expo-router"
 import type { EvalsPayload } from "../../../../../src/flow/web/contract.ts"
 import { useFlow } from "../../api/live.tsx"
@@ -6,7 +6,7 @@ import { useFlowTitles } from "../../api/use-graphs.ts"
 import { useResource } from "../../api/use-resource.ts"
 import { dateText } from "../../data/format.ts"
 import { plural } from "../../model/format.ts"
-import { flowsKey } from "../../model/stream.ts"
+import { evalsKey } from "../../model/stream.ts"
 import { Empty, Loading, LoadError } from "../../ui/banner"
 import { EvalDetail } from "./eval-detail"
 import { CopyLine } from "../kit/copy-line"
@@ -27,20 +27,20 @@ export function EvalsSection() {
   const router = useRouter()
   const titles = useFlowTitles()
   const { eval: name } = useLocalSearchParams<{ eval?: string }>()
-  const found = useResource<EvalsPayload>(flow.client, name ? null : "/evals", flowsKey(flow.live))
+  const found = useResource<EvalsPayload>(flow.client, name ? null : "/evals", evalsKey(flow.live))
   if (name) return <EvalDetail key={name} name={name} onBack={() => router.setParams({ eval: undefined })} />
   if (!found.data) return found.error ? <LoadError error={found.error} /> : <Loading />
   if (!found.data.evals.length) {
     return (
       <>
-        <Empty title="No evaluations yet" body="An evaluation runs the same cases with several models or prompts and counts what each got right. To add one, save a file like this under .flows/evals/, then start it with openflow eval and its name." />
+        <Empty title="No evaluations yet" body="An evaluation runs the same cases with several models or prompts and counts what each got right. To add one, save a file like this under .flows/evals/, then run it from here." />
         <CopyLine block text={EXAMPLE} label="the example evaluation" />
       </>
     )
   }
   return (
     <>
-      <div className="of-settings-intro"><p>The same cases with several models or prompts. Start one in the terminal: it asks before it spends.</p></div>
+      <div className="of-settings-intro"><p>The same cases with several models or prompts. Before one starts you see its cost and set a limit.</p></div>
       <ul className="of-list">
         {found.data.evals.map((item) => (
           <li key={item.name}>

@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { clockText, draftOf, quietError, quietTimes, sent, sourceOf, sourceText, urlError } from "../../../apps/openflow/src/settings/project/config.ts"
-import type { KnowledgeSource } from "../../../src/flow/types.ts"
+import { clockText, draftOf, quietError, quietTimes, sent, sourceOf, sourceText, urlError } from "../../../../apps/openflow/src/settings/project/config.ts"
+import type { KnowledgeSource } from "../../../../src/flow/types.ts"
 
 test("quiet hours fill time fields, also when written short", () => {
   assert.deepEqual(quietTimes("8:00-17:30"), { from: "08:00", to: "17:30" })

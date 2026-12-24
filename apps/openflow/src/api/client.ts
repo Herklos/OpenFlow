@@ -1,4 +1,4 @@
-import type { ErrorPayload, GestureBody, GesturePayload } from "../../../../src/flow/web/contract.ts"
+import type { ErrorPayload, EvalGesture, GestureBody, GesturePayload } from "../../../../src/flow/web/contract.ts"
 import type { Gesture, Problem } from "../../../../src/flow/types.ts"
 
 export class ApiError extends Error {
@@ -61,7 +61,7 @@ export function createClient(token: () => string, fetcher: Fetcher = (...args) =
     get: <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal }),
     put: <T>(path: string, body: unknown) => request<T>(path, { method: "PUT", body }),
     post: <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body }),
-    gesture: (gesture: Gesture) => {
+    gesture: (gesture: Gesture | EvalGesture) => {
       const body: GestureBody = { gesture, click_id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` }
       return request<GesturePayload>("/gesture", { method: "POST", body })
     },

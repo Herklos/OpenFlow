@@ -1,6 +1,6 @@
 // The results of an evaluation, in words and by cell. Pure.
 import type { EvalCell, EvalPayload, EvalResult } from "../../../../../src/flow/web/contract.ts"
-import { moneyText } from "../../data/format.ts"
+import { dollars } from "../spending.ts"
 import { plural } from "../../model/format.ts"
 
 export const cellId = (cell: { model: string; prompt: string }): string => `${cell.model}\n${cell.prompt}`
@@ -17,7 +17,7 @@ export function cellName(cell: { model: string; prompt: string }, cells: { model
 
 /** Dollars, with what is not known said beside them: a call without a price is not free. */
 export function costText(cost: number, unpriced: number): string {
-  const known = cost > 0 && cost < 0.01 ? "under $0.01" : moneyText(cost, "USD")
+  const known = cost > 0 && cost < 0.01 ? "under $0.01" : dollars(cost)
   if (!unpriced) return known
   return cost ? `${known}, ${plural(unpriced, "call")} not priced` : "Not known"
 }

@@ -119,3 +119,6 @@
 .of-source-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .of-source-fields legend { padding: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
 .of-source-fields .of-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.of-setting-row code { font-family: var(--mono); font-size: 12px; }
+.of-eval-work { display: flex; flex-direction: column; gap: 8px; }
+.of-setting-row .what .wrong { color: var(--ink); }
