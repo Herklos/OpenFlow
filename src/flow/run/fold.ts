@@ -149,7 +149,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   run.seq = event.seq
   fold.at = ts
   if (event.type === "run_started") {
-    fold.state ??= d.state
+    fold.state ??= d.state ?? {}
     fold.started = true
     run.started_at = ts
   } else if (event.type === "run_paused") {
