@@ -3,11 +3,14 @@ import { Link, usePathname, type Href } from "expo-router"
 import { View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useTheme, useViewport } from "../../../openboard/src/theme"
+import type { DomainsPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
+import { useResource } from "../api/use-resource.ts"
 import { RunDialog } from "../forms/run-dialog"
 import { Banner } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Toast } from "../ui/toast"
+import { domainHref } from "../views/model/screens.ts"
 import { ShellContext, type ShellActions } from "./context.ts"
 import { CreateFlow } from "./create-flow"
 import { GoTo } from "./go-to"
@@ -15,6 +18,7 @@ import { GoTo } from "./go-to"
 const NAV: { href: Href & string; label: string; match: string[] }[] = [
   { href: "/", label: "Overview", match: ["/", "/flow", "/needs"] },
   { href: "/runs", label: "Runs", match: ["/runs", "/run"] },
+  { href: "/domain", label: "Domains", match: ["/domain"] },
 ]
 
 /** The mark: a line with three stops and a branch leaving it. */
@@ -49,15 +53,18 @@ export function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", down)
   }, [])
   const actions = useMemo<ShellActions>(() => ({ run: setRunning, create: () => setCreating(true), goTo: () => setFinding(true) }), [])
+  const domains = useResource<DomainsPayload>(flow.client, "/domains", `${flow.live.all}.${flow.live.flows}`).data?.domains ?? []
   const waiting = flow.needs.length
   const mac = mounted && /Mac|iPhone|iPad/.test(navigator.userAgent)
-  const nav = NAV.map((item) => {
+  // One domain needs no list: its entry opens it.
+  const only = domains.length === 1 ? domainHref(domains[0]!.name) : undefined
+  const nav = NAV.filter((item) => item.href !== "/domain" || domains.length).map((item) => {
     const on = item.match.includes(pathname)
     const count = item.href === "/" ? waiting : 0
     return (
-      <Link key={item.href} href={item.href} className="of-nav-link" aria-current={on ? "page" : undefined} aria-label={count ? `${item.label}, ${count} waiting` : item.label}>
+      <Link key={item.href} href={item.href === "/domain" && only ? only : item.href} className="of-nav-link" aria-current={on ? "page" : undefined}>
         <span>{item.label}</span>
-        {count ? <span className="of-count">{count}</span> : null}
+        {count ? <><span className="of-count">{count}</span><span className="of-hidden"> waiting</span></> : null}
       </Link>
     )
   })

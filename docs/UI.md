@@ -28,7 +28,7 @@ Chrome is monochrome. Buttons, selection, focus and links use ink. A hue on scre
 | done | `#1B7446` | `#6CCB97` | succeeded |
 | failed | `#BE2A1C` | `#FF8E80` | failed |
 
-State is never colour alone: each has a mark and a word. Text meets 4.5:1.
+State is never colour alone: each has a mark and a word. Text meets 4.5:1; on the waiting fill, words are ink and the mark keeps the hue.
 
 ## Type
 
@@ -55,7 +55,19 @@ A flow without inputs starts at once; one with inputs asks for them first.
 
 **Runs** (`/runs`). A dense table with strips, filters by flow and status, grouped by day.
 
-**Go to** (`⌘K` or `Ctrl K`). One field that finds flows, runs and actions (Run a flow, Create a flow, switch theme).
+**Domains** (`/domain?name=&screen=`). The entry shows only when the project has a domain; with several, `/domain` lists them. The header has the title, description and run counts, and a tab strip with the screens. A flow page puts the screens its file declares in its own tab strip, after Graph.
+
+- **Board**: columns that scroll sideways, one plate per run: title, flow, state, active step, elapsed time, cost, error. A waiting run is filled and is answered from its card, in a dialog with the same choices as Overview. Empty columns stay, narrow. A phone shows one column, picked from a list that opens on the one that needs a person.
+- **Graph**: a flow is its stage, with counts of runs on the stops. A domain draws flows as stops and calls and triggers as track, lit once a run has taken them. A stop opens its flow.
+- **Timeline**: a row per run with a bar on a shared time axis and a line for now. The axis starts at the oldest run shown, at most the window.
+- **Table**: the columns as declared, with status and a link to the run; it scrolls sideways in its own frame.
+- **Needs you**: the rows of Overview.
+- **Connectors**: a block per flow, what it touches grouped by kind, each with a mark and OK, Missing or Problem. What is wrong comes first.
+- **Metrics**: four figures, runs per day as plain bars with a readout for the day pointed at or picked with the arrow keys, and figures by flow.
+
+What a screen could not work out is one line above it.
+
+**Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, runs and actions (Run a flow, Create a flow, switch theme).
 
 ## Behaviour
 
