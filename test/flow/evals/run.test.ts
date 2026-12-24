@@ -8,7 +8,7 @@ import { compareResults, listResults, summarize } from "../../../src/flow/evals/
 import { runEval } from "../../../src/flow/evals/run.ts"
 import { Ledger } from "../../../src/flow/limits/ledger.ts"
 import { ProviderError, type AgentRequest } from "../../../src/flow/types.ts"
-import { catalog, CONFIG, EVAL, project, scripted } from "./helpers.ts"
+import { catalog, CONFIG, EVAL, FLOW, project, scripted } from "./helpers.ts"
 
 test("the plan counts calls, prices them from the catalog and says what has no price", (t) => {
   const p = project(t)
@@ -105,4 +105,30 @@ test("works with opencode: asks in a throwaway folder and takes its cost", async
   assert.equal(result.cost_usd, 1)
   assert.deepEqual(summarize(result).cells.map((c) => [c.passed, c.failed, c.errors]), [[1, 1, 0]])
   assert.ok(folders.every((f) => f !== p.root))
+})
+
+test("proposals are left out and said, a role can judge, and a failed check shows what it saw", async (t) => {
+  const flow = FLOW.replace("    model: writer\n", "    model: writer\n    proposals: { count: 3, pick: person }\n")
+  const evals = EVAL.replace("models: [writer, big]", "models: [writer]").replace(`checks: ["output.category == 'bill'"]`, "checks: [{ judge: editor, ask: Is it right? }]")
+  const p = project(t, { ".flows/flows/triage.yaml": flow, ".flows/evals/triage.yaml": evals, ".flows/roles/editor.md": "---\nmodel: reviewer\n---\nYou are a strict editor." })
+  const plan = planEval(p.root, "triage")
+  assert.equal(plan.total.calls, 3)
+  assert.match(plan.notes.join("\n"), /proposals of sort are left out/)
+  const seen: AgentRequest[] = []
+  const { result } = await runEval(plan, { providers: scripted(seen) })
+  assert.equal(seen.length, 3)
+  const judged = seen.find((r) => r.node === "eval-judge")!
+  assert.equal(judged.model, "openai/gpt-x")
+  assert.match(judged.prompt, /^You are a strict editor\./)
+  assert.deepEqual(result.attempts.map((a) => a.status), ["passed", "failed"])
+  assert.equal(result.attempts[1]!.checks[0]!.why, 'saw output.category is "bill"')
+})
+
+test("a mock with a cost is paid: the plan prices it and --max-cost stops it", async (t) => {
+  const p = project(t, { ".flows/config.yaml": CONFIG.replace("{ type: mock }", "{ type: mock, cost_usd: 0.5 }") })
+  const plan = planEval(p.root, "triage")
+  assert.equal(plan.total.cost_usd, 2)
+  const { result } = await runEval(plan, { maxCost: 1 })
+  assert.equal(result.cost_usd, 1)
+  assert.match(result.stopped!, /--max-cost/)
 })

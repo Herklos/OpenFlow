@@ -1,4 +1,5 @@
 // What waits, what is late, what failed and what was spent since the last digest. No prompts, inputs or outputs.
+import { usd } from "../limits/price.ts"
 import { basename, resolve } from "node:path"
 import { answeredByRules, type Answered } from "../rules/log.ts"
 import { listRuns, readEvents, readNeeds, runIds } from "../run/read.ts"
@@ -49,7 +50,7 @@ function words(d: Omit<Digest, "text">): string {
     ...section(`waiting for you: ${d.waiting.length}${late.length ? `, ${late.length} late` : ""}`, [...late, ...d.waiting.filter((w) => !w.late)], (w) => `${w.late ? "LATE " : ""}${where(w)}`),
     ...section(`failed: ${d.failed.length}`, d.failed, where),
     ...section(`answered by rules: ${d.rules.length}`, d.rules, (r) => `${r.rule} chose ${r.choice}: ${where(r)}`),
-    ...(d.spent.cost_usd || d.spent.tokens ? [`spent: $${d.spent.cost_usd.toFixed(2)}, ${d.spent.tokens} tokens`] : []),
+    ...(d.spent.cost_usd || d.spent.tokens ? [`spent: ${usd(d.spent.cost_usd)}, ${d.spent.tokens} tokens`] : []),
     ...(d.waiting.length ? ["openflow needs"] : []),
   ].join("\n")
 }

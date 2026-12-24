@@ -5,6 +5,7 @@ import type { Catalog } from "../catalog/types.ts"
 import { loadConfig } from "../def/index.ts"
 import { readCaps } from "../limits/caps.ts"
 import { kindOf } from "../limits/price.ts"
+import { loadRole, roleNames, type Role } from "../roles/load.ts"
 import { skillFile } from "../run/exec/agent.ts"
 import { validFlows } from "../testing/index.ts"
 import type { AgentNode, FlowDef, FlowsConfig } from "../types.ts"
@@ -24,7 +25,8 @@ export type Plan = {
   def: FlowDef
   combos: Combo[]
   repeat: number
-  judges: Map<string, EvalJudge & { adapter: string }>
+  /** `ref` is what is asked (none: the provider's own default); `body` the instructions of a role. */
+  judges: Map<string, EvalJudge & { adapter: string; ref?: string; body?: string }>
   calls: Planned[]
   hashes: { flow: string; prompts: Record<string, string>; cases: Record<string, string> }
   total: { cases: number; calls: number; cost_usd: number; unpriced_calls: number }
@@ -42,7 +44,16 @@ function modelRef(config: FlowsConfig, catalog: Catalog | undefined, name: strin
   const listed = config.models && Object.hasOwn(config.models, name) ? config.models[name]! : undefined
   if (listed) return listed.find((ref) => catalog?.models.some((m) => m.ref === ref)) ?? listed[0]!
   if (name.includes("/") || config.providers[adapter]?.type !== "opencode") return name
-  throw new EvalError(`"${name}" is not a model name in config.yaml and not provider/model: add it under models:, or write provider/model`)
+  throw new EvalError(`"${name}" is not a model name in config.yaml and not provider/model: add it under models:, or write provider/model (a judge may also be a role in .flows/roles/)`)
+}
+
+/** A judge is a model name first, then a role: its model and its instructions. */
+function judgeRole(root: string, config: FlowsConfig, name: string): Role | undefined {
+  if ((config.models && Object.hasOwn(config.models, name)) || !roleNames(root).includes(name)) return
+  const role = loadRole(root, config, name)
+  const problem = role.problems.find((p) => p.severity === "error")
+  if (problem) throw new EvalError(`the role "${name}" that judges has a problem: ${problem.path ? `${problem.path}: ` : ""}${problem.message}`)
+  return role
 }
 
 export function loadEval(root: string, name: string): { file: EvalFile; def: FlowDef } {
@@ -69,6 +80,7 @@ export function planEval(root: string, name: string, options: PlanOptions = {}):
   const notes: string[] = []
   const ownModel = (n: AgentNode) => n.model ?? config.providers[n.provider]?.model
 
+  for (const n of nodes) if (n.proposals) notes.push(`proposals of ${n.id} are left out: an evaluation judges one attempt per case`)
   const stubbed = file.node === undefined ? [] : file.cases.filter((c) => c.nodes[file.node!])
   if (stubbed.length) throw new EvalError(`the case "${stubbed[0]!.name}" gives an answer for "${file.node}" under nodes: that is the node being evaluated, remove it`)
   const prompts = options.prompts ?? file.prompts
@@ -88,9 +100,11 @@ export function planEval(root: string, name: string, options: PlanOptions = {}):
   const judgeAdapter = config.default_provider ?? adapter
   for (const check of file.cases.flatMap((c) => c.checks)) {
     if (typeof check === "string" || judges.has(check.judge)) continue
-    const model = modelRef(config, catalog, check.judge, judgeAdapter)
-    const family = makerOf(model, config)
-    judges.set(check.judge, { name: check.judge, model, family, adapter: judgeAdapter })
+    const role = judgeRole(root, config, check.judge)
+    const named = role ? (role.settings.model as string | undefined) ?? config.providers[judgeAdapter]?.model : check.judge
+    const ref = named === undefined ? undefined : modelRef(config, catalog, named, judgeAdapter)
+    const family = ref === undefined ? undefined : makerOf(ref, config)
+    judges.set(check.judge, { name: check.judge, model: ref ?? "the default model", ref, body: role?.body, family, adapter: judgeAdapter })
   }
 
   const judged = [...new Set(combos.flatMap((c) => (c.model ? [c.model] : nodes.flatMap((n) => ownModel(n) ?? []))))]
@@ -135,7 +149,9 @@ export function planEval(root: string, name: string, options: PlanOptions = {}):
     const kind = kindOf(config, adapter, model, catalog)
     const price = catalog?.models.find((m) => m.ref === (model ?? catalog.default))?.price
     const tokens = input + (config.providers[adapter]?.type === "mock" ? 0 : OVERHEAD)
-    const cost = kind === "free" ? 0 : known ?? (price && kind === "priced" ? (tokens * price.input + output * price.output) / 1e6 : undefined)
+    const provider = config.providers[adapter]
+    const fixed = provider?.type === "mock" ? provider.cost_usd : undefined
+    const cost = kind === "free" ? 0 : fixed ?? known ?? (price && kind === "priced" ? (tokens * price.input + output * price.output) / 1e6 : undefined)
     if (cost === undefined) entry.unpriced++
     else entry.cost = (entry.cost ?? 0) + cost
   }
@@ -152,7 +168,7 @@ export function planEval(root: string, name: string, options: PlanOptions = {}):
         for (const check of test.checks) {
           if (typeof check === "string") continue
           const judge = judges.get(check.judge)!
-          add(judge.adapter, judge.model, Math.ceil((check.ask.length + JSON.stringify(test.inputs).length) / 4) + ANSWER, VERDICT)
+          add(judge.adapter, judge.ref, Math.ceil(((judge.body?.length ?? 0) + check.ask.length + JSON.stringify(test.inputs).length) / 4) + ANSWER, VERDICT)
         }
       }
     }

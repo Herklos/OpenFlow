@@ -24,7 +24,7 @@ const defaults = (): FlowsConfig => ({
 const PROVIDER_KEYS = {
   opencode: ["type", "model", "agent", "url", "password_env", "bin"],
   command: ["type", "command", "model", "prompt", "result", "result_path", "session_path", "cost_path", "resume_args", "env", "sandbox"],
-  mock: ["type", "model", "script", "items"],
+  mock: ["type", "model", "script", "items", "cost_usd"],
 }
 
 const present = <T extends object>(value: T): T => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T
@@ -42,7 +42,7 @@ function provider(problems: Problems, path: string, value: Json): ProviderConfig
   if (type === "opencode") {
     return present({ type, model, agent: reader.string("agent"), url: reader.string("url"), password_env: reader.string("password_env"), bin: reader.string("bin") })
   }
-  if (type === "mock") return present({ type, model, script: reader.string("script"), items: reader.int("items", 0) })
+  if (type === "mock") return present({ type, model, script: reader.string("script"), items: reader.int("items", 0), cost_usd: amount(reader, "cost_usd") })
   const command = reader.strings("command")
   if (!command?.length) return void problems.error(at(path, "command"), "a command provider needs a non-empty list of strings")
   return present({

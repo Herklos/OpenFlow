@@ -4,6 +4,9 @@ import type { FlowsConfig } from "../types.ts"
 
 const COMMAND_MAKERS: Record<string, string> = { claude: "anthropic", codex: "openai", gemini: "google" }
 
+/** Money for a person: what is above zero and under a cent is not `$0.00`. */
+export const usd = (n: number, digits = 2) => (n > 0 && n < 0.01 ? "<$0.01" : `$${n.toFixed(digits)}`)
+
 /** `adapter` is the name in config.yaml `providers`. */
 export function providerOf(config: FlowsConfig, adapter: string, model: string | undefined): string {
   const maker = config.providers[adapter]?.type === "command" ? COMMAND_MAKERS[adapter] : undefined
@@ -17,5 +20,8 @@ export function kindOf(config: FlowsConfig, adapter: string, model: string | und
   const type = config.providers[adapter]?.type
   if (type === "command") return "unknown"
   const found = priceOf(catalog, model ?? catalog?.default)
-  return found === "unknown" && type === "mock" ? "free" : found
+  if (found !== "unknown" || type !== "mock") return found
+  // A mock with a cost stands for a paid model, so money limits can be tried without one.
+  const mock = config.providers[adapter]
+  return mock?.type === "mock" && mock.cost_usd ? "priced" : "free"
 }

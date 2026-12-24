@@ -70,7 +70,7 @@ export type KnowledgeSource = { paths: string[] } | { kind: string; where?: stri
 export type ProviderConfig =
   | { type: "opencode"; model?: string; agent?: string; url?: string; password_env?: string; bin?: string }
   | { type: "command"; command: string[]; model?: string; prompt: "stdin" | "arg"; result: "text" | "json"; result_path?: string; session_path?: string; cost_path?: string; resume_args?: string[]; env: Record<string, string>; sandbox: boolean }
-  | { type: "mock"; model?: string; script?: string; /** How many items each array of a made-up reply has; none by default. */ items?: number }
+  | { type: "mock"; model?: string; script?: string; /** How many items each array of a made-up reply has; none by default. */ items?: number; /** What each reply says it cost. */ cost_usd?: number }
 
 export type FlowsConfig = {
   version: 1

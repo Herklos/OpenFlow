@@ -35,6 +35,8 @@ function rewrite(root: string, file: EvalFile, def: FlowDef, path: string, varia
     const at = (key: string) => ["nodes", node.id, key]
     // Who may judge whose work is a rule for real runs; here it would only stop a model from being tried.
     document.deleteIn(at("independent_of"))
+    // One attempt is judged: several proposals cost more, and `pick: person` would wait for someone.
+    document.deleteIn(at("proposals"))
     // An evaluation never writes outside: the tools that write are refused.
     if (node.connections) document.setIn(at("connections"), document.createNode(node.connections.map((grant) => ({ ...grant, write: "refuse" }))))
     if (file.node !== undefined && node.id !== file.node) continue

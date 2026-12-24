@@ -11,6 +11,7 @@ import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { askedLine } from "../run/state/due.ts"
 import { createRunIndex } from "../web/runs.ts"
+import { usd } from "../limits/price.ts"
 import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, findRun, oneLine, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
@@ -31,7 +32,7 @@ function spent(usage: Usage[]): string {
   const sum = (key: "input_tokens" | "output_tokens" | "cost_usd") => usage.reduce((total, u) => total + (u?.[key] ?? 0), 0)
   const tokens = sum("input_tokens") + sum("output_tokens")
   const cost = sum("cost_usd")
-  return [tokens ? `${tokens} tokens` : "", cost ? `$${cost.toFixed(4)}` : ""].filter(Boolean).join("  ")
+  return [tokens ? `${tokens} tokens` : "", cost ? usd(cost, 4) : ""].filter(Boolean).join("  ")
 }
 
 /** Duration, model, tokens and cost, over all attempts of the node. `below`: what the subflows of a flow node used. */

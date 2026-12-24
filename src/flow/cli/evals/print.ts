@@ -1,15 +1,14 @@
 // How a plan, a result and a comparison look in the terminal.
 import type { Plan } from "../../evals/plan.ts"
+import { usd } from "../../limits/price.ts"
 import { summarize, type Comparison } from "../../evals/results.ts"
 import type { EvalCell, EvalResult } from "../../evals/types.ts"
 import { clean, oneLine, span, type Context } from "../common.ts"
 
-const dollars = (n: number) => (n > 0 && n < 0.01 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`)
-
 /** A sum that leaves calls out says so: an unknown price is not a price of nothing. */
 export function price(cost: number, unpriced: number, calls: number): string {
-  if (!unpriced) return dollars(cost)
-  return unpriced >= calls ? "no price known" : `${dollars(cost)} + ${unpriced} unpriced`
+  if (!unpriced) return usd(cost)
+  return unpriced >= calls ? "no price known" : `${usd(cost)} + ${unpriced} unpriced`
 }
 
 function table(context: Context, rows: string[][]) {
@@ -30,7 +29,7 @@ export function printPlan(context: Context, plan: Plan, maxCost: number | undefi
   for (const judge of plan.judges.values()) context.out(`  judge ${judge.name}: ${judge.model}`)
   context.out(`  ${total.calls} calls, estimate ${price(total.cost_usd, total.unpriced_calls, total.calls)} (rough, from catalog prices)`)
   if (maxCost !== undefined) {
-    context.out(`  stops before a call that would pass ${dollars(maxCost)}${total.unpriced_calls ? "; calls with no price cannot be counted against it" : ""}`)
+    context.out(`  stops before a call that would pass ${usd(maxCost)}${total.unpriced_calls ? "; calls with no price cannot be counted against it" : ""}`)
   }
   for (const note of plan.notes) context.out(`  note: ${clean(note)}`)
 }

@@ -1,6 +1,6 @@
 // Runs a plan: each case on the real engine, once per model, prompt and repeat, one call at a time.
 import { truthy } from "../def/expr-eval.ts"
-import { evaluate } from "../def/index.ts"
+import { evaluate, references } from "../def/index.ts"
 import { createProviders } from "../providers/index.ts"
 import { runCase } from "../testing/run.ts"
 import type { AgentProvider, FlowEvent, FlowsConfig, Json, NodeError, RunState } from "../types.ts"
@@ -23,6 +23,16 @@ export type RunOptions = {
 
 /** Failures that are the model's answer, not a case that did not run. */
 const ANSWERED = new Set(["invalid_output", "max_tool_calls", "wrote_files"])
+
+/** What a failed check looked at, short: `output.category is "bug"`. */
+function saw(check: string, scope: Record<string, Json>): string {
+  const values = [...new Set(references(check))].slice(0, 3).map((ref) => {
+    let text: string
+    try { text = JSON.stringify(evaluate(ref, scope)) ?? "missing" } catch { text = "missing" }
+    return `${ref} is ${text.length > 60 ? `${text.slice(0, 57)}...` : text}`
+  })
+  return values.length ? `saw ${values.join(", ")}` : "it was false"
+}
 
 type Answer = { output: Json; nodes: Record<string, { output: Json }> } | { failed: string } | { error: string }
 
@@ -83,11 +93,14 @@ async function attempt(plan: Plan, space: Workspace, meter: Meter, providers: (r
       for (const check of test.checks) {
         let checked: CheckResult
         try {
-          if (typeof check === "string") checked = { check, ok: truthy(evaluate(check, scope)) }
+          if (typeof check === "string") {
+            const ok = truthy(evaluate(check, scope))
+            checked = { check, ok, ...(ok ? {} : { why: saw(check, scope) }) }
+          }
           else {
             const judge = plan.judges.get(check.judge)!
             const provider = providers(stand.root).get(judge.adapter)!
-            checked = { check: label(check), ...(await askJudge(provider, stand.root, judge.model, check.ask, inputs, answer.output)) }
+            checked = { check: label(check), ...(await askJudge(provider, stand.root, judge.ref, check.ask, inputs, answer.output, judge.body)) }
           }
         } catch (e) {
           // An expression that cannot read the answer says the answer is wrong; a judge that cannot answer says nothing.
@@ -123,7 +136,7 @@ export async function runEval(plan: Plan, options: RunOptions = {}): Promise<{ r
   const result: EvalResult = {
     version: 1, name: file.name, flow: file.flow, ...(file.node === undefined ? {} : { node: file.node }), at: new Date().toISOString(),
     models: [...new Set(plan.combos.map((c) => c.modelLabel))], prompts: [...new Set(plan.combos.map((c) => c.promptLabel))], repeat: plan.repeat,
-    judges: [...plan.judges.values()].map(({ adapter, ...judge }) => judge), notes: plan.notes, hashes: plan.hashes,
+    judges: [...plan.judges.values()].map(({ adapter, ref, body, ...judge }) => judge), notes: plan.notes, hashes: plan.hashes,
     planned: plan.total, attempts: [], cost_usd: 0, unpriced_calls: 0, calls: 0,
   }
   const of = plan.repeat * file.cases.length * plan.combos.length
