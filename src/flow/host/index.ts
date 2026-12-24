@@ -162,6 +162,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
           watching.see(flows, now())
           notifier.see()
           await drainInbox(root, (gesture) => running.apply(gesture), log)
+          running.release()
           if (options.schedule !== false && !closed) {
             await triggers.tick(flows, now(), (flow, inputs, run) =>
               running.apply({ type: "start", flow, inputs, run, trigger: "schedule" as "manual" }))

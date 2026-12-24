@@ -97,7 +97,10 @@ export function readGesture(value: unknown): Gesture {
   if (g.type === "decide") return { type: "decide", run, node: text("node", node), index: whole("index"), visit: whole("visit"), choice: text("choice"), note: optional("note", undefined, 20_000), fields: map("fields"), by: "you" }
   if (g.type === "cancel") return { type: "cancel", run, note: optional("note", undefined, 20_000) }
   if (g.type === "pause" || g.type === "resume") return { type: g.type, run }
-  if (g.type === "retry") return { type: "retry", run, node: optional("node", node) }
+  if (g.type === "retry") {
+    if (g.all !== undefined && typeof g.all !== "boolean") throw bad("`all` must be true or false.")
+    return { type: "retry", run, node: optional("node", node), ...(g.all ? { all: true } : {}) }
+  }
   throw bad("Unknown gesture type.")
 }
 

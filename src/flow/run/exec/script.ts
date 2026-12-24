@@ -8,6 +8,7 @@ import { renderTemplate, validateOutput } from "../../def/index.ts"
 import type { FlowsConfig, Json, ScriptNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import { textOf, type Scope } from "../scope.ts"
+import { idleGuard } from "./idle.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
 
 const CAPTURE = 8 * 1024 * 1024
@@ -115,6 +116,7 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
   if (signal.aborted) return Promise.resolve(fail("aborted", "stopped before it started"))
   const { argv, cwd, env, dir, stdin } = ready
   return new Promise((done) => {
+    const guard = idleGuard(job.node.idle_timeout_ms, signal)
     const log = createWriteStream(join(dir, "log.txt"), { flags: "a" })
     const stdout = new Tail()
     const stderr = new Tail()
@@ -135,18 +137,20 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
       finished = true
       clearTimeout(linger)
       clearTimeout(hard)
-      if (signal.aborted) kill("SIGKILL")
-      signal.removeEventListener("abort", stop)
-      log.end(() => done(outcome))
+      guard.done()
+      if (guard.signal.aborted) kill("SIGKILL")
+      guard.signal.removeEventListener("abort", stop)
+      log.end(() => done(guard.failed(outcome)))
     }
-    signal.addEventListener("abort", stop, { once: true })
-    child.stdout.on("data", (c: Buffer) => { stdout.add(c); if (!finished) log.write(c) })
-    child.stderr.on("data", (c: Buffer) => { stderr.add(c); if (!finished) log.write(c) })
+    guard.signal.addEventListener("abort", stop, { once: true })
+    child.stdout.on("data", (c: Buffer) => { guard.touch(); stdout.add(c); if (!finished) log.write(c) })
+    child.stderr.on("data", (c: Buffer) => { guard.touch(); stderr.add(c); if (!finished) log.write(c) })
     child.stdin.on("error", () => { /* the script closed stdin early */ })
     child.stdin.end(stdin ?? "")
     child.on("error", (e) => end(fail("spawn_failed", e.message)))
     // A background child that keeps the pipes open would hold the node for ever.
     child.on("exit", () => {
+      guard.done()
       linger = setTimeout(() => {
         kill("SIGKILL")
         child.stdout.destroy()

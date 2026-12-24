@@ -108,9 +108,12 @@ export class CommandProvider implements AgentProvider {
     child.stdout!.setEncoding("utf8").on("data", (chunk: string) => {
       if (stdout.length + chunk.length > OUTPUT_LIMIT) { overflow = true; killGroup(child, "SIGKILL"); return }
       stdout += chunk
-      if (config.result === "text") onEvent({ kind: "text", text: chunk })
+      onEvent(config.result === "text" ? { kind: "text", text: chunk } : { kind: "activity", text: "" })
     })
-    child.stderr!.setEncoding("utf8").on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-4000) })
+    child.stderr!.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr = (stderr + chunk).slice(-4000)
+      onEvent({ kind: "activity", text: "" })
+    })
     child.stdin!.on("error", () => {})
     child.stdin!.end(config.prompt === "stdin" ? prompt : undefined)
     let stopping: Promise<void> | undefined

@@ -1,4 +1,4 @@
-import type { Json, NodeError, Usage } from "../../types.ts"
+import type { Artifact, Json, NodeError, Usage } from "../../types.ts"
 
 export type Outcome = {
   status: "succeeded" | "failed"
@@ -8,6 +8,9 @@ export type Outcome = {
   model?: string
   usage?: Usage
   exit_code?: number
+  artifacts?: Artifact[]
+  /** The attempt ran out of providers: it waits for one and does not count as a failure. */
+  suspended?: boolean
 }
 
 export function fail(code: string, message: string, retryable = true): Outcome {

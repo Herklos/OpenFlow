@@ -41,7 +41,9 @@ export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
 }
 
 function setPaused(host: GestureHost, live: Live, paused: boolean) {
-  if (live.fold.paused !== paused) host.emit(live, paused ? "run_paused" : "run_resumed", paused ? { reason: "owner" } : host.allowance(live))
+  // A pause by the owner holds a run that waits for a provider, which would otherwise go on by itself.
+  const waits = live.fold.run.pause?.reason === "provider"
+  if (live.fold.paused !== paused || (paused && waits)) host.emit(live, paused ? "run_paused" : "run_resumed", paused ? { reason: "owner" } : waits ? {} : host.allowance(live))
   for (const child of host.children(live.id)) setPaused(host, child, paused)
 }
 
@@ -83,7 +85,9 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
 function retryTargets(run: RunState, node?: string): string[] {
   if (node) return [node]
   if (run.error?.node) return [run.error.node]
-  return run.def.nodes.map((n) => n.id).filter((id) => run.nodes[id]!.status === "failed" || run.nodes[id]!.status === "cancelled")
+  const found = run.def.nodes.map((n) => n.id).filter((id) => run.nodes[id]!.status === "failed" || run.nodes[id]!.status === "cancelled")
+  // A run that went past failed items (`allow_failed`) retries the nodes that have them.
+  return found.length ? found : run.def.nodes.map((n) => n.id).filter((id) => run.nodes[id]!.failed?.length)
 }
 
 function retry(host: GestureHost, gesture: Extract<Gesture, { type: "retry" }>): Applied {
@@ -107,6 +111,6 @@ function retry(host: GestureHost, gesture: Extract<Gesture, { type: "retry" }>):
   const live = host.reopen(run.id)
   if (!live) return no("unknown_run", `no run ${gesture.run}`)
   const downstream = new Set(targets.flatMap((id) => loopRegion(run.def, id).filter((other) => other !== id)))
-  host.emit(live, "run_retried", { node: gesture.node, reset: [...reset], forced: targets.filter((id) => !downstream.has(id)) })
+  host.emit(live, "run_retried", { node: gesture.node, reset: [...reset], forced: targets.filter((id) => !downstream.has(id)), ...(gesture.all ? { all: true } : {}) })
   return { ok: true, run: run.id }
 }

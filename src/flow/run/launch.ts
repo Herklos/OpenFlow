@@ -1,5 +1,8 @@
 // Starts one attempt of one node: journals it, then does the work.
 import { randomBytes } from "node:crypto"
+import { resolve } from "node:path"
+import { renderTemplate } from "../def/index.ts"
+import { withArtifacts } from "./artifacts/collect.ts"
 import type { AgentNode, FlowNode, ScriptNode, SubflowNode } from "../types.ts"
 import { runAgent } from "./exec/agent.ts"
 import { prepareChild } from "./exec/flow.ts"
@@ -11,7 +14,7 @@ import { waitUntil } from "./exec/wait.ts"
 import { ensureTree, planWorktree } from "./exec/worktree.ts"
 import { unitKey, type Fold, type Worktree } from "./fold.ts"
 import { newRunId, type Host, type Live, type Position } from "./live.ts"
-import { scopeOf } from "./scope.ts"
+import { scopeOf, textOf } from "./scope.ts"
 
 export function finishAttempt(host: Host, live: Live, at: Position, outcome: Outcome) {
   host.emit(live, "attempt_finished", { ...at, ...outcome })
@@ -77,9 +80,16 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
     try { ensureTree(root, tree) } catch (e) { return finishAttempt(host, live, at, fail("worktree_failed", messageOf(e))) }
   }
   const where = { run: live.id, visit: at.visit, index: at.index, scope }
+  const start = (work: (signal: AbortSignal) => Promise<Outcome>) => host.start(live, at, async (signal) => {
+    const outcome = await work(signal)
+    if (!node.artifacts?.length || outcome.status !== "succeeded" || signal.aborted) return outcome
+    const base = tree?.path ?? root
+    const folder = node.type === "script" && node.cwd ? resolve(base, textOf(renderTemplate(node.cwd, scope))) : base
+    return withArtifacts({ root, ...where, node: node.id, globs: node.artifacts, base, folder }, outcome)
+  })
   if (node.type === "script") {
     const job = { root, config, node, ...where, inputs: run.inputs, tree: tree?.path, killGraceMs: killGraceMs ?? 2000 }
-    return host.start(live, at, (signal) => runScript(job, signal))
+    return start((signal) => runScript(job, signal))
   }
   const provider = providers.get(node.provider)
   if (!provider) return finishAttempt(host, live, at, fail("unknown_provider", `no provider "${node.provider}"`, false))
@@ -89,5 +99,5 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
     session: node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
     others: Object.fromEntries(node.independent_of.map((id) => [id, run.nodes[id]?.model])),
   }
-  host.start(live, at, (signal) => runAgent(job, signal))
+  start((signal) => runAgent(job, signal))
 }

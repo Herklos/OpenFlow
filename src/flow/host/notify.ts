@@ -23,13 +23,13 @@ export type Notification = {
   node_title?: string
   index?: number
   status: RunState["status"]
-  reason?: "owner" | "budget"
+  reason?: "owner" | "budget" | "provider"
   options?: { id: string; label: string }[]
   hint: string
 }
 
 function payload(root: string, run: RunState, event: FlowEvent): Notification | undefined {
-  const d = event.data as { node?: string; index?: number; request?: HumanRequest; status?: string; reason?: string }
+  const d = event.data as { node?: string; index?: number; request?: HumanRequest; status?: string; reason?: string; providers?: string[]; first?: boolean }
   const base = {
     id: `n-${run.id}-${event.seq}`, at: event.ts, project: basename(resolve(root)), run: run.id, flow: run.flow,
     flow_title: run.def.title, title: run.title,
@@ -45,6 +45,10 @@ function payload(root: string, run: RunState, event: FlowEvent): Notification | 
   }
   // A subflow's end and pause reach the owner through the run that started it.
   if (run.parent) return
+  // Runs that wait for a suspended provider share one question, asked by the first of them.
+  if (event.type === "run_paused" && d.reason === "provider") {
+    return d.first ? { ...base, event: "needs", status: "paused", reason: "provider", hint: `openflow providers resume ${d.providers?.[0]}` } : undefined
+  }
   if (event.type === "run_paused") return { ...base, event: "paused", status: "paused", reason: d.reason === "budget" ? "budget" : "owner", hint: `openflow resume ${run.id}` }
   if (event.type === "run_finished" && (d.status === "failed" || d.status === "succeeded")) {
     return { ...base, event: d.status, status: d.status, node: (event.data.error as { node?: string } | undefined)?.node, hint: `openflow status ${run.id}` }

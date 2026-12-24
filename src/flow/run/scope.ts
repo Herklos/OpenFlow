@@ -9,7 +9,7 @@ export function scopeOf(fold: Fold, node?: string, index?: number): Scope {
   const nodes: Scope = {}
   for (const state of Object.values(run.nodes)) {
     const worktree = fold.nodes[state.id]!.worktrees[unitKey(index)] ?? state.worktree
-    nodes[state.id] = { output: state.output ?? null, status: state.status, error: (state.error as Json | undefined) ?? null, visit: state.visit, worktree: (worktree as Json | undefined) ?? null }
+    nodes[state.id] = { output: state.output ?? null, status: state.status, error: (state.error as Json | undefined) ?? null, visit: state.visit, worktree: (worktree as Json | undefined) ?? null, failed: (state.failed as Json | undefined) ?? [], artifacts: (state.artifacts as Json | undefined) ?? [] }
   }
   const scope: Scope = { inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow } }
   if (node !== undefined && index !== undefined) {

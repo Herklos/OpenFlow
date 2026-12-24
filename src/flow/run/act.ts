@@ -7,6 +7,7 @@ import { childOutcome } from "./exec/flow.ts"
 import { interruptedRequest } from "./exec/human.ts"
 import { fail, messageOf } from "./exec/outcome.ts"
 import { unitKey } from "./fold.ts"
+import { matchKept, type Kept } from "./items/kept.ts"
 import { createChild, finishAttempt, launch } from "./launch.ts"
 import type { Host, Live, Position } from "./live.ts"
 import type { Action } from "./scheduler.ts"
@@ -48,20 +49,23 @@ function dependencies(each: ForEach, items: Json[], scope: Scope): number[][] {
   return needs
 }
 
-function expand(live: Live, node: FlowNode): { items?: Json[]; needs?: number[][]; invalid?: NodeError } {
+function expand(live: Live, node: FlowNode): { items?: Json[]; needs?: number[][]; invalid?: NodeError; kept?: Kept } {
   if (!node.for_each) return {}
   const bad = (message: string) => ({ items: [], invalid: { code: "invalid_items", message, retryable: false } })
   try {
     const scope = scopeOf(live.fold)
     const items = evaluate(node.for_each.items, scope)
     if (!Array.isArray(items)) return bad(`for_each.items is not a list: ${node.for_each.items}`)
-    return node.for_each.key === undefined ? { items } : { items, needs: dependencies(node.for_each, items, scope) }
+    const needs = node.for_each.key === undefined ? undefined : dependencies(node.for_each, items, scope)
+    const previous = live.fold.nodes[node.id]!.previous
+    const isolated = node.type === "agent" && node.isolation === "worktree"
+    return { items, needs, kept: previous && matchKept(node.for_each, previous, items, needs, scope, isolated) }
   } catch (e) {
     return bad(messageOf(e))
   }
 }
 
-function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed"; output?: Json; error?: NodeError; skipped?: number } {
+function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed"; output?: Json; error?: NodeError; skipped?: number; failed?: { index: number; error: NodeError }[] } {
   const meta = live.fold.nodes[node.id]!
   if (meta.invalid) return { status: "failed", error: meta.invalid }
   if (!node.for_each) {
@@ -73,9 +77,12 @@ function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed
   const bad = units.filter((u) => u !== undefined && u.state !== "done")
   const skipped = units.filter((u) => !u).length
   if (!bad.length && !skipped) return { status: "succeeded", output }
+  const failed = bad.map((u) => ({ index: u.index!, error: u.error ?? { code: "failed", message: "failed" } }))
+  const counted = { ...(failed.length ? { failed } : {}), ...(skipped ? { skipped } : {}) }
+  if (node.for_each.allow_failed) return { status: "succeeded", output, ...counted }
   const rest = skipped ? `, ${skipped} skipped` : ""
   const message = `${bad.length} of ${units.length} items failed${rest}; item ${bad[0]?.index}: ${bad[0]?.error?.message ?? ""}`
-  return { status: "failed", output, error: { code: "items_failed", message }, ...(skipped ? { skipped } : {}) }
+  return { status: "failed", output, error: { code: "items_failed", message }, ...counted }
 }
 
 export function act(host: Host, live: Live, action: Action) {
@@ -88,7 +95,7 @@ export function act(host: Host, live: Live, action: Action) {
   if (action.t === "start_node") return host.emit(live, "node_started", { node: node.id, visit: state.visit + 1, ...expand(live, node) })
   if (action.t === "node_done") return host.emit(live, "node_finished", { node: node.id, visit: state.visit, ...nodeResult(live, node) })
   if (action.t === "start_unit") {
-    if (node.type === "agent" && host.hold(live)) return
+    if (node.type === "agent" && host.hold(live, node)) return
     return launch(host, live, node, action.index)
   }
 
