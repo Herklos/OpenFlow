@@ -7,7 +7,7 @@ import { CliError, oneLine, parse, projectConfig, projectRoot, type Command } fr
 /** What the loader found, and cron expressions it does not read into. */
 export function problemsOf(flow: LoadedFlow): Problem[] {
   const cron = (flow.def?.triggers ?? []).flatMap((trigger, i): Problem[] => {
-    if (trigger.cron === undefined) return []
+    if (trigger.type !== "schedule" || trigger.cron === undefined) return []
     try { parseCron(trigger.cron) } catch (e) { return [{ path: `triggers.${i}.cron`, message: (e as Error).message, severity: "error" }] }
     return []
   })

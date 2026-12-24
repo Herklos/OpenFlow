@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { readRun, type Applied } from "../run/index.ts"
-import type { Json, LoadedFlow, Trigger } from "../types.ts"
+import type { Json, LoadedFlow, ScheduleTrigger } from "../types.ts"
 import { nextMatch, parseCron } from "./cron.ts"
 import { newId } from "./inbox.ts"
 
@@ -32,7 +32,7 @@ export class Triggers {
     renameSync(temp, this.file)
   }
 
-  private due(trigger: Trigger, last: Date, now: Date): boolean {
+  private due(trigger: ScheduleTrigger, last: Date, now: Date): boolean {
     if (trigger.every_ms !== undefined) return now.getTime() - last.getTime() >= trigger.every_ms
     return !!nextMatch(parseCron(trigger.cron!), last, now)
   }
@@ -49,6 +49,7 @@ export class Triggers {
   async tick(flows: LoadedFlow[], now: Date, start: Start): Promise<void> {
     for (const flow of flows) {
       for (const [i, trigger] of (flow.def?.triggers ?? []).entries()) {
+        if (trigger.type !== "schedule") continue
         const key = `${flow.name}#${i}:${trigger.cron ?? trigger.every_ms}`
         try {
           const known = this.state[key]

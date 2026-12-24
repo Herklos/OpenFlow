@@ -14,6 +14,9 @@ export type Retry = { max: number; delay_ms: number; backoff: number }
 /** What happens to a node that was running when the host died. */
 export type OnInterrupt = "rerun" | "ask" | "fail"
 
+/** `key` and `needs` are expressions over `item`. An item starts once the items it needs succeeded; it is skipped when one of them did not. */
+export type ForEach = { items: string; max_parallel: number; on_error?: "continue" | "stop"; key?: string; needs?: string }
+
 export type NodeBase = {
   id: string
   title?: string
@@ -24,7 +27,7 @@ export type NodeBase = {
   timeout_ms?: number
   on_interrupt: OnInterrupt
   /** Run the node once per item. The output becomes an array in item order. `item` and `index` are in scope. */
-  for_each?: { items: string; max_parallel: number }
+  for_each?: ForEach
   /** Canvas position written by the editor. Never read by the engine. */
   ui?: { x: number; y: number }
 }
@@ -48,6 +51,8 @@ export type AgentNode = NodeBase & {
   /** `worktree` gives the node its own git worktree and branch. `worktree_of` reuses the one of another node. */
   isolation: "none" | "worktree"
   worktree_of?: string
+  /** `read`: the node must not change files. The engine compares the tree before and after and fails with `wrote_files`. */
+  access?: "write" | "read"
   /** Node ids whose model family must differ from this one. */
   independent_of: string[]
   /** `new` starts a session per visit; `continue` sends later visits into the first session. */
@@ -104,10 +109,35 @@ export type FlowEdge = {
   when?: string
   label?: string
   /** A loop edge sends the run back to `to`, at most `max` times. Without it an edge must not close a cycle. */
-  loop?: { max: number }
+  loop?: Loop
 }
+/** `renew`: taking this edge gives the other loops inside its region their rounds back. */
+export type Loop = { max: number; renew?: boolean }
 
-export type Trigger = { type: "schedule"; every_ms?: number; cron?: string; inputs: Record<string, Json> }
+export type ScheduleTrigger = { type: "schedule"; every_ms?: number; cron?: string; inputs: Record<string, Json> }
+/** Starts when a run of one of `flows` ends. `when` and `inputs` see `run.{id,flow,status,inputs,outputs,error}`. */
+export type FlowTrigger = { type: "flow"; flows: string[]; on: "succeeded" | "failed" | "finished"; when?: string; inputs: Record<string, Json> }
+/** Starts when `branch` (default: the checked out one) moves. `inputs` see `git.{branch,before,after}`. */
+export type GitTrigger = { type: "git"; branch?: string; paths?: string[]; inputs: Record<string, Json> }
+export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger
+
+/** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. */
+export type Budget = { cost_usd?: number; tokens?: number }
+
+// ---- screens: ways to follow work, on a flow or on a domain (.flows/domains/<name>.yaml) ---------------------
+export type BoardColumn = { id: string; title?: string; status?: RunStatus[]; nodes?: string[]; when?: string }
+export type Screen = { id: string; title?: string; flows?: string[] } & (
+  | { type: "graph"; flow?: string }
+  | { type: "board"; columns: BoardColumn[] }
+  | { type: "timeline"; days: number }
+  | { type: "table"; columns: { title: string; value: string }[] }
+  | { type: "needs" }
+  | { type: "connectors" }
+  | { type: "metrics"; days: number }
+)
+export type ScreenType = Screen["type"]
+export type DomainDef = { version: 1; name: string; title?: string; description?: string; color?: string; flows: string[]; screens: Screen[] }
+export type LoadedDomain = { name: string; file: string; def?: DomainDef; problems: Problem[]; hash: string }
 
 export type FlowDef = {
   version: 1
@@ -117,14 +147,17 @@ export type FlowDef = {
   inputs: Record<string, InputSpec>
   concurrency: number
   timeout_ms?: number
+  budget?: Budget
   triggers: Trigger[]
+  /** Default: one `graph` screen. */
+  screens?: Screen[]
   /** Expressions or templates over node outputs. Default: outputs of the nodes with no outgoing forward edge. */
   outputs?: Record<string, Json>
   nodes: FlowNode[]
   edges: FlowEdge[]
 }
 
-export type Problem = { path: string; message: string; severity: "error" | "warning" }
+export type Problem = { path: string; message: string; severity: "error" | "warning"; line?: number; column?: number }
 export type LoadedFlow = { name: string; file: string; def?: FlowDef; problems: Problem[]; hash: string }
 
 // ---- project config: .flows/config.yaml --------------------------------------------------------------------
@@ -146,7 +179,14 @@ export type FlowsConfig = {
   runs: { keep_days: number }
   sandbox: { network: "allow" | "deny"; env_allow: string[]; deny_read: string[]; allow_read: string[] }
   web: { port?: number }
+  /** Names usable as an agent node's `model`. The first is the model, the others its fallbacks. */
+  models?: Record<string, string[]>
+  /** `day_cost_usd` counts every run started or resumed since local midnight. */
+  limits?: { run_cost_usd?: number; run_tokens?: number; day_cost_usd?: number }
+  notify?: Notify[]
 }
+export type NotifyOn = "needs" | "failed" | "succeeded" | "paused"
+export type Notify = { on: NotifyOn[]; flows?: string[] } & ({ command: string[] } | { url: string; secret_env?: string })
 
 // ---- runtime -----------------------------------------------------------------------------------------------
 export type RunStatus = "queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled"
@@ -171,7 +211,7 @@ export type NodeState = {
   request?: HumanRequest
   /** Runs started by a `flow` node, one per item with for_each. */
   children: string[]
-  items?: { total: number; done: number; failed: number }
+  items?: { total: number; done: number; failed: number; skipped?: number }
   worktree?: { path: string; branch: string; base: string }
   model?: string
   started_at?: string
@@ -188,7 +228,10 @@ export type RunState = {
   outputs?: Json
   error?: NodeError & { node?: string }
   parent?: { run: string; node: string; index?: number }
-  trigger: "manual" | "schedule" | "parent" | "agent"
+  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git"
+  /** The run whose end started this one, and how many such steps led here. */
+  cause?: { run: string; depth: number }
+  pause?: { reason: "owner" | "budget"; message?: string }
   nodes: Record<string, NodeState>
   edges: Record<string, { status: EdgeStatus; loops: number }>
   usage: Usage
