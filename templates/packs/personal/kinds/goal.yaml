@@ -1,0 +1,13 @@
+version: 1
+title: Goals
+prefix: GOAL
+statuses:
+  - { id: active }
+  - { id: paused }
+  - { id: done, done: true }
+  - { id: dropped, done: true }
+fields:
+  why: { type: string, title: Why it matters, format: multiline }
+  next_step: { type: string, title: Next step }
+  target: { type: string, title: By, format: date }
+  reviewed_on: { type: string, title: Last asked about, format: date }

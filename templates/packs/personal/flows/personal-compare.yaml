@@ -1,0 +1,55 @@
+version: 1
+title: Compare purchases
+description: Set the things you might buy against your needs and what they cost over the years. You choose, or buy nothing. Not financial advice.
+inputs:
+  need: { type: string, title: What it is for, required: true }
+  options: { type: string, title: "What you found (paste names, prices, specs)", format: multiline, required: true }
+  must: { type: string, title: Must-haves, format: multiline, default: "" }
+  budget: { type: number, title: Budget, format: money, unit: EUR, default: 0 }
+  years: { type: number, title: Years you expect to use it, default: 3 }
+nodes:
+  compare:
+    type: agent
+    model: writer
+    prompt_file: personal-compare.md
+    output:
+      type: object
+      required: [table, unknowns]
+      properties:
+        table: { type: string, format: markdown }
+        unknowns: { type: string, format: multiline }
+        turns_on: { type: string }
+  choose:
+    type: human
+    prompt: |
+      {{ inputs.need }}{{ inputs.budget ? ', budget ' + inputs.budget : '' }}
+
+      {{ nodes.compare.output.table }}
+
+      Ask or check before buying: {{ nodes.compare.output.unknowns }}
+      {{ nodes.compare.output.turns_on }}
+    fields:
+      chosen: { type: string, title: Which one }
+    options:
+      - { id: choose, label: Choose one (name it) }
+      - { id: redo, label: Compare again (say what is missing) }
+      - { id: none, label: Buy nothing for now, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: note
+    fields:
+      title: "{{ nodes.choose.output.fields.chosen ? 'Chose ' + nodes.choose.output.fields.chosen : inputs.need }}"
+      status: reference
+      type: decision
+      detail: "{{ nodes.choose.output.note }}"
+    body: "{{ nodes.compare.output.table }}"
+  stop: { type: set, values: { chosen: false } }
+edges:
+  - compare -> choose
+  - { from: choose, to: save, when: "output.choice == 'choose'" }
+  - { from: choose, to: compare, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: choose, to: stop, when: "output.choice == 'none'" }
+  - { from: choose, to: stop, on: exhausted }
+outputs:
+  note: nodes.save.output.id

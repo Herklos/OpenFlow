@@ -1,0 +1,15 @@
+version: 1
+title: Notes
+prefix: NOTE
+statuses:
+  - { id: inbox, title: To sort }
+  - { id: open, title: To do }
+  - { id: someday }
+  - { id: reference, done: true }
+  - { id: done, done: true }
+fields:
+  type: { type: string, enum: [task, idea, reference, decision], default: task }
+  detail: { type: string, format: multiline }
+  due: { type: string, format: date }
+  goal: { type: link, kind: goal }
+  trip: { type: link, kind: trip }

@@ -1,0 +1,70 @@
+version: 1
+title: Sort loose notes
+description: Turn a brain dump, or a file put in inbox/notes/, into tasks, ideas and reference notes. You check them before they are filed; the original is left as it is.
+inputs:
+  text: { type: string, title: Notes, format: multiline, default: "" }
+  path: { type: string, title: Or a file, default: "" }
+triggers:
+  - { type: files, paths: ["inbox/notes/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  nothing: { type: set, values: { message: "Nothing to sort: give text= or path=." } }
+  goals: { type: record, action: find, kind: goal, where: "record.status == 'active'" }
+  split:
+    type: agent
+    model: writer
+    prompt_file: personal-sort.md
+    output:
+      type: object
+      required: [notes]
+      properties:
+        notes:
+          type: array
+          items:
+            type: object
+            required: [title, type]
+            properties:
+              title: { type: string }
+              type: { type: string, enum: [task, idea, reference, decision] }
+              detail: { type: string }
+              due: { type: string, format: date }
+              goal: { type: string }
+        unclear: { type: string }
+  lines:
+    type: set
+    for_each: { items: nodes.split.output.notes }
+    values: { text: "- {{ item.title }} ({{ item.type }}{{ item.due ? ', due ' + item.due : '' }}{{ item.goal ? ', for ' + item.goal : '' }}) {{ item.detail }}" }
+  approve:
+    type: human
+    prompt: |
+      {{ len(nodes.split.output.notes) }} note(s) found.
+      {{ join(pluck(nodes.lines.output, 'text'), '\n') }}
+
+      {{ nodes.split.output.unclear }}
+    options:
+      - { id: file, label: File them }
+      - { id: redo, label: Sort again (say what to change) }
+      - { id: drop, label: File nothing, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: note
+    for_each: { items: nodes.split.output.notes, max_parallel: 1 }
+    fields:
+      title: "{{ item.title ? item.title : 'Untitled note' }}"
+      status: "{{ item.type == 'task' ? 'open' : item.type == 'idea' ? 'someday' : 'reference' }}"
+      type: "{{ item.type }}"
+      detail: "{{ item.detail }}"
+      due: "{{ is_date(item.due) ? item.due : null }}"
+      goal: "{{ item.goal in pluck(nodes.goals.output, 'id') ? item.goal : null }}"
+  stop: { type: set, values: { filed: false } }
+edges:
+  - { from: goals, to: split, when: "inputs.text || inputs.path" }
+  - { from: goals, to: nothing, when: "!inputs.text && !inputs.path" }
+  - split -> lines -> approve
+  - { from: approve, to: save, when: "output.choice == 'file'" }
+  - { from: approve, to: split, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: stop, when: "output.choice == 'drop'" }
+  - { from: approve, to: stop, on: exhausted }
+outputs:
+  filed: len(nodes.save.output)
+  message: nodes.nothing.output.message

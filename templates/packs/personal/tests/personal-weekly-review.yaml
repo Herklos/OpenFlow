@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: each goal is asked about and the answer applied
+    now: 2026-03-06T17:00
+    records:
+      goal: [ { title: Run 10 km }, { title: Learn Breton } ]
+      note: [ { title: Buy shoes, status: open, goal: GOAL-1 } ]
+    nodes:
+      ask: { choice: pause }
+    expect:
+      path: [period, goals, done, open, reflect, mark, ask, apply]
+      outputs: { goals: 2 }
+  - name: a new next step is kept
+    records:
+      goal: [ { title: Run 10 km } ]
+    nodes:
+      ask: { choice: keep, fields: { next_step: Run 3 km on Monday } }
+    expect:
+      path: [ask, apply]
+  - name: an empty week ends quietly
+    expect:
+      skipped: [reflect, ask]
+      outputs: { goals: 0 }

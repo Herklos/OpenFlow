@@ -1,0 +1,95 @@
+version: 1
+title: Plan a trip
+description: Draft an outline, a rough budget and a dated checklist for a trip. You decide what to keep; nothing is booked or paid. Entry, health and safety rules must be checked with official sources.
+inputs:
+  destination: { type: string, title: Where, required: true }
+  start: { type: string, title: First day, format: date, required: true }
+  end: { type: string, title: Last day, format: date, required: true }
+  from: { type: string, title: Leaving from, default: "" }
+  budget: { type: number, title: Budget, format: money, unit: EUR, default: 0 }
+  about: { type: string, title: "Who travels and what matters (nationalities, access needs, pace)", format: multiline, default: "" }
+nodes:
+  bad_dates: { type: set, values: { message: "The last day {{ inputs.end }} is before the first {{ inputs.start }}: give them again." } }
+  # To look up prices or timetables, add an `http` (or `tool`) node before `plan` and give it its output.
+  plan:
+    type: agent
+    model: writer
+    prompt_file: personal-trip.md
+    output:
+      type: object
+      required: [outline, costs, tasks, verify]
+      properties:
+        outline: { type: string, format: markdown }
+        costs: { type: string, format: markdown }
+        verify: { type: string, format: multiline }
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title: { type: string }
+              due: { type: string, format: date }
+  lines:
+    type: set
+    for_each: { items: nodes.plan.output.tasks }
+    values: { text: "- {{ default(item.due, 'no date') }}  {{ item.title }}" }
+  approve:
+    type: human
+    prompt: |
+      {{ inputs.destination }}, {{ inputs.start }} to {{ inputs.end }} ({{ days_between(inputs.start, inputs.end) + 1 }} days)
+
+      {{ nodes.plan.output.outline }}
+
+      Estimated costs (not quotes):
+      {{ nodes.plan.output.costs }}
+
+      Check with official sources: {{ nodes.plan.output.verify }}
+      Checklist:
+      {{ join(pluck(nodes.lines.output, 'text'), '\n') }}
+    options:
+      - { id: keep, label: Keep this plan }
+      - { id: redo, label: Plan again (say what to change) }
+      - { id: drop, label: Drop it, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: trip
+    fields:
+      destination: "{{ inputs.destination }}"
+      title: "{{ inputs.destination + ' ' + inputs.start }}"
+      start: "{{ inputs.start }}"
+      end: "{{ inputs.end }}"
+      budget: "{{ inputs.budget ? inputs.budget : null }}"
+    body: |
+      {{ nodes.plan.output.outline }}
+
+      ## Estimated costs
+      {{ nodes.plan.output.costs }}
+
+      ## To verify
+      {{ nodes.plan.output.verify }}
+  tasks:
+    type: record
+    action: create
+    kind: note
+    for_each: { items: nodes.plan.output.tasks, max_parallel: 1 }
+    fields:
+      title: "{{ item.title ? item.title : 'Trip task' }}"
+      status: open
+      trip: "{{ nodes.save.output.id }}"
+      due: "{{ is_date(item.due) && item.due >= today() ? item.due : null }}"
+  dates: { type: set, values: { ok: "{{ inputs.end >= inputs.start }}" } }
+  stop: { type: set, values: { kept: false } }
+edges:
+  - { from: dates, to: plan, when: "output.ok" }
+  - { from: dates, to: bad_dates, when: "!output.ok" }
+  - plan -> lines -> approve
+  - { from: approve, to: save, when: "output.choice == 'keep'" }
+  - save -> tasks
+  - { from: approve, to: plan, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: stop, when: "output.choice == 'drop'" }
+  - { from: approve, to: stop, on: exhausted }
+outputs:
+  trip: nodes.save.output.id
+  message: nodes.bad_dates.output.message

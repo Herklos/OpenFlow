@@ -1,0 +1,15 @@
+# The body holds the plan you kept.
+version: 1
+title: Trips
+prefix: TRIP
+title_field: destination
+statuses:
+  - { id: planned }
+  - { id: booked }
+  - { id: over, done: true }
+  - { id: cancelled, done: true }
+fields:
+  destination: { type: string, required: true }
+  start: { type: string, format: date }
+  end: { type: string, format: date }
+  budget: { type: number, format: money, unit: EUR }
