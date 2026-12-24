@@ -1,0 +1,17 @@
+version: 1
+title: Research questions
+prefix: RQ
+statuses:
+  - { id: open }
+  - { id: watching, title: "Answered for now, watching" }
+  - { id: answered, done: true }
+  - { id: dropped, done: true }
+fields:
+  question: { type: string, format: multiline }
+  include: { type: string, title: A source counts when, format: multiline }
+  exclude: { type: string, title: A source does not count when, format: multiline }
+  searches: { type: string, title: Searches to run, format: multiline }
+  confidence: { type: string, title: Confidence in the answer, enum: [low, moderate, high] }
+  decision: { type: string, title: Option chosen }
+  every_days: { type: number, title: Look again every (days), default: 30 }
+  next_check: { type: string, title: Look again on, format: date }

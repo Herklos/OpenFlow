@@ -1,0 +1,116 @@
+version: 1
+title: Read and check a source
+description: Read one source you saved in the project, record its findings with the words that support them, have a second model check them against the text, and ask a person whether the source counts. Files put in research/sources/<question id>/ are read by themselves.
+inputs:
+  path: { type: string, title: Source file, required: true, description: "A file of the project, such as research/sources/RQ-1/smith-2021.pdf" }
+  question: { type: string, title: Question id, default: "", description: Empty takes it from the folder name }
+triggers:
+  - { type: files, paths: ["research/sources/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  which:
+    type: set
+    values: { id: "{{ inputs.question ? inputs.question : default(split(inputs.path, '/')[2], '') }}" }
+  question:
+    type: record
+    action: find
+    kind: question
+    where: "record.id == nodes.which.output.id"
+  read:
+    type: agent
+    model: writer
+    prompt_file: research-read.md
+    output:
+      type: object
+      required: [title, type, findings]
+      properties:
+        title: { type: string }
+        authors: { type: string }
+        year: { type: string }
+        venue: { type: string }
+        doi: { type: string }
+        url: { type: string }
+        type: { type: string, enum: [other, study, review, report, data, opinion] }
+        method: { type: string }
+        findings: { type: string, format: markdown }
+        limits: { type: string }
+        concerns: { type: string }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: research-check-source.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [unsupported, partly, supported] }
+        notes: { type: string }
+  same:
+    type: record
+    action: find
+    kind: source
+    where: "record.title == nodes.read.output.title || (nodes.read.output.doi && record.doi == nodes.read.output.doi)"
+  save:
+    type: record
+    action: create
+    kind: source
+    fields:
+      title: "{{ nodes.read.output.title ? nodes.read.output.title : inputs.path }}"
+      question: "{{ nodes.question.output[0].id }}"
+      authors: "{{ nodes.read.output.authors }}"
+      year: "{{ nodes.read.output.year }}"
+      venue: "{{ nodes.read.output.venue }}"
+      doi: "{{ nodes.read.output.doi }}"
+      url: "{{ nodes.read.output.url }}"
+      type: "{{ nodes.read.output.type }}"
+      file: "{{ inputs.path }}"
+      checked: "{{ nodes.check.output.verdict }}"
+    body: |
+      ## Method
+      {{ nodes.read.output.method }}
+
+      ## Findings
+      {{ nodes.read.output.findings }}
+
+      ## Limits
+      {{ nodes.read.output.limits }}
+
+      ## Check
+      {{ nodes.check.output.notes }}
+  screen:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }}: {{ nodes.read.output.title }} ({{ default(nodes.read.output.year, 'year not stated') }}), {{ nodes.read.output.type }}
+      {{ len(nodes.question.output) > 0 ? 'For ' + nodes.question.output[0].id + ': ' + nodes.question.output[0].title : 'NOT LINKED to a question: set it on the record.' }}
+      {{ len(nodes.same.output) > 0 ? 'ALREADY RECORDED as ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
+
+      {{ nodes.read.output.findings }}
+
+      Limits: {{ default(nodes.read.output.limits, 'none noted') }}
+      Check against the text: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+      {{ nodes.read.output.concerns }}
+
+      Does it meet this?
+      {{ nodes.question.output[0].fields.include }}
+    options:
+      - { id: include, label: Include it }
+      - { id: exclude, label: Screen it out (say why) }
+      - { id: later, label: Decide later, recommended: true }
+  included:
+    type: record
+    action: update
+    kind: source
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: included }
+  excluded:
+    type: record
+    action: update
+    kind: source
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: excluded, reason: "{{ nodes.screen.output.note }}" }
+edges:
+  - which -> question -> read -> check -> same -> save -> screen
+  - { from: screen, to: included, when: "output.choice == 'include'" }
+  - { from: screen, to: excluded, when: "output.choice == 'exclude'" }
+outputs:
+  source: nodes.save.output.id
+  checked: nodes.check.output.verdict

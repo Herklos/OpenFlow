@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: a person includes a source
+    inputs: { path: research/sources/RQ-1/smith.txt }
+    records:
+      question: [ { title: Standing desks, question: q } ]
+    nodes:
+      read: { output: { title: Smith 2021, type: study, findings: "- less sitting" } }
+      check: { output: { verdict: supported, notes: ok } }
+      screen: { choice: include }
+    expect:
+      path: [which, question, read, check, same, save, screen, included]
+      skipped: [excluded]
+      outputs: { source: SRC-1, checked: supported }
+  - name: a person screens it out
+    inputs: { path: research/sources/blog.txt }
+    nodes:
+      screen: { choice: exclude, note: Opinion only }
+    expect:
+      path: [screen, excluded]
+  - name: left to screen later
+    inputs: { path: research/sources/blog.txt, question: RQ-9 }
+    expect:
+      skipped: [included, excluded]

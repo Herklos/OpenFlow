@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: new sources are summed up and a person is told
+    records:
+      question: [ { title: Desks, status: watching } ]
+      source: [ { title: Jones, question: RQ-1 } ]
+    now: 2026-03-02T08:00
+    nodes:
+      new: { output: [ { id: SRC-1 } ] }
+    expect:
+      path: [due, new, mark, digest, tell]
+      outputs: { due: 1 }
+  - name: nothing new, still reminded
+    records:
+      question: [ { title: Desks, status: watching } ]
+    expect:
+      path: [mark, tell]
+      skipped: [digest]
+  - name: nothing watched, nobody is asked
+    expect:
+      skipped: [digest, tell]
+      outputs: { due: 0 }

@@ -1,0 +1,45 @@
+version: 1
+title: Watch a subject
+description: Each Monday, for every watched question that is due, say what was added since and remind a person to run its searches again. The answer changes only when a person writes a new review.
+triggers:
+  - { type: schedule, cron: "0 8 * * 1" }
+nodes:
+  due:
+    type: record
+    action: find
+    kind: question
+    where: "record.status == 'watching' && (!record.next_check || record.next_check <= today())"
+  # To search by itself, add a `tool` (or `http`) node here that queries your search service with each
+  # question's `searches` and saves new results into research/sources/<question id>/.
+  new:
+    type: record
+    action: find
+    kind: source
+    where: "record.question in pluck(nodes.due.output, 'id') && days_between(date(record.created_at), today()) <= 35"
+  # Dated before the question is asked, so that next Monday does not ask it again.
+  mark:
+    type: record
+    action: update
+    kind: question
+    for_each: { items: nodes.due.output }
+    record: "{{ item.id }}"
+    fields: { next_check: "{{ add_days(today(), default(item.fields.every_days, 30)) }}" }
+  digest:
+    type: agent
+    model: writer
+    prompt_file: research-digest.md
+  tell:
+    type: human
+    prompt: |
+      Due for another look: {{ join(pluck(nodes.due.output, 'id'), ', ') }}. Run the searches on each record.
+      {{ len(nodes.new.output) == 0 ? 'No source was added in the last 35 days.' : '' }}
+      {{ nodes.digest.output.text }}
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - due -> new -> mark
+  - { from: mark, to: digest, when: "len(nodes.new.output) > 0" }
+  - { from: mark, to: tell, when: "len(nodes.due.output) > 0" }
+  - digest -> tell
+outputs:
+  due: len(nodes.due.output)

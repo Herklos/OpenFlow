@@ -1,0 +1,59 @@
+version: 1
+title: Compare options
+description: Set options side by side against criteria you name, saying what is known from where and what is unknown. A person chooses, or does not.
+inputs:
+  decision: { type: string, title: What has to be chosen, required: true }
+  options: { type: string, title: Options, format: multiline, required: true }
+  criteria: { type: string, title: What matters, format: multiline, required: true, description: "One per line, most important first; mark the must-haves" }
+  question: { type: string, title: Question id with sources, default: "" }
+nodes:
+  sources:
+    type: record
+    action: find
+    kind: source
+    where: "inputs.question && record.question == inputs.question && record.status == 'included'"
+  compare:
+    type: agent
+    model: writer
+    prompt_file: research-compare.md
+    output:
+      type: object
+      required: [table, unknowns]
+      properties:
+        table: { type: string, format: markdown }
+        unknowns: { type: string, format: multiline }
+        turns_on: { type: string }
+  choose:
+    type: human
+    prompt: |
+      {{ inputs.decision }}
+
+      {{ nodes.compare.output.table }}
+
+      Unknown: {{ nodes.compare.output.unknowns }}
+      The choice turns on: {{ default(nodes.compare.output.turns_on, 'not said') }}
+      {{ len(nodes.sources.output) == 0 ? 'No checked source was used: treat every cell as a lead to verify.' : '' }}
+    fields:
+      chosen: { type: string, title: Option chosen }
+    options:
+      - { id: choose, label: Choose one (name it) }
+      - { id: redo, label: Compare again (say what is missing) }
+      - { id: none, label: Not yet, recommended: true }
+  find: { type: record, action: find, kind: question, where: "record.id == inputs.question" }
+  record:
+    type: record
+    action: update
+    kind: question
+    for_each: { items: nodes.find.output }
+    record: "{{ item.id }}"
+    fields: { decision: "{{ nodes.choose.output.fields.chosen }}" }
+  open: { type: set, values: { chosen: false } }
+edges:
+  - sources -> compare -> choose
+  - { from: choose, to: find, when: "output.choice == 'choose'" }
+  - find -> record
+  - { from: choose, to: compare, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: choose, to: open, when: "output.choice == 'none'" }
+  - { from: choose, to: open, on: exhausted }
+outputs:
+  chosen: nodes.choose.output.fields.chosen
