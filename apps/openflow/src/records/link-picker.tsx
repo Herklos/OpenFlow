@@ -21,7 +21,7 @@ export function useDebounced<T>(value: T, ms: number): T {
   return settled
 }
 
-export function LinkPicker({ kind, label, many, value, refs, where, onChange }: {
+export function LinkPicker({ kind, label, many, value, refs, where, inputs, onChange }: {
   kind: string
   label: string
   many?: boolean
@@ -29,6 +29,8 @@ export function LinkPicker({ kind, label, many, value, refs, where, onChange }: 
   refs: Refs
   /** Only records this expression holds for are offered. */
   where?: string
+  /** What `inputs.<name>` in it reads, as JSON. */
+  inputs?: string
   onChange: (ids: string[]) => void
 }) {
   const field = useFieldProps()
@@ -39,7 +41,7 @@ export function LinkPicker({ kind, label, many, value, refs, where, onChange }: 
   const input = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const wanted = useDebounced(text.trim(), 250)
-  const found = useResource<RecordsPayload>(flow.client, open ? `/records${query({ kind, q: wanted, where })}` : null, recordsKey(flow.live))
+  const found = useResource<RecordsPayload>(flow.client, open ? `/records${query({ kind, q: wanted, where, inputs })}` : null, recordsKey(flow.live))
   const last = useRef<RecordsPayload>(undefined)
   useEffect(() => { if (found.data) last.current = found.data }, [found.data])
   const list = (found.data ?? last.current)?.records.filter((r) => !value.includes(r.id)).slice(0, SHOWN) ?? []

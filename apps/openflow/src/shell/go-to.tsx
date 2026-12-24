@@ -30,7 +30,7 @@ function Finder({ onClose }: { onClose: () => void }) {
   add({ id: "create", group: "Actions", label: "Create a flow" }, shell.create)
   add({ id: "packs", group: "Actions", label: "Browse packs", detail: "Ready-made flows for a field of work" }, () => router.push("/packs"))
   add({ id: "create-domain", group: "Actions", label: "Create a domain" }, shell.createDomain)
-  if (query) for (const [id, label] of [["spending", "Settings: spending caps"], ["providers", "Settings: providers"], ["roles", "Settings: roles"], ["evals", "Settings: evaluations"], ["connections", "Settings: connections"]] as const) add({ id: `settings-${id}`, group: "Actions", label }, () => router.push(`/settings?section=${id}`))
+  if (query) for (const [id, label] of [["spending", "Settings: spending caps"], ["providers", "Settings: providers"], ["roles", "Settings: roles"], ["evals", "Settings: evaluations"], ["knowledge", "Settings: knowledge sources"], ["notices", "Settings: quiet hours and digest"], ["connections", "Settings: connections"]] as const) add({ id: `settings-${id}`, group: "Actions", label }, () => router.push(`/settings?section=${id}`))
   for (const kind of kinds) add({ id: `kind-${kind.name}`, group: "Records", label: kind.def?.title ?? kind.name }, () => router.push(`/records?kind=${encodeURIComponent(kind.name)}`))
   add({ id: "theme", group: "Actions", label: `Switch to ${scheme === "dark" ? "light" : "dark"} theme` }, () => setPreference(scheme === "dark" ? "light" : "dark"))
   add({ id: "overview", group: "Actions", label: "Open Overview" }, () => router.push("/"))

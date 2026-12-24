@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readFileSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { call, FLOW, project, serve } from "./helpers.ts"
@@ -46,4 +46,19 @@ test("a read-only server saves no config", async () => {
   const p = project({ review: FLOW })
   const web = await serve(p.root, false)
   assert.equal((await call(web, "/api/flow/config", { method: "POST", body: { base: "", quiet: null } })).status, 403)
+})
+
+test("a source in a file of its own is named, and a save does not copy it into the config", async () => {
+  const p = project({ review: FLOW })
+  const file = join(p.root, ".flows/config.yaml")
+  mkdirSync(join(p.root, ".flows/knowledge"), { recursive: true })
+  writeFileSync(join(p.root, ".flows/knowledge/pack.yaml"), "paths: [packs/*.md]\n")
+  const web = await serve(p.root)
+  const got = (await call(web, "/api/flow/config")).json
+  assert.deepEqual(got.knowledge_files, ["pack"])
+  const saved = await call(web, "/api/flow/config", { method: "POST", body: { base: got.base, knowledge: { ...got.knowledge, docs: { paths: ["docs/*.md"] } } } })
+  assert.equal(saved.status, 200, saved.body)
+  assert.doesNotMatch(readFileSync(file, "utf8"), /packs\//)
+  assert.deepEqual(Object.keys(saved.json.knowledge).sort(), ["docs", "pack"])
+  assert.deepEqual(saved.json.knowledge_files, ["pack"])
 })

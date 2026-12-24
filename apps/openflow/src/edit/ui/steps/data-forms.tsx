@@ -55,7 +55,7 @@ export function SearchForm({ bound, lookups }: { bound: Bound; lookups: Lookups 
   const chosen = Array.isArray(value) ? value.map(String) : value === undefined ? [] : [asText(value)]
   return (
     <>
-      <CheckList label="Search in" name="in" options={lookups.knowledge} chosen={chosen} problems={bound.problems("in")} empty="This project has no knowledge sources. Add them under knowledge: in .flows/config.yaml." onChange={(next) => bound.set(["in"], next, "Change where to search")} />
+      <CheckList label="Search in" name="in" options={lookups.knowledge} chosen={chosen} problems={bound.problems("in")} empty="This project has no knowledge sources. Add them in Settings, under Knowledge." onChange={(next) => bound.set(["in"], next, "Change where to search")} />
       <LongSetting bound={bound} path={["query"]} label="Words to look for" rows={3} refs={refsOf(bound)} hint="It finds these words, not other ways to say them." />
       <NumberSetting bound={bound} path={["limit"]} label="Passages at most" placeholder="5" />
       <More>

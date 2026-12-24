@@ -14,10 +14,12 @@ import { plural } from "../../model/format.ts"
 import { flowsKey } from "../../model/stream.ts"
 import { Loading, LoadError, Problems } from "../../ui/banner"
 import { Button } from "../../ui/button"
+import { Field } from "../../ui/field"
 import { Select } from "../../ui/select"
 import { flowHref } from "../../views/model/screens.ts"
 import { TextLink } from "../../ui/text"
-import { attemptsOf, caseInputs, cellId, cellName, cellTime, costText, passedText, promptName } from "./evals.ts"
+import { Against } from "./eval-against"
+import { attemptsOf, caseInputs, cellId, cellName, cellTime, costText, passedText, promptName, reasonText } from "./evals.ts"
 import { CopyLine } from "../kit/copy-line"
 import { Disclosure } from "../kit/disclosure"
 
@@ -59,7 +61,7 @@ function Result({ payload, result, summary, schema }: { payload: EvalPayload; re
           }
         })}
       />
-      {result.notes.length ? <p className="of-note">{result.notes.map((note) => `${note}.`).join(" ")}</p> : null}
+      {result.notes.length ? <p className="of-note">{result.notes.map((note) => `${reasonText(note)}.`).join(" ")}</p> : null}
       <Section title="Cases to look at" count={cases.length}>
         {cases.length ? <ul className="of-list">{cases.map((spread) => <li key={spread.case}><Case payload={payload} result={result} spread={spread} cells={cells} schema={schema} /></li>)}</ul>
           : <p className="of-note">Every case passed everywhere.</p>}
@@ -73,8 +75,13 @@ export function EvalDetail({ name, onBack }: { name: string; onBack: () => void 
   const found = useResource<EvalPayload>(flow.client, `/evals/${encodeURIComponent(name)}`, flowsKey(flow.live))
   const payload = found.data
   const [at, setAt] = useState("0")
+  const [against, setAgainst] = useState("")
   const def = useFlowDefs(payload?.flow ? [payload.flow] : [])[payload?.flow ?? ""]
   const node = def?.nodes.find((n) => n.id === payload?.node)
+  const dates = (payload?.results ?? []).map(({ result }, i) => ({ value: String(i), label: dateText(result.at, "datetime") ?? result.at }))
+  // The newest is first, so what comes after it in the list is older.
+  const earlier = dates.slice(Number(at) + 1)
+  const old = against ? payload?.results[Number(against)] : undefined
   const shown = payload?.results[Number(at)] ?? payload?.results[0]
   return (
     <div className="of-eval">
@@ -86,7 +93,13 @@ export function EvalDetail({ name, onBack }: { name: string; onBack: () => void 
       {found.error ? <LoadError error={found.error} /> : null}
       {!payload && !found.error ? <Loading /> : null}
       {payload ? <Problems problems={payload.problems} /> : null}
-      {payload && payload.results.length > 1 ? <div className="of-eval-when"><Select label="Result to show" value={at} onChange={setAt} options={payload.results.map(({ result }, i) => ({ value: String(i), label: dateText(result.at, "datetime") ?? result.at }))} /></div> : null}
+      {payload && payload.results.length > 1 ? (
+        <div className="of-eval-when">
+          <Field label="Result"><Select value={at} onChange={(next) => { setAt(next); setAgainst("") }} options={dates} /></Field>
+          {earlier.length ? <Field label="Compare with"><Select value={against} onChange={setAgainst} options={[{ value: "", label: "Nothing" }, ...earlier]} /></Field> : null}
+        </div>
+      ) : null}
+      {shown && old ? <Against before={old.result} after={shown.result} /> : null}
       {payload && shown ? <Result key={at} payload={payload} result={shown.result} summary={shown.summary} schema={node?.type === "agent" ? node.output : undefined} /> : null}
       {payload && !shown ? <><p>It has not run yet. Start it in the terminal: it says what it will cost and asks first.</p><CopyLine text={`openflow eval ${name}`} label="the command" /></> : null}
     </div>

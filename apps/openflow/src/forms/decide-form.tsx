@@ -3,6 +3,7 @@ import type { HumanOption } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
+import { useRunStates } from "../api/use-graphs.ts"
 import { useNow } from "../api/use-now.ts"
 import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { autoText, dueInfo } from "../screens/model/due.ts"
@@ -52,6 +53,9 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
   const [noting, setNoting] = useState(false)
   const [values, setValues] = useState<FormValues>(() => initialForm(need.request.fields))
   const [errors, setErrors] = useState<Record<string, string>>({})
+  // Which records are offered may depend on what the run was started with.
+  const asks = Object.values(need.request.fields).some((spec) => spec.when?.includes("inputs."))
+  const run = useRunStates(asks ? [need.run] : [])[need.run]
   const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
   const [picked, setPicked] = useState("")
   const [sent, setSent] = useState("")
@@ -82,7 +86,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
     <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
       {listed ? null : <RequestFacts request={need.request} />}
       {need.request.call ? <ToolCall call={need.request.call} /> : <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>}
-      <InputsForm specs={marked(need.request)} values={values} errors={errors} onChange={change} />
+      <InputsForm inputs={asks ? run?.inputs ?? {} : undefined} specs={marked(need.request)} values={values} errors={errors} onChange={change} />
       {noting ? (
         <Field label="Note (optional)">
           <TextArea autoFocus value={note} onChange={setNote} rows={2} label="Note" />

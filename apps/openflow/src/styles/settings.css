@@ -99,10 +99,23 @@
 .of-run-stopped { padding: 12px 16px; border-bottom: 1px solid var(--groove); }
 .of-eval { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .of-eval-head h2 { font-size: 18px; line-height: 24px; font-weight: 800; }
-.of-eval-when { max-width: 280px; }
+.of-eval-when { display: flex; flex-wrap: wrap; gap: 12px; }
+.of-eval-when .of-field { width: 260px; }
+.of-eval-notes { font-size: 13px; line-height: 18px; color: var(--ink2); }
 .of-eval-stop { font-weight: 800; }
 .of-eval-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; background: none; text-align: left; cursor: pointer; }
 .of-eval-row:hover { background: var(--hover); }
 .of-eval-row .title { font-weight: 800; }
 .of-eval-row .sub { flex-basis: 100%; font-size: 13px; line-height: 18px; color: var(--ink2); }
 .of-eval-check { display: block; }
+.of-times { display: flex; flex-wrap: wrap; gap: 12px; }
+.of-times .of-field { width: 130px; }
+.of-setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; }
+.of-setting-row .what { flex: 1 1 260px; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.of-setting-row .what span { font-size: 13px; line-height: 18px; color: var(--ink2); }
+.of-settings-group > .of-list { align-self: stretch; }
+.of-digest-form, .of-source-form { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 560px; }
+.of-digest-form > .of-field:first-child { width: 130px; }
+.of-source-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.of-source-fields legend { padding: 0; font-size: 13px; line-height: 18px; font-weight: 600; }
+.of-source-fields .of-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }

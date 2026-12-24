@@ -83,7 +83,7 @@ test("typed text keeps the type it is asked for, and templates stay text", () =>
   assert.equal(bodyValue("{{ nodes.a.output }}"), "{{ nodes.a.output }}")
   assert.equal(bodyValue("hello there"), "hello there")
   assert.deepEqual(codes("200, 404, x, 9"), [200, 404])
-  assert.deepEqual(unused("delete"), ["fields", "body", "text", "where", "sort", "limit"])
+  assert.deepEqual(unused("delete"), ["fields", "body", "key", "text", "where", "sort", "limit"])
 })
 
 test("renaming a step leaves the record it names and follows references", () => {

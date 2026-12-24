@@ -54,7 +54,5 @@ A person says what should happen in their own words. An agent with the flow refe
 
 ## Waiting for the engine
 
-- Rules that answered, and tool calls in a step's timeline: not drawn yet.
-- An evaluation cannot be started from the page. It would need a plan with its price as a route, and a gesture that carries the limit the person agreed to.
-- Two results of an evaluation against each other (`openflow eval compare`): the page shows one at a time. It needs the comparison in the payload.
-- Digest and quiet hours, and knowledge sources: the page has no way to change `config.yaml` beyond spending caps. A small editor for those keys, with the `base` of the file, would cover all three.
+- Rules and what they answered: a tab in Settings with today's count of each and its latest answers, linked to their runs. It needs `GET /api/flow/rules` with what `openflow rules --json` and `rules log --json` give.
+- Starting an evaluation: the button shows the plan first. It needs `GET /api/flow/evals/:name/plan?models=&prompts=&repeat=` with what `--dry-run` works out (calls and estimate per model, unpriced calls, notes, and a hash of the plan), and a gesture `{type: "eval", name, models?, prompts?, repeat?, max_cost_usd, allow_unpriced?, plan}` refused when the plan has changed, with its progress (`done` of `total`, spent, or why it stopped) in the stream.

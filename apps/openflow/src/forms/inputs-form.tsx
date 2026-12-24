@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
-import type { InputSpec } from "../../../../src/flow/types.ts"
+import type { InputSpec, Json } from "../../../../src/flow/types.ts"
 import { plainName } from "../data/format.ts"
-import { enumOptions, isList, listEntries, parseDuration, type FormValues } from "../model/inputs.ts"
+import { coerceForm, enumOptions, isList, listEntries, parseDuration, type FormValues } from "../model/inputs.ts"
 import { Field, Switch } from "../ui/field"
 import { Select } from "../ui/select"
 import { Stack } from "../ui/row"
@@ -9,17 +9,17 @@ import { RecordPicker } from "../records/record-picker"
 import { CheckList, Choices, EntryList, GrowingText, TypedInput } from "./controls"
 import "../styles/data.css"
 
-type Control = { spec: InputSpec; label: string; raw: string | boolean | undefined; set: (value: string | boolean) => void; autoFocus?: boolean }
+type Control = { spec: InputSpec; label: string; raw: string | boolean | undefined; set: (value: string | boolean) => void; autoFocus?: boolean; /** The values beside it, for a list of records that depends on them. */ beside: () => Record<string, Json> }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/
 
 /** Only `format` decides the control: a name or a description never does. */
-function control({ spec, label, raw, set, autoFocus }: Control): ReactNode {
+function control({ spec, label, raw, set, autoFocus, beside }: Control): ReactNode {
   const text = typeof raw === "string" ? raw : ""
   const shared = { value: text, onChange: set, label, autoFocus }
   const { kind, when } = spec as InputSpec & { kind?: string; when?: string }
-  if (kind) return <RecordPicker kind={kind} where={when} label={label} value={text} onChange={set} />
+  if (kind) return <RecordPicker kind={kind} where={when} inputs={when?.includes("inputs.") ? JSON.stringify(beside()) : undefined} label={label} value={text} onChange={set} />
   if (spec.enum) {
     const options = enumOptions(spec)
     const short = spec.enum.length <= 4 && options.every((o) => o.label.length <= 16)
@@ -58,8 +58,10 @@ function control({ spec, label, raw, set, autoFocus }: Control): ReactNode {
  * The one form. A label is the `title`, else the name in plain words. Optional fields are the ones marked.
  * `errors` arrive on submit, and focus moves to the first field that has one.
  */
-export function InputsForm({ specs, values, errors, onChange, autoFocus }: {
+export function InputsForm({ specs, values, errors, onChange, autoFocus, inputs }: {
   autoFocus?: boolean
+  /** What `inputs` means here, when it is not the fields of this form: the inputs of the run a question belongs to. */
+  inputs?: Record<string, Json>
   specs: Record<string, InputSpec>
   values: FormValues
   errors: Record<string, string>
@@ -82,7 +84,7 @@ export function InputsForm({ specs, values, errors, onChange, autoFocus }: {
           return (
             <div key={name} data-field={name}>
               <Field label={spec.required || flag ? title : `${title} (optional)`} hint={flag ? undefined : spec.description} error={errors[name]}>
-                {control({ spec, label: title, raw: values[name], set, autoFocus: autoFocus && i === 0 })}
+                {control({ spec, label: title, raw: values[name], set, autoFocus: autoFocus && i === 0, beside: () => inputs ?? coerceForm(specs, values).inputs })}
               </Field>
             </div>
           )

@@ -3,7 +3,8 @@ import assert from "node:assert/strict"
 import { needItem, partName } from "../../../apps/openflow/src/model/node-text.ts"
 import { groupPacks } from "../../../apps/openflow/src/packs/model.ts"
 import { sentence } from "../../../apps/openflow/src/replay/model/words.ts"
-import { attemptsOf, cellName, cellTime, costText, passedText } from "../../../apps/openflow/src/settings/evals/evals.ts"
+import { attemptsOf, cellName, changeOf, cellTime, costText, passedText } from "../../../apps/openflow/src/settings/evals/evals.ts"
+import { callsOf } from "../../../apps/openflow/src/screens/model/calls.ts"
 import type { FlowEvent, NodeState } from "../../../src/flow/types.ts"
 import type { EvalResult, NeedItem, PackRow } from "../../../src/flow/web/contract.ts"
 
@@ -46,4 +47,20 @@ test("packs stand by kind of work, those of the project first and an unknown fie
   const pack = (name: string, field = name) => ({ name, field }) as PackRow
   const groups = groupPacks([pack("sales"), pack("legal"), pack("mine", "beekeeping"), pack("support")], (p) => p.name === "legal")
   assert.deepEqual(groups.map(([title, list]) => [title, list.map((p) => p.name)]), [["In your project", ["legal"]], ["Customers and sales", ["sales", "support"]], ["Other", ["mine"]]])
+})
+
+test("only a case that ran both times and is comparable did better or worse", () => {
+  const change = (before?: string, after?: string, comparable = true) => changeOf({ before, after, comparable })
+  assert.equal(change("1 of 3", "2 of 4"), "better")
+  assert.equal(change("3 of 3", "2 of 3, 1 did not run"), "worse")
+  assert.equal(change("1 of 1", "3 of 3"), "same")
+  for (const none of [change("0 of 1", "1 of 1", false), change(undefined, "1 of 1"), change("did not run", "1 of 1")]) assert.equal(none, "none")
+})
+
+test("the tools of one visit, up to the moment shown", () => {
+  const called = (seq: number, visit: number, minute: number, ok = true) => ({ seq, ts: `2026-01-01T10:0${minute}:00Z`, type: "tool_called", data: { node: "reply", visit, connection: "desk", tool: "search", ok } }) as unknown as FlowEvent
+  const events = [called(1, 1, 0), called(2, 2, 1), called(3, 2, 2, false)]
+  assert.deepEqual(callsOf(events, "reply", 2, null).map((c) => [c.seq, c.ok]), [[2, true], [3, false]])
+  assert.deepEqual(callsOf(events, "reply", 2, Date.parse("2026-01-01T10:01:30Z")).map((c) => c.seq), [2])
+  assert.deepEqual(callsOf(events, "other", 2, null), [])
 })

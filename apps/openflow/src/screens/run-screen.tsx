@@ -92,7 +92,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
   const { isPhone, width } = useViewport()
   // The side column needs room next to the graph; narrower screens get a sheet.
   const side = width >= 1024
-  const { shown: folded, at, bar } = useReplay(run)
+  const { shown: folded, at, bar, events } = useReplay(run)
   const shown = asDrawn(folded)
   // `undefined`: nothing picked yet, so a wide screen follows the stop that needs looking at.
   const [picked, setPicked] = useState<string | undefined>(wanted)
@@ -100,7 +100,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
   const selected = picked ?? (side ? needsLook(shown) : "")
   const node = run.def.nodes.find((n) => n.id === selected)
   const state = node ? shown.nodes[node.id] ?? { id: node.id, status: "pending" as const, visit: 0, attempts: [], children: [] } : null
-  const panel = node && state ? <NodePanel key={`${run.id}/${node.id}`} run={shown} node={node} state={state} at={at} /> : null
+  const panel = node && state ? <NodePanel key={`${run.id}/${node.id}`} run={shown} node={node} state={state} at={at} events={events} /> : null
   return (
     <div className="of-screen">
       <Header run={run} />
