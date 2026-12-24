@@ -161,7 +161,8 @@ function judge(node: ScriptNode, code: number | null, sig: string | null, stdout
   const exit_code = code ?? undefined
   const text: Json = { stdout: stdout.text(), stderr: stderr.text(), exit_code: code }
   if (code === null) return { ...fail("signal", `killed by ${sig}`), output: text }
-  const why = stderr.text().trim().slice(-500)
+  // Many tools, tsc and test runners among them, explain a failure on stdout.
+  const why = (stderr.text().trim() || stdout.text().trim()).slice(-500)
   if (!node.ok_codes.includes(code)) return { ...fail("exit_code", why ? `exit code ${code}: ${why}` : `exit code ${code}`), output: text, exit_code }
   if (node.output_as !== "json") return { status: "succeeded", output: text, exit_code }
   if (stdout.dropped) return { ...fail("output_too_large", "stdout is too large to parse as JSON"), exit_code }

@@ -2,7 +2,7 @@
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { forwardIn, loopRegion } from "../def/index.ts"
-import type { Gesture, Json, RunState } from "../types.ts"
+import type { FlowDef, Gesture, Json, RunState } from "../types.ts"
 import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
 import { prepareFlow } from "./exec/flow.ts"
@@ -44,6 +44,13 @@ function setPaused(host: GestureHost, live: Live, paused: boolean) {
   for (const child of host.children(live.id)) setPaused(host, child, paused)
 }
 
+/** Runs of one flow are told apart by their title: with none given, the first line of the first required text input. */
+function titleOf({ def, inputs }: { def: FlowDef; inputs: Record<string, Json> }): string | undefined {
+  const key = Object.keys(def.inputs).find((k) => def.inputs[k]!.required && def.inputs[k]!.type === "string")
+  const line = key === undefined ? "" : String(inputs[key] ?? "").trim().split("\n")[0]!.trim()
+  if (line) return line.length > 80 ? `${line.slice(0, 79)}…` : line
+}
+
 function start(host: GestureHost, gesture: HostStart): Applied {
   const { root } = host.options
   const id = gesture.run ?? newRunId(host.now(), randomBytes(2).toString("hex"))
@@ -52,7 +59,7 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   if (existsSync(journalPath(root, id))) return host.lookup(id)?.flow === gesture.flow ? { ok: true, run: id } : no("run_exists", `run ${id} already exists`)
   const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {})
   if (!prepared.ok) return no(prepared.error, prepared.message)
-  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title })
+  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title ?? titleOf(prepared.data) })
   return { ok: true, run: id }
 }
 

@@ -28,7 +28,8 @@ npm ci && npm run build
 export PATH="$PWD/bin:$PATH"
 cd /path/to/your/repo
 openflow init
-openflow run hello --input name=Paul   # needs no model
+openflow run hello name=Paul           # needs no model
+openflow test                          # check the flows, no model either
 openflow up                            # host and web page
 ```
 

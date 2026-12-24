@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.15.0 - 2026-12-24
+
+### Added
+- Domains: `.flows/domains/<name>.yaml` groups flows and declares screens (board, graph, connectors, timeline, table, needs, metrics), in the web page and with `openflow domains`, `domain` and `board`. A flow can declare screens too.
+- `openflow test` runs the cases of `.flows/tests/` with no model and no change to the project. Ten templates come with tests.
+- `models:` names models in the config. Budgets per run and per day pause a run. `for_each` takes `key`, `needs` and `on_error`. A loop can `renew` the loops inside it. `access: read` fails an agent that changes a file.
+- Triggers when another flow ends or a branch moves, notifications by command or signed POST, and `openflow stats`.
+- `openflow new`, `show --mermaid`, `log --prompt|--output|--visit`, run names by prefix or `last`, inputs as `name=value`, and problems with file, line and column.
+- `.flows/flows/gate.yaml`: OpenFlow checks itself with `openflow run gate`.
+
+### Changed
+- `decide`, `resume` and `retry` carry the run on when no host is running. A gesture the run cannot take is refused at once.
+- A run that waits for a person no longer holds one of the `max_runs` places.
+- Costs shown for a run include its subflows, and elapsed time survives a retry.
+- `build-task` asks for help when the builder changed nothing, instead of asking to merge.
+- A run with no title takes the first line of its first required text input. A script that fails without writing to stderr shows the end of its output.
+
 ## 0.14.0 - 2026-12-24
 
 ### Added

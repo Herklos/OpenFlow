@@ -54,7 +54,7 @@ function report(context: Context, id: string, outcome: Outcome, json: boolean): 
     if (run?.outputs !== undefined) context.out(JSON.stringify(run.outputs, null, 2))
     for (const need of needs) context.out(`decide with: ${decideCommand(need)}`)
     if (status === "paused") context.out(`resume with: openflow resume ${id}`)
-    if (status === "failed") context.out(`see why with: openflow status ${id}`)
+    if (status === "failed") context.out(`see why with: openflow ${run?.error?.node ? `log ${id} ${run.error.node}` : `status ${id}`}`)
   }
   if (lost) {
     context.err("the host stopped; the run goes on when a host starts again")

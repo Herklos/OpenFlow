@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { useLocalSearchParams } from "expo-router"
 import { useViewport } from "../../../openboard/src/theme"
-import type { RunState } from "../../../../src/flow/types.ts"
+import type { RunState, Usage } from "../../../../src/flow/types.ts"
 import type { RunPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
@@ -42,7 +42,7 @@ function Header({ run }: { run: RunState }) {
         <h1>{run.title ?? run.def.title ?? run.flow}</h1>
         <div className="meta">
           <Status status={run.status} />
-          <span>{elapsed(run.started_at, run.ended_at, now)}</span>
+          <span>{elapsed(run.first_started_at ?? run.started_at, run.ended_at, now)}</span>
           <TextLink href={`/flow?name=${encodeURIComponent(run.flow)}`}>{run.flow}</TextLink>
           <span className="id">{run.id}</span>
         </div>
@@ -81,7 +81,7 @@ const needsLook = (run: RunState): string =>
   ?? Object.values(run.nodes).find((n) => n.status === "running" || n.status === "retrying")?.id
   ?? ""
 
-function RunView({ run, wanted }: { run: RunState; wanted?: string }) {
+function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?: string }) {
   const { isPhone, width } = useViewport()
   // The side column needs room next to the graph; narrower screens get a sheet.
   const side = width >= 1024
@@ -108,7 +108,7 @@ function RunView({ run, wanted }: { run: RunState; wanted?: string }) {
                 </div>
                 {panel}
               </>
-            ) : <RunSummaryPanel run={shown} />}
+            ) : <RunSummaryPanel run={shown} total={shown === run ? total : shown.usage} />}
           </aside>
         ) : null}
       </div>
@@ -127,7 +127,7 @@ export function RunScreen() {
   const { id = "", node: wanted } = useLocalSearchParams<{ id: string; node?: string }>()
   const found = useResource<RunPayload>(flow.client, id ? `/runs/${encodeURIComponent(id)}` : null, runKey(flow.live, id))
   const run = found.data?.run
-  if (run) return <RunView key={run.id} run={run} wanted={wanted} />
+  if (run) return <RunView key={run.id} run={run} total={found.data!.usage_total} wanted={wanted} />
   const all = <TextLink href="/runs">See all runs</TextLink>
   return (
     <div className="of-page">

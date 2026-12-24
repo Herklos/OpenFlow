@@ -92,7 +92,7 @@ test("init picks or takes a provider and keeps an edited config", (t) => {
   const done = cli(["init", dir, "--provider", "claude"])
   assert.equal(done.code, 0, done.err)
   assert.match(read(".flows/config.yaml"), /^default_provider: claude$[\s\S]*^ {2}claude:\n {4}type: command\n[\s\S]*^ {2}# codex:/m)
-  assert.match(done.err, /name opencode models/)
+  assert.match(done.err, /names opencode models/)
   cli(["init", dir])
   assert.match(read(".flows/config.yaml"), /^default_provider: claude$/m)
 

@@ -2,11 +2,11 @@
 
 ## Where it stands
 
-OpenFlow 0.14.0 runs flows end to end. It is still awkward to use without its server, has no domains or screens, and has never run with a real model.
+OpenFlow 0.15.0 has step 1 of this plan: it is usable from the command line alone, groups flows in domains with screens, and tests flows without a model. It has still never run with a real model or on a Mac, so step 2 comes next.
 
-The work goes in five steps. Step 1 is built first; steps 2 to 5 follow in this order.
+The work goes in five steps, in this order.
 
-1. **Usable and flexible core (0.15):** command line fixes, model names, budgets, ordered fan-out, domains and screens, triggers between flows, notifications, statistics, flow tests.
+1. **Usable and flexible core (0.15, built):** command line fixes, model names, budgets, ordered fan-out, domains and screens, triggers between flows, notifications, statistics, flow tests.
 2. **Proven on real work (0.16):** real models, macOS, and OpenFlow building its own features through its own flows.
 3. **Knowledge between runs (0.17):** records, search and links, which OpenBoard has and OpenFlow lacks.
 4. **Away from the desk (0.18):** phone, pairing, push, a safe webhook entry.
@@ -14,7 +14,7 @@ The work goes in five steps. Step 1 is built first; steps 2 to 5 follow in this 
 
 ## What using it showed
 
-OpenFlow was installed in a fresh project and used from the command line only, on Linux, with the built-in mock model. All 15 templates validate, and `build-task` reaches the merge question. These are the problems met on the way.
+OpenFlow was installed in a fresh project and used from the command line only, on Linux, with the built-in mock model. All 15 templates validate, and `build-task` reaches the merge question. These are the problems met on the way. The step 1 fixes are in, and the same session was repeated to check them.
 
 | Problem | Effect | Fix | Step |
 | --- | --- | --- | --- |
@@ -29,7 +29,11 @@ OpenFlow was installed in a fresh project and used from the command line only, o
 | Branches cannot be checked without a model | Loops and rejections stay untested | `openflow test` | 1 |
 | Model names are written in every flow | Changing provider means editing many files | Named models in the config | 1 |
 | `status` shows no time, model or cost | You cannot tell what a run spends | Show them per node | 1 |
-| The mock builder changes nothing, yet you are asked to merge | An empty change reaches a person | Stop when the builder changed nothing | 2 |
+| The mock builder changes nothing, yet you are asked to merge | An empty change reaches a person | Stop when the builder changed nothing | 1 |
+| Four runs waiting for a person block every new run, in silence | OpenFlow looks frozen | Waiting runs hold no place | 1 |
+| A flow that calls others shows no cost | Spending is hidden | Count the subflows | 1 |
+| Retrying a fan-out repeats the items that passed | One failed test folder of 12 means running all 12 again | Retry the failed items only | 2 |
+| The log hint for a fan-out opens all items | You search for the one that failed | Point to the failed item | 2 |
 
 ## The plan by area
 
@@ -42,7 +46,8 @@ OpenFlow was installed in a fresh project and used from the command line only, o
 | Ordered fan-out | Tasks run in dependency order, in parallel where they can; a failed task stops what depends on it | 1 |
 | Renewed loops | Sending work back gives the review rounds back | 1 |
 | Read-only agents | A reviewer that changes a file fails, and the files are named | 1 |
-| Empty-change stop | A builder that changed nothing goes to a person, not to review | 2 |
+| Empty-change stop | A builder that changed nothing goes to a person, not to review | 1 |
+| Retry failed items | A retried fan-out keeps the results it already has | 2 |
 | Idle limit | An agent with no output for a set time is stopped and retried | 2 |
 | Provider suspension | A provider that keeps failing, or needs a sign-in, pauses with one question instead of failing every run | 2 |
 | Compare and pick | Several agents try the same task and a judge or a person picks one | 3 |
@@ -62,7 +67,7 @@ A domain is one file that lists flows and declares screens. A flow can belong to
 | Needs me | What waits for a person |
 | Metrics | Cost, duration and success rate |
 
-The data and the commands come in step 1. The web screens are added on top of the redesigned app. "Connectors" is read here as the systems and parts a flow is connected to. Moving a card by hand and saved views come in step 3.
+All seven screens are in the web page and the board is also in the terminal. "Connectors" is read here as the systems and parts a flow is connected to. Moving a card by hand and saved views come in step 3.
 
 ### Starting and following work
 

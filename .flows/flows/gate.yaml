@@ -1,0 +1,17 @@
+version: 1
+title: Check OpenFlow
+description: Type checks, size limits and the OpenFlow tests, side by side. No model.
+inputs:
+  parts: { type: json, default: [app, cli, def, edit, host, providers, replay, run, stats, templates, testing, web], description: Folders under test/flow }
+defaults:
+  # The tests start sandboxes, browsers and servers of their own.
+  script: { sandbox: false, timeout: 10m, on_interrupt: rerun }
+nodes:
+  types: { type: script, run: npx tsc -p tsconfig.src.json && npx tsc -p apps/openflow/tsconfig.json --noEmit }
+  size: { type: script, run: npm run -s lint }
+  tests:
+    type: script
+    for_each: { items: inputs.parts, max_parallel: 3 }
+    env: { PART: "{{ item }}" }
+    run: node --test --test-concurrency=2 "test/flow/$PART/**/*.test.ts"
+edges: []

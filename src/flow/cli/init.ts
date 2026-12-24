@@ -116,7 +116,7 @@ function choose(context: Context, flag: string | undefined, existing: string | u
 function advise(context: Context, name: string) {
   if (UNCHECKED.has(name)) context.err(`warning: the flags of the ${name} provider are NOT CHECKED: see its comment in .flows/config.yaml`)
   if (name !== "opencode" && name !== "mock") {
-    context.err(`warning: the template flows name opencode models; change their "model:" lines for ${name}, and give review nodes a provider of another family`)
+    context.err(`warning: \`models:\` in .flows/config.yaml names opencode models; change them for ${name}, and give the reviewer one of another family`)
   }
 }
 

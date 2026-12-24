@@ -1,4 +1,6 @@
-# What comes next: the contract
+# Step 1 of the roadmap: the contract
+
+Built in 0.15.0. `docs/FLOWS.md` is the reference; where the two differ, it wins. The steps that follow are in `docs/ROADMAP.md`.
 
 Shapes are in `src/flow/types.ts`. Each part becomes a section of `docs/FLOWS.md` when it is built. Every key is optional and a flow without it behaves as before. A journal written by 0.14.0 must still fold.
 

@@ -48,7 +48,7 @@ function Line({ run, now, showFlow, flowTitle }: { run: RunSummary; now: number;
         <span className="strip">{state ? <Strip def={state.def} run={state} width={200} /> : null}</span>
         <span className={run.error ? "place failed" : "place"}>{place}</span>
         <span className="when" title={new Date(run.created_at).toLocaleString("en-GB")}>{showFlow ? clock(run.created_at) : ago(run.created_at, now)}</span>
-        <span className="time">{run.started_at ? elapsed(run.started_at, run.ended_at, now) : ""}</span>
+        <span className="time">{run.started_at ? elapsed(run.first_started_at ?? run.started_at, run.ended_at, now) : ""}</span>
       </Link>
     </li>
   )

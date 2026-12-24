@@ -1,0 +1,3 @@
+# OpenFlow runs its own checks with its own flows: openflow run gate
+version: 1
+max_executions: 3

@@ -37,7 +37,7 @@ function Running({ runs, titles }: { runs: RunSummary[]; titles: Record<string, 
                 {place ? <span className="sub">At {place}</span> : null}
               </span>
               <Status status={run.status} />
-              <span className="time">{run.started_at ? elapsed(run.started_at, run.ended_at, now) : ""}</span>
+              <span className="time">{run.started_at ? elapsed(run.first_started_at ?? run.started_at, run.ended_at, now) : ""}</span>
             </Link>
           </li>
         )
