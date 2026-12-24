@@ -1,0 +1,16 @@
+version: 1
+title: Controls
+prefix: CMPC
+statuses:
+  - { id: draft }
+  - { id: operating }
+  - { id: gap, title: Gap }
+  - { id: retired, done: true }
+fields:
+  requirement: { type: string, title: What must be true, format: multiline, required: true }
+  framework: { type: string, title: Framework and clause }
+  owner: { type: string }
+  frequency: { type: string, enum: [monthly, quarterly, yearly], default: yearly }
+  evidence_needed: { type: string, title: Evidence that shows it, format: multiline }
+  last_evidence: { type: string, title: Last evidence, format: date }
+  next_due: { type: string, title: Next evidence due, format: date, deadline: true }

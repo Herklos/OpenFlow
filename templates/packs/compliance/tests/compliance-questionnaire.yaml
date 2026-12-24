@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: released answers are written to a file
+    inputs: { path: inbox/questionnaires/a.txt, asker: Acme }
+    nodes:
+      release: [ { choice: redo, fields: { note: Say less } }, { choice: release, fields: { answers: "1. Yes. Basis: CMPC-1" } } ]
+    expect:
+      path: [questions, policies, controls, exceptions, draft, check, release, draft, check, release, save]
+      visits: { draft: 2 }
+  - name: held unless a person releases them
+    inputs: { path: a.txt }
+    expect:
+      skipped: [save]

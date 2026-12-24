@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: an overdue control becomes a gap and a spent exception ends
+    now: 2026-03-10T09:00
+    records:
+      control: [ { title: Access review, requirement: r, status: operating, next_due: "2026-03-01" }, { title: Backups, requirement: r, status: operating, next_due: "2026-03-20" } ]
+      control-exception: [ { title: Old one, control: CMPC-1, expires: "2026-02-01" } ]
+    nodes:
+      tell: { choice: seen }
+    expect:
+      path: [ran_out, expire, overdue, mark, soon, tell]
+      outputs: { overdue: 1, expired: 1 }
+      records: { control: [ { id: CMPC-1, status: gap }, { id: CMPC-2, status: operating } ], control-exception: [ { id: CEXC-1, status: expired } ] }
+  - name: a quiet day asks nobody
+    expect:
+      skipped: [tell]
