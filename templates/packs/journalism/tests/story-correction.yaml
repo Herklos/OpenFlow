@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a published correction is recorded
+    inputs: { story: STY-1, report: The date is wrong }
+    records: { story: [ { title: Pool } ], correction: [] }
+    nodes:
+      editor: { choice: corrected, fields: { notice: It closes in June. } }
+    expect:
+      path: [get, claims, look, save, editor, close, why]
+      records: { correction: [ { id: CORR-1, status: corrected, notice: It closes in June. } ] }
+  - name: stays open by default
+    inputs: { story: STY-1, report: Unfair }
+    records: { story: [ { title: Pool } ], correction: [] }
+    expect:
+      skipped: [close, why]
+      records: { correction: [ { id: CORR-1, status: reported } ] }

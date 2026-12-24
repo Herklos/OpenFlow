@@ -1,0 +1,7 @@
+name: journalism
+version: "1.0.0"
+title: Newsroom
+description: Weigh pitches, check a draft claim by claim against named sources, and handle corrections. Reporters check and editors decide; nothing is published by a flow. Not legal advice.
+field: journalism
+needs:
+  models: [writer, reviewer]

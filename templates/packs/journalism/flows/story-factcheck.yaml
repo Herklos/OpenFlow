@@ -1,0 +1,53 @@
+version: 1
+title: Fact check a draft, claim by claim
+description: List every checkable claim of a draft as a record and ask a reporter for a verdict on each one. Run it again after changes; claims already listed are not repeated.
+inputs:
+  story: { type: string, title: Story, kind: story, required: true }
+  path: { type: string, title: Draft file, required: true, description: "A text or Markdown file of the project, such as drafts/water.md" }
+nodes:
+  get: { type: record, action: get, kind: story, record: "{{ inputs.story }}", required: true }
+  draft: { type: file, action: read, path: "{{ inputs.path }}", format: text }
+  have: { type: record, action: find, kind: claim, where: "record.story == inputs.story", limit: 500 }
+  list:
+    type: agent
+    model: writer
+    prompt_file: journalism-claims.md
+    output:
+      type: object
+      required: [claims]
+      properties:
+        claims:
+          type: array
+          items:
+            type: object
+            required: [claim, type]
+            properties:
+              claim: { type: string }
+              type: { type: string, enum: [fact, number, quote, attribution, allegation, other] }
+  add:
+    type: record
+    action: create
+    kind: claim
+    for_each: { items: nodes.list.output.claims, max_parallel: 1 }
+    fields:
+      title: "{{ or(item.claim, 'claim') }}"
+      story: "{{ inputs.story }}"
+      type: "{{ item.type }}"
+  checking: { type: record, action: update, kind: story, record: "{{ inputs.story }}", fields: { status: checking } }
+  open: { type: record, action: find, kind: claim, where: "record.story == inputs.story && record.status == 'unchecked'", limit: 500 }
+  check:
+    type: flow
+    flow: story-claim
+    for_each: { items: nodes.open.output, max_parallel: 4, on_error: continue, allow_failed: true }
+    inputs: { claim: "{{ item.id }}" }
+  left: { type: record, action: find, kind: claim, where: "record.story == inputs.story && record.status == 'unchecked'", limit: 500 }
+  report:
+    type: record
+    action: note
+    kind: story
+    record: "{{ inputs.story }}"
+    text: "Fact check of {{ inputs.path }}: {{ len(nodes.left.output) }} claims still unchecked{{ len(nodes.left.output) ? ': ' + join(pluck(nodes.left.output, 'id'), ', ') : '' }}."
+edges:
+  - get -> draft -> have -> list -> add -> checking -> open -> check -> left -> report
+outputs:
+  unchecked: len(nodes.left.output)

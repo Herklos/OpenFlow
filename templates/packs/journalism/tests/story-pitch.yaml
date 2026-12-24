@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: commissioned with a deadline
+    inputs: { pitch: The pool is closing, reporter: Ana }
+    records: { story: [] }
+    nodes:
+      editor: { choice: commission, fields: { due_on: "2027-01-15" } }
+    expect:
+      path: [weigh, save, editor, close, why]
+      records: { story: [ { id: STY-1, status: commissioned, due_on: "2027-01-15" } ] }
+  - name: spiked with a reason
+    inputs: { pitch: Aliens }
+    records: { story: [] }
+    nodes:
+      editor: { choice: spike, fields: { why: No evidence } }
+    expect:
+      records: { story: [ { id: STY-1, status: spiked } ] }
+  - name: held by default
+    inputs: { pitch: Maybe }
+    records: { story: [] }
+    expect:
+      skipped: [close, why]
+      records: { story: [ { id: STY-1, status: pitched } ] }

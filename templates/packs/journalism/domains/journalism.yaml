@@ -1,0 +1,15 @@
+version: 1
+title: Newsroom
+description: Stories, sources, claims and corrections. Every verdict on a fact is a person's.
+color: "#1f2937"
+flows: [story-pitch, story-factcheck, story-claim, story-correction]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deadlines, width: half }, { screen: checks }, { screen: stories } ] }
+  - { id: stories, type: records, title: Stories, kind: story, view: board }
+  - { id: claims, type: records, title: Claims, kind: claim, view: board }
+  - { id: sources, type: records, title: Sources, kind: news-source, view: table, columns: [role, attribution, contact] }
+  - { id: corrections, type: records, title: Corrections, kind: correction, view: board }
+  - { id: deadlines, type: records, title: Deadlines, kind: story, view: calendar, date_field: due_on, where: "record.status != 'published' && record.status != 'spiked'" }
+  - { id: checks, type: figures, title: Claims checked, kind: claim, figures: [ { title: Claims }, { title: Unchecked, where: "record.status == 'unchecked'" }, { title: Changed or cut, where: "record.status == 'changed' || record.status == 'cut'" } ], by: status }
+  - { id: new, type: form, title: New pitch, flow: story-pitch, submit: Pitch it }
+  - { id: needs, type: needs }

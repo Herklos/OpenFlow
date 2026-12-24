@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: a confirmed claim keeps its evidence and names the source
+    inputs: { claim: CLM-1 }
+    records: { claim: [ { title: It closes in May } ], news-source: [ { title: Clerk } ] }
+    nodes:
+      verdict: { choice: confirmed, fields: { evidence: Council minutes, source: NSRC-1 } }
+    expect:
+      path: [get, how, verdict, save, used]
+      records: { claim: [ { id: CLM-1, status: confirmed, source: NSRC-1 } ] }
+  - name: cut without a source
+    inputs: { claim: CLM-1 }
+    records: { claim: [ { title: Rumour } ] }
+    nodes:
+      verdict: { choice: cut }
+    expect:
+      skipped: [used]
+      records: { claim: [ { id: CLM-1, status: cut } ] }
+  - name: unchecked by default
+    inputs: { claim: CLM-1 }
+    records: { claim: [ { title: Rumour } ] }
+    expect:
+      skipped: [save]
+      records: { claim: [ { id: CLM-1, status: unchecked } ] }

@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: each claim is recorded and asked about
+    inputs: { story: STY-1, path: drafts/a.md }
+    records: { story: [ { title: Pool } ] }
+    nodes:
+      draft: { output: The pool closes in May. }
+      list: { output: { claims: [ { claim: The pool closes in May, type: fact } ] } }
+      check: { output: { choice: unchecked } }
+    expect:
+      path: [get, draft, have, list, add, checking, open, check, left, report]
+      outputs: { unchecked: 1 }
+      records: { claim: [ { id: CLM-1, story: STY-1, status: unchecked } ], story: [ { id: STY-1, status: checking } ] }

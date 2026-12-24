@@ -1,0 +1,49 @@
+version: 1
+title: Check one claim
+description: Say what would confirm a claim, then ask the reporter for a verdict with the evidence. The model never confirms anything.
+inputs:
+  claim: { type: string, title: Claim, kind: claim, required: true }
+nodes:
+  get: { type: record, action: get, kind: claim, record: "{{ inputs.claim }}", required: true }
+  how:
+    type: agent
+    model: reviewer
+    prompt_file: journalism-check.md
+  verdict:
+    type: human
+    prompt: |
+      {{ inputs.claim }} ({{ nodes.get.output.fields.type }}, story {{ nodes.get.output.fields.story }}):
+      "{{ nodes.get.output.title }}"
+
+      {{ nodes.how.output.text }}
+
+      What did you find?
+    fields:
+      evidence: { type: string, title: "What shows it (document, link, interview, date)", format: multiline }
+      source: { type: string, title: Source, kind: news-source }
+    options:
+      - { id: confirmed, label: Confirmed, requires: [evidence] }
+      - { id: changed, label: "Wrong or imprecise: I changed the draft", requires: [evidence] }
+      - { id: cut, label: Cut from the draft }
+      - { id: unchecked, label: Not checked yet, recommended: true }
+  save:
+    type: record
+    action: update
+    kind: claim
+    record: "{{ inputs.claim }}"
+    fields:
+      status: "{{ nodes.verdict.output.choice }}"
+      evidence: "{{ nodes.verdict.output.fields.evidence }}"
+      source: "{{ nodes.verdict.output.fields.source }}"
+  used:
+    type: record
+    action: note
+    kind: news-source
+    record: "{{ nodes.verdict.output.fields.source }}"
+    text: "Cited for {{ inputs.claim }} ({{ nodes.verdict.output.choice }})."
+edges:
+  - get -> how -> verdict
+  - { from: verdict, to: save, when: "output.choice != 'unchecked'" }
+  - { from: save, to: used, when: "nodes.verdict.output.fields.source" }
+outputs:
+  choice: nodes.verdict.output.choice
