@@ -9,5 +9,5 @@ statuses:
 fields:
   why: { type: string, title: Why it matters, format: multiline }
   next_step: { type: string, title: Next step }
-  target: { type: string, title: By, format: date }
+  target: { type: string, title: By, format: date, deadline: true }
   reviewed_on: { type: string, title: Last asked about, format: date }

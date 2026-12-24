@@ -19,4 +19,4 @@ fields:
   end_date: { type: string, format: date }
   notice_days: { type: number, title: Notice period (days) }
   renewal: { type: string, enum: [unclear, auto, manual, none], default: unclear }
-  notice_by: { type: string, title: Give notice by, format: date }
+  notice_by: { type: string, title: Give notice by, format: date, deadline: true }

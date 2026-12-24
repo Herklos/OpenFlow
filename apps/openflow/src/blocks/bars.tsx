@@ -1,5 +1,6 @@
 // Bars: upright for periods, read one at a time; across for groups, where name and value are text so that the
 // bars are also a table.
+import { Link, type Href } from "expo-router"
 import { useId, useState, type ReactNode } from "react"
 
 export type Column = {
@@ -53,7 +54,7 @@ export function UprightBars({ title, columns, top, legend, first }: UprightProps
   )
 }
 
-export type Row = { id: string; name: string; value: string; share: number; negative?: boolean }
+export type Row = { id: string; name: string; value: string; share: number; negative?: boolean; /** Where the name leads. */ href?: string }
 
 export function AcrossBars({ title, names, values, rows }: { title: string; names: string; values: string; rows: Row[] }) {
   const id = useId()
@@ -65,7 +66,7 @@ export function AcrossBars({ title, names, values, rows }: { title: string; name
         <tbody>
           {rows.map((row) => (
             <tr key={row.id}>
-              <th scope="row">{row.name}</th>
+              <th scope="row">{row.href ? <Link href={row.href as Href} className="of-link">{row.name}</Link> : row.name}</th>
               <td className="bar" aria-hidden="true">{row.share ? <span className={row.negative ? "negative" : undefined} style={{ width: `${row.share * 100}%` }} /> : null}</td>
               <td className="num">{row.value}</td>
             </tr>

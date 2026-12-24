@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "expo-router"
-import { buildTree, recordHref, statusTitle, type TreeNode } from "./model/records.ts"
+import { buildTree, recordHref, statusTitle, type TreeNode } from "../model/records.ts"
 import type { RecordsData } from "./records-view"
 
 export function RecordTree({ data }: { data: RecordsData }) {

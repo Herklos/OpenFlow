@@ -43,11 +43,16 @@ export function chartTitle(screen: Figures): string {
 const counted = (screen: Figures) => screen.measure?.title === "Count"
 const largest = (groups: Group[]) => Math.max(0, ...groups.map((g) => Math.abs(g.value ?? 0)))
 
+/** The records a bar stands for, with words for what was picked. */
+export const groupHref = (screen: Figures, group: Group): string =>
+  `/records?${new URLSearchParams({ kind: screen.kind.name, view: "table", only: group.where ?? "", picked: `${screen.title}, ${group.title}` })}`
+
 export function rows(screen: Figures): Row[] {
   const groups = screen.groups ?? []
   const most = largest(groups)
   return groups.map((g) => ({
     id: g.id, name: g.title, value: figureText(g.value, screen.measure!.look),
+    ...(g.where ? { href: groupHref(screen, g) } : {}),
     share: most ? Math.abs(g.value ?? 0) / most : 0, ...((g.value ?? 0) < 0 ? { negative: true } : {}),
   }))
 }

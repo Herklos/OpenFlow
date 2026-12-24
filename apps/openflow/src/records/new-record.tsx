@@ -1,20 +1,20 @@
 import { useState } from "react"
 import { useRouter } from "expo-router"
-import type { KindDef } from "../../../../src/flow/types.ts"
+import type { Json, KindDef } from "../../../../src/flow/types.ts"
 import { useFlow } from "../api/live.tsx"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
 import { untouched } from "../model/inputs.ts"
-import { createGesture, errorFields, startDraft, type Draft, type Errors } from "./model/form.ts"
+import { createGesture, errorFields, startWith, type Draft, type Errors } from "./model/form.ts"
 import { recordHref } from "./model/records.ts"
 import { RecordForm } from "./record-form"
 import { useRecordGesture } from "./use-record-gesture.ts"
 
-function NewForm({ kind, onClose }: { kind: KindDef; onClose: () => void }) {
+function NewForm({ kind, start, onClose }: { kind: KindDef; start?: Record<string, Json>; onClose: () => void }) {
   const router = useRouter()
   const { blocked } = useFlow()
   const send = useRecordGesture()
-  const [draft, setDraft] = useState(() => startDraft(kind))
+  const [draft, setDraft] = useState(() => startWith(kind, start))
   const [errors, setErrors] = useState<Errors>({})
   const change = (next: Draft) => { setErrors((last) => untouched(last, errorFields(draft), errorFields(next))); setDraft(next) }
   const [refused, setRefused] = useState("")
@@ -44,10 +44,10 @@ function NewForm({ kind, onClose }: { kind: KindDef; onClose: () => void }) {
   )
 }
 
-export function NewRecord({ kind, open, onClose }: { kind: KindDef; open: boolean; onClose: () => void }) {
+export function NewRecord({ kind, start, open, onClose }: { kind: KindDef; /** Values it starts with. */ start?: Record<string, Json>; open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} title={`New ${kind.name}`} testID="new-record" wide>
-      <NewForm kind={kind} onClose={onClose} />
+      <NewForm kind={kind} start={start} onClose={onClose} />
     </Dialog>
   )
 }

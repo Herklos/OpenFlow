@@ -202,7 +202,7 @@ export type ScreenPayload = ScreenBase & (
   | { type: "timeline"; days: number; from: string; to: string; total: number; bars: ScreenCard[] }
   | { type: "table"; columns: ValueHead[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
   | { type: "needs"; needs: ScreenNeed[] }
-  | { type: "records"; view: RecordView; kind: { name: string; title: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string
+  | { type: "records"; view: RecordView; kind: { name: string; title: string; title_field: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string
       columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; rows: RecordRow[]; refs: Record<string, RecordRef>
       /** Nothing matches the screen's `where`, and this many records of the kind exist. */
       hidden?: number }

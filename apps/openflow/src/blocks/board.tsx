@@ -4,7 +4,7 @@ import { Fragment, useState, type DragEvent, type ReactNode } from "react"
 import { useViewport } from "../../../openboard/src/theme"
 import { Select } from "../ui/select"
 
-export type BoardColumn<T> = { id: string; title: string; count: number; cards: T[] }
+export type BoardColumn<T> = { id: string; title: string; count: number; cards: T[]; /** Said beside the count, such as a sum. */ about?: string }
 
 /** Spread on the card's `li` so that it can be dragged. Empty when cards do not move. */
 export type DragProps = { draggable?: boolean; onDragStart?: (e: DragEvent<HTMLElement>) => void; onDragEnd?: () => void }
@@ -44,13 +44,13 @@ export function Board<T>({ columns, keyOf, card, opensOn, onMove }: {
     <>
       {isPhone ? (
         <div className="of-column-pick">
-          <Select label="Column" value={only} onChange={setPicked} options={columns.map((c) => ({ value: c.id, label: `${c.title}, ${c.count}` }))} />
+          <Select label="Column" value={only} onChange={setPicked} options={columns.map((c) => ({ value: c.id, label: `${c.title}, ${c.count}${c.about ? `, ${c.about}` : ""}` }))} />
         </div>
       ) : null}
       <div className="of-board" tabIndex={0} role="group" aria-label="Board columns">
         {columns.filter((c) => !only || c.id === only).map((column) => (
           <section key={column.id} className={column.count || only ? "of-col" : "of-col empty"} aria-label={`${column.title}, ${column.count}`} {...target(column.id)}>
-            <h2><span>{column.title}</span><span className="count">{column.count}</span></h2>
+            <h2><span>{column.title}</span>{column.about ? <span className="about">{column.about}</span> : null}<span className="count">{column.count}</span></h2>
             {over === column.id ? <p className="of-drop">Drop here to move to {column.title}</p> : null}
             {column.cards.length ? (
               <ul>
