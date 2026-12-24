@@ -13,6 +13,7 @@ export const SCREENS: { type: ScreenType; name: string; hint: string }[] = [
   { type: "table", name: "Table", hint: "A row per run, your own columns" },
   { type: "timeline", name: "Timeline", hint: "Runs on a time axis" },
   { type: "records", name: "Records", hint: "Invoices, tickets and such: board, table, calendar or tree" },
+  { type: "figures", name: "Figures", hint: "Sums and counts over records, by group or month" },
   { type: "calendar", name: "Calendar", hint: "Runs by day, and what is scheduled" },
   { type: "documents", name: "Documents", hint: "What runs wrote, read as pages" },
   { type: "form", name: "Form", hint: "A page to start a flow from" },
@@ -26,6 +27,7 @@ export const screenName = (type: unknown): string => SCREENS.find((s) => s.type 
 export const KEYS: Record<ScreenType, string[]> = {
   graph: ["flow"], board: ["columns", "card"], timeline: ["days"], table: ["columns"], needs: [], connectors: [], metrics: ["days"],
   form: ["flow", "intro", "submit"], documents: ["value", "name", "format"], calendar: ["date"], dashboard: ["blocks"], records: ["kind", "view", "group_by", "date_field", "columns", "where"],
+  figures: ["kind", "where", "figures", "by", "measure"],
 }
 export const COMMON = ["id", "type", "title", "flows"]
 export const STATUSES: RunStatus[] = ["queued", "running", "waiting", "paused", "succeeded", "failed", "cancelled"]

@@ -48,14 +48,18 @@ export function NumberField({ editor, path, label, hint, placeholder }: Common) 
   )
 }
 
-export function SelectField({ editor, path, label, hint, options }: Common & { options: SelectOption[] }) {
-  const value = textAt(editor, path)
+/** A select over a value the caller works out. A value it does not offer is said, not dropped. */
+export function Choose({ label, hint, value, options, problems, onChange }: { label: string; hint?: string; value: string; options: SelectOption[]; problems: Problem[]; onChange: (next: string) => void }) {
   const all = options.some((o) => o.value === value) ? options : [...options, { value, label: value ? `${value} (not found)` : "Choose one" }]
   return (
-    <Setting label={label} hint={hint} problems={problemsAt(editor, path)}>
-      <Select value={value} options={all} onChange={(v) => { write(editor, path, v); editor.seal() }} />
+    <Setting label={label} hint={hint} problems={problems}>
+      <Select value={value} options={all} onChange={onChange} />
     </Setting>
   )
+}
+
+export function SelectField({ editor, path, label, hint, options }: Common & { options: SelectOption[] }) {
+  return <Choose label={label} hint={hint} value={textAt(editor, path)} options={options} problems={problemsAt(editor, path)} onChange={(v) => { write(editor, path, v); editor.seal() }} />
 }
 
 /** An expression, with a menu that puts an input or a step's output at the cursor. */

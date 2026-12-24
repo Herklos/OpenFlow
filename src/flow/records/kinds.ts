@@ -45,7 +45,15 @@ function statuses(problems: Problems, raw: Json | undefined): RecordStatus[] {
 function field(problems: Problems, name: string, raw: Json): FieldSpec {
   const where = at("fields", name)
   if (RESERVED.includes(name)) problems.error(where, `"${name}" is a name every record has already; choose another`)
-  if (!isObject(raw) || raw.type !== "link") return inputSpecs(problems, "fields", { [name]: raw })[name]!
+  if (!isObject(raw)) return inputSpecs(problems, "fields", { [name]: raw })[name]!
+  if (raw.type !== "link") {
+    const { deadline, ...rest } = raw
+    const spec: FieldSpec = inputSpecs(problems, "fields", { [name]: rest })[name]!
+    if (deadline === undefined) return spec
+    if (typeof deadline !== "boolean") problems.error(at(where, "deadline"), "must be true or false")
+    else if (deadline && spec.format !== "date" && spec.format !== "datetime") problems.error(at(where, "deadline"), "only goes with `format: date` or `datetime`")
+    return deadline === true ? { ...spec, deadline } : spec
+  }
   knownKeys(problems, where, raw, ["type", "kind", "many", "description", "required"])
   const reader = new Reader(problems, where, raw)
   const kind = reader.string("kind")

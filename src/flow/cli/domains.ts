@@ -4,6 +4,7 @@ import { domainDetail, domainSummary, flowScreens, ownerOf, resolveScreen, scree
 import type { Screen } from "../types.ts"
 import type { RunCounts, ScreenCard, ScreenPayload } from "../web/contract.ts"
 import { createRunIndex } from "../web/runs.ts"
+import { renderFigures } from "./figures.ts"
 import { CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "./common.ts"
 
 const CARDS_SHOWN = 10
@@ -122,15 +123,27 @@ function boardOf(data: ScreenData, name: string | undefined): { owner: Owner; sc
   return { owner, screen: flowScreens(flow).find((s) => s.type === "board") ?? plain, flows: found.flows }
 }
 
+/** A figures screen of the owner, named after it: `openflow board sales value`. */
+function figuresOf(data: ScreenData, owner: Owner, id: string): Screen {
+  const screens = ownerOf(data, owner)?.screens ?? []
+  const screen = screens.find((s) => s.id === id)
+  const figures = screens.filter((s) => s.type === "figures").map((s) => s.id)
+  if (screen?.type === "figures") return screen
+  throw new CliError(`${screen ? `${id} is not a figures screen` : `no screen ${id}`}${figures.length ? `: try ${figures.join(", ")}` : ""}`)
+}
+
 export const board: Command = (context, argv) => {
-  const args = parse(argv, { json: "boolean" }, 0, 1, USAGE.board)
+  const args = parse(argv, { json: "boolean" }, 0, 2, USAGE.board)
   const data = dataOf(context)
-  const { owner, screen, flows } = boardOf(data, args.args[0])
-  const payload = resolveScreen(data, owner, screen, flows) as Board
+  const [name, id] = args.args
+  const found = boardOf(data, name)
+  const { owner, flows } = found
+  const screen = id === undefined ? found.screen : figuresOf(data, owner, id)
+  const payload = resolveScreen(data, owner, screen, flows)
   if (args.flag("json")) context.out(JSON.stringify(payload))
   else {
     const width = process.stdout.columns || Number(process.env.COLUMNS) || 100
-    for (const line of renderBoard(payload, width)) context.out(line)
+    for (const line of payload.type === "figures" ? renderFigures(payload, width) : renderBoard(payload as Board, width)) context.out(line)
     for (const problem of payload.problems) context.err(oneLine(`warning: ${problem.path}: ${problem.message}`, 300))
   }
   return 0

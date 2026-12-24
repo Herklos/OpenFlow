@@ -21,10 +21,12 @@ import { runHref } from "../views/model/screens.ts"
 import { FieldValue } from "./field-value"
 import { untouched } from "../model/inputs.ts"
 import { errorFields, meanwhile, startDraft, updateGesture, type Draft, type Errors } from "./model/form.ts"
-import { conflictText, fieldTitle, fieldValue, kindTitle, orderedStatuses, recordHref, statusTitle } from "./model/records.ts"
+import { conflictText, fieldTitle, fieldValue, isBlank, kindTitle, orderedStatuses, recordHref, statusTitle } from "./model/records.ts"
+import { Late } from "./late"
 import { RecordForm } from "./record-form"
+import { RecordHistory } from "./record-history"
 import { useRecordGesture } from "./use-record-gesture.ts"
-import "../styles/records.css"
+import "../styles/records/records.css"
 
 function Related({ label, items }: { label: string; items: (RecordRef & { field: string })[] }) {
   return (
@@ -152,7 +154,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
   const about = (f: RecordFlow) => f.description?.split(/(?<=[.!?])\s/)[0]
   const start = (f: RecordFlow) => shell.run(f.name, { [f.input]: record.id })
   const named = Object.keys(kind.fields).filter((name) => name !== "title" && name !== "status")
-  const blank = (name: string) => { const value = fieldValue(record, name); return value === null || value === "" || (Array.isArray(value) && !value.length) }
+  const blank = (name: string) => isBlank(fieldValue(record, name))
   const fields = named.filter((name) => !blank(name))
   const unset = named.filter(blank)
   return (
@@ -181,7 +183,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
           <>
             {fields.length ? (
               <dl className="of-rec-fields">
-                {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} /></dd></div>)}
+                {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} /><Late kind={kind} record={record} name={name} /></dd></div>)}
               </dl>
             ) : null}
             {unset.length ? <p className="of-note">Not set: {unset.map((name) => fieldTitle(kind, name)).join(", ")}.</p> : null}
@@ -189,6 +191,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
           </>
         )}
         {linked_from.length ? <Section title="Linked from"><Related label="Linked from" items={linked_from.map((r) => ({ ...r, field: fieldTitle(kind, r.field) }))} /></Section> : null}
+        <RecordHistory payload={payload} />
         {runs.length ? (
           <Section title="Runs">
             <ul className="of-list">

@@ -1,5 +1,5 @@
 // What the record views work out before they draw: columns, branches, days and moves. Pure.
-import type { FieldSpec, Gesture, Json, KindDef, RecordView } from "../../../../../src/flow/types.ts"
+import type { FieldSpec, Gesture, InputSpec, Json, KindDef, RecordView } from "../../../../../src/flow/types.ts"
 import type { RecordRef, RecordsPayload, ScreenPayload } from "../../../../../src/flow/web/contract.ts"
 import { plainName, valueText } from "../../data/format.ts"
 import { localDay } from "../../views/model/calendar.ts"
@@ -16,7 +16,7 @@ export function fromScreen(screen: Extract<ScreenPayload, { type: "records" }>):
   const values = new Map(groups?.map((g) => [g.id, g.value]))
   const placed = by !== "status" && screen.view !== "table"
   return {
-    kind: { version: 1, prefix: "", title_field: "title", ...kind }, view: screen.view, group_by: by, date_field, columns: screen.columns.map((c) => c.id), total: screen.total, refs: screen.refs, hidden: screen.hidden,
+    kind: { version: 1, prefix: "", ...kind }, view: screen.view, group_by: by, date_field, columns: screen.columns.map((c) => c.id), total: screen.total, refs: screen.refs, hidden: screen.hidden,
     records: screen.rows.map(({ values: fields, group, date, parent, ...row }) => ({
       ...row, kind: kind.name, created_at: "",
       fields: {
@@ -64,10 +64,45 @@ export const dateField = (kind: KindDef): string | undefined =>
 
 /** A few fields that read in one line. */
 export const defaultColumns = (kind: KindDef): string[] =>
+  readable(kind).slice(0, 4)
+
+const readable = (kind: KindDef): string[] =>
   Object.entries(kind.fields)
     .filter(([name, spec]) => name !== "title" && name !== "status" && (isLink(spec) || (spec.type !== "json" && spec.format !== "markdown" && spec.format !== "multiline")))
     .map(([name]) => name)
-    .slice(0, 4)
+
+/** Fields to choose from in a table, and the ones shown until the person chooses: the first that hold something. */
+export function tableColumns(kind: KindDef, records: RecordRow[], chosen: string[] = []): { all: string[]; shown: string[] } {
+  const all = readable(kind)
+  const kept = all.filter((name) => chosen.includes(name))
+  if (kept.length) return { all, shown: kept }
+  return { all, shown: all.filter((name) => records.some((record) => !isBlank(fieldValue(record, name)))).slice(0, 7) }
+}
+
+export const isBlank = (value: Json): boolean => value === null || value === "" || (Array.isArray(value) && !value.length)
+
+export const isMoney = (kind: KindDef, name: string): boolean => {
+  const spec = fieldSpec(kind, name)
+  return Boolean(spec && !isLink(spec) && spec.type === "number" && spec.format === "money")
+}
+
+/** The sum of a money field, in its own words. Nothing when no record has one. */
+export function totalText(kind: KindDef, name: string, records: RecordRow[]): string | undefined {
+  const values = records.map((record) => fieldValue(record, name)).filter((value) => typeof value === "number")
+  if (!values.length) return
+  const sum = Math.round(values.reduce((a, b) => a + b, 0) * 100) / 100
+  return valueText(sum, fieldSpec(kind, name) as InputSpec).replace(/\.00(?!\d)/, "")
+}
+
+const DAY = 86_400_000
+
+/** How many days an open record is past the day of a `deadline` field. */
+export function daysLate(kind: KindDef, record: { status: string; fields: Record<string, Json> }, name: string, today: string): number {
+  const spec = fieldSpec(kind, name)
+  if (!spec || isLink(spec) || !spec.deadline || kind.statuses.find((s) => s.id === record.status)?.done) return 0
+  const day = dayOf(fieldValue(record, name))
+  return day && day < today ? Math.round((Date.parse(day < today ? today : day) - Date.parse(day)) / DAY) : 0
+}
 
 export type Column = { id: string; title: string; value: Json; count: number; cards: RecordRow[] }
 

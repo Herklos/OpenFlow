@@ -2,13 +2,14 @@
 // once and goes back, with the reason, when the change is refused.
 import { useEffect, useRef, useState } from "react"
 import { Link } from "expo-router"
-import { useFlow } from "../api/live.tsx"
-import { Board } from "../blocks/board"
-import { Menu } from "../ui/menu"
-import { FieldValue } from "./field-value"
-import { applyPending, conflictText, fieldTitle, fieldValue, groupColumns, movable, moveChange, moveGesture, recordHref, type Column, type Pending } from "./model/records.ts"
+import { useFlow } from "../../api/live.tsx"
+import { Board } from "../../blocks/board"
+import { Menu } from "../../ui/menu"
+import { FieldValue } from "../field-value"
+import { Late } from "../late"
+import { applyPending, conflictText, fieldTitle, fieldValue, groupColumns, isMoney, movable, moveChange, moveGesture, recordHref, totalText, type Column, type Pending } from "../model/records.ts"
 import type { RecordsData } from "./records-view"
-import { useRecordGesture } from "./use-record-gesture.ts"
+import { useRecordGesture } from "../use-record-gesture.ts"
 
 /** A card is read at a glance; the rest is on the page of the record. */
 const CARD_FIELDS = 5
@@ -25,7 +26,10 @@ export function RecordBoard({ data, limit }: { data: RecordsData; limit?: number
   const sent = new Map(data.counts ? groupColumns(kind, by, data.records, refs).map((c) => [c.id, c.count]) : [])
   // A long column arrives cut: what was left out still counts.
   const columns = groupColumns(kind, by, applyPending(data.records, pending), refs).map((c) => ({ ...c, count: c.count + Math.max(0, (data.counts?.[c.id] ?? 0) - (sent.get(c.id) ?? 0)) }))
-  const shown = limit ? columns.map((c) => ({ ...c, cards: c.cards.slice(0, limit) })) : columns
+  const money = data.columns.find((name) => name !== by && isMoney(kind, name))
+  // A sum of some of the cards would be read as the sum of all.
+  const summed = columns.map((c) => ({ ...c, about: money && c.cards.length === c.count ? totalText(kind, money, c.cards) : undefined }))
+  const shown = limit ? summed.map((c) => ({ ...c, cards: c.cards.slice(0, limit) })) : summed
   const moves = !blocked && movable(kind, by)
   // The card is drawn anew in its column: the keyboard follows it there.
   useEffect(() => {
@@ -69,7 +73,7 @@ export function RecordBoard({ data, limit }: { data: RecordsData; limit?: number
               <p className="id">{record.id}</p>
               {fields.length ? (
                 <dl>
-                  {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} compact /></dd></div>)}
+                  {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} compact /><Late kind={kind} record={record} name={name} /></dd></div>)}
                 </dl>
               ) : null}
               {moves && columns.length > 1 ? (

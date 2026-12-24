@@ -1,6 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
-import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeStatus, NodeType, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
@@ -77,6 +77,8 @@ export type RecordProblemItem = Problem & { file: string; kind: string; id?: str
 /** GET /api/flow/records?kind=&where=&q=&sort=&limit= : without bodies; `total` counts what matches. */
 export type RecordsPayload = { records: (Omit<FlowRecord, "body"> & { broken?: boolean })[]; total: number; refs: Record<string, RecordRef>; problems: RecordProblemItem[] }
 export type RecordRun = { id: string; flow: string; title?: string; status: RunStatus; created_at: string }
+/** `by` is `owner`, a run id, or empty when the record is older than its history. `flow` is the flow of that run. */
+export type RecordHistoryItem = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Record<string, [Json, Json]>; text?: string; flow?: string }
 /** GET /api/flow/records/:id : `links` are the records that point at it, `runs` the runs that wrote it. */
 /** A flow that takes a record of this kind: starting it with `input` set to the id. */
 export type RecordFlow = { name: string; title?: string; description?: string; input: string }
@@ -87,6 +89,9 @@ export type RecordPayload = {
   /** The targets of its own link fields, by id. */
   refs: Record<string, RecordRef>
   runs: RecordRun[]
+  /** Notes and changes, newest first: at most 100 of `history_total`. `refs` also names what they link to. */
+  history: RecordHistoryItem[]
+  history_total: number
   /** Flows this record can start now: valid, and their `when` holds for it. */
   flows: RecordFlow[]
   problems: RecordProblemItem[]
@@ -182,6 +187,10 @@ export type DocumentRef = { run: string; flow: string; title: string; status: Ru
 export type CalendarItem = { run: string; flow: string; title?: string; status: RunStatus; waiting: boolean; day: string }
 /** What a schedule will start. */
 export type CalendarPlan = { flow: string; day: string; at: string }
+/** `value` is `null` for an average, smallest or largest of nothing, and a date for those of a date field. */
+export type FigureValue = { title: string; value: number | string | null; look: Look }
+/** `where` selects the group's records; "Other" and groups of date and time fields have none. */
+export type FigureGroup = { id: string; title: string; value: number | null; count: number; where?: string }
 export type MetricFigures = { total: number; succeeded: number; failed: number; cancelled: number; success_rate: number | null; median_duration_ms: number | null; cost_usd: number }
 
 export type ScreenBase = { owner: { kind: "flow" | "domain"; name: string }; id: string; title: string; at: string; flows: { name: string; title?: string }[]; problems: { path: string; message: string; run?: string }[] }
@@ -193,8 +202,13 @@ export type ScreenPayload = ScreenBase & (
   | { type: "timeline"; days: number; from: string; to: string; total: number; bars: ScreenCard[] }
   | { type: "table"; columns: ValueHead[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
   | { type: "needs"; needs: ScreenNeed[] }
-  | { type: "records"; view: RecordView; kind: { name: string; title: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string
+  | { type: "records"; view: RecordView; kind: { name: string; title: string; title_field: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string
       columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; rows: RecordRow[]; refs: Record<string, RecordRef>
+      /** Nothing matches the screen's `where`, and this many records of the kind exist. */
+      hidden?: number }
+  | { type: "figures"; kind: { name: string; title: string }; total: number; figures: FigureValue[]
+      /** `undated`: records without the date. `earlier`: records before the periods shown. */
+      by?: { title: string; every?: Period; undated?: number; earlier?: number }; measure?: { title: string; look: Look }; groups?: FigureGroup[]
       /** Nothing matches the screen's `where`, and this many records of the kind exist. */
       hidden?: number }
   | { type: "connectors"; items: { flow: string; title?: string; state: ConnectorState; note?: string; items: ConnectorItem[] }[] }

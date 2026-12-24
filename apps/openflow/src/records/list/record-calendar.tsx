@@ -1,9 +1,9 @@
 import { Link, useRouter } from "expo-router"
-import type { DashboardBlock } from "../../../../src/flow/types.ts"
-import { Month } from "../blocks/month"
-import { plural } from "../model/format.ts"
-import { localDay, monthOf } from "../views/model/calendar.ts"
-import { fieldTitle, recordDays, recordHref, statusTitle } from "./model/records.ts"
+import type { DashboardBlock } from "../../../../../src/flow/types.ts"
+import { Month } from "../../blocks/month"
+import { plural } from "../../model/format.ts"
+import { localDay, monthOf } from "../../views/model/calendar.ts"
+import { daysLate, fieldTitle, recordDays, recordHref, statusTitle } from "../model/records.ts"
 import type { RecordsData } from "./records-view"
 
 export function RecordCalendar({ data, month, embedded }: { data: RecordsData; month?: string; embedded?: DashboardBlock["width"] }) {
@@ -21,10 +21,11 @@ export function RecordCalendar({ data, month, embedded }: { data: RecordsData; m
       embedded={embedded}
       draw={({ record }, tab) => {
         const title = record.title || record.id
-        const state = statusTitle(kind, record.status)
+        const late = daysLate(kind, record, date_field, localDay(new Date()))
+        const state = `${statusTitle(kind, record.status)}${late ? `, ${plural(late, "day")} late` : ""}`
         return (
           // The link passes tabIndex and title on to its anchor, though its types do not say so.
-          <Link href={recordHref(record.id)} {...({ tabIndex: tab, title: `${state}: ${title}` } as object)} className="of-cal-run"><span>{title}</span><span className="of-hidden">, {state}</span></Link>
+          <Link href={recordHref(record.id)} {...({ tabIndex: tab, title: `${state}: ${title}` } as object)} className={late ? "of-cal-run late" : "of-cal-run"}><span>{title}</span><span className="of-hidden">, {state}</span></Link>
         )
       }}
     />

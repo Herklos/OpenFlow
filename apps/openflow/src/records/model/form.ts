@@ -36,6 +36,15 @@ export function startDraft(kind: KindDef, record?: FlowRecord): Draft {
   }
 }
 
+/** A new record that already has some values, such as the ones the list it is added from is filtered by. */
+export function startWith(kind: KindDef, given: Record<string, Json> = {}): Draft {
+  const { status, title, ...fields } = given
+  const known = Object.fromEntries(Object.entries(fields).filter(([name]) => Object.hasOwn(kind.fields, name)))
+  const draft = startDraft(kind, { fields: known, title: String(title ?? ""), status: String(status ?? kind.statuses[0]?.id ?? ""), body: "" } as FlowRecord)
+  const empty = startDraft(kind)
+  return { ...draft, values: { ...empty.values, ...draft.values } }
+}
+
 /** What each error is about, by the names errors have. */
 export const errorFields = (draft: Draft): Record<string, unknown> => ({ ...draft.values, ...draft.links, title: draft.title })
 

@@ -130,10 +130,10 @@ export function readGesture(value: unknown): Gesture {
   }
   const node = /^[a-z][a-z0-9_-]*$/
   if (g.type === "record") {
-    const action = text("action", /^(create|update|delete)$/) as "create" | "update" | "delete"
+    const action = text("action", /^(create|update|delete|note)$/) as "create" | "update" | "delete" | "note"
     // An empty body is a change too, so it is not read as an absent one.
     const body = g.body === "" ? "" : optional("body", undefined, 200_000)
-    return { type: "record", action, kind: text("kind", KIND_NAME), id: optional("id", RECORD_ID), title: optional("title"), status: optional("status"), fields: map("fields"), body, base: optional("base") }
+    return { type: "record", action, kind: text("kind", KIND_NAME), id: optional("id", RECORD_ID), title: optional("title"), status: optional("status"), fields: map("fields"), body, text: optional("text", undefined, 20_000), base: optional("base") }
   }
   if (g.type === "start") return { type: "start", flow: text("flow", FLOW_NAME), inputs: map("inputs") ?? {}, run: optional("run", RUN_ID), title: optional("title"), trigger: "manual" }
   const run = text("run", RUN_ID)

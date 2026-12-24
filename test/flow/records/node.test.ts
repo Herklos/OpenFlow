@@ -4,7 +4,9 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
+import { readLog } from "../../../src/flow/records/log.ts"
 import { listRecords } from "../../../src/flow/records/store.ts"
+import { addNote } from "../../../src/flow/records/write.ts"
 import { readEvents, readRun, verifyRun } from "../../../src/flow/run/index.ts"
 import { testFlow, validFlows } from "../../../src/flow/testing/index.ts"
 import { finished, start } from "../run/helpers.ts"
@@ -62,7 +64,7 @@ describe("record nodes", () => {
     assert.equal(run.status, "succeeded", JSON.stringify(run.error))
     assert.equal(verifyRun(p.root, id).ok, true)
     assert.equal(readRun(p.root, id)!.nodes.save!.attempts.filter((a) => a.status === "interrupted").length, 1)
-    assert.deepEqual(readdirSync(join(p.root, ".flows", "records", "invoice")), ["INV-2.md"], "INV-1 was found, then dropped by the flow")
+    assert.deepEqual(readdirSync(join(p.root, ".flows", "records", "invoice")), ["INV-2.log.jsonl", "INV-2.md"], "INV-1 was found, then dropped by the flow")
     assert.deepEqual((run.nodes.save!.output as { id: string }[]).map((r) => r.id), ["INV-1", "INV-2"])
   })
 
@@ -168,4 +170,44 @@ test("get with required fails on a missing record", async () => {
   const engine = await p.engine()
   const run = await finished(engine, await start(engine, "f"))
   assert.deepEqual([run.status, run.error?.code, run.error?.message], ["failed", "unknown_record", 'there is no invoice "INV-7": check the id'])
+})
+
+const NOTING = `version: 1
+nodes:
+  order: { type: record, action: create, kind: order, fields: { title: Desk } }
+  say: { type: record, action: note, kind: order, record: "{{ nodes.order.output.id }}", text: "Made by {{ run.id }}" }
+edges:
+  - order -> say
+outputs: { title: nodes.say.output.title }
+`
+
+describe("the note action", () => {
+  test("writes a note as the run, once for a node and item however often it runs", async () => {
+    const p = records({ f: NOTING })
+    const engine = await p.engine()
+    const id = await start(engine, "f")
+    const run = await finished(engine, id)
+    assert.equal(run.status, "succeeded", JSON.stringify(run.error))
+    assert.deepEqual(run.outputs, { title: "Desk" })
+    const notes = () => readLog(p.root, "order", "ORD-1").entries.filter((e) => e.type === "note")
+    assert.deepEqual(notes().map((e) => [e.by, e.text, e.source]), [[id, `Made by ${id}`, { run: id, node: "say", visit: 1 }]])
+    const source = { run: id, node: "say", visit: 1 }
+    addNote(p.writer(), "order", "ORD-1", "other words, same visit", source)
+    addNote(p.writer(), "order", "ORD-1", `Made by ${id}`, { ...source, visit: 2 }, 1)
+    assert.equal(notes().length, 1)
+    addNote(p.writer(), "order", "ORD-1", "a later round", { ...source, visit: 2 }, 2)
+    assert.equal(notes().length, 2)
+  })
+
+  test("is checked when the flow is loaded, and in a test run with real records", async () => {
+    const p = records({ f: NOTING, bad: "version: 1\nnodes:\n  a: { type: record, action: note, kind: order, record: ORD-1 }\n  b: { type: record, action: get, kind: order, record: ORD-1, text: x }\n" })
+    const bad = loadFlows(p.root, loadConfig(p.root).config).find((f) => f.name === "bad")!
+    const said = bad.problems.map((x) => x.message).join("\n")
+    assert.match(said, /`note` needs `text`/)
+    assert.match(said, /`get` does not use "text"/)
+    p.write(".flows/tests/f.yaml", "version: 1\ncases:\n  - name: notes\n    expect: { records: { order: [ { title: Desk } ] }, outputs: { title: Desk } }\n  - name: mocked\n    expect: { status: succeeded }\n")
+    const report = await testFlow(p.root, "f", validFlows(p.root))
+    assert.deepEqual(report.problems, [])
+    assert.deepEqual(report.cases.map((c) => [c.name, c.ok, c.trouble, c.difference]), [["notes", true, undefined, undefined], ["mocked", true, undefined, undefined]])
+  })
 })

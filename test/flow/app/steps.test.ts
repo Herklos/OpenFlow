@@ -1,3 +1,5 @@
+import { FUNCTIONS } from "../../../apps/openflow/src/edit/model/steps.ts"
+import { ARITY } from "../../../src/flow/def/functions/arity.ts"
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { mkdtempSync, mkdirSync } from "node:fs"
@@ -81,7 +83,7 @@ test("typed text keeps the type it is asked for, and templates stay text", () =>
   assert.equal(bodyValue("{{ nodes.a.output }}"), "{{ nodes.a.output }}")
   assert.equal(bodyValue("hello there"), "hello there")
   assert.deepEqual(codes("200, 404, x, 9"), [200, 404])
-  assert.deepEqual(unused("delete"), ["fields", "body", "where", "sort", "limit"])
+  assert.deepEqual(unused("delete"), ["fields", "body", "text", "where", "sort", "limit"])
 })
 
 test("renaming a step leaves the record it names and follows references", () => {
@@ -137,4 +139,13 @@ test("files have one safe address, and only pictures are drawn", () => {
   assert.deepEqual([sizeText(12), sizeText(12_400), sizeText(2_500_000)], ["12 B", "12 KB", "2.5 MB"])
   const run = { nodes: { make: { id: "make", artifacts: [{ name: "a", path: "files/make/a", size: 1, type: "text/plain", visit: 1 }] }, other: { id: "other" } } } as unknown as RunState
   assert.deepEqual([filesOf(run).length, filesOf(run)[0]!.node, filesOf(run, "other").length], [1, "make", 0])
+})
+
+test("every function offered in the editor exists and takes that many values", () => {
+  for (const call of FUNCTIONS) {
+    const [, name, args] = /^(\w+)\((.*)\)$/.exec(call)!
+    const [least, most] = ARITY[name!]!
+    const given = args ? args.split(",").length : 0
+    assert.ok(given >= least && given <= most, call)
+  }
 })

@@ -70,11 +70,14 @@ A flow without inputs starts at once; one with inputs asks for them first.
 - **Calendar**: a month of days with runs on the day they belong to and, outlined, what a schedule will start. A phone shows an agenda.
 - **Dashboard**: other screens of the same owner as blocks, full, half or a third wide, each with a link to its own page. A phone stacks them.
 
-- **Records**: the records of one kind as a board, table, calendar or tree.
+- **Records**: the records of one kind as a board, table, calendar or tree, with Filter and New above it.
+- **Figures**: up to six numbers over the records of a kind, then a bar per group or per period. One colour. A group's name and value are text, so the bars are also a table, and the name opens the records it stands for.
 
-What a screen could not work out is one line above it.
+What a screen could not work out is one line above it. When a domain has more screens than fit in the strip, All screens lists them.
 
-**Records** (`/records?kind=&view=`, `/record?id=`). The entry shows only when the project has a kind. The list of kinds comes first when there are several. A board has a column per status or per value of another field: a card is dragged or moved with its Move to menu, moves at once and goes back with a reason if the save is refused. A record's status is not a run's state, so it has no colour. The page of a record shows its fields, its text, what links to it and the runs that touched it; the empty fields are one line. Flows that take a record of this kind start from here, with the record filled in. An empty month offers the nearest one with something in it, and a screen whose filter hides everything says so. Edit sends only the fields that changed. When someone else saved meanwhile, the form says which fields they changed, and whether both changed the same one, before it asks what to keep.
+A list of records is narrowed with Filter: one choice per field that has a few values, a link, or a date (late, past, the next 7 or 30 days, not set). The address holds them, and the ones in use stay in words and go one at a time. A record added from a filtered list starts with its values. A board column says the sum of the first money field, a table has a total under each, and only when every record is there. An open record past a `deadline` says "3 days late" in bold. A table leaves out columns that are empty everywhere; Columns brings them back. Rows can be ticked: change one field of all, copy, or save as CSV. Each is its own change, and a refused one stays ticked with its reason.
+
+**Records** (`/records?kind=&view=`, `/record?id=`). The entry shows only when the project has a kind. The list of kinds comes first when there are several. A board has a column per status or per value of another field: a card is dragged or moved with its Move to menu, moves at once and goes back with a reason if the save is refused. A record's status is not a run's state, so it has no colour. The page of a record shows its fields, its text, what links to it and the runs that touched it; the empty fields are one line. Flows that take a record of this kind start from here, with the record filled in. An empty month offers the nearest one with something in it, and a screen whose filter hides everything says so. Under them, Notes and history: a box for a note and one list, newest first, where a change is a sentence. Edit sends only the fields that changed. When someone else saved meanwhile, the form says which fields they changed, and whether both changed the same one, before it asks what to keep.
 
 **Packs** (`/packs`). Ready-made work for a field, reached from Overview, Domains and Go to. A row says what a pack is for and what it brings, and opens to its flows, records, needs, what it does by itself and the files it would write. Files that differ from the project's stop it, and are named. The packs in the project come first.
 
@@ -91,6 +94,9 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - `blocks/section`: a titled block with an optional link and actions. Used by Overview and by dashboards.
 
 - `blocks/board`: columns of cards of any kind, with drag, a drop hint, narrow empty columns and one column at a time on a phone. Runs and records both use it.
+- `blocks/figures` and `blocks/bars`: headline numbers, and bars across or upright. Metrics and Figures both use them.
+- `blocks/filters`: a choice per field and the filters in use. It knows nothing of records.
+- `blocks/conversation`: a talk as a log, who and when at the side, with a box to answer. `blocks/compare`: two to five values with a row per field, and a switch for only what differs. `blocks/tool-call`: what would be sent to a service, before it is.
 - `blocks/month`: a month of days, or an agenda on a phone. Runs and records both use it.
 - `records/record-picker`: one record of a kind, held as its id. `records/link-picker` is the same for the link fields of a record, one or many.
 - `forms/resend-dialog`: what a retry would send again, for any button that retries.

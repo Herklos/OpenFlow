@@ -6,6 +6,7 @@ import type { KindsPayload, RecordsPayload } from "../../../../src/flow/web/cont
 import { query } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
+import { FilterButton, FilterPanel, useFilterPanel } from "../blocks/filters"
 import { sortByTitle } from "../model/groups.ts"
 import { recordsKey } from "../model/stream.ts"
 import { Empty, Loading, LoadError } from "../ui/banner"
@@ -16,29 +17,38 @@ import { TextLink } from "../ui/text"
 import { isMonth } from "../views/model/calendar.ts"
 import { KindList } from "./kind-list"
 import { useDebounced } from "./link-picker"
-import { dateField, defaultColumns, kindTitle, selfLink } from "./model/records.ts"
+import { ColumnPicker } from "./list/column-picker"
+import { startValues } from "./model/filters.ts"
+import { dateField, kindTitle, selfLink, tableColumns } from "./model/records.ts"
 import { NewRecord } from "./new-record"
-import { RecordsView } from "./records-view"
-import "../styles/records.css"
+import { RecordsView } from "./list/records-view"
+import { askedWhere, useAskedFilters, useRecordFilters } from "./list/use-record-filters.ts"
+import "../styles/records/records.css"
 
 const VIEW_NAMES: Record<RecordView, string> = { board: "Board", table: "Table", calendar: "Calendar", tree: "Tree" }
 
 function KindScreen({ kind }: { kind: KindDef }) {
   const flow = useFlow()
   const router = useRouter()
-  const params = useLocalSearchParams<{ view?: string; q?: string; month?: string }>()
+  const params = useLocalSearchParams<{ view?: string; q?: string; month?: string; cols?: string }>()
   const views: RecordView[] = ["board", "table", ...(dateField(kind) ? ["calendar" as const] : []), ...(selfLink(kind) ? ["tree" as const] : [])]
   const view = views.find((v) => v === params.view) ?? "board"
   const q = params.q ?? ""
   const [text, setText] = useState(q)
   const typed = useDebounced(text, 300)
   useEffect(() => { if (typed !== q) router.setParams({ q: typed || undefined }) }, [typed])
+  const [picking, setPicking] = useState(false)
   const [adding, setAdding] = useState(false)
-  const found = useResource<RecordsPayload>(flow.client, `/records${query({ kind: kind.name, q })}`, recordsKey(flow.live))
+  const asked = useAskedFilters()
+  const where = askedWhere(kind, asked)
+  const found = useResource<RecordsPayload>(flow.client, `/records${query({ kind: kind.name, q, where })}`, recordsKey(flow.live))
   // While only the search changes, the last answer stays up so the page does not blink.
   const last = useRef<RecordsPayload>(undefined)
   if (found.data) last.current = found.data
   const data = found.data ?? last.current
+  const filters = useRecordFilters(kind, data?.records ?? [], data?.refs ?? {})
+  const panel = useFilterPanel()
+  const cols = tableColumns(kind, data?.records ?? [], params.cols?.split(","))
   const title = kindTitle(kind)
   const add = <Button kind="primary" disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setAdding(true)}>New {kind.name}</Button>
   return (
@@ -51,9 +61,12 @@ function KindScreen({ kind }: { kind: KindDef }) {
         <div className="tools">
           <Segmented label="View" value={view} onChange={(next) => router.setParams({ view: next })} options={views.map((v) => ({ value: v, label: VIEW_NAMES[v] }))} />
           <div className="search"><Input label={`Search ${title.toLowerCase()}`} placeholder="Search" value={text} onChange={setText} /></div>
+          <FilterButton open={panel.open} count={filters.words.length} controls={panel.id} onPress={panel.toggle} />
+          {view === "table" ? <Button onPress={() => setPicking(true)}>Columns</Button> : null}
           {add}
         </div>
       </div>
+      <FilterPanel id={panel.id} open={panel.open} fields={filters.fields} value={filters.value} words={filters.words} onChange={filters.change} />
       {found.error ? <LoadError error={found.error} /> : null}
       {data?.problems.length ? (
         <ul className="of-rec-problems" aria-label="Problems">
@@ -64,6 +77,7 @@ function KindScreen({ kind }: { kind: KindDef }) {
       {data && !data.records.length ? (
         <div className="of-view-scroll"><div className="of-column">
           {q ? <Empty title="Nothing matches" body="Try other words." action={<Button onPress={() => setText("")}>Clear the search</Button>} />
+            : where ? <Empty title={`No ${title.toLowerCase()} match the filters`} action={<Button onPress={filters.clear}>Clear the filters</Button>} />
             : <Empty title={`No ${title.toLowerCase()} yet`} body="Add the first one here, or let a flow write them." action={add} />}
         </div></div>
       ) : null}
@@ -71,10 +85,11 @@ function KindScreen({ kind }: { kind: KindDef }) {
         <RecordsView
           key={`${kind.name} ${view}`}
           month={isMonth(params.month) ? params.month : undefined}
-          data={{ kind, view, group_by: view === "tree" ? selfLink(kind) ?? "status" : "status", date_field: dateField(kind), columns: defaultColumns(kind), records: data.records, total: data.total, refs: data.refs }}
+          data={{ kind, view, group_by: view === "tree" ? selfLink(kind) ?? "status" : "status", date_field: dateField(kind), columns: view === "table" ? cols.shown : tableColumns(kind, data.records).shown.slice(0, 5), records: data.records, total: data.total, refs: data.refs }}
         />
       ) : null}
-      <NewRecord kind={kind} open={adding} onClose={() => setAdding(false)} />
+      <ColumnPicker kind={kind} open={picking} all={cols.all} shown={cols.shown} onChange={(next) => router.setParams({ cols: next.join(",") || undefined })} onClose={() => setPicking(false)} />
+      <NewRecord kind={kind} start={startValues(filters.value)} open={adding} onClose={() => setAdding(false)} />
     </div>
   )
 }

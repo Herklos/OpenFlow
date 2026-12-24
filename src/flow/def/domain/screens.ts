@@ -6,6 +6,7 @@ import { isObject } from "../expr-eval.ts"
 import { references } from "../expr-parse.ts"
 import { checkExpression, type RefContext } from "../refs.ts"
 import { looks } from "../value/look.ts"
+import { FIGURES_SCREEN_KEYS, parseFiguresScreen } from "./figures.ts"
 import { valueColumns } from "./values.ts"
 
 /** A flow's screens know its inputs and nodes; a domain's span several flows. */
@@ -14,18 +15,18 @@ export type ScreenOwner = { kinds?: () => LoadedKind[] } & (
   | { kind: "domain"; flows: string[]; flowNames: string[]; nodes: Set<string> }
 )
 
-const TYPES: readonly ScreenType[] = ["graph", "board", "timeline", "table", "needs", "connectors", "metrics", "form", "documents", "calendar", "dashboard", "records"]
+const TYPES: readonly ScreenType[] = ["graph", "board", "timeline", "table", "needs", "connectors", "metrics", "form", "documents", "calendar", "dashboard", "records", "figures"]
 const STATUSES: readonly RunStatus[] = ["queued", "running", "waiting", "paused", "succeeded", "failed", "cancelled"]
 const KEYS: Record<ScreenType, string[]> = {
   graph: ["flow"], board: ["columns", "card"], timeline: ["days"], table: ["columns"], needs: [], connectors: [], metrics: ["days"],
-  form: ["flow", "intro", "submit"], documents: ["value", "name", "format"], calendar: ["date"], dashboard: ["blocks"], records: RECORDS_SCREEN_KEYS,
+  form: ["flow", "intro", "submit"], documents: ["value", "name", "format"], calendar: ["date"], dashboard: ["blocks"], records: RECORDS_SCREEN_KEYS, figures: FIGURES_SCREEN_KEYS,
 }
 const DEFAULT_DAYS = { timeline: 7, metrics: 30 }
 const MAX_DAYS = 366
 const CARD_MAX = 6
 const WIDTHS = ["full", "half", "third"] as const
 
-export const screenTitle = (type: ScreenType): string => ({ graph: "Graph", board: "Board", timeline: "Timeline", table: "Table", needs: "Needs you", connectors: "Connectors", metrics: "Metrics", form: "Form", documents: "Documents", calendar: "Calendar", dashboard: "Dashboard", records: "Records" })[type]
+export const screenTitle = (type: ScreenType): string => ({ graph: "Graph", board: "Board", timeline: "Timeline", table: "Table", needs: "Needs you", connectors: "Connectors", metrics: "Metrics", form: "Form", documents: "Documents", calendar: "Calendar", dashboard: "Dashboard", records: "Records", figures: "Figures" })[type]
 
 function expression(problems: Problems, owner: ScreenOwner, path: string, text: string): void {
   if (owner.kind === "flow") return checkExpression(owner.refs, path, text)
@@ -183,6 +184,7 @@ function screen(problems: Problems, owner: ScreenOwner, path: string, item: Reco
   if (type === "dashboard") return { ...base, type, blocks: blocks(problems, at(path, "blocks"), reader.get("blocks")) }
   if (type === "needs" || type === "connectors") return { ...base, type }
   if (type === "records") return parseRecordsScreen(reader, base, owner.kinds)
+  if (type === "figures") return parseFiguresScreen(reader, base, owner.kinds)
   const days = reader.int("days", 1) ?? DEFAULT_DAYS[type]
   if (days > MAX_DAYS) problems.error(at(path, "days"), `must be at most ${MAX_DAYS}`)
   return { ...base, type, days: Math.min(days, MAX_DAYS) }

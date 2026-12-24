@@ -171,7 +171,7 @@ function screenQuery(query: URLSearchParams): ScreenQuery {
   const month = query.get("month") ?? undefined
   if (run !== undefined && !RUN_ID.test(run)) throw new HttpError(400, "invalid_query", "run is a run id.")
   if (month !== undefined && !MONTH.test(month)) throw new HttpError(400, "invalid_query", "month is YYYY-MM.")
-  return { run, month }
+  return { run, month, where: query.get("where") || undefined }
 }
 
 function screenPayload(ctx: ReadContext, kind: string, name: string, id: string, query: URLSearchParams): ScreenPayload {

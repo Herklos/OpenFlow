@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- A `figures` screen: counts, sums and averages over records, by status, another field or month, with bars. The sales, events and operations packs have one.
+- Notes and history of a record, kept in `<id>.log.jsonl` beside it: who changed what, `openflow record note` and `record log`, and a `note` action for the record node.
+- `deadline: true` on a date field of a kind: an open record past it is shown as late.
+- Web page: filters, column totals, a choice of columns and New on every list of records. A bar opens the records it stands for. Ticked rows change together, copy, or save as CSV.
+
+### Changed
+- Web page: a long strip of screens has a menu with all of them, and a table takes the height there is.
+
 ## 0.16.1 - 2026-12-24
 
 ### Fixed

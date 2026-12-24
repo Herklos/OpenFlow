@@ -4,8 +4,9 @@ description: Assets, changes and incidents. A person decides on every change, se
 color: "#b45309"
 flows: [change-approval, ops-incident, oncall-report, ops-reviews, ops-review-asset]
 screens:
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: windows, width: half }, { screen: incidents } ] }
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: windows, width: half }, { screen: incidents }, { screen: monthly } ] }
   - { id: incidents, type: records, title: Incidents, kind: incident, view: board }
+  - { id: monthly, type: figures, title: Incidents by month, kind: incident, figures: [ { title: Incidents }, { title: Not closed, where: "record.status != 'closed'" }, { title: Sev1 and sev2, where: "record.severity == 'sev1' || record.severity == 'sev2'" } ], by: { field: started, every: month } }
   - { id: changes, type: records, title: Changes, kind: change-request, view: board }
   - { id: windows, type: records, title: Change calendar, kind: change-request, view: calendar, date_field: window }
   - { id: assets, type: records, title: Assets and vendors, kind: it-asset, view: table, columns: [type, owner, criticality, review_due] }

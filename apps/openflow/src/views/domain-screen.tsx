@@ -79,7 +79,7 @@ function DomainView({ name }: { name: string }) {
   const { screen, edit } = useLocalSearchParams<{ screen?: string; edit?: string }>()
   const found = useResource<DomainPayload>(flow.client, `/domains/${encodeURIComponent(name)}`, flowsKey(flow.live))
   const domain = found.data?.domain
-  if (!found.data || !domain) return <div className="of-page"><div className="of-column">{found.error ? <><LoadError error={found.error} /><TextLink href="/">See all flows</TextLink></> : <Loading />}</div></div>
+  if (!found.data || !domain) return <div className="of-page"><div className="of-column">{found.error ? <><LoadError error={found.error} /><TextLink href="/domain">See all domains</TextLink></> : <Loading />}</div></div>
   if (edit) return <DomainEditScreen name={name} payload={found.data} onExit={() => router.setParams({ edit: undefined })} />
   const current = pickScreen(domain.screens, screen)
   return (
@@ -96,7 +96,7 @@ function DomainView({ name }: { name: string }) {
           {found.data.flows.length ? <Start flows={found.data.flows} /> : null}
           <Button onPress={() => router.setParams({ edit: "1" })}>Edit</Button>
         </div>
-        {current ? <div className="tabs"><Segmented label="Screen" value={current.id} onChange={(id) => router.setParams({ screen: id })} options={domain.screens.map((s) => ({ value: s.id, label: s.title }))} /></div> : null}
+        {current ? <div className="tabs"><Segmented label="Screen" value={current.id} onChange={(id) => router.setParams({ screen: id, filter: undefined, only: undefined })} more="All screens" options={domain.screens.map((s) => ({ value: s.id, label: s.title }))} /></div> : null}
       </div>
       {domain.problems.length ? <div className="of-problem-strip"><Problems problems={domain.problems} /></div> : null}
       {current ? <ScreenView key={current.id} owner="domain" name={name} id={current.id} /> : <div className="of-page"><div className="of-column"><Empty title="No screens to show" body="Fix the errors in the domain file." action={<Button onPress={() => router.setParams({ edit: "1" })}>Edit the domain</Button>} /></div></div>}

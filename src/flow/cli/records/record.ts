@@ -1,9 +1,10 @@
-// `record <id>`, `record new`, `record set` and `record delete`.
+// `record <id>`, `record new`, `record set`, `record delete`, `record note` and `record log`.
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { fromText } from "../../records/fields.ts"
 import type { RecordGesture } from "../../records/gesture.ts"
 import { backlinks } from "../../records/links.ts"
+import { historyOf, readLog, type HistoryEntry } from "../../records/log.ts"
 import { getRecord, kindOfId, problemText, relativeFile } from "../../records/store.ts"
 import type { Json, KindDef } from "../../types.ts"
 import { clean, CliError, oneLine, pairs, parse, projectRoot, QUEUED, USAGE, type Command, type Context } from "../common.ts"
@@ -33,6 +34,31 @@ function show(context: Context, root: string, id: string, json: boolean): number
   return 0
 }
 
+function change(name: string, [was, is]: [Json, Json]): string {
+  if (name === "body") return "text changed"
+  const said = (value: Json) => (value === null ? "nothing" : oneLine(valueText(value), 60))
+  return `${name} from ${said(was)} to ${said(is)}`
+}
+
+function entryLines({ at, by, type, changes, text }: HistoryEntry): string[] {
+  const what = type === "note" ? "note" : changes ? Object.entries(changes).map(([name, pair]) => change(name, pair)).join(", ") : type
+  return [[at, oneLine(by, 40), clean(what)].filter(Boolean).join("  "), ...(text === undefined ? [] : clean(text).split("\n").map((line) => `    ${line}`))]
+}
+
+function history(context: Context, root: string, id: string, json: boolean): number {
+  const def = kindOfId(kindsOf(context, root), id)
+  const found = getRecord(root, def, id)
+  if (!found) throw new CliError(`no record ${id}`)
+  const { entries, problems } = readLog(root, def.name, id)
+  const all = historyOf(found.record, entries)
+  if (json) context.out(JSON.stringify({ history: all, problems }, null, 2))
+  else {
+    for (const entry of all) for (const line of entryLines(entry)) context.out(line)
+    for (const p of problems) context.err(clean(problemText(p)))
+  }
+  return 0
+}
+
 /** `name=value` as typed, read with the type of the field. An empty value clears it. */
 function values(def: KindDef, list: string[]): Record<string, Json> {
   const bare = list.find((item) => item.indexOf("=") < 1)
@@ -51,11 +77,12 @@ async function apply(context: Context, root: string, gesture: RecordGesture): Pr
   }
   if (!result.ok) throw new CliError(result.message)
   const id = (result.data as { id: string }).id
-  context.out(gesture.action === "create" ? `created ${id} (${relativeFile(gesture.kind, id)})` : `${gesture.action === "delete" ? "deleted" : "updated"} ${id}`)
+  const done = { create: `created ${id} (${relativeFile(gesture.kind, id)})`, update: `updated ${id}`, delete: `deleted ${id}`, note: `added a note to ${id}` }
+  context.out(done[gesture.action])
   return 0
 }
 
-const ACTIONS = ["new", "set", "delete"]
+const ACTIONS = ["new", "set", "delete", "note", "log"]
 
 export const record: Command = async (context, argv) => {
   const args = parse(argv, { status: "string", body: "string", "body-file": "string", base: "string", json: "boolean" }, 1, 200, USAGE.record)
@@ -73,6 +100,9 @@ export const record: Command = async (context, argv) => {
     return show(context, root, typed(first), args.flag("json"))
   }
   if (second === undefined) throw new CliError(`usage: openflow ${USAGE.record}`)
+  const only = first === "log" || first === "note"
+  if (only && (status !== undefined || body !== undefined || base !== undefined || rest.length !== (first === "note" ? 1 : 0))) throw new CliError(`usage: openflow ${USAGE.record}`)
+  if (first === "log") return history(context, root, typed(second), args.flag("json"))
   const all = kindsOf(context, root)
   if (first === "new") {
     const def = defOf(all, second)
@@ -82,6 +112,7 @@ export const record: Command = async (context, argv) => {
   const id = typed(second)
   const def = kindOfId(all, id)
   const common = { type: "record" as const, kind: def.name, id, ...(base === undefined ? {} : { base }) }
+  if (first === "note") return apply(context, root, { ...common, action: "note", text: rest[0] })
   if (first === "delete") {
     if (rest.length || body !== undefined || status !== undefined) throw new CliError(`usage: openflow ${USAGE.record}`)
     return apply(context, root, { ...common, action: "delete" })

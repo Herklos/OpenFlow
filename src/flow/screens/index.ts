@@ -9,6 +9,7 @@ import { calendar } from "./calendar.ts"
 import { connectors } from "./connectors.ts"
 import { cardRuns, DONE, flowTitles, problemList, waitingRuns, type ScreenData } from "./data.ts"
 import { documents } from "./documents.ts"
+import { figures } from "./figures.ts"
 import { form } from "./form.ts"
 import { graph } from "./graph.ts"
 import { needs, table, timeline } from "./lists.ts"
@@ -33,8 +34,8 @@ export function ownerOf(data: ScreenData, owner: Owner): { screens: Screen[]; fl
   return domain && { screens: domain.def?.screens ?? [], flows: domain.def?.flows ?? [] }
 }
 
-/** What the address asked of a screen: `?run=` of documents, `?month=` of a calendar. */
-export type ScreenQuery = { run?: string; month?: string }
+/** What the address asked of a screen: `?run=` of documents, `?month=` of a calendar, `?where=` to narrow records. */
+export type ScreenQuery = { run?: string; month?: string; where?: string }
 
 /** The blocks of a dashboard with the title and type of what each shows. */
 function dashboard(data: ScreenData, owner: Owner, screen: Screen & { type: "dashboard" }) {
@@ -48,6 +49,10 @@ function dashboard(data: ScreenData, owner: Owner, screen: Screen & { type: "das
   }
 }
 
+/** The screen's own filter stays: the address can only leave out more. */
+const narrowed = <T extends { where?: string }>(screen: T, where?: string): T =>
+  (where ? { ...screen, where: screen.where ? `(${screen.where}) && (${where})` : where } : screen)
+
 export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, members: string[], query: ScreenQuery = {}): ScreenPayload {
   const names = screen.flows ?? members
   const scope = new Set(names)
@@ -60,7 +65,8 @@ export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, me
     case "table": return { ...base, ...table(data, screen, scope, report) }
     case "needs": return { ...base, ...needs(data, scope) }
     case "connectors": return { ...base, ...connectors(data, scope) }
-    case "records": return { ...base, ...records(data, screen, report) }
+    case "records": return { ...base, ...records(data, narrowed(screen, query.where), report) }
+    case "figures": return { ...base, ...figures(data, narrowed(screen, query.where), report) }
     case "metrics": return { ...base, ...metrics(data, screen, scope) }
     case "form": return { ...base, ...form(data, screen, screen.flow ?? (owner.kind === "flow" ? owner.name : names[0]!), report) }
     case "documents": return { ...base, ...documents(data, screen, scope, report, query.run) }

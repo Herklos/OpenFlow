@@ -9,7 +9,7 @@ fields:
   contract: { type: link, kind: contract }
   type: { type: string, enum: [other, notice, payment, delivery, report, renewal], default: other }
   who: { type: string, title: Who owes it, enum: [unclear, us, them, both], default: unclear }
-  due: { type: string, format: date }
+  due: { type: string, format: date, deadline: true }
   owner: { type: string }
   clause: { type: string }
   asked_on: { type: string, title: Last asked, format: date }

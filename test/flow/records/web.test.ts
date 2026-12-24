@@ -64,8 +64,32 @@ test("the records screen for a board, a table, a calendar and a tree", async () 
   const large = await screen("large")
   assert.deepEqual([large.total, large.hidden, table.hidden], [0, 2, undefined])
   assert.deepEqual((await screen("dates")).rows.map((r: { date?: string }) => r.date), [undefined, "2026-04-02"])
+  assert.deepEqual((await screen(`list?where=${encodeURIComponent("record.amount > 1000")}`)).total, 0)
+  assert.equal((await screen(`dates?where=${encodeURIComponent("record.amount == 40")}`)).total, 1)
+  assert.equal((await screen("dates?where=record.nope")).problems.length, 1)
   const tree = await screen("orders")
   assert.deepEqual([tree.group_by, tree.rows.map((r: { parent?: string }) => r.parent)], ["parent", [undefined, "ORD-1"]])
+})
+
+const TAKES = (when = "") => `version: 1
+title: Chase it
+inputs:
+  note: { type: string }
+  bill: { type: string, kind: invoice, required: true${when} }
+nodes:
+  save: { type: set, values: { done: true } }
+`
+
+test("a record gives the flows that can start with it", async () => {
+  const p = records({ chase: TAKES(), big: TAKES(`, when: "record.amount > 100"`), broken: `${TAKES()}  x: { type: nope }\n`, plain: FLOW })
+  createRecord(p.writer(), "order", { title: "Root" })
+  createRecord(p.writer(), "invoice", { fields: { title: "Small", supplier: "s", amount: 40 } })
+  createRecord(p.writer(), "invoice", { fields: { title: "Large", supplier: "s", amount: 400 } })
+  const web = await serve(p.root)
+  const flows = async (id: string) => (await call(web, `/api/flow/records/${id}`)).json.flows
+  assert.deepEqual(await flows("INV-1"), [{ name: "chase", input: "bill", title: "Chase it" }])
+  assert.deepEqual((await flows("INV-2")).map((f: { name: string }) => f.name), ["big", "chase"])
+  assert.deepEqual(await flows("ORD-1"), [])
 })
 
 test("a domain's records screen is checked against the kind", () => {

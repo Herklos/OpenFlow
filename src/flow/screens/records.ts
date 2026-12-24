@@ -46,9 +46,9 @@ export function records(data: ScreenData, screen: RecordsScreen, report: Report)
   const empty = { type: "records" as const, view: screen.view, columns: [], total: 0, rows: [] as RecordRow[], refs: {} }
   if (!def) {
     report.add("kind", `kind "${screen.kind}" is missing or invalid: openflow validate`)
-    return { ...empty, kind: { name: screen.kind, title: screen.kind, statuses: [], fields: {} } }
+    return { ...empty, kind: { name: screen.kind, title: screen.kind, title_field: "title", statuses: [], fields: {} } }
   }
-  const kind = { name: def.name, title: def.title ?? def.name, statuses: def.statuses, fields: def.fields }
+  const kind = { name: def.name, title: def.title ?? def.name, title_field: def.title_field, statuses: def.statuses, fields: def.fields }
   let found: ReturnType<typeof queryRecords>
   try {
     found = queryRecords(data.root, kinds, { kind: def.name, where: screen.where })

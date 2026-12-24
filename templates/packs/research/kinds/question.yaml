@@ -14,4 +14,4 @@ fields:
   confidence: { type: string, title: Confidence in the answer, enum: [low, moderate, high] }
   decision: { type: string, title: Option chosen }
   every_days: { type: number, title: Look again every (days), default: 30 }
-  next_check: { type: string, title: Look again on, format: date }
+  next_check: { type: string, title: Look again on, format: date, deadline: true }

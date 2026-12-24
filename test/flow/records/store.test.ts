@@ -15,6 +15,15 @@ const code = (expected: string, part?: RegExp) => (error: unknown) =>
 const file = (root: string, path: string) => readFileSync(join(root, ".flows", "records", path), "utf8")
 
 describe("kinds", () => {
+  test("deadline goes with a date", () => {
+    const p = records()
+    p.write(".flows/kinds/invoice.yaml", "version: 1\nprefix: INV\nstatuses: [a]\nfields:\n  due: { type: string, format: date, deadline: true }\n  other: { type: string, deadline: true }\n  no: { type: string, format: date, deadline: false }\n")
+    const kind = loadKinds(p.root).find((k) => k.name === "invoice")!
+    assert.deepEqual(kind.problems.map((x) => x.path), ["fields.other.deadline"])
+    p.write(".flows/kinds/invoice.yaml", "version: 1\nprefix: INV\nstatuses: [a]\nfields:\n  due: { type: string, format: date, deadline: true }\n  no: { type: string, format: date, deadline: false }\n")
+    assert.deepEqual(loadKinds(p.root).find((k) => k.name === "invoice")!.def!.fields, { due: { type: "string", format: "date", deadline: true }, no: { type: "string", format: "date" } })
+  })
+
   test("problems name their line, and a broken kind hides no other", () => {
     const p = records()
     p.write(".flows/kinds/bad.yaml", "version: 1\nprefix: inv\nstatuses: []\nfields:\n  title: { type: string }\n  other: { type: link, kind: nothing }\n")

@@ -13,6 +13,8 @@ export type Screen = { id: string; title?: string; flows?: string[] } & (
   | { type: "needs" }
   | { type: "connectors" }
   | { type: "metrics"; days: number }
+  /** Numbers over the records of one kind, and the same number per group or period. */
+  | { type: "figures"; kind: string; where?: string; figures: Figure[]; by?: { field: string; every?: Period }; measure: Measure }
   /** A page to start a flow from. `flow` is needed in a domain with more than one flow. */
   | { type: "form"; flow?: string; intro?: string; submit?: string }
   /** What runs wrote, read as pages. `value` is an expression; runs where it is null or fails are left out. */
@@ -29,7 +31,8 @@ export type DashboardBlock = { screen: string; width: "full" | "half" | "third" 
 export type RecordView = "board" | "table" | "calendar" | "tree"
 
 // ---- records: .flows/kinds/<kind>.yaml describes them, .flows/records/<kind>/<id>.md holds one each -----------
-export type FieldSpec = InputSpec | { type: "link"; kind: string; many?: boolean; description?: string; required?: boolean }
+/** `deadline`: a date field whose day an open record should not pass. A record past it is shown as late. */
+export type FieldSpec = (InputSpec & { deadline?: boolean }) | { type: "link"; kind: string; many?: boolean; description?: string; required?: boolean }
 export type RecordStatus = { id: string; title?: string; done?: boolean }
 export type KindDef = { version: 1; name: string; title?: string; description?: string; prefix: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec>; title_field: string }
 export type LoadedKind = { name: string; file: string; def?: KindDef; problems: Problem[]; hash: string }
@@ -95,3 +98,9 @@ export type Connection = { title?: string; timeout_ms?: number } & (
 )
 export type NotifyOn = "needs" | "failed" | "succeeded" | "paused"
 export type Notify = { on: NotifyOn[]; flows?: string[] } & ({ command: string[] } | { url: string; secret_env?: string })
+
+export type FigureAs = "count" | "sum" | "average" | "min" | "max"
+/** `of` is a field; `count` takes none. */
+export type Measure = { of?: string; as: FigureAs }
+export type Figure = Measure & { title: string; where?: string }
+export type Period = "week" | "month" | "quarter" | "year"

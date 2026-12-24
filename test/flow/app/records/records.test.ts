@@ -1,8 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { createGesture, meanwhile, startDraft, updateGesture } from "../../../apps/openflow/src/records/model/form.ts"
-import { applyPending, buildTree, columnId, dayOf, defaultColumns, groupColumns, moveChange, moveGesture, recordDays, selfLink, type TreeNode } from "../../../apps/openflow/src/records/model/records.ts"
-import type { FlowRecord, Gesture, KindDef } from "../../../src/flow/types.ts"
+import { createGesture, meanwhile, startDraft, updateGesture } from "../../../../apps/openflow/src/records/model/form.ts"
+import { applyPending, buildTree, columnId, dayOf, defaultColumns, groupColumns, moveChange, moveGesture, recordDays, selfLink, type TreeNode } from "../../../../apps/openflow/src/records/model/records.ts"
+import type { FlowRecord, Gesture, KindDef } from "../../../../src/flow/types.ts"
 
 const kind: KindDef = {
   version: 1, name: "task", prefix: "T", title_field: "title",

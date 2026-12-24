@@ -54,23 +54,24 @@ export function bodyValue(text: string): Plain | undefined {
 /** Status codes typed with commas. */
 export const codes = (text: string): number[] => text.split(",").map((s) => s.trim()).filter((s) => /^[1-5]\d\d$/.test(s)).map(Number)
 
-export const RECORD_ACTIONS = ["create", "update", "get", "find", "delete"] as const
+export const RECORD_ACTIONS = ["create", "update", "get", "find", "delete", "note"] as const
 const USES: Record<string, string[]> = {
   create: ["fields", "body"],
   update: ["record", "fields", "body"],
   get: ["record"],
   find: ["where", "sort", "limit"],
   delete: ["record"],
+  note: ["record", "text"],
 }
 export const uses = (action: string, key: string): boolean => (USES[action] ?? []).includes(key)
 /** The keys an action has no use for, to take out when the action changes. */
-export const unused = (action: string): string[] => ["record", "fields", "body", "where", "sort", "limit"].filter((key) => !uses(action, key))
+export const unused = (action: string): string[] => ["record", "fields", "body", "text", "where", "sort", "limit"].filter((key) => !uses(action, key))
 
 /** Functions that expressions know, offered beside the values of earlier steps. */
 export const FUNCTIONS = [
-  "today()", "now()", "date(x)", "add_days(date, n)", "days_between(a, b)", "format_date(date, pattern)",
+  "today()", "now()", "date(x)", "is_date(x)", "add_days(date, n)", "days_between(a, b)", "format_date(date, pattern)",
   "sum(list)", "min(list)", "max(list)", "avg(list)", "round(x)", "abs(x)", "number(x)",
   "pluck(list, key)", "where(list, key, value)", "unique(list)", "sort_by(list, key)", "group_by(list, key)",
-  "range(n)", "concat(a, b)", "merge(a, b)", "keys(map)", "values(map)", "slice(list, from, to)",
+  "count(list, key, value)", "difference(a, b)", "lines(list, text)", "money(x, currency)", "or(a, b)", "range(n)", "concat(a, b)", "merge(a, b)", "keys(map)", "values(map)", "slice(list, from, to)",
   "split(text, separator)", "replace(text, from, to)", "trim(text)", "slug(text)",
 ]

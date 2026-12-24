@@ -1,0 +1,28 @@
+// Above a records screen of a domain or a flow: its filters, and New.
+import { useState } from "react"
+import { FilterButton, FilterPanel, useFilterPanel } from "../../blocks/filters"
+import { useFlow } from "../../api/live.tsx"
+import { Button } from "../../ui/button"
+import { startValues } from "../model/filters.ts"
+import type { RecordsData } from "../model/records.ts"
+import { NewRecord } from "../new-record"
+import { useRecordFilters } from "./use-record-filters.ts"
+import "../../styles/records/records.css"
+
+export function RecordsTools({ data }: { data: RecordsData }) {
+  const { blocked } = useFlow()
+  const { kind } = data
+  const filters = useRecordFilters(kind, data.records, data.refs)
+  const panel = useFilterPanel()
+  const [adding, setAdding] = useState(false)
+  return (
+    <>
+      <div className="of-rec-tools">
+        <FilterButton open={panel.open} count={filters.words.length} controls={panel.id} onPress={panel.toggle} />
+        <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setAdding(true)}>New {kind.name.replace(/[-_]/g, " ")}</Button>
+      </div>
+      <FilterPanel id={panel.id} open={panel.open} fields={filters.fields} value={filters.value} words={filters.words} onChange={filters.change} />
+      <NewRecord kind={kind} start={startValues(filters.value)} open={adding} onClose={() => setAdding(false)} />
+    </>
+  )
+}

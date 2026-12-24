@@ -10,6 +10,6 @@ statuses:
 fields:
   type: { type: string, enum: [task, idea, reference, decision], default: task }
   detail: { type: string, format: multiline }
-  due: { type: string, format: date }
+  due: { type: string, format: date, deadline: true }
   goal: { type: link, kind: goal }
   trip: { type: link, kind: trip }

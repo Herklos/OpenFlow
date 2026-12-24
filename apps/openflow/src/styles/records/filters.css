@@ -1,0 +1,6 @@
+.of-filters { display: flex; flex-direction: column; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--groove); background: var(--panel); }
+.of-filters .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 12px; }
+.of-filters label { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--ink2); }
+.of-filters .used { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
+.of-filters .used li { display: flex; align-items: center; gap: 2px; padding-left: 10px; border: 1px solid var(--groove); border-radius: 6px; background: var(--plate); font-size: 13px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 599px) { .of-filters .fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }

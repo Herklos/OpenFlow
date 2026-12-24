@@ -76,3 +76,9 @@ a[dir].of-rec-kind, .of-rec-kind { display: grid; grid-template-columns: minmax(
 .of-rec-picker .found button:hover, .of-rec-picker .found button:focus-visible { background: var(--hover); }
 .of-rec-picker .found p { padding: 8px 10px; font-size: 13px; color: var(--ink2); }
 .of-rec .of-section-head h2 { font-size: 18px; line-height: 24px; }
+.of-late { display: block; text-align: left; font-size: 12px; line-height: 16px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+.of-rec-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px 16px 0; }
+.of-rec-tools + .of-filters { margin-top: 8px; border-top: 1px solid var(--groove); }
+.of-cal-run.late { font-weight: 800; }
+.of-bulk { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--ink); border-radius: 6px; background: var(--plate); font-size: 13px; }
+.of-bulk ul { margin: 0; padding-left: 18px; }

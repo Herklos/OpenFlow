@@ -1,0 +1,24 @@
+/* A conversation as a log: the side column says who and when. */
+.of-talk { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.of-talk .log { max-height: min(60vh, 560px); overflow: auto; border: 1px solid var(--groove); border-radius: 10px; background: var(--plate); font-size: 15px; line-height: 22px; }
+.of-talk .log > li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 16px; padding: 12px 16px; }
+.of-talk .log > li + li { border-top: 1px solid var(--groove); }
+.of-talk .log > li.own { background: var(--hover); }
+.of-talk .log .of-prompt-text { max-width: 72ch; }
+.of-talk .by { font-size: 13px; line-height: 22px; color: var(--ink2); overflow-wrap: anywhere; }
+.of-talk .by b { display: block; font-weight: 800; color: var(--ink); }
+.of-talk .busy { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); }
+.of-talk .busy:empty { display: none; }
+.of-talk .busy .of-mark { color: var(--running); }
+.of-talk .say { display: flex; flex-direction: column; gap: 8px; }
+.of-talk .say textarea { width: 100%; box-sizing: border-box; font-size: 16px; line-height: 22px; }
+.of-talk .send { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.of-talk-end { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--groove); }
+.of-talk-end h4 { margin: 0; font-size: 15px; line-height: 22px; font-weight: 800; }
+@container (max-width: 480px) {
+  .of-talk .log > li { grid-template-columns: minmax(0, 1fr); padding: 10px 12px; }
+  .of-talk .by b { display: inline; }
+}
+@media (max-width: 599px) {
+  .of-talk .keys { display: none; }
+}
