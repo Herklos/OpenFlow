@@ -38,6 +38,10 @@ nodes:
       properties:
         verdict: { type: string, enum: [problem, ok] }
         notes: { type: string }
+  lines:
+    type: set
+    for_each: { items: nodes.plan.output.lessons }
+    values: { text: "{{ index + 1 }}. {{ item.title }}: {{ item.objective }}" }
   approve:
     type: human
     prompt: |
@@ -51,7 +55,8 @@ nodes:
       Rubric:
       {{ nodes.plan.output.rubric }}
 
-      Lessons: {{ join(pluck(nodes.plan.output.lessons, 'title'), '; ') }}
+      {{ join(pluck(nodes.lines.output, 'text'), '\n') }}
+
       Alignment: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
     options:
       - { id: create, label: Create the course }
@@ -80,7 +85,7 @@ nodes:
       minutes: "{{ inputs.minutes }}"
   stop: { type: set, values: { created: false } }
 edges:
-  - plan -> check -> approve
+  - plan -> check -> lines -> approve
   - { from: approve, to: save, when: "output.choice == 'create'" }
   - save -> lessons
   - { from: approve, to: plan, when: "output.choice == 'redo'", loop: { max: 3 } }
