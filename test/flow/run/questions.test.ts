@@ -82,3 +82,34 @@ test("an option whose when is false is not offered, not even to on_due", async (
 test("validate checks the expression of an option", () => {
   assert.match(errors(parse(WHEN.replace("inputs.amount < 100,", "inputs.amout <,"))).join("\n"), /options\.0\.when/)
 })
+
+const NEEDS = `
+version: 1
+nodes:
+  ask:
+    type: human
+    prompt: "ok?"
+    options: [ approve, { id: reject, requires: [reason] } ]
+    fields: { reason: { type: string } }
+`
+
+test("an option that requires a field is refused without it, before anything is journaled", async () => {
+  const p = project({ f: NEEDS })
+  const engine = await p.engine()
+  const id = await start(engine, "f")
+  await engine.idle(id)
+  assert.deepEqual(engine.needs()[0]!.request.options[1]!.requires, ["reason"])
+  const before = engine.get(id)!.seq
+  for (const fields of [{}, { reason: "" }]) {
+    const refused = await engine.apply({ type: "decide", run: id, node: "ask", choice: "reject", fields })
+    assert.ok(!refused.ok && refused.message === '"reject" needs the field "reason" filled in', JSON.stringify(refused))
+  }
+  assert.equal(engine.get(id)!.seq, before)
+  await send(engine, { type: "decide", run: id, node: "ask", choice: "reject", fields: { reason: "late" } })
+  assert.equal(engine.get(id)!.status, "succeeded")
+})
+
+test("validate checks what an option requires", () => {
+  assert.match(errors(parse(NEEDS.replace("[reason]", "[resaon]"))).join("\n"), /no field "resaon", did you mean "reason"/)
+  assert.match(errors(parse(NEEDS.replace("    fields", "    due: 1d\n    on_due: reject\n    fields"))).join("\n"), /"reject" requires "reason"/)
+})

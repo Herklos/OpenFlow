@@ -3,7 +3,7 @@ import { globProblem } from "../run/artifacts/glob.ts"
 import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
 import { saved, timing, waiting } from "./auto/timing.ts"
-import { at, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
+import { at, didYouMean, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
 import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.ts"
@@ -207,6 +207,9 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     const asked = { options: humanOptions(reader), fields: inputSpecs(problems, at(path, "fields"), reader.object("fields") ?? {}, (where, value) => checkTemplate(ctx, where, value, { item })) }
     asked.options.forEach((option, i) => {
       if (option.when !== undefined) checkExpression(ctx, at(path, `options.${i}.when`), option.when, { item })
+      for (const name of option.requires ?? []) {
+        if (!Object.hasOwn(asked.fields, name)) problems.error(at(path, `options.${i}.requires`), `no field "${name}"${didYouMean(name, Object.keys(asked.fields))}: add it under \`fields\``)
+      }
     })
     return { ...base, type, prompt: template("prompt", prompt ?? ""), ...asked, ...timing(ctx, reader, item, asked) }
   }

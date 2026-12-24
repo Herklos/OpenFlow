@@ -70,6 +70,12 @@ export function timing(ctx: RefContext, reader: Reader, item: boolean, node: Pic
   if (reader.get("due") === undefined) ctx.problems.error(path, "needs `due`")
   const needed = Object.entries(node.fields).filter(([, spec]) => spec.required && (spec.default === undefined || isTemplated(spec.default))).map(([name]) => name)
   if (needed.length) ctx.problems.error(path, `nobody fills in the required field "${needed[0]}" when the date passes: give it a default written out`)
+  const wanted = node.options.find((o) => o.id === chosen)?.requires ?? []
+  const unfilled = wanted.find((name) => {
+    const value = node.fields[name]?.default
+    return value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length) || isTemplated(value)
+  })
+  if (unfilled !== undefined) ctx.problems.error(path, `"${chosen}" requires "${unfilled}", which nobody fills in when the date passes: give it a default written out`)
   result.on_due = chosen
   return result
 }

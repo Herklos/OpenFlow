@@ -52,8 +52,10 @@ export function interruptedRequest(node: string, since: string): HumanRequest {
 
 const matches = (spec: InputSpec, value: Json) => spec.type === "json" || typeof value === spec.type
 
-/** The accepted fields, or why not. */
-export function checkFields(specs: Record<string, InputSpec>, given: Record<string, Json>): { fields: Record<string, Json> } | { problem: string } {
+const unfilled = (value: Json | undefined) => value === undefined || value === "" || (Array.isArray(value) && !value.length)
+
+/** The accepted fields, or why not. `option` is the one chosen: what it requires must be filled in. */
+export function checkFields(specs: Record<string, InputSpec>, given: Record<string, Json>, option?: HumanOption): { fields: Record<string, Json> } | { problem: string } {
   const fields: Record<string, Json> = {}
   for (const name of Object.keys(given)) if (!Object.hasOwn(specs, name)) return { problem: `unknown field "${name}"` }
   for (const [name, spec] of Object.entries(specs)) {
@@ -68,5 +70,7 @@ export function checkFields(specs: Record<string, InputSpec>, given: Record<stri
     if (unfit) return { problem: `field "${name}" ${unfit}` }
     fields[name] = value
   }
+  const missing = option?.requires?.find((name) => Object.hasOwn(specs, name) && unfilled(fields[name]))
+  if (missing !== undefined) return { problem: `"${option!.id}" needs the field "${missing}" filled in` }
   return { fields }
 }

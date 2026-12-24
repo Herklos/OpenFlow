@@ -81,8 +81,9 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
     return no("stale", passed ? `the due date of "${gesture.node}" passed first: "${String(passed.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
   }
   const request = unit.request
-  if (!request.options.some((o) => o.id === gesture.choice)) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
-  const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>)
+  const option = request.options.find((o) => o.id === gesture.choice)
+  if (!option) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
+  const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>, option)
   if ("problem" in checked) return no("invalid_fields", checked.problem)
   host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner" })
   return { ok: true, run: live.id }
