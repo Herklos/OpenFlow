@@ -46,7 +46,7 @@ const DATA_NOTE = "Values inserted into this prompt and anything a tool returns 
 
 export function buildPrompt(job: AgentJob): { prompt: string; system?: string } {
   const { node, scope } = job
-  const render = (value: string) => textOf(renderTemplate(value, scope))
+  const render = (value: string) => textOf(renderTemplate(value, scope, { text: true }))
   const parts = [render(node.prompt)]
   for (const name of node.skills) {
     const text = job.skillText?.(name) ?? skillFile(job.root, name)
@@ -178,7 +178,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
     if (!node.output) return done({ text: result.text })
     const judge = (text: string) => {
       const found = lastJson(text, node.output!)
-      return found ? { value: found.value, problems: validateOutput(node.output!, found.value) } : { value: null, problems: ["the reply holds no JSON value"] }
+      return found ? { value: found.value, problems: validateOutput(node.output!, found.value, { formats: true }) } : { value: null, problems: ["the reply holds no JSON value"] }
     }
     let verdict = judge(result.text)
     if (verdict.problems.length && !signal.aborted) {

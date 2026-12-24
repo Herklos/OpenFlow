@@ -5,6 +5,7 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { boardRoot } from "../root.ts"
 import { effectiveSandboxDirs, ENV_NAME, protectedPaths, readDenies, sandboxEnv, sandboxStatus, shellEffect, wrapShell, writesProtected, type Rule } from "../sandbox.ts"
+import { secretsPath } from "./connect/secrets.ts"
 import { loadConfig, loadFlows } from "./def/index.ts"
 import { writeGesture } from "./host/inbox.ts"
 import { listRuns, readRun } from "./run/index.ts"
@@ -160,7 +161,7 @@ export default {
       loaded = { ...loaded, env_allow: [...loaded.env_allow, ...nodeEnv(e.env)] }
       for (const k of Object.keys(e.env)) if (k === "OPENCODE" || k.startsWith("OPENCODE_") || k.startsWith("OB_SB_")) e.env[k] = undefined
       const dirs = effectiveSandboxDirs([flowsDir, ...protectedPaths(root, process.env)])
-      const denied = effectiveSandboxDirs(readDenies(process.env, loaded.deny_read, loaded.allow_read).active)
+      const denied = effectiveSandboxDirs(readDenies(process.env, [...loaded.deny_read, secretsPath(root)], loaded.allow_read).active)
       const command = e.command
       Object.assign(e.env, sandboxEnv(dirs, process.platform, denied, loaded))
       e.command = wrapShell(command, e.shell || "/bin/bash", dirs, process.platform, denied, loaded)

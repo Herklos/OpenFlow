@@ -15,12 +15,14 @@ export class HttpError extends Error {
   readonly code: string
   readonly next?: string
   readonly problems?: Problem[]
-  constructor(status: number, code: string, message: string, extra: { next?: string; problems?: Problem[] } = {}) {
+  readonly writes?: ErrorPayload["writes"]
+  constructor(status: number, code: string, message: string, extra: { next?: string; problems?: Problem[]; writes?: ErrorPayload["writes"] } = {}) {
     super(message)
     this.status = status
     this.code = code
     this.next = extra.next
     this.problems = extra.problems
+    this.writes = extra.writes
   }
 }
 
@@ -28,7 +30,7 @@ export type Reply = { status: number; body: unknown }
 export const ok = (body: unknown): Reply => ({ status: 200, body })
 
 export function errorReply(error: HttpError): Reply {
-  const body: ErrorPayload = { error: error.code, message: error.message, next: error.next, problems: error.problems }
+  const body: ErrorPayload = { error: error.code, message: error.message, next: error.next, problems: error.problems, writes: error.writes }
   return { status: error.status, body }
 }
 

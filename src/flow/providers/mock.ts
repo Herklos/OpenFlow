@@ -33,9 +33,19 @@ export function findSchema(text: string): OutputSchema | undefined {
   return found
 }
 
+const SAMPLES: [string, string][] = [
+  ["datetime", "2026-01-01T00:00"], ["ISO 8601", "2026-01-01T00:00"], ["date", "2026-01-01"], ["YYYY-MM-DD", "2026-01-01"],
+  ["email", "mock@example.com"], ["url", "https://example.com"], ["http or https URL", "https://example.com"],
+]
+
 export function minimal(schema: OutputSchema): Json {
   if (schema.enum?.length) return schema.enum[0]!
-  if (schema.type === "string") return "mock"
+  if (schema.type === "string") {
+    // The schema read back from a prompt has no `format`, only the words that stand for it.
+    const about = `${schema.format ?? ""} ${schema.description ?? ""}`
+    const found = SAMPLES.find(([marker]) => about.includes(marker))
+    return found ? found[1] : "mock"
+  }
   if (schema.type === "number") return 0
   if (schema.type === "boolean") return false
   if (schema.type === "array") return []

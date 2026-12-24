@@ -21,6 +21,8 @@ export type Expect = {
   path?: string[]
   skipped?: string[]
   outputs?: Record<string, Json>
+  /** Records there after the run: each entry is a part of one of that kind. An empty list: none of that kind. */
+  records?: Record<string, Record<string, Json>[]>
 }
 
 export type Case = {
@@ -53,7 +55,7 @@ function knownNode(problems: Problems, path: string, def: FlowDef, id: string) {
 }
 
 function expectation(problems: Problems, path: string, def: FlowDef, raw: Record<string, Json>): Expect {
-  knownKeys(problems, path, raw, ["status", "visits", "path", "skipped", "outputs"])
+  knownKeys(problems, path, raw, ["status", "visits", "path", "skipped", "outputs", "records"])
   const reader = new Reader(problems, path, raw)
   const expect: Expect = { status: reader.oneOf("status", STATUSES) ?? "succeeded" }
   const visits = reader.object("visits")
@@ -76,7 +78,17 @@ function expectation(problems: Problems, path: string, def: FlowDef, raw: Record
     knownKeys(problems, at(path, "outputs"), outputs, names)
     expect.outputs = outputs
   }
+  const records = recordLists(problems, at(path, "records"), reader.object("records"))
+  if (records) expect.records = Object.fromEntries(records)
   return expect
+}
+
+function recordLists(problems: Problems, path: string, kinds: Record<string, Json> | undefined): [string, Record<string, Json>[]][] | undefined {
+  return kinds && Object.entries(kinds).flatMap(([kind, list]): [string, Record<string, Json>[]][] => {
+    if (Array.isArray(list) && list.every(isObject)) return [[kind, list as Record<string, Json>[]]]
+    problems.error(at(path, kind), "must be a list of records, each a map of its fields")
+    return []
+  })
 }
 
 function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, raw: Json): Case | undefined {
@@ -102,13 +114,7 @@ function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>,
   const given = reader.get("now")
   const now = typeof given === "string" ? parseWhen(given)?.at.getTime() : undefined
   if (given !== undefined && now === undefined) problems.error(at(path, "now"), 'must be a date or a datetime, such as "2026-01-31T09:00"')
-  const kinds = reader.object("records")
-  const records = kinds && Object.entries(kinds).flatMap(([kind, list]) => {
-    const where = at(at(path, "records"), kind)
-    if (Array.isArray(list) && list.every(isObject)) return list.map((values) => ({ kind, values }))
-    problems.error(where, "must be a list of records, each a map of its fields")
-    return []
-  })
+  const records = recordLists(problems, at(path, "records"), reader.object("records"))?.flatMap(([kind, list]) => list.map((values) => ({ kind, values })))
   return { name: name ?? "", inputs, now, ...(records ? { records } : {}), nodes, expect: expectation(problems, at(path, "expect"), def, reader.object("expect") ?? {}) }
 }
 

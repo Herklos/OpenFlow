@@ -3,7 +3,8 @@ import { brokenLinks } from "../../records/links.ts"
 import { queryRecords } from "../../records/list.ts"
 import { matcher } from "../../records/query.ts"
 import { fileNames, listRecords } from "../../records/store.ts"
-import { listRuns } from "../../run/index.ts"
+import { readRun } from "../../run/index.ts"
+import { runHead, runIds } from "../../run/read.ts"
 import { CliError, oneLine, parse, projectRoot, USAGE, whole, type Command } from "../common.ts"
 import { defOf, kindsOf, line, plain, printProblems } from "./common.ts"
 
@@ -76,14 +77,17 @@ export const search: Command = (context, argv) => {
   const found = queryRecords(root, kindsOf(context, root), { q: words })
   printProblems(context, found.problems.filter((p) => p.severity === "error"))
   const match = matcher(words)
-  const runs = listRuns(root).filter((run) => match(run.id, run.flow, run.title ?? ""))
+  const heads = runIds(root).flatMap((id) => runHead(root, id) ?? []).filter((run) => match(run.id, run.flow, run.title ?? ""))
+  heads.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+  // Only the runs that are printed are read whole, for their status.
+  const runs = (args.flag("json") ? heads : heads.slice(0, SHOWN)).flatMap((head) => readRun(root, head.id) ?? [])
   if (args.flag("json")) {
     context.out(JSON.stringify({ records: found.records.map(plain), runs: runs.map(({ id, flow, title, status }) => ({ id, flow, title, status })) }, null, 2))
     return 0
   }
   for (const record of found.records.slice(0, SHOWN)) context.out(line(record))
   for (const run of runs.slice(0, SHOWN)) context.out(`${run.id}  ${run.status.padEnd(9)} ${run.flow}${run.title ? `  ${oneLine(run.title, 60)}` : ""}`)
-  const more = Math.max(0, found.records.length - SHOWN) + Math.max(0, runs.length - SHOWN)
+  const more = Math.max(0, found.records.length - SHOWN) + Math.max(0, heads.length - SHOWN)
   if (more) context.out(`${more} more: add a word, or use --json`)
   if (!found.records.length && !runs.length) context.out(`nothing has "${oneLine(words)}": records are searched whole, runs by id, flow and title`)
   return 0

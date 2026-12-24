@@ -49,3 +49,22 @@ test("a case has its own records, and never the project's", (t) => {
   assert.equal(wrong.status, 1)
   assert.match(wrong.stdout + wrong.stderr, /records: .*amount/)
 })
+
+test("a case can say what the records are like afterwards", (t) => {
+  const given = "records: { invoice: [ { title: Paper, amount: 40, due: 2026-03-01 } ] }"
+  const expecting = (records: string) => cases(given).replace("outputs: { paid: paid }", `records: ${records}`)
+  const root = project(t, { ".flows/config.yaml": "version: 1\n", ".flows/kinds/invoice.yaml": KIND, ".flows/flows/pay.yaml": FLOW })
+  const run = (records: string) => {
+    mkdirSync(join(root, ".flows/tests"), { recursive: true })
+    writeFileSync(join(root, ".flows/tests/pay.yaml"), expecting(records))
+    const done = spawnSync(process.execPath, [MAIN, "test"], { cwd: root, encoding: "utf8" })
+    return { code: done.status, out: done.stdout + done.stderr }
+  }
+  const good = run("{ invoice: [ { id: INV-1, status: paid, amount: 40 } ] }")
+  assert.equal(good.code, 0, good.out)
+  const wrong = run("{ invoice: [ { id: INV-1, status: open } ] }")
+  assert.equal(wrong.code, 1)
+  assert.match(wrong.out, /records\.invoice\[0\][\s\S]*paid/)
+  assert.match(run("{ invoice: [] }").out, /records\.invoice[\s\S]*none/)
+  assert.match(run("{ invoice: [ { stauts: paid } ] }").out, /no field "stauts"/)
+})

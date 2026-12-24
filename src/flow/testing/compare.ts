@@ -1,6 +1,6 @@
 // What a run did against what the case expected, and what no case reached.
 import { equal } from "../def/expr-eval.ts"
-import type { FlowDef, Json } from "../types.ts"
+import type { FlowDef, FlowRecord, Json } from "../types.ts"
 import type { Case } from "./file.ts"
 import type { CaseRun } from "./run.ts"
 
@@ -33,6 +33,39 @@ export function compare(test: Case, result: CaseRun): Difference | undefined {
   for (const [key, value] of Object.entries(expect.outputs ?? {})) {
     const got = (run.outputs as Record<string, Json> | undefined)?.[key] ?? null
     if (!equal(got, value)) return { what: `outputs.${key}`, expected: value, actual: got }
+  }
+  for (const [kind, wanted] of Object.entries(expect.records ?? {})) {
+    const difference = records(kind, wanted, result.records![kind]!)
+    if (difference) return difference
+  }
+}
+
+const valueOf = (record: FlowRecord, name: string): Json =>
+  name === "id" || name === "title" || name === "status" || name === "body" ? record[name] : record.fields[name] ?? null
+
+/** Each entry is matched by a record of its own; the entry with an `id` is held to that record. */
+function records(kind: string, wanted: Record<string, Json>[], left: FlowRecord[]): Difference | undefined {
+  if (!wanted.length && left.length) return { what: `records.${kind}`, expected: "none", actual: left.map((r) => r.id) }
+  const free = new Set(left)
+  const fits = (record: FlowRecord, entry: Record<string, Json>) => Object.entries(entry).every(([name, value]) => equal(valueOf(record, name), value))
+  // Those with an id first, so that another entry does not take their record.
+  const order = wanted.map((entry, i) => ({ entry, i })).sort((a, b) => Number(b.entry.id !== undefined) - Number(a.entry.id !== undefined))
+  for (const { entry, i } of order) {
+    const found = [...free].find((record) => fits(record, entry))
+    if (found) {
+      free.delete(found)
+      continue
+    }
+    const what = `records.${kind}[${i}]`
+    const same = left.find((record) => record.id === entry.id)
+    // The closest record shows what differs.
+    const near = same ?? [...free].sort((a, b) => score(b, entry) - score(a, entry))[0]
+    if (!near) return { what, expected: entry, actual: left.length ? "every record is matched by another entry" : `no ${kind} record` }
+    return { what, expected: entry, actual: Object.fromEntries([...new Set(["id", ...Object.keys(entry)])].map((name) => [name, valueOf(near, name)])) }
+  }
+
+  function score(record: FlowRecord, entry: Record<string, Json>): number {
+    return Object.entries(entry).filter(([name, value]) => equal(valueOf(record, name), value)).length
   }
 }
 

@@ -75,7 +75,7 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
       return finishAttempt(host, live, at, fail("subflow_failed", messageOf(e)))
     }
   }
-  if (node.type === "record") return finishAttempt(host, live, at, runRecord({ root, node, run: live.id, visit: at.visit, index, scope, now: host.now() }))
+  if (node.type === "record") return finishAttempt(host, live, at, runRecord({ root, node, run: live.id, visit: at.visit, since: meta.since, index, scope, now: host.now() }))
   if (node.type === "http" || node.type === "tool") return startCall(host, live, node, at)
   startProcess(host, live, node, at, worktree)
 }

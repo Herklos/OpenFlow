@@ -78,6 +78,11 @@ export function parseExpression(source: string): Expr {
     for (;;) {
       if (eat(".")) {
         const token = next()
+        // `list.0` is `list[0]`. Two of them, `list.0.1`, arrive as one number.
+        if (token.kind === "num" && /^\d+(\.\d+)?$/.test(token.text)) {
+          for (const index of token.text.split(".")) node = make({ type: "member", object: node, key: { type: "lit", value: Number(index) } }, node)
+          continue
+        }
         if (token.kind !== "name") throw new ExprError(`expected a name after "." at ${token.at}`)
         node = make({ type: "member", object: node, key: { type: "lit", value: token.text } }, node)
       } else if (eat("[")) {

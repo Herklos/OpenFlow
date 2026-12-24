@@ -70,7 +70,19 @@ function publish(path: string, text: string, replace: boolean): boolean {
   }
 }
 
-const sameSource = (a: Source | undefined, b: Source) => !!a && a.run === b.run && a.node === b.node && a.visit === b.visit && a.index === b.index
+/** What an earlier visit of this node, item and run made: the latest one from `since` on. */
+function madeBefore(records: StoredRecord[], at: Source, since: number): StoredRecord | undefined {
+  const same = records.filter(({ source: s }) => s && s.run === at.run && s.node === at.node && s.index === at.index && s.visit >= since && s.visit <= at.visit)
+  return same.sort((a, b) => b.source!.visit - a.source!.visit)[0]
+}
+
+/** A record made again takes the new values. A title that came from `title_field` follows it. */
+function retake(writer: Writer, def: KindDef, made: StoredRecord, values: Values): StoredRecord {
+  const given = separate(values)
+  const from = def.title_field === "title" ? undefined : given.fields[def.title_field]
+  const follows = isEmpty(given.title) && !isEmpty(from) && made.title === String(made.fields[def.title_field] ?? "")
+  return updateRecord(writer, def.name, made.id, follows ? { ...values, title: from } : values)
+}
 
 function read(root: string, def: KindDef, id: string): StoredRecord {
   const found = getRecord(root, def, id)
@@ -78,12 +90,15 @@ function read(root: string, def: KindDef, id: string): StoredRecord {
   return found.record
 }
 
-/** With `source`, the record an earlier try of the same attempt made is returned instead of a second one. */
-export function createRecord(writer: Writer, kind: string, values: Values, source?: Source): StoredRecord {
+/**
+ * With `source`, no second record is made for the same node and item of a run: an earlier try of the same visit returns
+ * what it made, and an earlier visit from `since` on (a retried run) has its record updated.
+ */
+export function createRecord(writer: Writer, kind: string, values: Values, source?: Source, since = source?.visit ?? 1): StoredRecord {
   const def = pickKind(writer.kinds, kind)
   if (source) {
-    const made = listRecords(writer.root, kind, writer.kinds).records.find((r) => sameSource(r.source, source))
-    if (made) return made
+    const made = madeBefore(listRecords(writer.root, kind, writer.kinds).records, source, since)
+    if (made) return made.source!.visit === source.visit ? made : retake(writer, def, made, values)
   }
   const given = separate(values)
   const fields: Record<string, Json> = {}

@@ -8,7 +8,8 @@ import { open, place, readBody } from "../../connect/request.ts"
 import { secretStates } from "../../connect/secrets.ts"
 import { addQuery, buildUrl, renderSecret, renderUrl } from "../../connect/template.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
-import type { Connection, FlowsConfig, HttpNode, Json } from "../../types.ts"
+import type { Artifact, Connection, FlowsConfig, HttpNode, Json } from "../../types.ts"
+import { mimeOf } from "../artifacts/types.ts"
 import { nodeDir, runDir } from "../journal.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
@@ -80,14 +81,18 @@ const fileName = (disposition: string | null, url: URL): string => {
   return last.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._]+/, "").slice(-100) || "body"
 }
 
-function saveFile(job: ConnectJob<HttpNode>, response: Response, url: URL, bytes: Buffer): Json {
+/** Kept where `artifacts` keeps its files, so it is listed, served and copied like them. */
+function saveFile(job: ConnectJob<HttpNode>, response: Response, url: URL, bytes: Buffer): { value: Json; artifact: Artifact } {
   const prefix = job.index === undefined ? `${job.visit}` : `${job.visit}.${job.index}`
   const name = fileName(response.headers.get("content-disposition"), url)
-  const path = `files/${job.node.id}/${prefix}-${name}`
-  mkdirSync(join(runDir(job.root, job.run), "files", job.node.id), { recursive: true })
+  const path = `files/${job.node.id}/${prefix}/${name}`
+  mkdirSync(join(runDir(job.root, job.run), "files", job.node.id, prefix), { recursive: true })
   const content = maskBytes(bytes)
   writeFileSync(join(runDir(job.root, job.run), path), content)
-  return { name, path, size: content.length, type: response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream" }
+  const type = response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream"
+  const known = mimeOf(name)
+  const artifact: Artifact = { name, path, size: content.length, type: known === "application/octet-stream" ? type : known, visit: job.visit, ...(job.index === undefined ? {} : { index: job.index }) }
+  return { value: { name, path, size: content.length, type }, artifact }
 }
 
 function parseBody(job: ConnectJob<HttpNode>, response: Response, bytes: Buffer): Json {
@@ -133,10 +138,11 @@ async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (li
     if (after !== undefined) outcome.error!.retry_after_ms = after
     return { ...outcome, output: output(parsed) }
   }
-  const value = node.output_as === "file" ? saveFile(job, response, opened.url, bytes) : node.method === "HEAD" ? null : parseBody(job, response, bytes)
+  const file = node.output_as === "file" ? saveFile(job, response, opened.url, bytes) : undefined
+  const value = file ? file.value : node.method === "HEAD" ? null : parseBody(job, response, bytes)
   const problems = node.output ? validateOutput(node.output, value) : []
   if (problems.length) return { ...fail("invalid_output", problems.join("; "), !write), output: output(value) }
-  return { status: "succeeded", output: output(value) }
+  return { status: "succeeded", output: output(value), ...(file ? { artifacts: [file.artifact] } : {}) }
 }
 
 /** What a failed call gives. A write that may have left is never tried again by itself. */

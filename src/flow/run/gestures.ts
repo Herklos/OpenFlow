@@ -1,8 +1,8 @@
 // Owner gestures. Each is checked against the folded state, then journaled.
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
-import { forwardIn, loopRegion } from "../def/index.ts"
 import { applyRecord } from "../records/gesture.ts"
+import { resendMessage, resends, retryPlan } from "./items/resend.ts"
 import type { FlowDef, Gesture, Json, RunState } from "../types.ts"
 import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
@@ -14,7 +14,7 @@ import { newRunId, type Host, type Live } from "./live.ts"
 /** What only the host adds to a start: a gesture from the inbox cannot carry these. */
 export type HostStart = Omit<Extract<Gesture, { type: "start" }>, "trigger"> & { trigger?: RunState["trigger"]; cause?: RunState["cause"] }
 
-export type Applied = { ok: true; run?: string; data?: Json } | { ok: false; error: string; message: string }
+export type Applied = { ok: true; run?: string; data?: Json } | { ok: false; error: string; message: string; data?: Json }
 
 export type GestureHost = Host & {
   live(id: string): Live | undefined
@@ -88,35 +88,17 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   return { ok: true, run: live.id }
 }
 
-function retryTargets(run: RunState, node?: string): string[] {
-  if (node) return [node]
-  if (run.error?.node) return [run.error.node]
-  const found = run.def.nodes.map((n) => n.id).filter((id) => run.nodes[id]!.status === "failed" || run.nodes[id]!.status === "cancelled")
-  // A run that went past failed items (`allow_failed`) retries the nodes that have them.
-  return found.length ? found : run.def.nodes.map((n) => n.id).filter((id) => run.nodes[id]!.failed?.length)
-}
-
 function retry(host: GestureHost, gesture: Extract<Gesture, { type: "retry" }>): Applied {
   const run = host.lookup(gesture.run)
   if (!run) return no("unknown_run", `no run ${gesture.run}`)
   if (!TERMINAL.has(run.status)) return no("not_finished", `run ${run.id} is still ${run.status}`)
   if (run.parent) return no("child_run", `retry the parent run ${run.parent.run}`)
-  const targets = retryTargets(run, gesture.node)
-  if (!targets.length) return no("no_node", "name the node to retry from")
-  const unknown = targets.find((id) => !run.nodes[id])
-  if (unknown) return no("unknown_node", `no node "${unknown}"`)
-  const unreached = targets.find((id) => run.nodes[id]!.visit === 0 && forwardIn(run.def, id).some((e) => run.edges[e.id]!.status === "pending"))
-  if (unreached) return no("not_reached", `the run never got to "${unreached}"`)
-  // Work that the end of the run cut off, or left failed with nowhere to go, would block joins for ever.
-  const stuck = run.def.nodes.map((n) => n.id).filter((id) => {
-    const state = run.nodes[id]!.status
-    const handled = run.def.edges.some((e) => e.from === id && run.edges[e.id]!.status === "taken")
-    return state === "cancelled" || (state === "failed" && !handled)
-  })
-  const reset = new Set([...targets, ...stuck].flatMap((id) => [id, ...loopRegion(run.def, id)]))
+  const plan = retryPlan(run, gesture.node)
+  if ("error" in plan) return no(plan.error, plan.message)
+  const again = gesture.resend ? [] : resends((id) => host.lookup(id), run, plan.reset, !!gesture.all)
+  if (again.length) return { ok: false, error: "resends_writes", message: resendMessage(again), data: again }
   const live = host.reopen(run.id)
   if (!live) return no("unknown_run", `no run ${gesture.run}`)
-  const downstream = new Set(targets.flatMap((id) => loopRegion(run.def, id).filter((other) => other !== id)))
-  host.emit(live, "run_retried", { node: gesture.node, reset: [...reset], forced: targets.filter((id) => !downstream.has(id)), ...(gesture.all ? { all: true } : {}) })
+  host.emit(live, "run_retried", { node: gesture.node, reset: plan.reset, forced: plan.forced, ...(gesture.all ? { all: true } : {}) })
   return { ok: true, run: run.id }
 }

@@ -30,6 +30,7 @@ test("kinds, record new, set, show, records, search, check and delete", (t) => {
   assert.match(ok("records", "invoice", "--where", "record.amount > 10", "--sort", "-amount"), /INV-1 +approved +Acme March/)
   assert.equal(JSON.parse(ok("records", "--json")).length, 2)
   assert.match(ok("search", "chairs"), /INV-1/)
+  assert.match(ok("search", "no-such-run-or-record"), /nothing has/)
   assert.match(ok("records", "check"), /2 records checked, all fit their kinds/)
   assert.match(ok("validate"), /kind invoice: ok/)
 
@@ -92,4 +93,11 @@ test("commands beside a running host go through it", async (t) => {
   await p.up()
   await crowd(p.root)
   assert.equal(readdirSync(join(p.root, ".flows", "inbox", "results")).length, 9, "the host applied every change")
+})
+
+test("search finds a run by its title", (t) => {
+  const p = project(t, { say: "version: 1\ninputs: { what: { type: string, required: true } }\nnodes:\n  a: { type: set, values: {} }\n" })
+  const run = (...args: string[]) => p.cli(args)
+  assert.equal(run("run", "say", "what=Purple chairs").code, 0)
+  assert.match(run("search", "purple").out, /^r-\S+\s+succeeded\s+say\s+Purple chairs\n$/)
 })

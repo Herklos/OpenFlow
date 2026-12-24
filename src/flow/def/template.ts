@@ -34,29 +34,43 @@ export function segments(source: string): Segment[] {
 
 export const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`
 
-function renderString(source: string, scope: Record<string, unknown>, shell: boolean): Json {
+const ALONE_BEFORE = /(^|\n)[ \t]*$/
+const ALONE_AFTER = /^[ \t]*(\r?\n|$)/
+
+/** `text`: a line that holds one placeholder which gives empty text is left out. */
+function renderString(source: string, scope: Record<string, unknown>, shell: boolean, text: boolean): Json {
   if (!source.includes("{{")) return source
   const parts = segments(source)
   const only = parts.length === 1 ? parts[0]! : undefined
   if (!shell && only && "expr" in only) return run(parseExpression(only.expr), scope)
   const unsafe = shell ? unsafePlaceholders(source, parts) : []
   let out = ""
+  let dropped = false
   for (const part of parts) {
-    if ("text" in part) { out += part.text; continue }
+    if ("text" in part) {
+      out += dropped ? part.text.replace(ALONE_AFTER, "") : part.text
+      dropped = false
+      continue
+    }
     const node = parseExpression(part.expr)
     const value = format(run(node, scope))
     const raw = node.type === "call" && node.fn === "raw"
-    if (!shell || raw) out += value
+    if (text && value === "" && ALONE_BEFORE.test(source.slice(0, part.start)) && ALONE_AFTER.test(source.slice(part.end))) {
+      out = out.replace(/[ \t]*$/, "")
+      // Nothing follows on a last line, so the newline before it goes instead.
+      if (!source.slice(part.end).includes("\n")) out = out.replace(/\r?\n$/, "")
+      dropped = true
+    } else if (!shell || raw) out += value
     else if (unsafe.includes(part.start)) throw new ExprError(`{{ ${part.expr} }} is inside quotes, a comment, a heredoc or after "$" or "\\"; it cannot be quoted safely there`)
     else out += shellQuote(value)
   }
   return out
 }
 
-export function renderTemplate(value: Json, scope: Record<string, unknown>, opts: { shell?: boolean } = {}): Json {
+export function renderTemplate(value: Json, scope: Record<string, unknown>, opts: { shell?: boolean; /** A prompt or a record body. */ text?: boolean } = {}): Json {
   const render = (item: Json, depth: number): Json => {
     if (depth > 100) throw new ExprError("template value is nested too deeply")
-    if (typeof item === "string") return renderString(item, scope, opts.shell === true)
+    if (typeof item === "string") return renderString(item, scope, opts.shell === true, opts.text === true)
     if (Array.isArray(item)) return item.map((child) => render(child, depth + 1))
     if (isObject(item)) return Object.fromEntries(Object.entries(item).map(([key, child]) => [key, render(child, depth + 1)]))
     return item

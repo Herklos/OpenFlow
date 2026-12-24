@@ -70,6 +70,7 @@ test("inputs as name=value, the usage of a flow, and suggestions", (t) => {
   assert.match(missing.err, /inputs\.issue: is required\nusage: openflow run review issue=<string> \[rounds=<number>\]\n +issue +string, required +What is broken/)
   assert.equal(p.cli(["run", "review", "issue=crash"]).code, 3)
   assert.match(p.cli(["run", "reveiw"]).err, /no flow reveiw, did you mean "review"\?/)
+  assert.match(p.cli(["run", "zzzz"]).err, /no flow zzzz: openflow list shows them/)
   assert.match(p.cli(["show", "reviw"]).err, /did you mean "review"/)
   assert.match(p.cli(["statsu"]).err, /unknown command: statsu, did you mean "status"\?/)
   const help = p.cli(["decide", "--help"])
@@ -109,6 +110,12 @@ test("list shows triggers, show prints Mermaid, new writes a flow that runs", (t
   assert.equal(p.cli(["new", "copy", "--from", "nightly"]).code, 0)
   assert.match(readFileSync(join(p.root, ".flows/flows/copy.yaml"), "utf8"), /every: 1d/)
   assert.match(p.cli(["new", "x", "--from", "nightli"]).err, /did you mean "nightly"/)
+  assert.equal(p.cli(["new", "--kind", "invoice"]).code, 0)
+  assert.match(p.cli(["new", "--kind", "inventory"]).out, /created/)
+  assert.match(readFileSync(join(p.root, ".flows/kinds/inventory.yaml"), "utf8"), /prefix: INVE\n/)
+  assert.equal(p.cli(["validate"]).code, 0)
+  assert.match(p.cli(["record", "new", "invoice", "title=Paper"]).out, /INV-1/)
+  assert.match(p.cli(["new", "--kind", "invoice"]).err, /already exists/)
 })
 
 test("validate prints file, line and column", (t) => {
@@ -124,8 +131,20 @@ test("a question inside a subflow is offered and answered from the parent", (t) 
   const id = runIdOf(p.cli(["run", "outer"]).out)
   const command = /openflow decide (r-\S+) ask approve/.exec(p.cli(["status", id]).out)!
   assert.notEqual(command[1], id)
+  assert.match(p.cli(["decide", id, "ask", "approve"]).err, new RegExp(`asked in a subflow:\\n {2}openflow decide ${command[1]} ask approve`))
   const done = p.cli(["decide", command[1]!, "ask", "approve"])
   assert.equal(done.code, 0, done.err)
   assert.match(done.out, new RegExp(`${id} succeeded`))
   assert.equal(readRun(p.root, id)!.status, "succeeded")
+})
+
+test("schedules read as they are written, and a part of a flow name is enough to be offered it", (t) => {
+  const p = project(t, { "ticket-triage": "version: 1\ntriggers: [{ type: schedule, every: 1d }]\nnodes:\n  a: { type: set, values: {} }\n" })
+  assert.match(p.cli(["list"]).out, /every 1d$/m)
+  assert.match(p.cli(["show", "triage"]).err, /did you mean "ticket-triage"\?/)
+})
+
+test("a node with nothing to do is printed as started before it succeeded", (t) => {
+  const p = project(t, { none: "version: 1\nnodes:\n  a: { type: set, values: {} }\n  b: { type: set, for_each: '[]', values: {} }\nedges: [ a -> b ]\n" })
+  assert.match(p.cli(["run", "none"]).out, /a started\n {2}a succeeded\n {2}b started\n {2}b succeeded/)
 })

@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
+import { pickArtifact } from "../../../src/flow/run/artifacts/read.ts"
 import { runsDir } from "../../../src/flow/run/journal.ts"
 import { finished, project, send, start, until } from "../run/helpers.ts"
 import { absent, everything, json, server } from "./helpers.ts"
@@ -32,6 +33,10 @@ test("a request carries the secret, and nothing the run writes holds it", async 
   assert.equal(api.requests[0]!.url, "/v1/a/x%20y?status=open")
   assert.equal(api.requests[0]!.headers.authorization, `Bearer ${PLAIN}`)
   assert.deepEqual(run.nodes.said!.output, { again: "Bearer ***", filed: "***" })
+  const [kept] = run.nodes.file!.artifacts!
+  assert.deepEqual([kept!.name, kept!.path, kept!.visit], ["b", "files/file/1/b", 1])
+  assert.equal(pickArtifact(run, "file", "b")?.run, id)
+  assert.ok(existsSync(join(runsDir(made.root), id, kept!.path)))
   assert.equal(run.nodes.show!.status, "failed")
   const written = everything(join(runsDir(made.root), id))
   absent(written, PLAIN)
@@ -111,4 +116,26 @@ test("cancelling aborts the request", async () => {
   await until(() => closed)
   assert.ok(existsSync(join(runsDir(made.root), id, "events.ndjson")))
   assert.ok(!readFileSync(join(runsDir(made.root), id, "events.ndjson"), "utf8").includes("write_sent"))
+})
+
+test("retry names the writes it would send again, and sends them only when told to", async () => {
+  let posts = 0
+  const api = await server((seen, res) => {
+    if (seen.method === "POST") posts++
+    res.writeHead(200).end("{}")
+  })
+  const made = project({ f: flow(`  a: { type: http, connection: api, method: POST, url: /pay }\n  b: { type: script, run: exit 1, sandbox: false }\n`) + "edges: [ a -> b ]\n" }, config(api.url))
+  const engine = await made.engine()
+  const id = await start(engine, "f")
+  await finished(engine, id)
+  const refused = await engine.apply({ type: "retry", run: id, node: "a" })
+  assert.ok(!refused.ok)
+  assert.equal(refused.error, "resends_writes")
+  assert.deepEqual(refused.data, [{ run: id, node: "a", request: "POST api /pay" }])
+  assert.ok((await engine.apply({ type: "retry", run: id })).ok, "from the failed node nothing is sent again")
+  await finished(engine, id)
+  assert.equal(posts, 1)
+  assert.ok((await engine.apply({ type: "retry", run: id, node: "a", resend: true })).ok)
+  await finished(engine, id)
+  assert.equal(posts, 2)
 })

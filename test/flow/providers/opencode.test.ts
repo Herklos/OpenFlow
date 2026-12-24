@@ -51,7 +51,7 @@ test("attaches, creates a session, follows events and reads the result", async (
   assert.deepEqual(create.body.model, { providerID: "p", id: "sub/m" })
   assert.deepEqual(create.body.location, { directory: root })
   assert.deepEqual(create.body.metadata, { openflow: { run: "r-20260101-000000-abcd", node: "build" } })
-  assert.ok(create.body.permissions.length)
+  assert.deepEqual(create.body.permissions.at(-1), { action: "read", resource: "*.flows/secrets.env", effect: "deny" })
   assert.deepEqual(events.filter((e) => e.kind !== "status" && e.kind !== "activity").map((e) => `${e.kind}:${e.text}`), ["tool:shell ls", "text:working"])
   assert.deepEqual(seen.find((s) => s.path.endsWith("/per_1/reply"))?.body.decision, "reject")
 })
@@ -88,5 +88,5 @@ test("a read-only request denies edits in the new session", async (t) => {
   const { root, provider, seen } = await fake(t, { idle: { outcome: "succeeded" } })
   await provider.run(request(root, { readonly: true, isolated: true }), () => {}, never)
   const rules = seen.find((s) => s.path === "/api/session")!.body.permissions
-  assert.deepEqual(rules.at(-1), { action: "edit", resource: "*", effect: "deny" })
+  assert.deepEqual(rules.slice(-2), [{ action: "edit", resource: "*", effect: "deny" }, { action: "read", resource: "*.flows/secrets.env", effect: "deny" }])
 })

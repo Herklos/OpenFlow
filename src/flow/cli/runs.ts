@@ -77,7 +77,7 @@ export const status: Command = (context, argv) => {
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
     const detail = figures(node, summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total))
-    context.out(`  ${node.id.padEnd(16)} ${run.status === "paused" && node.status === "running" && !node.attempts.some((a) => a.status === "running") ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}`)
+    context.out(`  ${node.id.padEnd(16)} ${node.held ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}`)
     for (const line of failedItems(run.id, node)) context.out(`      ${line}`)
   }
   // A question asked inside a subflow is answered there.

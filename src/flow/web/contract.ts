@@ -10,7 +10,9 @@ export type RunSummary = { id: string; flow: string; title?: string; status: Run
   usage_total: Usage
   /** From the definition the run pinned. `def_hash` is equal for runs of the same pinned definition. */
   flow_title?: string; def_hash: string
-  steps: Record<string, NodeStatus>; track: Record<string, EdgeStatus> }
+  steps: Record<string, NodeStatus>; track: Record<string, EdgeStatus>
+  /** Steps a pause holds: their status is `waiting`. */
+  held?: string[] }
 export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary }
 
 /** GET /api/flow/flows */
@@ -200,7 +202,7 @@ export type ScreenPayload = ScreenBase & (
 )
 
 /** Any failure. */
-export type ErrorPayload = { error: string; message: string; next?: string; problems?: Problem[] }
+export type ErrorPayload = { error: string; message: string; next?: string; problems?: Problem[]; /** With 409 `resends_writes`: what a `retry` gesture would send again. It goes through with `resend: true`. */ writes?: { run: string; node: string; index?: number; request: string }[] }
 
 /** GET /api/flow/stream : server-sent events, event name = type. The client refetches what changed. */
 export type StreamEvent = { type: "hello" } | { type: "run"; id: string; seq: number; status: RunStatus } | { type: "flows" } | { type: "records" } | { type: "host"; running: boolean }

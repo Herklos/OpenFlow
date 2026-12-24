@@ -13,7 +13,7 @@ import { fail, messageOf, type Outcome } from "./outcome.ts"
 
 const FIND_LIMIT = 100
 
-export type RecordJob = { root: string; node: RecordNode; run: string; visit: number; index?: number; scope: Scope; now: Date }
+export type RecordJob = { root: string; node: RecordNode; run: string; visit: number; /** The first visit whose records `create` takes over. */ since?: number; index?: number; scope: Scope; now: Date }
 
 /** A record as a node's output: what is on disk, without the bookkeeping. */
 const output = ({ source, broken, ...record }: StoredRecord): Json => record as unknown as Json
@@ -26,7 +26,7 @@ export function renderValues(node: RecordNode, scope: Scope) {
   }))
   return {
     id: node.record === undefined ? "" : textOf(renderTemplate(node.record, scope)).trim(),
-    values: { fields, ...(node.body === undefined ? {} : { body: textOf(renderTemplate(node.body, scope)) }) },
+    values: { fields, ...(node.body === undefined ? {} : { body: textOf(renderTemplate(node.body, scope, { text: true })) }) },
   }
 }
 
@@ -49,7 +49,7 @@ function perform(job: RecordJob): Json {
     return found.map(output)
   }
   const { id, values } = renderValues(node, scope)
-  if (node.action === "create") return output(createRecord(writer, node.kind, values, { run: job.run, node: node.id, index: job.index, visit: job.visit }))
+  if (node.action === "create") return output(createRecord(writer, node.kind, values, { run: job.run, node: node.id, index: job.index, visit: job.visit }, job.since ?? 1))
   if (!id) throw new RecordError("unknown_record", `"record" is empty: node "${node.id}" needs the id of a record`)
   if (node.action === "update") return output(updateRecord(writer, node.kind, id, values))
   if (node.action === "delete") return { id, deleted: deleteRecord(writer, node.kind, id) }

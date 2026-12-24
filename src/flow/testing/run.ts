@@ -2,6 +2,8 @@
 // scripts and subflows through the engine's stub hook. Time is moved by hand.
 import { loadConfig, renderTemplate } from "../def/index.ts"
 import { loadKinds } from "../records/kinds.ts"
+import { listRecords } from "../records/store.ts"
+import { didYouMean } from "../def/check.ts"
 import { createRecord } from "../records/write.ts"
 import { prepareChild } from "../run/exec/flow.ts"
 import { renderValues } from "../run/exec/record.ts"
@@ -11,7 +13,7 @@ import { toolArguments } from "../run/exec/tool.ts"
 import { Engine, readEvents } from "../run/index.ts"
 import type { EngineOptions } from "../run/index.ts"
 import { textOf, type Scope } from "../run/scope.ts"
-import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
+import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowRecord, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
 import { nodeAt, type Case, type Step } from "./file.ts"
 import { scratch } from "./scratch.ts"
 import { defaultChoice, defaultOutput, pick } from "./steps.ts"
@@ -27,6 +29,8 @@ export type CaseRun = {
   /** Node starts of the top run, in order. */
   path: { node: string; visit: number }[]
   taken: string[]
+  /** The records of the kinds `expect.records` names, as the run left them. */
+  records?: Record<string, FlowRecord[]>
   /** Why the case could not be judged by `expect`. */
   trouble?: string
 }
@@ -149,7 +153,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     trouble = `the case did not end after ${MAX_STARTS} node starts: a loop never leaves. Give a node in it a step that ends it`
     throw new Error(trouble)
   }
-  const answer = scripted(look, test.nodes, !!test.records, flows, count, root, settings)
+  const answer = scripted(look, test.nodes, !!test.records || !!test.expect.records, flows, count, root, settings)
   const options: EngineOptions = {
     root,
     config: settings,
@@ -229,7 +233,20 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     const path = events.filter((e) => e.type === "node_started").map((e) => ({ node: e.data.node as string, visit: e.data.visit as number }))
     const taken = events.filter((e) => e.type === "edges_resolved")
       .flatMap((e) => Object.entries(e.data.edges as Record<string, string>).filter(([, s]) => s === "taken").map(([id]) => id))
-    return { run: engine.get(TOP), path, taken, trouble }
+    const left: CaseRun["records"] = {}
+    const kinds = loadKinds(root)
+    for (const [kind, wanted] of Object.entries(test.expect.records ?? {})) {
+      const def = kinds.find((k) => k.name === kind)?.def
+      if (!def) {
+        trouble ??= `expect.records: there is no valid kind "${kind}" in .flows/kinds/`
+        continue
+      }
+      const names = ["id", "title", "status", "body", ...Object.keys(def.fields)]
+      const unknown = wanted.flatMap(Object.keys).find((name) => !names.includes(name))
+      if (unknown) trouble ??= `expect.records.${kind}: the kind has no field "${unknown}"${didYouMean(unknown, names)}`
+      left[kind] = listRecords(root, kind, kinds).records
+    }
+    return { run: engine.get(TOP), path, taken, records: left, trouble }
   } catch (e) {
     return { path: [], taken: [], trouble: trouble ?? messageOf(e) }
   } finally {

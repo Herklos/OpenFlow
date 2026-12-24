@@ -4,21 +4,24 @@ import { formatProblem } from "./value/look.ts"
 
 const typeName = (value: Json): string => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
 
-export function validateOutput(schema: OutputSchema, value: Json): string[] {
+/** `formats`: also hold a model to `date`, `datetime`, `email` and `url`, so it is asked again before anything relies on them. */
+export function validateOutput(schema: OutputSchema, value: Json, { formats = false } = {}): string[] {
   const errors: string[] = []
-  const check = (s: OutputSchema, v: Json, path: string, depth: number): void => {
+  const check = (s: OutputSchema, v: Json, path: string, depth: number, required: boolean): void => {
     if (errors.length >= 50 || depth > 50) return
     if (typeName(v) !== s.type) { errors.push(`${path}: expected ${s.type}, got ${typeName(v)}`); return }
     if (s.enum && !s.enum.some((option) => equal(option, v))) errors.push(`${path}: must be one of ${JSON.stringify(s.enum)}`)
+    const unfit = formats ? formatProblem({ format: s.format, required }, v) : undefined
+    if (unfit) errors.push(`${path}: ${unfit}`)
     if (Array.isArray(v)) {
-      if (s.items) v.forEach((item, i) => check(s.items!, item, `${path}[${i}]`, depth + 1))
+      if (s.items) v.forEach((item, i) => check(s.items!, item, `${path}[${i}]`, depth + 1, false))
       return
     }
     if (!isObject(v)) return
     for (const key of s.required ?? []) if (!Object.hasOwn(v, key)) errors.push(`${path}.${key}: is required`)
-    for (const [key, child] of Object.entries(s.properties ?? {})) if (Object.hasOwn(v, key)) check(child, v[key]!, `${path}.${key}`, depth + 1)
+    for (const [key, child] of Object.entries(s.properties ?? {})) if (Object.hasOwn(v, key)) check(child, v[key]!, `${path}.${key}`, depth + 1, !!s.required?.includes(key))
   }
-  check(schema, value, "output", 0)
+  check(schema, value, "output", 0, true)
   return errors
 }
 

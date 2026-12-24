@@ -7,7 +7,7 @@ import { asked } from "../state/due.ts"
 const DEFAULTS = [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }]
 
 export function humanRequest(node: HumanNode, scope: Scope, since: string): HumanRequest {
-  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope)), options: node.options.length ? node.options : DEFAULTS, fields: node.fields, since, kind: "human" }
+  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options: node.options.length ? node.options : DEFAULTS, fields: node.fields, since, kind: "human" }
   return { ...request, ...asked(node, scope, since) }
 }
 

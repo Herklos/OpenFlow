@@ -1,9 +1,9 @@
 // `decide`, `cancel`, `pause`, `resume`, `retry`. With a host they are gesture files; without one they are applied here.
-import { forwardIn } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, sendGesture } from "../host/inbox.ts"
 import { checkFields } from "../run/exec/human.ts"
 import { readNeeds, readRun } from "../run/index.ts"
+import { resendLine, resends, retryPlan } from "../run/items/resend.ts"
 import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { CliError, findRun, pairs, parse, projectConfig, projectRoot, QUEUED, USAGE, whole, type Command, type Context } from "./common.ts"
@@ -57,7 +57,13 @@ export const decide: Command = (context, argv) => {
   let asking = readNeeds(root).filter((need) => need.run === run.id && need.node === node && (index === undefined || need.index === index))
   if (asking.length > 1) throw new CliError(`${node} asks for ${asking.length} items: name one with --index`)
   if (!asking.length) asking = below(root, run, node, index)
-  if (!asking.length) throw new CliError(`${node} in ${run.id} is not waiting for a decision`)
+  if (!asking.length) {
+    // `last` names the top run, and the question may be asked in one of its subflows.
+    const tree = new Set(treeOf(root, run.id).map((r) => r.id))
+    const elsewhere = readNeeds(root).filter((need) => tree.has(need.run) && need.node === node && (index === undefined || need.index === index))
+    const where = elsewhere.length ? [". It is asked in a subflow:", ...elsewhere.map((need) => `  ${decideCommand(need)}`)].join("\n") : ""
+    throw new CliError(`${node} in ${run.id} is not waiting for a decision${where}`)
+  }
   if (asking.length > 1) throw new CliError([`${asking.length} questions wait below ${node}: answer one of them`, ...asking.map((n) => `  ${decideCommand(n)}`)].join("\n"))
   const need = asking[0]!
   const target = need.run === run.id ? run : findRun(root, need.run)
@@ -84,13 +90,8 @@ function refusal(run: RunState, type: Control, node?: string): string | undefine
   if (type === "retry") {
     if (!ended) return `run ${run.id} has not ended (it is ${run.status}): retry works on a finished run`
     if (run.parent) return `retry the parent run ${run.parent.run}`
-    if (node === undefined) {
-      const failed = run.error?.node || Object.values(run.nodes).some((n) => n.status === "failed" || n.status === "cancelled" || n.failed?.length)
-      return failed ? undefined : `run ${run.id} has no failed node: name the node to retry from`
-    }
-    if (!Object.hasOwn(run.nodes, node)) return `no node "${node}" in ${run.id}`
-    if (run.nodes[node]!.visit === 0 && forwardIn(run.def, node).some((e) => run.edges[e.id]!.status === "pending")) return `the run never got to "${node}"`
-    return
+    const plan = retryPlan(run, node)
+    return "error" in plan ? plan.message : undefined
   }
   if (ended) return `run ${run.id} has finished (${run.status})`
   if (type === "resume" && run.status !== "paused") return `run ${run.id} is not paused (it is ${run.status})`
@@ -99,7 +100,7 @@ function refusal(run: RunState, type: Control, node?: string): string | undefine
 const DONE: Record<Control, string> = { cancel: "cancelled", pause: "paused", resume: "resumed", retry: "retrying" }
 
 const control = (type: Control): Command => async (context, argv) => {
-  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}), ...(type === "retry" ? { all: "boolean" as const } : {}) }
+  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}), ...(type === "retry" ? { all: "boolean" as const, yes: "boolean" as const } : {}) }
   const args = parse(argv, spec, 1, type === "retry" ? 2 : 1, USAGE[type])
   const root = projectRoot(context.cwd)
   const [ref, node] = args.args as [string, string | undefined]
@@ -107,7 +108,17 @@ const control = (type: Control): Command => async (context, argv) => {
   const refused = refusal(run, type, node)
   if (refused) throw new CliError(refused)
   const note = type === "cancel" ? args.text("note") : undefined
-  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(type === "retry" && args.flag("all") ? { all: true } : {}) } as Owned
+  const all = type === "retry" && args.flag("all")
+  const yes = type === "retry" && args.flag("yes")
+  if (type === "retry") {
+    const plan = retryPlan(run, node)
+    const writes = "error" in plan ? [] : resends((id) => readRun(root, id), run, plan.reset, all)
+    if (writes.length) {
+      context.out([yes ? "sending again:" : "this retry would send again what the run already sent:", ...writes.map((w) => `  ${resendLine(w)}`)].join("\n"))
+      if (!yes) throw new CliError("nothing was retried. Check what the service did with these, then repeat with --yes to send them again")
+    }
+  }
+  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(all ? { all: true } : {}), ...(yes ? { resend: true } : {}) } as Owned
   const done = `${run.id} ${DONE[type]}`
   const detach = args.flag("detach")
   if (type === "resume" || type === "retry") return move(context, root, run, gesture, done, detach)
