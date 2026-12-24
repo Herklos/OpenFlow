@@ -35,3 +35,17 @@ export const attemptsOf = (result: EvalResult, name: string, cell: { model: stri
     .sort((a, b) => Number(a.status === "passed") - Number(b.status === "passed") || a.n - b.n)
 
 export const caseInputs = (payload: EvalPayload, name: string) => payload.cases?.find((c) => c.name === name)?.inputs
+
+const share = (score?: string): number | undefined => {
+  const [, passed, ran] = /^(\d+) of (\d+)/.exec(score ?? "") ?? []
+  return Number(ran) ? Number(passed) / Number(ran) : undefined
+}
+
+/** Whether a case did better than before. Only what is comparable, and ran both times, is judged. */
+export function changeOf(row: { before?: string; after?: string; comparable: boolean }): "better" | "worse" | "same" | "none" {
+  const [was, is] = [share(row.before), share(row.after)]
+  if (!row.comparable || was === undefined || is === undefined) return "none"
+  return is > was ? "better" : is < was ? "worse" : "same"
+}
+
+export const reasonText = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`

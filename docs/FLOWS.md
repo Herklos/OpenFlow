@@ -849,7 +849,7 @@ quiet: "22:00-07:00"
 
 At `at` each day (or at the next start of a host, when none ran then) the target gets `{id, event: "digest", at, since, project, waiting, failed, spent: {cost_usd, tokens}, rules, text, hint}`: what waits and what of it is late, and since the last digest the runs that failed, the answers of rules and the spend. `text` says it in words. No prompts, inputs or outputs. With nothing to say nothing is sent; `flows` limits it. A target seen for the first time gets its first digest the next time `at` comes. `openflow digest [--days n] [--json]` prints it without sending.
 
-The web page reads and changes `quiet`, the digest entries and `knowledge` through `GET/POST /api/flow/config`, keeping comments and checking the text as reading the file does; a save with a stale `base` is refused. A digest entry from the page takes `on`, `at` and `url`; a command is only written by hand, and command entries stay as they are.
+The web page reads and changes `quiet`, the digest entries and `knowledge` through `GET/POST /api/flow/config`, keeping comments and checking the text as reading the file does; a save with a stale `base` is refused. A digest entry from the page takes `on`, `at` and `url`; a command is only written by hand, and command entries stay as they are. `knowledge_files` names the sources kept in `.flows/knowledge/`; a save does not copy them into the config.
 
 ## Running unattended
 

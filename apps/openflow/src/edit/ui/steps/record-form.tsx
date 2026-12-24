@@ -1,6 +1,7 @@
 // Creating, changing, reading, finding, deleting and noting records of a kind.
 import type { KindsPayload } from "../../../../../../src/flow/web/contract.ts"
 import { useFlow } from "../../../api/live.tsx"
+import { plainName } from "../../../data/format.ts"
 import { useResource } from "../../../api/use-resource.ts"
 import { references } from "../../model/available.ts"
 import { isRaw } from "../../model/doc.ts"
@@ -8,7 +9,7 @@ import { setField } from "../../model/fields.ts"
 import { RECORD_ACTIONS, unused, uses } from "../../model/steps.ts"
 import { Select } from "../../../ui"
 import { CommonSettings } from "../common-settings"
-import { asText, LongSetting, More, NumberSetting, Setting, TextSetting, type Bound } from "../controls"
+import { asText, ChoiceSetting, LongSetting, More, NumberSetting, Setting, TextSetting, type Bound } from "../controls"
 import { PairsEditor } from "../lists"
 import { Pick, TypedSetting } from "./parts"
 
@@ -49,7 +50,7 @@ export function RecordForm({ bound }: { bound: Bound }) {
               path={["fields", name]}
               type={spec.type === "link" || spec.type === "string" ? "string" : spec.type}
               values={"enum" in spec ? spec.enum?.map(String) : undefined}
-              label={needed("title" in spec && spec.title ? spec.title : name, spec.required)}
+              label={needed("title" in spec && spec.title ? spec.title : plainName(name), spec.required)}
               hint={spec.type === "link" ? `The id of a record of kind ${spec.kind}.` : spec.description}
             />
           ))}
@@ -57,6 +58,7 @@ export function RecordForm({ bound }: { bound: Bound }) {
       ) : null}
       {uses(action, "fields") && (!kind || extra) ? <PairsEditor bound={bound} path={["fields"]} hide={known} title={kind ? "Other fields" : "Fields"} add="Add a field" empty="Such as title and status." base="field" /> : null}
       {uses(action, "body") ? <LongSetting bound={bound} path={["body"]} label="Text of the record" rows={4} refs={refs} hint="Markdown." /> : null}
+      {uses(action, "key") ? <ChoiceSetting bound={bound} path={["key"]} label="When there is one already" options={[{ value: "", label: "Always make a new one" }, ...known.filter((name) => name !== "status").map((name) => ({ value: name, label: `Change the one with the same ${(name === "title" ? "title" : plainName(name)).toLowerCase()}` }))]} /> : null}
       {uses(action, "text") ? <LongSetting bound={bound} path={["text"]} label="Note" rows={3} refs={refs} hint="Markdown. It is added to the history of the record." /> : null}
       {uses(action, "where") ? <LongSetting bound={bound} path={["where"]} label="Only those where" rows={2} mono bare refs={[...["id", "title", "status", "created_at", "updated_at", ...(kind ? Object.keys(kind.fields) : [])].map((name) => ({ value: `record.${name}`, hint: "" })), ...refs]} hint="An expression, such as record.status == 'approved'. Empty finds all." /> : null}
       {uses(action, "sort") ? <TextSetting bound={bound} path={["sort"]} label="Sort by" placeholder={specs[0]?.[0] ?? "created_at"} mono /> : null}

@@ -3,6 +3,8 @@ import { useLocalSearchParams, useRouter } from "expo-router"
 import { Segmented } from "../ui/segmented"
 import { ConnectionsSection } from "./connections-section"
 import { EvalsSection } from "./evals/evals-section"
+import { KnowledgeSection } from "./project/knowledge-section"
+import { NoticesSection } from "./project/notices-section"
 import { ProvidersSection } from "./providers-section"
 import { RolesSection } from "./roles-section"
 import { SpendingSection } from "./spending-section"
@@ -13,6 +15,8 @@ const SECTIONS = [
   { value: "providers", label: "Providers", view: ProvidersSection },
   { value: "roles", label: "Roles", view: RolesSection },
   { value: "evals", label: "Evaluations", view: EvalsSection },
+  { value: "knowledge", label: "Knowledge", view: KnowledgeSection },
+  { value: "notices", label: "Notices", view: NoticesSection },
   { value: "connections", label: "Connections", view: ConnectionsSection },
 ] as const
 

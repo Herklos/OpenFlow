@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Web page: Settings has Knowledge (what agents can look things up in) and Notices (quiet hours and the daily digest).
+- Web page: a result of an evaluation held against an earlier one, and the tools an agent's step used.
+- Editor: `key` on a step that creates a record, and `when` for the items of a step.
+
+### Changed
+- An input that picks a record offers what fits the other inputs, when its `when` reads them.
+
+### Fixed
+- Saving knowledge sources through `/api/flow/config` no longer copies the ones kept in `.flows/knowledge/` into `config.yaml`.
+
 ## 0.17.0 - 2026-12-24
 
 ### Added

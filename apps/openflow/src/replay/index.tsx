@@ -1,7 +1,7 @@
 // Run replay. `shown` is the run as the page should draw it: the run itself when live, else its state at the head.
 // `at` is null when live, otherwise the moment shown (ms since 1970): actions still apply to now, so say so.
 import { useMemo, useState, type ReactNode } from "react"
-import type { RunState } from "../../../../src/flow/types.ts"
+import type { FlowEvent, RunState } from "../../../../src/flow/types.ts"
 import { partName } from "../model/node-text.ts"
 import { useNow } from "../ui"
 import { ReplayBar } from "./bar.tsx"
@@ -12,7 +12,7 @@ import { useCursor } from "./use-cursor.ts"
 import { useEvents } from "./use-events.ts"
 import "./replay.css"
 
-export function useReplay(run: RunState): { shown: RunState; at: number | null; bar: ReactNode } {
+export function useReplay(run: RunState): { shown: RunState; at: number | null; bar: ReactNode; events: FlowEvent[] } {
   const { replayer, events, error, retry } = useEvents(run)
   // Bars still open end at `now`, which moves without the journal being read again.
   const line = useMemo(() => buildTimeline(events, 0), [events])
@@ -49,5 +49,5 @@ export function useReplay(run: RunState): { shown: RunState; at: number | null; 
     const when = position(line.times[0]!, controls.cursor?.time ?? end, end)
     bar = <ReplayBar line={line} axis={axis} end={end} shown={shown} nodes={run.nodes} what={what} when={when} count={events.length} controls={controls} width={width} onWidth={setWidth} />
   }
-  return { shown, at: past ? controls.cursor!.time : null, bar }
+  return { shown, at: past ? controls.cursor!.time : null, bar, events }
 }

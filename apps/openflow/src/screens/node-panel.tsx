@@ -1,4 +1,4 @@
-import type { FlowNode, NodeState, RunState } from "../../../../src/flow/types.ts"
+import type { FlowEvent, FlowNode, NodeState, RunState } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
@@ -20,6 +20,7 @@ import { PartLogs } from "./part-logs"
 import { filesOf } from "./model/files.ts"
 import { decided, NodeOutput } from "./node-output"
 import { RunFiles } from "./run-files"
+import { ToolCalls } from "./tool-calls"
 
 function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: NeedItem[]): NeedItem[] {
   const listed = needs.filter((n) => n.run === run.id && n.node === node.id)
@@ -30,7 +31,7 @@ function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: Nee
 }
 
 /** `at` is the time the replay shows, null at the present: nothing can be decided or retried in the past. */
-export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowNode; state: NodeState; at: number | null }) {
+export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[]; run: RunState; node: FlowNode; state: NodeState; at: number | null }) {
   const past = at !== null
   const flow = useFlow()
   const gesture = useGesture()
@@ -104,6 +105,7 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
           {state.children.map((id) => <TextLink key={id} href={`/run?id=${encodeURIComponent(id)}`}>{id}</TextLink>)}
         </section>
       ) : null}
+      <ToolCalls events={events} node={node} state={state} at={at} />
       {files.length ? <RunFiles run={run} files={files} /> : null}
       {proposals.length ? (secret ? null : <PartLogs state={state} log={log} />) : eachItem ? null : log(undefined)}
       {attempts.length && !eachItem && !proposals.length && node.type !== "human" ? (

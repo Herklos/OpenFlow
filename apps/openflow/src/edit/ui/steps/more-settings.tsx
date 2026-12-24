@@ -24,6 +24,7 @@ export function EachSettings({ bound }: { bound: Bound }) {
   }
   return (
     <>
+      <TextSetting bound={bound} path={["for_each", "when"]} label="Only for items where" placeholder="item.open" hint="An expression. The others are skipped." mono />
       <TextSetting bound={bound} path={["for_each", "once"]} label="Handle each only once" placeholder="item.id" hint="An expression that names an item. One finished in an earlier run is left out." mono />
       <div className="of-ed-setting">
         <Switch label="Go on when some items fail" checked={allowed} onChange={allow} />

@@ -80,7 +80,7 @@ export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; nam
 
 /** GET /api/flow/config. `notify` holds the digest entries; one with `command: true` runs a command, which the page neither sees nor changes. */
 export type DigestEntry = { on: NotifyOn[]; at: string; url?: string; command?: true }
-export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; problems: Problem[] }
+export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; problems: Problem[] }
 /**
  * POST /api/flow/config (write mode): what is left out stays. `notify` replaces the digest entries with a url, `knowledge` all sources,
  * `quiet: null` removes it. Answers with the new ConfigPayload; 409 `config_changed` when `base` is stale, 422 when it would not load.

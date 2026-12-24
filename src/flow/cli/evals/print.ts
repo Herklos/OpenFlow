@@ -1,7 +1,8 @@
 // How a plan, a result and a comparison look in the terminal.
 import type { Plan } from "../../evals/plan.ts"
 import { usd } from "../../limits/price.ts"
-import { summarize, type Comparison } from "../../evals/results.ts"
+import type { Comparison } from "../../evals/compare.ts"
+import { summarize } from "../../evals/results.ts"
 import type { EvalCell, EvalResult } from "../../evals/types.ts"
 import { clean, oneLine, span, type Context } from "../common.ts"
 

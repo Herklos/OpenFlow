@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml"
 import { edit, ensureMap, root as top } from "../../../apps/openflow/src/edit/model/doc.ts"
 import { checkConfig, loadConfig } from "../def/config.ts"
+import { knowledgeFiles } from "../knowledge/config.ts"
 import { isObject } from "../def/expr-eval.ts"
 import type { Json } from "../types.ts"
 import type { ConfigPayload, DigestEntry } from "./contract.ts"
@@ -17,11 +18,13 @@ const bad = (message: string) => new HttpError(400, "invalid_body", message)
 export function configPayload(root: string): ConfigPayload {
   const { config, problems } = loadConfig(root)
   const source = current(root, pathOf(root), "")
+  const inline = checkConfig(source ?? "").config.knowledge ?? {}
   return {
     base: source === undefined ? "" : digest(source),
     quiet: config.quiet ?? null,
     notify: (config.notify ?? []).filter((n) => n.on.includes("digest")).map((n): DigestEntry => ({ on: n.on, at: n.at!, ...("url" in n ? { url: n.url } : { command: true }) })),
     knowledge: config.knowledge ?? {},
+    knowledge_files: Object.keys(knowledgeFiles(root, inline).sources),
     problems,
   }
 }
@@ -67,7 +70,12 @@ function setDigests(doc: Document, wanted: Wanted[]) {
   if (!isSeq(found)) top(doc).set(doc.createNode("notify"), list)
 }
 
-function setKnowledge(doc: Document, wanted: Record<string, Json>) {
+/** A source in a file of its own is not copied into config.yaml, where it would win over that file. */
+function setKnowledge(doc: Document, root: string, given: Record<string, Json>) {
+  const files = knowledgeFiles(root, {}).sources
+  const inline = read(top(doc).get("knowledge", true))
+  const own = (name: string) => isObject(inline) && Object.hasOwn(inline, name)
+  const wanted = Object.fromEntries(Object.entries(given).filter(([name, source]) => own(name) || JSON.stringify(files[name]) !== JSON.stringify(source)))
   if (!Object.keys(wanted).length) return void top(doc).delete("knowledge")
   const map = ensureMap(doc, top(doc), "knowledge")
   for (const name of map.items.map((pair) => String(pair.key))) if (!Object.hasOwn(wanted, name)) map.delete(name)
@@ -93,7 +101,7 @@ export function saveConfig(root: string, body: Record<string, unknown>): Reply {
       if (quiet === null) top(doc).delete("quiet")
       else if (quiet !== undefined && top(doc).get("quiet") !== quiet) top(doc).set(top(doc).has("quiet") ? "quiet" : doc.createNode("quiet"), quiet)
       if (digests) setDigests(doc, digests)
-      if (knowledge !== undefined) setKnowledge(doc, knowledge as Record<string, Json>)
+      if (knowledge !== undefined) setKnowledge(doc, root, knowledge as Record<string, Json>)
     })
   } catch (e) {
     throw new HttpError(422, "invalid_config", `.flows/config.yaml: ${(e as Error).message} Fix it first.`)
