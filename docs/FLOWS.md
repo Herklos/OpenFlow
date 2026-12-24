@@ -112,7 +112,7 @@ A format does not change which values are valid, with one rule: a `date` (`YYYY-
 models: { builder: xai/grok-4.7, reviewer: [openai/gpt-6.2-sol, google/gemini-3-pro] }
 ```
 
-A list is the model and then its fallbacks, which go before the node's own `fallback_models` (those may be names too). A name in the map wins over a model reference spelled the same. A `model` that is not in the map is passed to the provider as written, so a config without `models` behaves as before. Names are resolved when a run is created, subflow runs included, and the run pins the result; the flow files and `openflow validate` see the names. Changing provider means changing the map, not the flows.
+A list is the model and then its fallbacks, which go before the node's own `fallback_models` (those may be names too). A name in the map wins over a model reference spelled the same. A `model` that is not in the map is passed to the provider as written, so a config without `models` behaves as before. Names are resolved when a run is created, subflow runs included, and the run pins the result; the flow files and `openflow validate` see the names. Changing provider means changing the map, not the flows. A name that is not `provider/model` while the default provider is opencode (`sonnet`, `opus` and the other short names of claude) is named by `validate` and `doctor`, with the command that fixes it (`openflow init --models claude`).
 
 ## Expressions and templates
 

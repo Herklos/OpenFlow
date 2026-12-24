@@ -69,3 +69,13 @@ test("validate and test in a worktree check that worktree", (t) => {
   assert.match(inside.stdout, /broken\.yaml/)
   assert.match(inside.stderr, /worktree/)
 })
+
+test("doctor and validate name the models opencode cannot take, with the fix", (t) => {
+  const p = project(t, { say: "version: 1\nnodes:\n  a: { type: agent, model: opus, prompt: hi }\n  b: { type: agent, model: builder, prompt: hi }\nedges: [ a -> b ]\n" })
+  writeFileSync(join(p.root, ".flows/config.yaml"), "version: 1\ndefault_provider: opencode\nproviders:\n  opencode: { type: opencode, bin: /nowhere/opencode }\nmodels:\n  builder: sonnet\n")
+  for (const command of ["validate", "doctor"]) {
+    const out = p.cli([command]).out
+    assert.match(out, /models\.builder: "sonnet" is a short name of claude.*openflow init --models claude/, command)
+    assert.match(out, /"opus" is a short name of claude/, command)
+  }
+})

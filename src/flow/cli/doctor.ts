@@ -6,6 +6,7 @@ import { gitBin } from "../../root.ts"
 import { SECRETS_FILE, secretsPath, secretStates } from "../connect/secrets.ts"
 import { connectionList } from "../connect/status.ts"
 import { sandboxStatus } from "../../sandbox.ts"
+import { unusableModels } from "../catalog/check.ts"
 import { uncovered } from "../limits/cover.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
@@ -42,6 +43,8 @@ export const doctor: Command = async (context, argv) => {
   row(git.status === 0 ? "ok" : "warn", "git", git.status === 0 ? "repository" : "not a git repository: worktree nodes will fail")
   const { config, problems } = loadConfig(root)
   for (const p of problems) row(p.severity === "error" ? "fail" : "warn", "config", formatProblem(".flows/config.yaml", p))
+  const unusable = unusableModels(config)
+  for (const p of unusable) row("warn", "models", `${p.path}: ${p.message}`)
   if (!problems.length) row("ok", "config", ".flows/config.yaml")
   const flows = loadFlows(root, config)
   await refreshCatalog(root, config, flows, 60_000)

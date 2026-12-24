@@ -1,6 +1,7 @@
 // `validate`, `list`, `show` and `new`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { unusableModels } from "../catalog/check.ts"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
@@ -26,7 +27,7 @@ export const validate: Command = async (context, argv) => {
   const domains = loadDomains(root, all).filter((domain) => name === undefined || domain.name === name)
   const kinds = loadKinds(root).filter((kind) => name === undefined || kind.name === name)
   const flows = name === undefined ? all : domains.length || kinds.length ? all.filter((flow) => flow.name === name) : [pickFlow(all, name)]
-  for (const p of loadConfig(root).problems) context.out(formatProblem(".flows/config.yaml", p))
+  for (const p of [...loadConfig(root).problems, ...unusableModels(config)]) context.out(formatProblem(".flows/config.yaml", p))
   let failed = false
   for (const kind of kinds) {
     for (const p of kind.problems) context.out(formatProblem(kind.file, p))
