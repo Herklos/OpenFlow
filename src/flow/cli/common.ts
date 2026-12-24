@@ -45,6 +45,8 @@ export const USAGE = {
   providers: "providers [--all] [--json] | providers check [id]",
   models: "models [provider] [--json]",
   limits: "limits [--json] | limits set <dollars> | limits off, with [--domain d | --flow f | --provider p]",
+  connections: "connections [--json] | connections test [name] | connections tools <name> [--json]",
+  call: "call <connection> <tool> [name=value]... [--write]",
   doctor: "doctor",
   up: "up [--port n] [--no-web] [--read-only]",
   web: "web [--port n] [--read-only]",

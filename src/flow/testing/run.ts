@@ -4,10 +4,12 @@ import { loadConfig, renderTemplate } from "../def/index.ts"
 import { prepareChild } from "../run/exec/flow.ts"
 import { renderValues } from "../run/exec/record.ts"
 import { fail, messageOf, type Outcome } from "../run/exec/outcome.ts"
+import { prepare } from "../run/exec/http.ts"
+import { toolArguments } from "../run/exec/tool.ts"
 import { Engine, readEvents } from "../run/index.ts"
 import type { EngineOptions } from "../run/index.ts"
 import { textOf, type Scope } from "../run/scope.ts"
-import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowsConfig, type RunState, type ScriptNode } from "../types.ts"
+import { ProviderError, type AgentProvider, type AgentRequest, type FlowDef, type FlowNode, type FlowsConfig, type HttpNode, type RunState, type ScriptNode, type ToolNode } from "../types.ts"
 import { nodeAt, type Case, type Step } from "./file.ts"
 import { scratch } from "./scratch.ts"
 import { defaultChoice, defaultOutput, pick } from "./steps.ts"
@@ -33,6 +35,12 @@ function renderScript(node: ScriptNode, scope: Scope) {
   for (const value of [...Object.values(node.env), ...node.args, node.stdin ?? "", node.cwd ?? ""]) render(value)
 }
 
+function renderCall(root: string, config: FlowsConfig, node: HttpNode | ToolNode, scope: Scope) {
+  if (node.type === "tool") return void toolArguments(node, scope)
+  const stand = Object.entries(config.secrets ?? {}).map(([name, { env }]) => ({ name, env, value: "test-secret" }))
+  prepare({ root, config, node, scope }, stand)
+}
+
 type Look = (run: string, node: string) => { key: string; node: FlowNode } | undefined
 
 function scripted(look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>, starts: () => void, root: string, config: () => FlowsConfig) {
@@ -40,7 +48,7 @@ function scripted(look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>,
     starts()
     const found = look((scope.run as { id: string }).id, node.id)
     const step = pick(steps[found?.key ?? node.id], visit)
-    if (node.type !== "script" && node.type !== "flow" && node.type !== "set" && node.type !== "record") return
+    if (node.type === "agent" || node.type === "human" || node.type === "wait") return
     try {
       if (node.type === "script") {
         if (node.worktree_of !== undefined && !(scope.nodes as Record<string, { worktree: unknown }>)[node.worktree_of]?.worktree) {
@@ -48,6 +56,9 @@ function scripted(look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>,
         }
         if (step?.kind === "run") return
         renderScript(node, scope)
+      } else if (node.type === "http" || node.type === "tool") {
+        // Nothing is sent and no secret is needed: only what would be sent is rendered.
+        renderCall(root, config(), node, scope)
       } else if (node.type === "record") {
         // For real it reads and writes the records of the scratch copy, never those of the project.
         if (step?.kind === "run") return
@@ -75,6 +86,7 @@ function stubbed(node: FlowNode, step: Step | undefined, flows: Map<string, Flow
     return { ...fail(code, step.message ? `exit code ${exit}: ${step.message}` : `exit code ${exit}`), output, exit_code: exit }
   }
   let output = step?.kind === "output" ? step.output : defaultOutput(node, flows)
+  if (node.type === "http") output = { ...(defaultOutput(node, flows) as object), ...(output as object) }
   const text = node.type === "script" && node.output_as !== "json"
   if (text) output = { stdout: "", stderr: "", exit_code: 0, ...(output as object) }
   return { status: "succeeded", output, ...(node.type === "script" ? { exit_code: 0 } : {}) }

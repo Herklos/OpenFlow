@@ -40,7 +40,7 @@ test("init copies the templates, keeps edited files and records what it wrote", 
   const first = cli(["init", dir])
   assert.equal(first.code, 0, first.err)
   assert.equal(read(".flows/flows/other.yaml"), TEMPLATES["flows/other.yaml"])
-  assert.equal(read(".gitignore"), ".flows/runs/\n.flows/inbox/\n.flows/state/\n.flows/.lock\n")
+  assert.equal(read(".gitignore"), ".flows/runs/\n.flows/inbox/\n.flows/state/\n.flows/.lock\n.flows/secrets.env\n")
   assert.ok(JSON.parse(read(".flows/install.json")).files[".flows/config.yaml"])
 
   writeFileSync(join(dir, ".flows/prompts/a.md"), "mine")

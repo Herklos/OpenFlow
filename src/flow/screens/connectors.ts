@@ -2,6 +2,7 @@
 // Nothing is run and nothing is asked over the network: files and PATH only.
 import { accessSync, constants, realpathSync, statSync } from "node:fs"
 import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { connectionList } from "../connect/status.ts"
 import { Problems, readFlowFile, readYaml, resolveFlowFile } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { parseCron } from "../host/cron.ts"
@@ -73,6 +74,13 @@ function nodesOf(raw: Record<string, Json>): [string, Record<string, Json>][] {
   return entries.map(([id, node]) => [id, { ...map(defaults[text(map(node).type) ?? ""]), ...map(node) }])
 }
 
+function connection(data: ScreenData, name: string): Found {
+  const item = connectionList(data.root, data.config).find((c) => c.name === name)
+  if (!item) return { state: "missing", note: "not in the config" }
+  const why = [...item.missing.map((m) => `${m.env} is not set`), ...(item.note ? [item.note] : [])]
+  return why.length ? { state: "missing", note: cut(why.join(", ")) } : OK
+}
+
 function node(data: ScreenData, add: Add, id: string, value: Record<string, Json>): void {
   const type = text(value.type)
   if (type === "agent") provider(data, add, id, value)
@@ -86,6 +94,8 @@ function node(data: ScreenData, add: Add, id: string, value: Record<string, Json
     if (name !== undefined) add("script", name, file(data.root, "scripts", name), id)
     for (const match of (text(value.run) ?? "").matchAll(/\.flows\/scripts\/([A-Za-z0-9_./-]+)/g)) add("script", match[1]!, file(data.root, "scripts", match[1]!), id)
   }
+  const link = type === "http" || type === "tool" ? text(value.connection) : undefined
+  if (link !== undefined) add("connection", link, connection(data, link), id)
   const sub = type === "flow" ? text(value.flow) : undefined
   if (sub !== undefined) add("subflow", sub, data.flows.some((f) => f.name === sub) ? OK : { state: "missing", note: "no such flow" }, id)
 }

@@ -1,8 +1,10 @@
 // `doctor`.
 import { createHash } from "node:crypto"
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { gitBin } from "../../root.ts"
+import { SECRETS_FILE, secretsPath, secretStates } from "../connect/secrets.ts"
+import { connectionList } from "../connect/status.ts"
 import { sandboxStatus } from "../../sandbox.ts"
 import { uncovered } from "../limits/cover.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
@@ -46,6 +48,12 @@ export const doctor: Command = async (context, argv) => {
     }
   }
   for (const warning of uncovered(root, config, flows)) row("warn", "limits", warning)
+  for (const secret of secretStates(root, config)) {
+    if ("problem" in secret) row("warn", "secrets", `"${secret.name}" ${secret.problem}`)
+  }
+  for (const item of connectionList(root, config)) if (item.note) row("warn", "connection", `${item.name}: ${item.note}`)
+  const held = existsSync(secretsPath(root)) ? statSync(secretsPath(root)).mode & 0o077 : 0
+  if (held) row("warn", "secrets", `${SECRETS_FILE} can be read by others: chmod 600 ${SECRETS_FILE}`)
   const sandbox = sandboxStatus(config.sandbox)
   row(sandbox === "on" ? "ok" : "warn", "sandbox", sandbox === "unavailable" ? `unavailable: script nodes with sandbox: true fail; ${sandboxAdvice()}` : sandbox)
   const host = hostStatus(root)

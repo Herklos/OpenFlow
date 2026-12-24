@@ -74,6 +74,16 @@ families:
   - { contains: llama, family: llama }
   - { contains: mistral, family: mistral }
 
+# Outside services for `http` and `tool` nodes. A secret's value comes from the
+# environment or from .flows/secrets.env (NAME=value lines, never in git).
+# `openflow connections` says what is missing.
+# secrets:
+#   helpdesk: { env: HELPDESK_TOKEN }
+# connections:
+#   helpdesk: { type: http, base_url: "https://help.example.com/api", headers: { authorization: "Bearer ${{ secret.helpdesk }}" } }
+#   notes: { type: mcp, url: "https://notes.example.com/mcp" }
+#   files: { type: mcp, command: [npx, some-mcp-server], sandbox: true }
+
 # Where worktrees go (default: a sibling directory, <project>-flows) and what they
 # start from (default: the current branch).
 # worktrees_dir: ../my-project-flows
