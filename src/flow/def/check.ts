@@ -39,7 +39,7 @@ export function knownKeys(problems: Problems, path: string, value: Record<string
     const best = closest(key, allowed)
     const hint = best && best.d <= Math.max(2, Math.floor(key.length / 3)) ? `, did you mean "${best.name}"?` : ""
     // `{ title: Name, as printed }` reads the text after the comma as a key without a value.
-    const comma = value[key] === null ? ": quote text that has a comma" : ""
+    const comma = value[key] === null && Object.keys(value).length > 1 ? ": quote text that has a comma" : ""
     problems.error(at(path, key), `unknown key "${key}"${hint}${comma}`)
   }
 }

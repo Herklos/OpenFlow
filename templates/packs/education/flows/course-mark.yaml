@@ -11,7 +11,7 @@ nodes:
   which:
     type: set
     values:
-      course: "{{ inputs.course ? inputs.course : default(split(inputs.path, '/')[1], '') }}"
+      course: "{{ or(inputs.course, default(split(inputs.path, '/')[1], '')) }}"
       student: "{{ split(last(split(inputs.path, '/')), '.')[0] }}"
   course:
     type: record
@@ -49,9 +49,9 @@ nodes:
       {{ nodes.assess.output.concerns }}
     fields:
       mark: { type: string, title: Your mark }
-      feedback: { type: string, title: "Your feedback (empty keeps the draft)", format: multiline }
+      feedback: { type: string, title: Your feedback, format: multiline, default: "{{ nodes.assess.output.feedback }}" }
     options:
-      - { id: record, label: "Record my mark (type it: an empty mark records nothing)" }
+      - { id: record, label: Record my mark, requires: [mark, feedback] }
       - { id: redo, label: Read it again (say why) }
       - { id: leave, label: Do not record, recommended: true }
   # To put marks in your learning platform, add an `http` (or `tool`) node after `save`.
@@ -65,7 +65,7 @@ nodes:
       student: "{{ nodes.which.output.student }}"
       assessment: "{{ inputs.assessment }}"
       mark: "{{ nodes.decide.output.fields.mark }}"
-      feedback: "{{ nodes.decide.output.fields.feedback ? nodes.decide.output.fields.feedback : nodes.assess.output.feedback }}"
+      feedback: "{{ nodes.decide.output.fields.feedback }}"
       file: "{{ inputs.path }}"
   stop: { type: set, values: { recorded: false } }
 edges:
@@ -73,8 +73,8 @@ edges:
   - { from: course, to: ask_rubric, when: "len(output) == 0" }
   - { from: course, to: assess, when: "len(output) > 0" }
   - assess -> decide
-  - { from: decide, to: save, when: "output.choice == 'record' && output.fields.mark" }
-  - { from: decide, to: stop, when: "output.choice == 'leave' || (output.choice == 'record' && !output.fields.mark)" }
+  - { from: decide, to: save, when: "output.choice == 'record'" }
+  - { from: decide, to: stop, when: "output.choice == 'leave'" }
   - { from: decide, to: assess, when: "output.choice == 'redo'", loop: { max: 2 } }
   - { from: decide, to: stop, on: exhausted }
 outputs:

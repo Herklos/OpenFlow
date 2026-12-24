@@ -5,7 +5,7 @@ inputs:
   lesson: { type: string, title: Lesson id, required: true }
   notes: { type: string, title: "Your notes (materials, class, what went badly)", format: multiline, default: "" }
 nodes:
-  get: { type: record, action: get, kind: lesson, record: "{{ inputs.lesson }}" }
+  get: { type: record, action: get, kind: lesson, record: "{{ inputs.lesson }}", required: true }
   course: { type: record, action: find, kind: course, where: "record.id == nodes.get.output.fields.course" }
   write:
     type: agent
@@ -45,7 +45,7 @@ nodes:
     body: "{{ nodes.write.output.plan }}"
   stop: { type: set, values: { saved: false } }
 edges:
-  - { from: get, to: course, when: "output" }
+  - get -> course
   - course -> write -> approve
   - { from: approve, to: save, when: "output.choice == 'use'" }
   - { from: approve, to: write, when: "output.choice == 'redo'", loop: { max: 3 } }

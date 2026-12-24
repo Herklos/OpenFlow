@@ -4,7 +4,7 @@ description: List what may be out of date in a published article. A person decid
 inputs:
   article: { type: string, title: Article id, required: true }
 nodes:
-  get: { type: record, action: get, kind: article, record: "{{ inputs.article }}" }
+  get: { type: record, action: get, kind: article, record: "{{ inputs.article }}", required: true }
   audit:
     type: agent
     model: reviewer
@@ -28,7 +28,7 @@ nodes:
     prompt: |
       {{ inputs.article }}: {{ nodes.get.output.title }} {{ nodes.get.output.fields.url }}
       Advice: {{ nodes.audit.output.advice }}. {{ nodes.audit.output.reasons }}
-      To verify: {{ default(nodes.audit.output.verify, 'nothing noted') }}
+      To verify: {{ or(nodes.audit.output.verify, 'nothing noted') }}
     options:
       - { id: update, label: Update it }
       - { id: keep, label: Still up to date }

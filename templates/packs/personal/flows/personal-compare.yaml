@@ -22,7 +22,7 @@ nodes:
   choose:
     type: human
     prompt: |
-      {{ inputs.need }}{{ inputs.budget ? ', budget ' + inputs.budget : '' }}
+      {{ inputs.need }}{{ inputs.budget ? ', budget ' + money(inputs.budget, 'EUR') : '' }}
 
       {{ nodes.compare.output.table }}
 
@@ -31,7 +31,7 @@ nodes:
     fields:
       chosen: { type: string, title: Which one }
     options:
-      - { id: choose, label: Choose one (name it) }
+      - { id: choose, label: Choose one (name it), requires: [chosen] }
       - { id: redo, label: Compare again (say what is missing) }
       - { id: none, label: Buy nothing for now, recommended: true }
   save:
@@ -39,7 +39,7 @@ nodes:
     action: create
     kind: note
     fields:
-      title: "{{ nodes.choose.output.fields.chosen ? 'Chose ' + nodes.choose.output.fields.chosen : inputs.need }}"
+      title: "Chose {{ nodes.choose.output.fields.chosen }}"
       status: reference
       type: decision
       detail: "{{ nodes.choose.output.note }}"

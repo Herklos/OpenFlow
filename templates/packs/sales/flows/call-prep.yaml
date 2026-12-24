@@ -4,7 +4,7 @@ description: Write a one-page brief before a call, then log what came out of it.
 inputs:
   deal: { type: string, title: Deal id, required: true }
 nodes:
-  get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}" }
+  get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}", required: true }
   lead: { type: record, action: find, kind: lead, where: "record.id == nodes.get.output.fields.lead" }
   prepare:
     type: agent
@@ -23,10 +23,10 @@ nodes:
       After the call: what happened, and what is the next step?
     fields:
       notes: { type: string, title: Notes, format: multiline }
-      next_step: { type: string, title: Next step }
+      next_step: { type: string, title: Next step, default: "{{ nodes.get.output.fields.next_step }}" }
       next_step_on: { type: string, title: On, format: date }
-      amount: { type: number, title: "Amount, if now known" }
-      close_on: { type: string, title: Expected close, format: date }
+      amount: { type: number, title: Amount, default: "{{ nodes.get.output.fields.amount }}" }
+      close_on: { type: string, title: Expected close, format: date, default: "{{ nodes.get.output.fields.close_on }}" }
     options:
       - { id: logged, label: Log the call }
       - { id: skip, label: Nothing to log, recommended: true }
@@ -47,7 +47,7 @@ nodes:
       ## Call, logged {{ today() }}
       {{ nodes.log.output.fields.notes }}
 edges:
-  - { from: get, to: lead, when: "output.id" }
+  - get -> lead
   - lead -> prepare -> log
   - { from: log, to: update, when: "output.choice == 'logged'" }
 outputs:

@@ -5,7 +5,7 @@ inputs:
   candidate: { type: string, title: Candidate id, required: true }
   interviewers: { type: json, title: Interviewers, format: list, required: true }
 nodes:
-  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}" }
+  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}", required: true }
   role: { type: record, action: get, kind: role, record: "{{ nodes.get.output.fields.role }}" }
   ask:
     type: human
@@ -21,7 +21,7 @@ nodes:
       evidence: { type: string, title: "What they said or did, per criterion", format: multiline }
       concerns: { type: string, title: Gaps and concerns, format: multiline }
     options:
-      - { id: given, label: Here is my feedback }
+      - { id: given, label: Here is my feedback, requires: [evidence] }
       - { id: absent, label: I did not interview them }
   together:
     type: agent
@@ -45,9 +45,9 @@ nodes:
     fields:
       reason: { type: string, title: Your job-related reason, format: multiline }
     options:
-      - { id: offer, label: Make an offer, description: You agree the terms and send it yourself. }
+      - { id: offer, label: Make an offer, description: You agree the terms and send it yourself., requires: [reason] }
       - { id: again, label: Another interview }
-      - { id: decline, label: Decline }
+      - { id: decline, label: Decline, requires: [reason] }
       - { id: hold, label: Not yet, recommended: true }
   notes:
     type: record

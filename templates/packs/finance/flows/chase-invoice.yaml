@@ -4,7 +4,7 @@ description: Draft a reminder for one late invoice. A person sends it, or not.
 inputs:
   invoice: { type: string, title: Invoice id, required: true }
 nodes:
-  get: { type: record, action: get, kind: invoice, record: "{{ inputs.invoice }}" }
+  get: { type: record, action: get, kind: invoice, record: "{{ inputs.invoice }}", required: true }
   draft:
     type: agent
     model: writer

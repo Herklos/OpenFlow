@@ -40,12 +40,12 @@ nodes:
     action: create
     kind: change-request
     fields:
-      title: "{{ nodes.assess.output.title ? nodes.assess.output.title : slice(inputs.change, 0, 80) }}"
+      title: "{{ or(nodes.assess.output.title, slice(inputs.change, 0, 80)) }}"
       asset: "{{ inputs.asset }}"
       requester: "{{ inputs.requester }}"
       urgency: "{{ inputs.urgency }}"
       risk: "{{ nodes.assess.output.risk }}"
-      window: "{{ inputs.window ? inputs.window : null }}"
+      window: "{{ or(inputs.window, null) }}"
       plan: "{{ nodes.assess.output.plan }}"
       rollback: "{{ nodes.assess.output.rollback }}"
       verification: "{{ nodes.assess.output.verification }}"
@@ -55,7 +55,7 @@ nodes:
     assignee: "{{ nodes.asset.output.fields.owner }}"
     due: "{{ inputs.window }}"
     prompt: |
-      {{ nodes.save.output.id }} on {{ nodes.asset.output.title }} ({{ nodes.asset.output.fields.criticality }} criticality), asked by {{ inputs.requester ? inputs.requester : 'not said' }}.
+      {{ nodes.save.output.id }} on {{ nodes.asset.output.title }} ({{ nodes.asset.output.fields.criticality }} criticality), asked by {{ or(inputs.requester, 'not said') }}.
       {{ inputs.urgency == 'emergency' ? 'EMERGENCY: approve only if waiting would hurt more, and review it afterwards.' : '' }}
       {{ inputs.change }}
 
@@ -71,7 +71,7 @@ nodes:
     options:
       - { id: approve, label: Approve }
       - { id: back, label: Send it back, recommended: true }
-      - { id: reject, label: Reject }
+      - { id: reject, label: Reject, requires: [remark] }
   approved:
     type: record
     action: update
@@ -89,8 +89,8 @@ nodes:
       what: { type: string, title: What happened, format: multiline }
     options:
       - { id: done, label: Done and checked }
-      - { id: rolled_back, label: Rolled back }
-      - { id: broke, label: It caused an incident }
+      - { id: rolled_back, label: Rolled back, requires: [what] }
+      - { id: broke, label: It caused an incident, requires: [what] }
       - { id: waiting, label: Not done yet, recommended: true }
   done:
     type: record

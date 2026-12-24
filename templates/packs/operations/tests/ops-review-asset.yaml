@@ -15,9 +15,10 @@ cases:
       it-asset: [ { title: DB } ]
     expect:
       skipped: [reviewed]
-  - name: an unknown asset is skipped
+  - name: an unknown asset fails
     inputs: { asset: AST-9 }
     records:
       it-asset: [ { title: DB } ]
     expect:
-      skipped: [mark, decide]
+      status: failed
+      path: [get]

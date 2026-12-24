@@ -8,7 +8,7 @@ inputs:
   details: { type: string, title: "Time, address, link to register", format: multiline, default: "" }
 # To send or count answers through a mail or registration tool, add an `http` (or `tool`) node after `send`.
 nodes:
-  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}" }
+  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}", required: true }
   draft:
     type: agent
     model: writer

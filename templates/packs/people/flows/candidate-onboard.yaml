@@ -6,7 +6,7 @@ inputs:
   start_date: { type: string, title: First day, format: date, required: true }
   manager: { type: string, title: Manager, default: "" }
 nodes:
-  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}" }
+  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}", required: true }
   signed:
     type: human
     prompt: |

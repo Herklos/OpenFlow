@@ -4,7 +4,7 @@ description: Ask the owner of an obligation where it stands, before its date.
 inputs:
   obligation: { type: string, title: Obligation id, required: true }
 nodes:
-  get: { type: record, action: get, kind: obligation, record: "{{ inputs.obligation }}" }
+  get: { type: record, action: get, kind: obligation, record: "{{ inputs.obligation }}", required: true }
   # Marked before the question, so that tomorrow's run does not ask it again.
   mark:
     type: record

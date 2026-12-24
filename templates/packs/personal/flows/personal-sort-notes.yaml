@@ -29,15 +29,11 @@ nodes:
               due: { type: string, format: date }
               goal: { type: string }
         unclear: { type: string }
-  lines:
-    type: set
-    for_each: { items: nodes.split.output.notes }
-    values: { text: "- {{ item.title }} ({{ item.type }}{{ item.due ? ', due ' + item.due : '' }}{{ item.goal ? ', for ' + item.goal : '' }}) {{ item.detail }}" }
   approve:
     type: human
     prompt: |
       {{ len(nodes.split.output.notes) }} note(s) found.
-      {{ join(pluck(nodes.lines.output, 'text'), '\n') }}
+      {{ lines(nodes.split.output.notes, '- {title} ({type}) {due:date} {goal} {detail}') }}
 
       {{ nodes.split.output.unclear }}
     options:
@@ -50,7 +46,7 @@ nodes:
     kind: note
     for_each: { items: nodes.split.output.notes, max_parallel: 1 }
     fields:
-      title: "{{ item.title ? item.title : 'Untitled note' }}"
+      title: "{{ or(item.title, 'Untitled note') }}"
       status: "{{ item.type == 'task' ? 'open' : item.type == 'idea' ? 'someday' : 'reference' }}"
       type: "{{ item.type }}"
       detail: "{{ item.detail }}"
@@ -60,7 +56,7 @@ nodes:
 edges:
   - { from: goals, to: split, when: "inputs.text || inputs.path" }
   - { from: goals, to: nothing, when: "!inputs.text && !inputs.path" }
-  - split -> lines -> approve
+  - split -> approve
   - { from: approve, to: save, when: "output.choice == 'file'" }
   - { from: approve, to: split, when: "output.choice == 'redo'", loop: { max: 3 } }
   - { from: approve, to: stop, when: "output.choice == 'drop'" }

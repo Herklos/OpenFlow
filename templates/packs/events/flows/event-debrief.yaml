@@ -7,7 +7,7 @@ inputs:
   spent: { type: number, title: Spent, required: true }
   feedback: { type: string, title: "What people said, what went wrong", format: multiline, default: "" }
 nodes:
-  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}" }
+  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}", required: true }
   open:
     type: record
     action: find
@@ -40,7 +40,8 @@ nodes:
     prompt: |
       {{ nodes.draft.output.summary }}
 
-      Follow-ups (days from today): {{ nodes.draft.output.follow_ups }}
+      Follow-ups:
+      {{ lines(nodes.draft.output.follow_ups, '- {title}, in {days} days') }}
     options:
       - { id: save, label: Save and create the follow-ups }
       - { id: redo, label: Draft it again }
@@ -62,7 +63,7 @@ nodes:
     kind: event-task
     for_each: { items: nodes.draft.output.follow_ups }
     fields:
-      title: "{{ item.title ? item.title : 'Follow up' }}"
+      title: "{{ or(item.title, 'Follow up') }}"
       event: "{{ inputs.event }}"
       category: comms
       due: "{{ add_days(today(), item.days) }}"

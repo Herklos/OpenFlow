@@ -5,7 +5,7 @@ inputs:
   lesson: { type: string, title: Lesson id, required: true }
   count: { type: number, title: How many, default: 6 }
 nodes:
-  get: { type: record, action: get, kind: lesson, record: "{{ inputs.lesson }}" }
+  get: { type: record, action: get, kind: lesson, record: "{{ inputs.lesson }}", required: true }
   write:
     type: agent
     model: writer
@@ -56,7 +56,7 @@ nodes:
       answers: "{{ nodes.write.output.answers }}"
   stop: { type: set, values: { saved: false } }
 edges:
-  - { from: get, to: write, when: "output" }
+  - get -> write
   - write -> solve -> compare -> approve
   - { from: approve, to: save, when: "output.choice == 'use'" }
   - { from: approve, to: write, when: "output.choice == 'redo'", loop: { max: 3 } }

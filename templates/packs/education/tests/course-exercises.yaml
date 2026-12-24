@@ -12,10 +12,11 @@ cases:
       skipped: [stop]
   - name: a lesson that does not exist gets none
     inputs: { lesson: LSN-9 }
-    nodes:
-      get: { output: null }
+    records:
+      lesson: [ { title: Halves } ]
     expect:
-      skipped: [write]
+      status: failed
+      path: [get]
   - name: not used unless the teacher says so
     inputs: { lesson: LSN-1 }
     expect:

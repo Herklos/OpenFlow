@@ -30,7 +30,7 @@ nodes:
 
       {{ nodes.draft.output.body }}
 
-      {{ len(where(nodes.fresh.output, 'fields.url', null)) > 0 ? 'Some articles have no URL on their record: check the links.' : '' }}
+      {{ count(nodes.fresh.output, 'fields.url', null) > 0 ? 'Some articles have no URL on their record: check the links.' : '' }}
       Send it with your mail tool, then say what you did.
     options:
       - { id: sent, label: I sent it }

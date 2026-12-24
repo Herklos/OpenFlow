@@ -5,48 +5,48 @@ cases:
     records: { idea: [ { title: Export data, mentions: 2 } ] }
     nodes:
       read: { output: { title: No export, type: problem, problem: Cannot get data out, severity: high, idea: IDEA-1 } }
-      ask_match: { choice: link }
+      ask: { choice: link }
     expect:
-      path: [ideas, read, match, save, ask_match, count, link]
-      skipped: [ask_new, create_idea]
+      path: [ideas, read, match, save, ask, count, link]
+      skipped: [create_idea]
   - name: a matched one can still be a new problem
     inputs: { text: I cannot export my data }
     records: { idea: [ { title: Import data } ] }
     nodes:
       read: { output: { title: No export, type: problem, problem: Cannot get data out, severity: high, idea: IDEA-1 } }
-      ask_match: { choice: new }
+      ask: { choice: new }
     expect:
-      path: [ask_match, create_idea, link]
+      path: [ask, create_idea, link]
       skipped: [count]
   - name: a new problem becomes an idea only when a person says so
     inputs: { text: Please add dark mode }
     nodes:
-      ask_new: { choice: new }
+      ask: { choice: new }
     expect:
-      path: [save, ask_new, create_idea, link]
+      path: [save, ask, create_idea, link]
   - name: a matched report can be a defect
     inputs: { text: It crashes }
     records: { idea: [ { title: Stability } ] }
     nodes:
       read: { output: { title: Crash, type: bug, problem: Crashes, severity: high, idea: IDEA-1 } }
-      ask_match: { choice: defect }
+      ask: { choice: defect }
     expect:
-      path: [ask_match, defect]
+      path: [ask, defect]
   - name: an unmatched report can be a defect
     inputs: { text: It crashes }
     nodes:
-      ask_new: { choice: defect }
+      ask: { choice: defect }
     expect:
-      path: [ask_new, defect]
+      path: [ask, defect]
   - name: matched feedback is set aside by default
     inputs: { text: Nice }
     records: { idea: [ { title: Stability } ] }
     nodes:
       read: { output: { title: Nice, type: praise, problem: none, severity: low, idea: IDEA-1 } }
     expect:
-      path: [ask_match, aside]
+      path: [ask, aside]
   - name: unmatched feedback is set aside by default
     inputs: { text: Nice }
     expect:
-      path: [ask_new, aside]
+      path: [ask, aside]
       skipped: [create_idea, link]

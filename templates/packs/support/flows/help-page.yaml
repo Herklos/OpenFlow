@@ -4,7 +4,7 @@ description: Draft a help page from a solved ticket. It stays a draft until a pe
 inputs:
   ticket: { type: string, title: Ticket id, required: true }
 nodes:
-  get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}" }
+  get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}", required: true }
   write:
     type: agent
     model: writer
@@ -21,7 +21,7 @@ nodes:
     action: create
     kind: help-page
     fields:
-      title: "{{ nodes.write.output.title ? nodes.write.output.title : inputs.ticket }}"
+      title: "{{ or(nodes.write.output.title, inputs.ticket) }}"
       question: "{{ nodes.write.output.question }}"
       ticket: "{{ inputs.ticket }}"
     body: "{{ nodes.write.output.page }}"

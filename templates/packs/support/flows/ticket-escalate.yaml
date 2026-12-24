@@ -20,7 +20,8 @@ nodes:
   tell:
     type: human
     prompt: |
-      Past their reply date and now escalated: {{ join(pluck(nodes.late.output, 'id'), ', ') }}.
+      Past their reply date and now escalated:
+      {{ lines(nodes.late.output, '- {id}: {title} (due {fields.reply_by:date})') }}
     options:
       - { id: seen, label: Seen }
 edges:

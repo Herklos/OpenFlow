@@ -43,11 +43,11 @@ nodes:
     action: create
     kind: incident
     fields:
-      title: "{{ nodes.assess.output.title ? nodes.assess.output.title : slice(inputs.report, 0, 80) }}"
+      title: "{{ or(nodes.assess.output.title, slice(inputs.report, 0, 80)) }}"
       severity: "{{ nodes.severity.output.choice }}"
-      asset: "{{ inputs.asset ? inputs.asset : null }}"
+      asset: "{{ or(inputs.asset, null) }}"
       reporter: "{{ inputs.reporter }}"
-      started: "{{ inputs.started ? inputs.started : now() }}"
+      started: "{{ or(inputs.started, now()) }}"
       impact: "{{ nodes.assess.output.impact }}"
     body: "{{ inputs.report }}"
   resolve:

@@ -7,7 +7,7 @@ inputs:
   price: { type: number, title: Price, required: true, description: "In the currency of the deal; you set it, the model does not" }
   valid_days: { type: number, title: Valid for (days), default: 30 }
 nodes:
-  get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}" }
+  get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}", required: true }
   draft:
     type: agent
     model: writer
@@ -32,7 +32,7 @@ nodes:
   approve:
     type: human
     prompt: |
-      Proposal for {{ inputs.deal }} ({{ nodes.get.output.title }}) at {{ inputs.price }}, to {{ default(nodes.get.output.fields.email, 'no address on the deal') }}
+      Proposal for {{ inputs.deal }} ({{ nodes.get.output.title }}) at {{ money(inputs.price, 'EUR') }}, to {{ default(nodes.get.output.fields.email, 'no address on the deal') }}
 
       {{ nodes.draft.output.proposal }}
 
@@ -59,7 +59,7 @@ nodes:
     type: set
     values: { sent: false }
 edges:
-  - { from: get, to: draft, when: "output.id && output.status != 'won' && output.status != 'lost'" }
+  - { from: get, to: draft, when: "output.status != 'won' && output.status != 'lost'" }
   - draft -> check -> approve
   - { from: approve, to: sent, when: "output.choice == 'sent'" }
   - { from: approve, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }

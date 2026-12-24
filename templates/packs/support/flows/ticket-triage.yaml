@@ -25,7 +25,7 @@ nodes:
     action: create
     kind: ticket
     fields:
-      title: "{{ nodes.sort.output.title ? nodes.sort.output.title : slice(inputs.message, 0, 80) }}"
+      title: "{{ or(nodes.sort.output.title, slice(inputs.message, 0, 80)) }}"
       customer: "{{ inputs.customer }}"
       email: "{{ inputs.email }}"
       category: "{{ nodes.sort.output.category }}"

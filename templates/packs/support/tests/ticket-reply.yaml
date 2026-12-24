@@ -17,6 +17,11 @@ cases:
     expect:
       visits: { draft: 2, approve: 2 }
       outputs: { choice: sent }
+  - name: escalated unless a person says it was sent
+    inputs: { ticket: TCK-1 }
+    expect:
+      path: [approve, escalate]
+      skipped: [answered]
   - name: after three drafts it is escalated
     inputs: { ticket: TCK-1 }
     nodes:

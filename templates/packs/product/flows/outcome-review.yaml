@@ -4,7 +4,7 @@ description: Ask whether what was built did what its brief said it would.
 inputs:
   brief: { type: string, title: Brief id, required: true }
 nodes:
-  get: { type: record, action: get, kind: brief, record: "{{ inputs.brief }}" }
+  get: { type: record, action: get, kind: brief, record: "{{ inputs.brief }}", required: true }
   ask:
     type: human
     prompt: |
@@ -13,10 +13,10 @@ nodes:
       Did it reach the target? Say what you measured.
     fields:
       result: { type: string, title: What you measured, format: multiline }
-      next: { type: string, title: "If later, ask again on", format: date }
+      next: { type: string, title: "If later, ask again on", format: date, default: "{{ add_days(today(), 30) }}" }
     options:
-      - { id: met, label: Target met }
-      - { id: missed, label: Target missed }
+      - { id: met, label: Target met, requires: [result] }
+      - { id: missed, label: Target missed, requires: [result] }
       - { id: later, label: Too early to tell, recommended: true }
   measured:
     type: record
@@ -25,13 +25,13 @@ nodes:
     record: "{{ inputs.brief }}"
     fields:
       status: measured
-      outcome: "{{ nodes.ask.output.choice }}: {{ default(nodes.ask.output.fields.result, 'no figure given') }}"
+      outcome: "{{ nodes.ask.output.choice }}: {{ nodes.ask.output.fields.result }}"
   later:
     type: record
     action: update
     kind: brief
     record: "{{ inputs.brief }}"
-    fields: { review_on: "{{ nodes.ask.output.fields.next ? nodes.ask.output.fields.next : add_days(today(), 30) }}" }
+    fields: { review_on: "{{ nodes.ask.output.fields.next }}" }
 edges:
   - { from: get, to: ask, when: "output.status == 'approved'" }
   - { from: ask, to: measured, when: "output.choice != 'later'" }

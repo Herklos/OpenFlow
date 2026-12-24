@@ -4,7 +4,7 @@ description: Write the same questions for every candidate of a role, and an invi
 inputs:
   candidate: { type: string, title: Candidate id, required: true }
 nodes:
-  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}" }
+  get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}", required: true }
   role: { type: record, action: get, kind: role, record: "{{ nodes.get.output.fields.role }}" }
   plan:
     type: agent
@@ -32,7 +32,7 @@ nodes:
       when: { type: string, title: Interview time, format: datetime }
       who: { type: string, title: Interviewers }
     options:
-      - { id: booked, label: Booked and invited }
+      - { id: booked, label: Booked and invited, requires: [when] }
       - { id: later, label: Not booked yet, recommended: true }
   # To put the booking in a calendar, add a `tool` node here, after `book`.
   save:

@@ -40,10 +40,10 @@ nodes:
     type: human
     prompt: |
       {{ inputs.name }} on {{ inputs.date }} ({{ nodes.time.output.days_left }} days away), {{ inputs.headcount }} people.
-      Estimated cost {{ nodes.costs.output.estimate }} of {{ inputs.budget }}. {{ nodes.costs.output.estimate > inputs.budget ? 'OVER BUDGET.' : '' }} Lines without a cost are not in the sum.
+      Estimated cost {{ money(nodes.costs.output.estimate, 'EUR') }} of {{ money(inputs.budget, 'EUR') }}. {{ nodes.costs.output.estimate > inputs.budget ? 'OVER BUDGET.' : '' }} Lines without a cost are not in the sum.
 
       Tasks (days before the event):
-      {{ nodes.draft.output.tasks }}
+      {{ lines(nodes.draft.output.tasks, '- {title} ({category}): {days_before} days before {cost:money EUR}') }}
 
       Risks: {{ nodes.draft.output.risks }}
       To settle: {{ nodes.draft.output.questions }}
@@ -76,7 +76,7 @@ nodes:
     kind: event-task
     for_each: { items: nodes.draft.output.tasks }
     fields:
-      title: "{{ item.title ? item.title : 'Task' }}"
+      title: "{{ or(item.title, 'Task') }}"
       event: "{{ nodes.event.output.id }}"
       category: "{{ item.category }}"
       owner: "{{ nodes.adopt.output.fields.owner }}"

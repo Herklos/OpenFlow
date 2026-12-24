@@ -4,7 +4,7 @@ description: Ask the owner of a late task where it stands.
 inputs:
   task: { type: string, title: Task id, required: true }
 nodes:
-  get: { type: record, action: get, kind: event-task, record: "{{ inputs.task }}" }
+  get: { type: record, action: get, kind: event-task, record: "{{ inputs.task }}", required: true }
   event: { type: record, action: find, kind: event, where: "record.id == nodes.get.output.fields.event" }
   mark:
     type: record
@@ -20,10 +20,10 @@ nodes:
 
       {{ nodes.get.output.body }}
     fields:
-      due: { type: string, title: New deadline, format: date }
+      due: { type: string, title: New deadline, format: date, default: "{{ add_days(today(), 7) }}" }
     options:
       - { id: done, label: It is done }
-      - { id: moved, label: Move the deadline }
+      - { id: moved, label: Move the deadline, requires: [due] }
       - { id: dropped, label: Not needed any more }
       - { id: later, label: Still open, recommended: true }
   done:
@@ -37,7 +37,7 @@ nodes:
     action: update
     kind: event-task
     record: "{{ inputs.task }}"
-    fields: { due: "{{ nodes.ask.output.fields.due ? nodes.ask.output.fields.due : add_days(today(), 7) }}" }
+    fields: { due: "{{ nodes.ask.output.fields.due }}" }
   dropped:
     type: record
     action: update
