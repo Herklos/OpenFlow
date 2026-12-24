@@ -81,5 +81,7 @@ export type Gesture =
   | { type: "resume"; run: string }
   /** Restart a finished or failed run from `node`; upstream outputs are kept. */
   | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean; /** Yes, send the writes again that the run already sent. */ resend?: boolean }
+  /** Rows from a file, made or matched by `key`. `delimiter` is set for CSV, whose values are text. */
+  | { type: "import"; kind: string; rows: { row: number; values: Record<string, Json> }[]; key?: string; skip_invalid?: boolean; delimiter?: string }
   /** A person's change to a record. `base` is the hash they saw. */
   | { type: "record"; action: "create" | "update" | "delete"; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }

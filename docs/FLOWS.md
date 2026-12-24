@@ -366,6 +366,16 @@ Only the host writes them: through a `record` node, or through the `record` gest
 
 `GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more) and `GET /api/flow/records/:id` (with what links to it and the runs that wrote it). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
 
+### Import and export
+
+`openflow records import <file.csv|file.json> --kind <kind>` reads a list, shows what would be created, changed or refused row by row, and writes. `openflow records export [kind] [--where expr] [--format csv|json]` prints one (CSV needs a kind; JSON without one gives every record).
+
+- A column is the field with its name or `title`, else what `--map "Supplier name=supplier"` says (`--map "Notes="` leaves it out). `id`, `title`, `status` and `body` are columns too; the others that are no field are named and left out. CSV is read as for a `file` node, cells by the field's type (a list of links as `INV-1, INV-2`). JSON is a list of maps, with its values as they are.
+- `--key <field>` (or `title`, `id`) changes the record that has the same value instead of making one, so an import can be repeated. With `--key id` an empty id makes a new record. Without `--key` every row is created. An empty cell changes nothing; a JSON `null` clears the field.
+- While any row is refused (a value that does not fit, a missing required field or link, a key twice) nothing is written; `--skip-invalid` writes the others. `--dry-run` only shows. At most 5,000 rows.
+- Export then import with `--key` changes nothing. Cells that a spreadsheet would run as formulas are written with a leading `'`.
+- The page does it in two steps: `POST /api/flow/records/import` `{kind, format: csv|json, text, map?, key?, skip_invalid?}` answers `{columns, rows, token}`; the same with `confirm: <token>` writes and adds `done`. `409 import_changed` when the plan is no longer the one shown.
+
 ## Packs
 
 A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ scripts/ tests/`, which go to the same paths under `.flows/`. Writing one: docs/PACKS.md.
