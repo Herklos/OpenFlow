@@ -1,3 +1,4 @@
+import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
 import { at, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
@@ -6,7 +7,7 @@ import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.t
 
 export type NodeContext = RefContext & { root: string; config: FlowsConfig }
 
-export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait"] as const
+export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "record"] as const
 type NodeType = (typeof NODE_TYPES)[number]
 
 const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", "timeout_ms", "on_interrupt", "for_each", "ui"]
@@ -17,6 +18,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
   flow: [...BASE, "flow", "inputs"],
   set: [...BASE, "values"],
   wait: [...BASE, "duration", "duration_ms"],
+  record: [...BASE, ...RECORD_KEYS],
 }
 
 /** Keys that replace each other: a default for one must not collide with the node's own other. */
@@ -192,6 +194,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     if (reader.get("values") === undefined) problems.error(at(path, "values"), "is required")
     return { ...base, type, values: template("values", reader.object("values") ?? {}) }
   }
+  if (type === "record") return parseRecordNode(ctx, reader, base, item)
   const wait = duration(reader, "duration")
   if (reader.get("duration") === undefined && reader.get("duration_ms") === undefined) problems.error(at(path, "duration"), "is required")
   return { ...base, type, duration_ms: wait ?? 0 }

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import type { Budget, FlowDef, FlowNode, FlowsConfig, InputSpec, Json, LoadedFlow } from "../types.ts"
 import { duration, ID, knownKeys, type Locate, Problems, Reader, readYaml } from "./check.ts"
 import { parseTriggers } from "./auto/triggers.ts"
+import { loadKinds } from "../records/kinds.ts"
 import { parseScreens } from "./domain/screens.ts"
 import { amount } from "./config.ts"
 import { checkStructure, parseEdges } from "./edges.ts"
@@ -85,7 +86,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, ctx:
   const limit = top.object("budget")
   if (limit) def.budget = budget(problems, limit)
   const screens = top.get("screens")
-  if (screens !== undefined) def.screens = parseScreens(problems, "screens", screens, { kind: "flow", refs: nodeContext, flowNames: ctx.flowNames })
+  if (screens !== undefined) def.screens = parseScreens(problems, "screens", screens, { kind: "flow", refs: nodeContext, flowNames: ctx.flowNames, kinds: () => loadKinds(ctx.root) })
   const outputs = top.object("outputs")
   if (outputs) {
     for (const [key, value] of Object.entries(outputs)) {

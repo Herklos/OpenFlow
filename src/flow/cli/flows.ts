@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
+import { loadKinds } from "../records/kinds.ts"
 import { listRuns } from "../run/index.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
 import { CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, span, USAGE, type Command } from "./common.ts"
@@ -16,9 +17,16 @@ export const validate: Command = async (context, argv) => {
   const all = loadFlows(root, config)
   await refreshCatalog(root, config, all, 60 * 60_000)
   const domains = loadDomains(root, all).filter((domain) => name === undefined || domain.name === name)
-  const flows = name === undefined ? all : domains.length ? all.filter((flow) => flow.name === name) : [pickFlow(all, name)]
+  const kinds = loadKinds(root).filter((kind) => name === undefined || kind.name === name)
+  const flows = name === undefined ? all : domains.length || kinds.length ? all.filter((flow) => flow.name === name) : [pickFlow(all, name)]
   for (const p of loadConfig(root).problems) context.out(formatProblem(".flows/config.yaml", p))
   let failed = false
+  for (const kind of kinds) {
+    for (const p of kind.problems) context.out(formatProblem(kind.file, p))
+    const bad = !kind.def
+    failed ||= bad
+    if (!bad) context.out(`kind ${kind.name}: ok`)
+  }
   for (const flow of flows) {
     const problems = [...problemsOf(root, flow), ...commitWarnings(root, all, flow)]
     for (const p of problems) context.out(formatProblem(flow.file, p))

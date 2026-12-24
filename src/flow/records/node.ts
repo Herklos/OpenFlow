@@ -1,0 +1,83 @@
+// The keys of a `record` node, checked against the kinds when the flow is loaded.
+import { at, didYouMean, type Reader } from "../def/check.ts"
+import { checkExpression, checkTemplate } from "../def/refs.ts"
+import type { NodeContext } from "../def/nodes.ts"
+import type { Json, KindDef, NodeBase, RecordAction, RecordNode } from "../types.ts"
+import { checkValue } from "./fields.ts"
+import { loadKinds } from "./kinds.ts"
+import { sortProblem, unknownFields } from "./query.ts"
+
+export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "where", "sort", "limit"]
+const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete"]
+const USED: Record<RecordAction, string[]> = { create: ["fields", "body"], update: ["record", "fields", "body"], get: ["record"], find: ["where", "sort", "limit"], delete: ["record"] }
+
+const literal = (value: Json) => !JSON.stringify(value).includes("{{")
+
+/** Values that are written out in the file can be checked now. */
+function checkGiven(ctx: NodeContext, path: string, node: RecordNode, def: KindDef) {
+  const names = [...Object.keys(def.fields), "title", "status"]
+  for (const [name, value] of Object.entries(node.fields)) {
+    const where = at(at(path, "fields"), name)
+    if (!names.includes(name)) ctx.problems.error(where, `kind "${def.name}" has no field "${name}"${didYouMean(name, names)}`)
+    else if (value === null || !literal(value)) continue
+    else if (name === "status" && !def.statuses.some((s) => s.id === value)) ctx.problems.error(where, `not a status of ${def.name}: use ${def.statuses.map((s) => s.id).join(", ")}`)
+    else if (def.fields[name]) {
+      const wrong = checkValue(def.fields[name], value)
+      if (wrong) ctx.problems.error(where, wrong)
+    }
+  }
+  if (node.action !== "create") return
+  for (const [name, spec] of Object.entries(def.fields)) {
+    if (!spec.required || Object.hasOwn(node.fields, name) || (spec.type !== "link" && spec.default !== undefined)) continue
+    ctx.problems.error(at(path, "fields"), `kind "${def.name}" requires the field "${name}"`)
+  }
+  if (!Object.hasOwn(node.fields, "title") && !Object.hasOwn(node.fields, def.title_field)) {
+    ctx.problems.error(at(path, "fields"), `a new record needs a title: give ${def.title_field === "title" ? "title" : `title or ${def.title_field}`}`)
+  }
+}
+
+export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase, item: boolean): RecordNode {
+  const { path, problems } = reader
+  const action = reader.oneOf("action", ACTIONS)
+  if (action === undefined && reader.get("action") === undefined) problems.error(at(path, "action"), `is required: ${ACTIONS.join(", ")}`)
+  const kind = reader.string("kind")
+  if (kind === undefined && reader.get("kind") === undefined) problems.error(at(path, "kind"), "is required")
+  const node: RecordNode = { ...base, type: "record", action: action ?? "find", kind: kind ?? "", fields: reader.object("fields") ?? {} }
+  const record = reader.string("record")
+  if (record !== undefined) node.record = record
+  const body = reader.string("body")
+  if (body !== undefined) node.body = body
+  const where = reader.string("where")
+  if (where !== undefined) node.where = where
+  const sort = reader.string("sort")
+  if (sort !== undefined) node.sort = sort
+  const limit = reader.int("limit", 1)
+  if (limit !== undefined) node.limit = limit
+
+  if (action) {
+    for (const key of ["record", "fields", "body", "where", "sort", "limit"]) {
+      if (reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
+    }
+    if (USED[action].includes("record") && reader.get("record") === undefined) problems.error(at(path, "record"), `\`${action}\` needs \`record\`, the id of the record such as INV-1`)
+  }
+  for (const [key, value] of [["record", record], ["body", body], ["fields", node.fields]] as const) {
+    if (value !== undefined) checkTemplate(ctx, at(path, key), value, { item })
+  }
+  if (where !== undefined) checkExpression(ctx, at(path, "where"), where, { item, record: true })
+
+  if (!kind) return node
+  const kinds = loadKinds(ctx.root)
+  const found = kinds.find((k) => k.name === kind)
+  if (!found) problems.error(at(path, "kind"), `unknown kind "${kind}"${didYouMean(kind, kinds.map((k) => k.name))}: it is defined in .flows/kinds/${kind}.yaml`)
+  else if (!found.def) problems.error(at(path, "kind"), `kind "${kind}" is invalid: see openflow validate`)
+  else {
+    checkGiven(ctx, path, node, found.def)
+    const wrong = sort === undefined ? undefined : sortProblem(sort, [found.def])
+    if (wrong) problems.error(at(path, "sort"), wrong)
+    try {
+      const unknown = where === undefined ? undefined : unknownFields(where, [found.def])
+      if (unknown) problems.error(at(path, "where"), unknown)
+    } catch { /* checkExpression named it */ }
+  }
+  return node
+}

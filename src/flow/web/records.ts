@@ -1,0 +1,65 @@
+// GET /api/flow/kinds, /records and /records/:id.
+import { RECORD_ID } from "../records/fields.ts"
+import { loadKinds } from "../records/kinds.ts"
+import { backlinks } from "../records/links.ts"
+import { queryRecords } from "../records/list.ts"
+import { getRecord, kindOfId, RecordError, type StoredRecord } from "../records/store.ts"
+import { fullRun } from "../screens/data.ts"
+import type { RecordsPayload, RecordPayload, RecordRun } from "./contract.ts"
+import { HttpError, ok, type Reply } from "./http.ts"
+import type { RunIndex } from "./runs.ts"
+
+const LIST_MAX = 1000
+const RUNS_SEARCHED = 500
+const RUNS_SHOWN = 20
+
+const view = ({ source, broken, ...record }: StoredRecord) => ({ ...record, ...(broken ? { broken } : {}) })
+
+/** The body stays out of lists: it can be large, and one record gives it. */
+function list(root: string, query: URLSearchParams): RecordsPayload {
+  const text = (name: string) => query.get(name) || undefined
+  const asked = Number(query.get("limit") ?? LIST_MAX)
+  const limit = Number.isSafeInteger(asked) && asked > 0 ? Math.min(asked, LIST_MAX * 10) : LIST_MAX
+  const found = queryRecords(root, loadKinds(root), { kind: text("kind"), where: text("where"), q: text("q"), sort: text("sort"), limit })
+  return { records: found.records.map(view).map(({ body, ...record }) => record), total: found.total, problems: found.problems }
+}
+
+const wroteIt = (output: unknown, id: string): boolean =>
+  (Array.isArray(output) ? output.some((one) => wroteIt(one, id)) : !!output && typeof output === "object" && (output as { id?: unknown }).id === id)
+
+/** Runs whose record nodes created, changed or deleted the record, and the ones its file names. Newest first. */
+function writers(root: string, runs: RunIndex, id: string, named: (string | undefined)[]): RecordRun[] {
+  const out: RecordRun[] = []
+  for (const [i, summary] of runs.list().entries()) {
+    if (out.length >= RUNS_SHOWN) break
+    const run = i < RUNS_SEARCHED ? fullRun(root, summary.id) : undefined
+    const wrote = run?.def.nodes.some((n) => n.type === "record" && n.action !== "get" && n.action !== "find" && wroteIt(run.nodes[n.id]?.output, id))
+    if (wrote || named.includes(summary.id)) out.push({ id: summary.id, flow: summary.flow, title: summary.title, status: summary.status, created_at: summary.created_at })
+  }
+  return out
+}
+
+function one(root: string, runs: RunIndex, id: string): RecordPayload {
+  if (!RECORD_ID.test(id)) throw new HttpError(404, "unknown_record", "No such record.")
+  const kinds = loadKinds(root)
+  const def = kindOfId(kinds, id)
+  const found = getRecord(root, def, id)
+  if (!found) throw new HttpError(404, "unknown_record", `There is no record ${id}.`)
+  return {
+    record: view(found.record), kind: def, problems: found.problems, links: backlinks(root, kinds, def.name, id),
+    runs: writers(root, runs, id, [found.record.source?.run, found.record.updated_by]),
+  }
+}
+
+export function handleRecords(root: string, runs: RunIndex, parts: string[], query: URLSearchParams): Reply | undefined {
+  const [head, id] = parts
+  if (parts.length > 2 || (head !== "records" && (head !== "kinds" || id !== undefined))) return
+  try {
+    if (head === "kinds") return ok({ kinds: loadKinds(root) })
+    return ok(id === undefined ? list(root, query) : one(root, runs, id))
+  } catch (error) {
+    if (!(error instanceof RecordError)) throw error
+    const status = error.code === "unknown_record" || error.code === "unknown_kind" ? 404 : error.code.startsWith("bad_") ? 400 : 422
+    throw new HttpError(status, error.code, error.message)
+  }
+}

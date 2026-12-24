@@ -2,9 +2,10 @@
 import { createHash } from "node:crypto"
 import { readdirSync } from "node:fs"
 import { join } from "node:path"
-import type { DomainDef, Json, LoadedDomain, LoadedFlow, Screen } from "../../types.ts"
+import type { DomainDef, Json, LoadedDomain, LoadedFlow, Screen, LoadedKind } from "../../types.ts"
 import { ID, knownKeys, Problems, Reader, readFlowFile, readYaml } from "../check.ts"
 import { amount } from "../config.ts"
+import { loadKinds } from "../../records/kinds.ts"
 import { parseScreens } from "./screens.ts"
 
 const COLOR = /^(#[0-9a-fA-F]{3,8}|[a-z]{1,20})$/
@@ -16,7 +17,7 @@ const defaultScreens = (): Screen[] => [
   { id: "connectors", type: "connectors" },
 ]
 
-function build(problems: Problems, raw: Record<string, Json>, name: string, flows: LoadedFlow[]): DomainDef {
+function build(problems: Problems, raw: Record<string, Json>, name: string, flows: LoadedFlow[], kinds?: () => LoadedKind[]): DomainDef {
   knownKeys(problems, "", raw, ["version", "name", "title", "description", "color", "flows", "screens", "budget"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== 1) problems.error("version", 'must be 1: add "version: 1"')
@@ -41,7 +42,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, flow
   const complete = [...seen].every((flow) => !flowNames.includes(flow) || flows.find((f) => f.name === flow)?.def)
   const screens = top.get("screens") === undefined
     ? defaultScreens()
-    : parseScreens(problems, "screens", top.get("screens")!, { kind: "domain", flows: members, flowNames, nodes })
+    : parseScreens(problems, "screens", top.get("screens")!, { kind: "domain", flows: members, flowNames, nodes, kinds })
   if (!complete) {
     for (let i = problems.list.length - 1; i >= 0; i--) if (problems.list[i]!.severity === "warning") problems.list.splice(i, 1)
   }
@@ -64,13 +65,14 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, flow
   return def
 }
 
-export function parseDomain(source: string, name: string, flows: LoadedFlow[]): LoadedDomain {
+/** Without `root`, what a screen says about a kind is not checked. */
+export function parseDomain(source: string, name: string, flows: LoadedFlow[], root?: string): LoadedDomain {
   const problems = new Problems()
   const domain: LoadedDomain = { name, file: `.flows/domains/${name}.yaml`, problems: problems.list, hash: createHash("sha256").update(source).digest("hex") }
   if (!ID.test(name)) problems.error("", `invalid domain name "${name}": use [a-z][a-z0-9_-]*`)
   const raw = readYaml(problems, source)
   if (!raw) return domain
-  const def = build(problems, raw, name, flows)
+  const def = build(problems, raw, name, flows, root === undefined ? undefined : () => loadKinds(root))
   if (!problems.failed) domain.def = def
   return domain
 }
@@ -85,7 +87,7 @@ export function loadDomains(root: string, flows: LoadedFlow[]): LoadedDomain[] {
   return files.map((file) => {
     const name = file.slice(0, -".yaml".length)
     const read = readFlowFile(root, "domains", file)
-    if ("text" in read) return parseDomain(read.text, name, flows)
+    if ("text" in read) return parseDomain(read.text, name, flows, root)
     return { name, file: `.flows/domains/${file}`, problems: [{ path: "", message: read.error, severity: "error" as const }], hash: "" }
   })
 }
