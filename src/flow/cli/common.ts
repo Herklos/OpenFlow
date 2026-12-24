@@ -17,7 +17,7 @@ export class CliError extends Error {}
 
 /** One place for the usage lines: `--help` and argument errors print the same. */
 export const USAGE = {
-  init: "init [dir] [--force] [--template <name>] [--provider <opencode|claude|codex|gemini|mock>] [--models <claude|xai|openai|mistral|mixed>] [--pack <name>] [--list]",
+  init: "init [dir] [--force] [--template <name>] [--provider <opencode|claude|codex|gemini|mock>] [--models <claude|xai|openai|mistral|mixed>] [--pack <name>]... [--list]",
   add: "add <built-in name|folder|git address> [--yes] [--dry-run] [--replace path]...",
   packs: "packs | packs update [name] [--yes] [--dry-run] | packs remove <name> [--dry-run]",
   new: "new <flow> [--from <flow>] | new --kind <name>",

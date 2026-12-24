@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.16.0 - unreleased
+## 0.16.0 - 2026-12-24
 
 ### Added
 - Connections and secrets: `http` nodes and `tool` nodes (MCP servers, over stdio or HTTP) read and write outside services. Secret values are masked everywhere, a write is not sent again without asking, and `openflow connections` and `call` try them.

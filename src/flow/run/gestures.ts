@@ -1,5 +1,5 @@
 // Owner gestures. Each is checked against the folded state, then journaled.
-import { missingRecord } from "../records/inputs.ts"
+import { missingRecord, recordTitle } from "../records/inputs.ts"
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { applyRecord } from "../records/gesture.ts"
@@ -50,10 +50,11 @@ function setPaused(host: GestureHost, live: Live, paused: boolean) {
   for (const child of host.children(live.id)) setPaused(host, child, paused)
 }
 
-/** Runs of one flow are told apart by their title: with none given, the first line of the first required text input. */
-function titleOf({ def, inputs }: { def: FlowDef; inputs: Record<string, Json> }): string | undefined {
+/** Runs of one flow are told apart by their title: with none given, the first line of the first required text input, or the title of the record it names. */
+function titleOf(root: string, { def, inputs }: { def: FlowDef; inputs: Record<string, Json> }): string | undefined {
   const key = Object.keys(def.inputs).find((k) => def.inputs[k]!.required && def.inputs[k]!.type === "string")
-  const line = key === undefined ? "" : String(inputs[key] ?? "").trim().split("\n")[0]!.trim()
+  const value = key === undefined ? "" : String(inputs[key] ?? "")
+  const line = (recordTitle(root, key === undefined ? undefined : def.inputs[key]!.kind, value) ?? value).trim().split("\n")[0]!.trim()
   if (line) return line.length > 80 ? `${line.slice(0, 79)}…` : line
 }
 
@@ -65,7 +66,7 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   if (existsSync(journalPath(root, id))) return host.lookup(id)?.flow === gesture.flow ? { ok: true, run: id } : no("run_exists", `run ${id} already exists`)
   const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {}, host.options.anyRecord)
   if (!prepared.ok) return no(prepared.error, prepared.message)
-  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title ?? titleOf(prepared.data) })
+  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title ?? titleOf(root, prepared.data) })
   return { ok: true, run: id }
 }
 

@@ -42,7 +42,7 @@ export async function applyHere(root: string, config: FlowsConfig, gesture: Excl
 export function decideCommand(need: NeedItem): string {
   const [first, ...others] = need.request.options.map((o) => o.id)
   const index = need.index === undefined ? "" : ` --index ${need.index}`
-  const fields = Object.entries(need.request.fields).filter(([, spec]) => spec.required).map(([name, spec]) => ` --field ${name}=<${spec.type}>`).join("")
+  const fields = Object.entries(need.request.fields).filter(([name, spec]) => spec.required || need.request.options[0]?.requires?.includes(name)).map(([name, spec]) => ` --field ${name}=<${spec.type}>`).join("")
   return `openflow decide ${need.run} ${need.node} ${first}${index}${fields}${others.length ? `   # or ${others.join(", ")}` : ""}`
 }
 

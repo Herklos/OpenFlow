@@ -165,7 +165,7 @@ function addBuiltin(context: Context, root: string, name: string) {
 }
 
 export const init: Command = async (context, argv) => {
-  const args = parse(argv, { force: "boolean", template: "string", provider: "string", models: "string", list: "boolean", pack: "string" }, 0, 1, USAGE.init)
+  const args = parse(argv, { force: "boolean", template: "string", provider: "string", models: "string", list: "boolean", pack: "list" }, 0, 1, USAGE.init)
   const flag = args.text("provider")
   if (flag !== undefined && !(PROVIDERS as readonly string[]).includes(flag)) throw new CliError(`--provider takes one of ${PROVIDERS.join(", ")}, got ${flag}`)
   const asked = args.text("models")
@@ -175,9 +175,9 @@ export const init: Command = async (context, argv) => {
     for (const line of list(all)) context.out(line)
     return 0
   }
-  const pack = args.text("pack")
-  if (pack !== undefined && args.text("template") !== undefined) throw new CliError("--pack and --template do not go together")
-  if (pack !== undefined && !builtinNames(packsDir()).includes(pack)) {
+  const packs = args.list("pack")
+  if (packs.length && args.text("template") !== undefined) throw new CliError("--pack and --template do not go together")
+  for (const pack of packs) if (!builtinNames(packsDir()).includes(pack)) {
     throw new CliError(`--pack takes a built-in pack (${builtinNames(packsDir()).join(", ")}); for a folder or a git address run openflow init, then openflow add ${pack}`)
   }
   const target = resolve(context.cwd, args.args[0] ?? ".")
@@ -188,7 +188,7 @@ export const init: Command = async (context, argv) => {
 
   const template = args.text("template")
   const shared = () => new Map([...all].filter(([path]) => path === "config.yaml" || path === ".gitignore"))
-  const files = pack !== undefined ? shared() : template === undefined ? all : closure(all, template)
+  const files = packs.length ? shared() : template === undefined ? all : closure(all, template)
   const wanted = Object.fromEntries([...files].map(([path, data]) => [`.flows/${path}`, data]))
   const bundle = join(packageRoot(), "dist", "flow-plugin.js")
   if (existsSync(bundle)) wanted[PLUGIN_PATH] = readFileSync(bundle)
@@ -252,7 +252,7 @@ export const init: Command = async (context, argv) => {
   if (sandboxStatus(loadConfig(dir).config.sandbox) === "unavailable") {
     context.err(`warning: no usable sandbox, so script nodes fail with sandbox_unavailable: ${sandboxAdvice()}, or set "sandbox: false" on them`)
   }
-  if (pack !== undefined) addBuiltin(context, dir, pack)
+  for (const pack of packs) addBuiltin(context, dir, pack)
   // Last, so that it is not lost above the list of what a pack wrote.
   if (chosen) advise(context, dir, chosen)
   return 0

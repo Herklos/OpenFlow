@@ -4,6 +4,7 @@ import type { InputSpec, Json } from "../types.ts"
 import { loadKinds } from "./kinds.ts"
 import { linkProblem } from "./links.ts"
 import { whereProblem } from "./query.ts"
+import { getRecord } from "./store.ts"
 
 type Specs = Record<string, InputSpec>
 
@@ -27,4 +28,10 @@ export function missingRecord(root: string, specs: Specs, values: Record<string,
     const message = linkProblem(root, loadKinds(root), kind, value)
     if (message) return { name, message }
   }
+}
+
+export function recordTitle(root: string, kind: string | undefined, id: string): string | undefined {
+  const def = kind === undefined ? undefined : loadKinds(root).find((k) => k.name === kind)?.def
+  if (!def) return
+  try { return getRecord(root, def, id)?.record.title } catch { return undefined }
 }

@@ -94,6 +94,11 @@ export const status: Command = (context, argv) => {
   return 0
 }
 
+const neededFor = (need: NeedItem, field: string) => {
+  const options = need.request.options.filter((o) => o.requires?.includes(field)).map((o) => o.id)
+  return options.length ? `needed for ${options.join(", ")}` : ""
+}
+
 export const needs: Command = (context, argv) => {
   parse(argv, {}, 0, 0, USAGE.needs)
   const root = projectRoot(context.cwd)
@@ -107,7 +112,7 @@ export const needs: Command = (context, argv) => {
     const prompt = clean(need.request.prompt).trim()
     for (const line of (prompt.length > 4000 ? `${prompt.slice(0, 4000)}...` : prompt).split("\n")) context.out(`  ${line}`.trimEnd())
     for (const [name, spec] of Object.entries(need.request.fields)) {
-      context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : ""].filter(Boolean).join(", ")}`)
+      context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : neededFor(need, name)].filter(Boolean).join(", ")}`)
     }
     const run = readRun(root, need.run)
     for (const node of Object.values(run?.nodes ?? {})) for (const line of failedItems(need.run, node)) context.out(`  ${node.id} ${line}`)
