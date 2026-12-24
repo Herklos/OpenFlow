@@ -48,7 +48,9 @@ test("a sign-in error suspends at once, and a fallback model of another provider
 test("needs asks once, providers shows it, providers resume lifts it", (t) => {
   const auth = { fail: { code: "auth", message: "sign in again", kind: "provider" } }
   const p = cliProject(t, { f: "version: 1\nnodes:\n  work: { type: agent, provider: mock, prompt: go }\n" }, [auth])
-  assert.equal(p.cli(["run", "f"]).code, 3)
+  const first = p.cli(["run", "f"])
+  assert.equal(first.code, 3)
+  assert.match(first.out, /lift with: openflow providers resume mock/)
   p.cli(["run", "f"])
   const needs = p.cli(["needs"]).out
   assert.match(needs, /provider mock is suspended and 2 runs wait/)

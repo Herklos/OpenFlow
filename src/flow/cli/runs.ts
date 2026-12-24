@@ -57,7 +57,8 @@ function ways(root: string, run: RunState, needs: NeedItem[]): string[] {
     out.push(retry)
   } else if (run.status === "succeeded" && Object.values(run.nodes).some((n) => n.failed?.length)) {
     out.push(`${retry}   # runs the failed items again`)
-  } else if (run.status === "paused") out.push(`openflow resume ${run.id}`)
+  } else if (run.pause?.reason === "provider") out.push(`openflow providers resume ${run.pause.providers?.[0]}`)
+  else if (run.status === "paused") out.push(`openflow resume ${run.id}`)
   else if (run.status !== "succeeded" && !needs.length && !hostStatus(root).running) out.push("openflow up   # no host is running")
   return out
 }
