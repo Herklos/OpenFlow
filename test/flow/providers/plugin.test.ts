@@ -38,7 +38,7 @@ async function load(t: TestContext, sessions: Record<string, object> = {}) {
     shell: { hook: hook("shell") },
     permission: { hook: hook("permission") },
     agent: { get: async () => ({ data: { permissions: [{ action: "shell", resource: "*", effect: "allow" }] } }) },
-    session: { get: async ({ sessionID }: { sessionID: string }) => {
+    session: { hook: hook("session"), get: async ({ sessionID }: { sessionID: string }) => {
       if (sessionID === "gone") throw new Error("no such session")
       return sessions[sessionID] ?? {}
     } },

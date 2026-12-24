@@ -8,6 +8,7 @@ import type { AddressInfo } from "node:net"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { loadConfig } from "../../../src/flow/def/index.ts"
+import { openGrant } from "../../../src/flow/gateway/grant.ts"
 import { createProviders } from "../../../src/flow/providers/index.ts"
 import { Engine } from "../../../src/flow/run/index.ts"
 import type { AgentProvider } from "../../../src/flow/types.ts"
@@ -128,4 +129,24 @@ test("live: a node in a worktree has its tools too", { skip, timeout: 180_000 },
   await engine.idle(run)
   assert.equal(engine.get(run)!.status, "succeeded", JSON.stringify(engine.get(run)!.nodes))
   assert.deepEqual(mine(run).map((e) => [e.data.tool, e.data.ok]), [["one_text", true]])
+})
+
+test("live: a continued session gets the tools of the new attempt, not the old ones", { skip, timeout: 180_000 }, async () => {
+  const hooks = { sending: () => {}, called: () => {}, log: () => {}, ask: async () => ({ allow: false }) }
+  let session: string | undefined
+  for (const [n, tools] of [["echo"], ["one_text"]].entries()) {
+    const grant = await openGrant({ root, config: loadConfig(root).config, grants: [{ name: "notes", tools, write: "refuse" }], signal: new AbortController().signal, hooks })
+    try {
+      const mark = `attempt-${n}`
+      const result = await providers.get("o")!.run({
+        run: "r", node: "n", visit: 1, attempt: n + 1, title: "t", cwd: root, root, env: {}, options: {}, isolated: false, session,
+        prompt: `${mark} CALL notes_${tools[0]} {"text":"${mark}"}`, gateway: { url: grant.url, token: grant.token },
+      }, () => {}, new AbortController().signal)
+      session = result.session
+      assert.match(result.text, /text from outside/)
+      assert.deepEqual(asked.findLast((a) => a.script.includes(mark))!.tools.filter((t) => t.startsWith("notes_")), [`notes_${tools[0]}`])
+    } finally {
+      await grant.close()
+    }
+  }
 })
