@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.1 - 2026-12-24
+
+### Fixed
+- `openflow providers`, `models` and `init --models` wait until opencode has filled its catalog. They read it too early, so a provider with a key looked not signed in.
+- `openflow providers` and `doctor` refuse opencode 1.x, which has another server API, and name the command that installs a working one.
+
 ## 0.16.0 - 2026-12-24
 
 ### Added
