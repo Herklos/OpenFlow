@@ -117,3 +117,10 @@ test("in a prompt, a line that holds only an empty placeholder is left out", () 
   assert.equal(render("one {{ inputs.a }}\n{{ inputs.b }}\n{{ inputs.a }}{{ inputs.a }}\ntwo"), "one \nx\n\ntwo")
   assert.equal(renderTemplate("one\n{{ inputs.a }}\ntwo", scope), "one\n\ntwo")
 })
+
+test("an index may be written after a dot", () => {
+  const scope = { list: [["a", "b"], { name: "n" }] }
+  assert.equal(evaluate("list.0.1", scope), "b")
+  assert.equal(evaluate("list.1.name", scope), "n")
+  assert.equal(renderTemplate("{{ list.0.0 }}!", scope), "a!")
+})
