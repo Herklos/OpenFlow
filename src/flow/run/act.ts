@@ -1,5 +1,6 @@
 // Carries out one step the scheduler chose.
 import { findCycle } from "../def/graph.ts"
+import { truthy } from "../def/expr-eval.ts"
 import { evaluate } from "../def/index.ts"
 import { asksModel } from "../talk/node.ts"
 import { askPerson } from "../talk/turn.ts"
@@ -68,13 +69,17 @@ function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Ex
     const items = evaluate(node.for_each.items, scope)
     if (!Array.isArray(items)) return bad(`for_each.items is not a list: ${node.for_each.items}`)
     const needs = node.for_each.key === undefined ? undefined : dependencies(node.for_each, items, scope)
-    const once = node.for_each.once === undefined ? undefined : onceOnly(host.options.root, live.fold.run.flow, node.id, live.id, node.for_each, items, needs, scope)
-    const list: Partial<Expanded> & { items: Json[] } = once ?? (needs ? { items, needs } : { items })
+    const { when, once: key } = node.for_each
+    const off = new Set(when === undefined ? [] : items.flatMap((item, index) => (truthy(evaluate(when, { ...scope, item, index })) ? [] : [index])))
+    const once = key === undefined ? undefined : onceOnly(host.options.root, live.fold.run.flow, node.id, live.id, node.for_each, items, needs, scope, off)
+    const list: Partial<Expanded> & { items: Json[] } = once ?? { items, ...(needs ? { needs } : {}), ...(off.size ? { off: [...off] } : {}) }
     // Items already kept by this run stay in the list: `once` only leaves out what other runs finished.
     const previous = live.fold.nodes[node.id]!.previous
     const isolated = node.type === "agent" && node.isolation === "worktree"
     const kept = previous && matchKept(node.for_each, previous, list.items, list.needs, scope, isolated)
-    return kept ? { ...list, kept } : list
+    // Work kept from before for an item that `when` now skips is dropped.
+    if (kept && list.off) kept.items = kept.items.filter(([to]) => !list.off!.includes(to))
+    return kept?.items.length ? { ...list, kept } : list
   } catch (e) {
     return bad(messageOf(e))
   }
@@ -91,7 +96,8 @@ function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed
   const output = units.map((u) => (u?.state === "done" ? u.output ?? null : null))
   const bad = units.filter((u) => u !== undefined && u.state !== "done")
   const skipped = units.filter((u) => !u).length
-  if (!bad.length && !skipped) return { status: "succeeded", output }
+  const unreached = skipped - (meta.off?.length ?? 0)
+  if (!bad.length && !unreached) return { status: "succeeded", output, ...(skipped ? { skipped } : {}) }
   const scope = scopeOf(live.fold, undefined, undefined, meta.now)
   const failed = bad.map((u) => {
     const name = itemName(node.for_each!, meta.items![u.index!] ?? null, u.index!, scope)

@@ -60,7 +60,7 @@ export type FlowDef = {
   edges: FlowEdge[]
 }
 
-export type Problem = { path: string; message: string; severity: "error" | "warning"; line?: number; column?: number }
+export type Problem = { path: string; message: string; severity: "error" | "warning"; line?: number; column?: number; /** When it is not the file that was asked about. */ file?: string }
 export type LoadedFlow = { name: string; file: string; def?: FlowDef; problems: Problem[]; hash: string }
 
 // ---- knowledge: named sources searched by words -------------------------------------------------------------

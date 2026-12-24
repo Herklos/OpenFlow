@@ -129,6 +129,26 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   }
 }
 
+const comparable = (value: Json) => (typeof value === "string" ? value.trim().toLowerCase() : value)
+
+/**
+ * `create` with `key`: the oldest record with the same value of that field is updated, else one is made. Text is compared
+ * without case or surrounding space, and the key field itself is left as the record has it. `others` have it too.
+ */
+export function upsertRecord(writer: Writer, kind: string, key: string, values: Values, source: Source, since = source.visit): { record: StoredRecord; created: boolean; others: string[] } {
+  const def = pickKind(writer.kinds, kind)
+  const value = values.fields?.[key] ?? null
+  if (isEmpty(value) || comparable(value) === "") throw bad(`key "${key}" is empty here, so no record can be found by it: give it a value, or leave \`key\` out`)
+  const records = listRecords(writer.root, kind, writer.kinds).records
+  const made = madeBefore(records, source, since)
+  if (made) return { record: createRecord(writer, kind, values, source, since), created: true, others: [] }
+  const [first, ...rest] = records.filter((r) => equal(comparable((key === "title" ? r.title : r.fields[key]) ?? null), comparable(value)))
+  if (!first) return { record: createRecord(writer, kind, values, source, since), created: true, others: [] }
+  if (first.broken) throw new RecordError("invalid_record", `${relativeFile(def.name, first.id)} has this ${key} and does not fit its kind: repair it first (openflow records check)`)
+  const { [key]: _, ...fields } = values.fields!
+  return { record: updateRecord(writer, kind, first.id, { ...values, fields }), created: false, others: rest.map((r) => r.id) }
+}
+
 /** What the person who is refused needs to see: the value on disk of each thing they tried to change. */
 function conflict(record: StoredRecord, values: Values): RecordError {
   const given = separate(values)

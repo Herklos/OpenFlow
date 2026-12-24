@@ -113,3 +113,21 @@ test("mistakes in the new screens are errors", () => {
     "screens.4.blocks.2.width", "screens.4.blocks.0.screen", "screens.4.blocks.1.screen", "screens.4.blocks.2.screen",
   ])
 })
+
+test("an empty string to an optional number, date or record input counts as not given", async () => {
+  const { checkInputs } = await import("../../../src/flow/def/output.ts")
+  const inputs = { n: { type: "number" as const }, d: { type: "string" as const, format: "date" as const, default: "2027-01-01" }, k: { type: "string" as const, kind: "ticket" }, s: { type: "string" as const }, r: { type: "number" as const, required: true } }
+  const given = checkInputs({ inputs }, { n: "", d: "", k: "", s: "", r: 1 })
+  assert.deepEqual(given, { inputs: { d: "2027-01-01", s: "", r: 1 }, problems: [] })
+  assert.match(checkInputs({ inputs }, { r: "" }).problems[0]!.message, /expected number/)
+})
+
+test("an input, a field and a kind field may be written as their type", async () => {
+  const { inputSpecs } = await import("../../../src/flow/def/spec.ts")
+  const { Problems } = await import("../../../src/flow/def/check.ts")
+  const problems = new Problems()
+  assert.deepEqual(inputSpecs(problems, "inputs", { q: "string", n: "number", j: "json", b: "boolean" }), { q: { type: "string" }, n: { type: "number" }, j: { type: "json" }, b: { type: "boolean" } })
+  assert.deepEqual(problems.list, [])
+  inputSpecs(problems, "inputs", { q: "text" })
+  assert.match(problems.list[0]!.message, /must be a type \(string, number, boolean, json\)/)
+})

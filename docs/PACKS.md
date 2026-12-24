@@ -16,6 +16,7 @@ tests/<flow>.yaml        one per flow
 evals/<name>.yaml        cases to compare models and prompts on, only where it is worth paying for
 skills/<name>/SKILL.md   and scripts/, only when needed
 roles/<name>.md          a role several steps share (docs/FLOWS.md, Roles)
+knowledge/<pack>-<what>.yaml  a knowledge source (docs/FLOWS.md, Knowledge)
 ```
 
 These folders are copied to the same paths under `.flows/`. Anything else (a README, a dot file) is not copied. File names take letters, digits, space, `.`, `_`, `-`; no links; at most 500 files and 10 MB.

@@ -115,10 +115,10 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     const where = at(path, "for_each")
     let items: string | undefined
     let parallel = 4
-    const extra: { on_error?: "continue" | "stop"; allow_failed?: boolean; key?: string; needs?: string; once?: string } = {}
+    const extra: { on_error?: "continue" | "stop"; allow_failed?: boolean; key?: string; needs?: string; when?: string; once?: string } = {}
     if (typeof spec === "string") items = spec
     else if (isObject(spec)) {
-      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "allow_failed", "key", "needs", "once"])
+      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "allow_failed", "key", "needs", "when", "once"])
       const inner = new Reader(problems, where, spec)
       items = inner.string("items")
       parallel = inner.int("max_parallel", 1) ?? 4
@@ -128,7 +128,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
         if (onError === "stop") problems.error(at(where, "allow_failed"), "goes with `on_error: continue`: with `stop` the node fails at the first item that fails")
         extra.allow_failed = true
       }
-      for (const key of ["key", "needs", "once"] as const) {
+      for (const key of ["key", "needs", "when", "once"] as const) {
         const text = inner.string(key)
         if (text === undefined) continue
         checkExpression(ctx, at(where, key), text, { item: true })
@@ -230,7 +230,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     const prompt = inline(ctx, reader, "prompt")
     if (prompt === undefined && reader.get("prompt") === undefined) problems.error(at(path, "prompt"), "is required")
     const asked = { options: humanOptions(reader), fields: inputSpecs(problems, at(path, "fields"), reader.object("fields") ?? {}, (where, value) => checkTemplate(ctx, where, value, { item })) }
-    checkRecordSpecs(problems, at(path, "fields"), asked.fields, ctx.root)
+    checkRecordSpecs(problems, at(path, "fields"), asked.fields, ctx.root, ctx.inputs)
     asked.options.forEach((option, i) => {
       if (option.when !== undefined) checkExpression(ctx, at(path, `options.${i}.when`), option.when, { item })
       for (const name of option.requires ?? []) {

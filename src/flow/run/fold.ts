@@ -41,6 +41,8 @@ export type NodeMeta = {
   worktrees: Record<string, Worktree>
   /** for_each with `needs`: for each item, the indices it waits for. */
   needs?: number[][]
+  /** for_each with `when`: the indices it skips. */
+  off?: number[]
   /** After a retry: the items of the last visit, until the node starts again. */
   previous?: Previous
   /** When the node started: what `now()` and `today()` read. */
@@ -236,12 +238,13 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     meta.invalid = d.invalid
     meta.items = Array.isArray(d.items) ? d.items : undefined
     meta.needs = d.needs
+    meta.off = d.off
     // Journals before 0.16 have no `now`: the event says when.
     meta.now = d.now ?? ts
     meta.once = d.once
     meta.order = d.order
     delete node.proposals
-    node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0 } : undefined
+    node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0, ...(meta.off ? { skipped: meta.off.length } : {}) } : undefined
     delete node.failed
     delete node.artifacts
     restartChats(node, d.kept)

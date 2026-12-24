@@ -1,0 +1,3 @@
+# Tickets that were answered and closed: how similar questions were settled before.
+kind: ticket
+where: "(record.status == 'solved' || record.status == 'closed') && record.reply"

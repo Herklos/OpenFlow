@@ -26,9 +26,11 @@ export function waitUntil(node: WaitNode, scope: Scope, now: number): string {
 
 /** An empty template result sets no date. */
 function moment(what: "due" | "remind", text: string, scope: Scope, since: string): string | undefined {
-  const match = DURATION.exec(text)
+  const value = DURATION.test(text) ? text : renderTemplate(text, scope)
+  // A template may give a duration too, such as "{{ item.urgent ? '4h' : '2d' }}".
+  const match = typeof value === "string" ? DURATION.exec(value.trim()) : null
   if (match) return new Date(Date.parse(since) + Number(match[1]) * UNITS[match[2]!]!).toISOString()
-  return instant(what, renderTemplate(text, scope), what === "due")
+  return instant(what, value, what === "due")
 }
 
 export function asked(node: Pick<HumanNode, "assignee" | "due" | "remind" | "on_due">, scope: Scope, since: string): Pick<HumanRequest, "assignee" | "due" | "remind" | "on_due"> {

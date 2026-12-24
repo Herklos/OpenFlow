@@ -5,7 +5,7 @@ import { equal, format, isObject, member } from "../expr-eval.ts"
 import { ExprError } from "../expr-tokens.ts"
 import { clockOf } from "./clock.ts"
 import { lines, money } from "./text.ts"
-import { addDays, dayOf, dayText, daysBetween, formatDate, readWhen, timeText } from "./dates.ts"
+import { addDays, addMonths, dayOf, dayText, daysBetween, formatDate, readWhen, timeText } from "./dates.ts"
 
 export const MAX_ITEMS = 10_000
 const MAX_STRING = 4 * 1024 * 1024
@@ -161,6 +161,7 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
     try { return !!readWhen("is_date", x) } catch { return false }
   },
   add_days: ([x, n]) => (x === null ? null : addDays(readWhen("add_days", x), num("add_days", n!))),
+  add_months: ([x, n]) => (x === null ? null : addMonths(readWhen("add_months", x), num("add_months", n!))),
   days_between: ([a, b]) => (a === null || b === null ? null : daysBetween(readWhen("days_between", a), readWhen("days_between", b))),
   format_date: ([x, pattern]) => (x === null || x === "" ? null : formatDate(readWhen("format_date", x), format(pattern!))),
 }

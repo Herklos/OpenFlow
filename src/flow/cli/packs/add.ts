@@ -1,6 +1,6 @@
 // `openflow add`, and what `init --pack` shares with it.
 import { join } from "node:path"
-import { loadDomains, loadFlows } from "../../def/index.ts"
+import { loadConfig, loadDomains, loadFlows } from "../../def/index.ts"
 import { readLock } from "../../packs/lock.ts"
 import { apply, planAdd, type Changes } from "../../packs/plan.ts"
 import { fetchPack, sourceOf } from "../../packs/source.ts"
@@ -12,8 +12,10 @@ export const packsDir = () => process.env.OPENFLOW_PACKS || join(packageRoot(), 
 
 /** Errors that the files just written, or left, now have. */
 export function report(context: Context, root: string, paths: string[]): boolean {
-  const flows = loadFlows(root, projectConfig(root))
-  const all = [...flows, ...loadKinds(root), ...loadDomains(root, flows)]
+  const { config, problems } = loadConfig(root)
+  const flows = loadFlows(root, config)
+  const sources = problems.flatMap((p) => (p.file ? [{ file: p.file, problems: [p] }] : []))
+  const all = [...flows, ...loadKinds(root), ...loadDomains(root, flows), ...sources]
   const found = all.filter((one) => paths.includes(one.file)).flatMap((one) => one.problems.filter((p) => p.severity === "error").map((p) => formatProblem(one.file, p)))
   for (const line of found) context.err(line)
   if (found.length) context.err("warning: what is listed above is not valid here: fix it, then check with openflow validate")

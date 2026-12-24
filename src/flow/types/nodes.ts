@@ -28,7 +28,7 @@ export type Retry = { max: number; delay_ms: number; backoff: number }
 export type OnInterrupt = "rerun" | "ask" | "fail"
 
 /** `key` and `needs` are expressions over `item`. An item starts once the items it needs succeeded; it is skipped when one of them did not. */
-export type ForEach = { items: string; max_parallel: number; on_error?: "continue" | "stop"; /** Succeeds with null for the items that failed. */ allow_failed?: boolean; key?: string; needs?: string; /** Expression over `item`. An item whose value this flow already finished in an earlier run is left out. */ once?: string }
+export type ForEach = { items: string; max_parallel: number; on_error?: "continue" | "stop"; /** Succeeds with null for the items that failed. */ allow_failed?: boolean; key?: string; needs?: string; /** Expression over `item`. An item for which it is false is skipped: not run, its output null. */ when?: string; /** Expression over `item`. An item whose value this flow already finished in an earlier run is left out. */ once?: string }
 
 export type NodeBase = {
   id: string
@@ -184,7 +184,7 @@ export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "
 /** Calls one tool of an MCP server. */
 export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; /** Left out: the server's readOnlyHint decides, else it is a write. */ effect?: "read" | "write"; output?: OutputSchema }
 export type RecordAction = "create" | "update" | "get" | "find" | "delete" | "note"
-export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; /** The text of a `note`. */ text?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
+export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; /** `create`: the field by which a record is already there, and is then updated. */ key?: string; /** The text of a `note`. */ text?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
 
 export type FileAction = "read" | "write" | "append" | "list" | "move"
 export type FileFormat = "text" | "json" | "yaml" | "csv" | "markdown"

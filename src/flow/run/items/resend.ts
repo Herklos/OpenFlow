@@ -38,7 +38,7 @@ const request = (node: FlowNode) => node.type === "http" ? `${node.method} ${nod
 function again(run: RunState, node: FlowNode, all: boolean): Resend[] {
   const state = run.nodes[node.id]!
   // A fan-out that left items undone keeps the ones that succeeded.
-  const keeps = !all && !!state.items && state.items.done < state.items.total
+  const keeps = !all && !!state.items && state.items.done < state.items.total - (state.items.skipped ?? 0)
   return (state.sent ?? []).filter((s) => !(keeps && s.ok))
     .map((s) => ({ run: run.id, node: node.id, ...(s.index === undefined ? {} : { index: s.index }), request: request(node) }))
 }
@@ -47,7 +47,7 @@ function again(run: RunState, node: FlowNode, all: boolean): Resend[] {
 function below(read: (id: string) => RunState | undefined, run: RunState, node: FlowNode, all: boolean, depth: number): Resend[] {
   if (node.type !== "flow" || depth > 10) return []
   const state = run.nodes[node.id]!
-  const keeps = !all && !!state.items && state.items.done < state.items.total
+  const keeps = !all && !!state.items && state.items.done < state.items.total - (state.items.skipped ?? 0)
   return state.children.flatMap((id) => {
     const child = id ? read(id) : undefined
     if (!child || (keeps && child.status === "succeeded")) return []

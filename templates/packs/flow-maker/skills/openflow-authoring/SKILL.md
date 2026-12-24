@@ -23,7 +23,7 @@ Ids match `[a-z][a-z0-9_-]*`. Unknown keys are errors. Every file starts with `v
 
 Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers`, `budget` (`cost_usd`, `tokens`, `day_cost_usd`), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
 
-Inputs and human `fields`: `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`.
+Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`.
 `format`: `multiline markdown code diff date datetime email url` (string), `money percent duration` (number; `unit: EUR` with money), `list` (json). `kind: invoice` makes the value the id of a record.
 
 Edges: `a -> b -> c`, or `{ from, to, on: success|failure|always|exhausted, when, label, loop: { max, renew } }`.
@@ -32,18 +32,18 @@ A node waits for all incoming edges (`join: any` starts on the first). A cycle n
 ## Nodes
 
 Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `description`, `join`, `retry` (number or `{max, delay, backoff}`), `timeout` / `timeout_ms`, `on_interrupt` (`rerun|ask|fail`), `ui`, and
-`for_each: { items, max_parallel, on_error: continue|stop, allow_failed, key, needs, once }` (or just an expression; `item` and `index` are then in scope and the output is a list).
+`for_each: { items, max_parallel, on_error: continue|stop, allow_failed, key, needs, when, once }` (`when` skips items for which it is false; or just an expression; `item` and `index` are then in scope and the output is a list).
 
 | type | its keys | output |
 | --- | --- | --- |
-| `agent` | `prompt` or `prompt_file`, `system` or `system_file`, `model` (a name under `models:`), `fallback_models`, `provider`, `agent`, `skills`, `knowledge`, `output`, `isolation: worktree`, `worktree_of`, `access: read`, `independent_of`, `session: new|continue`, `env`, `options`, `connections`, `max_tool_calls`, `artifacts`, `idle_timeout` / `idle_timeout_ms` | the `output` schema, else `{text}` |
+| `agent` | `prompt` or `prompt_file`, `system` or `system_file`, `model` (a name under `models:`), `fallback_models`, `provider`, `agent`, `skills`, `knowledge`, `output`, `isolation: worktree`, `worktree_of`, `access: read`, `independent_of`, `session: new|continue`, `env`, `options`, `connections`, `max_tool_calls`, `role`, `proposals`, `artifacts`, `idle_timeout` / `idle_timeout_ms` | the `output` schema, else `{text}` |
 | `script` | `run` or `file` (under scripts/), `args`, `shell`, `cwd`, `worktree_of`, `env`, `stdin`, `output_as: text|json`, `output`, `ok_codes`, `sandbox`, `artifacts`, `idle_timeout` | `{stdout, stderr, exit_code}`, or the JSON |
 | `human` | `prompt` or `prompt_file`, `options`, `fields`, `assignee`, `due`, `remind`, `on_due` | `{choice, note, fields, by}` |
-| `chat` | `prompt` or `prompt_file`, `opens: agent|person`, `output`, `options`, `max_turns`, `assignee`, `due`, `remind`, and of an agent: `provider model fallback_models agent system system_file skills knowledge connections max_tool_calls access worktree_of env idle_timeout idle_timeout_ms` | `{choice, turns, ...output}` |
+| `chat` | `prompt` or `prompt_file`, `opens: agent|person`, `output`, `options`, `max_turns`, `assignee`, `due`, `remind`, and of an agent: `provider model fallback_models agent system system_file skills knowledge connections max_tool_calls role access worktree_of env idle_timeout idle_timeout_ms` | `{choice, turns, ...output}` |
 | `flow` | `flow`, `inputs` (templates) | the child's `outputs` |
 | `set` | `values`, `save` (keys kept for later runs, read as `state.<key>`) | the values |
 | `wait` | `duration` / `duration_ms` (`30s 5m 2h 1d`) or `until` (a date) | |
-| `record` | `action: create|update|get|find|delete|note`, `kind`, `record` (an id), `fields`, `body`, `text`, `where`, `sort`, `limit`, `required` | the record; `find` a list |
+| `record` | `action: create|update|get|find|delete|note`, `kind`, `record` (an id), `fields`, `body`, `key` (of `create`: update the record with the same value), `text`, `where`, `sort`, `limit`, `required` | the record; `find` a list |
 | `file` | `action: read|write|append|list|move`, `path` or `glob`, `format`, `content`, `to`, `columns`, `header`, `delimiter`, `worktree_of`, `output` | content, or what was written |
 | `search` | `in` (knowledge sources), `query`, `limit`, `max_chars` | list of `{address, source, title, text, score}` |
 | `http` | `connection`, `method`, `url`, `query`, `headers`, `body`, `output_as: json|text|file`, `output`, `ok_status` | `{status, headers, body}` |
@@ -51,13 +51,15 @@ Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `descrip
 
 Human and chat `options`: `[{ id, label, description, recommended, when, requires: [field] }]` (chat options take no `when` or `requires`). Default: approve, reject. A field's `default` may be a template, so the person edits a proposal. `on_due` names the option taken when `due` passes; never let it lead to a send, a merge or a deletion.
 
+`role: <name>` takes an agent's model, skills, access, connections and standing instructions from `.flows/roles/<name>.md`. `proposals: { count: 2-8, models, pick: judge|person|first_valid, judge: { role, model, prompt }, check }` runs an agent step several times and keeps one. A `knowledge` source is named under `knowledge:` in `config.yaml` or is a file `knowledge/<name>.yaml`, with `paths` (globs), `kind` (with `where`) or `runs` (a flow).
+
 A record `fields` value that renders empty changes nothing. `where` sees `record.status`, `record.title`, `record.<field>`, and `item` under `for_each`. `sort: -due` reverses.
 
 ## Expressions
 
 `{{ expr }}` in strings; `when`, `items`, `where` and `outputs` take a bare expression. Names: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|messages`, `run.id`, `state`, `item`, `index`; on an edge also `output`, `status`, `error`. A missing path is null.
 Operators `|| && ! == != < <= > >= in + - * / %` and `a ? b : c`. Subtraction needs spaces.
-Functions: `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice sum avg min max round abs number pluck where sort_by group_by unique concat range merge values replace slug or difference count money lines cited today now date is_date add_days days_between format_date`.
+Functions: `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice sum avg min max round abs number pluck where sort_by group_by unique concat range merge values replace slug or difference count money lines cited today now date is_date add_days add_months days_between format_date`.
 `lines(list, '- {name} {due:date}')` writes one line per item. Values placed in a script's `run` are quoted already: write `{{ x }}` bare.
 
 ## Example project

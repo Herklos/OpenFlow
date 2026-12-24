@@ -151,3 +151,17 @@ test("a 0.14.0 journal folds as before", () => {
     },
   })
 })
+
+test("an item whose `when` is false is skipped with a null output, and what needs it does not wait", async () => {
+  const p = project({ f: fan("when: item.id != 'a', " + needs) })
+  const engine = await p.engine()
+  const run = await finished(engine, await start(engine, "f", { list: list({ a: [], b: ["a"], c: [] }) }))
+  assert.equal(run.status, "succeeded", JSON.stringify(run.error))
+  const work = run.nodes.work!
+  assert.deepEqual((work.output as Json[]).map((o) => o === null), [true, false, false])
+  assert.deepEqual(work.items, { total: 3, done: 2, failed: 0, skipped: 1 })
+  assert.deepEqual(work.attempts.length, 2)
+  const none = await finished(engine, await start(engine, "f", { list: list({ a: [] }) }))
+  assert.equal(none.status, "succeeded")
+  assert.deepEqual(none.nodes.work!.output, [null])
+})

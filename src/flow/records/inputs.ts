@@ -8,14 +8,15 @@ import { getRecord } from "./store.ts"
 
 type Specs = Record<string, InputSpec>
 
-export function checkRecordSpecs(problems: Problems, path: string, specs: Specs, root: string): void {
+/** `inputs` are the run inputs a `when` may read: for the inputs themselves, the others. */
+export function checkRecordSpecs(problems: Problems, path: string, specs: Specs, root: string, inputs: Specs = specs): void {
   for (const [name, { kind, when }] of Object.entries(specs)) {
     if (kind === undefined) continue
     const where = at(path, name)
     const kinds = loadKinds(root)
     const def = kinds.find((k) => k.name === kind)?.def
     if (!def) problems.error(at(where, "kind"), `unknown kind "${kind}"${didYouMean(kind, kinds.map((k) => k.name))}: it is defined in .flows/kinds/${kind}.yaml`)
-    const wrong = when === undefined || !def ? undefined : whereProblem(when, [def])
+    const wrong = when === undefined || !def ? undefined : whereProblem(when, [def], Object.keys(inputs).filter((other) => inputs !== specs || other !== name))
     if (wrong) problems.error(at(where, "when"), wrong)
   }
 }

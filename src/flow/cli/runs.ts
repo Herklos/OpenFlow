@@ -75,7 +75,7 @@ export const status: Command = (context, argv) => {
   const total = [took(run.first_started_at ?? run.started_at, run.ended_at), spent([own?.usage_total ?? run.usage])].filter(Boolean).join("  ")
   if (total) context.out(`  took ${total}`)
   for (const node of Object.values(run.nodes)) {
-    const items = node.items ? `  ${node.items.done}/${node.items.total} items` : ""
+    const items = node.items ? `  ${node.items.done}/${node.items.total} items${node.items.skipped ? `, ${node.items.skipped} skipped` : ""}` : ""
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
     const detail = figures(node, summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total))

@@ -6,10 +6,10 @@ import { loadKinds } from "../records/kinds.ts"
 import { backlinks, refsOf } from "../records/links.ts"
 import { historyOf, readLog, type HistoryEntry } from "../records/log.ts"
 import { queryRecords } from "../records/list.ts"
-import { recordView } from "../records/query.ts"
+import { inputsRead, recordView } from "../records/query.ts"
 import { listRecords, getRecord, kindOfId, RecordError, type StoredRecord } from "../records/store.ts"
 import { fullRun } from "../screens/data.ts"
-import type { InputSpec } from "../types.ts"
+import type { Json, InputSpec } from "../types.ts"
 import type { KindsPayload, RecordFlow, RecordsPayload, RecordPayload, RecordRun } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import type { RunIndex } from "./runs.ts"
@@ -22,11 +22,21 @@ const HISTORY_SHOWN = 100
 const view = ({ source, broken, ...record }: StoredRecord) => ({ ...record, ...(broken ? { broken } : {}) })
 
 /** The body stays out of lists: it can be large, and one record gives it. */
+/** `?inputs=` is the form's values so far, as JSON: what `inputs.<name>` in `where` reads. */
+function inputsOf(text: string | undefined): Record<string, Json> {
+  try {
+    const value = JSON.parse(text ?? "{}") as Json
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {}
+  } catch {
+    throw new HttpError(400, "bad_request", "`inputs` must be a JSON object.")
+  }
+}
+
 function list(root: string, query: URLSearchParams): RecordsPayload {
   const text = (name: string) => query.get(name) || undefined
   const asked = Number(query.get("limit") ?? LIST_MAX)
   const limit = Number.isSafeInteger(asked) && asked > 0 ? Math.min(asked, LIST_MAX * 10) : LIST_MAX
-  const found = queryRecords(root, loadKinds(root), { kind: text("kind"), where: text("where"), q: text("q"), sort: text("sort"), limit })
+  const found = queryRecords(root, loadKinds(root), { kind: text("kind"), where: text("where"), q: text("q"), sort: text("sort"), limit, inputs: inputsOf(text("inputs")) })
   return { records: found.records.map(view).map(({ body, ...record }) => record), total: found.total, refs: refsOf(root, loadKinds(root), found.records), problems: found.problems }
 }
 
@@ -52,16 +62,19 @@ function startable(root: string, record: StoredRecord): RecordFlow[] {
     if (!def || problems.some((p) => p.severity === "error")) continue
     const specs = Object.entries(def.inputs) 
     const found = specs.find(([, spec]) => spec.kind === record.kind)
-    if (!found || !holds(found[1].when, record)) continue
+    const given = Object.fromEntries(specs.flatMap(([input, spec]) => (spec.default === undefined ? [] : [[input, spec.default]])))
+    if (!found || !holds(found[1].when, record, given)) continue
     out.push({ name, input: found[0], ...(def.title ? { title: def.title } : {}), ...(def.description ? { description: def.description } : {}) })
   }
   return out
 }
 
-function holds(when: string | undefined, record: StoredRecord): boolean {
+function holds(when: string | undefined, record: StoredRecord, inputs: Record<string, Json>): boolean {
   if (when === undefined) return true
   try {
-    return truthy(evaluate(when, { record: recordView(record) }))
+    // What is not chosen yet can not rule a flow out.
+    if (inputsRead(when).some((name) => inputs[name] === undefined)) return true
+    return truthy(evaluate(when, { inputs, record: recordView(record) }))
   } catch {
     return false
   }

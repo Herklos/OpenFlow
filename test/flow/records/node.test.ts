@@ -211,3 +211,37 @@ describe("the note action", () => {
     assert.deepEqual(report.cases.map((c) => [c.name, c.ok, c.trouble, c.difference]), [["notes", true, undefined, undefined], ["mocked", true, undefined, undefined]])
   })
 })
+
+describe("record create with a key", () => {
+  const KEYED = `version: 1
+inputs: { rows: { type: json, default: [ { name: A, amount: 7 }, { name: b, amount: 8 }, { name: B, amount: 9 } ] } }
+nodes:
+  save:
+    type: record
+    action: create
+    kind: invoice
+    key: supplier
+    for_each: { items: inputs.rows, max_parallel: 1 }
+    fields: { title: "{{ item.name }}", supplier: "{{ item.name }}", amount: "{{ item.amount }}" }
+outputs: { created: "pluck(nodes.save.output, 'created')" }
+`
+  test("updates the record with the same value and says which it did", async () => {
+    const p = records({ f: KEYED })
+    p.write(".flows/records/invoice/INV-1.md", "---\ntitle: Old\nstatus: approved\nfields:\n  supplier: a\n  amount: 1\n---\n")
+    const engine = await p.engine()
+    const run = await finished(engine, await start(engine, "f"))
+    assert.equal(run.status, "succeeded", JSON.stringify(run.error))
+    assert.deepEqual(run.outputs, { created: [false, true, false] })
+    const left = listRecords(p.root, "invoice").records
+    assert.deepEqual(left.map((r) => [r.id, r.title, r.status, r.fields.supplier, r.fields.amount]), [["INV-1", "A", "approved", "a", 7], ["INV-2", "B", "received", "b", 9]])
+  })
+
+  test("needs a key that fields gives, and a value in it", async () => {
+    const p = records({ f: KEYED.replace("key: supplier", "key: suplier"), g: KEYED.replace("{{ item.name }}\", amount", "{{ item.none }}\", amount") })
+    const loaded = loadFlows(p.root, loadConfig(p.root).config)
+    assert.match(loaded.find((f) => f.name === "f")!.problems[0]!.message, /did you mean.*supplier/)
+    const engine = await p.engine()
+    const run = await finished(engine, await start(engine, "g"))
+    assert.match(JSON.stringify(run), /key \\+"supplier\\+" is empty/)
+  })
+})

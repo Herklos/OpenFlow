@@ -19,11 +19,18 @@ export function unknownFields(where: string, defs: KindDef[]): string | undefine
   }
 }
 
-/** Why `where` cannot be used outside a flow, where only `record` exists. */
-export function whereProblem(where: string, defs: KindDef[]): string | undefined {
+/** The inputs `where` reads, as the `when` of a record input may. */
+export const inputsRead = (where: string): string[] => references(where).flatMap((ref) => (ref.startsWith("inputs.") ? [ref.split(".")[1]!] : []))
+
+/** Why `where` cannot be used outside a flow, where only `record` exists, and `inputs.<name>` when `inputs` names them. */
+export function whereProblem(where: string, defs: KindDef[], inputs?: string[]): string | undefined {
   try {
-    const other = references(where).map((ref) => ref.split(".")[0]!).find((root) => root !== "record")
-    if (other) return `unknown name "${other}": write record.${other}`
+    for (const ref of references(where)) {
+      const [root, name] = ref.split(".")
+      if (root === "record") continue
+      if (root !== "inputs" || !inputs) return `unknown name "${root}": write record.${root}`
+      if (name === undefined || !inputs.includes(name)) return name === undefined ? "write inputs.<name>" : `unknown input "${name}"${didYouMean(name, inputs)}`
+    }
     return unknownFields(where, defs)
   } catch (error) {
     return (error as Error).message

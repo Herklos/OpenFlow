@@ -15,7 +15,7 @@ function checkSource(ctx: NodeContext, path: string, name: string) {
   const all = ctx.config.knowledge ?? {}
   if (!Object.hasOwn(all, name)) {
     const names = Object.keys(all)
-    return ctx.problems.error(path, names.length ? `no knowledge source "${name}"${didYouMean(name, names)}: the sources are ${names.join(", ")}` : `no knowledge source "${name}": add it under \`knowledge:\` in .flows/config.yaml`)
+    return ctx.problems.error(path, names.length ? `no knowledge source "${name}"${didYouMean(name, names)}: the sources are ${names.join(", ")}` : `no knowledge source "${name}": add it under \`knowledge:\` in .flows/config.yaml or as .flows/knowledge/${name}.yaml`)
   }
   const source = all[name]!
   if ("kind" in source) {

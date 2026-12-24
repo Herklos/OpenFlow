@@ -128,3 +128,20 @@ describe("knowledge", () => {
     assert.ok(cited("r-20260101-000000-ab12", []).length === 1)
   })
 })
+
+describe("knowledge files", () => {
+  test("a source in .flows/knowledge/ is one, the config wins a clash, and validate names both faults", async () => {
+    const p = setup()
+    p.write(".flows/knowledge/notes.yaml", 'paths: ["docs/shipping.md"]\n')
+    p.write(".flows/knowledge/handbook.yaml", 'paths: ["docs/shipping.md"]\n')
+    const loaded = loadConfig(p.root)
+    assert.deepEqual(loaded.config.knowledge!.notes, { paths: ["docs/shipping.md"] })
+    assert.deepEqual(loaded.config.knowledge!.handbook, { paths: ["docs/**/*.md"] })
+    assert.deepEqual(loaded.problems.map((x) => [x.file, x.severity]), [[".flows/knowledge/handbook.yaml", "warning"]])
+    assert.equal(ask(p, "parcels", ["notes"]).length, 1)
+    p.write(".flows/knowledge/notes.yaml", "kind: ticket\npaths: []\n")
+    const wrong = loadConfig(p.root).problems.filter((x) => x.severity === "error")
+    assert.equal(wrong[0]!.file, ".flows/knowledge/notes.yaml")
+    assert.match(wrong[0]!.message, /exactly one of/)
+  })
+})

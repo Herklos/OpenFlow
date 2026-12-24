@@ -80,6 +80,18 @@ export function addDays(when: When, n: number): string {
   return timeText(local(day, when.at.getHours(), when.at.getMinutes(), when.at.getSeconds(), when.at.getMilliseconds()))
 }
 
+/** The same day of the month `n` months on, or its last day when it is shorter. */
+export function addMonths(when: When, n: number): string {
+  if (!Number.isSafeInteger(n) || Math.abs(n) > 120_000) throw new ExprError("add_months() needs a whole number of months")
+  const months = when.day.y * 12 + when.day.m - 1 + n
+  const y = Math.floor(months / 12)
+  const m = months - y * 12 + 1
+  const day = { y, m, d: Math.min(when.day.d, fromSerial(serial({ y, m: m + 1, d: 0 })).d) }
+  inRange("add_months", day)
+  if (when.dateOnly) return dayText(day)
+  return timeText(local(day, when.at.getHours(), when.at.getMinutes(), when.at.getSeconds(), when.at.getMilliseconds()))
+}
+
 export const daysBetween = (a: When, b: When): number => serial(b.day) - serial(a.day)
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]

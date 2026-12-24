@@ -63,12 +63,12 @@ export function unreachableItems(node: FlowNode, meta: NodeMeta): Set<number> {
   const total = meta.items?.length ?? 0
   const units = Object.values(meta.units)
   if (node.for_each.on_error === "stop" && units.some((u) => exhaustedUnit(node, u))) {
-    for (let i = 0; i < total; i++) if (!meta.units[unitKey(i)]) out.add(i)
+    for (let i = 0; i < total; i++) if (!meta.units[unitKey(i)] && !meta.off?.includes(i)) out.add(i)
   } else if (meta.needs && units.some((u) => exhaustedUnit(node, u))) {
     for (let grew = true; grew; ) {
       grew = false
       for (let i = 0; i < total; i++) {
-        if (out.has(i) || meta.units[unitKey(i)]) continue
+        if (out.has(i) || meta.units[unitKey(i)] || meta.off?.includes(i)) continue
         if (!meta.needs[i]!.some((j) => out.has(j) || gaveUp(node, meta.units[unitKey(j)]))) continue
         out.add(i)
         grew = true
@@ -150,7 +150,7 @@ export function plan(fold: Fold, world: World): Plan {
     }
     if (meta.invalid) return give({ t: "node_done", node: node.id })
     const settled = units.every((u) => u.state === "done" || exhaustedUnit(node, u))
-    if (settled && units.length + unreachableItems(node, meta).size === total) return give({ t: "node_done", node: node.id })
+    if (settled && units.length + unreachableItems(node, meta).size + (meta.off?.length ?? 0) === total) return give({ t: "node_done", node: node.id })
   }
 
   if (!fold.paused) {
@@ -189,8 +189,8 @@ export function plan(fold: Fold, world: World): Plan {
       for (let i = 0; i < total; i++) {
         const index = node.for_each || isProposing(node) ? i : undefined
         if (isProposing(node) && isPicker(node, i) && !proposed(node, meta)) continue
-        if (meta.units[unitKey(index)] || never.has(i)) continue
-        if (meta.needs && !meta.needs[i]!.every((j) => meta.units[unitKey(j)]?.state === "done")) continue
+        if (meta.units[unitKey(index)] || never.has(i) || meta.off?.includes(i)) continue
+        if (meta.needs && !meta.needs[i]!.every((j) => meta.off?.includes(j) || meta.units[unitKey(j)]?.state === "done")) continue
         if (node.for_each && open >= node.for_each.max_parallel) break
         due.push(index)
         open++

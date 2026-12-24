@@ -168,3 +168,12 @@ cases:
     rmSync(join(p.root, "out"), { recursive: true, force: true })
   })
 })
+
+test("in a flow test an unstubbed read of a templated path takes its format from the rendered name", async () => {
+  const { testFlow, validFlows } = await import("../../../src/flow/testing/index.ts")
+  const { project: make } = await import("../run/helpers.ts")
+  const p = make({ f: `version: 1\ninputs: { p: string }\nnodes:\n  r: { type: file, action: read, path: "{{ inputs.p }}" }\n  n: { type: set, values: { rows: "{{ len(nodes.r.output) }}", out: "{{ nodes.r.output }}" } }\nedges: [ r -> n ]\noutputs: { out: nodes.n.output.out }\n` })
+  p.write(".flows/tests/f.yaml", "version: 1\ncases:\n  - { name: csv, inputs: { p: a.csv }, expect: { outputs: { out: [] } } }\n  - { name: text, inputs: { p: a.txt }, expect: { outputs: { out: \"\" } } }\n")
+  const result = await testFlow(p.root, "f", validFlows(p.root))
+  assert.deepEqual(result.cases.map((c) => [c.ok, c.trouble, c.difference]), [[true, undefined, undefined], [true, undefined, undefined]])
+})

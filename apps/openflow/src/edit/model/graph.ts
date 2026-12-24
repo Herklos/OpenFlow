@@ -16,6 +16,9 @@ const TYPES: NodeType[] = ["agent", "script", "human", "flow", "set", "wait", "h
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [])
 const map = <T>(value: unknown): Record<string, T> => (isRaw(value) ? value : {}) as Record<string, T>
 
+/** `q: string` is short for `q: { type: string }`. */
+export const specMap = (value: unknown): Record<string, InputSpec> => Object.fromEntries(Object.entries(map<unknown>(value)).map(([name, spec]) => [name, (typeof spec === "string" ? { type: spec } : spec) as InputSpec]))
+
 export function entries(data: Raw): Entry[] {
   const nodes = data.nodes
   const pairs: [string, unknown][] = Array.isArray(nodes) ? nodes.map((n) => [isRaw(n) ? text(n.id) : "", n]) : isRaw(nodes) ? Object.entries(nodes) : []
@@ -39,7 +42,7 @@ function flowNode({ id, effective: raw }: Entry): FlowNode {
   if (type === "script") return { ...base, type, run: text(raw.run) || undefined, file: text(raw.file) || undefined, args: list(raw.args), shell: text(raw.shell, "sh"), env: map(raw.env), output_as: raw.output_as === "json" ? "json" : "text", ok_codes: [0], sandbox: raw.sandbox !== false, worktree_of: worktree }
   if (type === "human") {
     const options = Array.isArray(raw.options) ? raw.options.flatMap((o) => (typeof o === "string" ? [{ id: o, label: o }] : isRaw(o) && o.id ? [{ id: String(o.id), label: text(o.label, String(o.id)) }] : [])) : [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }]
-    return { ...base, type, prompt: text(raw.prompt), options, fields: map<InputSpec>(raw.fields), assignee: text(raw.assignee) || undefined, due: text(raw.due) || undefined, remind: text(raw.remind) || undefined, on_due: text(raw.on_due) || undefined }
+    return { ...base, type, prompt: text(raw.prompt), options, fields: specMap(raw.fields), assignee: text(raw.assignee) || undefined, due: text(raw.due) || undefined, remind: text(raw.remind) || undefined, on_due: text(raw.on_due) || undefined }
   }
   if (type === "chat") {
     const options = Array.isArray(raw.options) ? raw.options.flatMap((o) => (typeof o === "string" ? [{ id: o, label: o }] : isRaw(o) && o.id ? [{ id: String(o.id), label: text(o.label, String(o.id)) }] : [])) : [{ id: "done", label: "Done" }]
@@ -60,6 +63,6 @@ export function modelOf(source: string, name: string): Model | undefined {
   if (!data) return undefined
   const nodes = entries(data)
   const edges: FlowEdge[] = edgeList(data.edges, new Set(nodes.map((n) => n.id))).map((e) => ({ id: e.id, from: e.from, to: e.to, on: e.on, when: e.when, label: e.label, ...(e.loop === undefined ? {} : { loop: { max: e.max! } }) }))
-  const def: FlowDef = { version: 1, name, title: text(data.title) || undefined, description: text(data.description) || undefined, inputs: map<InputSpec>(data.inputs), concurrency: Number(data.concurrency) || 4, triggers: [], nodes: nodes.map(flowNode), edges }
+  const def: FlowDef = { version: 1, name, title: text(data.title) || undefined, description: text(data.description) || undefined, inputs: specMap(data.inputs), concurrency: Number(data.concurrency) || 4, triggers: [], nodes: nodes.map(flowNode), edges }
   return { data, nodes, def }
 }

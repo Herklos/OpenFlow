@@ -92,7 +92,9 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
       } else if (node.type === "file") {
         // For real it works in the copy of the project that `{run: true}` makes.
         if (step?.kind === "run") return
-        renderFile(node, scope)
+        // The format, and so the default answer, goes by the name as rendered.
+        const { path, to } = renderFile(node, scope)
+        return stubbed({ ...node, path, to }, step, flows)
       } else if (node.type === "flow") {
         // The inputs of a subflow are checked even when the child does not run.
         const prepared = prepareChild(root, config(), node, scope, !live)

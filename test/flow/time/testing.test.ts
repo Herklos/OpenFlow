@@ -29,3 +29,9 @@ cases:
   assert.deepEqual(result.problems, [])
   assert.deepEqual(result.cases.map((c) => [c.ok, c.trouble, c.difference]), [[true, undefined, undefined], [true, undefined, undefined]])
 })
+
+test("due and remind take a template that gives a duration", async () => {
+  const { asked } = await import("../../../src/flow/run/state/due.ts")
+  const got = asked({ due: "{{ inputs.d }}", remind: "{{ inputs.r }}" }, { inputs: { d: "2d", r: " 4h " }, nodes: {}, run: {} } as never, "2027-05-04T12:00:00.000Z")
+  assert.deepEqual(got, { due: "2027-05-06T12:00:00.000Z", remind: "2027-05-04T16:00:00.000Z" })
+})

@@ -1,11 +1,14 @@
 // `knowledge:` of the config: the sources by name.
-import { at, knownKeys, type Problems, Reader } from "../def/check.ts"
+import { readdirSync } from "node:fs"
+import { join } from "node:path"
+import { at, knownKeys, Problems, Reader, readFlowFile, readYaml } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { references } from "../def/expr-parse.ts"
 import { globProblem } from "../run/artifacts/glob.ts"
-import type { Json, KnowledgeSource } from "../types.ts"
+import type { Json, KnowledgeSource, Problem } from "../types.ts"
 
 const NAME = /^[A-Za-z0-9_-]{1,64}$/
+const BAD_NAME = "a source is named with letters, digits, - and _"
 
 function source(problems: Problems, path: string, value: Json): KnowledgeSource | undefined {
   if (!isObject(value)) return void problems.error(path, "must be a map with `paths`, `kind` or `runs`")
@@ -41,10 +44,39 @@ export function knowledgeConfig(problems: Problems, value: Json | undefined): Re
   return Object.fromEntries(Object.entries(value).flatMap(([name, raw]) => {
     const path = `knowledge.${name}`
     if (!NAME.test(name)) {
-      problems.error(path, "a source is named with letters, digits, - and _")
+      problems.error(path, BAD_NAME)
       return []
     }
     const parsed = source(problems, path, raw)
     return parsed ? [[name, parsed]] : []
   }))
+}
+
+/** The sources kept one per file, `.flows/knowledge/<name>.yaml`. One the config names too is left to the config. */
+export function knowledgeFiles(root: string, inline: Record<string, KnowledgeSource>): { sources: Record<string, KnowledgeSource>; problems: Problem[] } {
+  let files: string[] = []
+  try {
+    files = readdirSync(join(root, ".flows", "knowledge")).filter((file) => file.endsWith(".yaml")).sort()
+  } catch { /* none */ }
+  const sources: Record<string, KnowledgeSource> = {}
+  const found = files.flatMap((file): Problem[] => {
+    const name = file.slice(0, -".yaml".length)
+    const problems = new Problems()
+    const read = readFlowFile(root, "knowledge", file)
+    if ("error" in read) problems.error("", read.error)
+    else {
+      const raw = readYaml(problems, read.text)
+      if (!NAME.test(name)) problems.error("", BAD_NAME)
+      else if (Object.hasOwn(inline, name)) problems.warn("", `"${name}" is also under \`knowledge:\` in .flows/config.yaml, which wins: remove one of the two`)
+      else if (raw) {
+        const { version, ...rest } = raw
+        if (version !== undefined && version !== 1) problems.error("version", "must be 1")
+        const parsed = source(problems, "", rest)
+        if (parsed) sources[name] = parsed
+      }
+    }
+    problems.place()
+    return problems.list.map((p) => ({ ...p, file: `.flows/knowledge/${file}` }))
+  })
+  return { sources, problems: found }
 }

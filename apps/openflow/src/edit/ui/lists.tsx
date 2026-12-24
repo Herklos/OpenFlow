@@ -4,6 +4,7 @@ import { parseDocument, stringify } from "yaml"
 import { Button, Input, Select, Switch, TextArea } from "../../ui"
 import { isRaw, type Plain } from "../model/doc.ts"
 import { renameKey, type Path } from "../model/fields.ts"
+import { specMap } from "../model/graph.ts"
 import { fieldsOf, schemaOf, type Field } from "../model/shape.ts"
 import { asText, type Bound } from "./controls"
 
@@ -104,12 +105,13 @@ export function ShapeEditor({ bound, path, title, empty = "Free text. Add fields
 export function SpecEditor({ bound, name, title, empty, add }: { bound: Bound; name: "inputs" | "fields"; title: string; empty: string; add: string }) {
   const value = bound.get([name])
   const specs = isRaw(value) ? Object.entries(value) : []
+  const read = specMap(value)
   return (
     <section className="of-ed-section" onBlur={bound.editor.seal}>
       <Head title={title} name={name} />
       {specs.length ? null : <p className="of-ed-hint">{empty}</p>}
       {specs.map(([key, raw], i) => {
-        const spec = isRaw(raw) ? raw : {}
+        const spec = (read[key] ?? {}) as Record<string, Plain | undefined>
         const type = asText(spec.type) || "string"
         return (
           <div className="of-ed-item" key={i}>

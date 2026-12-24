@@ -1,0 +1,2 @@
+# Answers a person released before (compliance-questionnaire writes them).
+paths: ["compliance/answers/*.md"]

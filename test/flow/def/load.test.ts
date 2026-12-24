@@ -66,7 +66,7 @@ test("checkInputs coerces, defaults and refuses", () => {
   assert.deepEqual(checkInputs(def, { s: "a", n: "4.5", b: "false", j: '{"k":[1]}', e: "x" }), { inputs: { s: "a", n: 4.5, b: false, j: { k: [1] }, e: "x" }, problems: [] })
   assert.deepEqual(checkInputs(def, { s: "a" }).inputs, { s: "a", n: 2 })
   const bad = checkInputs(def, { n: "", b: "yes", j: "{", e: "z", extra: 1, constructor: 1 })
-  assert.deepEqual(bad.problems.map((p) => p.path), ["inputs.extra", "inputs.constructor", "inputs.s", "inputs.n", "inputs.b", "inputs.j", "inputs.e"])
+  assert.deepEqual(bad.problems.map((p) => p.path), ["inputs.extra", "inputs.constructor", "inputs.s", "inputs.b", "inputs.j", "inputs.e"])
   assert.equal(checkInputs(def, { s: 3 }).problems.length, 1)
 })
 
