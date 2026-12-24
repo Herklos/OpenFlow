@@ -33,7 +33,7 @@ export const USAGE = {
   kinds: "kinds [--json]",
   records: "records [kind] [--where expr] [--sort [-]field] [--limit n] [--json] | records check [kind] | records import <file.csv|json> --kind k [--map \"Column=field\"]... [--key field] [--dry-run] [--skip-invalid] | records export [kind] [--where expr] [--format csv|json]",
   record: "record <id> [--json] | record new <kind> name=value... | record set <id> name=value... | record delete <id>  [--status s] [--body text] [--body-file f] [--base hash]",
-  search: "search <word>... [--json]",
+  search: "search <word>... [--json] | search --in <source> [--in ...] <word>... [--limit n] [--rebuild] [--json]",
   domains: "domains [--json]",
   domain: "domain <name> [--json]",
   board: "board [domain|flow] [--json]",

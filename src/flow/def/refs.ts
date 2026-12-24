@@ -80,6 +80,7 @@ function shapeOf(node: FlowNode): Shape {
   }
   else if (node.type === "file") shape = fileShape(node)
   else if (node.type === "record") shape = recordShape(node.action)
+  else if (node.type === "search") shape = { type: "array", items: { type: "object", properties: fields(["address", "source", "title", "text", "score"]) } }
   else if (node.type === "http") shape = { type: "object", properties: { ...fields(["status", "headers"]), body: node.output ?? {} } }
   else if (node.type === "tool") shape = node.output ?? {}
   return node.for_each ? { type: "array", items: shape } : shape

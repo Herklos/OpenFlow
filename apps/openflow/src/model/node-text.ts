@@ -8,7 +8,7 @@ export const errorText = (error: { code: string; message: string }): string => (
 /** A step without a title is named by its id, in words: `no_criteria` reads "No criteria". */
 export const nodeTitle = (node: Pick<FlowNode, "id" | "title">): string => node.title ?? plainName(node.id)
 
-export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record", file: "File" }
+export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record", file: "File", search: "Search" }
 
 const recordDetail = (action: string, kind: string): string => `${action.replace(/^./, (c) => c.toUpperCase())} ${kind}`.trim()
 
@@ -26,6 +26,7 @@ export function nodeDetail(node: FlowNode, model?: string): string {
   if (node.type === "http") return `${node.method} ${node.url}`
   if (node.type === "tool") return `${node.tool} on ${node.connection}`
   if (node.type === "record") return recordDetail(node.action, node.kind)
+  if (node.type === "search") return `Search ${node.in.join(", ")}`
   if (node.type === "file") return `${node.action.replace(/^./, (c) => c.toUpperCase())} ${node.path ?? node.glob ?? ""}`.trim()
   return Object.keys(node.values).join(", ")
 }

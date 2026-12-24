@@ -6,6 +6,7 @@ import { fileNames, listRecords } from "../../records/store.ts"
 import { readRun } from "../../run/index.ts"
 import { runHead, runIds } from "../../run/read.ts"
 import { CliError, oneLine, parse, projectRoot, USAGE, whole, type Command } from "../common.ts"
+import { knowledge } from "../knowledge/search.ts"
 import { transfer } from "../transfer/records.ts"
 import { defOf, kindsOf, line, plain, printProblems } from "./common.ts"
 
@@ -73,9 +74,11 @@ export const records: Command = (context, argv) => {
 const SHOWN = 30
 
 export const search: Command = (context, argv) => {
-  const args = parse(argv, { json: "boolean" }, 1, 20, USAGE.search)
+  const args = parse(argv, { json: "boolean", in: "list", limit: "string", rebuild: "boolean" }, 0, 20, USAGE.search)
   const root = projectRoot(context.cwd)
   const words = args.args.join(" ")
+  if (args.list("in").length) return knowledge(context, root, { sources: args.list("in"), query: words, limit: whole(args.text("limit"), "--limit"), rebuild: args.flag("rebuild"), json: args.flag("json") })
+  if (!words || args.text("limit") !== undefined || args.flag("rebuild")) throw new CliError(`usage: openflow ${USAGE.search}`)
   const found = queryRecords(root, kindsOf(context, root), { q: words })
   printProblems(context, found.problems.filter((p) => p.severity === "error"))
   const match = matcher(words)

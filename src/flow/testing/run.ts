@@ -71,6 +71,10 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
         // For real it reads and writes the records of the scratch copy, never those of the project.
         if (step ? step.kind === "run" : live) return
         renderValues(node, scope)
+      } else if (node.type === "search") {
+        // For real it searches the copy of the project that `{run: true}` makes.
+        if (step?.kind === "run") return
+        renderTemplate(node.query, scope)
       } else if (node.type === "file") {
         // For real it works in the copy of the project that `{run: true}` makes.
         if (step?.kind === "run") return

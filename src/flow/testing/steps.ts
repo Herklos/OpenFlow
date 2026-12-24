@@ -21,6 +21,7 @@ const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
   tool: ["output", "fail"],
   record: ["output", "fail", "run"],
   file: ["output", "fail", "run"],
+  search: ["output", "fail", "run"],
 }
 const SCRIPT_TEXT = ["stdout", "stderr", "exit_code"]
 
@@ -129,6 +130,7 @@ export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json
     return { id: "TEST-1", kind: node.kind, title: "", status: "", fields: {}, body: "", created_at: "", updated_at: "", updated_by: "" }
   }
   if (node.type === "file") return fileDefault(node)
+  if (node.type === "search") return []
   if (node.type === "http") return { status: 200, headers: {}, body: node.output ? minimal(node.output) : node.output_as === "text" ? "" : null }
   if (node.type === "tool") return node.output ? minimal(node.output) : {}
   if (textScript(node)) return { stdout: "", stderr: "", exit_code: 0 }

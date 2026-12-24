@@ -3,6 +3,7 @@ import { HTTP_KEYS, parseConnectNode, TOOL_KEYS } from "../connect/nodes.ts"
 import { globProblem } from "../run/artifacts/glob.ts"
 import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
 import { FILE_KEYS, parseFileNode } from "../files/parse.ts"
+import { knowledgeUses, parseSearchNode, SEARCH_KEYS } from "../knowledge/node.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
 import { saved, timing, waiting } from "./auto/timing.ts"
 import { at, didYouMean, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
@@ -12,14 +13,14 @@ import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.t
 
 export type NodeContext = RefContext & { root: string; config: FlowsConfig }
 
-export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file"] as const
+export const NODE_TYPES = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file", "search"] as const
 type NodeType = (typeof NODE_TYPES)[number]
 
 const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", "timeout_ms", "on_interrupt", "for_each", "ui"]
 /** Keys of the nodes that run something: agent and script. */
 const WORK = ["artifacts", "idle_timeout", "idle_timeout_ms"]
 export const NODE_KEYS: Record<NodeType, string[]> = {
-  agent: [...BASE, ...WORK, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options"],
+  agent: [...BASE, ...WORK, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options"],
   script: [...BASE, ...WORK, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
   human: [...BASE, "prompt", "prompt_file", "options", "fields", "assignee", "due", "remind", "on_due"],
   flow: [...BASE, "flow", "inputs"],
@@ -27,6 +28,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
   wait: [...BASE, "duration", "duration_ms", "until"],
   record: [...BASE, ...RECORD_KEYS],
   file: [...BASE, ...FILE_KEYS],
+  search: [...BASE, ...SEARCH_KEYS],
   http: [...BASE, ...HTTP_KEYS],
   tool: [...BASE, ...TOOL_KEYS],
 }
@@ -168,6 +170,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       model: reader.string("model"),
       agent: reader.string("agent"),
       system: template("system", inline(ctx, reader, "system")),
+      knowledge: knowledgeUses(ctx, at(path, "knowledge"), reader.get("knowledge"), item),
       output: schema(),
       worktree_of: reader.string("worktree_of"),
       access: reader.oneOf("access", ["write", "read"] as const),
@@ -225,6 +228,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
   }
   if (type === "http" || type === "tool") return parseConnectNode(ctx, type, reader, base, item)
   if (type === "record") return parseRecordNode(ctx, reader, base, item)
+  if (type === "search") return parseSearchNode(ctx, reader, base, item)
   if (type === "file") return parseFileNode(ctx, reader, base, item, schema())
   return { ...base, type, ...waiting(ctx, reader, item) }
 }
