@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, statSync, watch, type FSWatcher } from "node:fs
 import { join } from "node:path"
 import { acquireLock, LockHeld, readLock, type Lock } from "../../lock.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
+import { hostedEvals } from "../evals/hosted.ts"
 import { createDigests } from "../ops/digest-send.ts"
 import { anyCap, readCaps } from "../limits/caps.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
@@ -139,6 +140,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
       flows = loadFlows(root, config)
     }
 
+    const evals = hostedEvals(root, { log, lasting: options.schedule !== false })
     mkdirSync(inboxDir(root), { recursive: true })
     const watching = createWatch(root, log)
     const notifier = createNotifier({ root, log, now, targets: () => config.notify ?? [], quiet: () => config.quiet, retryMs: options.notifyRetryMs })
@@ -170,7 +172,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
           reload()
           watching.see(flows, now())
           notifier.see()
-          await drainInbox(root, (gesture) => running.apply(gesture), log)
+          await drainInbox(root, async (gesture, sentAt) =>
+            gesture.type === "eval" || gesture.type === "eval_stop" ? evals.apply(gesture, sentAt) : running.apply(gesture), log)
           running.release()
           if (options.schedule !== false && !closed) {
             await triggers.tick(flows, now(), (flow, inputs, run) =>
@@ -208,6 +211,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
       clearInterval(poll)
       watcher?.close()
       await busy
+      await evals.close()
       await running.close()
       await notifier.flush()
       await digests.flush()

@@ -67,3 +67,25 @@ export type EvalCell = {
 export type EvalSpread = { case: string; cells: { model: string; prompt: string; passed: number; ran: number; errors: number; why?: string }[] }
 
 export type EvalSummary = { cells: EvalCell[]; cases: EvalSpread[] }
+
+/** Starts an evaluation in the running host. `plan` is the hash of the plan the person saw. */
+export type EvalStart = { type: "eval"; name: string; models?: string[]; prompts?: string[]; repeat?: number; max_cost_usd: number; allow_unpriced?: boolean; plan: string }
+export type EvalGesture = EvalStart | { type: "eval_stop"; name: string }
+
+/** The latest evaluation of a name that was started. `done` and `total` count case runs. */
+export type EvalProgress = {
+  name: string
+  running: boolean
+  by: "page" | "terminal"
+  done: number
+  total: number
+  calls: number
+  /** Of the calls with a known price. */
+  spent_usd: number
+  unpriced_calls: number
+  max_cost_usd?: number
+  started_at: string
+  ended_at?: string
+  /** Why it ended before everything was done. */
+  stopped?: string
+}

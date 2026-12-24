@@ -2,11 +2,12 @@
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
 import { basename, join } from "node:path"
 import { loadConfig, loadDomains, loadFlow, loadFlows } from "../def/index.ts"
-import { evalReply, evalsPayload } from "../evals/web.ts"
+import { evalPlanReply, evalReply, evalsPayload } from "../evals/web.ts"
 import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { hydrateUpTo, nodeDir } from "../run/journal.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
+import { rulesPayload } from "../rules/web.ts"
 import { list as suspendedProviders } from "../run/suspend/index.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData, type ScreenQuery } from "../screens/index.ts"
@@ -212,9 +213,11 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "connections") return ok(connectionRows(ctx.root))
     if (head === "providers") return ok(await providersPayload(ctx.root))
     if (head === "evals") return ok(evalsPayload(ctx.root))
+    if (head === "rules") return ok(rulesPayload(ctx.root, count(query.get("days"))))
   }
   if (parts.length === 3 && head === "packs" && tail === "plan") return packPlan(ctx.root, id!)
   if (parts.length === 2 && head === "evals") return evalReply(ctx.root, id!)
+  if (parts.length === 3 && head === "evals" && tail === "plan") return evalPlanReply(ctx.root, id!, query)
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
   if (parts.length === 2 && head === "domains") return ok(domainPayload(ctx, id!))
   if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!, query))

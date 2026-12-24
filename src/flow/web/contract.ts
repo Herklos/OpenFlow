@@ -2,7 +2,8 @@
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
 import type { KnowledgeSource, NotifyOn } from "../types.ts"
 import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
-import type { EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
+import type { EvalCheck, EvalGesture, EvalProgress, EvalResult, EvalSummary } from "../evals/types.ts"
+import type { Answered, Rule } from "../rules/types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
@@ -43,14 +44,32 @@ export type LogPayload = { text: string; next: number; size: number }
  */
 export type { ChatMessage, ChatState, ChatTurn } from "../types.ts"
 
-/** GET /api/flow/evals. An evaluation is started in the terminal only. */
+/** GET /api/flow/evals */
 export type EvalsPayload = { evals: { name: string; flow?: string; node?: string; cases?: number; results: number; problems: Problem[]; last?: { at: string; stopped?: string } & EvalSummary }[] }
 /** GET /api/flow/evals/:name : the newest results first, at most 20. */
 export type EvalPayload = {
   name: string; problems: Problem[]; flow?: string; node?: string; models?: string[]; prompts?: string[]; repeat?: number
   cases?: { name: string; inputs: Record<string, Json>; checks: EvalCheck[]; expected?: Json; hash: string }[]
   results: { result: EvalResult; summary: EvalSummary }[]
+  /** Of the last start, from the page or the terminal. */
+  progress?: EvalProgress
 }
+/**
+ * GET /api/flow/evals/:name/plan?models=a,b&prompts=x.md&repeat=n : what a start would do; no model is called. To start, send the gesture
+ * `{type: "eval", name, models?, prompts?, repeat?, max_cost_usd, allow_unpriced?, plan: hash}` with the same choices (write mode, a host running);
+ * `{type: "eval_stop", name}` stops it between calls. Refusals: 409 `plan_changed`, `unpriced_calls`, `eval_running`, `day_cap`, `no_host`, `stale`, `not_running`; 422 `invalid_eval`.
+ */
+export type EvalPlanPayload = {
+  name: string; flow: string; node?: string; models: string[]; prompts: string[]; repeat: number; case_runs: number
+  /** `cost_usd` estimates the priced calls only. No `model`: the provider's own default. */
+  calls: { adapter: string; model?: string; calls: number; cost_usd: number; unpriced_calls: number }[]
+  total: { cases: number; calls: number; cost_usd: number; unpriced_calls: number }
+  notes: string[]
+  hash: string
+}
+/** GET /api/flow/rules?days= : the rules with today's count, their problems, and what they answered (oldest first). */
+export type RulesPayload = { rules: (Rule & { today: number })[]; problems: Problem[]; answers: Answered[] }
+export type { EvalGesture, EvalProgress }
 export type { EvalAttempt, EvalCell, EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 
 /** GET /api/flow/needs : human nodes and interrupted nodes, oldest first. */
@@ -133,7 +152,7 @@ export type RecordGroup = { id: string; title: string; value: Json; done?: boole
 export type RecordRow = { id: string; title: string; status: string; updated_at: string; updated_by: string; hash: string; values: Record<string, Json>; broken?: boolean; group?: string; date?: string; parent?: string }
 
 /** POST /api/flow/gesture (write mode). `run` is set for `start`. `queued` means no host is running yet. */
-export type GestureBody = { gesture: Gesture; click_id?: string }
+export type GestureBody = { gesture: Gesture | EvalGesture; click_id?: string }
 export type GesturePayload = { ok: true; queued: boolean; run?: string; data?: Json }
 
 // ---- domains and screens. Titles, statuses, ids, times and counts only: no prompts, outputs or logs. -------
@@ -280,6 +299,7 @@ export type PackInstallPayload = { pack: PackRow; written: string[]; deleted: st
 
 /** GET /api/flow/stream : server-sent events, event name = type. The client refetches what changed. */
 export type StreamEvent = { type: "hello" } | { type: "run"; id: string; seq: number; status: RunStatus } | { type: "flows" } | { type: "records" } | { type: "host"; running: boolean }
+  | { type: "eval"; name: string; running: boolean; done: number; total: number; spent_usd: number; stopped?: string }
 
 /** A row of an import file and what it does. `row` as a spreadsheet numbers it. */
 export type PlanRow = { row: number; action: "create" | "update" | "same" | "refused"; id?: string; title?: string; changes?: { field: string; from: Json; to: Json }[]; message?: string }

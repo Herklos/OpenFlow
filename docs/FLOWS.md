@@ -187,7 +187,7 @@ A running host answers a waiting question of a `human` node with the first rule 
 
 A rule whose choice leads, before the next question without its own `on_due`, to anything `on_due` may not reach (see above), to a script outside the sandbox or to a connection with `write: allow`, in this flow or in the flow that called it, answers nothing unless it says `allow_writes: true`; `validate` names these. A rule with an error, or whose `when` fails, answers nothing: `validate` and the host's log say so.
 
-`openflow rules` lists them with today's count, `rules try` shows what each would answer of the waiting questions and answers none, `rules log [--days n] [--json]` lists what they answered.
+`openflow rules` lists them with today's count, `rules try` shows what each would answer of the waiting questions and answers none, `rules log [--days n] [--json]` lists what they answered. `GET /api/flow/rules?days=` gives `{rules, problems, answers}`, the same as both.
 
 ## Conversations: the `chat` node
 
@@ -643,7 +643,10 @@ cases:
 - A case that did not run (a provider failed, a judge gave no verdict) is counted apart from one that failed its checks; a reply that breaks the output schema fails. With `repeat` a case reads `3 of 5`.
 - The table is by model and prompt: cases and checks passed, cost, time, and the cases that differ. Each result is kept in `.flows/evals/results/` with hashes of the prompts, the flow and each case. `openflow eval compare <name>` holds the last two against each other (or name two result files) and says which rows are not comparable.
 - `openflow eval add <run> <node> [--eval name]` turns a real run into a case: its inputs, the answers of the nodes before, and as checks what a person corrected afterwards (an edited field of a question, a record field changed by hand). With no correction the checks only repeat the model: edit them. The file goes into git, so take personal data out first.
-- `--json` on each; `GET /api/flow/evals` and `/api/flow/evals/:name` read them. Nothing starts from the page.
+- One evaluation runs at a time in a project, from the terminal or the page.
+- `--json` on each; `GET /api/flow/evals` and `/api/flow/evals/:name` read them.
+
+**From the page.** `GET /api/flow/evals/:name/plan?models=&prompts=&repeat=` gives the calls and estimate per model, the unpriced calls, notes and a `hash` of what the plan depends on. The gesture `{type: "eval", name, models?, prompts?, repeat?, max_cost_usd, allow_unpriced?, plan: <hash>}` starts it in the running host (write mode; the plugin has no tool for it). It is refused without a positive limit, when the plan has changed, for unpriced calls without `allow_unpriced`, when one is already running, when a daily cap is reached, and without an `openflow up` host. Runs go on beside it. It stops between calls at the limit, at a cap and on `{type: "eval_stop", name}`; a closing host gives the call in hand 5 seconds. A later host does not continue it, and it reads as interrupted. `GET /api/flow/evals/:name` has `progress` (`running`, `done`, `total`, `spent_usd`, `stopped`, ...), and the stream sends `eval` events. An evaluation started in a terminal shows there too and is stopped there.
 
 ## Journal events
 
