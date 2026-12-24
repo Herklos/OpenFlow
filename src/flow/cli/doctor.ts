@@ -28,12 +28,14 @@ import { suspendedNote } from "./providers/suspended.ts"
 import { spawnSync } from "node:child_process"
 
 export const doctor: Command = async (context, argv) => {
-  parse(argv, {}, 0, 0, USAGE.doctor)
+  const json = parse(argv, { json: "boolean" }, 0, 0, USAGE.doctor).flag("json")
   const root = projectRoot(context.cwd)
   let failed = false
+  const checked: { level: string; name: string; detail: string }[] = []
   const row = (level: "ok" | "warn" | "fail", name: string, detail: string) => {
     failed ||= level === "fail"
-    context.out(`${level.padEnd(4)}  ${name.padEnd(10)} ${detail}`)
+    if (json) checked.push({ level, name, detail })
+    else context.out(`${level.padEnd(4)}  ${name.padEnd(10)} ${detail}`)
   }
   row("ok", "version", `openflow ${version()}, node ${process.versions.node}`)
   const git = spawnSync(gitBin(), ["rev-parse", "--git-dir"], { cwd: root })
@@ -83,5 +85,6 @@ export const doctor: Command = async (context, argv) => {
   if (rejected) row("warn", "inbox", `${rejected} rejected files in .flows/inbox/rejected/`)
   const broken = runIds(root).filter((id) => !verifyRun(root, id).ok)
   row(broken.length ? "fail" : "ok", "journals", broken.length ? `broken: ${broken.join(" ")}` : "chains verify")
+  if (json) context.out(JSON.stringify({ ok: !failed, checks: checked }, null, 2))
   return failed ? 1 : 0
 }

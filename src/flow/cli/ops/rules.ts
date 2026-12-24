@@ -12,9 +12,15 @@ import { hostStatus } from "../../host/index.ts"
 
 const EXAMPLE = `- { flow: invoice-intake, node: approve, when: "nodes.read.output.amount < 50", choose: approve, max_per_day: 20 }`
 
-function list(context: Context, root: string): number {
+function list(context: Context, root: string, json: boolean): number {
   const { rules, source } = loadRules(root)
-  for (const p of ruleProblems(root, loadFlows(root, projectConfig(root)))) context.out(formatProblem(RULES_FILE, p))
+  const problems = ruleProblems(root, loadFlows(root, projectConfig(root)))
+  if (json) {
+    const today = countToday(root, new Date())
+    context.out(JSON.stringify({ rules: rules.map((r) => ({ ...r, today: today.get(r.name) ?? 0 })), problems }, null, 2))
+    return 0
+  }
+  for (const p of problems) context.out(formatProblem(RULES_FILE, p))
   if (!rules.length) {
     context.out(source.trim() ? "no rule can be used" : `no rules: write ${RULES_FILE}, a list such as\n  ${EXAMPLE}`)
     return 0
@@ -72,7 +78,7 @@ export const rules: Command = (context, argv) => {
   const args = parse(argv, { days: "string", json: "boolean" }, 0, 1, USAGE.rules)
   const root = projectRoot(context.cwd)
   const [sub] = args.args
-  if (sub === undefined) return list(context, root)
+  if (sub === undefined) return list(context, root, args.flag("json"))
   if (sub === "try") return attempt(context, root)
   if (sub === "log") return history(context, root, whole(args.text("days"), "--days"), args.flag("json"))
   throw new CliError(`usage: openflow ${USAGE.rules}`)

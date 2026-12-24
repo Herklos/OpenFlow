@@ -32,7 +32,7 @@ export type ReadContext = { root: string; write: boolean; version: string; runs:
 
 export const flowPath = (root: string, name: string) => join(root, ".flows", "flows", `${name}.yaml`)
 
-function summaries(ctx: ReadContext): FlowSummary[] {
+export function summaries(ctx: Pick<ReadContext, "root" | "runs">): FlowSummary[] {
   const runs = ctx.runs.list()
   return loadFlows(ctx.root, loadConfig(ctx.root).config).map((flow: LoadedFlow) => {
     const own = runs.filter((r) => r.flow === flow.name)

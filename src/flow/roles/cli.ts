@@ -5,9 +5,14 @@ import { roleFile } from "./load.ts"
 import { roleRows } from "./list.ts"
 
 export const roles: Command = (context, argv) => {
-  const [name] = parse(argv, {}, 0, 1, USAGE.roles).args
+  const args = parse(argv, { json: "boolean" }, 0, 1, USAGE.roles)
+  const [name] = args.args
   const root = projectRoot(context.cwd)
   const all = roleRows(root, projectConfig(root))
+  if (args.flag("json") && name === undefined) {
+    context.out(JSON.stringify({ roles: all.map((one) => one.row) }, null, 2))
+    return 0
+  }
   if (name === undefined) {
     if (!all.length) {
       context.out("no roles in .flows/roles/")
@@ -25,6 +30,10 @@ export const roles: Command = (context, argv) => {
   const found = all.find((one) => one.row.name === name)
   if (!found) throw new CliError(`no role "${name}"${didYouMean(name, all.map((one) => one.row.name))}: openflow roles lists them`)
   const { row, role } = found
+  if (args.flag("json")) {
+    context.out(JSON.stringify({ role: { ...row, settings: role.settings, body: role.body } }, null, 2))
+    return row.problems.some((p) => p.severity === "error") ? 1 : 0
+  }
   context.out(`${row.name}  ${row.title}  (${roleFile(row.name)})`)
   for (const [key, value] of Object.entries(role.settings)) context.out(`  ${key.padEnd(16)} ${typeof value === "string" ? value : Array.isArray(value) && value.every((v) => typeof v === "string") ? value.join(", ") : JSON.stringify(value)}`)
   context.out(`  used by          ${row.used_by.map((u) => `${u.flow}.${u.node}`).join(", ") || "no flow"}`)

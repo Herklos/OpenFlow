@@ -11,6 +11,7 @@ import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { askedLine } from "../run/state/due.ts"
 import { createRunIndex } from "../web/runs.ts"
+import { list as suspendedProviders } from "../run/suspend/index.ts"
 import { usd } from "../limits/price.ts"
 import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, findRun, oneLine, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
@@ -18,9 +19,14 @@ import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
 
 export const runs: Command = (context, argv) => {
-  const args = parse(argv, { flow: "string", status: "string" }, 0, 0, USAGE.runs)
+  const args = parse(argv, { flow: "string", status: "string", json: "boolean" }, 0, 0, USAGE.runs)
   const root = projectRoot(context.cwd)
-  const found = listRuns(root).filter((r) => (!args.text("flow") || r.flow === args.text("flow")) && (!args.text("status") || r.status === args.text("status")))
+  const wanted = (r: { flow: string; status: string }) => (!args.text("flow") || r.flow === args.text("flow")) && (!args.text("status") || r.status === args.text("status"))
+  if (args.flag("json")) {
+    context.out(JSON.stringify({ runs: createRunIndex(root).list().filter(wanted) }, null, 2))
+    return 0
+  }
+  const found = listRuns(root).filter(wanted)
   if (!found.length) context.out("no runs")
   for (const r of found) context.out(`${r.id}  ${r.status.padEnd(9)}  ${r.flow}  ${oneLine(r.title ?? "", 80)}`.trimEnd())
   return 0
@@ -67,9 +73,15 @@ function ways(root: string, run: RunState, needs: NeedItem[]): string[] {
 }
 
 export const status: Command = (context, argv) => {
-  const args = parse(argv, {}, 1, 1, USAGE.status)
+  const args = parse(argv, { json: "boolean" }, 1, 1, USAGE.status)
   const root = projectRoot(context.cwd)
   const run = findRun(root, args.args[0]!)
+  if (args.flag("json")) {
+    const tree = new Set(treeOf(root, run.id).map((r) => r.id))
+    const usage_total = createRunIndex(root).list().find((s) => s.id === run.id)?.usage_total ?? run.usage
+    context.out(JSON.stringify({ run, usage_total, needs: readNeeds(root).filter((n) => tree.has(n.run)) }, null, 2))
+    return 0
+  }
   context.out(`${run.id}  ${run.flow}  ${run.status}${run.title ? `  ${oneLine(run.title)}` : ""}`)
   const summaries = createRunIndex(root).list()
   const own = summaries.find((s) => s.id === run.id)
@@ -102,9 +114,13 @@ const neededFor = (need: NeedItem, field: string) => {
 }
 
 export const needs: Command = (context, argv) => {
-  parse(argv, {}, 0, 0, USAGE.needs)
+  const args = parse(argv, { json: "boolean" }, 0, 0, USAGE.needs)
   const root = projectRoot(context.cwd)
   const found = readNeeds(root)
+  if (args.flag("json")) {
+    context.out(JSON.stringify({ needs: found, suspended: suspendedProviders(root) }, null, 2))
+    return 0
+  }
   const waiting = suspendedNeeds(root)
   if (!found.length && !waiting.length) context.out("nothing waits for you")
   for (const line of waiting) context.out(line)
@@ -214,10 +230,15 @@ export const log: Command = async (context, argv) => {
 }
 
 export const verify: Command = (context, argv) => {
-  const args = parse(argv, {}, 0, 1, USAGE.verify)
+  const args = parse(argv, { json: "boolean" }, 0, 1, USAGE.verify)
   const root = projectRoot(context.cwd)
   const ids = args.args.length ? [runId(root, args.args[0]!)] : runIds(root)
   let failed = false
+  if (args.flag("json")) {
+    const results = ids.map((id) => ({ id, ...verifyRun(root, id) }))
+    context.out(JSON.stringify({ runs: results }, null, 2))
+    return results.every((r) => r.ok) ? 0 : 1
+  }
   for (const id of ids) {
     const result = verifyRun(root, id)
     failed ||= !result.ok
