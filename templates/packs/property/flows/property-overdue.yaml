@@ -1,0 +1,18 @@
+version: 1
+title: Repairs past their day
+description: Each morning, list open repairs that are past the day to act by. A person follows them up.
+triggers:
+  - { type: schedule, cron: "0 8 * * *" }
+nodes:
+  late: { type: record, action: find, kind: repair-request, where: "record.status != 'done' && record.status != 'declined' && record.respond_by && record.respond_by < today()", sort: respond_by }
+  tell:
+    type: human
+    prompt: |
+      Open repairs past their day. Mark each done on the board once the tenant confirms it.
+      {{ lines(nodes.late.output, '- {id}: {title}, {fields.urgency}, {fields.contractor} (by {fields.respond_by:date})') }}
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - { from: late, to: tell, when: "len(output) > 0" }
+outputs:
+  late: len(nodes.late.output)

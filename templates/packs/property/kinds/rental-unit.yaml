@@ -1,0 +1,11 @@
+version: 1
+title: Units
+prefix: UNIT
+statuses:
+  - { id: vacant }
+  - { id: let, title: Let }
+  - { id: withdrawn, done: true }
+fields:
+  address: { type: string }
+  rent: { type: number, title: Asking rent }
+  keys: { type: string, title: Access notes }

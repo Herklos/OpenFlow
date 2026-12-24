@@ -1,0 +1,9 @@
+version: 1
+cases:
+  - name: each lease near its end is prepared
+    nodes:
+      due: { output: [ { id: LSE-1, fields: {} } ] }
+      each: { output: { choice: later } }
+    expect:
+      path: [due, each]
+      outputs: { due: 1 }

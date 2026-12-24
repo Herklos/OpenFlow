@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a person offers a renewal at their rent
+    inputs: { lease: LSE-1 }
+    records: { lease: [ { title: Flat 2, rent: 900, ends: "2099-01-01" } ] }
+    nodes:
+      decide: { choice: offer, fields: { rent: 950, letter: Dear tenant } }
+    expect:
+      path: [lease, repairs, mark, prepare, decide, offered, letter]
+      records: { lease: [ { id: LSE-1, status: offered, offered_rent: 950 } ] }
+  - name: a person gives notice
+    inputs: { lease: LSE-1 }
+    records: { lease: [ { title: Flat 2 } ] }
+    nodes:
+      decide: { choice: end, fields: { letter: Notice } }
+    expect:
+      path: [decide, ending, letter]
+      records: { lease: [ { id: LSE-1, status: ending } ] }
+  - name: nothing changes by itself
+    inputs: { lease: LSE-1 }
+    records: { lease: [ { title: Flat 2 } ] }
+    expect:
+      skipped: [offered, ending, letter]

@@ -1,0 +1,66 @@
+version: 1
+title: Take in a repair request
+description: Sort a tenant's message, say how urgent it is and draft a reply. A person orders any work and sends the reply.
+inputs:
+  message: { type: string, title: What the tenant wrote, format: multiline, required: true }
+  unit: { type: string, title: Unit, kind: rental-unit }
+  from: { type: string, title: From, default: "" }
+nodes:
+  sort:
+    type: agent
+    model: writer
+    prompt_file: property-sort.md
+    output:
+      type: object
+      required: [title, urgency, reply]
+      properties:
+        title: { type: string }
+        urgency: { type: string, enum: [urgent, emergency, routine] }
+        category: { type: string, enum: [other, heating, water, electrical, gas, security, damp, appliance, structure] }
+        danger: { type: string }
+        ask: { type: string }
+        reply: { type: string, format: multiline }
+  keep:
+    type: record
+    action: create
+    kind: repair-request
+    fields:
+      title: "{{ nodes.sort.output.title ? nodes.sort.output.title : slice(inputs.message, 0, 60) }}"
+      unit: "{{ inputs.unit ? inputs.unit : null }}"
+      reported_by: "{{ inputs.from }}"
+      category: "{{ nodes.sort.output.category }}"
+      urgency: "{{ nodes.sort.output.urgency }}"
+      respond_by: "{{ add_days(today(), nodes.sort.output.urgency == 'emergency' ? 0 : nodes.sort.output.urgency == 'urgent' ? 2 : 14) }}"
+    body: "{{ inputs.message }}"
+  handle:
+    type: human
+    due: "{{ add_days(today(), nodes.sort.output.urgency == 'emergency' ? 0 : nodes.sort.output.urgency == 'urgent' ? 1 : 5) }}"
+    prompt: |
+      {{ nodes.sort.output.urgency == 'emergency' ? 'EMERGENCY. Call the tenant now; if anyone is in danger, the emergency services come first.' : '' }}
+      {{ nodes.keep.output.id }} ({{ nodes.sort.output.urgency }}): {{ nodes.keep.output.title }}
+      {{ nodes.sort.output.danger }}
+
+      {{ inputs.message }}
+
+      Still to ask: {{ or(nodes.sort.output.ask, 'nothing') }}
+    fields:
+      contractor: { type: string, title: Contractor }
+      reply: { type: string, title: Reply to the tenant, format: multiline, default: "{{ nodes.sort.output.reply }}" }
+      why: { type: string, title: Why not, format: multiline }
+    options:
+      - { id: ordered, label: I ordered the work, requires: [contractor] }
+      - { id: ask, label: I asked the tenant, requires: [reply] }
+      - { id: decline, label: Not ours to do, requires: [why] }
+      - { id: later, label: Not yet, recommended: true }
+  # To send the reply or order from here, add an `http` (or `tool`) node after `handle`.
+  ordered: { type: record, action: update, kind: repair-request, record: "{{ nodes.keep.output.id }}", fields: { status: ordered, contractor: "{{ nodes.handle.output.fields.contractor }}" } }
+  asked: { type: record, action: update, kind: repair-request, record: "{{ nodes.keep.output.id }}", fields: { status: waiting } }
+  declined: { type: record, action: update, kind: repair-request, record: "{{ nodes.keep.output.id }}", fields: { status: declined, note: "{{ nodes.handle.output.fields.why }}" } }
+edges:
+  - sort -> keep -> handle
+  - { from: handle, to: ordered, when: "output.choice == 'ordered'" }
+  - { from: handle, to: asked, when: "output.choice == 'ask'" }
+  - { from: handle, to: declined, when: "output.choice == 'decline'" }
+outputs:
+  request: nodes.keep.output.id
+  urgency: nodes.sort.output.urgency

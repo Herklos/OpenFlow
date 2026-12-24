@@ -1,0 +1,45 @@
+version: 1
+title: Renew or end a lease
+description: Set out the facts of one lease and draft the letter. A person decides the rent and whether to renew, checks the notice rules and sends it.
+inputs:
+  lease: { type: string, title: Lease, kind: lease, when: "record.status == 'active' || record.status == 'offered'", required: true }
+nodes:
+  lease: { type: record, action: get, kind: lease, record: "{{ inputs.lease }}", required: true }
+  repairs: { type: record, action: find, kind: repair-request, where: "nodes.lease.output.fields.unit && record.unit == nodes.lease.output.fields.unit", sort: -created_at, limit: 20 }
+  mark: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { reviewed_on: "{{ today() }}" } }
+  prepare:
+    type: agent
+    model: writer
+    prompt_file: property-renewal.md
+    output:
+      type: object
+      required: [facts, letter]
+      properties:
+        facts: { type: string, format: markdown }
+        letter: { type: string, format: multiline }
+  decide:
+    type: human
+    due: "{{ or(nodes.lease.output.fields.notice_by, add_days(today(), 14)) }}"
+    prompt: |
+      {{ inputs.lease }}: {{ nodes.lease.output.title }}. Ends {{ or(nodes.lease.output.fields.ends, 'unknown') }}.
+      Last day to give notice: {{ or(nodes.lease.output.fields.notice_by, 'NOT RECORDED: check the lease and your local law first') }}
+
+      {{ nodes.prepare.output.facts }}
+    fields:
+      rent: { type: number, title: Rent offered, default: "{{ nodes.lease.output.fields.rent }}" }
+      letter: { type: string, title: Letter as you sent it, format: multiline, default: "{{ nodes.prepare.output.letter }}" }
+    options:
+      - { id: offer, label: I offered a renewal, requires: [rent, letter] }
+      - { id: end, label: I gave notice, requires: [letter] }
+      - { id: later, label: Not yet, recommended: true }
+  offered: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: offered, offered_rent: "{{ nodes.decide.output.fields.rent }}" } }
+  ending: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: ending } }
+  letter: { type: record, action: note, kind: lease, record: "{{ inputs.lease }}", text: "Sent: {{ nodes.decide.output.fields.letter }}", join: any }
+edges:
+  - lease -> repairs -> mark -> prepare -> decide
+  - { from: decide, to: offered, when: "output.choice == 'offer'" }
+  - { from: decide, to: ending, when: "output.choice == 'end'" }
+  - offered -> letter
+  - ending -> letter
+outputs:
+  choice: nodes.decide.output.choice

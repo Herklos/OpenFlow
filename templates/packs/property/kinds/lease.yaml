@@ -1,0 +1,18 @@
+version: 1
+title: Leases
+prefix: LSE
+statuses:
+  - { id: active }
+  - { id: offered, title: Renewal offered }
+  - { id: ending }
+  - { id: ended, done: true }
+fields:
+  unit: { type: link, kind: rental-unit }
+  tenant: { type: string }
+  email: { type: string }
+  rent: { type: number }
+  starts: { type: string, format: date }
+  ends: { type: string, format: date, deadline: true }
+  notice_by: { type: string, title: Last day to give notice, format: date, description: As the lease and your law say. OpenFlow does not work it out. }
+  reviewed_on: { type: string, title: Renewal last raised, format: date }
+  offered_rent: { type: number }
