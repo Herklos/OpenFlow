@@ -14,7 +14,7 @@ The work goes in five steps, in this order.
 
 ## What using it showed
 
-OpenFlow was installed in a fresh project and used from the command line only, on Linux, with the built-in mock model. All 15 templates validate, and `build-task` reaches the merge question. These are the problems met on the way. The step 1 fixes are in, and the same session was repeated to check them.
+OpenFlow was installed in a fresh project and used from the command line only, on Linux, with the built-in mock model. All 15 templates validate, and `build-task` reaches the merge question. These are the problems met on the way. The step 1 fixes are in, and most of the session was repeated to check them; the sandbox hint is covered by a test only.
 
 | Problem | Effect | Fix | Step |
 | --- | --- | --- | --- |
