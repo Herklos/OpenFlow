@@ -4,6 +4,7 @@ description: Assets, changes and incidents. A person decides on every change, se
 color: "#b45309"
 flows: [change-approval, ops-incident, oncall-report, ops-reviews, ops-review-asset]
 screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: windows, width: half }, { screen: incidents } ] }
   - { id: incidents, type: records, title: Incidents, kind: incident, view: board }
   - { id: changes, type: records, title: Changes, kind: change-request, view: board }
   - { id: windows, type: records, title: Change calendar, kind: change-request, view: calendar, date_field: window }
@@ -13,4 +14,3 @@ screens:
   - { id: report, type: form, title: Report an incident, flow: ops-incident, submit: Report it }
   - { id: needs, type: needs }
   - { id: handover, type: documents, title: On-call reports, flows: [oncall-report], value: nodes.write.output.text, name: nodes.since.output.day, format: markdown }
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: windows, width: half }, { screen: incidents } ] }

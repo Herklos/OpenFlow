@@ -4,6 +4,7 @@ description: Courses, lessons and marked work. The teacher decides.
 color: "#b45309"
 flows: [course-plan, course-lesson, course-exercises, course-mark, course-prepare]
 screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: lessons } ] }
   - { id: courses, type: records, title: Courses, kind: course, view: board }
   - { id: lessons, type: records, title: Lessons, kind: lesson, view: board }
   - { id: dates, type: records, title: Lesson dates, kind: lesson, view: calendar, date_field: date }
@@ -13,4 +14,3 @@ screens:
   - { id: exercises, type: form, title: Write exercises, flow: course-exercises, submit: Write them }
   - { id: mark, type: form, title: Mark a piece of work, flow: course-mark, submit: Read it }
   - { id: needs, type: needs }
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: lessons } ] }

@@ -4,6 +4,7 @@ description: Feedback, ideas and briefs. A person decides what is built.
 color: "#2563eb"
 flows: [feedback-triage, product-brief, quarter-plan, outcome-reviews, outcome-review]
 screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: demand, width: half }, { screen: ideas } ] }
   - { id: ideas, type: records, title: Ideas, kind: idea, view: board }
   - { id: demand, type: records, title: Most asked, kind: idea, view: table, columns: [status, mentions, weeks, quarter], where: "record.status != 'shipped' && record.status != 'declined'" }
   - { id: feedback, type: records, title: Feedback, kind: feedback, view: board }
@@ -13,4 +14,3 @@ screens:
   - { id: needs, type: needs }
   - { id: drafts, type: documents, title: Drafted briefs, flows: [product-brief], value: nodes.draft.output.brief, name: nodes.draft.output.title, format: markdown }
   - { id: plans, type: documents, title: Quarter plans, flows: [quarter-plan], value: nodes.draft.output.plan, name: inputs.quarter, format: markdown }
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: demand, width: half }, { screen: ideas } ] }

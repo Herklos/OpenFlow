@@ -4,10 +4,10 @@ description: Contracts, obligations and policies. The model prepares and a perso
 color: "#475569"
 flows: [contract-review, contract-register, contract-dates, contract-obligation, policy-update]
 screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: due, width: half }, { screen: contracts } ] }
   - { id: contracts, type: records, title: Contracts, kind: contract, view: board }
   - { id: due, type: records, title: Obligations, kind: obligation, view: calendar, date_field: due, where: "record.status == 'open'" }
   - { id: obligations, type: records, title: All obligations, kind: obligation, view: table, columns: [status, due, who, type, contract] }
   - { id: review, type: form, title: Review a contract, flow: contract-review, submit: Read it }
   - { id: needs, type: needs }
   - { id: policies, type: documents, title: Policy drafts, flows: [policy-update], value: nodes.draft.output.revised, name: inputs.path, format: markdown }
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: due, width: half }, { screen: contracts } ] }

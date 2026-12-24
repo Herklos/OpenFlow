@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { builtinNames } from "../../../src/flow/packs/source.ts"
@@ -19,6 +20,9 @@ describe("the built-in packs", { concurrency: true }, () => {
       const valid = p.cli("validate")
       assert.equal(valid.code, 0, valid.out)
       assert.doesNotMatch(valid.out + valid.err, /warning|error/)
+      for (const file of readdirSync(join(p.dir, ".flows/domains"))) {
+        assert.match(readFileSync(join(p.dir, ".flows/domains", file), "utf8"), /^screens:\n {2}- \{ id: \w+, type: dashboard,/m, `${file} opens on its dashboard`)
+      }
       const tested = p.cli("test", "--json")
       assert.equal(tested.code, 0, tested.out + tested.err)
       const report = JSON.parse(tested.out)
