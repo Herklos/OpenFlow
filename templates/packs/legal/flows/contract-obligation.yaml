@@ -1,0 +1,45 @@
+version: 1
+title: Settle one obligation
+description: Ask the owner of an obligation where it stands, before its date.
+inputs:
+  obligation: { type: string, title: Obligation id, required: true }
+nodes:
+  get: { type: record, action: get, kind: obligation, record: "{{ inputs.obligation }}" }
+  # Marked before the question, so that tomorrow's run does not ask it again.
+  mark:
+    type: record
+    action: update
+    kind: obligation
+    record: "{{ inputs.obligation }}"
+    fields: { asked_on: "{{ today() }}" }
+  ask:
+    type: human
+    assignee: "{{ nodes.get.output.fields.owner }}"
+    due: "{{ nodes.get.output.fields.due }}"
+    prompt: |
+      {{ inputs.obligation }} on {{ nodes.get.output.fields.contract }}: {{ nodes.get.output.title }}
+      Owed by: {{ nodes.get.output.fields.who }}. Due: {{ default(nodes.get.output.fields.due, 'no date') }}. Clause: {{ default(nodes.get.output.fields.clause, 'not noted') }}.
+      {{ nodes.get.output.fields.type == 'notice' ? 'A notice missed here may renew the contract. Send it the way the contract requires.' : '' }}
+    options:
+      - { id: done, label: It is done }
+      - { id: dropped, label: Does not apply }
+      - { id: open, label: Still open, recommended: true }
+  done:
+    type: record
+    action: update
+    kind: obligation
+    record: "{{ inputs.obligation }}"
+    fields: { status: done }
+  dropped:
+    type: record
+    action: update
+    kind: obligation
+    record: "{{ inputs.obligation }}"
+    fields: { status: dropped }
+edges:
+  - { from: get, to: mark, when: "output.status == 'open'" }
+  - mark -> ask
+  - { from: ask, to: done, when: "output.choice == 'done'" }
+  - { from: ask, to: dropped, when: "output.choice == 'dropped'" }
+outputs:
+  choice: nodes.ask.output.choice

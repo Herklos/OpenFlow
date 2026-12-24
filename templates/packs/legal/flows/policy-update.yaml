@@ -1,0 +1,57 @@
+version: 1
+title: Update a policy
+description: Draft a new version of a policy with what changed and what is uncertain. A person approves it and publishes it. Not legal advice.
+inputs:
+  path: { type: string, title: Current policy file, required: true }
+  change: { type: string, title: What must change and why, format: multiline, required: true }
+  effective: { type: string, title: In force from, format: date, required: true }
+nodes:
+  draft:
+    type: agent
+    model: writer
+    prompt_file: legal-policy.md
+    output:
+      type: object
+      required: [revised, changes, affected, open_questions]
+      properties:
+        revised: { type: string, format: markdown }
+        changes: { type: string, format: markdown }
+        affected: { type: string }
+        open_questions: { type: string }
+  approve:
+    type: human
+    prompt: |
+      New version of {{ inputs.path }}, in force from {{ inputs.effective }}.
+
+      What changed:
+      {{ nodes.draft.output.changes }}
+
+      Affects: {{ nodes.draft.output.affected }}
+      Open questions: {{ nodes.draft.output.open_questions }}
+
+      The full text is under Policy drafts. Check that those affected, and a lawyer where rights or duties change, were heard.
+    options:
+      - { id: approve, label: Approve this version }
+      - { id: redo, label: Draft it again, description: Say what in a note. }
+      - { id: reject, label: Drop it, recommended: true }
+  publish:
+    type: human
+    due: "{{ inputs.effective }}"
+    prompt: |
+      Publish the approved version of {{ inputs.path }} and tell those it affects ({{ nodes.draft.output.affected }}). It is in force from {{ inputs.effective }}. The flow changes no file.
+    options:
+      - { id: published, label: Published and announced }
+      - { id: no, label: Not published, recommended: true }
+  stuck:
+    type: human
+    prompt: Three drafts of {{ inputs.path }} were sent back. Write it with the people concerned, then run policy-update again.
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - draft -> approve
+  - { from: approve, to: publish, when: "output.choice == 'approve'" }
+  - { from: approve, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: stuck, on: exhausted }
+outputs:
+  decision: nodes.approve.output.choice
+  published: nodes.publish.output.choice

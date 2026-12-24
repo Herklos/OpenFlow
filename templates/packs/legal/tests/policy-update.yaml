@@ -1,0 +1,20 @@
+version: 1
+cases:
+  - name: approved and published
+    inputs: { path: policy.md, change: Remote work days, effective: 2026-04-01 }
+    nodes:
+      approve: { choice: approve }
+      publish: { choice: published }
+    expect:
+      path: [draft, approve, publish]
+      outputs: { decision: approve, published: published }
+  - name: dropped unless approved
+    inputs: { path: policy.md, change: x, effective: 2026-04-01 }
+    expect:
+      skipped: [publish, stuck]
+  - name: after three redrafts a person takes over
+    inputs: { path: policy.md, change: x, effective: 2026-04-01 }
+    nodes:
+      approve: { choice: redo, note: Again }
+    expect:
+      visits: { draft: 4, stuck: 1 }
