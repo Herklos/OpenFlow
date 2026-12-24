@@ -6,8 +6,7 @@ Controls:
 Exceptions in force:
 {{ nodes.exceptions.output }}
 
-Policies:
-{{ nodes.policies.output }}
+Passages under Knowledge are from the policies, and from answers released before, which prove nothing by themselves.
 
 Answers:
 {{ nodes.draft.output.answers }}

@@ -1,18 +1,20 @@
 version: 1
 title: Answer a security questionnaire
-description: Draft answers from your controls, granted exceptions and the policies in compliance/policies/, have them checked, and let a person correct and release them. Nothing is sent for you.
+description: Draft answers from your controls, granted exceptions and the policies in compliance/policies/ and answers released before, have them checked, and let a person correct and release them. Nothing is sent for you.
 inputs:
   path: { type: string, title: Questionnaire file, required: true, description: Such as inbox/questionnaires/acme.txt }
   asker: { type: string, title: Who asks, default: "" }
 nodes:
   questions: { type: file, action: read, path: "{{ inputs.path }}", format: text }
-  policies: { type: file, action: read, glob: "compliance/policies/*.md" }
   controls: { type: record, action: find, kind: control, where: "record.status != 'retired' && record.status != 'draft'", limit: 200 }
   exceptions: { type: record, action: find, kind: control-exception, where: "record.status == 'approved'" }
   draft:
     type: agent
     model: writer
     prompt_file: compliance-answer.md
+    knowledge:
+      - { source: compliance-policies, query: "{{ nodes.questions.output }}", limit: 30, max_chars: 30000 }
+      - { source: compliance-answers, query: "{{ nodes.questions.output }}", limit: 8, max_chars: 8000 }
     output:
       type: object
       required: [answers, unanswered]
@@ -23,6 +25,9 @@ nodes:
     type: agent
     model: reviewer
     prompt_file: compliance-check.md
+    knowledge:
+      - { source: compliance-policies, query: "{{ nodes.questions.output }}", limit: 30, max_chars: 30000 }
+      - { source: compliance-answers, query: "{{ nodes.questions.output }}", limit: 8, max_chars: 8000 }
     output:
       type: object
       required: [verdict, notes]
@@ -49,7 +54,7 @@ nodes:
   # To send them from here instead, add an `http` (or `tool`) node after `save`.
   save: { type: file, action: write, path: "compliance/answers/{{ run.id }}.md", content: "{{ nodes.release.output.fields.answers }}" }
 edges:
-  - questions -> policies -> controls -> exceptions -> draft -> check -> release
+  - questions -> controls -> exceptions -> draft -> check -> release
   - { from: release, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
   - { from: release, to: save, when: "output.choice == 'release'" }
 outputs:

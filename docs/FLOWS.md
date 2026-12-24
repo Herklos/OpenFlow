@@ -435,6 +435,7 @@ knowledge:
 - { id: reply, type: agent, prompt: "Answer {{ inputs.message }}", knowledge: [handbook, { source: answers, query: "{{ inputs.message }}", limit: 3 }] }
 ```
 
+- A source can also be its own file, `.flows/knowledge/<name>.yaml` with the same keys (`paths`, `kind` and `where`, or `runs`), which is what packs bring. A name the config has too means the config's source, and `validate` warns of it.
 - The search finds words, not meanings (BM25, with no model and no service): a passage that says the same in other words is not found. Case and accents are ignored, and simple endings of English, French, Spanish and German are removed.
 - A source is cut in passages, Markdown by heading, long ones between paragraphs. A passage has an address: `docs/x.md#heading`, a record id, or a run id.
 - A `search` node gives `[{address, source, title, text, score}]`, the best first: 5 unless `limit` says more, and at most `max_chars` of text when given.
@@ -541,7 +542,7 @@ A node writes its note once for a run, node and item (the entry keeps them as `s
 
 ## Packs
 
-A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ roles/ scripts/ tests/`, which go to the same paths under `.flows/`. Writing one: docs/PACKS.md.
+A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ roles/ scripts/ tests/ knowledge/`, which go to the same paths under `.flows/`. Writing one: docs/PACKS.md.
 
 | Command | Does |
 | --- | --- |

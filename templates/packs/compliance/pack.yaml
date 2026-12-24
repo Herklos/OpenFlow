@@ -1,5 +1,5 @@
 name: compliance
-version: "1.0.0"
+version: "1.1.0"
 title: Security and compliance
 description: Keep controls, their evidence and exceptions, and draft answers to security questionnaires from what you can show. A person accepts evidence, grants exceptions and sends every answer. Not an audit or legal advice.
 field: security

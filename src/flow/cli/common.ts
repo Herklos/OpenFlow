@@ -117,7 +117,7 @@ export function projectConfig(root: string): FlowsConfig {
 }
 
 export const formatProblem = (file: string, p: Problem) =>
-  `${file}${p.line === undefined ? "" : `:${p.line}:${p.column}`}: ${p.severity}: ${p.path ? `${p.path}: ` : ""}${p.message}`
+  `${p.file ?? file}${p.line === undefined ? "" : `:${p.line}:${p.column}`}: ${p.severity}: ${p.path ? `${p.path}: ` : ""}${p.message}`
 
 export function pickFlow(flows: LoadedFlow[], name: string): LoadedFlow {
   const flow = flows.find((f) => f.name === name)

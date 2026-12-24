@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { parseConnections, parseSecrets } from "../connect/config.ts"
 import { register } from "../connect/mask.ts"
 import { secretStates } from "../connect/secrets.ts"
-import { knowledgeConfig } from "../knowledge/config.ts"
+import { knowledgeConfig, knowledgeFiles } from "../knowledge/config.ts"
 import { parseQuiet } from "../ops/quiet.ts"
 import type { FlowsConfig, Json, Problem, ProviderConfig } from "../types.ts"
 import { notifyTargets } from "./auto/notify.ts"
@@ -163,6 +163,8 @@ export function loadConfig(root: string): { config: FlowsConfig; problems: Probl
   problems.place()
   // Every process reads the config first, so every value is masked before anything can print it.
   secretStates(root, config)
+  const kept = knowledgeFiles(root, config.knowledge ?? {})
+  if (Object.keys(kept.sources).length) config.knowledge = { ...kept.sources, ...config.knowledge }
   for (const target of config.notify ?? []) if ("secret_env" in target && target.secret_env) register(process.env[target.secret_env] ?? "")
-  return { config, problems: problems.list }
+  return { config, problems: [...problems.list, ...kept.problems] }
 }

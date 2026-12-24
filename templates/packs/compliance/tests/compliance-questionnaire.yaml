@@ -5,7 +5,7 @@ cases:
     nodes:
       release: [ { choice: redo, fields: { note: Say less } }, { choice: release, fields: { answers: "1. Yes. Basis: CMPC-1" } } ]
     expect:
-      path: [questions, policies, controls, exceptions, draft, check, release, draft, check, release, save]
+      path: [questions, controls, exceptions, draft, check, release, draft, check, release, save]
       visits: { draft: 2 }
   - name: held unless a person releases them
     inputs: { path: a.txt }

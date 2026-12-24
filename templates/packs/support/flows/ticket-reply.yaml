@@ -1,6 +1,6 @@
 version: 1
 title: Draft and approve a reply
-description: Draft the reply to a ticket and have it checked. A person decides; nothing reaches the customer without one.
+description: Draft the reply to a ticket from the help pages and solved tickets, and have it checked. A person decides; nothing reaches the customer without one.
 inputs:
   ticket: { type: string, title: Ticket, kind: ticket, required: true }
 nodes:
@@ -10,6 +10,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: support-reply.md
+    knowledge: [{ source: support-solved, query: "{{ nodes.get.output.title }} {{ nodes.get.output.fields.summary }} {{ nodes.get.output.body }}", limit: 4 }]
     output:
       type: object
       required: [reply]
@@ -20,6 +21,7 @@ nodes:
     type: agent
     model: reviewer
     prompt_file: support-check.md
+    knowledge: [{ source: support-solved, query: "{{ nodes.get.output.title }} {{ nodes.get.output.fields.summary }} {{ nodes.get.output.body }}", limit: 4 }]
     output:
       type: object
       required: [verdict, notes]
