@@ -2,16 +2,17 @@
 
 ## Where it stands
 
-OpenFlow 0.15 is usable from the command line, groups flows in domains with screens, and tests flows without a model. It has never run with a real model or on a Mac. It is also still shaped by software work: used for invoices and customer support, it lacks dates, sums, outside services and a place to keep things between runs.
+OpenFlow 0.16 covers work in any field: outside services, records, dates, questions with an assignee and a due date, files and web calls that start flows, every provider opencode offers, daily spending caps at each level, and 13 packs. It works with opencode 2.6.7 and a scripted model. It has still never run with a real paid model or on a Mac.
 
-The work goes in six steps.
+The work goes in seven steps.
 
 1. **Usable and flexible core (0.15, built).**
-2. **Any field (0.16, being built):** connections to outside services, records, dates and calculations, better retries, every opencode provider, daily spending caps at each level. The contract is in `docs/NEXT.md`.
-3. **Packs (0.17):** ready-made flows for 14 fields, installed with one command.
+2. **Any field (0.16, built).**
+3. **Teams, knowledge and quality (0.17, being built):** talking with agents, roles, several proposals, agents that use outside services, files and tables, import and export, knowledge, evaluation, running unattended, and flows that write flows. The contract is in `docs/NEXT.md`, the web part in `docs/WEB-NEXT.md`.
 4. **Proven on real work (0.18):** real models, macOS, and OpenFlow building its own features through its own flows. It can start as soon as a spending cap is set, beside the other steps.
 5. **Away from the desk (0.19):** phone, pairing, push, a safe entry from outside.
-6. **Stable (1.0):** migration from `.board`, backup and repair, a fixed format.
+6. **More than one person (0.20):** sign-in, who may answer what, comments.
+7. **Stable (1.0):** migration from `.board`, a fixed format, a public list of packs.
 
 ## What using it showed
 
@@ -36,9 +37,9 @@ OpenFlow was installed in a fresh project and used from the command line only, o
 | Retrying a fan-out repeats the items that passed | One failed test folder of 12 means running all 12 again | Retry the failed items only | 2 |
 | The log hint for a fan-out opens all items | You search for the one that failed | Point to the failed item | 2 |
 
-Then it was used outside software, for invoices and for customer support.
+Then it was used outside software, for invoices and for customer support. These are fixed in 0.16.
 
-| Problem | Effect | Fix (part of `docs/NEXT.md`) |
+| Problem | Effect | Fix |
 | --- | --- | --- |
 | No way to call an outside service | Every flow needs a script, and the key ends up in it | `http` and `tool` nodes, connections, secrets (F) |
 | Nothing outlives a run except its log | No list of invoices or tickets, no status to follow | Records (G) |
@@ -125,18 +126,19 @@ OpenBoard keeps cards with ids, states and links; OpenFlow only keeps runs and M
 
 ## Fields to cover
 
-Fourteen fields are planned as packs: software, product, content, support, sales, finance, people, research, operations, data, legal, education, events and personal. Each pack is records, flows, screens and tests that pass without a model. The list of flows is in part J of `docs/NEXT.md`. A field is covered when its pack needs no script and no change to the engine; whatever is missing goes back into this plan.
+Built: software (the templates), product, content, support, sales, finance, people, research, operations, data, legal, education, events and personal. Next: marketing, e-commerce, procurement, security and compliance, grants and nonprofit, property, journalism, laboratory, community, manufacturing quality, hospitality and travel, household. Each pack is records, flows, screens and tests that pass without a model. A field is covered when its pack needs no script and no change to the engine; whatever is missing goes back into this plan.
 
 ## When each step is done
 
 | Step | Done when |
 | --- | --- |
 | 1. Core | Done: the first table's step 1 problems are gone and each template with a loop or a decision has a flow test |
-| 2. Any field | The invoice and support projects run with no script; a cap set on a domain stops its runs and no other; the four first providers show their models and what sign-in is missing |
-| 3. Packs | Each of the 14 packs installs in an empty project with one command and its tests pass |
+| 2. Any field | Done: invoices and support run with no script; a cap on a domain stops its runs and no other; 13 packs install with one command and pass their tests |
+| 3. Teams and quality | A person describes a new kind of work and gets a tested flow without writing YAML; an agent looks something up in an outside service without ever seeing a secret; two models are compared on the same cases; the program runs for a week with no terminal open |
 | 4. Real work | One OpenFlow feature is specified, built, reviewed and merged by its own flows with two model families, on Linux and on a Mac |
 | 5. Reach | A question is answered from a phone, and a security review finds no way in without pairing |
-| 6. Stable | A project moves from `.board` to `.flows` with no lost history |
+| 6. Several people | Two people answer different questions of one run, and each answer names who gave it |
+| 7. Stable | A project moves from `.board` to `.flows` with no lost history |
 
 ## Risks
 
