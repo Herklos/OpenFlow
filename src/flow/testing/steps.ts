@@ -3,7 +3,7 @@ import { at, knownKeys, type Problems, Reader } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { validateOutput } from "../def/index.ts"
 import { minimal } from "../providers/mock.ts"
-import { checkFields } from "../run/exec/human.ts"
+import { checkFields, unrendered } from "../run/exec/human.ts"
 import type { FlowDef, FlowNode, HumanNode, Json } from "../types.ts"
 import type { Step } from "./file.ts"
 
@@ -54,7 +54,7 @@ function checkChoice(problems: Problems, path: string, node: HumanNode, choice: 
   if (!node.options.some((o) => o.id === choice)) {
     problems.error(at(path, "choice"), `"${node.id}" has no option "${choice}": choose one of ${node.options.map((o) => o.id).join(", ")}`)
   }
-  const checked = checkFields(node.fields, fields)
+  const checked = checkFields(unrendered(node.fields), fields)
   if ("problem" in checked) problems.error(at(path, "fields"), checked.problem)
 }
 

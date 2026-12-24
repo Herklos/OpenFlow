@@ -1,4 +1,5 @@
 import { renderTemplate } from "../../def/index.ts"
+import { isTemplated } from "../../def/spec.ts"
 import { formatProblem } from "../../def/value/look.ts"
 import type { HumanNode, HumanRequest, InputSpec, Json } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
@@ -6,8 +7,26 @@ import { asked } from "../state/due.ts"
 
 const DEFAULTS = [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }]
 
+/** Fills in templated defaults. One that fails or does not fit its field is left out: the question still opens. */
+function prefill(specs: Record<string, InputSpec>, scope: Scope): Record<string, InputSpec> {
+  return Object.fromEntries(Object.entries(specs).map(([name, spec]) => {
+    if (!isTemplated(spec.default)) return [name, spec]
+    const { default: template, ...rest } = spec
+    let value: Json = null
+    try { value = renderTemplate(template!, scope) } catch { /* left out */ }
+    const fits = value !== null && value !== "" && !("problem" in checkFields({ [name]: rest }, { [name]: value }))
+    return [name, fits ? { ...rest, default: value } : rest]
+  }))
+}
+
+/** The fields as a check without a run sees them: a templated default counts as filled in. */
+export function unrendered(specs: Record<string, InputSpec>): Record<string, InputSpec> {
+  return Object.fromEntries(Object.entries(specs).map(([name, { default: value, ...rest }]) =>
+    [name, isTemplated(value) ? { ...rest, required: false } : { ...rest, ...(value === undefined ? {} : { default: value }) }]))
+}
+
 export function humanRequest(node: HumanNode, scope: Scope, since: string): HumanRequest {
-  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options: node.options.length ? node.options : DEFAULTS, fields: node.fields, since, kind: "human" }
+  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options: node.options.length ? node.options : DEFAULTS, fields: prefill(node.fields, scope), since, kind: "human" }
   return { ...request, ...asked(node, scope, since) }
 }
 

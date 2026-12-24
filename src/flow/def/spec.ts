@@ -4,8 +4,11 @@ import { equal, isObject } from "./expr-eval.ts"
 import { matchesType } from "./output.ts"
 import { formatProblem, looks } from "./value/look.ts"
 
-/** `inputs` and human `fields`. */
-export function inputSpecs(problems: Problems, path: string, value: Record<string, Json>): Record<string, InputSpec> {
+/** A default that is rendered when a question is asked. */
+export const isTemplated = (value: Json | undefined): boolean => value !== undefined && JSON.stringify(value).includes("{{")
+
+/** `inputs` and human `fields`. With `template`, a default may be a template, which it checks. */
+export function inputSpecs(problems: Problems, path: string, value: Record<string, Json>, template?: (path: string, value: Json) => void): Record<string, InputSpec> {
   return Object.fromEntries(Object.entries(value).map(([name, raw]): [string, InputSpec] => {
     const where = at(path, name)
     if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name) || name === "__proto__") problems.error(where, `invalid name "${name}"`)
@@ -38,7 +41,10 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       }
     }
     const fallback = reader.get("default")
-    if (fallback !== undefined) {
+    if (template && isTemplated(fallback)) {
+      template(at(where, "default"), fallback!)
+      spec.default = fallback
+    } else if (fallback !== undefined) {
       if (!matchesType(type, fallback)) problems.error(at(where, "default"), `must be a ${type}`)
       else if (spec.enum && !spec.enum.some((option) => equal(option, fallback))) problems.error(at(where, "default"), "must be one of the enum values")
       else if (formatProblem(spec, fallback)) problems.error(at(where, "default"), formatProblem(spec, fallback)!)

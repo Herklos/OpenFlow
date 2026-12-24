@@ -204,7 +204,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
   if (type === "human") {
     const prompt = inline(ctx, reader, "prompt")
     if (prompt === undefined && reader.get("prompt") === undefined) problems.error(at(path, "prompt"), "is required")
-    const asked = { options: humanOptions(reader), fields: inputSpecs(problems, at(path, "fields"), reader.object("fields") ?? {}) }
+    const asked = { options: humanOptions(reader), fields: inputSpecs(problems, at(path, "fields"), reader.object("fields") ?? {}, (where, value) => checkTemplate(ctx, where, value, { item })) }
     return { ...base, type, prompt: template("prompt", prompt ?? ""), ...asked, ...timing(ctx, reader, item, asked) }
   }
   if (type === "flow") return { ...base, type, flow: required("flow", reader.string("flow")), inputs: template("inputs", reader.object("inputs") ?? {}) }
