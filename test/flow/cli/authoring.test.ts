@@ -74,7 +74,7 @@ test("inputs as name=value, the usage of a flow, and suggestions", (t) => {
   assert.match(p.cli(["show", "reviw"]).err, /did you mean "review"/)
   assert.match(p.cli(["statsu"]).err, /unknown command: statsu, did you mean "status"\?/)
   const help = p.cli(["decide", "--help"])
-  assert.match(help.out, /^usage: openflow decide <run> <node> <choice>/)
+  assert.match(help.out, /^usage: openflow decide <run> \[node\] <choice>/)
   assert.doesNotMatch(help.out, /openflow up/)
 })
 
