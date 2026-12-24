@@ -409,7 +409,7 @@ When the question was asked inside a subflow, `decide <parent run> <flow node> <
 
 `new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows; `new --kind <name>` writes a small commented record kind (see Records).
 
-`init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked, and the template flows name opencode models.
+`init --provider <opencode|claude|codex|gemini|mock>` sets `default_provider`, uncommenting the block of a command provider. Without it, a new config gets the first of those CLIs found on PATH (else `mock`) and `init` says which; an existing choice is kept. The flags of `codex` and `gemini` are not checked. A new config for `claude` names its aliases under `models:` (builder `sonnet`, reviewer `opus`, writer `sonnet`), which are one maker: a review with `independent_of` needs another provider. For `codex` and `gemini` the block is commented out, to be filled in.
 
 ## Domains and screens
 

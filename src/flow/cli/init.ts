@@ -128,12 +128,27 @@ function choose(context: Context, flag: string | undefined, existing: string | u
   return name
 }
 
+/** The stable aliases `claude --model` takes. The other command providers publish none that was checked here. */
+const CLAUDE_MODELS = { builder: "sonnet", reviewer: "opus", writer: "sonnet" }
+
+/** The template's `models:` names opencode models, which a command provider cannot run. */
+function commandModels(text: string, name: string): string {
+  if (name === "claude") {
+    const picked = Object.fromEntries(Object.entries(CLAUDE_MODELS).map(([role, ref]) => [role, { ref }])) as NonNullable<Parameters<typeof templateModels>[1]>
+    return templateModels(text, picked, "")
+  }
+  const roles = Object.keys(CLAUDE_MODELS).map((role) => `#   ${role}: <a name ${name} takes>\n`).join("")
+  return templateModels(text, undefined, "").replace(/^# Not chosen:[\s\S]*?provider\/model\n(?=(?!#   )|$)/m, `# Not chosen: give model names that ${name} takes (see \`${name} --help\`), then remove the #.\n# models:\n${roles}`)
+}
+
 function advise(context: Context, root: string, name: string) {
   if (UNCHECKED.has(name)) context.err(`warning: the flags of the ${name} provider are NOT CHECKED: see its comment in .flows/config.yaml`)
   if (name === "opencode" || name === "mock") return
-  const foreign = Object.entries(loadConfig(root).config.models ?? {}).filter(([, refs]) => refs[0]!.includes("/"))
-  if (!foreign.length) return
-  context.err(`warning: ${name} cannot run the opencode models that \`models:\` in .flows/config.yaml names (${foreign.map(([role, refs]) => `${role}: ${refs[0]}`).join(", ")}). Change them to models ${name} knows${name === "claude" ? ", such as sonnet," : ""} before the first run (a reviewer needs another family than the author), or pick --provider opencode, or mock to try the flows with no model`)
+  const models = Object.entries(loadConfig(root).config.models ?? {})
+  const foreign = models.filter(([, refs]) => refs[0]!.includes("/"))
+  if (foreign.length) context.err(`warning: ${name} cannot run the opencode models that \`models:\` in .flows/config.yaml names (${foreign.map(([role, refs]) => `${role}: ${refs[0]}`).join(", ")}). Change them to models ${name} takes before the first run, or pick --provider opencode, or mock to try the flows with no model`)
+  else if (!models.length) context.err(`warning: before the first run, name ${name} models under \`models:\` in .flows/config.yaml (the lines are there, commented out)`)
+  if (name === "claude") context.err("warning: claude runs Anthropic models only, so a review with independent_of is refused (same_family): a reviewer from another maker needs another provider")
 }
 
 /** Asked for by name on the command line and shipped with openflow, so it is not asked again. */
@@ -191,10 +206,15 @@ export const init: Command = async (context, argv) => {
     // `--models` writes opencode model names.
     chosen = choose(context, flag ?? (asked && existing === undefined ? "opencode" : undefined), existing === undefined ? undefined : current ?? "", packaged)
     const keep = chosen ?? current
-    if (keep && offers(packaged, keep)) wanted[CONFIG] = Buffer.from(withProvider(packaged, packaged, keep))
+    if (keep && offers(packaged, keep)) {
+      let text = withProvider(packaged, packaged, keep)
+      if ((keep === "claude" && (asked === undefined || asked === "claude")) || (UNCHECKED.has(keep) && asked === undefined)) text = commandModels(text, keep)
+      wanted[CONFIG] = Buffer.from(text)
+    }
   }
 
-  const models = asked === undefined ? undefined : await choiceOfModels(dir, asked as Choice, existing ?? wanted[CONFIG]?.toString("utf8"))
+  const written = chosen === "claude" && asked === "claude"
+  const models = asked === undefined || written ? undefined : await choiceOfModels(dir, asked as Choice, existing ?? wanted[CONFIG]?.toString("utf8"))
   if (models && wanted[CONFIG]) wanted[CONFIG] = Buffer.from(templateModels(wanted[CONFIG]!.toString("utf8"), models.picked, models.notes[0] ?? ""))
 
   const { plan, files: hashes, report } = planFiles(dir, wanted, previous, args.flag("force"))

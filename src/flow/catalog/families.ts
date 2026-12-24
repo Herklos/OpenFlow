@@ -6,7 +6,8 @@ type Family = FlowsConfig["families"][number]
 
 /** Matched as a substring of the whole `provider/model`, so a gateway takes the family of the model behind it. Order matters. */
 const MAKERS: Record<string, string[]> = {
-  anthropic: ["claude"],
+  // The aliases are what the claude command takes as --model.
+  anthropic: ["claude", "sonnet", "opus", "haiku"],
   openai: ["gpt", "codex", "/o1", "/o3", "/o4"],
   google: ["gemini", "gemma"],
   xai: ["grok"],
