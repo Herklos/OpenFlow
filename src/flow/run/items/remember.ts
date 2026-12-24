@@ -12,7 +12,7 @@ export function remember(meta: NodeMeta, visit: number, children: string[]) {
   const units = Object.values(meta.units)
   // Cut off before it got anywhere after an earlier retry: what was remembered then still holds.
   if (!units.length) return
-  if (units.filter((u) => u.state === "done").length === meta.items.length) return void delete meta.previous
+  if (units.filter((u) => u.state === "done").length === meta.items.length - (meta.off?.length ?? 0)) return void delete meta.previous
   meta.previous = { visit, items: meta.items, units: { ...meta.units }, children: [...children] }
 }
 

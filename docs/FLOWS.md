@@ -151,6 +151,8 @@ A readable date is `format_date(d, 'd MMM yyyy')`. A list is at most 10,000 item
 
 `save` keeps those keys of the node's output when it succeeds, in `.flows/state/flows/<flow>.json`; later runs read them as `state.last_seen` (`null` when unset). A run reads the file when it starts and keeps that view, also after a retry; what it saves itself is seen by the next run. `save` cannot go with `for_each`.
 
+`for_each: { items, when: "item.open" }` runs the node only for the items for which `when` (over `item` and `index`) is true: another is skipped, its output null at its place, and an item that `needs` it does not wait for it. `once` is different:
+
 `for_each: { items, once: "item.id" }` leaves out the items whose value an earlier run of this flow already finished, so a schedule that polls a list handles each entry one time. Only items that succeeded count, and equal values count once. Up to 5,000 values per node are kept, the oldest dropped. Two runs that are at work at the same moment can both take a new item. Delete the file to start over.
 
 ## Waiting for a time or a person

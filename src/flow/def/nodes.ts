@@ -115,10 +115,10 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     const where = at(path, "for_each")
     let items: string | undefined
     let parallel = 4
-    const extra: { on_error?: "continue" | "stop"; allow_failed?: boolean; key?: string; needs?: string; once?: string } = {}
+    const extra: { on_error?: "continue" | "stop"; allow_failed?: boolean; key?: string; needs?: string; when?: string; once?: string } = {}
     if (typeof spec === "string") items = spec
     else if (isObject(spec)) {
-      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "allow_failed", "key", "needs", "once"])
+      knownKeys(problems, where, spec, ["items", "max_parallel", "on_error", "allow_failed", "key", "needs", "when", "once"])
       const inner = new Reader(problems, where, spec)
       items = inner.string("items")
       parallel = inner.int("max_parallel", 1) ?? 4
@@ -128,7 +128,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
         if (onError === "stop") problems.error(at(where, "allow_failed"), "goes with `on_error: continue`: with `stop` the node fails at the first item that fails")
         extra.allow_failed = true
       }
-      for (const key of ["key", "needs", "once"] as const) {
+      for (const key of ["key", "needs", "when", "once"] as const) {
         const text = inner.string(key)
         if (text === undefined) continue
         checkExpression(ctx, at(where, key), text, { item: true })

@@ -32,7 +32,7 @@ A node waits for all incoming edges (`join: any` starts on the first). A cycle n
 ## Nodes
 
 Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `description`, `join`, `retry` (number or `{max, delay, backoff}`), `timeout` / `timeout_ms`, `on_interrupt` (`rerun|ask|fail`), `ui`, and
-`for_each: { items, max_parallel, on_error: continue|stop, allow_failed, key, needs, once }` (or just an expression; `item` and `index` are then in scope and the output is a list).
+`for_each: { items, max_parallel, on_error: continue|stop, allow_failed, key, needs, when, once }` (`when` skips items for which it is false; or just an expression; `item` and `index` are then in scope and the output is a list).
 
 | type | its keys | output |
 | --- | --- | --- |

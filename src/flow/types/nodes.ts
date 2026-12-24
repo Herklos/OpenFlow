@@ -28,7 +28,7 @@ export type Retry = { max: number; delay_ms: number; backoff: number }
 export type OnInterrupt = "rerun" | "ask" | "fail"
 
 /** `key` and `needs` are expressions over `item`. An item starts once the items it needs succeeded; it is skipped when one of them did not. */
-export type ForEach = { items: string; max_parallel: number; on_error?: "continue" | "stop"; /** Succeeds with null for the items that failed. */ allow_failed?: boolean; key?: string; needs?: string; /** Expression over `item`. An item whose value this flow already finished in an earlier run is left out. */ once?: string }
+export type ForEach = { items: string; max_parallel: number; on_error?: "continue" | "stop"; /** Succeeds with null for the items that failed. */ allow_failed?: boolean; key?: string; needs?: string; /** Expression over `item`. An item for which it is false is skipped: not run, its output null. */ when?: string; /** Expression over `item`. An item whose value this flow already finished in an earlier run is left out. */ once?: string }
 
 export type NodeBase = {
   id: string
