@@ -1,0 +1,107 @@
+// GET and POST /api/flow/config: the parts of config.yaml the page may change. A command is never taken from
+// the page, comments stay, and what is saved passes the checks of reading the file.
+import { join } from "node:path"
+import { isMap, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml"
+import { edit, ensureMap, root as top } from "../../../apps/openflow/src/edit/model/doc.ts"
+import { checkConfig, loadConfig } from "../def/config.ts"
+import { isObject } from "../def/expr-eval.ts"
+import type { Json } from "../types.ts"
+import type { ConfigPayload, DigestEntry } from "./contract.ts"
+import { HttpError, ok, type Reply } from "./http.ts"
+import { current, digest, replace } from "./writes.ts"
+
+const SHAPE = "Send {base, quiet?, notify?: [{on, at, url}], knowledge?: {name: source}}, as GET /api/flow/config gives them."
+const pathOf = (root: string) => join(root, ".flows", "config.yaml")
+const bad = (message: string) => new HttpError(400, "invalid_body", message)
+
+export function configPayload(root: string): ConfigPayload {
+  const { config, problems } = loadConfig(root)
+  const source = current(root, pathOf(root), "")
+  return {
+    base: source === undefined ? "" : digest(source),
+    quiet: config.quiet ?? null,
+    notify: (config.notify ?? []).filter((n) => n.on.includes("digest")).map((n): DigestEntry => ({ on: n.on, at: n.at!, ...("url" in n ? { url: n.url } : { command: true }) })),
+    knowledge: config.knowledge ?? {},
+    problems,
+  }
+}
+
+type Wanted = { on: string[]; at: string; url: string }
+
+function wantedEntries(value: unknown): Wanted[] {
+  if (!Array.isArray(value)) throw bad(SHAPE)
+  return value.map((entry) => {
+    if (!isObject(entry)) throw bad(SHAPE)
+    if (entry.command !== undefined) throw new HttpError(422, "command_refused", "A command is written in .flows/config.yaml by hand, not from the page. Send entries with a url.")
+    const other = Object.keys(entry).find((key) => !["on", "at", "url"].includes(key))
+    if (other) throw bad(`A digest entry takes on, at and url, not "${other}".`)
+    const { on, at, url } = entry
+    if (!Array.isArray(on) || !on.includes("digest") || typeof at !== "string" || typeof url !== "string") throw bad('Each entry needs `on` with "digest", `at` and `url`.')
+    return { on: on as string[], at, url }
+  })
+}
+
+const read = (node: unknown): Json => (node && typeof (node as { toJSON?: unknown }).toJSON === "function" ? (node as { toJSON: () => Json }).toJSON() : (node as Json))
+
+/** Only digest entries with a url are the page's: commands and the other notices stay as they are written. */
+function setDigests(doc: Document, wanted: Wanted[]) {
+  const found = top(doc).get("notify", true)
+  const list = (isSeq(found) ? found : doc.createNode([])) as YAMLSeq
+  const left = [...wanted]
+  list.items = list.items.filter((item) => {
+    if (!isMap(item) || !item.has("url") || !(read(item.get("on", true)) as string[] | undefined)?.includes("digest")) return true
+    const at = left.findIndex((entry) => entry.url === item.get("url"))
+    if (at < 0) return false
+    const [entry] = left.splice(at, 1) as [Wanted]
+    if (JSON.stringify(read(item.get("on", true))) !== JSON.stringify(entry.on)) item.set("on", doc.createNode(entry.on, { flow: true }))
+    if (item.get("at") !== entry.at) item.set("at", entry.at)
+    return true
+  })
+  for (const entry of left) {
+    const made = doc.createNode(entry) as YAMLMap
+    made.set("on", doc.createNode(entry.on, { flow: true }))
+    list.add(made)
+  }
+  if (!list.items.length) return void top(doc).delete("notify")
+  list.flow = false
+  if (!isSeq(found)) top(doc).set(doc.createNode("notify"), list)
+}
+
+function setKnowledge(doc: Document, wanted: Record<string, Json>) {
+  if (!Object.keys(wanted).length) return void top(doc).delete("knowledge")
+  const map = ensureMap(doc, top(doc), "knowledge")
+  for (const name of map.items.map((pair) => String(pair.key))) if (!Object.hasOwn(wanted, name)) map.delete(name)
+  for (const [name, source] of Object.entries(wanted)) {
+    if (JSON.stringify(read(map.get(name, true))) !== JSON.stringify(source)) map.set(map.has(name) ? name : doc.createNode(name), doc.createNode(source))
+  }
+}
+
+export function saveConfig(root: string, body: Record<string, unknown>): Reply {
+  const { base, quiet, notify, knowledge, ...rest } = body
+  if (typeof base !== "string" || Object.keys(rest).length) throw bad(SHAPE)
+  if (quiet !== undefined && quiet !== null && typeof quiet !== "string") throw bad('`quiet` is two times of day, such as "22:00-07:00", or null.')
+  if (knowledge !== undefined && !isObject(knowledge)) throw bad(SHAPE)
+  const digests = notify === undefined ? undefined : wantedEntries(notify)
+  const path = pathOf(root)
+  const source = current(root, path, "")
+  if ((source === undefined ? "" : digest(source)) !== base) {
+    throw new HttpError(409, "config_changed", ".flows/config.yaml changed since you loaded it.", { next: "Load the new version, then save again." })
+  }
+  let next: string
+  try {
+    next = edit(source ?? "", (doc) => {
+      if (quiet === null) top(doc).delete("quiet")
+      else if (quiet !== undefined && top(doc).get("quiet") !== quiet) top(doc).set(top(doc).has("quiet") ? "quiet" : doc.createNode("quiet"), quiet)
+      if (digests) setDigests(doc, digests)
+      if (knowledge !== undefined) setKnowledge(doc, knowledge as Record<string, Json>)
+    })
+  } catch (e) {
+    throw new HttpError(422, "invalid_config", `.flows/config.yaml: ${(e as Error).message} Fix it first.`)
+  }
+  const errors = (text: string) => checkConfig(text).problems.filter((p) => p.severity === "error").map((p) => `${p.path}: ${p.message}`)
+  const before = errors(source ?? "")
+  const added = errors(next).filter((e) => !before.includes(e))
+  if (added.length) throw new HttpError(422, "invalid_config", `Not saved, the config would not load: ${added.join("; ")}`)
+  if (next !== (source ?? "")) replace(path, "config", next)
+  return ok(configPayload(root))
+}

@@ -40,7 +40,7 @@ function elsewhere(before: LoadedFlow[], after: LoadedFlow[], name: string): Pro
 export const validate = (root: string, body: Record<string, unknown>): Reply => ok({ flow: parse(root, body.name, body.source) })
 
 /** The file as it is on disk; creates its folder. Refuses links, which could lead a write out of the project. */
-function current(root: string, path: string, folder: "flows" | "domains"): string | undefined {
+export function current(root: string, path: string, folder: "flows" | "domains" | ""): string | undefined {
   const dir = dirname(path)
   const escaped = new HttpError(400, "invalid_path", `.flows/${folder} leads outside the project.`)
   try { mkdirSync(dir, { recursive: true }) } catch { throw escaped }
@@ -51,7 +51,7 @@ function current(root: string, path: string, folder: "flows" | "domains"): strin
   return readFileSync(path, "utf8")
 }
 
-const digest = (text: string) => createHash("sha256").update(text).digest("hex")
+export const digest = (text: string) => createHash("sha256").update(text).digest("hex")
 
 /** Throws unless the file is still the one the editor loaded. */
 function unchanged(root: string, path: string, folder: "flows" | "domains", base: unknown, code: string): void {
@@ -63,7 +63,7 @@ function unchanged(root: string, path: string, folder: "flows" | "domains", base
 }
 
 /** Written beside the file and renamed over it, so a reader never sees half of it. */
-function replace(path: string, name: string, source: string): void {
+export function replace(path: string, name: string, source: string): void {
   const temp = join(dirname(path), `.${name}.${randomBytes(6).toString("hex")}.tmp`)
   try {
     writeFileSync(temp, source, { flag: "wx" })
