@@ -131,6 +131,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `difference(a, b)`, `count(list, key, value)` | the items of `a` that are not in `b`; how many items have that value |
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
 | `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
+| `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
 | `add_days(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
 
@@ -323,6 +324,33 @@ A `file` node reads and changes files, with no model.
 
 In a flow test a `file` node touches nothing: it gives an empty result of its kind, or `{output}` or `{fail}`; `{run: true}` runs it in a copy of the project.
 
+## Knowledge
+
+Named sources that agents and flows search by words.
+
+```yaml
+# .flows/config.yaml
+knowledge:
+  handbook: { paths: ["docs/**/*.md"] }                                    # files of the project
+  answers: { kind: ticket, where: "record.status == 'solved'" }             # records
+  decisions: { runs: decision-record }                                     # what succeeded runs of a flow put out
+```
+
+```yaml
+- { id: find, type: search, in: [handbook, answers], query: "{{ inputs.message }}", limit: 5 }
+- { id: reply, type: agent, prompt: "Answer {{ inputs.message }}", knowledge: [handbook, { source: answers, query: "{{ inputs.message }}", limit: 3 }] }
+```
+
+- The search finds words, not meanings (BM25, with no model and no service): a passage that says the same in other words is not found. Case and accents are ignored, and simple endings of English, French, Spanish and German are removed.
+- A source is cut in passages, Markdown by heading, long ones between paragraphs. A passage has an address: `docs/x.md#heading`, a record id, or a run id.
+- A `search` node gives `[{address, source, title, text, score}]`, the best first: 5 unless `limit` says more, and at most `max_chars` of text when given.
+- An agent with `knowledge:` gets, for each entry, the best passages in its prompt under `## Knowledge`, marked as data and not instructions, each with its address: 5 and 4,000 characters unless `limit` and `max_chars` say otherwise. Without `query` the node's prompt is the question.
+- `cited(nodes.reply.output.text, nodes.find.output)` lists the addresses a text names that were not given: paths, run ids, ids in `[brackets]`, and bare record ids with the prefix of a passage given.
+- The index is kept in `.flows/state/knowledge/` and brought up to date before each search, by file time, size and content (records by their hash). 2,000 Markdown files of 4 KB are first read in about a second, and searched after that in under one.
+- `paths` follow the rules of `file` nodes: nothing outside the project, `.git`, `.flows` or `secrets.env`, and no links. A file over 2 MB or one that is not text is left out.
+- `openflow search --in <source> <words>` shows what a flow would find (`--limit`, `--json`); without words it brings the index up to date and counts what it holds, and `--rebuild` starts it over.
+- In a flow test a `search` node gives an empty list, or `{output}`; `{run: true}` searches the copy of the project.
+
 ## Records
 
 A record is something that outlives a run: a ticket, an invoice, a candidate, a decision. A kind says what it holds; the file name is the kind name (not `check`).
@@ -362,7 +390,7 @@ Only the host writes them: through a `record` node, or through the `record` gest
 
 `record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` makes one record per run, node and item: the file's `source` keeps them with the visit. A node that runs again after a crash returns the same record. A node run again by `retry` updates the record it made before with the new values (what the node does not give, such as a status a person set, stays), found by its item index. A loop edge of the flow is different: each round it sends the work back, `create` makes a new record. A subflow that runs again is a new run, and creates new records. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
 
-`openflow kinds`, `records [kind]` (`--where`, `--sort`, `--limit`, `--json`), `records check` (files that do not fit and broken links; exit 1), `record <id>`, `record new <kind> name=value...`, `record set <id> name=value... [--status s]`, `record delete <id>`. `name=` clears a field; `--body` or `--body-file` writes the text; `--base <hash>` (printed by `record <id>`) refuses the change if the record moved on. `search <words>` looks through records and through run ids, flows and titles.
+`openflow kinds`, `records [kind]` (`--where`, `--sort`, `--limit`, `--json`), `records check` (files that do not fit and broken links; exit 1), `record <id>`, `record new <kind> name=value...`, `record set <id> name=value... [--status s]`, `record delete <id>`. `name=` clears a field; `--body` or `--body-file` writes the text; `--base <hash>` (printed by `record <id>`) refuses the change if the record moved on. `search <words>` looks through records and through run ids, flows and titles (`search --in` is under Knowledge).
 
 `GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more) and `GET /api/flow/records/:id` (with what links to it and the runs that wrote it). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
 
