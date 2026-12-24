@@ -17,7 +17,7 @@ const value = (v: unknown) => (v === null ? "(empty)" : oneLine(valueText(v), 40
 
 function rowText(row: PlanRow): string {
   const head = `row ${String(row.row).padEnd(4)}`
-  if (row.action === "refused") return `${head} refused: ${row.message}`
+  if (row.action === "refused") return `${head} refused: ${row.title ? `${oneLine(row.title, 60)}: ` : ""}${row.message}`
   if (row.action === "create") return `${head} create  ${oneLine(row.title!, 60)}`
   const changes = row.changes!.map((c) => (c.field === "body" ? "body changes" : `${c.field}: ${value(c.from)} -> ${value(c.to)}`))
   return `${head} update  ${row.id}  ${changes.join(", ")}`
@@ -45,7 +45,7 @@ const importCommand: Command = async (context, argv) => {
   const def = defOf(kinds, kind)
   const file = readImport(def, text, format, pairs(args.list("map"), "--map"))
   const key = args.text("key")
-  const plan: PlanRow[] = planImport({ root, kinds, kind, rows: file.rows, key, delimiter: file.delimiter }).map(({ values, ...row }) => row)
+  const plan: PlanRow[] = planImport({ root, kinds, kind, rows: file.rows, key, delimiter: file.delimiter, column: file.columns[0]?.column }).map(({ values, ...row }) => row)
   const dry = args.flag("dry-run")
   const skip = args.flag("skip-invalid")
   const json = args.flag("json")

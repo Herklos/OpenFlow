@@ -14,13 +14,41 @@ export type { PlanRow }
 type Change = NonNullable<PlanRow["changes"]>[number]
 export type Planned = PlanRow & { values?: Values }
 
-export type PlanJob = { root: string; kinds: LoadedKind[]; kind: string; rows: ImportRow[]; key?: string; delimiter?: string }
+export type PlanJob = { root: string; kinds: LoadedKind[]; kind: string; rows: ImportRow[]; key?: string; delimiter?: string; /** The name of the file's first column, to say what to map. */ column?: string }
 
 type Read = { id?: string; title?: string; status?: string; body?: string; fields: Record<string, Json> }
 
 class Refused extends Error {}
 
 const oneLine = (title: string) => title.replace(/[\r\n]+/g, " ").trim()
+
+/** What people call a field. */
+const label = (def: KindDef, name: string): string => {
+  const spec = Object.hasOwn(def.fields, name) ? def.fields[name]! : undefined
+  return (spec && "title" in spec && spec.title) || name
+}
+
+/** When no column gives the title: the first mapped field that is plain text. */
+function titleStandIn(def: KindDef, rows: ImportRow[]): string | undefined {
+  const names = [...new Set(rows.flatMap((row) => Object.keys(row.values)))]
+  if (names.includes("title") || names.includes(def.title_field)) return
+  return names.find((name) => {
+    const spec = Object.hasOwn(def.fields, name) ? def.fields[name]! : undefined
+    return spec?.type === "string" && !spec.enum && !spec.format
+  })
+}
+
+/** The title a row would have, from what can be read of it even when it is refused. */
+function titleOf(def: KindDef, { values }: ImportRow, standIn: string | undefined): string {
+  for (const name of ["title", def.title_field, standIn]) {
+    const value = name === undefined ? undefined : values[name]
+    if (typeof value === "string" || typeof value === "number") {
+      const line = oneLine(String(value)).slice(0, 500)
+      if (line) return line
+    }
+  }
+  return ""
+}
 
 function fromCell(spec: FieldSpec, text: string, delimiter: string): Json {
   if (spec.type === "string") return text === "" ? null : text
@@ -45,11 +73,11 @@ function typed(def: KindDef, { values }: ImportRow, delimiter: string | undefine
     try {
       value = delimiter === undefined ? raw : fromCell(spec, String(raw), delimiter)
     } catch (error) {
-      throw error instanceof Refused ? new Refused(`${name}: ${error.message}`) : error
+      throw error instanceof Refused ? new Refused(`${label(def, name)}: ${error.message}`) : error
     }
     if (value === null && delimiter !== undefined) continue
     const wrong = value === null ? undefined : checkValue(spec, value)
-    if (wrong) throw new Refused(`${name} ${wrong}`)
+    if (wrong) throw new Refused(`${label(def, name)} ${wrong}`)
     out.fields[name] = value
   }
   if (out.title !== undefined) {
@@ -68,21 +96,24 @@ function links(job: PlanJob, def: KindDef, fields: Record<string, Json>) {
     if (spec.type !== "link") continue
     for (const id of linksOf(spec, value)) {
       const problem = linkProblem(job.root, job.kinds, spec.kind, id)
-      if (problem) throw new Refused(`${name}: ${problem}`)
+      if (problem) throw new Refused(`${label(def, name)}: ${problem}`)
     }
   }
 }
 
-function created(job: PlanJob, def: KindDef, read: Read): Planned {
+function created(job: PlanJob, def: KindDef, read: Read, standIn: string | undefined): Planned {
   const fields = Object.fromEntries(Object.entries(read.fields).filter(([, value]) => value !== null))
   for (const [name, spec] of Object.entries(def.fields)) {
-    if (spec.required && !Object.hasOwn(fields, name) && (spec.type === "link" || spec.default === undefined)) throw new Refused(`${name} is required`)
+    if (spec.required && !Object.hasOwn(fields, name) && (spec.type === "link" || spec.default === undefined)) throw new Refused(`${label(def, name)} is required`)
   }
-  const fallback = def.title_field === "title" ? undefined : fields[def.title_field]
-  const title = read.title || (typeof fallback === "string" ? oneLine(fallback) : "")
-  if (!title) throw new Refused(`a new record needs a title: give ${def.title_field === "title" ? "title" : `title or ${def.title_field}`}`)
+  const from = def.title_field === "title" ? standIn : standIn ?? def.title_field
+  const fallback = from === undefined ? undefined : fields[from]
+  const title = read.title || (typeof fallback === "string" ? oneLine(fallback).slice(0, 500) : "")
+  const columned = job.rows.some((r) => Object.hasOwn(r.values, "title") || Object.hasOwn(r.values, def.title_field))
+  if (!title) throw new Refused(columned || standIn ? "a new record needs a title, and this row has none" : `a new record needs a title: --map "${job.column ?? "<column>"}=title"`)
   links(job, def, fields)
-  const values: Values = { title: read.title, status: read.status, fields, body: read.body }
+  // `title_field` is followed by the record itself; a stand-in it does not know of.
+  const values: Values = { title: read.title || (standIn ? title : undefined), status: read.status, fields, body: read.body }
   return { row: 0, action: "create", title, values }
 }
 
@@ -93,7 +124,7 @@ function updated(job: PlanJob, def: KindDef, record: StoredRecord, read: Read): 
   for (const [name, value] of Object.entries(read.fields)) {
     const now = record.fields[name] ?? null
     if (equal(value, now)) continue
-    if (value === null && def.fields[name]!.required) throw new Refused(`${name} is required and cannot be emptied`)
+    if (value === null && def.fields[name]!.required) throw new Refused(`${label(def, name)} is required and cannot be emptied`)
     fields[name] = value
     changes.push({ field: name, from: now, to: value })
   }
@@ -132,26 +163,28 @@ export function planImport(job: PlanJob): Planned[] {
     }
   }
   const seen = new Map<string, number>()
+  const standIn = titleStandIn(def, job.rows)
   return job.rows.map((one): Planned => {
     try {
       const read = typed(def, one, job.delimiter)
-      if (key === undefined) return { ...created(job, def, read), row: one.row }
+      if (key === undefined) return { ...created(job, def, read, standIn), row: one.row }
       const value = key === "id" ? read.id?.trim().toUpperCase() : key === "title" ? read.title : read.fields[key]
       if (value === undefined || value === null) {
-        if (key === "id") return { ...created(job, def, read), row: one.row }
-        throw new Refused(`has no ${key}, which --key matches by`)
+        if (key === "id") return { ...created(job, def, read, standIn), row: one.row }
+        throw new Refused(`has no ${label(def, key)}, which --key matches by`)
       }
       const text = valueOf(value)
       const earlier = seen.get(text)
-      if (earlier !== undefined) throw new Refused(`has the same ${key} as row ${earlier}`)
+      if (earlier !== undefined) throw new Refused(`has the same ${label(def, key)} as row ${earlier}`)
       seen.set(text, one.row)
       const matching = found.get(text) ?? []
-      if (matching.length > 1) throw new Refused(`${matching.map((r) => r.id).join(", ")} all have this ${key}`)
+      if (matching.length > 1) throw new Refused(`${matching.map((r) => r.id).join(", ")} all have this ${label(def, key)}`)
       if (!matching.length && key === "id") throw new Refused(`there is no record ${value}: leave the id empty to make a new one`)
-      return { ...(matching[0] ? updated(job, def, matching[0], read) : created(job, def, read)), row: one.row }
+      return { ...(matching[0] ? updated(job, def, matching[0], read) : created(job, def, read, standIn)), row: one.row }
     } catch (error) {
       if (!(error instanceof Refused) && !(error instanceof RecordError)) throw error
-      return { row: one.row, action: "refused", message: error.message }
+      const title = titleOf(def, one, standIn)
+      return { row: one.row, action: "refused", message: error.message, ...(title ? { title } : {}) }
     }
   })
 }

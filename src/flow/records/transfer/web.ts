@@ -26,7 +26,7 @@ export async function importRecords(root: string, body: Record<string, unknown>)
   try {
     const kinds = loadKinds(root)
     const file = readImport(pickKind(kinds, asked.kind), asked.text, asked.format, asked.map)
-    const rows = planImport({ root, kinds, kind: asked.kind, rows: file.rows, key: asked.key, delimiter: file.delimiter })
+    const rows = planImport({ root, kinds, kind: asked.kind, rows: file.rows, key: asked.key, delimiter: file.delimiter, column: file.columns[0]?.column })
       .map(({ values, ...row }) => row)
     // The token holds what was shown: when the file or the records moved on, it no longer matches.
     const token = createHash("sha256").update(JSON.stringify([asked.kind, asked.key, asked.skip_invalid, file.rows, rows])).digest("hex")
