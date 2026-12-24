@@ -2,9 +2,8 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { scaffold, testDir, testedFlows, testFlow, validFlows, type CaseResult, type FlowResult } from "../testing/index.ts"
-import { clean, CliError, oneLine, parse, projectConfig, projectRoot, type Command, type Context } from "./common.ts"
+import { clean, CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "./common.ts"
 
-const USAGE = "test [flow] [--case name] [--json] | test --init <flow>"
 
 const show = (value: unknown) => oneLine(typeof value === "string" ? value : JSON.stringify(value), 300)
 
@@ -31,7 +30,7 @@ function print(context: Context, result: FlowResult) {
 }
 
 export const test: Command = async (context, argv) => {
-  const args = parse(argv, { case: "string", json: "boolean", init: "boolean" }, 0, 1, USAGE)
+  const args = parse(argv, { case: "string", json: "boolean", init: "boolean" }, 0, 1, USAGE.test)
   const root = projectRoot(context.cwd)
   projectConfig(root)
   const flows = validFlows(root)
@@ -39,7 +38,7 @@ export const test: Command = async (context, argv) => {
   const only = args.text("case")
 
   if (args.flag("init")) {
-    if (name === undefined) throw new CliError(`usage: openflow ${USAGE}`)
+    if (name === undefined) throw new CliError(`usage: openflow ${USAGE.test}`)
     if (!flows.has(name)) throw new CliError(`no valid flow ${name}: see openflow validate`)
     const file = join(testDir(root), `${name}.yaml`)
     if (existsSync(file)) throw new CliError(`.flows/tests/${name}.yaml already exists`)

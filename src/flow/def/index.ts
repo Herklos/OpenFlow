@@ -1,4 +1,6 @@
 export { loadConfig } from "./config.ts"
+export { loadDomains, parseDomain } from "./domain/load.ts"
+export { screenTitle } from "./domain/screens.ts"
 export { evaluate } from "./expr-eval.ts"
 export { parseExpression, references } from "./expr-parse.ts"
 export type { Expr } from "./expr-parse.ts"

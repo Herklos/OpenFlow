@@ -1,0 +1,10 @@
+version: 1
+title: Projects
+description: Plan the roadmap, review it every week and release what is ready.
+flows: [roadmap-plan, roadmap-review, release, decision-record]
+screens:
+  - { id: work, type: board, title: Work }
+  - { id: history, type: timeline, title: Last two weeks, days: 14 }
+  - { id: map, type: graph }
+  - { id: needs, type: needs }
+  - { id: links, type: connectors }

@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { locate } from "../def/check.ts"
-import { loadConfig, loadFlows } from "../def/index.ts"
+import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { parseCron } from "../host/cron.ts"
 import { listRuns } from "../run/index.ts"
 import type { FlowDef, FlowNode, LoadedFlow, Problem, Trigger } from "../types.ts"
@@ -54,7 +54,8 @@ export const validate: Command = (context, argv) => {
   const config = projectConfig(root)
   const [name] = args.args
   const all = loadFlows(root, config)
-  const flows = name === undefined ? all : [pickFlow(all, name)]
+  const domains = loadDomains(root, all).filter((domain) => name === undefined || domain.name === name)
+  const flows = name === undefined ? all : domains.length ? all.filter((flow) => flow.name === name) : [pickFlow(all, name)]
   for (const p of loadConfig(root).problems) context.out(formatProblem(".flows/config.yaml", p))
   let failed = false
   for (const flow of flows) {
@@ -64,7 +65,13 @@ export const validate: Command = (context, argv) => {
     failed ||= bad
     if (!bad) context.out(`${flow.name}: ok`)
   }
-  if (!flows.length) context.out("no flows in .flows/flows/")
+  for (const domain of domains) {
+    for (const p of domain.problems) context.out(formatProblem(domain.file, p))
+    const bad = domain.problems.some((p) => p.severity === "error")
+    failed ||= bad
+    if (!bad) context.out(`domain ${domain.name}: ok`)
+  }
+  if (!flows.length && name === undefined) context.out("no flows in .flows/flows/")
   return failed ? 1 : 0
 }
 

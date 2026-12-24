@@ -1,0 +1,26 @@
+version: 1
+title: Product
+description: Research and written decisions, each checked, critiqued and approved before it is saved.
+flows: [product-discovery, decision-record]
+screens:
+  - id: work
+    type: board
+    title: Work
+    columns:
+      - { id: queued, status: [queued] }
+      - { id: research, nodes: [research] }
+      - { id: drafting, nodes: [draft, check] }
+      - { id: review, title: In critique, nodes: [critique] }
+      - { id: working, title: Other work, status: [running] }
+      - { id: you, title: Needs you, status: [waiting, paused] }
+      - { id: saved, status: [succeeded] }
+      - { id: failed, status: [failed, cancelled] }
+  - id: documents
+    type: table
+    columns:
+      - { title: Kind, value: inputs.kind }
+      - { title: Saved as, value: nodes.save.output.path }
+      - { title: Verdict, value: nodes.critique.output.verdict }
+  - { id: map, type: graph }
+  - { id: needs, type: needs }
+  - { id: links, type: connectors }

@@ -1,0 +1,21 @@
+version: 1
+title: Operations
+description: Deployments, audits and incidents. A person decides before anything changes a running system.
+flows: [deploy, audit, incident-triage]
+screens:
+  - id: work
+    type: board
+    title: Work
+    columns:
+      - { id: queued, status: [queued] }
+      - { id: preparing, nodes: [preflight, plan, audit, report] }
+      - { id: acting, title: Changing things, nodes: [deploy, verify, fix] }
+      - { id: working, title: Other work, status: [running] }
+      - { id: you, title: Needs you, status: [waiting, paused] }
+      - { id: done, status: [succeeded] }
+      - { id: failed, status: [failed, cancelled] }
+  - { id: history, type: timeline, days: 30 }
+  - { id: needs, type: needs }
+  - { id: map, type: graph }
+  - { id: links, type: connectors }
+  - { id: figures, type: metrics, days: 30 }

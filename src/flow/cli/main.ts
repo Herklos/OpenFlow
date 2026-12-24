@@ -2,6 +2,7 @@
 import { didYouMean } from "../def/check.ts"
 import { CliError, USAGE, version, type Command, type Context } from "./common.ts"
 import { doctor, providers } from "./doctor.ts"
+import { board, domain, domains } from "./domains.ts"
 import { create, list, show, validate } from "./flows.ts"
 import { cancel, decide, pause, resume, retry } from "./gestures.ts"
 import { init } from "./init.ts"
@@ -30,6 +31,9 @@ const COMMANDS: Record<string, Entry> = {
   pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
   resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
   retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or from the one named." },
+  domains: { run: domains, usage: USAGE.domains, summary: "The groups of flows in .flows/domains/." },
+  domain: { run: domain, usage: USAGE.domain, summary: "One domain: its screens and flows." },
+  board: { run: board, usage: USAGE.board, summary: "The runs of a domain or a flow, in columns." },
   stats: { run: stats, usage: USAGE.stats, summary: "Success, duration, waiting time and cost, by flow, node and model." },
   verify: { run: verify, usage: USAGE.verify, summary: "Check the hash chain of the journals." },
   providers: { run: providers, usage: USAGE.providers, summary: "The providers and whether they can be used." },

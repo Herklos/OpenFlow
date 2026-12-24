@@ -29,6 +29,19 @@ The templates in `templates/flows/` are what `openflow init` copies to `.flows/`
 
 Cards that OpenBoard kept as records are Markdown files that a script writes and commits: `docs/specs/`, `docs/decisions/`, `docs/discovery/`, `docs/roadmap/`, `docs/reviews/`, `docs/releases/`, `docs/incidents/`, `docs/deployments/`, `docs/audits/`, `docs/spikes/`. Agents never write under `.flows/`.
 
+## Domains
+
+OpenBoard's domains grouped workflows, roles and a board. Here a domain (`.flows/domains/<name>.yaml`) groups flows and their screens; see "Domains and screens" in FLOWS.md.
+
+| OpenBoard domain | OpenFlow domain | Flows |
+| --- | --- | --- |
+| engineering | `engineering` | `spec-change`, `build-task`, `bug-fix`, `chore`, `spike`, `triage-files`, `hello` |
+| product | `product` | `product-discovery`, `decision-record` |
+| projects | `projects` | `roadmap-plan`, `roadmap-review`, `release`, `decision-record` |
+| ops | `operations` | `deploy`, `audit`, `incident-triage` |
+
+The card board of OpenBoard is the `board` screen, with runs as cards. Its columns follow the node at work, not a status someone sets.
+
 ## Guards and rules
 
 | OpenBoard | Here |

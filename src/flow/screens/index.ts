@@ -1,0 +1,68 @@
+// A screen of a flow or of a domain, resolved to the plain data a page or a terminal draws.
+import { screenTitle } from "../def/index.ts"
+import type { LoadedDomain, LoadedFlow, Screen } from "../types.ts"
+import type { DomainPayload, DomainSummary, RunCounts, ScreenPayload, ScreenRef } from "../web/contract.ts"
+import { board } from "./board.ts"
+import { connectors } from "./connectors.ts"
+import { cardRuns, DONE, flowTitles, problemList, waitingRuns, type ScreenData } from "./data.ts"
+import { graph } from "./graph.ts"
+import { needs, table, timeline } from "./lists.ts"
+import { metrics } from "./metrics.ts"
+
+export { screenData, type ScreenData } from "./data.ts"
+
+export type Owner = { kind: "flow" | "domain"; name: string }
+
+export const flowScreens = (flow: LoadedFlow): Screen[] => flow.def?.screens ?? [{ id: "graph", type: "graph" }]
+
+export const screenRefs = (screens: Screen[]): ScreenRef[] => screens.map((s) => ({ id: s.id, title: s.title ?? screenTitle(s.type), type: s.type }))
+
+/** The screens and member flows of an owner; undefined when there is none. */
+export function ownerOf(data: ScreenData, owner: Owner): { screens: Screen[]; flows: string[] } | undefined {
+  if (owner.kind === "flow") {
+    const flow = data.flows.find((f) => f.name === owner.name)
+    return flow && { screens: flowScreens(flow), flows: [flow.name] }
+  }
+  const domain = data.domains.find((d) => d.name === owner.name)
+  return domain && { screens: domain.def?.screens ?? [], flows: domain.def?.flows ?? [] }
+}
+
+export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, members: string[]): ScreenPayload {
+  const names = screen.flows ?? members
+  const scope = new Set(names)
+  const report = problemList()
+  const base = { owner, id: screen.id, title: screen.title ?? screenTitle(screen.type), at: new Date(data.now).toISOString(), flows: flowTitles(data, names), problems: report.list }
+  switch (screen.type) {
+    case "board": return { ...base, ...board(data, screen, scope, report) }
+    case "graph": return { ...base, ...graph(data, screen, owner, scope, report) }
+    case "timeline": return { ...base, ...timeline(data, screen, scope) }
+    case "table": return { ...base, ...table(data, screen, scope, report) }
+    case "needs": return { ...base, ...needs(data, scope) }
+    case "connectors": return { ...base, ...connectors(data, scope) }
+    case "metrics": return { ...base, ...metrics(data, screen, scope) }
+  }
+}
+
+function counts(data: ScreenData, flows: string[]): RunCounts {
+  const runs = cardRuns(data, new Set(flows))
+  const waiting = waitingRuns(data)
+  const needy = runs.filter((run) => waiting.has(run.id))
+  return { total: runs.length, active: runs.filter((run) => !DONE.has(run.status) && !needy.includes(run)).length, waiting: needy.length }
+}
+
+export function domainSummary(data: ScreenData, domain: LoadedDomain): DomainSummary {
+  const def = domain.def
+  return {
+    name: domain.name, title: def?.title, description: def?.description, color: def?.color,
+    flows: def?.flows ?? [], screens: screenRefs(def?.screens ?? []),
+    valid: !!def, problems: domain.problems, runs: counts(data, def?.flows ?? []),
+  }
+}
+
+export function domainDetail(data: ScreenData, domain: LoadedDomain): DomainPayload {
+  const flows = (domain.def?.flows ?? []).map((name) => {
+    const flow = data.flows.find((f) => f.name === name)!
+    return { name, title: flow.def?.title, valid: !!flow.def, screens: screenRefs(flowScreens(flow)), runs: counts(data, [name]) }
+  })
+  return { domain: domainSummary(data, domain), flows }
+}

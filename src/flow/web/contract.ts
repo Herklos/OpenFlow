@@ -1,6 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
-import type { FlowEvent, Gesture, HumanRequest, Json, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, Usage } from "../types.ts"
+import type { FlowEvent, FlowNode, Gesture, HumanRequest, Json, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
@@ -49,6 +49,72 @@ export type StatsPayload = { days: number; since: string; total: StatsRow; flows
 /** POST /api/flow/gesture (write mode). `run` is set for `start`. `queued` means no host is running yet. */
 export type GestureBody = { gesture: Gesture; click_id?: string }
 export type GesturePayload = { ok: true; queued: boolean; run?: string; data?: Json }
+
+// ---- domains and screens. Titles, statuses, ids, times and counts only: no prompts, outputs or logs. -------
+
+export type ScreenRef = { id: string; title: string; type: ScreenType }
+export type RunCounts = { total: number; active: number; waiting: number }
+export type DomainSummary = { name: string; title?: string; description?: string; color?: string; flows: string[]; screens: ScreenRef[]; valid: boolean; problems: Problem[]; runs: RunCounts }
+/** GET /api/flow/domains */
+export type DomainsPayload = { domains: DomainSummary[] }
+/** GET /api/flow/domains/:name */
+export type DomainPayload = { domain: DomainSummary; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[] }
+
+export type ScreenCard = {
+  run: string
+  flow: string
+  title?: string
+  status: RunStatus
+  trigger: RunState["trigger"]
+  /** The nodes at work, in child runs where the node is a subflow. At most 10; `active_count` has them all. */
+  active: { run: string; node: string; title: string; status: NodeStatus }[]
+  active_count: number
+  /** A person has to act: a decision, an interrupted node or a run paused over its budget. */
+  waiting: boolean
+  created_at: string
+  started_at?: string
+  ended_at?: string
+  /** Up to now for a run that has not ended. */
+  duration_ms?: number
+  cost_usd?: number
+  error?: string
+}
+export type ScreenNeed = {
+  kind: "human" | "interrupted" | "paused"
+  run: string
+  flow: string
+  title?: string
+  node?: string
+  node_title?: string
+  index?: number
+  since: string
+  options?: { id: string; label: string; recommended?: boolean }[]
+  /** Why a run is paused. */
+  note?: string
+}
+export type FlowGraphNode = { id: string; type: FlowNode["type"]; title?: string; flow?: string; ui?: { x: number; y: number }; runs: { active: number; waiting: number; failed: number } }
+export type FlowGraphEdge = { id: string; from: string; to: string; on: string; when?: string; label?: string; loop?: number }
+/** `external`: called or triggered by a flow of the screen without belonging to it. */
+export type DomainGraphNode = { id: string; title?: string; valid: boolean; external: boolean; runs: RunCounts & { succeeded: number; failed: number } }
+export type DomainGraphEdge = { from: string; to: string; kind: "call" | "trigger"; on?: string; count: number }
+export type ConnectorState = "ok" | "missing" | "problem"
+export type ConnectorKind = "provider" | "command" | "skill" | "script" | "prompt" | "subflow" | "trigger" | "notify"
+export type ConnectorItem = { kind: ConnectorKind; name: string; state: ConnectorState; note?: string; models?: string[]; nodes: string[] }
+export type TableCell = string | number | boolean | null
+export type MetricFigures = { total: number; succeeded: number; failed: number; cancelled: number; success_rate: number | null; median_duration_ms: number | null; cost_usd: number }
+
+export type ScreenBase = { owner: { kind: "flow" | "domain"; name: string }; id: string; title: string; at: string; flows: { name: string; title?: string }[]; problems: { path: string; message: string; run?: string }[] }
+/** GET /api/flow/screens/<flow|domain>/:owner/:id */
+export type ScreenPayload = ScreenBase & (
+  | { type: "board"; columns: { id: string; title: string; count: number; cards: ScreenCard[] }[] }
+  | { type: "graph"; level: "flow"; flow: string; nodes: FlowGraphNode[]; edges: FlowGraphEdge[] }
+  | { type: "graph"; level: "domain"; nodes: DomainGraphNode[]; edges: DomainGraphEdge[] }
+  | { type: "timeline"; days: number; from: string; to: string; total: number; bars: ScreenCard[] }
+  | { type: "table"; columns: string[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
+  | { type: "needs"; needs: ScreenNeed[] }
+  | { type: "connectors"; items: { flow: string; title?: string; state: ConnectorState; note?: string; items: ConnectorItem[] }[] }
+  | ({ type: "metrics"; days: number; per_day: { day: string; total: number; succeeded: number; failed: number; cost_usd: number }[]; by_flow: ({ flow: string } & MetricFigures)[] } & MetricFigures)
+)
 
 /** Any failure. */
 export type ErrorPayload = { error: string; message: string; next?: string; problems?: Problem[] }
