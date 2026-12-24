@@ -51,7 +51,7 @@ nodes:
       mark: { type: string, title: Your mark }
       feedback: { type: string, title: "Your feedback (empty keeps the draft)", format: multiline }
     options:
-      - { id: record, label: Record my mark }
+      - { id: record, label: "Record my mark (type it: an empty mark records nothing)" }
       - { id: redo, label: Read it again (say why) }
       - { id: leave, label: Do not record, recommended: true }
   # To put marks in your learning platform, add an `http` (or `tool`) node after `save`.
