@@ -6,7 +6,8 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 
 | Path | Content | In git |
 | --- | --- | --- |
-| `.flows/config.yaml` | providers, named models, model families, limits, sandbox | yes |
+| `.flows/config.yaml` | providers, named models, model families, limits, sandbox, connections, secret names | yes |
+| `.flows/secrets.env` | secret values, see Connections | no |
 | `.flows/flows/<name>.yaml` | one flow per file; the file name is the flow name | yes |
 | `.flows/domains/<name>.yaml` | a group of flows and its screens | yes |
 | `.flows/kinds/<kind>.yaml` | what a record of a kind holds, see Records | yes |
@@ -222,6 +223,37 @@ Agent output: with `output`, the engine appends the contract to the prompt, take
 
 `independent_of` compares model families from `families` in the config; the same family, or a model that is not known, refuses the node with `same_family`. A provider failure moves to the next `fallback_models` entry.
 
+## Connections, secrets, `http` and `tool` nodes
+
+```yaml
+# .flows/config.yaml
+secrets:
+  helpdesk: { env: HELPDESK_TOKEN }
+connections:
+  helpdesk: { type: http, base_url: "https://help.example.com/api", headers: { authorization: "Bearer ${{ secret.helpdesk }}" } }
+  notes: { type: mcp, url: "https://notes.example.com/mcp" }
+  files: { type: mcp, command: [npx, some-mcp-server], env: { TOKEN: "${{ secret.helpdesk }}" }, sandbox: true }
+```
+
+```yaml
+- { id: tickets, type: http, connection: helpdesk, url: /tickets, query: { status: open } }
+- { id: note, type: tool, connection: notes, tool: create_page, arguments: { title: "${{ nodes.tickets.output.body.title }}" }, effect: write }
+```
+
+A connection also takes `title` and `timeout`. `sandbox` (default false) runs a command in the sandbox of scripts.
+
+**Secrets.** A value comes from the environment, else from `.flows/secrets.env` (`NAME=value` lines; keep it mode 0600; `init` git-ignores it). `secret.<name>` is readable only in `connections.*.headers` and `env` and in the `headers` and `query` of an `http` node, written on its own. Every value is replaced by `***` in journals, logs, outputs, errors, prompts and the web API, also JSON-escaped, percent- or base64-encoded or split over two chunks. A value under 6 characters is not used. Masking cannot see a value that something transformed in another way (reversed, hashed, spaced out), and an agent can read `.flows/secrets.env` like any file of the project: put secrets agents must never see in the environment. Sandboxed scripts and MCP servers cannot read the file.
+
+**`http`** keys: `connection`, `method` (default GET), `url`, `query`, `headers`, `body`, `output_as: json|text|file`, `output`, `ok_status`. `url` is absolute, or with a connection a path under its `base_url`; the final address stays on that origin. A value put into a `url` after some text is percent-encoded; `.` and `..` segments, backslashes and spaces are refused. A redirect is followed for GET and HEAD only, never to another origin with a connection, and without any header otherwise. A map or list `body` is sent as JSON (as a form with that content type). The output is `{status, headers, body}`; `output` checks `body`; `output_as: file` saves it under the run's `files/` and gives `{name, path, size, type}`. 2xx succeeds unless `ok_status` says otherwise; 408, 425, 429 and 5xx are retried when the node has `retry`, waiting at least `retry-after` (5 minutes at most). A body over 5 MB fails with `too_large`. Default `timeout`: 1 minute.
+
+**`tool`** keys: `connection`, `tool`, `arguments` (types are kept), `effect: read|write`, `output`. The output is `structuredContent`, else the JSON of a single text item, else `{text}`; `isError` fails with `tool_failed`. Without `effect`, the server's `readOnlyHint` decides, else it is a write. Each attempt starts its own server or session. Default `timeout`: 5 minutes. Other codes: `mcp_spawn`, `mcp_closed`, `mcp_protocol` (also for a server that logs to stdout), `mcp_error`, `auth`, `input_required`, `unknown_tool`.
+
+**Writes.** A method other than GET and HEAD, and a tool not known to only read, is a write. It defaults to `on_interrupt: ask`. Once it has left (`write_sent` in the journal) it is never sent again by itself: no retry, not after a timeout, and after a restart a person is asked even with `on_interrupt: rerun`. `retry` by a person sends it again. `validate` warns when a run can reach a write without passing a `human` node, or when the edge from one is taken whatever the answer. A tool without `effect` counts as a write for both: say `effect: read` for one that reads.
+
+**MCP** servers are spoken to over stdio or streamable HTTP, revision `2026-07-28` first, with the `initialize` handshake (2025-11-25) for a stdio server that does not answer or refuses `server/discover`, or an HTTP server that answers it with 400, 404, 405 or an error of the old kind.
+
+**Commands.** `openflow connections` lists each connection and the secrets still missing. `connections test [name]` reaches it, `connections tools <name> [--json]` lists its tools and their arguments, and `call <connection> <tool> [name=value ...]` tries one (`--write` for one that may write). `doctor` warns about missing secrets. In `openflow test`, `http` and `tool` nodes send nothing: a step gives `{output}` (for `http`, the parts of `{status, headers, body}` that matter) or `{fail, code}`. `GET /api/flow/connections` gives `{connections: [{name, type, title, target, state, missing, note?, tools?}]}`.
+
 ## Records
 
 A record is something that outlives a run: a ticket, an invoice, a candidate, a decision. A kind says what it holds; the file name is the kind name (not `check`).
@@ -291,7 +323,7 @@ cases:
 
 | Step | For | Meaning |
 | --- | --- | --- |
-| `{output}` | agent, script, subflow, set, record | the node's output. It must fit the output schema; an agent without one gives `{text}`; a text script gives `{stdout, stderr, exit_code}`, missing keys filled in; a subflow gives its `outputs` |
+| `{output}` | agent, script, subflow, set, record, http, tool | the node's output. It must fit the output schema; an agent without one gives `{text}`; a text script gives `{stdout, stderr, exit_code}`, missing keys filled in; a subflow gives its `outputs` |
 | `{fail, code}` | the same | the attempt fails with this message. A number as `code` is a script's exit code, a string the error code. A failed script has the message as `stderr` |
 | `{choice, note, fields}` | human | the answer |
 | `{due: true}` | human with `on_due` | nobody answers and the date passes |
@@ -307,7 +339,7 @@ When every case of a file runs, a coverage line names the nodes and edges none o
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node), `node_started` (node, visit), `attempt_started` (node, visit, index?, attempt, model?, worktree?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node), `node_started` (node, visit), `attempt_started` (node, visit, index?, attempt, model?, worktree?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `write_sent` (node, visit, index?, attempt). `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
 
