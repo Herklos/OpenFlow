@@ -1,7 +1,8 @@
 // Tells a person what happened, by command or webhook. At least once; .flows/state/notify.json keeps what was sent.
 import { createHash } from "node:crypto"
 import { basename, resolve } from "node:path"
-import { readEvents, readRun } from "../run/read.ts"
+import { isQuiet } from "../ops/quiet.ts"
+import { readEvents, readNeeds, readRun } from "../run/read.ts"
 import type { FlowEvent, HumanRequest, Notify, NotifyOn, RunState } from "../types.ts"
 import { deliver } from "./send.ts"
 import { hasJournal, journalScanner, stateFile } from "./state.ts"
@@ -68,7 +69,7 @@ type Queued = { key: string; target: Notify; body: Notification; due: number }
 
 const targetKey = (target: Notify) => createHash("sha256").update(JSON.stringify(target)).digest("hex").slice(0, 12)
 
-export type NotifierOptions = { root: string; targets: () => Notify[]; log: (line: string) => void; now: () => Date; retryMs?: number }
+export type NotifierOptions = { root: string; targets: () => Notify[]; quiet?: () => string | undefined; log: (line: string) => void; now: () => Date; retryMs?: number }
 
 export function createNotifier(options: NotifierOptions) {
   const { root, log, now } = options
@@ -147,10 +148,24 @@ export function createNotifier(options: NotifierOptions) {
     state.save()
   }
 
+  /** A question held over quiet hours and answered meanwhile is not worth a message in the morning. */
+  function settled({ body }: Queued, quiet: string | undefined): boolean {
+    if (body.event !== "needs" || body.node === undefined || !isQuiet(quiet, new Date(body.at))) return false
+    return !readNeeds(root).some((n) => n.run === body.run && n.node === body.node && n.index === body.index)
+  }
+
   function launch() {
+    const quiet = options.quiet?.()
+    if (isQuiet(quiet, now())) return
     for (const item of queue.values()) {
       if (flying.size >= PARALLEL) return
       if (flying.has(item.key) || item.due > Date.now()) continue
+      if (settled(item, quiet)) {
+        sent[item.key] = { run: item.body.run, gave_up: now().toISOString() }
+        queue.delete(item.key)
+        state.save()
+        continue
+      }
       const secret = "url" in item.target ? item.target.secret_env : undefined
       if (secret && !process.env[secret]) {
         once(`notify: ${secret} is not set, nothing is sent to the address that needs it`)

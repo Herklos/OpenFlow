@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, statSync, watch, type FSWatcher } from "node:fs
 import { join } from "node:path"
 import { acquireLock, LockHeld, readLock, type Lock } from "../../lock.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
+import { createDigests } from "../ops/digest-send.ts"
 import { anyCap, readCaps } from "../limits/caps.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { createProviders, skillText } from "../providers/index.ts"
@@ -140,7 +141,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
 
     mkdirSync(inboxDir(root), { recursive: true })
     const watching = createWatch(root, log)
-    const notifier = createNotifier({ root, log, now, targets: () => config.notify ?? [], retryMs: options.notifyRetryMs })
+    const notifier = createNotifier({ root, log, now, targets: () => config.notify ?? [], quiet: () => config.quiet, retryMs: options.notifyRetryMs })
+    const digests = createDigests({ root, log, now, config: () => config, retryMs: options.notifyRetryMs })
     // Baselines come first: runs can end while the engine opens or takes a gesture.
     watching.see(flows, now())
     notifier.see()
@@ -177,6 +179,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
             if (await watching.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
           }
           notifier.tick()
+          // A host that only carries one run sends no digest of the project.
+          if (options.schedule !== false && !closed) digests.tick()
           housekeeping()
         } catch (e) {
           log(`host: ${(e as Error).message}`)
@@ -206,6 +210,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
       await busy
       await running.close()
       await notifier.flush()
+      await digests.flush()
       await providers.close()
       lock.release()
     })()

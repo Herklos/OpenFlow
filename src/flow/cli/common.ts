@@ -51,6 +51,7 @@ export const USAGE = {
   connections: "connections [--json] | connections test [name] | connections tools <name> [--json]",
   call: "call <connection> <tool> [name=value]... [--write]",
   doctor: "doctor",
+  digest: "digest [--days n] [--json]",
   rules: "rules | rules try | rules log [--days n] [--json]",
   up: "up [--port n] [--no-web] [--read-only]",
   web: "web [--port n] [--read-only]",

@@ -84,6 +84,8 @@ export type FlowsConfig = {
   /** `day_cost_usd` counts every run started or resumed since local midnight. */
   limits?: { run_cost_usd?: number; run_tokens?: number; day_cost_usd?: number; /** Per provider id, such as `xai`. */ day_cost_by_provider?: Record<string, number>; unpriced?: "ask" | "allow" }
   notify?: Notify[]
+  /** `22:00-07:00`: notifications wait until it is over. Due dates do not. */
+  quiet?: string
   connections?: Record<string, Connection>
   /** A secret comes from the environment or from .flows/secrets.env, which git ignores. It is read as `secret.<name>`. */
   secrets?: Record<string, { env: string }>
@@ -93,5 +95,5 @@ export type Connection = { title?: string; timeout_ms?: number } & (
   | { type: "mcp"; url: string; headers: Record<string, string> }
   | { type: "mcp"; command: string[]; env: Record<string, string>; sandbox: boolean }
 )
-export type NotifyOn = "needs" | "failed" | "succeeded" | "paused"
-export type Notify = { on: NotifyOn[]; flows?: string[] } & ({ command: string[] } | { url: string; secret_env?: string })
+export type NotifyOn = "needs" | "failed" | "succeeded" | "paused" | "digest"
+export type Notify = { on: NotifyOn[]; flows?: string[]; /** `HH:MM`, when the digest goes out. */ at?: string } & ({ command: string[] } | { url: string; secret_env?: string })
