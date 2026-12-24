@@ -1,0 +1,16 @@
+version: 1
+title: Research
+description: Questions, the sources behind them, and what a person concluded.
+color: "#1d4ed8"
+flows: [research-plan, research-source, research-review, research-compare, research-watch]
+screens:
+  - { id: questions, type: records, title: Questions, kind: question, view: board }
+  - { id: sources, type: records, title: Sources, kind: source, view: table, columns: [status, question, year, type, checked, file] }
+  - { id: ask, type: form, title: New question, flow: research-plan, submit: Frame it }
+  - { id: add, type: form, title: Read a source, flow: research-source, submit: Read it }
+  - { id: review, type: form, title: Write the review, flow: research-review, submit: Write it }
+  - { id: compare, type: form, title: Compare options, flow: research-compare, submit: Compare }
+  - { id: needs, type: needs }
+  - { id: reviews, type: documents, title: Reviews, flows: [research-review], value: nodes.write.output.answer, name: nodes.get.output.title, format: markdown }
+  - { id: checks, type: records, title: Next checks, kind: question, view: calendar, date_field: next_check, where: "record.status == 'watching'" }
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: checks, width: half }, { screen: questions } ] }

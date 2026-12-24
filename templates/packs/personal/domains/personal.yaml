@@ -1,0 +1,16 @@
+version: 1
+title: Personal
+description: Your goals, notes and plans. You decide.
+color: "#be185d"
+flows: [personal-weekly-review, personal-sort-notes, personal-trip, personal-compare]
+screens:
+  - { id: goals, type: records, title: Goals, kind: goal, view: board }
+  - { id: notes, type: records, title: Notes, kind: note, view: board }
+  - { id: dates, type: records, title: Due, kind: note, view: calendar, date_field: due, where: "record.status == 'open' || record.status == 'inbox'" }
+  - { id: trips, type: records, title: Trips, kind: trip, view: calendar, date_field: start }
+  - { id: sort, type: form, title: Sort notes, flow: personal-sort-notes, submit: Sort them }
+  - { id: trip, type: form, title: Plan a trip, flow: personal-trip, submit: Plan it }
+  - { id: buy, type: form, title: Compare a purchase, flow: personal-compare, submit: Compare }
+  - { id: needs, type: needs }
+  - { id: reviews, type: documents, title: Weekly reviews, flows: [personal-weekly-review], value: nodes.reflect.output.text, name: nodes.period.output.week, format: markdown }
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: goals } ] }

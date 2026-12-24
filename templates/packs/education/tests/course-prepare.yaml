@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: the teacher is told what is not ready
+    now: 2026-03-02T07:00
+    records:
+      lesson: [ { title: Halves, date: 2026-03-04 } ]
+    expect:
+      path: [soon, tell]
+      outputs: { soon: 1 }
+  - name: all ready, nobody is told
+    expect:
+      skipped: [tell]
+      outputs: { soon: 0 }

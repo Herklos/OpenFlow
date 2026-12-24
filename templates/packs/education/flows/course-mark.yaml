@@ -1,0 +1,81 @@
+version: 1
+title: Mark work with a rubric
+description: Read one learner's work and set each rubric criterion beside the words that show it. The teacher gives the mark; nothing is sent to the learner. Files put in coursework/<course id>/ are read by themselves.
+inputs:
+  path: { type: string, title: "The work (a file)", required: true, description: "Such as coursework/CRS-1/s014.txt; the file name is the student code" }
+  course: { type: string, title: Course id, default: "", description: Empty takes it from the folder name }
+  assessment: { type: string, title: Which assessment, default: "" }
+triggers:
+  - { type: files, paths: ["coursework/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  which:
+    type: set
+    values:
+      course: "{{ inputs.course ? inputs.course : default(split(inputs.path, '/')[1], '') }}"
+      student: "{{ split(last(split(inputs.path, '/')), '.')[0] }}"
+  course:
+    type: record
+    action: find
+    kind: course
+    where: "record.id == nodes.which.output.course && record.rubric"
+  ask_rubric:
+    type: human
+    prompt: |
+      {{ inputs.path }} was not marked: no course "{{ nodes.which.output.course }}" with a rubric. Add one, then run course-mark again.
+    options:
+      - { id: seen, label: Seen }
+  assess:
+    type: agent
+    model: writer
+    prompt_file: course-mark.md
+    output:
+      type: object
+      required: [criteria, feedback]
+      properties:
+        criteria: { type: string, format: markdown }
+        feedback: { type: string, format: multiline }
+        concerns: { type: string }
+  decide:
+    type: human
+    prompt: |
+      {{ nodes.which.output.student }}, {{ nodes.course.output[0].title }}. {{ inputs.assessment }}
+      The work: {{ inputs.path }}. Read it yourself; what follows is a draft, not a mark.
+
+      {{ nodes.assess.output.criteria }}
+
+      Draft feedback:
+      {{ nodes.assess.output.feedback }}
+
+      {{ nodes.assess.output.concerns }}
+    fields:
+      mark: { type: string, title: Your mark }
+      feedback: { type: string, title: "Your feedback (empty keeps the draft)", format: multiline }
+    options:
+      - { id: record, label: "Record my mark (type it: an empty mark records nothing)" }
+      - { id: redo, label: Read it again (say why) }
+      - { id: leave, label: Do not record, recommended: true }
+  # To put marks in your learning platform, add an `http` (or `tool`) node after `save`.
+  save:
+    type: record
+    action: create
+    kind: submission
+    fields:
+      title: "{{ nodes.which.output.student + ' ' + nodes.which.output.course }}"
+      course: "{{ nodes.which.output.course }}"
+      student: "{{ nodes.which.output.student }}"
+      assessment: "{{ inputs.assessment }}"
+      mark: "{{ nodes.decide.output.fields.mark }}"
+      feedback: "{{ nodes.decide.output.fields.feedback ? nodes.decide.output.fields.feedback : nodes.assess.output.feedback }}"
+      file: "{{ inputs.path }}"
+  stop: { type: set, values: { recorded: false } }
+edges:
+  - which -> course
+  - { from: course, to: ask_rubric, when: "len(output) == 0" }
+  - { from: course, to: assess, when: "len(output) > 0" }
+  - assess -> decide
+  - { from: decide, to: save, when: "output.choice == 'record' && output.fields.mark" }
+  - { from: decide, to: stop, when: "output.choice == 'leave' || (output.choice == 'record' && !output.fields.mark)" }
+  - { from: decide, to: assess, when: "output.choice == 'redo'", loop: { max: 2 } }
+  - { from: decide, to: stop, on: exhausted }
+outputs:
+  submission: nodes.save.output.id

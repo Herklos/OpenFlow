@@ -1,0 +1,62 @@
+version: 1
+title: Frame a research question
+description: Turn a rough question into one that can be answered, with the rules for which sources count and the searches to run. A person decides before it is recorded.
+inputs:
+  question: { type: string, title: What you want to know, format: multiline, required: true }
+  purpose: { type: string, title: What the answer is for, format: multiline, default: "" }
+nodes:
+  frame:
+    type: agent
+    model: writer
+    prompt_file: research-frame.md
+    output:
+      type: object
+      required: [title, question, include, exclude, searches]
+      properties:
+        title: { type: string }
+        question: { type: string }
+        include: { type: string, format: multiline }
+        exclude: { type: string, format: multiline }
+        searches: { type: string, format: multiline }
+        concerns: { type: string }
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.frame.output.question }}
+
+      Counts:
+      {{ nodes.frame.output.include }}
+
+      Does not count:
+      {{ nodes.frame.output.exclude }}
+
+      Searches:
+      {{ nodes.frame.output.searches }}
+
+      {{ nodes.frame.output.concerns }}
+      Set the rules now: changing them after reading the sources bends the answer.
+    options:
+      - { id: start, label: Record it }
+      - { id: redo, label: Frame it again (say what to change) }
+      - { id: drop, label: Drop it, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: question
+    fields:
+      title: "{{ nodes.frame.output.title ? nodes.frame.output.title : slice(inputs.question, 0, 80) }}"
+      question: "{{ nodes.frame.output.question }}"
+      include: "{{ nodes.frame.output.include }}"
+      exclude: "{{ nodes.frame.output.exclude }}"
+      searches: "{{ nodes.frame.output.searches }}"
+  # To run the searches from here, add a `tool` (or `http`) node after `save` that queries your library
+  # or search service and writes what it finds into research/sources/<question id>/.
+  stop: { type: set, values: { recorded: false } }
+edges:
+  - frame -> approve
+  - { from: approve, to: save, when: "output.choice == 'start'" }
+  - { from: approve, to: frame, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: stop, when: "output.choice == 'drop'" }
+  - { from: approve, to: stop, on: exhausted }
+outputs:
+  question: nodes.save.output.id

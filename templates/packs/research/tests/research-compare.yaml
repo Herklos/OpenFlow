@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a choice is written on the question
+    inputs: { decision: Which desk, options: "A, B", criteria: price, question: RQ-1 }
+    records:
+      question: [ { title: Desks } ]
+    nodes:
+      choose: { choice: choose, fields: { chosen: A } }
+    expect:
+      path: [sources, compare, choose, find, record]
+      skipped: [open]
+      outputs: { chosen: A }
+  - name: no choice yet
+    inputs: { decision: Which desk, options: "A, B", criteria: price }
+    expect:
+      path: [choose, open]
+      skipped: [find]
+  - name: compared again, then left
+    inputs: { decision: Which desk, options: "A, B", criteria: price }
+    nodes:
+      choose: { choice: redo, note: Add delivery }
+    expect:
+      visits: { compare: 4, open: 1 }

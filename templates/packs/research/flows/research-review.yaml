@@ -1,0 +1,90 @@
+version: 1
+title: Write a literature review
+description: Answer a question from the sources a person included, and nothing else. Every citation is matched to a record, a second model checks the claims, and a person decides what the answer is.
+inputs:
+  question: { type: string, title: Question id, required: true }
+nodes:
+  get: { type: record, action: get, kind: question, record: "{{ inputs.question }}" }
+  sources:
+    type: record
+    action: find
+    kind: source
+    where: "record.question == inputs.question && record.status == 'included'"
+    sort: year
+  unscreened:
+    type: record
+    action: find
+    kind: source
+    where: "record.question == inputs.question && record.status == 'found'"
+  nothing:
+    type: set
+    values: { message: "No included source for {{ inputs.question }}. Add files to research/sources/{{ inputs.question }}/ and include them." }
+  write:
+    type: agent
+    model: writer
+    prompt_file: research-review.md
+    output:
+      type: object
+      required: [answer, cited, gaps]
+      properties:
+        answer: { type: string, format: markdown }
+        cited: { type: array, items: { type: string } }
+        gaps: { type: string }
+  cited:
+    type: set
+    for_each: { items: nodes.write.output.cited }
+    values: { bad: "{{ item in pluck(nodes.sources.output, 'id') ? '' : item }}" }
+  check:
+    type: agent
+    model: reviewer
+    prompt_file: research-check-review.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [problem, ok] }
+        notes: { type: string }
+  approve:
+    type: human
+    prompt: |
+      {{ inputs.question }}: {{ nodes.get.output.title }}, from {{ len(nodes.sources.output) }} included source(s).
+      {{ len(nodes.unscreened.output) > 0 ? 'NOT SCREENED YET: ' + join(pluck(nodes.unscreened.output, 'id'), ', ') + '.' : '' }}
+      {{ len(nodes.cited.output) == len(where(nodes.cited.output, 'bad', '')) ? '' : 'CITES WHAT IS NOT AN INCLUDED SOURCE: ' + join(pluck(nodes.cited.output, 'bad'), ' ') }}
+      {{ len(nodes.cited.output) == 0 ? 'CITES NOTHING.' : '' }}
+
+      {{ nodes.write.output.answer }}
+
+      Not answered: {{ default(nodes.write.output.gaps, 'nothing noted') }}
+      Second reading: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
+
+      How sure are you of this answer?
+    fields:
+      confidence: { type: string, title: Confidence, enum: [low, moderate, high] }
+    options:
+      - { id: accept, label: Accept as the answer }
+      - { id: watch, label: Accept and keep watching }
+      - { id: redo, label: Write it again (say what is wrong) }
+      - { id: leave, label: Leave the question open, recommended: true }
+  answered:
+    type: record
+    action: update
+    kind: question
+    record: "{{ inputs.question }}"
+    fields:
+      status: "{{ nodes.approve.output.choice == 'watch' ? 'watching' : 'answered' }}"
+      confidence: "{{ nodes.approve.output.fields.confidence }}"
+      next_check: "{{ nodes.approve.output.choice == 'watch' ? add_days(today(), default(nodes.get.output.fields.every_days, 30)) : '' }}"
+    body: "{{ nodes.write.output.answer }}"
+  open: { type: set, values: { accepted: false } }
+edges:
+  - get -> sources -> unscreened
+  - { from: unscreened, to: write, when: "len(nodes.sources.output) > 0" }
+  - { from: unscreened, to: nothing, when: "len(nodes.sources.output) == 0" }
+  - write -> cited -> check -> approve
+  - { from: approve, to: answered, when: "output.choice == 'accept' || output.choice == 'watch'" }
+  - { from: approve, to: write, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: open, when: "output.choice == 'leave'" }
+  - { from: approve, to: open, on: exhausted }
+outputs:
+  choice: nodes.approve.output.choice
+  message: nodes.nothing.output.message

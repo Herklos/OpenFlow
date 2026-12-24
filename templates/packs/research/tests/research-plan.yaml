@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: a person records the question
+    inputs: { question: Do standing desks help? }
+    nodes:
+      frame: { output: { title: Standing desks, question: q, include: i, exclude: e, searches: s } }
+      approve: { choice: start }
+    expect:
+      path: [frame, approve, save]
+      skipped: [stop]
+      outputs: { question: TEST-1 }
+  - name: nothing is recorded unless a person says so
+    inputs: { question: Do standing desks help? }
+    expect:
+      skipped: [save]
+  - name: framed again, then given up after three tries
+    inputs: { question: Do standing desks help? }
+    nodes:
+      approve: { choice: redo, note: Narrower }
+    expect:
+      visits: { frame: 4, stop: 1 }
+      skipped: [save]

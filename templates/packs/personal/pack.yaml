@@ -1,0 +1,7 @@
+name: personal
+version: "1.0.0"
+title: Personal
+description: Review goals each week, sort loose notes, plan a trip and compare purchases. You decide what is kept, dropped or bought; nothing is booked or paid. Not professional advice.
+field: personal
+needs:
+  models: [writer]

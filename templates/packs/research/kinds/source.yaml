@@ -1,0 +1,19 @@
+# The body holds the method, the limits and each finding with the words of the source.
+version: 1
+title: Sources
+prefix: SRC
+statuses:
+  - { id: found, title: To screen }
+  - { id: included, done: true }
+  - { id: excluded, done: true }
+fields:
+  question: { type: link, kind: question }
+  authors: { type: string }
+  year: { type: string }
+  venue: { type: string, title: Published in }
+  doi: { type: string, title: DOI }
+  url: { type: string, title: Address }
+  type: { type: string, enum: [study, review, report, data, opinion, other], default: other }
+  file: { type: string, title: Copy that was read }
+  checked: { type: string, title: Findings against the text, enum: [supported, partly, unsupported] }
+  reason: { type: string, title: Why screened out }

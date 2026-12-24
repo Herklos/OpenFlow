@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: the choice is kept as a note
+    inputs: { need: a bike, options: "A 300, B 500" }
+    records: {}
+    nodes:
+      choose: { choice: choose, fields: { chosen: A } }
+    expect:
+      path: [compare, choose, save]
+      outputs: { note: NOTE-1 }
+  - name: nothing bought
+    inputs: { need: a bike, options: "A 300" }
+    expect:
+      path: [choose, stop]
+      skipped: [save]
+  - name: compared again, then left
+    inputs: { need: a bike, options: "A 300" }
+    nodes:
+      choose: { choice: redo, note: Add used ones }
+    expect:
+      visits: { compare: 4, stop: 1 }

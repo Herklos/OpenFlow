@@ -1,0 +1,16 @@
+# The body holds the lesson plan; `exercises` and `answers` are kept apart so that the first can be handed out.
+version: 1
+title: Lessons
+prefix: LSN
+statuses:
+  - { id: to_write, title: To write }
+  - { id: ready }
+  - { id: taught, done: true }
+fields:
+  course: { type: link, kind: course }
+  number: { type: number }
+  objective: { type: string, format: multiline }
+  minutes: { type: number, title: Length, unit: min, default: 60 }
+  date: { type: string, title: Taught on, format: date }
+  exercises: { type: string, format: markdown }
+  answers: { type: string, title: Answer key, format: markdown }

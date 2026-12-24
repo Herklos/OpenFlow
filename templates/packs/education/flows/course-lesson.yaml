@@ -1,0 +1,55 @@
+version: 1
+title: Write a lesson plan
+description: Plan one lesson minute by minute around its objective, with a check that learners got it. The teacher edits or approves it.
+inputs:
+  lesson: { type: string, title: Lesson id, required: true }
+  notes: { type: string, title: "Your notes (materials, class, what went badly)", format: multiline, default: "" }
+nodes:
+  get: { type: record, action: get, kind: lesson, record: "{{ inputs.lesson }}" }
+  course: { type: record, action: find, kind: course, where: "record.id == nodes.get.output.fields.course" }
+  write:
+    type: agent
+    model: writer
+    prompt_file: course-lesson.md
+    output:
+      type: object
+      required: [plan, steps]
+      properties:
+        plan: { type: string, format: markdown }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [activity, minutes]
+            properties:
+              activity: { type: string }
+              minutes: { type: number }
+  approve:
+    type: human
+    prompt: |
+      {{ inputs.lesson }}: {{ nodes.get.output.title }}
+
+      {{ nodes.write.output.plan }}
+
+      {{ sum(pluck(nodes.write.output.steps, 'minutes')) == nodes.get.output.fields.minutes ? '' : 'TIMING: the steps add up to ' + sum(pluck(nodes.write.output.steps, 'minutes')) + ' min, the lesson lasts ' + nodes.get.output.fields.minutes + '.' }}
+    options:
+      - { id: use, label: Use it }
+      - { id: redo, label: Write it again (say what to change) }
+      - { id: drop, label: Do not use it, recommended: true }
+  save:
+    type: record
+    action: update
+    kind: lesson
+    record: "{{ inputs.lesson }}"
+    fields: { status: ready }
+    body: "{{ nodes.write.output.plan }}"
+  stop: { type: set, values: { saved: false } }
+edges:
+  - { from: get, to: course, when: "output" }
+  - course -> write -> approve
+  - { from: approve, to: save, when: "output.choice == 'use'" }
+  - { from: approve, to: write, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: approve, to: stop, when: "output.choice == 'drop'" }
+  - { from: approve, to: stop, on: exhausted }
+outputs:
+  choice: nodes.approve.output.choice

@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: checked notes are filed
+    inputs: { text: call the bank Friday }
+    records:
+      goal: [ { title: Order finances } ]
+    nodes:
+      split: { output: { notes: [ { title: Call the bank, type: task, due: 2026-03-06, goal: GOAL-1 }, { title: Kite idea, type: idea, goal: GOAL-99, due: soon } ] } }
+      approve: { choice: file }
+    expect:
+      path: [goals, split, approve, save]
+      skipped: [nothing, stop]
+      outputs: { filed: 2 }
+  - name: nothing is filed unless you say so
+    inputs: { path: inbox/notes/a.txt }
+    expect:
+      skipped: [save]
+  - name: nothing given
+    expect:
+      path: [goals, nothing]
+      skipped: [split]
+  - name: sorted again, then given up
+    inputs: { text: x }
+    nodes:
+      approve: { choice: redo, note: Fewer }
+    expect:
+      visits: { split: 4, stop: 1 }

@@ -1,0 +1,14 @@
+# Name students by a code or initials: what is in a record is in git.
+version: 1
+title: Marked work
+prefix: SBM
+statuses:
+  - { id: marked }
+  - { id: returned, done: true }
+fields:
+  course: { type: link, kind: course }
+  student: { type: string }
+  assessment: { type: string }
+  mark: { type: string }
+  feedback: { type: string, format: multiline }
+  file: { type: string }

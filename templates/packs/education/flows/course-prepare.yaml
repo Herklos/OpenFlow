@@ -1,0 +1,25 @@
+version: 1
+title: Lessons not ready
+description: Each weekday morning, tell the teacher which lessons of the next seven days have no approved plan. It writes nothing for them.
+triggers:
+  - { type: schedule, cron: "0 7 * * 1-5" }
+nodes:
+  soon:
+    type: record
+    action: find
+    kind: lesson
+    where: "record.status == 'to_write' && record.date && record.date >= today() && record.date <= add_days(today(), 7)"
+    sort: date
+  tell:
+    type: human
+    prompt: |
+      Taught within a week and not written yet: {{ join(pluck(nodes.soon.output, 'id'), ', ') }}. First: {{ nodes.soon.output[0].title }} on {{ nodes.soon.output[0].fields.date }}.
+      Run course-lesson for each.
+    options:
+      - { id: seen, label: Seen }
+    due: 1d
+    on_due: seen
+edges:
+  - { from: soon, to: tell, when: "len(output) > 0" }
+outputs:
+  soon: len(nodes.soon.output)

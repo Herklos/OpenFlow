@@ -1,0 +1,33 @@
+version: 1
+cases:
+  - name: an accepted review answers the question
+    inputs: { question: RQ-1 }
+    records:
+      question: [ { title: Standing desks, question: q } ]
+      source: [ { title: Smith, question: RQ-1, status: included } ]
+    nodes:
+      write: { output: { answer: "Less sitting [SRC-1].", cited: [SRC-1, SRC-9], gaps: "" } }
+      approve: { choice: watch, fields: { confidence: low } }
+    expect:
+      path: [get, sources, unscreened, write, cited, check, approve, answered]
+      skipped: [nothing, open]
+      outputs: { choice: watch }
+  - name: without a source there is no review
+    inputs: { question: RQ-1 }
+    expect:
+      path: [nothing]
+      skipped: [write, approve]
+  - name: rewritten, then left open
+    inputs: { question: RQ-1 }
+    nodes:
+      sources: { output: [ { id: SRC-1 } ] }
+      approve: { choice: redo, note: Again }
+    expect:
+      visits: { write: 4, open: 1 }
+      skipped: [answered]
+  - name: a person leaves it open
+    inputs: { question: RQ-1 }
+    nodes:
+      sources: { output: [ { id: SRC-1 } ] }
+    expect:
+      path: [approve, open]

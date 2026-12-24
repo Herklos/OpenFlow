@@ -1,0 +1,39 @@
+version: 1
+cases:
+  - name: the teacher's mark is recorded
+    inputs: { path: coursework/CRS-1/s014.txt }
+    records:
+      course: [ { title: Fractions, rubric: table } ]
+    nodes:
+      assess: { output: { criteria: c, feedback: Good } }
+      decide: { choice: record, fields: { mark: B } }
+    expect:
+      path: [which, course, assess, decide, save]
+      skipped: [ask_rubric, stop]
+      outputs: { submission: SBM-1 }
+  - name: without a rubric the teacher is told
+    inputs: { path: coursework/CRS-7/s014.txt }
+    expect:
+      path: [which, course, ask_rubric]
+      skipped: [assess]
+  - name: nothing is recorded without a mark
+    inputs: { path: coursework/CRS-1/s014.txt }
+    nodes:
+      course: { output: [ { id: CRS-1, title: Fractions } ] }
+      decide: { choice: record }
+    expect:
+      path: [decide, stop]
+      skipped: [save]
+  - name: left unrecorded
+    inputs: { path: coursework/CRS-1/s014.txt }
+    nodes:
+      course: { output: [ { id: CRS-1 } ] }
+    expect:
+      path: [decide, stop]
+  - name: read again, then given up
+    inputs: { path: coursework/CRS-1/s014.txt }
+    nodes:
+      course: { output: [ { id: CRS-1 } ] }
+      decide: { choice: redo, note: Look at part 2 }
+    expect:
+      visits: { assess: 3, stop: 1 }
