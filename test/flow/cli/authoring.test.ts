@@ -1,0 +1,131 @@
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { test } from "node:test"
+import { readEvents, readRun } from "../../../src/flow/run/index.ts"
+import { ASK, project } from "./helpers.ts"
+
+const REVIEW = `version: 1
+inputs:
+  issue: { type: string, required: true, description: What is broken }
+  rounds: { type: number, default: 3 }
+nodes:
+  review:
+    type: agent
+    prompt: "Look at {{ inputs.issue }}"
+    output: { type: object, required: [verdict], properties: { verdict: { type: string } } }
+  ask: { type: human, prompt: "First line\\nsecond {{ nodes.review.output.verdict }}" }
+edges:
+  - review -> ask
+`
+
+const runIdOf = (out: string) => /^(r-\S+)/m.exec(out)![1]!
+
+test("with no host, decide carries the run on and exits like run", (t) => {
+  const p = project(t, { ask: ASK })
+  const first = p.cli(["run", "ask", "who=ada"])
+  assert.equal(first.code, 3, first.err)
+  assert.match(first.out, /decide with: openflow decide r-\S+ ask approve +# or reject/)
+  const id = runIdOf(first.out)
+  const done = p.cli(["decide", "last", "ask", "approve", "--field", "count=3"])
+  assert.equal(done.code, 0, done.err)
+  assert.match(done.out, /ask decided: approve[\s\S]*run succeeded[\s\S]*"count": 3/)
+  assert.doesNotMatch(done.out, /hello started/)
+  assert.equal(readRun(p.root, id)!.status, "succeeded")
+  assert.equal(readFileSync(join(p.root, ".flows", ".lock"), "utf8"), "")
+})
+
+test("with no host, pause and cancel apply, resume and retry carry on, and other runs are left alone", (t) => {
+  const p = project(t, { ask: ASK })
+  const other = runIdOf(p.cli(["run", "ask"]).out)
+  const id = runIdOf(p.cli(["run", "ask"]).out)
+  const before = readEvents(p.root, other).length
+
+  const early = p.cli(["resume", id])
+  assert.equal(early.code, 1)
+  assert.match(early.err, /is not paused \(it is waiting\)/)
+  const unended = p.cli(["retry", id])
+  assert.equal(unended.code, 1)
+  assert.match(unended.err, /has not ended/)
+
+  const paused = p.cli(["pause", id])
+  assert.equal(paused.code, 0, paused.err)
+  assert.equal(readRun(p.root, id)!.status, "paused")
+  const resumed = p.cli(["resume", id])
+  assert.equal(resumed.code, 3, resumed.err)
+  assert.equal(p.cli(["cancel", id, "--note", "enough"]).code, 0)
+  assert.equal(readRun(p.root, id)!.status, "cancelled")
+  assert.match(p.cli(["cancel", id]).err, /has finished/)
+  const again = p.cli(["retry", id])
+  assert.equal(again.code, 3, again.err)
+  assert.equal(readRun(p.root, id)!.status, "waiting")
+  assert.equal(readEvents(p.root, other).length, before)
+  assert.equal(p.cli(["pause", id, "--detach"]).code, 2)
+})
+
+test("inputs as name=value, the usage of a flow, and suggestions", (t) => {
+  const p = project(t, { review: REVIEW })
+  const missing = p.cli(["run", "review"])
+  assert.equal(missing.code, 1)
+  assert.match(missing.err, /inputs\.issue: is required\nusage: openflow run review issue=<string> \[rounds=<number>\]\n +issue +string, required +What is broken/)
+  assert.equal(p.cli(["run", "review", "issue=crash"]).code, 3)
+  assert.match(p.cli(["run", "reveiw"]).err, /no flow reveiw, did you mean "review"\?/)
+  assert.match(p.cli(["show", "reviw"]).err, /did you mean "review"/)
+  assert.match(p.cli(["statsu"]).err, /unknown command: statsu, did you mean "status"\?/)
+  const help = p.cli(["decide", "--help"])
+  assert.match(help.out, /^usage: openflow decide <run> <node> <choice>/)
+  assert.doesNotMatch(help.out, /openflow up/)
+})
+
+test("runs are named by prefix, suffix or last, and status, needs and log say more", (t) => {
+  const p = project(t, { review: REVIEW })
+  const id = runIdOf(p.cli(["run", "review", "issue=crash"]).out)
+  const status = p.cli(["status", id.slice(-4)])
+  assert.match(status.out, /review +succeeded +\d+(\.\d)?m?s/)
+  assert.match(status.out, new RegExp(`next:\\n {2}openflow decide ${id} ask approve`))
+  assert.match(p.cli(["status", id.slice(0, -2)]).out, new RegExp(`^${id}`))
+  p.cli(["run", "review", "issue=other"])
+  assert.match(p.cli(["status", "r-"]).err, /names 2 runs/)
+  assert.match(p.cli(["status", "zzzz"]).err, /no run zzzz/)
+  assert.match(p.cli(["needs"]).out, /\n {2}First line\n {2}second mock\n/)
+  assert.match(p.cli(["log", id, "review", "--prompt"]).out, /Look at crash/)
+  assert.match(p.cli(["log", id, "review", "--output", "--visit", "1"]).out, /"verdict": "mock"/)
+  assert.match(p.cli(["log", id, "review", "--visit", "2"]).err, /has 1 visit/)
+  assert.match(p.cli(["list"]).out, /requires: issue +last: r-\S+ waiting/)
+})
+
+test("list shows triggers, show prints Mermaid, new writes a flow that runs", (t) => {
+  const p = project(t, { nightly: "version: 1\ntriggers: [{ type: schedule, every: 1d }]\nnodes:\n  end: { type: set, values: {} }\n  b: { type: set, values: {} }\nedges:\n  - { from: end, to: b, when: \"run.id != 'x'\" }\n" })
+  assert.match(p.cli(["list"]).out, /triggers: every 1d/)
+  const chart = p.cli(["show", "nightly", "--mermaid"])
+  assert.match(chart.out, /^flowchart TD\n {2}n_end\["end<br\/>set"\]/)
+  assert.match(chart.out, /n_end -->\|"when run\.id != 'x'"\| n_b/)
+
+  assert.equal(p.cli(["new", "mine"]).code, 0)
+  assert.equal(p.cli(["validate", "mine"]).out, "mine: ok\n")
+  const ran = p.cli(["run", "mine"])
+  assert.equal(ran.code, 0, ran.err + ran.out)
+  assert.match(p.cli(["new", "mine"]).err, /already exists/)
+  assert.equal(p.cli(["new", "copy", "--from", "nightly"]).code, 0)
+  assert.match(readFileSync(join(p.root, ".flows/flows/copy.yaml"), "utf8"), /every: 1d/)
+  assert.match(p.cli(["new", "x", "--from", "nightli"]).err, /did you mean "nightly"/)
+})
+
+test("validate prints file, line and column", (t) => {
+  const p = project(t, { bad: "nodes:\n  a:\n    type: agent\n    promt: hi\n", syntax: "version: 1\nnodes: [\n" })
+  const out = p.cli(["validate"]).out
+  assert.match(out, /\.flows\/flows\/bad\.yaml:1:1: error: version: add "version: 1"/)
+  assert.match(out, /bad\.yaml:4:5: error: nodes\.a\.promt: unknown key "promt", did you mean "prompt"\?/)
+  assert.match(out, /syntax\.yaml:\d+:\d+: error: YAML: /)
+})
+
+test("a question inside a subflow is offered and answered from the parent", (t) => {
+  const p = project(t, { ask: ASK, outer: "version: 1\nnodes:\n  call: { type: flow, flow: ask }\n" })
+  const id = runIdOf(p.cli(["run", "outer"]).out)
+  const command = /openflow decide (r-\S+) ask approve/.exec(p.cli(["status", id]).out)!
+  assert.notEqual(command[1], id)
+  const done = p.cli(["decide", command[1]!, "ask", "approve"])
+  assert.equal(done.code, 0, done.err)
+  assert.match(done.out, new RegExp(`${id} succeeded`))
+  assert.equal(readRun(p.root, id)!.status, "succeeded")
+})

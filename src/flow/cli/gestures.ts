@@ -1,12 +1,17 @@
-// `decide`, `cancel`, `pause`, `resume`, `retry`: gesture files for the host.
+// `decide`, `cancel`, `pause`, `resume`, `retry`. With a host they are gesture files; without one they are applied here.
+import { forwardIn } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, sendGesture } from "../host/inbox.ts"
-import { readNeeds } from "../run/index.ts"
-import type { Gesture } from "../types.ts"
-import { CliError, findRun, pairs, parse, projectRoot, QUEUED, whole, type Command, type Context } from "./common.ts"
+import { checkFields } from "../run/exec/human.ts"
+import { readNeeds, readRun } from "../run/index.ts"
+import type { Gesture, RunState } from "../types.ts"
+import { CliError, findRun, pairs, parse, projectConfig, projectRoot, QUEUED, USAGE, whole, type Command, type Context } from "./common.ts"
 import { fieldValue } from "./follow.ts"
+import { applyHere, carry, openHost } from "./hosting.ts"
 
-async function send(context: Context, root: string, gesture: Gesture, done: string): Promise<number> {
+type Owned = Exclude<Gesture, { type: "start" }>
+
+async function send(context: Context, root: string, gesture: Owned, done: string): Promise<number> {
   const running = hostStatus(root).running
   const { id } = sendGesture(root, gesture)
   const result = running ? await gestureResult(root, id, 15_000) : undefined
@@ -19,40 +24,92 @@ async function send(context: Context, root: string, gesture: Gesture, done: stri
   return 0
 }
 
+/** A gesture that lets a run move: with no host, one is started and the run is followed from its top. */
+async function move(context: Context, root: string, run: RunState, gesture: Owned, done: string, detach: boolean): Promise<number> {
+  const host = detach ? undefined : await openHost(context, root)
+  if (!host) return send(context, root, gesture, done)
+  let top = run
+  while (top.parent) {
+    const parent = readRun(root, top.parent.run)
+    if (!parent) break
+    top = parent
+  }
+  return carry(context, { root, id: top.id, host, gesture, header: done })
+}
+
 export const decide: Command = (context, argv) => {
-  const args = parse(argv, { note: "string", field: "list", index: "string" }, 3, 3, "decide <run> <node> <choice> [--note t] [--field k=v]... [--index n]")
+  const args = parse(argv, { note: "string", field: "list", index: "string", detach: "boolean" }, 3, 3, USAGE.decide)
   const root = projectRoot(context.cwd)
-  const [id, node, choice] = args.args as [string, string, string]
-  const run = findRun(root, id)
+  const [ref, node, choice] = args.args as [string, string, string]
+  const run = findRun(root, ref)
   const index = whole(args.text("index"), "--index")
-  const asking = readNeeds(root).filter((need) => need.run === id && need.node === node && (index === undefined || need.index === index))
-  if (!asking.length) throw new CliError(`${node} in ${id} is not waiting for a decision`)
+  const asking = readNeeds(root).filter((need) => need.run === run.id && need.node === node && (index === undefined || need.index === index))
+  if (!asking.length) throw new CliError(`${node} in ${run.id} is not waiting for a decision`)
   if (asking.length > 1) throw new CliError(`${node} asks for ${asking.length} items: name one with --index`)
   const need = asking[0]!
   const options = need.request.options.map((o) => o.id)
   if (!options.includes(choice)) throw new CliError(`choose one of: ${options.join(", ")}`)
   const fields = Object.fromEntries(Object.entries(pairs(args.list("field"), "--field"))
     .map(([name, value]) => [name, fieldValue(need.request.fields[name]?.type ?? "string", value)]))
+  const checked = checkFields(need.request.fields, fields)
+  if ("problem" in checked) throw new CliError(checked.problem)
   // The visit makes a late answer stale instead of answering a question not yet asked.
-  const gesture: Gesture = {
-    type: "decide", run: id, node, choice, visit: run.nodes[node]!.visit, by: "owner", fields,
+  const gesture: Owned = {
+    type: "decide", run: run.id, node, choice, visit: run.nodes[node]!.visit, by: "owner", fields,
     ...(need.index === undefined ? {} : { index: need.index }), ...(args.text("note") === undefined ? {} : { note: args.text("note")! }),
   }
-  return send(context, root, gesture, `${node}: ${choice}`)
+  return move(context, root, run, gesture, `${node}: ${choice}`, args.flag("detach"))
 }
 
-const control = (type: "cancel" | "pause" | "resume" | "retry", done: string): Command => (context, argv) => {
-  const usage = type === "retry" ? "retry <run> [node]" : type === "cancel" ? "cancel <run> [--note t]" : `${type} <run>`
-  const args = parse(argv, type === "cancel" ? { note: "string" } : {}, 1, type === "retry" ? 2 : 1, usage)
+type Control = "cancel" | "pause" | "resume" | "retry"
+
+/** Why the run cannot take the gesture, so that nothing is queued for nothing. */
+function refusal(run: RunState, type: Control, node?: string): string | undefined {
+  const ended = run.status === "succeeded" || run.status === "failed" || run.status === "cancelled"
+  if (type === "retry") {
+    if (!ended) return `run ${run.id} has not ended (it is ${run.status}): retry works on a finished run`
+    if (run.parent) return `retry the parent run ${run.parent.run}`
+    if (node === undefined) {
+      const failed = run.error?.node || Object.values(run.nodes).some((n) => n.status === "failed" || n.status === "cancelled")
+      return failed ? undefined : `run ${run.id} has no failed node: name the node to retry from`
+    }
+    if (!Object.hasOwn(run.nodes, node)) return `no node "${node}" in ${run.id}`
+    if (run.nodes[node]!.visit === 0 && forwardIn(run.def, node).some((e) => run.edges[e.id]!.status === "pending")) return `the run never got to "${node}"`
+    return
+  }
+  if (ended) return `run ${run.id} has finished (${run.status})`
+  if (type === "resume" && run.status !== "paused") return `run ${run.id} is not paused (it is ${run.status})`
+}
+
+const DONE: Record<Control, string> = { cancel: "cancelled", pause: "paused", resume: "resumed", retry: "retrying" }
+
+const control = (type: Control): Command => async (context, argv) => {
+  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}) }
+  const args = parse(argv, spec, 1, type === "retry" ? 2 : 1, USAGE[type])
   const root = projectRoot(context.cwd)
-  const [id, node] = args.args as [string, string | undefined]
-  findRun(root, id)
+  const [ref, node] = args.args as [string, string | undefined]
+  const run = findRun(root, ref)
+  const refused = refusal(run, type, node)
+  if (refused) throw new CliError(refused)
   const note = type === "cancel" ? args.text("note") : undefined
-  const gesture = { type, run: id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }) } as Gesture
-  return send(context, root, gesture, `${id} ${done}`)
+  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }) } as Owned
+  const done = `${run.id} ${DONE[type]}`
+  const detach = args.flag("detach")
+  if (type === "resume" || type === "retry") return move(context, root, run, gesture, done, detach)
+  if (!detach && !hostStatus(root).running) {
+    // A paused subflow held alone would look like one its parent had dropped.
+    if (type === "pause" && run.parent) throw new CliError(`${run.id} is a subflow: pause the parent run ${run.parent.run}`)
+    const result = await applyHere(root, projectConfig(root), gesture)
+    if (result) {
+      if (!result.ok) throw new CliError(result.message)
+      context.out(done)
+      return 0
+    }
+  }
+  return send(context, root, gesture, done)
 }
 
-export const cancel = control("cancel", "cancelled")
-export const pause = control("pause", "paused")
-export const resume = control("resume", "resumed")
-export const retry = control("retry", "retrying")
+export const cancel = control("cancel")
+export const pause = control("pause")
+export const resume = control("resume")
+export const retry = control("retry")

@@ -36,6 +36,11 @@ function usable(network: "allow" | "deny"): boolean {
   return ok
 }
 
+/** What to do about a sandbox that cannot be used here. */
+export const sandboxAdvice = (platform = process.platform) => platform === "linux"
+  ? "install bubblewrap (apt install bubblewrap) and allow user namespaces"
+  : platform === "darwin" ? "sandbox-exec (Seatbelt) must work" : `there is no sandbox for ${platform}`
+
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
 
 const isShell = (bin: string) => /^(?:ba|da|z|k|a)?sh$/.test(basename(bin))
@@ -106,7 +111,7 @@ function prepare(job: ScriptJob) {
 export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome> {
   let ready: ReturnType<typeof prepare>
   try { ready = prepare(job) } catch (e) { return Promise.resolve(fail("script_setup", messageOf(e))) }
-  if (ready.refused) return Promise.resolve(fail("sandbox_unavailable", "the node asks for a sandbox and none is usable on this machine", false))
+  if (ready.refused) return Promise.resolve(fail("sandbox_unavailable", `no usable sandbox: ${sandboxAdvice()}, or set "sandbox: false" on the node to opt out`, false))
   if (signal.aborted) return Promise.resolve(fail("aborted", "stopped before it started"))
   const { argv, cwd, env, dir, stdin } = ready
   return new Promise((done) => {

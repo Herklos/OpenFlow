@@ -4,14 +4,40 @@ import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { boardRoot } from "../../root.ts"
+import { didYouMean } from "../def/check.ts"
 import { loadConfig } from "../def/index.ts"
-import { readRun } from "../run/index.ts"
-import type { FlowsConfig, RunState } from "../types.ts"
+import { listRuns, readRun } from "../run/index.ts"
+import { runIds } from "../run/read.ts"
+import type { FlowsConfig, LoadedFlow, Problem, RunState } from "../types.ts"
 
 export type Context = { cwd: string; out: (line: string) => void; err: (line: string) => void }
 export type Command = (context: Context, argv: string[]) => number | Promise<number>
 
 export class CliError extends Error {}
+
+/** One place for the usage lines: `--help` and argument errors print the same. */
+export const USAGE = {
+  init: "init [dir] [--force] [--template <name>] [--provider <opencode|claude|codex|gemini|mock>] [--list]",
+  new: "new <flow> [--from <flow>]",
+  validate: "validate [name]",
+  list: "list",
+  show: "show <flow> [--mermaid]",
+  run: "run <flow> [name=value]... [--input k=v]... [--input-file f] [--title t] [--detach] [--json]",
+  runs: "runs [--flow <name>] [--status <status>]",
+  status: "status <run>",
+  log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",
+  needs: "needs",
+  decide: "decide <run> <node> <choice> [--note t] [--field k=v]... [--index n] [--detach]",
+  cancel: "cancel <run> [--note t] [--detach]",
+  pause: "pause <run> [--detach]",
+  resume: "resume <run> [--detach]",
+  retry: "retry <run> [node] [--detach]",
+  verify: "verify [run]",
+  providers: "providers",
+  doctor: "doctor",
+  up: "up [--port n] [--no-web] [--read-only]",
+  web: "web [--port n] [--read-only]",
+}
 
 export const QUEUED = "queued for the host (not applied yet): no host is running, start `openflow up` to apply it"
 
@@ -59,14 +85,46 @@ export function projectRoot(cwd: string): string {
 export function projectConfig(root: string): FlowsConfig {
   const { config, problems } = loadConfig(root)
   const errors = problems.filter((p) => p.severity === "error")
-  if (errors.length) throw new CliError(errors.map((p) => `.flows/config.yaml: ${p.path} ${p.message}`).join("\n"))
+  if (errors.length) throw new CliError(errors.map((p) => formatProblem(".flows/config.yaml", p)).join("\n"))
   return config
 }
 
-export function findRun(root: string, id: string): RunState {
-  const run = /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id) ? readRun(root, id) : undefined
-  if (!run) throw new CliError(`no run ${id}`)
+export const formatProblem = (file: string, p: Problem) =>
+  `${file}${p.line === undefined ? "" : `:${p.line}:${p.column}`}: ${p.severity}: ${p.path ? `${p.path}: ` : ""}${p.message}`
+
+export function pickFlow(flows: LoadedFlow[], name: string): LoadedFlow {
+  const flow = flows.find((f) => f.name === name)
+  if (!flow) throw new CliError(`no flow ${name}${didYouMean(name, flows.map((f) => f.name))}`)
+  return flow
+}
+
+/** A full id, a unique start or end of one, or `last` (the newest top-level run). */
+export function runId(root: string, ref: string): string {
+  const ids = runIds(root)
+  if (ids.includes(ref)) return ref
+  if (ref === "last") {
+    const last = listRuns(root).find((run) => !run.parent)
+    if (last) return last.id
+    throw new CliError("no runs yet")
+  }
+  const found = ref ? ids.filter((id) => id.startsWith(ref) || id.endsWith(ref)) : []
+  if (found.length > 1) throw new CliError(`${ref} names ${found.length} runs: ${found.slice(-5).join(", ")}`)
+  if (!found.length) throw new CliError(`no run ${ref}`)
+  return found[0]!
+}
+
+export function findRun(root: string, ref: string): RunState {
+  const run = readRun(root, runId(root, ref))
+  if (!run) throw new CliError(`no run ${ref}`)
   return run
+}
+
+export function span(ms: number): string {
+  if (ms < 1000) return `${Math.max(0, Math.round(ms))}ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
+  const minutes = Math.floor(ms / 60_000)
+  if (minutes < 60) return `${minutes}m${Math.floor((ms % 60_000) / 1000)}s`
+  return minutes < 1440 ? `${Math.floor(minutes / 60)}h${minutes % 60}m` : `${Math.floor(minutes / 1440)}d${Math.floor(minutes / 60) % 24}h`
 }
 
 /** Text from agents, scripts and people goes to the terminal without control characters. */

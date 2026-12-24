@@ -8,10 +8,11 @@ import { loadConfig, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { rejectedDir } from "../host/inbox.ts"
 import { createProviders } from "../providers/index.ts"
+import { sandboxAdvice } from "../run/exec/script.ts"
 import { verifyRun } from "../run/index.ts"
 import { runIds } from "../run/read.ts"
 import type { FlowsConfig } from "../types.ts"
-import { oneLine, parse, projectConfig, projectRoot, version, type Command } from "./common.ts"
+import { formatProblem, oneLine, parse, projectConfig, projectRoot, USAGE, version, type Command } from "./common.ts"
 import { problemsOf } from "./flows.ts"
 import { INSTALL } from "./init.ts"
 import { spawnSync } from "node:child_process"
@@ -30,7 +31,7 @@ async function checks(root: string, config: FlowsConfig): Promise<{ name: string
 }
 
 export const providers: Command = async (context, argv) => {
-  parse(argv, {}, 0, 0, "providers")
+  parse(argv, {}, 0, 0, USAGE.providers)
   const root = projectRoot(context.cwd)
   const config = projectConfig(root)
   const found = await checks(root, config)
@@ -42,7 +43,7 @@ export const providers: Command = async (context, argv) => {
 }
 
 export const doctor: Command = async (context, argv) => {
-  parse(argv, {}, 0, 0, "doctor")
+  parse(argv, {}, 0, 0, USAGE.doctor)
   const root = projectRoot(context.cwd)
   let failed = false
   const row = (level: "ok" | "warn" | "fail", name: string, detail: string) => {
@@ -53,10 +54,10 @@ export const doctor: Command = async (context, argv) => {
   const git = spawnSync(gitBin(), ["rev-parse", "--git-dir"], { cwd: root })
   row(git.status === 0 ? "ok" : "warn", "git", git.status === 0 ? "repository" : "not a git repository: worktree nodes will fail")
   const { config, problems } = loadConfig(root)
-  for (const p of problems) row(p.severity === "error" ? "fail" : "warn", "config", `${p.path} ${p.message}`)
+  for (const p of problems) row(p.severity === "error" ? "fail" : "warn", "config", formatProblem(".flows/config.yaml", p))
   if (!problems.length) row("ok", "config", ".flows/config.yaml")
   const flows = loadFlows(root, config)
-  for (const flow of flows) for (const p of problemsOf(flow)) row(p.severity === "error" ? "fail" : "warn", "flow", `${flow.name}: ${p.path} ${p.message}`)
+  for (const flow of flows) for (const p of problemsOf(root, flow)) row(p.severity === "error" ? "fail" : "warn", "flow", formatProblem(flow.file, p))
   row("ok", "flows", `${flows.length} found`)
   if (!problems.some((p) => p.severity === "error")) {
     for (const p of await checks(root, config)) {
@@ -65,7 +66,7 @@ export const doctor: Command = async (context, argv) => {
     }
   }
   const sandbox = sandboxStatus(config.sandbox)
-  row(sandbox === "on" ? "ok" : "warn", "sandbox", sandbox === "unavailable" ? "unavailable: script nodes with sandbox: true fail" : sandbox)
+  row(sandbox === "on" ? "ok" : "warn", "sandbox", sandbox === "unavailable" ? `unavailable: script nodes with sandbox: true fail; ${sandboxAdvice()}` : sandbox)
   const host = hostStatus(root)
   row("ok", "host", host.running ? `running, pid ${host.pid}` : "not running")
   if (existsSync(join(root, INSTALL))) {

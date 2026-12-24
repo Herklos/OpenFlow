@@ -1,7 +1,7 @@
 // `up`: the host and the web page. `web`: the page alone.
 import { HostRunning, startHost, type Host } from "../host/index.ts"
 import { startFlowWeb } from "../web/server.ts"
-import { CliError, parse, projectConfig, projectRoot, version, whole, type Command, type Context } from "./common.ts"
+import { CliError, parse, projectConfig, projectRoot, USAGE, version, whole, type Command, type Context } from "./common.ts"
 
 const stopped = () => new Promise<void>((resolve) => {
   const done = () => {
@@ -15,7 +15,7 @@ const stopped = () => new Promise<void>((resolve) => {
 
 async function serve(context: Context, argv: string[], name: "up" | "web"): Promise<number> {
   const spec = { port: "string" as const, "read-only": "boolean" as const, ...(name === "up" ? { "no-web": "boolean" as const } : {}) }
-  const args = parse(argv, spec, 0, 0, `${name} [--port n]${name === "up" ? " [--no-web]" : ""} [--read-only]`)
+  const args = parse(argv, spec, 0, 0, USAGE[name])
   const root = projectRoot(context.cwd)
   const port = whole(args.text("port"), "--port") ?? projectConfig(root).web.port
   let host: Host | undefined

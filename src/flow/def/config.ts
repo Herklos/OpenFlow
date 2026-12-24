@@ -132,5 +132,7 @@ export function loadConfig(root: string): { config: FlowsConfig; problems: Probl
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") problems.error("", `cannot read .flows/config.yaml: ${(error as Error).message}`)
   }
   const raw = readYaml(problems, source)
-  return { config: raw ? build(problems, raw) : defaults(), problems: problems.list }
+  const config = raw ? build(problems, raw) : defaults()
+  problems.place()
+  return { config, problems: problems.list }
 }

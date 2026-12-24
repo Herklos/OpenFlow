@@ -1,11 +1,14 @@
 // `openflow init`: the plugin bundle and the templates, without ever overwriting an edited file.
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { delimiter, join, resolve } from "node:path"
 import { parse as yaml } from "yaml"
+import { sandboxStatus } from "../../sandbox.ts"
 import { applyPlan, planFiles } from "../../install.ts"
 import { boardRoot, isLinkedWorktree } from "../../root.ts"
-import { CliError, packageRoot, parse, version, type Command } from "./common.ts"
+import { loadConfig } from "../def/index.ts"
+import { sandboxAdvice } from "../run/exec/script.ts"
+import { CliError, packageRoot, parse, USAGE, version, type Command, type Context } from "./common.ts"
 
 export const PLUGIN_PATH = ".opencode/plugins/openflow.js"
 export const INSTALL = ".flows/install.json"
@@ -63,8 +66,57 @@ function list(files: Map<string, Buffer>): string[] {
   })
 }
 
+const PROVIDERS = ["opencode", "claude", "codex", "gemini", "mock"] as const
+/** The flags of these command providers were never checked against their CLI. */
+const UNCHECKED = new Set(["codex", "gemini"])
+
+const onPath = (bin: string) => (process.env.PATH ?? "").split(delimiter).some((dir) => {
+  if (!dir) return false
+  try {
+    accessSync(join(dir, bin), constants.X_OK)
+    return statSync(join(dir, bin)).isFile()
+  } catch { return false }
+})
+
+/** The commented block of a command provider in the template config. */
+const commented = (name: string) => new RegExp(`^  # ${name}:\\r?\\n(?:  #   .*(?:\\r?\\n|$))+`, "m")
+
+const offers = (text: string, name: string) => !!(yaml(text) as { providers?: Doc } | null)?.providers?.[name] || commented(name).test(text)
+
+/** `text` with `name` defined as a provider and made the default. */
+function withProvider(text: string, template: string, name: string): string {
+  let out = text
+  if (!(yaml(out) as { providers?: Doc } | null)?.providers?.[name]) {
+    const own = commented(name).exec(out)?.[0]
+    const block = (own ?? commented(name).exec(template)?.[0])?.replace(/^  # /gm, "  ") ?? (name === "opencode" || name === "mock" ? `  ${name}:\n    type: ${name}\n` : undefined)
+    if (!block || (!own && !/^providers:[ \t]*$/m.test(out))) throw new CliError(`add providers.${name} to .flows/config.yaml by hand, then run this again`)
+    out = own ? out.replace(own, () => block) : out.replace(/^providers:[ \t]*\n/m, (head) => `${head}${block}`)
+  }
+  const line = `default_provider: ${name}`
+  return /^default_provider:.*$/m.test(out) ? out.replace(/^default_provider:.*$/m, line) : `${out}${out.endsWith("\n") ? "" : "\n"}${line}\n`
+}
+
+/** The one asked for, else the one already set, else the first CLI found on PATH. */
+function choose(context: Context, flag: string | undefined, existing: string | undefined, template: string): string | undefined {
+  if (flag !== undefined) return flag
+  if (existing !== undefined) return
+  const found = PROVIDERS.find((name) => name !== "mock" && offers(template, name) && onPath(name))
+  const name = found ?? (offers(template, "mock") ? "mock" : undefined)
+  if (name) context.out(found ? `provider  ${name} (found on PATH)` : "provider  mock: no agent CLI found on PATH (opencode, claude, codex, gemini); pick one with --provider")
+  return name
+}
+
+function advise(context: Context, name: string) {
+  if (UNCHECKED.has(name)) context.err(`warning: the flags of the ${name} provider are NOT CHECKED: see its comment in .flows/config.yaml`)
+  if (name !== "opencode" && name !== "mock") {
+    context.err(`warning: the template flows name opencode models; change their "model:" lines for ${name}, and give review nodes a provider of another family`)
+  }
+}
+
 export const init: Command = (context, argv) => {
-  const args = parse(argv, { force: "boolean", template: "string", list: "boolean" }, 0, 1, "init [dir] [--force] [--template <name>] [--list]")
+  const args = parse(argv, { force: "boolean", template: "string", provider: "string", list: "boolean" }, 0, 1, USAGE.init)
+  const flag = args.text("provider")
+  if (flag !== undefined && !(PROVIDERS as readonly string[]).includes(flag)) throw new CliError(`--provider takes one of ${PROVIDERS.join(", ")}, got ${flag}`)
   const all = templateFiles(templatesDir())
   if (args.flag("list")) {
     for (const line of list(all)) context.out(line)
@@ -85,7 +137,24 @@ export const init: Command = (context, argv) => {
 
   const record = join(dir, INSTALL)
   const previous = existsSync(record) ? (JSON.parse(readFileSync(record, "utf8")) as { files: Record<string, string> }).files : {}
+  const CONFIG = ".flows/config.yaml"
+  const configFile = join(dir, CONFIG)
+  const existing = existsSync(configFile) ? readFileSync(configFile, "utf8") : undefined
+  const packaged = wanted[CONFIG]?.toString("utf8")
+  let chosen: string | undefined
+  if (packaged !== undefined) {
+    const current = existing === undefined ? undefined : /^default_provider:[ \t]*([A-Za-z0-9_-]+)/m.exec(existing)?.[1]
+    chosen = choose(context, flag, existing === undefined ? undefined : current ?? "", packaged)
+    const keep = chosen ?? current
+    if (keep && offers(packaged, keep)) wanted[CONFIG] = Buffer.from(withProvider(packaged, packaged, keep))
+  }
+
   const { plan, files: hashes, report } = planFiles(dir, wanted, previous, args.flag("force"))
+  // An edited config is left alone, except for the provider that was asked for.
+  if (flag !== undefined && existing !== undefined && report.skipped.some((s) => s.path === CONFIG)) {
+    plan.push({ path: CONFIG, data: withProvider(existing, packaged!, flag) })
+    context.out(`provider  default_provider set to ${flag} in ${CONFIG}`)
+  }
   // A file already identical to the template is ours too.
   for (const path of report.unchanged) hashes[path] = createHash("sha256").update(wanted[path]!).digest("hex")
 
@@ -101,5 +170,9 @@ export const init: Command = (context, argv) => {
   for (const path of report.updated) context.out(`updated   ${path}`)
   for (const { path, reason } of report.skipped) context.out(`skipped   ${path}: ${reason.replace("OpenBoard", "OpenFlow").replace("; use --force to replace", "")}`)
   context.out(`openflow ${version()} in ${dir}: ${report.created.length} created, ${report.updated.length} updated, ${report.unchanged.length} unchanged, ${report.skipped.length} skipped`)
+  if (chosen) advise(context, chosen)
+  if (sandboxStatus(loadConfig(dir).config.sandbox) === "unavailable") {
+    context.err(`warning: no usable sandbox, so script nodes fail with sandbox_unavailable: ${sandboxAdvice()}, or set "sandbox: false" on them`)
+  }
   return 0
 }

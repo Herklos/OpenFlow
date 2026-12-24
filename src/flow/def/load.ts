@@ -8,7 +8,7 @@ function crossCheck(all: Map<string, Parsed>): void {
   const calls = (name: string): SubflowNode[] => (all.get(name)?.nodes ?? []).filter((node): node is SubflowNode => node.type === "flow")
   const next = (name: string) => calls(name).map((node) => node.flow).filter((flow) => all.has(flow))
   for (const [name, parsed] of all) {
-    const report = (path: string, message: string) => parsed.flow.problems.push({ path, message, severity: "error" })
+    const report = (path: string, message: string) => parsed.flow.problems.push({ path, message, severity: "error", ...parsed.locate?.(path) })
     for (const node of calls(name)) {
       const target = all.get(node.flow)
       if (!target) continue

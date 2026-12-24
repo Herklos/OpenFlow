@@ -8,6 +8,8 @@ import { clean, oneLine, type Context } from "./common.ts"
 export type Follow = {
   root: string
   id: string
+  /** Last event already seen per run; those are not printed. */
+  since?: Map<string, number>
   print: (line: string) => void
   signal: AbortSignal
   /** False once nothing will move the run. */
@@ -78,20 +80,25 @@ export function fieldValue(type: string, text: string): Json {
 
 export async function follow(context: Context, options: Follow): Promise<Outcome> {
   const { root, id, print, signal } = options
-  const seen = new Map<string, number>()
+  const seen = new Map<string, number>(options.since)
   const names = new Map<string, string>([[id, ""]])
   let settled = ""
   let steady = 0
   const flush = () => {
     const tree = treeOf(root, id)
+    const found: { ts: string; rank: number; line: string }[] = []
     for (const run of tree) {
       if (!names.has(run.id)) names.set(run.id, `${names.get(run.parent?.run ?? "") ?? ""}${run.parent?.node}/`)
       for (const event of readEvents(root, run.id, seen.get(run.id) ?? 0)) {
         seen.set(run.id, event.seq)
         const line = describe(event.type, event.data)
-        if (line) print(`  ${names.get(run.id)}${line}`)
+        if (!line) continue
+        const depth = names.get(run.id)!.split("/").length
+        // Within one millisecond a parent starts before its subflow and ends after it.
+        found.push({ ts: event.ts, rank: event.type.endsWith("finished") ? -depth : depth, line: `  ${names.get(run.id)}${line}` })
       }
     }
+    for (const { line } of found.sort((a, b) => a.ts.localeCompare(b.ts) || a.rank - b.rank)) print(line)
     return tree
   }
   for (;;) {

@@ -1,4 +1,4 @@
-import type { InputSpec, Json } from "../types.ts"
+import type { FlowNode, InputSpec, Json } from "../types.ts"
 import { at, type Problems } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { references } from "./expr-parse.ts"
@@ -6,7 +6,8 @@ import { segments, unsafePlaceholders } from "./template.ts"
 
 /** What an expression may read where it is written. */
 export type Allowed = { item?: boolean; edge?: boolean }
-export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string> }
+/** `refs` collects what was read, to check it against the output schemas once every node is parsed. */
+export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; refs?: { path: string; ref: string }[] }
 
 const NODE_FIELDS = ["output", "status", "error", "visit", "worktree"]
 
@@ -19,6 +20,7 @@ export function checkExpression(ctx: RefContext, path: string, expression: strin
     return
   }
   for (const ref of found) {
+    ctx.refs?.push({ path, ref })
     const [root = "", name, field] = ref.split(".")
     if (root === "inputs") {
       if (name !== undefined && !Object.hasOwn(ctx.inputs, name)) ctx.problems.error(path, `unknown input "${name}"`)
@@ -46,5 +48,55 @@ export function checkTemplate(ctx: RefContext, path: string, value: Json, allowe
     }
   } catch (error) {
     ctx.problems.error(path, (error as Error).message)
+  }
+}
+
+/** An output schema where a missing `type` means anything. */
+type Shape = { type?: string; properties?: Record<string, Shape>; required?: string[]; items?: Shape }
+
+const fields = (names: string[]): Record<string, Shape> => Object.fromEntries(names.map((name) => [name, {}]))
+
+/** What a node is known to output. */
+function shapeOf(node: FlowNode): Shape {
+  let shape: Shape = {}
+  if (node.type === "agent") shape = node.output ?? { type: "object", properties: fields(["text"]) }
+  else if (node.type === "script") shape = node.output ?? (node.output_as === "text" ? { type: "object", properties: fields(["stdout", "stderr", "exit_code"]) } : {})
+  else if (node.type === "set") shape = { type: "object", properties: fields(Object.keys(node.values)) }
+  else if (node.type === "human") {
+    shape = { type: "object", properties: { ...fields(["choice", "note", "by"]), fields: { type: "object", properties: fields(Object.keys(node.fields)) } } }
+  }
+  return node.for_each ? { type: "array", items: shape } : shape
+}
+
+/** The part of `keys` that the shape cannot have, with what it has there. */
+function missing(shape: Shape | undefined, keys: string[]): { at: number; has: string } | undefined {
+  for (const [at, key] of keys.entries()) {
+    if (!shape?.type) return
+    if (shape.type === "object") {
+      if (!shape.properties) return
+      if (Object.hasOwn(shape.properties, key)) shape = shape.properties[key]
+      else if (shape.required?.includes(key)) return
+      else return { at, has: `it has ${Object.keys(shape.properties).join(", ") || "no properties"}` }
+    } else if ((shape.type === "array" || shape.type === "string") && key === "length") return
+    else if (shape.type === "array" && /^\d+$/.test(key)) shape = shape.items
+    else if (shape.type === "string" && /^\d+$/.test(key)) return
+    else return { at, has: `it is ${shape.type === "array" ? "an array" : `a ${shape.type}`}` }
+  }
+}
+
+export function checkOutputPaths(ctx: RefContext, nodes: FlowNode[], edges: Json | undefined): void {
+  const byId = new Map(nodes.map((node) => [node.id, node]))
+  for (const { path, ref } of ctx.refs ?? []) {
+    let [root, id, field, ...keys] = ref.split(".")
+    if (root === "output") {
+      // On an edge, `output` is that of its source.
+      const edge = Array.isArray(edges) ? edges[Number(path.split(".")[1])] : undefined
+      if (!path.startsWith("edges.") || !isObject(edge) || typeof edge.from !== "string") continue
+      keys = ref.split(".").slice(1)
+      id = edge.from
+    } else if (root !== "nodes" || field !== "output") continue
+    const node = byId.get(id!)
+    const bad = node && missing(shapeOf(node), keys)
+    if (bad) ctx.problems.warn(path, `the output of "${id}" has no "${keys.slice(0, bad.at + 1).join(".")}": ${bad.has}`)
   }
 }
