@@ -1,0 +1,40 @@
+version: 1
+title: Monthly finance summary
+description: Totals of the invoices dated in a month, and what is still open, written as a page. It sends nothing.
+inputs:
+  month: { type: string, title: Month, description: "YYYY-MM; empty means last month", default: "" }
+triggers:
+  - { type: schedule, cron: "0 8 1 * *" }
+nodes:
+  period:
+    type: set
+    values: { month: "{{ inputs.month ? inputs.month : slice(add_days(today(), -1), 0, 7) }}" }
+  invoices:
+    type: record
+    action: find
+    kind: invoice
+    limit: 10000
+  figures:
+    type: set
+    values:
+      month: "{{ nodes.period.output.month }}"
+      dated_in_month_to_pay: "{{ round(sum(pluck(where(nodes.month.output, 'fields.direction', 'to_pay'), 'fields.amount')), 2) }}"
+      dated_in_month_to_collect: "{{ round(sum(pluck(where(nodes.month.output, 'fields.direction', 'to_collect'), 'fields.amount')), 2) }}"
+      to_pay: "{{ round(sum(pluck(where(where(nodes.invoices.output, 'fields.direction', 'to_pay'), 'status', 'approved'), 'fields.amount')), 2) }}"
+      paid_all_time: "{{ round(sum(pluck(where(where(nodes.invoices.output, 'fields.direction', 'to_pay'), 'status', 'paid'), 'fields.amount')), 2) }}"
+      owed_to_us: "{{ round(sum(pluck(where(where(nodes.invoices.output, 'fields.direction', 'to_collect'), 'status', 'sent'), 'fields.amount')), 2) }}"
+      waiting_for_a_decision: "{{ pluck(where(nodes.invoices.output, 'status', 'received'), 'title') }}"
+  month:
+    type: record
+    action: find
+    kind: invoice
+    where: "record.date && starts_with(record.date, nodes.period.output.month)"
+    limit: 10000
+  write:
+    type: agent
+    model: writer
+    prompt_file: finance-summary.md
+edges:
+  - period -> invoices -> month -> figures -> write
+outputs:
+  summary: nodes.write.output.text

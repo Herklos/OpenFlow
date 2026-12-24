@@ -1,0 +1,81 @@
+version: 1
+title: Check and approve an invoice
+description: Read an invoice, record it, and ask a person before it is approved for payment. Nothing is paid by this flow.
+inputs:
+  path: { type: string, title: Invoice file, required: true, description: "A file of the project, such as inbox/invoices/acme-12.pdf" }
+triggers:
+  - { type: files, paths: ["inbox/invoices/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  read:
+    type: agent
+    model: writer
+    prompt_file: finance-read.md
+    output:
+      type: object
+      required: [supplier, number, amount, currency]
+      properties:
+        supplier: { type: string }
+        number: { type: string }
+        amount: { type: number }
+        currency: { type: string }
+        date: { type: string, format: date }
+        due: { type: string, format: date }
+        concerns: { type: string }
+  suppliers:
+    type: record
+    action: find
+    kind: supplier
+    where: "lower(record.name) == lower(nodes.read.output.supplier)"
+  same:
+    type: record
+    action: find
+    kind: invoice
+    where: "nodes.read.output.number != '' && record.number == nodes.read.output.number && lower(record.party) == lower(nodes.read.output.supplier)"
+  save:
+    type: record
+    action: create
+    kind: invoice
+    fields:
+      title: "{{ nodes.read.output.supplier ? nodes.read.output.supplier + ' ' + nodes.read.output.number : inputs.path }}"
+      party: "{{ nodes.read.output.supplier }}"
+      supplier: "{{ nodes.suppliers.output[0].id }}"
+      number: "{{ nodes.read.output.number }}"
+      amount: "{{ nodes.read.output.amount }}"
+      currency: "{{ nodes.read.output.currency }}"
+      date: "{{ nodes.read.output.date }}"
+      due: "{{ nodes.read.output.due }}"
+      file: "{{ inputs.path }}"
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.save.output.id }}: {{ nodes.read.output.supplier }} asks {{ nodes.read.output.amount }} {{ nodes.read.output.currency }}, invoice {{ nodes.read.output.number }}, due {{ nodes.read.output.due }}.
+      File: {{ inputs.path }}
+      {{ len(nodes.suppliers.output) == 0 ? 'NEW SUPPLIER: check who they are and their bank details.' : '' }}
+      {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE of ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
+      {{ nodes.read.output.concerns }}
+      Approve it for payment?
+    options:
+      - { id: approve, label: Approve for payment }
+      - { id: refuse, label: Refuse, recommended: true }
+    due: 3d
+  approved:
+    type: record
+    action: update
+    kind: invoice
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: approved }
+  # To send approved invoices to your accounting or bank system, add here an `http` (or `tool`) node after
+  # `approved`. Keep the payment itself behind a person: add a `human` node before anything that pays.
+  refused:
+    type: record
+    action: update
+    kind: invoice
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: refused }
+edges:
+  - read -> suppliers -> same -> save -> approve
+  - { from: approve, to: approved, when: "output.choice == 'approve'" }
+  - { from: approve, to: refused, when: "output.choice == 'refuse'" }
+outputs:
+  invoice: nodes.save.output.id
+  decision: nodes.approve.output.choice

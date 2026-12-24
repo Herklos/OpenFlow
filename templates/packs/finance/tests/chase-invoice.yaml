@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: a reminder a person sent is counted
+    inputs: { invoice: INV-1 }
+    nodes:
+      get: { output: { id: INV-1, status: sent, title: Globex 7, fields: { reminders: 1, email: ap@globex.example } } }
+      draft: { output: { subject: Invoice 7, body: It was due last week. } }
+      send: { choice: sent }
+    expect:
+      path: [get, draft, mark, send, count]
+  - name: nothing is counted when it is not sent
+    inputs: { invoice: INV-1 }
+    nodes:
+      get: { output: { id: INV-1, status: sent, title: Globex 7, fields: {} } }
+    expect:
+      skipped: [count]
+  - name: a paid invoice is not chased
+    inputs: { invoice: INV-1 }
+    nodes:
+      get: { output: { id: INV-1, status: paid, title: Globex 7, fields: {} } }
+    expect:
+      skipped: [draft, send]

@@ -1,0 +1,50 @@
+version: 1
+title: Remind one customer
+description: Draft a reminder for one late invoice. A person sends it, or not.
+inputs:
+  invoice: { type: string, title: Invoice id, required: true }
+nodes:
+  get: { type: record, action: get, kind: invoice, record: "{{ inputs.invoice }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: finance-remind.md
+    output:
+      type: object
+      required: [subject, body]
+      properties:
+        subject: { type: string }
+        body: { type: string, format: multiline }
+  # Marked as soon as it is drafted, so that tomorrow's run does not ask the same question again.
+  mark:
+    type: record
+    action: update
+    kind: invoice
+    record: "{{ inputs.invoice }}"
+    fields: { chased_on: "{{ today() }}" }
+  send:
+    type: human
+    prompt: |
+      Reminder for {{ inputs.invoice }} ({{ nodes.get.output.title }}), to {{ default(nodes.get.output.fields.email, 'no address on the record') }}:
+
+      Subject: {{ nodes.draft.output.subject }}
+
+      {{ nodes.draft.output.body }}
+
+      Send it yourself, then say what you did.
+    options:
+      - { id: sent, label: I sent it }
+      - { id: skip, label: Do not send, recommended: true }
+  # To send it from here instead, add an `http` (or `tool`) node that sends, between `send` and `count`.
+  count:
+    type: record
+    action: update
+    kind: invoice
+    record: "{{ inputs.invoice }}"
+    fields: { reminders: "{{ default(nodes.get.output.fields.reminders, 0) + 1 }}" }
+edges:
+  - { from: get, to: draft, when: "output.status == 'sent'" }
+  - draft -> mark -> send
+  - { from: send, to: count, when: "output.choice == 'sent'" }
+outputs:
+  choice: nodes.send.output.choice

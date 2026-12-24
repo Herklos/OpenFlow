@@ -1,0 +1,12 @@
+version: 1
+cases:
+  - name: each late invoice gets its own question
+    nodes:
+      late: { output: [ { id: INV-1, fields: {} }, { id: INV-2, fields: { chased_on: 2026-01-01 } } ] }
+      chase: { output: { choice: skip } }
+    expect:
+      path: [late, chase]
+      outputs: { late: 2 }
+  - name: nobody is late
+    expect:
+      outputs: { late: 0 }
