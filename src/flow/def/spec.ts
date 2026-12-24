@@ -2,6 +2,7 @@ import type { HumanOption, InputSpec, Json, OutputSchema, Retry } from "../types
 import { at, duration, ID, knownKeys, type Problems, Reader } from "./check.ts"
 import { equal, isObject } from "./expr-eval.ts"
 import { matchesType } from "./output.ts"
+import { formatProblem, looks } from "./value/look.ts"
 
 /** `inputs` and human `fields`. */
 export function inputSpecs(problems: Problems, path: string, value: Record<string, Json>): Record<string, InputSpec> {
@@ -12,24 +13,35 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       problems.error(where, "must be a map such as {type: string}")
       return [name, { type: "string" }]
     }
-    knownKeys(problems, where, raw, ["type", "description", "required", "default", "enum"])
+    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum"])
     const reader = new Reader(problems, where, raw)
     const type = reader.oneOf("type", ["string", "number", "boolean", "json"] as const) ?? "string"
     if (reader.get("type") === undefined) problems.error(at(where, "type"), "is required")
-    const spec: InputSpec = { type }
+    const spec: InputSpec = { type, ...looks(reader, type, "json") }
+    const items = reader.strings("items")
+    if (items !== undefined) {
+      if (spec.format !== "list") problems.error(at(where, "items"), "only goes with `format: list`")
+      else if (!items.length) problems.error(at(where, "items"), "must be a non-empty list of strings")
+      else spec.items = items
+    }
     const description = reader.string("description")
     if (description !== undefined) spec.description = description
     const required = reader.boolean("required")
     if (required !== undefined) spec.required = required
     const options = reader.get("enum")
     if (options !== undefined) {
-      if (Array.isArray(options) && options.length && options.every((option) => matchesType(type, option))) spec.enum = options
-      else problems.error(at(where, "enum"), `must be a non-empty list of ${type} values`)
+      if (!Array.isArray(options) || !options.length || !options.every((option) => matchesType(type, option))) problems.error(at(where, "enum"), `must be a non-empty list of ${type} values`)
+      else {
+        const bad = options.map((option) => formatProblem({ format: spec.format, required: true }, option)).find(Boolean)
+        if (bad) problems.error(at(where, "enum"), bad)
+        else spec.enum = options
+      }
     }
     const fallback = reader.get("default")
     if (fallback !== undefined) {
       if (!matchesType(type, fallback)) problems.error(at(where, "default"), `must be a ${type}`)
       else if (spec.enum && !spec.enum.some((option) => equal(option, fallback))) problems.error(at(where, "default"), "must be one of the enum values")
+      else if (formatProblem(spec, fallback)) problems.error(at(where, "default"), formatProblem(spec, fallback)!)
       else spec.default = fallback
     }
     return [name, spec]
@@ -39,14 +51,14 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
 export function outputSchema(problems: Problems, path: string, raw: Json, depth = 0): OutputSchema | undefined {
   if (!isObject(raw)) return void problems.error(path, "must be a map such as {type: object}")
   if (depth > 20) return void problems.error(path, "is nested too deeply")
-  knownKeys(problems, path, raw, ["type", "properties", "required", "items", "enum", "description"])
+  knownKeys(problems, path, raw, ["type", "title", "format", "unit", "properties", "required", "items", "enum", "description"])
   const reader = new Reader(problems, path, raw)
   const type = reader.oneOf("type", ["object", "array", "string", "number", "boolean"] as const)
   if (!type) {
     if (reader.get("type") === undefined) problems.error(at(path, "type"), "is required")
     return undefined
   }
-  const schema: OutputSchema = { type }
+  const schema: OutputSchema = { type, ...looks(reader, type, "array") }
   const description = reader.string("description")
   if (description !== undefined) schema.description = description
   const required = reader.strings("required")

@@ -65,7 +65,22 @@ A flow without inputs starts at once; one with inputs asks for them first.
 - **Connectors**: a block per flow, what it touches grouped by kind, each with a mark and OK, Missing or Problem. What is wrong comes first.
 - **Metrics**: four figures, runs per day as plain bars with a readout for the day pointed at or picked with the arrow keys, and figures by flow.
 
+- **Form**: a page to start a flow from, with an intro, the fields and one button. The latest runs from it are beside it.
+- **Documents**: a list on the left and the chosen page on the right, set for reading. A phone shows the list, then the page.
+- **Calendar**: a month of days with runs on the day they belong to and, outlined, what a schedule will start. A phone shows an agenda.
+- **Dashboard**: other screens of the same owner as blocks, full, half or a third wide, each with a link to its own page. A phone stacks them.
+
 What a screen could not work out is one line above it.
+
+## Reusable parts
+
+Every screen for a new subject is made of these, so a value or a question looks the same everywhere.
+
+- `data/value`: one value of any shape, drawn by its declared look (`title`, `format`, `unit`) or, without one, by what it is. A list of alike objects is a table, an object is named values, text with markdown marks is set as markdown, a diff is coloured lines.
+- `data/table`: the one table. It sorts by a column, keeps its header in view, scrolls in its own frame and turns numbers to the right.
+- `forms/inputs-form`: the one form. Labels come from `title`, else from the name in plain words. Dates, lists of choices, long text and money each have their control.
+- `blocks/split`: a list and what is picked in it, side by side, or one after the other on a phone. Used by Documents and by the waiting list.
+- `blocks/section`: a titled block with an optional link and actions. Used by Overview and by dashboards.
 
 **Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, runs and actions (Run a flow, Create a flow, switch theme).
 

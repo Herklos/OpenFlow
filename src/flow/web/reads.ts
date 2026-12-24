@@ -2,15 +2,18 @@
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
 import { basename, join } from "node:path"
 import { loadConfig, loadDomains, loadFlow, loadFlows } from "../def/index.ts"
+import { limitTable } from "../limits/table.ts"
 import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { hydrateUpTo, nodeDir } from "../run/journal.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
-import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData } from "../screens/index.ts"
+import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData, type ScreenQuery } from "../screens/index.ts"
 import type { LoadedFlow } from "../types.ts"
 import type { DomainPayload, DomainsPayload, FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload, ScreenPayload } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
+import { offered } from "./limits.ts"
+import { handleRecords } from "./records.ts"
 import type { RunIndex } from "./runs.ts"
 
 export const FLOW_NAME = /^[a-z][a-z0-9_-]{0,127}$/
@@ -138,10 +141,10 @@ async function providersPayload(root: string): Promise<ProvidersPayload> {
   const key = `${root}\0${JSON.stringify(loadConfig(root).config.providers)}`
   let hit = providerChecks.get(key)
   if (!hit || Date.now() - hit.at > PROVIDERS_TTL_MS) providerChecks.set(key, hit = { at: Date.now(), value: checkProviders(root) })
-  return { providers: await hit.value, skills: listSkills(root) }
+  return { providers: await hit.value, skills: listSkills(root), ...await offered(root) }
 }
 
-function screens(ctx: ReadContext): ScreenData {
+export function screens(ctx: ReadContext): ScreenData {
   const { config } = loadConfig(ctx.root)
   const flows = loadFlows(ctx.root, config)
   return screenData({ root: ctx.root, config, flows, domains: loadDomains(ctx.root, flows), runs: ctx.runs.list() })
@@ -159,19 +162,32 @@ function domainPayload(ctx: ReadContext, name: string): DomainPayload {
   return domainDetail(data, domain)
 }
 
-function screenPayload(ctx: ReadContext, kind: string, name: string, id: string): ScreenPayload {
+const MONTH = /^(19|20)\d\d-(0[1-9]|1[0-2])$/
+
+function screenQuery(query: URLSearchParams): ScreenQuery {
+  const run = query.get("run") ?? undefined
+  const month = query.get("month") ?? undefined
+  if (run !== undefined && !RUN_ID.test(run)) throw new HttpError(400, "invalid_query", "run is a run id.")
+  if (month !== undefined && !MONTH.test(month)) throw new HttpError(400, "invalid_query", "month is YYYY-MM.")
+  return { run, month }
+}
+
+function screenPayload(ctx: ReadContext, kind: string, name: string, id: string, query: URLSearchParams): ScreenPayload {
   if (kind !== "flow" && kind !== "domain") throw new HttpError(404, "not_found", "Nothing is here.")
+  const asked = screenQuery(query)
   const data = screens(ctx)
   const owner = { kind, name } as const
   const found = ownerOf(data, owner)
   const screen = found?.screens.find((s) => s.id === id)
   if (!found || !screen) throw new HttpError(404, found ? "unknown_screen" : `unknown_${kind}`, found ? "No such screen." : `No such ${kind}.`)
-  return resolveScreen(data, owner, screen, found.flows)
+  return resolveScreen(data, owner, screen, found.flows, asked)
 }
 
 /** `parts` is the path after /api/flow/. Undefined when nothing is there. */
 export async function handleRead(ctx: ReadContext, parts: string[], query: URLSearchParams): Promise<Reply | undefined> {
   const [head, id, tail] = parts
+  const records = handleRecords(ctx.root, ctx.runs, parts, query)
+  if (records) return records
   if (parts.length === 1) {
     if (head === "info") {
       const host = await hostStatus(ctx.root)
@@ -183,11 +199,12 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "domains") return ok(domainsPayload(ctx))
     if (head === "needs") return ok({ needs: readNeeds(ctx.root) })
     if (head === "stats") return ok(statsPayload(ctx, query))
+    if (head === "limits") return ok(limitTable(ctx.root))
     if (head === "providers") return ok(await providersPayload(ctx.root))
   }
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
   if (parts.length === 2 && head === "domains") return ok(domainPayload(ctx, id!))
-  if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!))
+  if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!, query))
   if (parts.length === 2 && head === "runs") {
     const run = existingRun(ctx, id!)
     return ok({ run, usage_total: ctx.runs.list().find((r) => r.id === run.id)?.usage_total ?? run.usage })

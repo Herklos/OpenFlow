@@ -29,7 +29,7 @@ function RunForm({ def, onClose }: { def: FlowDef; onClose: () => void }) {
     if (sent.run) router.push(`/run?id=${encodeURIComponent(sent.run)}`)
   }
   return (
-    <Stack gap={16}>
+    <div className="of-stack" style={{ gap: 16 }} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.repeat && !blocked && !busy) void start() }}>
       {Object.keys(def.inputs).length ? <InputsForm autoFocus specs={def.inputs} values={values} errors={errors} onChange={setValues} /> : <Text tone="ink2">This flow takes no inputs.</Text>}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
       {blocked ? <Text size={13} tone="ink2">{blocked}</Text> : null}
@@ -37,7 +37,7 @@ function RunForm({ def, onClose }: { def: FlowDef; onClose: () => void }) {
         <Button kind="quiet" onPress={onClose}>Cancel</Button>
         <Button kind="primary" busy={busy === "start"} disabled={Boolean(blocked)} onPress={() => { void start() }}>Start run</Button>
       </Row>
-    </Stack>
+    </div>
   )
 }
 

@@ -1,4 +1,3 @@
-import { useState } from "react"
 import type { FlowNode, NodeState, RunState } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
@@ -10,7 +9,6 @@ import { nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
 import { canRetryFrom } from "../model/status.ts"
 import { runKey } from "../model/stream.ts"
 import { Button } from "../ui/button"
-import { Select } from "../ui/select"
 import { Status } from "../ui/status"
 import { Text, TextLink } from "../ui/text"
 import { LogTail } from "./log-tail"
@@ -29,7 +27,6 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
   const { send, busy, error } = useGesture()
   const clock = useNow(!past && (state.status === "running" || state.status === "waiting"))
   const now = at ?? clock
-  const [item, setItem] = useState(0)
   const waiting = state.status === "waiting" || state.status === "interrupted"
   const requests = waiting && !past ? requestsFor(run, node, state, flow.needs) : []
   const attempts = state.attempts
@@ -45,9 +42,14 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
     [command ? "Command" : node.type === "human" ? "" : "Runs", node.type === "human" ? "" : nodeDetail(node, model), command],
     ["Visit", state.visit > 1 ? String(state.visit) : "", false],
     ["Time", elapsed(state.started_at, state.ended_at, now), false],
-    ["Usage", usageText(usage), false],
+    ["Usage", Object.values(usage).some(Boolean) ? usageText(usage) : "", false],
     ["Branch", state.worktree?.branch ?? "", true],
   ]
+  // With items, the log belongs to the item that is open, and is drawn with it.
+  const eachItem = Boolean(node.for_each && state.items?.total)
+  const log = (index: number | undefined) => (state.visit && (node.type === "agent" || node.type === "script")
+    ? <LogTail run={run.id} node={node.id} visit={state.visit} index={index} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} output={node.for_each ? undefined : state.output} />
+    : null)
   return (
     <div className="of-panel-body">
       <Status status={state.status} size={15} label={decided(node, state)} />
@@ -69,20 +71,15 @@ export function NodePanel({ run, node, state, at }: { run: RunState; node: FlowN
           <Text size={12} tone="ink2" mono>{state.error.code}</Text>
         </section>
       ) : null}
-      {state.output !== undefined ? <NodeOutput node={node} state={state} /> : null}
+      {state.output !== undefined || eachItem ? <NodeOutput key={`${node.id}/${state.visit}`} run={run} node={node} state={state} at={at} log={eachItem ? log : undefined} /> : null}
       {state.children.length ? (
         <section>
           <h3>Child runs</h3>
           {state.children.map((id) => <TextLink key={id} href={`/run?id=${encodeURIComponent(id)}`}>{id}</TextLink>)}
         </section>
       ) : null}
-      {state.items && state.items.total > 1 ? (
-        <Select label="Item for the log" value={String(item)} onChange={(v) => setItem(Number(v))} options={Array.from({ length: state.items.total }, (_, i) => ({ value: String(i), label: `Log of item ${i + 1}` }))} />
-      ) : null}
-      {state.visit && (node.type === "agent" || node.type === "script") ? (
-        <LogTail run={run.id} node={node.id} visit={state.visit} index={node.for_each ? item : undefined} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} output={node.for_each ? undefined : state.output} />
-      ) : null}
-      {attempts.length && node.type !== "human" ? (
+      {eachItem ? null : log(undefined)}
+      {attempts.length && !eachItem && node.type !== "human" ? (
         <section>
           <h3>Attempts</h3>
           <ul className="of-attempts">

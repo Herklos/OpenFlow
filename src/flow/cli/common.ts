@@ -17,7 +17,7 @@ export class CliError extends Error {}
 
 /** One place for the usage lines: `--help` and argument errors print the same. */
 export const USAGE = {
-  init: "init [dir] [--force] [--template <name>] [--provider <opencode|claude|codex|gemini|mock>] [--list]",
+  init: "init [dir] [--force] [--template <name>] [--provider <opencode|claude|codex|gemini|mock>] [--models <claude|xai|openai|mistral|mixed>] [--list]",
   new: "new <flow> [--from <flow>]",
   validate: "validate [name]",
   list: "list",
@@ -27,6 +27,10 @@ export const USAGE = {
   status: "status <run>",
   log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",
   needs: "needs",
+  kinds: "kinds [--json]",
+  records: "records [kind] [--where expr] [--sort [-]field] [--limit n] [--json] | records check [kind]",
+  record: "record <id> [--json] | record new <kind> name=value... | record set <id> name=value... | record delete <id>  [--status s] [--body text] [--body-file f] [--base hash]",
+  search: "search <word>... [--json]",
   domains: "domains [--json]",
   domain: "domain <name> [--json]",
   board: "board [domain|flow] [--json]",
@@ -38,7 +42,9 @@ export const USAGE = {
   resume: "resume <run> [--detach]",
   retry: "retry <run> [node] [--detach]",
   verify: "verify [run]",
-  providers: "providers",
+  providers: "providers [--all] [--json] | providers check [id]",
+  models: "models [provider] [--json]",
+  limits: "limits [--json] | limits set <dollars> | limits off, with [--domain d | --flow f | --provider p]",
   doctor: "doctor",
   up: "up [--port n] [--no-web] [--read-only]",
   web: "web [--port n] [--read-only]",

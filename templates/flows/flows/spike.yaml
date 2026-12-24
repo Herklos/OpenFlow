@@ -2,7 +2,7 @@ version: 1
 title: Spike
 description: Investigate a question and report findings. Code changes stay in a throwaway worktree.
 inputs:
-  question: { type: string, required: true }
+  question: { type: string, format: multiline, required: true }
 nodes:
   investigate:
     type: agent

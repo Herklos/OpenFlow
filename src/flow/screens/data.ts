@@ -31,7 +31,7 @@ export const cut = (text: string, max = 200): string => {
 
 const runCache = new Map<string, { size: number; mtime: number; run: RunState }>()
 
-function fullRun(root: string, id: string): RunState | undefined {
+export function fullRun(root: string, id: string): RunState | undefined {
   try {
     const path = journalPath(root, id)
     const { size, mtimeMs: mtime } = statSync(path)

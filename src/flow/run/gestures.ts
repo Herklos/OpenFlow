@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { forwardIn, loopRegion } from "../def/index.ts"
+import { applyRecord } from "../records/gesture.ts"
 import type { FlowDef, Gesture, Json, RunState } from "../types.ts"
 import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
@@ -13,7 +14,7 @@ import { newRunId, type Host, type Live } from "./live.ts"
 /** What only the host adds to a start: a gesture from the inbox cannot carry these. */
 export type HostStart = Omit<Extract<Gesture, { type: "start" }>, "trigger"> & { trigger?: RunState["trigger"]; cause?: RunState["cause"] }
 
-export type Applied = { ok: true; run?: string } | { ok: false; error: string; message: string }
+export type Applied = { ok: true; run?: string; data?: Json } | { ok: false; error: string; message: string }
 
 export type GestureHost = Host & {
   live(id: string): Live | undefined
@@ -28,7 +29,7 @@ const no = (error: string, message: string): Applied => ({ ok: false, error, mes
 export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
   if (gesture.type === "start") return start(host, gesture)
   if (gesture.type === "retry") return retry(host, gesture)
-  if (gesture.type === "record") return no("not_built", "records are not built yet")
+  if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now())
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)
   if (gesture.type === "decide") return decide(host, live, gesture)
@@ -41,9 +42,10 @@ export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
 }
 
 function setPaused(host: GestureHost, live: Live, paused: boolean) {
-  // A pause by the owner holds a run that waits for a provider, which would otherwise go on by itself.
+  // A pause by the owner also takes over from a suspended provider or a daily cap, which would lift by themselves.
   const waits = live.fold.run.pause?.reason === "provider"
-  if (live.fold.paused !== paused || (paused && waits)) host.emit(live, paused ? "run_paused" : "run_resumed", paused ? { reason: "owner" } : waits ? {} : host.allowance(live))
+  const taken = paused && (waits || !!live.fold.dayPause)
+  if (live.fold.paused !== paused || taken) host.emit(live, paused ? "run_paused" : "run_resumed", paused ? { reason: "owner" } : waits ? {} : host.allowance(live))
   for (const child of host.children(live.id)) setPaused(host, child, paused)
 }
 
@@ -73,7 +75,11 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   const asking = Object.values(meta.units).filter((u) => u.request)
   const unit: Unit | undefined = gesture.index === undefined && asking.length === 1 ? asking[0] : meta.units[unitKey(gesture.index)]
   const visit = (gesture as { visit?: number }).visit
-  if (!meta.active || !unit?.request || (visit !== undefined && visit !== state.visit)) return no("stale", `"${gesture.node}" is not waiting for this decision`)
+  if (!meta.active || !unit?.request || (visit !== undefined && visit !== state.visit)) {
+    const output = state.output as { by?: Json; choice?: Json } | undefined
+    const passed = (unit?.output as typeof output)?.by === "due" ? (unit!.output as { choice: Json }) : output?.by === "due" ? output : undefined
+    return no("stale", passed ? `the due date of "${gesture.node}" passed first: "${String(passed.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
+  }
   const request = unit.request
   if (!request.options.some((o) => o.id === gesture.choice)) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
   const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>)

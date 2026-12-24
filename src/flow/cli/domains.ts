@@ -63,13 +63,14 @@ export function age(ms: number | undefined): string {
   return s < 86_400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86_400)}d`
 }
 
-function cardLines(card: ScreenCard): string[] {
+function cardLines(card: ScreenCard, heads: Board["card"]): string[] {
   const more = card.active_count > 1 ? ` +${card.active_count - 1}` : ""
   const at = card.active[0] ? `${card.active[0].title}${more}` : card.status
   const facts = [at, age(card.duration_ms), card.cost_usd ? `$${card.cost_usd.toFixed(2)}` : ""].filter(Boolean).join("  ")
   return [
     `${card.waiting ? "! " : ""}${card.title ?? card.flow}`,
     `${card.title ? `${card.flow}  ` : ""}${facts}`,
+    ...(card.values ?? []).map((value, i) => (value === null || value === "" ? "" : `${heads[i]!.title}: ${value}${heads[i]!.unit ? ` ${heads[i]!.unit}` : ""}`)),
     card.error ? `error: ${card.error}` : "",
     card.run,
   ].filter(Boolean).map((line) => oneLine(line))
@@ -80,7 +81,7 @@ const fit = (text: string, width: number) => (text.length > width ? `${text.slic
 /** Columns side by side when the terminal is wide enough for the ones that hold cards, else one under the other. */
 export function renderBoard(payload: Board, width: number): string[] {
   const columns = payload.columns.map((column) => {
-    const lines = column.cards.slice(0, CARDS_SHOWN).flatMap((card) => [...cardLines(card), ""])
+    const lines = column.cards.slice(0, CARDS_SHOWN).flatMap((card) => [...cardLines(card, payload.card), ""])
     if (column.count > CARDS_SHOWN) lines.push(`+${column.count - CARDS_SHOWN} more`)
     return { head: `${column.title} (${column.count})`, lines }
   })

@@ -1,22 +1,28 @@
-// The `triggers` list of a flow: schedules, the end of other runs, and moves of a git branch.
+// The `triggers` list of a flow: schedules, the end of other runs, moves of a git branch, new files and webhooks.
 import type { Json, Trigger } from "../../types.ts"
-import { at, duration, ID, knownKeys, Reader } from "../check.ts"
+import { secretValue } from "../../host/triggers/secret.ts"
+import { at, didYouMean, duration, ID, knownKeys, Reader } from "../check.ts"
 import { isObject } from "../expr-eval.ts"
 import { references } from "../expr-parse.ts"
 import { checkInputs, matchesType } from "../output.ts"
+import type { NodeContext } from "../nodes.ts"
 import type { RefContext } from "../refs.ts"
 import { segments } from "../template.ts"
+import { formatProblem } from "../value/look.ts"
 
 const KEYS = {
   schedule: ["type", "every", "every_ms", "cron", "inputs"],
   flow: ["type", "flow", "flows", "on", "when", "inputs"],
   git: ["type", "branch", "paths", "inputs"],
+  files: ["type", "paths", "on", "inputs"],
+  webhook: ["type", "secret", "inputs"],
 }
-const SEES: Record<"run" | "git", string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"] }
+type Root = "run" | "git" | "file" | "request"
+const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"] }
 const BRANCH = /^(?![-/.])(?!.*(\.\.|\/\/|@\{))[^\s~^:?*[\\]+(?<![/.])$/
 
-/** An expression of a flow or git trigger sees one name only. */
-function checkScoped(ctx: RefContext, path: string, expression: string, root: "run" | "git") {
+/** An expression of an event trigger sees one name only. */
+function checkScoped(ctx: RefContext, path: string, expression: string, root: Root) {
   let found: string[]
   try { found = references(expression) } catch (e) { return ctx.problems.error(path, (e as Error).message) }
   for (const ref of found) {
@@ -27,7 +33,7 @@ function checkScoped(ctx: RefContext, path: string, expression: string, root: "r
 }
 
 /** Inputs given by an event: templates are checked for what they read, literals for their type. */
-function checkEventInputs(ctx: RefContext, path: string, inputs: Record<string, Json>, root: "run" | "git") {
+function checkEventInputs(ctx: RefContext, path: string, inputs: Record<string, Json>, root: Root) {
   const walk = (where: string, value: Json): boolean => {
     if (Array.isArray(value)) return value.map((item, i) => walk(at(where, i), item)).includes(true)
     if (isObject(value)) return Object.entries(value).map(([key, item]) => walk(at(where, key), item)).includes(true)
@@ -41,7 +47,11 @@ function checkEventInputs(ctx: RefContext, path: string, inputs: Record<string, 
     const where = at(path, `inputs.${name}`)
     const spec = Object.hasOwn(ctx.inputs, name) ? ctx.inputs[name]! : undefined
     if (!spec) ctx.problems.error(where, "unknown input")
-    else if (!walk(where, value) && value !== null && typeof value !== "string" && !matchesType(spec.type, value)) ctx.problems.error(where, `expected ${spec.type}`)
+    else if (!walk(where, value) && value !== null) {
+      const unfit = formatProblem(spec, value)
+      if (typeof value !== "string" && !matchesType(spec.type, value)) ctx.problems.error(where, `expected ${spec.type}`)
+      else if (unfit) ctx.problems.error(where, unfit)
+    }
   }
   for (const [name, spec] of Object.entries(ctx.inputs)) {
     if (spec.required && spec.default === undefined && (!Object.hasOwn(inputs, name) || inputs[name] === null)) ctx.problems.error(at(path, `inputs.${name}`), "is required")
@@ -99,15 +109,42 @@ function onGit(ctx: RefContext, path: string, reader: Reader): Trigger {
   return trigger
 }
 
-const PARSERS = { schedule, flow: afterFlow, git: onGit }
+function onFiles(ctx: RefContext, path: string, reader: Reader): Trigger {
+  const inputs = reader.object("inputs") ?? {}
+  const paths = reader.strings("paths") ?? []
+  if (!paths.length) ctx.problems.error(at(path, "paths"), "needs a non-empty list of globs, such as [inbox/**]")
+  for (const glob of paths) {
+    if (!glob || /^[/\\]|^[A-Za-z]:/.test(glob) || glob.split("/").some((part) => part.startsWith("."))) {
+      ctx.problems.error(at(path, "paths"), `"${glob}" must be a path inside the project without dot files or ".."`)
+    }
+  }
+  checkEventInputs(ctx, path, inputs, "file")
+  return { type: "files", paths, on: reader.oneOf("on", ["added", "changed"] as const) ?? "added", inputs }
+}
 
-export function parseTriggers(ctx: RefContext, raw: Json | undefined): Trigger[] {
+function onWebhook(ctx: NodeContext, path: string, reader: Reader): Trigger {
+  const inputs = reader.object("inputs") ?? {}
+  const secret = reader.string("secret") ?? ""
+  const known = ctx.config.secrets ?? {}
+  const where = at(path, "secret")
+  if (!secret) ctx.problems.error(where, "is required: the name of an entry under `secrets:` in config.yaml")
+  else if (!Object.hasOwn(known, secret)) {
+    ctx.problems.error(where, `config.yaml has no secret "${secret}"${didYouMean(secret, Object.keys(known))}: add secrets: { ${secret}: { env: NAME } }`)
+  } else if (!secretValue(ctx.config, secret)) ctx.problems.warn(where, `the environment variable ${known[secret]!.env} is not set: every call is refused until it is`)
+  checkEventInputs(ctx, path, inputs, "request")
+  return { type: "webhook", secret, inputs }
+}
+
+const PARSERS = { schedule, flow: afterFlow, git: onGit, files: onFiles, webhook: onWebhook }
+
+export function parseTriggers(ctx: NodeContext, raw: Json | undefined): Trigger[] {
   const { problems } = ctx
   if (raw === undefined || raw === null) return []
   if (!Array.isArray(raw)) {
     problems.error("triggers", "must be a list")
     return []
   }
+  if (raw.filter((item) => isObject(item) && item.type === "webhook").length > 1) problems.error("triggers", "a flow has one webhook address: keep one webhook trigger")
   return raw.flatMap((item, i): Trigger[] => {
     const path = `triggers.${i}`
     if (!isObject(item)) {
@@ -115,8 +152,8 @@ export function parseTriggers(ctx: RefContext, raw: Json | undefined): Trigger[]
       return []
     }
     const type = item.type
-    if (type !== "schedule" && type !== "flow" && type !== "git") {
-      problems.error(at(path, "type"), "must be schedule, flow or git")
+    if (type !== "schedule" && type !== "flow" && type !== "git" && type !== "files" && type !== "webhook") {
+      problems.error(at(path, "type"), "must be schedule, flow, git, files or webhook")
       return []
     }
     knownKeys(problems, path, item, KEYS[type])

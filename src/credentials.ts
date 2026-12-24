@@ -102,7 +102,7 @@ export function missingCredentials(root: string, models: Record<string, string |
   return credentialWarnings(models, readCredentialIndex(bin, env))
 }
 
-const PROVIDER_ENV: Record<string, readonly string[]> = {
+export const PROVIDER_ENV: Record<string, readonly string[]> = {
   anthropic: ["ANTHROPIC_API_KEY"],
   openai: ["OPENAI_API_KEY"],
   google: ["GOOGLE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY"],

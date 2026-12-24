@@ -6,6 +6,7 @@ import { useTheme, useViewport } from "../../../openboard/src/theme"
 import type { DomainsPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
+import { CreateDomain } from "../domain-edit/create-domain"
 import { RunDialog } from "../forms/run-dialog"
 import { Banner } from "../ui/banner"
 import { Button } from "../ui/button"
@@ -42,6 +43,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [running, setRunning] = useState("")
   const [creating, setCreating] = useState(false)
   const [finding, setFinding] = useState(false)
+  const [grouping, setGrouping] = useState(false)
   // Screens read the query string, which the static HTML cannot know: render them after hydration.
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
@@ -52,7 +54,7 @@ export function Shell({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", down)
     return () => window.removeEventListener("keydown", down)
   }, [])
-  const actions = useMemo<ShellActions>(() => ({ run: setRunning, create: () => setCreating(true), goTo: () => setFinding(true) }), [])
+  const actions = useMemo<ShellActions>(() => ({ run: setRunning, create: () => setCreating(true), createDomain: () => setGrouping(true), goTo: () => setFinding(true) }), [])
   const domains = useResource<DomainsPayload>(flow.client, "/domains", `${flow.live.all}.${flow.live.flows}`).data?.domains ?? []
   const waiting = flow.needs.length
   const mac = mounted && /Mac|iPhone|iPad/.test(navigator.userAgent)
@@ -106,6 +108,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <Toast>{flow.notice}</Toast>
       <RunDialog key={running} name={running} onClose={() => setRunning("")} />
       <CreateFlow key={String(creating)} open={creating} onClose={() => setCreating(false)} />
+      <CreateDomain key={`domain-${grouping}`} open={grouping} onClose={() => setGrouping(false)} />
       <GoTo open={finding} onClose={() => setFinding(false)} />
     </ShellContext.Provider>
   )

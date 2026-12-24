@@ -24,7 +24,8 @@ export function figures(data: ScreenData, runs: RunSummary[]): MetricFigures {
   }
 }
 
-const dayOf = (time: number) => {
+/** The local day, `YYYY-MM-DD`. */
+export const dayOf = (time: number) => {
   const date = new Date(time)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }

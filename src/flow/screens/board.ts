@@ -1,6 +1,7 @@
 import type { BoardColumn, Screen } from "../types.ts"
 import type { RunSummary, ScreenCard } from "../web/contract.ts"
 import { activeNodes, card, cardRuns, evaluateSafely, runScope, type Report, type ScreenData } from "./data.ts"
+import { cells, heads } from "./values.ts"
 
 /** Cards sent per column; `count` has them all. */
 export const CARDS_MAX = 50
@@ -32,7 +33,10 @@ export function board(data: ScreenData, screen: Screen & { type: "board" }, scop
     if (index < 0) index = declared.length
     const column = columns[index]!
     column.count++
-    if (column.cards.length < CARDS_MAX) column.cards.push(card(data, run, active))
+    if (column.cards.length >= CARDS_MAX) continue
+    const shown = card(data, run, active)
+    if (screen.card) shown.values = cells(data, run, screen.card, report, "card")
+    column.cards.push(shown)
   }
-  return { type: "board" as const, columns: columns.filter((column) => column.id !== "other" || column.count) }
+  return { type: "board" as const, card: heads(screen.card ?? []), columns: columns.filter((column) => column.id !== "other" || column.count) }
 }

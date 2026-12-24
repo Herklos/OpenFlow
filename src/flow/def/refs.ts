@@ -1,13 +1,13 @@
-import type { FlowNode, InputSpec, Json } from "../types.ts"
-import { at, type Problems } from "./check.ts"
+import type { FlowNode, InputSpec, Json, RecordNode } from "../types.ts"
+import { at, didYouMean, type Problems } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { references } from "./expr-parse.ts"
 import { segments, unsafePlaceholders } from "./template.ts"
 
 /** What an expression may read where it is written. */
-export type Allowed = { item?: boolean; edge?: boolean }
+export type Allowed = { item?: boolean; edge?: boolean; record?: boolean }
 /** `refs` collects what was read, to check it against the output schemas once every node is parsed. */
-export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; refs?: { path: string; ref: string }[] }
+export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; /** Keys some set node saves. */ saved?: Set<string>; refs?: { path: string; ref: string }[] }
 
 const NODE_FIELDS = ["output", "status", "error", "visit", "worktree", "failed", "artifacts"]
 
@@ -32,6 +32,10 @@ export function checkExpression(ctx: RefContext, path: string, expression: strin
       if (!allowed.item) ctx.problems.error(path, `"${root}" exists only under for_each`)
     } else if (root === "output" || root === "status" || root === "error") {
       if (!allowed.edge) ctx.problems.error(path, `"${root}" exists only on an edge; use nodes.<id>.${root}`)
+    } else if (root === "record") {
+      if (!allowed.record) ctx.problems.error(path, `"record" exists only in the \`where\` of a record node`)
+    } else if (root === "state") {
+      if (name !== undefined && ctx.saved && !ctx.saved.has(name)) ctx.problems.error(path, `no set node saves "${name}"${didYouMean(name, [...ctx.saved])}`)
     } else if (root !== "run") ctx.problems.error(path, `unknown name "${root}"`)
   }
 }
@@ -56,6 +60,12 @@ type Shape = { type?: string; properties?: Record<string, Shape>; required?: str
 
 const fields = (names: string[]): Record<string, Shape> => Object.fromEntries(names.map((name) => [name, {}]))
 
+function recordShape(action: RecordNode["action"]): Shape {
+  if (action === "delete") return { type: "object", properties: fields(["id", "deleted"]) }
+  const record: Shape = { type: "object", properties: fields(["id", "kind", "title", "status", "fields", "body", "created_at", "updated_at", "updated_by", "hash"]) }
+  return action === "find" ? { type: "array", items: record } : record
+}
+
 /** What a node is known to output. */
 function shapeOf(node: FlowNode): Shape {
   let shape: Shape = {}
@@ -65,6 +75,7 @@ function shapeOf(node: FlowNode): Shape {
   else if (node.type === "human") {
     shape = { type: "object", properties: { ...fields(["choice", "note", "by"]), fields: { type: "object", properties: fields(Object.keys(node.fields)) } } }
   }
+  else if (node.type === "record") shape = recordShape(node.action)
   return node.for_each ? { type: "array", items: shape } : shape
 }
 

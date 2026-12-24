@@ -27,8 +27,9 @@ function flowUsage(def: FlowDef): string {
   const line = entries.map(([name, spec]) => (needed(spec) ? `${name}=<${spec.type}>` : `[${name}=<${spec.type}>]`)).join(" ")
   const width = Math.max(0, ...entries.map(([name]) => name.length))
   const about = entries.map(([name, spec]) => {
-    const notes = [spec.type, needed(spec) ? "required" : "", spec.default === undefined ? "" : `default ${oneLine(JSON.stringify(spec.default), 40)}`, spec.enum ? `one of ${oneLine(JSON.stringify(spec.enum), 80)}` : ""]
-    return `  ${name.padEnd(width)}  ${notes.filter(Boolean).join(", ")}${spec.description ? `  ${oneLine(spec.description)}` : ""}`
+    const notes = [spec.format ? `${spec.type} (${spec.format}${spec.unit ? `, ${spec.unit}` : ""})` : `${spec.type}${spec.unit ? ` (${spec.unit})` : ""}`, needed(spec) ? "required" : "", spec.default === undefined ? "" : `default ${oneLine(JSON.stringify(spec.default), 40)}`, spec.enum ? `one of ${oneLine(JSON.stringify(spec.enum), 80)}` : ""]
+    const words = [spec.title, spec.description].filter((w): w is string => !!w).map((w) => oneLine(w))
+    return `  ${name.padEnd(width)}  ${notes.filter(Boolean).join(", ")}${words.length ? `  ${words.join(": ")}` : ""}`
   })
   return [`usage: openflow run ${def.name} ${line}`.trimEnd(), ...about].join("\n")
 }

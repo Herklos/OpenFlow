@@ -1,12 +1,77 @@
 import type { InputSpec, Json } from "../../../../src/flow/types.ts"
 
-/** Raw form state. A missing key means the person left the field alone. */
+/** Raw form state. A missing key means the person left the field alone. A list is held as JSON text. */
 export type FormValues = Record<string, string | boolean>
 export type Coerced = { inputs: Record<string, Json>; errors: Record<string, string> }
 
+export const isList = (spec: InputSpec): boolean => spec.type === "json" && spec.format === "list" && !spec.enum
+const isDuration = (spec: InputSpec): boolean => spec.type === "number" && spec.format === "duration" && !spec.enum
+const isMoment = (spec: InputSpec): boolean => spec.type === "string" && spec.format === "datetime" && !spec.enum
+
+/** The entries of a list field as the form holds it. */
+export function listEntries(raw: string | boolean | undefined): string[] {
+  if (typeof raw !== "string" || !raw) return []
+  try {
+    const found = JSON.parse(raw) as unknown
+    return Array.isArray(found) ? found.map((item) => (typeof item === "string" ? item : JSON.stringify(item))) : []
+  } catch {
+    return []
+  }
+}
+
+const UNITS: Record<string, number> = { d: 86400, h: 3600, m: 60, s: 1 }
+
+/** "1h 30m", "90s" or a bare number of seconds. Undefined when it is none of these. */
+export function parseDuration(text: string): number | undefined {
+  const value = text.trim().toLowerCase()
+  if (/^\d+(\.\d+)?$/.test(value)) return Number(value)
+  const part = /(\d+(?:\.\d+)?) ?([dhms]) */y
+  let seconds = 0
+  let read = 0
+  for (let found = part.exec(value); found; found = part.exec(value)) {
+    seconds += Number(found[1]) * UNITS[found[2]!]!
+    read = part.lastIndex
+  }
+  return value && read === value.length ? Math.round(seconds * 1000) / 1000 : undefined
+}
+
+export function durationInput(seconds: number): string {
+  let rest = seconds
+  const parts: string[] = []
+  for (const [unit, size] of Object.entries(UNITS)) {
+    const count = unit === "s" ? rest : Math.floor(rest / size)
+    if (count) parts.push(`${count}${unit}`)
+    rest -= count * size
+  }
+  return parts.join(" ") || "0s"
+}
+
+const two = (n: number): string => String(n).padStart(2, "0")
+const ZONED = /T.*(Z|[+-]\d{2}:?\d{2})$/
+
+/** A moment with a time zone, as the reader's clock says it, which is what a datetime field holds. */
+function localMoment(value: string): string {
+  const at = new Date(value)
+  if (!ZONED.test(value) || Number.isNaN(at.getTime())) return value
+  const seconds = at.getSeconds() ? `:${two(at.getSeconds())}` : ""
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}${seconds}`
+}
+
+/** What is sent keeps the reader's offset, so the host cannot read the time as its own. */
+function zonedMoment(value: string): string {
+  const found = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2}(\.\d+)?)?$/.exec(value)
+  if (!found) return value
+  const east = -new Date(value).getTimezoneOffset()
+  if (Number.isNaN(east)) return value
+  const ahead = Math.abs(east)
+  return `${found[1]}${found[2] ?? ":00"}${east < 0 ? "-" : "+"}${two(Math.floor(ahead / 60))}:${two(ahead % 60)}`
+}
+
 const show = (spec: InputSpec, value: Json): string => {
   if (spec.enum) return JSON.stringify(value)
-  if (spec.type === "json") return JSON.stringify(value, null, 2)
+  if (spec.type === "json") return JSON.stringify(value, null, isList(spec) ? undefined : 2)
+  if (isDuration(spec) && typeof value === "number" && value >= 0) return durationInput(value)
+  if (isMoment(spec)) return localMoment(String(value))
   return String(value)
 }
 
@@ -43,13 +108,27 @@ export function coerceForm(specs: Record<string, InputSpec>, form: FormValues): 
       if (found === undefined) errors[name] = "Pick one of the choices"
       else inputs[name] = found
     } else if (spec.type === "boolean") inputs[name] = raw === true || raw === "true"
-    else if (spec.type === "number") {
+    else if (isDuration(spec)) {
+      const seconds = parseDuration(String(raw))
+      if (seconds === undefined) errors[name] = "Enter a time such as 1h 30m, 45s or 2d"
+      else inputs[name] = seconds
+    } else if (spec.type === "number") {
       const n = Number(raw)
       if (Number.isFinite(n)) inputs[name] = n
       else errors[name] = "Enter a number"
+    } else if (isList(spec)) {
+      const entries = listEntries(raw).map((item) => item.trim()).filter(Boolean)
+      if (entries.length) inputs[name] = entries
+      else if (spec.required) errors[name] = "Required"
+      // Emptied on purpose: send the empty list, or the default would come back.
+      else if (spec.default !== undefined) inputs[name] = []
     } else if (spec.type === "json") {
-      try { inputs[name] = JSON.parse(String(raw)) as Json } catch { errors[name] = "Not valid JSON" }
-    } else inputs[name] = String(raw)
+      try {
+        inputs[name] = JSON.parse(String(raw)) as Json
+      } catch (problem) {
+        errors[name] = `Not valid JSON. ${(problem as Error).message}`
+      }
+    } else inputs[name] = isMoment(spec) ? zonedMoment(String(raw)) : String(raw)
   }
   return { inputs, errors }
 }

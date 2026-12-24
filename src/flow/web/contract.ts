@@ -1,6 +1,6 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
-import type { EdgeStatus, FlowEvent, FlowNode, Gesture, HumanRequest, Json, LoadedFlow, NodeStatus, NodeType, Problem, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeStatus, NodeType, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
@@ -36,8 +36,18 @@ export type LogPayload = { text: string; next: number; size: number }
 export type NeedItem = { run: string; flow: string; title?: string; node: string; node_title?: string; index?: number; request: HumanRequest }
 export type NeedsPayload = { needs: NeedItem[] }
 
-/** GET /api/flow/providers */
-export type ProvidersPayload = { providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]; skills: string[] }
+/** GET /api/flow/providers. `offered` is what opencode has; empty when it cannot be asked. `next` says how to sign in. */
+export type ProvidersPayload = {
+  providers: { name: string; type: string; model?: string; default: boolean; problems: string[] }[]
+  skills: string[]
+  catalog?: { at: string; source: "server" | "cli" }
+  offered: { id: string; name: string; signed_in: boolean; how?: string; next?: string; models: { ref: string; context?: number; price?: { input: number; output: number } }[] }[]
+}
+
+/** GET /api/flow/limits. `level` is `all`, `provider`, `domain` or `flow`; `left` is null without a cap; `unknown` counts attempts whose cost is not in `spent`. */
+export type LimitsPayload = { since: string; unpriced: "ask" | "allow"; rows: { level: "all" | "provider" | "domain" | "flow"; name: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string }[] }
+/** PUT /api/flow/limits (write mode): null removes the cap. Answers with the new LimitsPayload; 409 `limits_changed` when `base` is stale. */
+export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; name: string; day_cost_usd: number | null; base: string }
 
 export type StatsUsage = { cost_usd: number; input_tokens: number; output_tokens: number }
 /** Rates are 0 to 1, and null when there is nothing to divide by; so are the percentiles. */
@@ -51,6 +61,26 @@ export type StatsModel = StatsUsage & { model: string; attempts: number; failed_
 /** GET /api/flow/stats?days=&flow= */
 export type StatsPayload = { days: number; since: string; total: StatsRow; flows: (StatsRow & { flow: string })[]; nodes: StatsNode[]; models: StatsModel[] }
 
+/** GET /api/flow/kinds. A kind with problems has no `def`. */
+export type KindsPayload = { kinds: LoadedKind[] }
+export type RecordProblemItem = Problem & { file: string; kind: string; id?: string }
+/** GET /api/flow/records?kind=&where=&q=&sort=&limit= : without bodies; `total` counts what matches. */
+export type RecordsPayload = { records: (Omit<FlowRecord, "body"> & { broken?: boolean })[]; total: number; problems: RecordProblemItem[] }
+export type RecordRun = { id: string; flow: string; title?: string; status: RunStatus; created_at: string }
+/** GET /api/flow/records/:id : `links` are the records that point at it, `runs` the runs that wrote it. */
+export type RecordPayload = {
+  record: FlowRecord & { broken?: boolean }
+  kind: KindDef
+  links: { id: string; kind: string; title: string; status: string; field: string }[]
+  runs: RecordRun[]
+  problems: RecordProblemItem[]
+}
+
+/** A column of a board. Moving a card there is the `record` gesture setting `group_by` to `value`, with the row's `hash` as `base`. */
+export type RecordGroup = { id: string; title: string; value: Json; done?: boolean; count: number }
+/** `values` has the screen's columns. `group` on a board, `date` on a calendar, `parent` in a tree. */
+export type RecordRow = { id: string; title: string; status: string; updated_at: string; updated_by: string; hash: string; values: Record<string, Json>; broken?: boolean; group?: string; date?: string; parent?: string }
+
 /** POST /api/flow/gesture (write mode). `run` is set for `start`. `queued` means no host is running yet. */
 export type GestureBody = { gesture: Gesture; click_id?: string }
 export type GesturePayload = { ok: true; queued: boolean; run?: string; data?: Json }
@@ -63,7 +93,14 @@ export type DomainSummary = { name: string; title?: string; description?: string
 /** GET /api/flow/domains */
 export type DomainsPayload = { domains: DomainSummary[] }
 /** GET /api/flow/domains/:name */
-export type DomainPayload = { domain: DomainSummary; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[] }
+export type DomainPayload = { domain: DomainSummary; source: string; hash: string; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[] }
+
+/** PUT /api/flow/domains/:name. Same rules as saving a flow; omit base_hash to create. */
+export type SaveDomainBody = SaveFlowBody
+/** POST /api/flow/domains/:name/validate, body {source}. `screens` is what the unsaved text would give. */
+export type ValidateDomainPayload = { domain: DomainSummary }
+/** The reply to PUT /api/flow/domains/:name. `hash` is the next `base_hash`. */
+export type SaveDomainPayload = { domain: DomainSummary; hash: string }
 
 export type ScreenCard = {
   run: string
@@ -85,6 +122,8 @@ export type ScreenCard = {
   /** Subflows included. */
   cost_usd?: number
   error?: string
+  /** The values the board asked for with `card`, in its order. */
+  values?: TableCell[]
 }
 export type ScreenNeed = {
   kind: "human" | "interrupted" | "paused"
@@ -108,18 +147,31 @@ export type ConnectorState = "ok" | "missing" | "problem"
 export type ConnectorKind = "provider" | "command" | "skill" | "script" | "prompt" | "subflow" | "trigger" | "notify"
 export type ConnectorItem = { kind: ConnectorKind; name: string; state: ConnectorState; note?: string; models?: string[]; nodes: string[] }
 export type TableCell = string | number | boolean | null
+export type ValueHead = Look & { title: string }
+export type DocumentRef = { run: string; flow: string; title: string; status: RunStatus; at: string; excerpt: string }
+export type CalendarItem = { run: string; flow: string; title?: string; status: RunStatus; waiting: boolean; day: string }
+/** What a schedule will start. */
+export type CalendarPlan = { flow: string; day: string; at: string }
 export type MetricFigures = { total: number; succeeded: number; failed: number; cancelled: number; success_rate: number | null; median_duration_ms: number | null; cost_usd: number }
 
 export type ScreenBase = { owner: { kind: "flow" | "domain"; name: string }; id: string; title: string; at: string; flows: { name: string; title?: string }[]; problems: { path: string; message: string; run?: string }[] }
 /** GET /api/flow/screens/<flow|domain>/:owner/:id */
 export type ScreenPayload = ScreenBase & (
-  | { type: "board"; columns: { id: string; title: string; count: number; cards: ScreenCard[] }[] }
+  | { type: "board"; card: ValueHead[]; columns: { id: string; title: string; count: number; cards: ScreenCard[] }[] }
   | { type: "graph"; level: "flow"; flow: string; nodes: FlowGraphNode[]; edges: FlowGraphEdge[] }
   | { type: "graph"; level: "domain"; nodes: DomainGraphNode[]; edges: DomainGraphEdge[] }
   | { type: "timeline"; days: number; from: string; to: string; total: number; bars: ScreenCard[] }
-  | { type: "table"; columns: string[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
+  | { type: "table"; columns: ValueHead[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
   | { type: "needs"; needs: ScreenNeed[] }
+  | { type: "records"; view: RecordView; kind: { name: string; title: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string
+      columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; rows: RecordRow[] }
   | { type: "connectors"; items: { flow: string; title?: string; state: ConnectorState; note?: string; items: ConnectorItem[] }[] }
+  | { type: "form"; flow: string; flow_title?: string; description?: string; intro?: string; submit?: string; inputs: Record<string, InputSpec>; recent: ScreenCard[] }
+  /** Newest first, at most 100. `open` is the one asked for with `?run=`, else the newest. */
+  | { type: "documents"; total: number; documents: DocumentRef[]; open?: DocumentRef & { value: Json; look: Look } }
+  /** Days are local, `YYYY-MM-DD`. `month` is `?month=YYYY-MM`, else the current one; items cover the weeks it touches. */
+  | { type: "calendar"; month: string; from: string; to: string; items: CalendarItem[]; planned: CalendarPlan[]; undated: number }
+  | { type: "dashboard"; blocks: (DashboardBlock & ScreenRef)[] }
   | ({ type: "metrics"; days: number; per_day: { day: string; total: number; succeeded: number; failed: number; cost_usd: number }[]; by_flow: ({ flow: string } & MetricFigures)[] } & MetricFigures)
 )
 

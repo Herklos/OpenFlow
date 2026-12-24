@@ -7,14 +7,15 @@ import type { AgentNode, FlowNode, ScriptNode, SubflowNode } from "../types.ts"
 import { runAgent } from "./exec/agent.ts"
 import { prepareChild } from "./exec/flow.ts"
 import { humanRequest } from "./exec/human.ts"
+import { runRecord } from "./exec/record.ts"
 import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
 import { runScript } from "./exec/script.ts"
 import { runSet } from "./exec/set.ts"
-import { waitUntil } from "./exec/wait.ts"
 import { ensureTree, planWorktree } from "./exec/worktree.ts"
 import { unitKey, type Fold, type Worktree } from "./fold.ts"
 import { newRunId, type Host, type Live, type Position } from "./live.ts"
 import { scopeOf, textOf } from "./scope.ts"
+import { waitUntil } from "./state/due.ts"
 
 export function finishAttempt(host: Host, live: Live, at: Position, outcome: Outcome) {
   host.emit(live, "attempt_finished", { ...at, ...outcome })
@@ -47,7 +48,13 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
   if (stubbed) return finishAttempt(host, live, at, stubbed)
 
   if (node.type === "set") return finishAttempt(host, live, at, runSet(node, scope))
-  if (node.type === "wait") return host.emit(live, "node_waiting", { ...at, until: waitUntil(node, host.now().getTime()) })
+  if (node.type === "wait") {
+    try {
+      return host.emit(live, "node_waiting", { ...at, until: waitUntil(node, scope, host.now().getTime()) })
+    } catch (e) {
+      return finishAttempt(host, live, at, fail("template_failed", messageOf(e)))
+    }
+  }
   if (node.type === "human") {
     try {
       return host.emit(live, "node_waiting", { ...at, request: humanRequest(node, scope, host.now().toISOString()) })
@@ -64,6 +71,7 @@ export function launch(host: Host, live: Live, node: FlowNode, index?: number) {
       return finishAttempt(host, live, at, fail("subflow_failed", messageOf(e)))
     }
   }
+  if (node.type === "record") return finishAttempt(host, live, at, runRecord({ root, node, run: live.id, visit: at.visit, index, scope, now: host.now() }))
   if (node.type !== "agent" && node.type !== "script") return finishAttempt(host, live, at, fail("not_built", `${node.type} nodes are not built yet`, false))
   startProcess(host, live, node, at, worktree)
 }
@@ -95,6 +103,7 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
   if (!provider) return finishAttempt(host, live, at, fail("unknown_provider", `no provider "${node.provider}"`, false))
   const job = {
     root, config, node, ...where, attempt: at.attempt, provider, skillText,
+    refusal: (model: string) => host.refusal(live, node, model),
     title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree,
     session: node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
     others: Object.fromEntries(node.independent_of.map((id) => [id, run.nodes[id]?.model])),

@@ -2,10 +2,10 @@ version: 1
 title: Reviewed document
 description: Draft a document, check it, have another model family critique it, get approval and save it in the repository. A decision record by default; other flows call it for other kinds.
 inputs:
-  request: { type: string, required: true, description: What to write about }
-  kind: { type: string, default: decision record }
-  dir: { type: string, default: docs/decisions, description: Folder of the saved file }
-  context: { type: string, default: "", description: Research or source material }
+  request: { type: string, format: multiline, required: true, description: What to write about }
+  kind: { type: string, title: Kind of document, default: decision record }
+  dir: { type: string, title: Folder, default: docs/decisions, description: Folder of the saved file }
+  context: { type: string, title: Source material, format: multiline, default: "", description: Research or source material }
 nodes:
   draft:
     type: agent
@@ -46,7 +46,7 @@ nodes:
       required: [verdict, notes]
       properties:
         verdict: { type: string, enum: [accept, reject] }
-        notes: { type: string }
+        notes: { type: string, format: markdown }
   stuck:
     type: human
     prompt: |

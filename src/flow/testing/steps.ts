@@ -7,17 +7,17 @@ import { checkFields } from "../run/exec/human.ts"
 import type { FlowDef, FlowNode, HumanNode, Json } from "../types.ts"
 import type { Step } from "./file.ts"
 
-const KINDS = ["output", "fail", "choice", "run"] as const
+const KINDS = ["output", "fail", "choice", "run", "due"] as const
 const ALLOWED: Record<FlowNode["type"], readonly string[]> = {
   agent: ["output", "fail"],
   script: ["output", "fail", "run"],
   flow: ["output", "fail", "run"],
   set: ["output", "fail"],
-  human: ["choice"],
+  human: ["choice", "due"],
   wait: [],
   http: ["output", "fail"],
   tool: ["output", "fail"],
-  record: ["output", "fail"],
+  record: ["output", "fail", "run"],
 }
 const SCRIPT_TEXT = ["stdout", "stderr", "exit_code"]
 
@@ -75,6 +75,11 @@ export function checkStep(problems: Problems, path: string, node: FlowNode, flow
     if (raw.run !== true) problems.error(at(path, "run"), "must be true")
     return { kind, times }
   }
+  if (kind === "due") {
+    if (raw.due !== true) problems.error(at(path, "due"), "must be true")
+    if (node.type === "human" && !node.on_due) problems.error(at(path, "due"), `"${node.id}" has no on_due: nothing happens by itself when its date passes`)
+    return { kind, times }
+  }
   if (kind === "fail") {
     const code = raw.code
     if (code !== undefined && typeof code !== "string" && typeof code !== "number") problems.error(at(path, "code"), "must be an exit code or an error code")
@@ -105,6 +110,11 @@ export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json
   if (node.type === "flow") {
     const child = flows.get(node.flow)
     return Object.fromEntries((child ? childOutputs(child) : []).map((key) => [key, null]))
+  }
+  if (node.type === "record") {
+    if (node.action === "find") return []
+    if (node.action === "delete") return { id: "TEST-1", deleted: true }
+    return { id: "TEST-1", kind: node.kind, title: "", status: "", fields: {}, body: "", created_at: "", updated_at: "", updated_by: "" }
   }
   if (textScript(node)) return { stdout: "", stderr: "", exit_code: 0 }
   if ((node.type === "agent" || node.type === "script") && node.output) return minimal(node.output)

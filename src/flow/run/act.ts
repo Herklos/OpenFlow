@@ -4,7 +4,7 @@ import { evaluate } from "../def/index.ts"
 import type { FlowNode, ForEach, Json, NodeError } from "../types.ts"
 import { resolveEdges, runOutputs } from "./edges.ts"
 import { childOutcome } from "./exec/flow.ts"
-import { interruptedRequest } from "./exec/human.ts"
+import { checkFields, interruptedRequest } from "./exec/human.ts"
 import { fail, messageOf } from "./exec/outcome.ts"
 import { unitKey } from "./fold.ts"
 import { matchKept, type Kept } from "./items/kept.ts"
@@ -12,6 +12,8 @@ import { createChild, finishAttempt, launch } from "./launch.ts"
 import type { Host, Live, Position } from "./live.ts"
 import type { Action } from "./scheduler.ts"
 import { scopeOf, type Scope } from "./scope.ts"
+import { onceOnly, type Expanded } from "./state/once.ts"
+import { readKept } from "./state/store.ts"
 
 export function finishRun(host: Host, live: Live, status: "succeeded" | "failed" | "cancelled", error?: NodeError & { node?: string }) {
   let outputs: Record<string, Json> | undefined
@@ -49,17 +51,21 @@ function dependencies(each: ForEach, items: Json[], scope: Scope): number[][] {
   return needs
 }
 
-function expand(live: Live, node: FlowNode): { items?: Json[]; needs?: number[][]; invalid?: NodeError; kept?: Kept } {
+function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Expanded> & { invalid?: NodeError; kept?: Kept } {
   if (!node.for_each) return {}
   const bad = (message: string) => ({ items: [], invalid: { code: "invalid_items", message, retryable: false } })
   try {
-    const scope = scopeOf(live.fold)
+    const scope = scopeOf(live.fold, undefined, undefined, now)
     const items = evaluate(node.for_each.items, scope)
     if (!Array.isArray(items)) return bad(`for_each.items is not a list: ${node.for_each.items}`)
     const needs = node.for_each.key === undefined ? undefined : dependencies(node.for_each, items, scope)
+    const once = node.for_each.once === undefined ? undefined : onceOnly(host.options.root, live.fold.run.flow, node.id, live.id, node.for_each, items, needs, scope)
+    const list: Partial<Expanded> & { items: Json[] } = once ?? (needs ? { items, needs } : { items })
+    // Items already kept by this run stay in the list: `once` only leaves out what other runs finished.
     const previous = live.fold.nodes[node.id]!.previous
     const isolated = node.type === "agent" && node.isolation === "worktree"
-    return { items, needs, kept: previous && matchKept(node.for_each, previous, items, needs, scope, isolated) }
+    const kept = previous && matchKept(node.for_each, previous, list.items, list.needs, scope, isolated)
+    return kept ? { ...list, kept } : list
   } catch (e) {
     return bad(messageOf(e))
   }
@@ -86,13 +92,19 @@ function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed
 }
 
 export function act(host: Host, live: Live, action: Action) {
-  if (action.t === "run_start") return host.emit(live, "run_started", {})
+  if (action.t === "run_start") {
+    const kept = live.fold.state ? {} : readKept(host.options.root, live.fold.run.flow).values
+    return host.emit(live, "run_started", Object.keys(kept).length ? { state: kept } : {})
+  }
   if (action.t === "finish") return finishRun(host, live, action.status, action.error)
   if (action.t === "resolve") return host.emit(live, "edges_resolved", resolveEdges(live.fold, action.node))
   const node = live.fold.run.def.nodes.find((n) => n.id === action.node)!
   const state = live.fold.run.nodes[node.id]!
   if (action.t === "skip") return host.emit(live, "node_skipped", { node: node.id })
-  if (action.t === "start_node") return host.emit(live, "node_started", { node: node.id, visit: state.visit + 1, ...expand(live, node) })
+  if (action.t === "start_node") {
+    const now = host.now().toISOString()
+    return host.emit(live, "node_started", { node: node.id, visit: state.visit + 1, now, ...expand(host, live, node, now) })
+  }
   if (action.t === "node_done") return host.emit(live, "node_finished", { node: node.id, visit: state.visit, ...nodeResult(live, node) })
   if (action.t === "start_unit") {
     if (node.type === "agent" && host.hold(live, node)) return
@@ -102,6 +114,12 @@ export function act(host: Host, live: Live, action: Action) {
   const unit = live.fold.nodes[node.id]!.units[unitKey(action.index)]!
   const at: Position = { node: node.id, visit: state.visit, index: action.index, attempt: unit.attempts }
   if (action.t === "fail_unit") return finishAttempt(host, live, at, { status: "failed", error: action.error })
+  if (action.t === "remind") return host.emit(live, "node_reminded", { ...at, request: unit.request })
+  if (action.t === "expire") {
+    const checked = checkFields(unit.request!.fields, {})
+    const fields = "fields" in checked ? checked.fields : {}
+    return host.emit(live, "node_decided", { node: node.id, visit: state.visit, index: action.index, choice: unit.request!.on_due, note: "the due date passed", fields, by: "due" })
+  }
   if (action.t === "wait_done") return finishAttempt(host, live, at, { status: "succeeded", output: null })
   if (action.t === "ask") return host.emit(live, "node_waiting", { ...at, request: interruptedRequest(node.id, host.now().toISOString()) })
   if (action.t === "child_waiting") return host.emit(live, "node_waiting", { ...at, child: action.waiting })

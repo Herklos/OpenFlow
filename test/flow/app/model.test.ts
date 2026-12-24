@@ -38,7 +38,8 @@ test("untouched optional inputs are left out", () => {
 
 test("missing, malformed and out of list values are reported", () => {
   const { errors } = coerceForm(specs, { issue: "  ", count: "many", extra: "{", area: '"mars"' })
-  assert.deepEqual(errors, { issue: "Required", count: "Enter a number", extra: "Not valid JSON", area: "Pick one of the choices" })
+  assert.match(errors.extra!, /^Not valid JSON\. /)
+  assert.deepEqual({ ...errors, extra: "" }, { issue: "Required", count: "Enter a number", extra: "", area: "Pick one of the choices" })
 })
 
 test("a required boolean left off is false", () => {

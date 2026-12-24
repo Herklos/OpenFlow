@@ -1,12 +1,17 @@
 // The `openflow` command.
 import { didYouMean } from "../def/check.ts"
 import { CliError, USAGE, version, type Command, type Context } from "./common.ts"
-import { doctor, providers } from "./doctor.ts"
+import { doctor } from "./doctor.ts"
 import { board, domain, domains } from "./domains.ts"
 import { create, list, show, validate } from "./flows.ts"
 import { cancel, decide, pause, resume, retry } from "./gestures.ts"
 import { init } from "./init.ts"
+import { kinds, records, search } from "./records/read.ts"
+import { record } from "./records/record.ts"
 import { run } from "./run.ts"
+import { limits } from "./providers/limits.ts"
+import { models } from "./providers/models.ts"
+import { providers } from "./providers/providers.ts"
 import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
 import { stats } from "./stats.ts"
@@ -31,12 +36,18 @@ const COMMANDS: Record<string, Entry> = {
   pause: { run: pause, usage: USAGE.pause, summary: "Start no further node of a run." },
   resume: { run: resume, usage: USAGE.resume, summary: "Go on with a paused run." },
   retry: { run: retry, usage: USAGE.retry, summary: "Restart an ended run from the failed node, or from the one named." },
+  kinds: { run: kinds, usage: USAGE.kinds, summary: "The kinds of records in .flows/kinds/." },
+  records: { run: records, usage: USAGE.records, summary: "The records, or those of one kind; `records check` finds what is wrong." },
+  record: { run: record, usage: USAGE.record, summary: "Show one record, or add, change or delete one." },
+  search: { run: search, usage: USAGE.search, summary: "Records that have the words, and runs by id, flow and title." },
   domains: { run: domains, usage: USAGE.domains, summary: "The groups of flows in .flows/domains/." },
   domain: { run: domain, usage: USAGE.domain, summary: "One domain: its screens and flows." },
   board: { run: board, usage: USAGE.board, summary: "The runs of a domain or a flow, in columns." },
   stats: { run: stats, usage: USAGE.stats, summary: "Success, duration, waiting time and cost, by flow, node and model." },
   verify: { run: verify, usage: USAGE.verify, summary: "Check the hash chain of the journals." },
-  providers: { run: providers, usage: USAGE.providers, summary: "The providers and whether they can be used." },
+  providers: { run: providers, usage: USAGE.providers, summary: "The providers, their sign-in and the next step; check asks a key, at no cost." },
+  models: { run: models, usage: USAGE.models, summary: "The models opencode offers, with price and context size." },
+  limits: { run: limits, usage: USAGE.limits, summary: "Daily spending caps: what is set, spent and left." },
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
   up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
   web: { run: web, usage: USAGE.web, summary: "Serve the web page alone." },

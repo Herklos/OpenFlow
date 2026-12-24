@@ -2,7 +2,7 @@ version: 1
 title: Audit
 description: Audit a deployment, a subsystem or a practice, and save the approved report.
 inputs:
-  subject: { type: string, required: true }
+  subject: { type: string, format: multiline, required: true }
 nodes:
   audit:
     type: agent

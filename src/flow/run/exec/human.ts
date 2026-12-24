@@ -1,11 +1,14 @@
 import { renderTemplate } from "../../def/index.ts"
+import { formatProblem } from "../../def/value/look.ts"
 import type { HumanNode, HumanRequest, InputSpec, Json } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
+import { asked } from "../state/due.ts"
 
 const DEFAULTS = [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }]
 
 export function humanRequest(node: HumanNode, scope: Scope, since: string): HumanRequest {
-  return { prompt: textOf(renderTemplate(node.prompt, scope)), options: node.options.length ? node.options : DEFAULTS, fields: node.fields, since, kind: "human" }
+  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope)), options: node.options.length ? node.options : DEFAULTS, fields: node.fields, since, kind: "human" }
+  return { ...request, ...asked(node, scope, since) }
 }
 
 export function interruptedRequest(node: string, since: string): HumanRequest {
@@ -30,6 +33,8 @@ export function checkFields(specs: Record<string, InputSpec>, given: Record<stri
     }
     if (!matches(spec, value)) return { problem: `field "${name}" must be a ${spec.type}` }
     if (spec.enum && !spec.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) return { problem: `field "${name}" is not one of the allowed values` }
+    const unfit = formatProblem(spec, value)
+    if (unfit) return { problem: `field "${name}" ${unfit}` }
     fields[name] = value
   }
   return { fields }
