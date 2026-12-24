@@ -1,6 +1,7 @@
 // The `openflow` command.
 import { CliError, version, type Command, type Context } from "./common.ts"
 import { doctor, providers } from "./doctor.ts"
+import { board, domain, domains } from "./domains.ts"
 import { list, show, validate } from "./flows.ts"
 import { cancel, decide, pause, resume, retry } from "./gestures.ts"
 import { init } from "./init.ts"
@@ -15,6 +16,7 @@ const HELP = `openflow: run flows of agents, scripts and people
   openflow run <flow> [--input k=v]... [--input-file f] [--title t] [--detach] [--json]
   openflow runs [--flow name] [--status s] | status <run> | log <run> <node> [--follow] [--index n]
   openflow needs
+  openflow domains | domain <name> | board [domain|flow] [--json]
   openflow decide <run> <node> <choice> [--note t] [--field k=v]... [--index n]
   openflow cancel|pause|resume <run> | retry <run> [node]
   openflow verify [run] | providers | doctor
@@ -24,7 +26,7 @@ const HELP = `openflow: run flows of agents, scripts and people
 exit codes of run: 0 succeeded, 1 failed, 2 queued, 3 waiting for a person`
 
 const COMMANDS: Record<string, Command> = {
-  init, validate, list, show, run, runs, status, log, needs, verify, decide, cancel, pause, resume, retry, providers, doctor, up, web,
+  init, validate, list, show, run, runs, status, log, needs, verify, decide, cancel, pause, resume, retry, providers, doctor, up, web, domains, domain, board,
 }
 
 async function main(context: Context, argv: string[]): Promise<number> {

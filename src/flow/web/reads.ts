@@ -1,13 +1,14 @@
 // GET endpoints. Everything is read from the files under .flows/.
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
 import { basename, join } from "node:path"
-import { loadConfig, loadFlow, loadFlows } from "../def/index.ts"
+import { loadConfig, loadDomains, loadFlow, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { nodeDir } from "../run/journal.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
+import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData } from "../screens/index.ts"
 import type { LoadedFlow } from "../types.ts"
-import type { FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload } from "./contract.ts"
+import type { DomainPayload, DomainsPayload, FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload, ScreenPayload } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import type { RunIndex } from "./runs.ts"
 
@@ -130,6 +131,34 @@ async function providersPayload(root: string): Promise<ProvidersPayload> {
   return { providers: await hit.value, skills: listSkills(root) }
 }
 
+function screens(ctx: ReadContext): ScreenData {
+  const { config } = loadConfig(ctx.root)
+  const flows = loadFlows(ctx.root, config)
+  return screenData({ root: ctx.root, config, flows, domains: loadDomains(ctx.root, flows), runs: ctx.runs.list() })
+}
+
+function domainsPayload(ctx: ReadContext): DomainsPayload {
+  const data = screens(ctx)
+  return { domains: data.domains.map((domain) => domainSummary(data, domain)) }
+}
+
+function domainPayload(ctx: ReadContext, name: string): DomainPayload {
+  const data = screens(ctx)
+  const domain = data.domains.find((d) => d.name === name)
+  if (!domain) throw new HttpError(404, "unknown_domain", "No such domain.")
+  return domainDetail(data, domain)
+}
+
+function screenPayload(ctx: ReadContext, kind: string, name: string, id: string): ScreenPayload {
+  if (kind !== "flow" && kind !== "domain") throw new HttpError(404, "not_found", "Nothing is here.")
+  const data = screens(ctx)
+  const owner = { kind, name } as const
+  const found = ownerOf(data, owner)
+  const screen = found?.screens.find((s) => s.id === id)
+  if (!found || !screen) throw new HttpError(404, found ? "unknown_screen" : `unknown_${kind}`, found ? "No such screen." : `No such ${kind}.`)
+  return resolveScreen(data, owner, screen, found.flows)
+}
+
 /** `parts` is the path after /api/flow/. Undefined when nothing is there. */
 export async function handleRead(ctx: ReadContext, parts: string[], query: URLSearchParams): Promise<Reply | undefined> {
   const [head, id, tail] = parts
@@ -141,10 +170,13 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     }
     if (head === "flows") return ok({ flows: summaries(ctx) })
     if (head === "runs") return ok(runsPayload(ctx, query))
+    if (head === "domains") return ok(domainsPayload(ctx))
     if (head === "needs") return ok({ needs: readNeeds(ctx.root) })
     if (head === "providers") return ok(await providersPayload(ctx.root))
   }
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
+  if (parts.length === 2 && head === "domains") return ok(domainPayload(ctx, id!))
+  if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!))
   if (parts.length === 2 && head === "runs") return ok({ run: existingRun(ctx, id!) })
   if (parts.length === 3 && head === "runs" && tail === "events") {
     existingRun(ctx, id!)

@@ -59,7 +59,7 @@ export function createStream(options: { root: string; runs: RunIndex; pingMs?: n
   }
 
   const look = async (announce: boolean) => {
-    const dirs = new Set([flowsDir, join(flowsDir, "flows"), runsDir(root)])
+    const dirs = new Set([flowsDir, join(flowsDir, "flows"), join(flowsDir, "domains"), runsDir(root)])
     const next = new Map<string, number>()
     for (const { seq, summary } of runs.scan()) {
       next.set(summary.id, seq)
@@ -68,7 +68,7 @@ export function createStream(options: { root: string; runs: RunIndex; pingMs?: n
     }
     const removed = [...seen.keys()].some((id) => !next.has(id))
     seen = next
-    const files = `${signature(join(flowsDir, "flows"))}|${signature(join(flowsDir, "config.yaml"))}`
+    const files = `${signature(join(flowsDir, "flows"))}|${signature(join(flowsDir, "domains"))}|${signature(join(flowsDir, "config.yaml"))}`
     if (announce && (files !== flows || removed)) broadcast({ type: "flows" })
     flows = files
     const { running } = await hostStatus(root)

@@ -8,6 +8,7 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | --- | --- | --- |
 | `.flows/config.yaml` | providers, model families, limits, sandbox | yes |
 | `.flows/flows/<name>.yaml` | one flow per file; the file name is the flow name | yes |
+| `.flows/domains/<name>.yaml` | a group of flows and its screens | yes |
 | `.flows/prompts/`, `.flows/scripts/`, `.flows/skills/<name>/SKILL.md` | what nodes refer to | yes |
 | `.flows/runs/<run-id>/events.ndjson` | hash-chained journal of one run, the source of truth | no |
 | `.flows/runs/<run-id>/nodes/<node>/<visit>[.<index>]/` | `prompt.md`, `output.json`, `log.txt` | no |
@@ -95,6 +96,51 @@ Agent output: with `output`, the engine appends the contract to the prompt, take
 ## Journal events
 
 `run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused`, `run_resumed`, `run_finished` (status, outputs, error), `run_retried` (node), `node_started` (node, visit), `attempt_started` (node, visit, index?, attempt, model?, worktree?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`. `node_started` also carries `items`, `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+
+## Domains and screens
+
+A domain groups flows and says how to follow their work. A screen is one way of looking: a board, a graph, a list of what waits for you.
+
+```yaml
+# .flows/domains/engineering.yaml
+version: 1
+title: Engineering
+color: "#3b82f6"
+flows: [spec-change, build-task, bug-fix, chore]
+screens:
+  - { id: work, type: board, title: Work, columns: [
+      { id: queued, status: [queued] },
+      { id: building, nodes: [build, commit, test] },
+      { id: review, nodes: [review] },
+      { id: you, title: Needs you, status: [waiting, paused] },
+      { id: done, status: [succeeded] } ] }
+  - { id: map, type: graph }
+  - { id: links, type: connectors }
+```
+
+Keys: `version`, `title`, `description`, `color` (a name or `#rrggbb`), `flows`, `screens`. The file name is the domain name. A flow may be in several domains. An unknown flow or key is an error; `openflow validate` checks domains too. A flow file takes `screens:` as well, checked against its own inputs and nodes. Without `screens`, a flow has `graph`; a domain has `board`, `graph`, `needs` and `connectors`.
+
+Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `flows` (a subset of the domain's).
+
+| Type | Keys | Shows |
+| --- | --- | --- |
+| `board` | `columns: [{id, title, status, nodes, when}]` | one card per run, at most 50 sent per column, with the exact count |
+| `graph` | `flow` | a domain: the flows, their subflow calls and flow triggers, with run counts. A flow, or with `flow:`, its nodes and edges |
+| `timeline` | `days` (7) | runs that are still going or ended in the window, at most 200 |
+| `table` | `columns: [{title, value}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
+| `needs` | | decisions, interrupted nodes and runs paused over their budget, in child runs too |
+| `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |
+| `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow |
+
+A **card** is a run of one of the screen's flows that has no run of those flows above it: a `build-task` run started by `bug-fix` is part of the `bug-fix` card, and is a card of its own on a screen that has `build-task` but not `bug-fix`. A card at a subflow node shows the nodes of the child runs, and `nodes:` in a column matches those as well as the subflow node.
+
+A run goes to the first column whose keys all match: `when` (an expression over `run`, `nodes` and `inputs`), `nodes` (one of them is at work) and `status`. Runs that match none go to a last column `other`, shown only when it has some. Without `columns`: queued, running, needs you (waiting, paused), done, failed (failed, cancelled). An expression that fails is listed in the payload's `problems` and the screen is shown without it.
+
+Connectors are read from the files and `PATH` only: no provider is run and nothing goes over the network. Of a notify URL only the host is shown.
+
+Payloads (`DomainsPayload`, `DomainPayload`, `ScreenPayload` in `web/contract.ts`) hold titles, statuses, ids, times and counts, never prompts, outputs or logs; table cells are what the table asked for. `GET /api/flow/domains`, `/api/flow/domains/:name`, `/api/flow/screens/<flow|domain>/:owner/:id`. A change to a domain file sends the `flows` stream event.
+
+`openflow domains`, `openflow domain <name>` and `openflow board [domain|flow]` show the same in a terminal; `--json` prints the payload. `board` with no name covers every flow.
 
 ## Safety
 

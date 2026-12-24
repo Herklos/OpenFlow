@@ -53,6 +53,12 @@ function closure(files: Map<string, Buffer>, name: string): Map<string, Buffer> 
   add(".gitignore")
   add("config.yaml")
   add(`flows/${name}.yaml`)
+  // A domain comes along only when all of its flows did.
+  for (const [path, data] of files) {
+    if (!path.startsWith("domains/")) continue
+    const flows = (yaml(data.toString("utf8")) as Doc | undefined)?.flows
+    if (Array.isArray(flows) && flows.every((flow) => keep.has(`flows/${flow}.yaml`))) keep.add(path)
+  }
   return new Map([...files].filter(([path]) => keep.has(path)))
 }
 

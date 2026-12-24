@@ -1,5 +1,5 @@
 // `validate`, `list` and `show`.
-import { loadFlows } from "../def/index.ts"
+import { loadDomains, loadFlows } from "../def/index.ts"
 import { parseCron } from "../host/cron.ts"
 import type { FlowNode, LoadedFlow, Problem } from "../types.ts"
 import { CliError, oneLine, parse, projectConfig, projectRoot, type Command } from "./common.ts"
@@ -19,8 +19,10 @@ export const validate: Command = (context, argv) => {
   const root = projectRoot(context.cwd)
   const config = projectConfig(root)
   const [name] = args.args
-  const flows = loadFlows(root, config).filter((flow) => name === undefined || flow.name === name)
-  if (name !== undefined && !flows.length) throw new CliError(`no flow ${name}`)
+  const all = loadFlows(root, config)
+  const flows = all.filter((flow) => name === undefined || flow.name === name)
+  const domains = loadDomains(root, all).filter((domain) => name === undefined || domain.name === name)
+  if (name !== undefined && !flows.length && !domains.length) throw new CliError(`no flow ${name}`)
   let failed = false
   for (const flow of flows) {
     const problems = problemsOf(flow)
@@ -29,7 +31,13 @@ export const validate: Command = (context, argv) => {
     failed ||= bad
     if (!bad) context.out(`${flow.name}: ok`)
   }
-  if (!flows.length) context.out("no flows in .flows/flows/")
+  for (const domain of domains) {
+    for (const p of domain.problems) context.out(`${domain.file}: ${p.severity}: ${p.path ? `${p.path}: ` : ""}${p.message}`)
+    const bad = domain.problems.some((p) => p.severity === "error")
+    failed ||= bad
+    if (!bad) context.out(`domain ${domain.name}: ok`)
+  }
+  if (!flows.length && name === undefined) context.out("no flows in .flows/flows/")
   return failed ? 1 : 0
 }
 

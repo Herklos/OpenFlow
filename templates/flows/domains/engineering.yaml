@@ -1,0 +1,20 @@
+version: 1
+title: Engineering
+description: Changes to the code, from a specification or a bug report to a merged branch.
+flows: [spec-change, build-task, bug-fix, chore, spike, triage-files, hello]
+screens:
+  - id: work
+    type: board
+    title: Work
+    columns:
+      - { id: queued, status: [queued] }
+      - { id: building, nodes: [build, commit, test, investigate] }
+      - { id: review, nodes: [review] }
+      - { id: working, title: Other work, status: [running] }
+      - { id: you, title: Needs you, status: [waiting, paused] }
+      - { id: done, status: [succeeded] }
+      - { id: failed, status: [failed, cancelled] }
+  - { id: map, type: graph, title: How the flows connect }
+  - { id: needs, type: needs }
+  - { id: links, type: connectors }
+  - { id: figures, type: metrics, days: 30 }
