@@ -1,7 +1,7 @@
 // Decides the next step from the folded state alone. It changes nothing: the engine journals, then acts.
 import { forwardIn, out, startNodes } from "../def/index.ts"
 import type { FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
-import { TERMINAL, unitKey, type Fold, type Unit } from "./fold.ts"
+import { TERMINAL, unitKey, type Fold, type NodeMeta, type Unit } from "./fold.ts"
 
 export type Action =
   | { t: "run_start" }
@@ -35,6 +35,30 @@ export const executes = (node: FlowNode) => node.type === "agent" || node.type =
 
 export function exhaustedUnit(node: FlowNode, unit: Unit): boolean {
   return unit.state === "failed" && (unit.failures > node.retry.max || unit.error?.retryable === false)
+}
+
+const gaveUp = (node: FlowNode, unit: Unit | undefined) => !!unit && exhaustedUnit(node, unit)
+
+/** Items of a for_each node that will not be started any more: after a failure with `stop`, or behind a failed need. */
+export function unreachableItems(node: FlowNode, meta: NodeMeta): Set<number> {
+  const out = new Set<number>()
+  if (!node.for_each) return out
+  const total = meta.items?.length ?? 0
+  const units = Object.values(meta.units)
+  if (node.for_each.on_error === "stop" && units.some((u) => exhaustedUnit(node, u))) {
+    for (let i = 0; i < total; i++) if (!meta.units[unitKey(i)]) out.add(i)
+  } else if (meta.needs && units.some((u) => exhaustedUnit(node, u))) {
+    for (let grew = true; grew; ) {
+      grew = false
+      for (let i = 0; i < total; i++) {
+        if (out.has(i) || meta.units[unitKey(i)]) continue
+        if (!meta.needs[i]!.some((j) => out.has(j) || gaveUp(node, meta.units[unitKey(j)]))) continue
+        out.add(i)
+        grew = true
+      }
+    }
+  }
+  return out
 }
 
 export function retryAt(node: FlowNode, unit: Unit): number {
@@ -98,7 +122,8 @@ export function plan(fold: Fold, world: World): Plan {
       }
     }
     if (meta.invalid) return give({ t: "node_done", node: node.id })
-    if (units.length === total && units.every((u) => u.state === "done" || exhaustedUnit(node, u))) return give({ t: "node_done", node: node.id })
+    const settled = units.every((u) => u.state === "done" || exhaustedUnit(node, u))
+    if (settled && units.length + unreachableItems(node, meta).size === total) return give({ t: "node_done", node: node.id })
   }
 
   if (!fold.paused) {
@@ -133,9 +158,11 @@ export function plan(fold: Fold, world: World): Plan {
       }
       const total = node.for_each ? (meta.items?.length ?? 0) : 1
       let open = units.filter((u) => u.state !== "done" && !exhaustedUnit(node, u)).length
+      const never = unreachableItems(node, meta)
       for (let i = 0; i < total; i++) {
         const index = node.for_each ? i : undefined
-        if (meta.units[unitKey(index)]) continue
+        if (meta.units[unitKey(index)] || never.has(i)) continue
+        if (meta.needs && !meta.needs[i]!.every((j) => meta.units[unitKey(j)]?.state === "done")) continue
         if (node.for_each && open >= node.for_each.max_parallel) break
         due.push(index)
         open++

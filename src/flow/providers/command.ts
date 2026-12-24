@@ -81,7 +81,7 @@ export class CommandProvider implements AgentProvider {
     }
     const flows = join(request.root, ".flows")
     mkdirSync(flows, { recursive: true })
-    const dirs = effectiveSandboxDirs([flows, ...protectedPaths(request.root, this.opts.env)])
+    const dirs = effectiveSandboxDirs([flows, ...protectedPaths(request.root, this.opts.env), ...(request.readonly ? [request.cwd] : [])])
     const reads = readDenies(this.opts.env, this.opts.sandbox.deny_read, this.opts.sandbox.allow_read)
     const denied = effectiveSandboxDirs(reads.active)
     // The sandbox unsets variables it was not told about: name the ones this provider and node set.

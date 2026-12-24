@@ -52,9 +52,16 @@ function provider(problems: Problems, path: string, value: Json): ProviderConfig
   })
 }
 
+/** A sum of money: any number above zero. */
+export function amount(reader: Reader, key: string): number | undefined {
+  const value = reader.get(key)
+  if (value === undefined || (typeof value === "number" && value > 0)) return value
+  reader.problems.error(at(reader.path, key), "must be a number above zero")
+}
+
 function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const config = defaults()
-  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web"])
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
   config.max_runs = top.int("max_runs", 1) ?? config.max_runs
@@ -98,6 +105,19 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const sandbox = section("sandbox", ["network", "env_allow", "deny_read", "allow_read"])
   config.sandbox.network = sandbox.oneOf("network", ["allow", "deny"] as const) ?? "allow"
   for (const key of ["env_allow", "deny_read", "allow_read"] as const) config.sandbox[key] = sandbox.strings(key) ?? []
+  const models = Object.entries(top.object("models") ?? {})
+  if (models.length) {
+    config.models = Object.fromEntries(models.flatMap(([name, value]) => {
+      const list = typeof value === "string" ? [value] : value
+      if (Array.isArray(list) && list.length && list.every((m) => typeof m === "string" && m)) return [[name, list as string[]]]
+      problems.error(`models.${name}`, "needs a model, or a non-empty list of models")
+      return []
+    }))
+  }
+  if (top.get("limits") !== undefined) {
+    const limits = section("limits", ["run_cost_usd", "run_tokens", "day_cost_usd"])
+    config.limits = present({ run_cost_usd: amount(limits, "run_cost_usd"), run_tokens: limits.int("run_tokens", 1), day_cost_usd: amount(limits, "day_cost_usd") })
+  }
   const port = section("web", ["port"]).int("port", 0)
   if (port !== undefined) config.web.port = port
   return config

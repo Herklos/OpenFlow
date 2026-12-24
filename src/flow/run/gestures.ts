@@ -16,6 +16,8 @@ export type GestureHost = Host & {
   live(id: string): Live | undefined
   reopen(id: string): Live | undefined
   children(id: string): Live[]
+  /** What `run_resumed` records so that budgets count from now. */
+  allowance(live: Live): Record<string, unknown>
 }
 
 const no = (error: string, message: string): Applied => ({ ok: false, error, message })
@@ -35,7 +37,7 @@ export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
 }
 
 function setPaused(host: GestureHost, live: Live, paused: boolean) {
-  if (live.fold.paused !== paused) host.emit(live, paused ? "run_paused" : "run_resumed", {})
+  if (live.fold.paused !== paused) host.emit(live, paused ? "run_paused" : "run_resumed", paused ? { reason: "owner" } : host.allowance(live))
   for (const child of host.children(live.id)) setPaused(host, child, paused)
 }
 

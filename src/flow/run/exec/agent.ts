@@ -5,6 +5,7 @@ import { familyOf } from "../../../config.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type FlowsConfig, type Json, type Usage } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
+import { changes, snapshot, type Snapshot } from "./access.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { lastJson } from "./last-json.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
@@ -72,7 +73,23 @@ function sum(a: Usage | undefined, b: Usage | undefined): Usage | undefined {
   return out
 }
 
+/** Runs the node. With `access: read` it fails when the checkout changed meanwhile; nothing is reverted. */
 export async function runAgent(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
+  if (job.node.access !== "read") return converse(job, signal)
+  let before: Snapshot
+  try { before = snapshot(job.cwd) } catch (e) { return fail("not_read_only", messageOf(e), false) }
+  const outcome = await converse(job, signal)
+  if (signal.aborted) return outcome
+  let changed: string[]
+  try { changed = changes(before, snapshot(job.cwd)) } catch (e) { return { ...outcome, ...fail("wrote_files", messageOf(e), false) } }
+  if (!changed.length) return outcome
+  const names = changed.length > 20 ? `${changed.slice(0, 20).join(", ")} and ${changed.length - 20} more` : changed.join(", ")
+  // In a shared checkout the writer can be someone else: the message does not claim more than is known.
+  const shared = job.isolated ? "" : " (this checkout is shared: a person or another node may have made the change)"
+  return { ...outcome, ...fail("wrote_files", `files changed while this read-only node ran: ${names}${shared}`, false) }
+}
+
+async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   const { node } = job
   const dir = nodeDir(job.root, job.run, node.id, job.visit, job.index)
   let built: ReturnType<typeof buildPrompt>
@@ -95,7 +112,7 @@ export async function runAgent(job: AgentJob, signal: AbortSignal): Promise<Outc
       run: job.run, node: node.id, visit: job.visit, attempt: job.attempt, title: job.title, cwd: job.cwd, root: job.root,
       model, agent: node.agent, system: built.system, prompt, session,
       env: { ...env, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: job.root },
-      options: node.options, isolated: job.isolated,
+      options: node.options, isolated: job.isolated, ...(node.access === "read" ? { readonly: true } : {}),
     }, (event) => {
       if (signal.aborted) return
       session = event.session ?? session

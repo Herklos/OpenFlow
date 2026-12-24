@@ -125,12 +125,15 @@ export class OpencodeProvider implements AgentProvider {
   private async create(target: Target, request: AgentRequest, model: string | undefined, signal: AbortSignal): Promise<string> {
     const isolated = request.isolated ? isolatedSessionConfig(request.cwd) : undefined
     const agent = request.agent ?? this.config.agent
+    // Shell writes are not covered by this; the engine's tree check is.
+    const denied = request.readonly ? [{ action: "edit", resource: "*", effect: "deny" as const }] : []
+    const permissions = [...(isolated?.permissions ?? []), ...denied]
     const made = await call(target, "POST", "/api/session", {
       title: request.title,
       ...(agent ? { agent } : {}),
       ...(model ? { model: modelRef(model) } : {}),
       location: { directory: request.cwd },
-      ...(isolated ? { permissions: isolated.permissions } : {}),
+      ...(permissions.length ? { permissions } : {}),
       // The openflow plugin reads this: a node's session cannot decide human nodes.
       metadata: { openflow: { run: request.run, node: request.node } },
     }, signal)

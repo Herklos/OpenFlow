@@ -53,12 +53,15 @@ export function parseEdges(ctx: RefContext, raw: Json | undefined): FlowEdge[] {
     if (loop !== undefined) {
       const where = at(path, "loop")
       let max: number | undefined
+      let renew: boolean | undefined
       if (isObject(loop)) {
-        knownKeys(problems, where, loop, ["max"])
-        max = new Reader(problems, where, loop).int("max", 1)
+        knownKeys(problems, where, loop, ["max", "renew"])
+        const inner = new Reader(problems, where, loop)
+        max = inner.int("max", 1)
+        renew = inner.boolean("renew")
         if (loop.max === undefined) problems.error(at(where, "max"), "is required")
       } else max = reader.int("loop", 1)
-      rest.loop = { max: max ?? 1 }
+      rest.loop = { max: max ?? 1, ...(renew ? { renew } : {}) }
     }
     if (from === undefined || to === undefined) return problems.error(path, "needs from and to")
     add(path, from, to, rest)
