@@ -1,0 +1,119 @@
+// Prints the node transitions of a run and its subflows until it ends or needs a person. Reads only the journals.
+import { createInterface } from "node:readline/promises"
+import { readEvents, readNeeds, readRun } from "../run/index.ts"
+import type { Gesture, Json, RunState } from "../types.ts"
+import type { NeedItem } from "../web/contract.ts"
+import { clean, oneLine, type Context } from "./common.ts"
+
+export type Follow = {
+  root: string
+  id: string
+  print: (line: string) => void
+  signal: AbortSignal
+  /** False once nothing will move the run. */
+  alive: () => boolean
+  /** Set when a person can answer here. */
+  decide?: (gesture: Gesture) => Promise<string | undefined>
+}
+
+export type Outcome = { run?: RunState; needs: NeedItem[]; lost?: boolean }
+
+const ENDED = new Set(["succeeded", "failed", "cancelled"])
+
+export function treeOf(root: string, id: string): RunState[] {
+  const run = readRun(root, id)
+  if (!run) return []
+  return [run, ...Object.values(run.nodes).flatMap((node) => node.children.filter(Boolean).flatMap((child) => treeOf(root, child)))]
+}
+
+function describe(type: string, data: any): string | undefined {
+  const at = data.index === undefined ? data.node : `${data.node}[${data.index}]`
+  const why = data.error ? `: ${oneLine(data.error.message ?? data.error.code)}` : ""
+  if (type === "node_started") return `${data.node} started${data.visit > 1 ? ` (visit ${data.visit})` : ""}`
+  if (type === "node_finished") return `${data.node} ${data.status}${why}`
+  if (type === "node_skipped") return `${data.node} skipped`
+  if (type === "node_interrupted") return `${at} interrupted`
+  if (type === "node_waiting" && data.request) return `${at} waits for a person`
+  if (type === "node_waiting" && data.until) return `${at} waits until ${data.until}`
+  if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}`
+  if (type === "attempt_finished" && data.status === "failed") return `${at} attempt ${data.attempt} failed${why}`
+  if (type === "run_paused") return "run paused"
+  if (type === "run_resumed") return "run resumed"
+  if (type === "run_finished") return `run ${data.status}${why}`
+}
+
+async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promise<Gesture | undefined> {
+  const reader = createInterface({ input: process.stdin, output: process.stdout })
+  const stop = new AbortController()
+  reader.on("SIGINT", () => process.kill(process.pid, "SIGINT"))
+  reader.on("close", () => stop.abort())
+  const question = (text: string) => reader.question(text, { signal: AbortSignal.any([signal, stop.signal]) })
+  try {
+    const { options, fields, prompt } = need.request
+    context.out(`\n${need.node}: ${clean(prompt)}`)
+    options.forEach((o, i) => context.out(`  ${i + 1}) ${o.id}  ${oneLine(o.label)}`))
+    let choice: string | undefined
+    while (!choice) {
+      const answer = (await question("choice (empty to leave it waiting): ")).trim()
+      if (!answer) return
+      choice = options[Number(answer) - 1]?.id ?? options.find((o) => o.id === answer)?.id
+    }
+    const values: [string, Json][] = []
+    for (const [name, spec] of Object.entries(fields)) {
+      const answer = await question(`${name} (${spec.type}${spec.required ? ", required" : ""}): `)
+      if (answer !== "") values.push([name, fieldValue(spec.type, answer)])
+    }
+    const note = await question("note: ")
+    const index = need.index === undefined ? {} : { index: need.index }
+    return { type: "decide", run: need.run, node: need.node, ...index, choice, note, fields: Object.fromEntries(values), by: "owner" }
+  } catch {
+    return
+  } finally { reader.close() }
+}
+
+export function fieldValue(type: string, text: string): Json {
+  if (type === "string") return text
+  try { return JSON.parse(text) as Json } catch { return text }
+}
+
+export async function follow(context: Context, options: Follow): Promise<Outcome> {
+  const { root, id, print, signal } = options
+  const seen = new Map<string, number>()
+  const names = new Map<string, string>([[id, ""]])
+  let settled = ""
+  let steady = 0
+  const flush = () => {
+    const tree = treeOf(root, id)
+    for (const run of tree) {
+      if (!names.has(run.id)) names.set(run.id, `${names.get(run.parent?.run ?? "") ?? ""}${run.parent?.node}/`)
+      for (const event of readEvents(root, run.id, seen.get(run.id) ?? 0)) {
+        seen.set(run.id, event.seq)
+        const line = describe(event.type, event.data)
+        if (line) print(`  ${names.get(run.id)}${line}`)
+      }
+    }
+    return tree
+  }
+  for (;;) {
+    const alive = options.alive()
+    const tree = flush()
+    const run = tree[0]
+    if (run && ENDED.has(run.status)) return { run, needs: [] }
+    const ids = new Set(tree.map((r) => r.id))
+    const needs = readNeeds(root).filter((need) => ids.has(need.run))
+    // Twice in a row, so that a journal read in the middle of a step does not count.
+    const stamp = tree.map((r) => r.seq).join(",")
+    steady = run && (run.status === "paused" || (run.status === "waiting" && needs.length)) && stamp === settled ? steady + 1 : 0
+    settled = stamp
+    if (steady >= 2) {
+      const gesture = options.decide && needs[0] ? await ask(context, needs[0], signal) : undefined
+      if (!gesture) return { run, needs }
+      const refused = await options.decide!(gesture)
+      if (refused) context.err(refused)
+      steady = 0
+    }
+    if (signal.aborted) return { run, needs }
+    if (!alive) return { run, needs, lost: true }
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+}

@@ -1,0 +1,32 @@
+version: 1
+title: Triage files
+description: One agent per file listed by a script, then a script that adds up the results.
+inputs:
+  folder: { type: string, default: . }
+  question: { type: string, default: How urgently does this file need attention? }
+nodes:
+  list:
+    type: script
+    run: 'node "$OPENFLOW_ROOT/.flows/scripts/list-files.mjs" {{ inputs.folder }} 20'
+    output_as: json
+    on_interrupt: rerun
+  triage:
+    type: agent
+    for_each: { items: nodes.list.output, max_parallel: 3 }
+    prompt: |
+      {{ inputs.question }}
+      Read the file {{ item }} and change nothing.
+    output:
+      type: object
+      required: [priority, reason]
+      properties:
+        priority: { type: string, enum: [low, medium, high] }
+        reason: { type: string }
+  total:
+    type: script
+    run: 'node "$OPENFLOW_ROOT/.flows/scripts/tally.mjs"'
+    stdin: '{"files": {{ json(nodes.list.output) }}, "results": {{ json(nodes.triage.output) }}}'
+    output_as: json
+    on_interrupt: rerun
+edges:
+  - list -> triage -> total

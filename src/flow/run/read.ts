@@ -2,7 +2,8 @@
 import { existsSync, readdirSync, statSync } from "node:fs"
 import { EventLog } from "../../events.ts"
 import type { FlowEvent, RunState } from "../types.ts"
-import { foldAll } from "./fold.ts"
+import type { NeedItem } from "../web/contract.ts"
+import { foldAll, TERMINAL } from "./fold.ts"
 import { hydrate, journalPath, runsDir } from "./journal.ts"
 
 export function runIds(root: string): string[] {
@@ -47,4 +48,34 @@ export function listRuns(root: string): RunState[] {
 
 export function verifyRun(root: string, id: string): ReturnType<typeof EventLog.verify> {
   return EventLog.verify(journalPath(root, id))
+}
+
+const needsCache = new Map<string, { size: number; mtime: number; needs: NeedItem[] }>()
+
+function runNeeds(root: string, id: string): NeedItem[] {
+  const path = journalPath(root, id)
+  const { size, mtimeMs: mtime } = statSync(path)
+  const hit = needsCache.get(path)
+  if (hit && hit.size === size && hit.mtime === mtime) return hit.needs
+  const fold = foldAll(readEvents(root, id).map((e) => hydrate(root, id, e)), id)
+  const needs: NeedItem[] = []
+  if (fold && !TERMINAL.has(fold.run.status)) {
+    for (const node of fold.run.def.nodes) {
+      for (const unit of Object.values(fold.nodes[node.id]!.units)) {
+        if (!unit.request) continue
+        needs.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.index, request: unit.request })
+      }
+    }
+  }
+  needsCache.set(path, { size, mtime, needs })
+  return needs
+}
+
+/** What `Engine.needs()` answers, from the journals alone. Oldest first. */
+export function readNeeds(root: string): NeedItem[] {
+  const out: NeedItem[] = []
+  for (const id of runIds(root)) {
+    try { out.push(...structuredClone(runNeeds(root, id))) } catch { continue }
+  }
+  return out.sort((a, b) => a.request.since.localeCompare(b.request.since))
 }

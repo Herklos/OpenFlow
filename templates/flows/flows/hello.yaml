@@ -1,0 +1,31 @@
+version: 1
+title: Hello
+description: A first flow with no model. A value, a script, a question and a branch.
+inputs:
+  name: { type: string, default: world }
+nodes:
+  greeting:
+    type: set
+    values: { text: "Hello, {{ inputs.name }}" }
+  print:
+    type: script
+    run: echo {{ nodes.greeting.output.text }}
+    on_interrupt: rerun
+  ask:
+    type: human
+    prompt: "The script said: {{ trim(nodes.print.output.stdout) }}. Say goodbye?"
+    options:
+      - { id: "yes", label: "Yes" }
+      - { id: "no", label: "No" }
+  goodbye:
+    type: set
+    values: { text: "Goodbye, {{ inputs.name }}" }
+  stay:
+    type: set
+    values: { text: Staying }
+edges:
+  - greeting -> print -> ask
+  - { from: ask, to: goodbye, when: "output.choice == 'yes'" }
+  - { from: ask, to: stay, when: "output.choice == 'no'" }
+outputs:
+  said: "nodes.goodbye.output.text || nodes.stay.output.text"

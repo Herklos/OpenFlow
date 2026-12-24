@@ -1,0 +1,47 @@
+// `up`: the host and the web page. `web`: the page alone.
+import { HostRunning, startHost, type Host } from "../host/index.ts"
+import { startFlowWeb } from "../web/server.ts"
+import { CliError, parse, projectConfig, projectRoot, version, whole, type Command, type Context } from "./common.ts"
+
+const stopped = () => new Promise<void>((resolve) => {
+  const done = () => {
+    process.off("SIGINT", done)
+    process.off("SIGTERM", done)
+    resolve()
+  }
+  process.on("SIGINT", done)
+  process.on("SIGTERM", done)
+})
+
+async function serve(context: Context, argv: string[], name: "up" | "web"): Promise<number> {
+  const spec = { port: "string" as const, "read-only": "boolean" as const, ...(name === "up" ? { "no-web": "boolean" as const } : {}) }
+  const args = parse(argv, spec, 0, 0, `${name} [--port n]${name === "up" ? " [--no-web]" : ""} [--read-only]`)
+  const root = projectRoot(context.cwd)
+  const port = whole(args.text("port"), "--port") ?? projectConfig(root).web.port
+  let host: Host | undefined
+  if (name === "up") {
+    try { host = await startHost({ root, log: context.out }) } catch (e) {
+      throw e instanceof HostRunning ? new CliError(e.message) : e
+    }
+  }
+  const signal = stopped()
+  let web: Awaited<ReturnType<typeof startFlowWeb>> | undefined
+  try {
+    if (!args.flag("no-web")) {
+      web = await startFlowWeb({ root, port, write: !args.flag("read-only"), version: version(), log: context.out })
+      context.out(web.url)
+    }
+    context.out(`${name === "up" ? "host" : "page"} running, Ctrl+C stops it`)
+    // A page alone or a host alone must keep the process up until the signal.
+    const keep = setInterval(() => {}, 60_000)
+    await signal
+    clearInterval(keep)
+    return 0
+  } finally {
+    await web?.close()
+    await host?.close()
+  }
+}
+
+export const up: Command = (context, argv) => serve(context, argv, "up")
+export const web: Command = (context, argv) => serve(context, argv, "web")

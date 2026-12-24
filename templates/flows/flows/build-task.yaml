@@ -1,0 +1,91 @@
+version: 1
+title: Build a task
+description: Implement a task in its own worktree, test it, have another model family review it, then a person decides on the merge.
+inputs:
+  task: { type: string, required: true, description: What to build and how to know it is done }
+  check: { type: string, default: npm test, description: The command that must pass }
+nodes:
+  build:
+    type: agent
+    model: xai/grok-4.7
+    skills: [build]
+    isolation: worktree
+    session: continue
+    prompt_file: build.md
+  commit:
+    type: script
+    worktree_of: build
+    file: commit.sh
+    on_interrupt: rerun
+    env:
+      BASE: "{{ nodes.build.worktree.base }}"
+      MESSAGE: "{{ slice(inputs.task, 0, 72) }}"
+  test:
+    type: script
+    worktree_of: build
+    file: check.sh
+    on_interrupt: rerun
+    timeout: 30m
+    env: { CHECK: "{{ inputs.check }}" }
+  review:
+    type: agent
+    model: openai/gpt-6.2-sol
+    skills: [verify]
+    independent_of: build
+    worktree_of: build
+    prompt_file: review.md
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [accept, reject, blocked] }
+        notes: { type: string }
+  stuck:
+    type: human
+    title: The task needs a person
+    prompt: |
+      The work on {{ nodes.build.worktree.branch }} did not get through.
+      Task: {{ inputs.task }}
+      Commit step: {{ nodes.commit.status }}. Check: {{ nodes.test.status }}. Review: {{ nodes.review.output.notes }}
+      The worktree is at {{ nodes.build.worktree.path }}.
+    options:
+      - { id: override, label: Go on to approval anyway }
+      - { id: stop, label: Stop and keep the branch, recommended: true }
+  approve:
+    type: human
+    title: Approve the work
+    prompt: |
+      Task: {{ inputs.task }}
+      Branch {{ nodes.build.worktree.branch }}, commit {{ trim(nodes.commit.output.stdout) }}.
+      {{ nodes.commit.output.stderr }}
+      Review: {{ nodes.review.output.verdict }} {{ nodes.review.output.notes }}
+    options:
+      - { id: merge, label: Approve and merge into the base branch }
+      - { id: keep, label: Approve and leave the branch for me }
+      - { id: changes, label: Send back with a note }
+      - { id: reject, label: Reject }
+  merge:
+    type: script
+    title: Merge the reviewed commit
+    file: merge.sh
+    env:
+      BASE: "{{ nodes.build.worktree.base }}"
+      COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
+edges:
+  - build -> commit -> test -> review
+  - { from: commit, to: build, on: failure, loop: { max: 3 } }
+  - { from: test, to: build, on: failure, loop: { max: 3 } }
+  - { from: review, to: build, when: "output.verdict == 'reject'", loop: { max: 3 } }
+  - { from: commit, to: stuck, on: exhausted }
+  - { from: test, to: stuck, on: exhausted }
+  - { from: review, to: stuck, on: exhausted }
+  - { from: review, to: stuck, when: "output.verdict == 'blocked'" }
+  - { from: review, to: approve, when: "output.verdict == 'accept'" }
+  - { from: stuck, to: approve, when: "output.choice == 'override'" }
+  - { from: approve, to: build, when: "output.choice == 'changes'", loop: { max: 5 } }
+  - { from: approve, to: merge, when: "output.choice == 'merge'" }
+outputs:
+  approved: "nodes.approve.output.choice == 'merge' || nodes.approve.output.choice == 'keep'"
+  merged: "nodes.merge.status == 'succeeded'"
+  branch: nodes.build.worktree.branch
+  commit: "trim(nodes.commit.output.stdout)"

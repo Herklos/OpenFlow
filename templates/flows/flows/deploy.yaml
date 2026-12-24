@@ -1,0 +1,88 @@
+version: 1
+title: Deploy
+description: Plan a deployment, wait for a person, run the deploy script, verify, and record the result.
+inputs:
+  target: { type: string, required: true, description: "Environment, such as staging" }
+  ref: { type: string, default: HEAD }
+nodes:
+  preflight:
+    type: script
+    run: git rev-parse --verify {{ inputs.ref + '^{commit}' }}
+    on_interrupt: rerun
+  plan:
+    type: agent
+    model: xai/grok-4.7
+    skills: [plan]
+    prompt: |
+      Write the deployment plan for commit {{ trim(nodes.preflight.output.stdout) }} to {{ inputs.target }}:
+      what changes, how to see that it worked, and how to roll back. Change nothing and deploy nothing.
+  gate:
+    type: human
+    title: Allow the deployment
+    prompt: |
+      Deploy {{ trim(nodes.preflight.output.stdout) }} to {{ inputs.target }}?
+      Last verification (empty on the first pass): {{ nodes.verify.output.notes }}
+
+      {{ nodes.plan.output.text }}
+    options:
+      - { id: deploy, label: Deploy }
+      - { id: cancel, label: Do not deploy }
+  deploy:
+    type: script
+    file: deploy.sh
+    # Deploying needs your credentials and the network, which the sandbox hides.
+    sandbox: false
+    env: { TARGET: "{{ inputs.target }}", COMMIT: "{{ trim(nodes.preflight.output.stdout) }}" }
+  verify:
+    type: agent
+    model: openai/gpt-6.2-sol
+    skills: [verify]
+    independent_of: plan
+    prompt: |
+      Verify this deployment of {{ trim(nodes.preflight.output.stdout) }} to {{ inputs.target }}. Change nothing.
+      Plan:
+      {{ nodes.plan.output.text }}
+      Output of the deploy script:
+      {{ slice(nodes.deploy.output.stdout, -4000) }}
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [accept, reject] }
+        notes: { type: string }
+  accept:
+    type: human
+    prompt: |
+      Deployment to {{ inputs.target }}. Verification: {{ nodes.verify.output.verdict }}
+      {{ nodes.verify.output.notes }}
+    options:
+      - { id: record, label: Record it }
+      - { id: reject, label: Do not record }
+  save:
+    type: script
+    file: save-doc.sh
+    output_as: json
+    env: { DIR: docs/deployments, TITLE: "{{ inputs.target }}" }
+    stdin: |
+      # Deployment to {{ inputs.target }}
+
+      Commit: {{ trim(nodes.preflight.output.stdout) }}
+      Run: {{ run.id }}
+      Allowed by: {{ nodes.gate.output.by }}
+      Verification: {{ nodes.verify.output.verdict }}
+
+      {{ nodes.verify.output.notes }}
+
+      {{ nodes.plan.output.text }}
+edges:
+  - preflight -> plan -> gate
+  - { from: gate, to: deploy, when: "output.choice == 'deploy'" }
+  - deploy -> verify
+  # Another attempt goes through the person again.
+  - { from: verify, to: gate, when: "output.verdict == 'reject'", loop: { max: 3 } }
+  - { from: verify, to: accept, when: "output.verdict == 'accept'" }
+  - { from: verify, to: accept, on: exhausted }
+  - { from: accept, to: save, when: "output.choice == 'record'" }
+outputs:
+  deployed: "nodes.deploy.status == 'succeeded'"
+  path: nodes.save.output.path

@@ -1,0 +1,24 @@
+version: 1
+title: Roadmap plan
+description: Plan or change the roadmap (phases, epics, milestones, risks), reviewed and approved.
+inputs:
+  goal: { type: string, required: true, description: The phase to plan or the change to make }
+nodes:
+  gather:
+    type: script
+    file: gather.sh
+    args: [roadmap]
+    on_interrupt: rerun
+  plan:
+    type: flow
+    flow: decision-record
+    inputs:
+      kind: roadmap plan
+      dir: docs/roadmap
+      request: "{{ inputs.goal }}"
+      context: "{{ nodes.gather.output.stdout }}"
+edges:
+  - gather -> plan
+outputs:
+  approved: nodes.plan.output.approved
+  path: nodes.plan.output.path

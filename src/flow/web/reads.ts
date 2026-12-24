@@ -1,0 +1,154 @@
+// GET endpoints. Everything is read from the files under .flows/.
+import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
+import { basename, join } from "node:path"
+import { loadConfig, loadFlow, loadFlows } from "../def/index.ts"
+import { hostStatus } from "../host/index.ts"
+import { createProviders, listSkills } from "../providers/index.ts"
+import { nodeDir } from "../run/journal.ts"
+import { readEvents, readNeeds, readRun } from "../run/read.ts"
+import type { LoadedFlow } from "../types.ts"
+import type { FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload } from "./contract.ts"
+import { HttpError, ok, type Reply } from "./http.ts"
+import type { RunIndex } from "./runs.ts"
+
+export const FLOW_NAME = /^[a-z][a-z0-9_-]{0,127}$/
+export const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
+const LOG_CHUNK = 256 * 1024
+const PROVIDERS_TTL_MS = 60_000
+
+export type ReadContext = { root: string; write: boolean; version: string; runs: RunIndex }
+
+export const flowPath = (root: string, name: string) => join(root, ".flows", "flows", `${name}.yaml`)
+
+function summaries(ctx: ReadContext): FlowSummary[] {
+  const runs = ctx.runs.list()
+  return loadFlows(ctx.root, loadConfig(ctx.root).config).map((flow: LoadedFlow) => {
+    const own = runs.filter((r) => r.flow === flow.name)
+    return {
+      name: flow.name,
+      title: flow.def?.title,
+      description: flow.def?.description,
+      nodes: flow.def?.nodes.length ?? 0,
+      valid: !!flow.def && !flow.problems.some((p) => p.severity === "error"),
+      problems: flow.problems,
+      triggers: flow.def?.triggers.length ?? 0,
+      runs: {
+        total: own.length,
+        active: own.filter((r) => r.status === "queued" || r.status === "running" || r.status === "paused").length,
+        waiting: own.filter((r) => r.status === "waiting").length,
+      },
+      last: own[0],
+    }
+  })
+}
+
+function flowPayload(ctx: ReadContext, name: string): FlowPayload {
+  if (!FLOW_NAME.test(name)) throw new HttpError(404, "unknown_flow", "No such flow.")
+  const flow = loadFlow(ctx.root, loadConfig(ctx.root).config, name)
+  if (!flow) throw new HttpError(404, "unknown_flow", `There is no flow named "${name}".`)
+  let source = ""
+  try { source = readFileSync(flowPath(ctx.root, name), "utf8") } catch { /* loadFlow reports it */ }
+  return { flow, source, runs: ctx.runs.list().filter((r) => r.flow === name).slice(0, 100) }
+}
+
+function runsPayload(ctx: ReadContext, query: URLSearchParams): RunsPayload {
+  const flow = query.get("flow")
+  const status = query.get("status")
+  const limit = Math.min(Math.max(Math.trunc(Number(query.get("limit") ?? 100)) || 100, 1), 1000)
+  return { runs: ctx.runs.list().filter((r) => (!flow || r.flow === flow) && (!status || r.status === status)).slice(0, limit) }
+}
+
+function existingRun(ctx: ReadContext, id: string) {
+  let run: ReturnType<typeof readRun>
+  try { run = RUN_ID.test(id) ? readRun(ctx.root, id) : undefined } catch (e) {
+    throw new HttpError(500, "journal_corrupt", `The journal of this run cannot be read: ${(e as Error).message}`)
+  }
+  if (!run) throw new HttpError(404, "unknown_run", `There is no run ${id}.`)
+  return run
+}
+
+/** Length of `bytes` without a UTF-8 character that is cut off at its end. */
+export function wholeLength(bytes: Uint8Array): number {
+  for (let back = 1; back <= Math.min(3, bytes.length); back++) {
+    const byte = bytes[bytes.length - back]!
+    if ((byte & 0xc0) === 0x80) continue
+    const need = byte >= 0xf0 ? 4 : byte >= 0xe0 ? 3 : byte >= 0xc0 ? 2 : 1
+    return need > back ? bytes.length - back : bytes.length
+  }
+  return bytes.length
+}
+
+export function readLog(path: string, offset: number): LogPayload {
+  let fd: number
+  try { fd = openSync(path, "r") } catch { return { text: "", next: 0, size: 0 } }
+  try {
+    const stat = fstatSync(fd)
+    if (!stat.isFile()) return { text: "", next: 0, size: 0 }
+    const from = Math.min(offset, stat.size)
+    const buffer = Buffer.alloc(Math.min(LOG_CHUNK, stat.size - from))
+    const read = readSync(fd, buffer, 0, buffer.length, from)
+    const length = wholeLength(buffer.subarray(0, read))
+    return { text: buffer.toString("utf8", 0, length), next: from + length, size: stat.size }
+  } finally { closeSync(fd) }
+}
+
+function count(value: string | null, fallback?: number): number | undefined {
+  if (value === null) return fallback
+  const n = Number(value)
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(n)) throw new HttpError(400, "invalid_query", "visit, index and offset are whole numbers.")
+  return n
+}
+
+function logPayload(ctx: ReadContext, id: string, query: URLSearchParams): LogPayload {
+  const run = existingRun(ctx, id)
+  const node = query.get("node") ?? ""
+  if (!Object.hasOwn(run.nodes, node)) throw new HttpError(404, "unknown_node", `The run has no node "${node}".`)
+  const visit = count(query.get("visit"), run.nodes[node]!.visit)!
+  return readLog(join(nodeDir(ctx.root, id, node, visit, count(query.get("index"))), "log.txt"), count(query.get("offset"), 0)!)
+}
+
+const providerChecks = new Map<string, { at: number; value: Promise<ProvidersPayload["providers"]> }>()
+
+async function checkProviders(root: string): Promise<ProvidersPayload["providers"]> {
+  const { config } = loadConfig(root)
+  const providers = createProviders(config, { root })
+  const names = Object.keys(config.providers)
+  const fallback = config.default_provider ?? (names.length === 1 ? names[0] : undefined)
+  return Promise.all(names.map(async (name) => {
+    const provider = providers.get(name)!
+    let problems: string[]
+    try { problems = await provider.check?.() ?? [] } catch (e) { problems = [`${name}: ${(e as Error).message}`] }
+    await provider.close?.()
+    return { name, type: config.providers[name]!.type, model: config.providers[name]!.model, default: name === fallback, problems }
+  }))
+}
+
+async function providersPayload(root: string): Promise<ProvidersPayload> {
+  const key = `${root}\0${JSON.stringify(loadConfig(root).config.providers)}`
+  let hit = providerChecks.get(key)
+  if (!hit || Date.now() - hit.at > PROVIDERS_TTL_MS) providerChecks.set(key, hit = { at: Date.now(), value: checkProviders(root) })
+  return { providers: await hit.value, skills: listSkills(root) }
+}
+
+/** `parts` is the path after /api/flow/. Undefined when nothing is there. */
+export async function handleRead(ctx: ReadContext, parts: string[], query: URLSearchParams): Promise<Reply | undefined> {
+  const [head, id, tail] = parts
+  if (parts.length === 1) {
+    if (head === "info") {
+      const host = await hostStatus(ctx.root)
+      const info: InfoPayload = { project: basename(ctx.root), root: ctx.root, version: ctx.version, write: ctx.write, host }
+      return ok(info)
+    }
+    if (head === "flows") return ok({ flows: summaries(ctx) })
+    if (head === "runs") return ok(runsPayload(ctx, query))
+    if (head === "needs") return ok({ needs: readNeeds(ctx.root) })
+    if (head === "providers") return ok(await providersPayload(ctx.root))
+  }
+  if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
+  if (parts.length === 2 && head === "runs") return ok({ run: existingRun(ctx, id!) })
+  if (parts.length === 3 && head === "runs" && tail === "events") {
+    existingRun(ctx, id!)
+    return ok({ events: readEvents(ctx.root, id!, count(query.get("after"), 0)) })
+  }
+  if (parts.length === 3 && head === "runs" && tail === "log") return ok(logPayload(ctx, id!, query))
+}

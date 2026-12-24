@@ -1,0 +1,26 @@
+version: 1
+title: Fix a bug
+description: A bug proven by a failing test, fixed through build-task.
+inputs:
+  bug: { type: string, required: true, description: What is wrong }
+  repro: { type: string, default: not given }
+  expected: { type: string, default: not given }
+  actual: { type: string, default: not given }
+  failing_test: { type: string, default: none yet }
+  check: { type: string, default: npm test }
+nodes:
+  fix:
+    type: flow
+    flow: build-task
+    inputs:
+      check: "{{ inputs.check }}"
+      task: |
+        Fix this bug: {{ inputs.bug }}
+        Repro: {{ inputs.repro }}
+        Expected: {{ inputs.expected }}
+        Actual: {{ inputs.actual }}
+        Failing test: {{ inputs.failing_test }}
+        The fix must come with a test that fails without it and passes with it.
+outputs:
+  merged: nodes.fix.output.merged
+  branch: nodes.fix.output.branch

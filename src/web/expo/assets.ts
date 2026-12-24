@@ -6,25 +6,25 @@ export type ExpoAsset = { type: string; encoding: "utf8" | "base64"; body: strin
 export type ExpoCsp = { scriptHashes: string[]; styleHashes: string[] }
 export type ExpoBundle = { inputHash: string; csp: ExpoCsp; assets: Record<string, ExpoAsset> }
 
-let cache: { key: string; bundle: ExpoBundle } | null = null
+const cache = new Map<string, { mtime: number; bundle: ExpoBundle }>()
 
 const read = (path: string): ExpoBundle | null => {
   let mtime = 0
   try { mtime = statSync(path).mtimeMs } catch { return null }
-  const key = `${path}\0${mtime}`
-  if (cache?.key === key) return cache.bundle
+  const hit = cache.get(path)
+  if (hit?.mtime === mtime) return hit.bundle
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8")) as ExpoBundle
     if (!parsed?.assets || !parsed.csp) return null
-    cache = { key, bundle: parsed }
+    cache.set(path, { mtime, bundle: parsed })
     return parsed
   } catch {
     return null
   }
 }
 
-export function loadExpoBundle(dir = dirname(fileURLToPath(import.meta.url))): ExpoBundle | null {
-  for (const path of [join(dir, "expo-app.json"), join(dir, "../../../dist/expo-app.json")]) {
+export function loadExpoBundle(dir = dirname(fileURLToPath(import.meta.url)), name = "expo-app.json"): ExpoBundle | null {
+  for (const path of [join(dir, name), join(dir, "../../../dist", name)]) {
     const bundle = read(path)
     if (bundle) return bundle
   }

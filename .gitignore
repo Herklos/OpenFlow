@@ -15,3 +15,10 @@ release-out/
 .board/log/.lock
 apps/openboard/ios/
 apps/openboard/android/
+.flows/runs/
+.flows/inbox/
+.flows/state/
+.flows/.lock
+.opencode/plugins/openflow.js
+apps/openflow/ios/
+apps/openflow/android/

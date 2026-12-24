@@ -1,0 +1,16 @@
+version: 1
+title: Chore
+description: A small change that needs no specification, built through build-task.
+inputs:
+  change: { type: string, required: true, description: What to change }
+  check: { type: string, default: npm test }
+nodes:
+  do:
+    type: flow
+    flow: build-task
+    inputs:
+      check: "{{ inputs.check }}"
+      task: "Chore (keep it small, change no behaviour beyond this): {{ inputs.change }}"
+outputs:
+  merged: nodes.do.output.merged
+  branch: nodes.do.output.branch

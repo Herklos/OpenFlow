@@ -1,0 +1,100 @@
+// The scripts run directly, without the engine.
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+import { test } from "node:test"
+import { repo, type Repo } from "./helpers.ts"
+
+function script(project: Repo, name: string, env: Record<string, string> = {}, input = "", args: string[] = []) {
+  const bin = name.endsWith(".mjs") ? process.execPath : "sh"
+  const r = spawnSync(bin, [join(project.root, ".flows/scripts", name), ...args], { cwd: project.root, encoding: "utf8", input, env: { ...process.env, OPENFLOW_ROOT: project.root, ...env } })
+  return { code: r.status, out: r.stdout, err: r.stderr }
+}
+
+test("merge.sh refuses a dirty checkout, the wrong branch and a conflict, and leaves no half merge", () => {
+  const p = repo()
+  p.git("checkout", "-qb", "work")
+  p.write("README.md", "from the branch\n")
+  p.git("commit", "-qam", "branch")
+  const commit = p.git("rev-parse", "HEAD")
+  const env = { BASE: "main", COMMIT: commit }
+  assert.match(script(p, "merge.sh", env).out, /already merged/)
+  p.git("checkout", "-q", "main")
+  p.git("checkout", "-qb", "other")
+  assert.match(script(p, "merge.sh", env).err, /not on 'main'/)
+  p.git("checkout", "-q", "main")
+  p.write("README.md", "dirty\n")
+  assert.match(script(p, "merge.sh", env).err, /uncommitted/)
+  p.git("commit", "-qam", "conflicting")
+  const conflict = script(p, "merge.sh", env)
+  assert.equal(conflict.code, 1)
+  assert.match(conflict.err, /conflicts/)
+  assert.equal(p.git("status", "--porcelain"), "")
+})
+
+test("check.sh lends node_modules to a worktree and takes it back", () => {
+  const p = repo()
+  p.write("node_modules/x/index.js", "")
+  p.git("worktree", "add", "-q", join(p.base, "tree"), "-b", "tree")
+  const r = spawnSync("sh", [join(p.root, ".flows/scripts/check.sh")], { cwd: join(p.base, "tree"), encoding: "utf8", env: { ...process.env, OPENFLOW_ROOT: p.root, CHECK: "test -f node_modules/x/index.js && exit 3" } })
+  assert.equal(r.status, 3)
+  assert.ok(!existsSync(join(p.base, "tree/node_modules")))
+})
+
+test("save-doc.sh keeps existing documents and refuses unsafe folders", () => {
+  const p = repo()
+  const first = JSON.parse(script(p, "save-doc.sh", { DIR: "docs/x", TITLE: "A Title: with/slash\nand more" }, "one").out)
+  assert.match(first.path, /^docs\/x\/\d{4}-\d\d-\d\d-a-title-with-slash-and-more\.md$/)
+  const again = JSON.parse(script(p, "save-doc.sh", { DIR: "docs/x", TITLE: "A Title: with/slash\nand more" }, "one").out)
+  assert.deepEqual(again, first)
+  const other = JSON.parse(script(p, "save-doc.sh", { DIR: "docs/x", TITLE: "A Title: with/slash\nand more" }, "two").out)
+  assert.match(other.path, /-2\.md$/)
+  for (const dir of ["", "/tmp", "a/../..", ".flows/x", ".git", "a b"]) {
+    assert.equal(script(p, "save-doc.sh", { DIR: dir, TITLE: "t" }, "x").code, 1, dir)
+  }
+  assert.equal(script(p, "save-doc.sh", { DIR: "docs/x", TITLE: "t" }, "").code, 1)
+})
+
+test("release-checks.sh and tag.sh refuse a bad name, an old tag and a moved branch", () => {
+  const p = repo()
+  const ok = script(p, "release-checks.sh", { VERSION: "v1", CHECK: "true" })
+  assert.equal(ok.err.trim(), p.git("rev-parse", "HEAD"))
+  assert.match(script(p, "release-checks.sh", { VERSION: "a b", CHECK: "true" }).err, /not a valid tag/)
+  p.git("tag", "v0")
+  assert.match(script(p, "release-checks.sh", { VERSION: "v0", CHECK: "true" }).err, /already exists/)
+  p.git("commit", "-qm", "x", "--allow-empty")
+  p.git("commit", "-qm", "y", "--allow-empty")
+  const moved = script(p, "tag.sh", { VERSION: "v1", CHECKED: ok.err, NOTES_COMMIT: p.git("rev-parse", "HEAD") })
+  assert.match(moved.err, /branch moved/)
+})
+
+test("check-doc.mjs: links, names, cycles and dates", () => {
+  const p = repo({ "docs/specs/a.md": "a" })
+  const run = (text: string) => script(p, "check-doc.mjs", {}, text)
+  assert.equal(run("# T\n[a](../specs/a.md) [w](https://x.invalid) [h](#t) [r](README.md)").code, 0)
+  assert.match(run("[a](docs/none.md)").err, /does not resolve/)
+  assert.match(run("## A\nDepends on: B").err, /does not exist/)
+  assert.match(run("## A\nDepends on: B\n## B\nDepends on: A").err, /cycle/)
+  assert.match(run("## A\nDate: 2026-02-30").err, /invalid date/)
+  assert.equal(run("## A\nDepends on: none").code, 0)
+  assert.equal(run("  ").code, 1)
+})
+
+test("order-tasks.mjs puts dependencies first and refuses a cycle or a repeated id", () => {
+  const p = repo()
+  const run = (tasks: unknown) => script(p, "order-tasks.mjs", {}, JSON.stringify(tasks))
+  const sorted = JSON.parse(run([{ id: "c", depends_on: ["b"] }, { id: "b", depends_on: ["a"] }, { id: "a" }]).out)
+  assert.deepEqual(sorted.map((t: { id: string }) => t.id), ["a", "b", "c"])
+  assert.match(run([{ id: "a", depends_on: ["a"] }]).err, /cycle/)
+  assert.match(run([{ id: "a" }, { id: "a" }]).err, /twice/)
+})
+
+test("list-files.mjs and gather.sh read the repository", () => {
+  const p = repo({ "docs/roadmap/plan.md": "# The plan\n" })
+  assert.deepEqual(JSON.parse(script(p, "list-files.mjs", {}, "", [".", "1"]).out), ["README.md"])
+  const activity = script(p, "gather.sh", {}, "", ["activity"]).out
+  assert.match(activity, /start/)
+  assert.match(activity, /# The plan/)
+  assert.equal(script(p, "deploy.sh", { COMMIT: "c", TARGET: "t" }).code, 1)
+})

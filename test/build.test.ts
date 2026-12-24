@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { ROOT, built, tmp } from "./helpers.ts"
 
-const FIXED = ["BUILD.json", "app.css", "app.js", "cli.js", "expo-app.json", "expo.css", "index.html", "log.css", "plugin.js", "tui.js"]
+const FIXED = ["BUILD.json", "app.css", "app.js", "cli.js", "expo-app.json", "expo.css", "flow-app.json", "flow-cli.js", "flow-plugin.js", "index.html", "log.css", "plugin.js", "tui.js"]
 const listed = (dir: string) => readdirSync(dir).sort()
 const chunksOf = (names: string[]) => names.filter((name) => /^chunk-[A-Z0-9]+\.js$/.test(name))
 
@@ -41,6 +41,16 @@ test("the installed plugin and the CLI import nothing from the project", () => {
     const src = readFileSync(join(dist, f), "utf8")
     const specs = [...src.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((m) => m[1]!)
     assert.deepEqual(specs.filter((s) => !s.startsWith("node:") && !s.startsWith("/chunk-")), [], f)
+  }
+})
+
+test("the flow bundles import only node builtins", () => {
+  const dist = built()
+  // Statements only: the engine's messages hold words such as `from "..."`.
+  for (const f of ["flow-cli.js", "flow-plugin.js"]) {
+    const specs = [...readFileSync(join(dist, f), "utf8").matchAll(/^(?:import|export)\b[^\n]*?["']([^"'\n]+)["'];$|\bimport\(["']([^"']+)["']\)/gm)].map((m) => m[1] ?? m[2]!)
+    assert.ok(specs.length, f)
+    assert.deepEqual(specs.filter((s) => !s.startsWith("node:")), [], f)
   }
 })
 

@@ -1,0 +1,89 @@
+version: 1
+title: Reviewed document
+description: Draft a document, check it, have another model family critique it, get approval and save it in the repository. A decision record by default; other flows call it for other kinds.
+inputs:
+  request: { type: string, required: true, description: What to write about }
+  kind: { type: string, default: decision record }
+  dir: { type: string, default: docs/decisions, description: Folder of the saved file }
+  context: { type: string, default: "", description: Research or source material }
+nodes:
+  draft:
+    type: agent
+    model: xai/grok-4.5
+    skills: [draft]
+    session: continue
+    prompt: |
+      Write a {{ inputs.kind }} for this request:
+      {{ inputs.request }}
+
+      Source material (may be empty):
+      {{ inputs.context }}
+
+      Notes to fix (empty on the first pass):
+      {{ nodes.check.output.exit_code ? nodes.check.output.stderr : '' }}
+      {{ nodes.critique.output.verdict == 'reject' ? nodes.critique.output.notes : '' }}
+      {{ nodes.approve.output.choice == 'changes' ? nodes.approve.output.note : '' }}
+  check:
+    type: script
+    title: Check links, dates, dependencies and acceptance
+    run: 'node "$OPENFLOW_ROOT/.flows/scripts/check-doc.mjs"'
+    stdin: "{{ nodes.draft.output.text }}"
+    on_interrupt: rerun
+  critique:
+    type: agent
+    model: openai/gpt-6.2-sol
+    skills: [verify]
+    independent_of: draft
+    prompt: |
+      Critique this draft {{ inputs.kind }} before a person is asked to approve it. Do not edit it.
+      Request: {{ inputs.request }}
+
+      Draft:
+      {{ nodes.draft.output.text }}
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [accept, reject] }
+        notes: { type: string }
+  stuck:
+    type: human
+    prompt: |
+      The {{ inputs.kind }} did not pass after three rounds.
+      Script: {{ nodes.check.output.stderr }}
+      Reviewer: {{ nodes.critique.output.notes }}
+
+      {{ nodes.draft.output.text }}
+    options:
+      - { id: override, label: Go on to approval anyway }
+      - { id: stop, label: Stop, recommended: true }
+  approve:
+    type: human
+    prompt: |
+      Approve this {{ inputs.kind }}? It is saved and committed under {{ inputs.dir }}/.
+
+      {{ nodes.draft.output.text }}
+    options:
+      - { id: approve, label: Approve and save }
+      - { id: changes, label: Send back with a note }
+      - { id: reject, label: Reject }
+  save:
+    type: script
+    file: save-doc.sh
+    output_as: json
+    stdin: "{{ nodes.draft.output.text }}"
+    env: { DIR: "{{ inputs.dir }}", TITLE: "{{ slice(inputs.request, 0, 60) }}" }
+edges:
+  - draft -> check -> critique
+  - { from: check, to: draft, on: failure, loop: { max: 3 } }
+  - { from: critique, to: draft, when: "output.verdict == 'reject'", loop: { max: 3 } }
+  - { from: check, to: stuck, on: exhausted }
+  - { from: critique, to: stuck, on: exhausted }
+  - { from: critique, to: approve, when: "output.verdict == 'accept'" }
+  - { from: stuck, to: approve, when: "output.choice == 'override'" }
+  - { from: approve, to: draft, when: "output.choice == 'changes'", loop: { max: 5 } }
+  - { from: approve, to: save, when: "output.choice == 'approve'" }
+outputs:
+  approved: "nodes.save.status == 'succeeded'"
+  path: nodes.save.output.path
+  text: nodes.draft.output.text

@@ -1,0 +1,130 @@
+// `openflow web`: the page and its API on the loopback interface. Independent of the engine.
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
+import { resolve } from "node:path"
+import { loadExpoBundle } from "../../web/expo/assets.ts"
+import { serveExpo } from "../../web/expo/serve.ts"
+import { isLocalRequest } from "../../web/remote/host.ts"
+import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from "./http.ts"
+import { handleRead, type ReadContext } from "./reads.ts"
+import { createRunIndex } from "./runs.ts"
+import { createStream } from "./stream.ts"
+import { createGestures, saveFlow, validate } from "./writes.ts"
+
+export type FlowWebOptions = {
+  root: string
+  port?: number
+  host?: string
+  token?: string
+  write?: boolean
+  version?: string
+  log?: (line: string) => void
+  pingMs?: number
+}
+export type FlowWebHandle = { url: string; port: number; token: string; close: () => Promise<void> }
+
+const URL_MAX = 2048
+const SOURCE_BODY_MAX = 2 * 1024 * 1024 + 4096
+const GESTURE_BODY_MAX = 256 * 1024
+const TOKEN = /^[A-Za-z0-9_-]{22,128}$/
+const TOKEN_PARAMS = ["t", "token", "access_token"]
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"])
+
+const digest = (text: string) => createHash("sha256").update(text).digest()
+
+export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHandle> {
+  const root = resolve(options.root)
+  const host = options.host ?? "127.0.0.1"
+  if (!LOOPBACK.has(host)) throw new Error(`openflow web serves this machine only: use 127.0.0.1, localhost or ::1, not ${host}. To reach it from elsewhere, use an SSH tunnel.`)
+  const token = options.token ?? randomBytes(16).toString("base64url")
+  if (!TOKEN.test(token)) throw new Error("The token must be 22 to 128 characters of A-Z, a-z, 0-9, - and _.")
+  const expected = digest(`Bearer ${token}`)
+  const write = options.write ?? false
+  const runs = createRunIndex(root)
+  const context: ReadContext = { root, write, version: options.version ?? "0.0.0", runs }
+  const stream = createStream({ root, runs, pingMs: options.pingMs })
+  const gesture = createGestures(root)
+  const bundle = () => loadExpoBundle(undefined, "flow-app.json")
+  let port = 0
+
+  const requireWrite = (req: IncomingMessage) => {
+    const site = req.headers["sec-fetch-site"]
+    if (req.headers.origin !== `http://${req.headers.host}` || (site !== undefined && site !== "same-origin")) {
+      throw new HttpError(403, "bad_origin", "Changes are accepted only from this server's own page.")
+    }
+  }
+  const writable = (req: IncomingMessage) => {
+    requireWrite(req)
+    if (!write) throw new HttpError(403, "read_only", "This server is read-only.", { next: "Start it in write mode to make changes." })
+  }
+
+  const api = async (req: IncomingMessage, parts: string[], query: URLSearchParams): Promise<Reply> => {
+    const method = req.method ?? "GET"
+    if (method === "GET" || method === "HEAD") {
+      const found = await handleRead(context, parts, query)
+      if (found) return found
+    } else if (method === "PUT" && parts.length === 2 && parts[0] === "flows") {
+      writable(req)
+      return saveFlow(root, parts[1]!, await readJson(req, SOURCE_BODY_MAX))
+    } else if (method === "POST" && parts.length === 1 && parts[0] === "validate") {
+      requireWrite(req)
+      return validate(root, await readJson(req, SOURCE_BODY_MAX))
+    } else if (method === "POST" && parts.length === 1 && parts[0] === "gesture") {
+      writable(req)
+      return gesture(await readJson(req, GESTURE_BODY_MAX))
+    } else throw new HttpError(405, "method_not_allowed", "Not allowed here.")
+    throw new HttpError(404, "not_found", "Nothing is here.")
+  }
+
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
+    const raw = req.url ?? "/"
+    if (raw.length > URL_MAX) throw new HttpError(414, "uri_too_long", "The address is too long.")
+    if (!isLocalRequest(req.headers, port, host, req.socket.remoteAddress)) throw new HttpError(403, "bad_host", "Open the address that openflow web printed.")
+    let url: URL
+    let parts: string[]
+    try {
+      url = new URL(raw, "http://local")
+      parts = url.pathname.split("/").map(decodeURIComponent)
+    } catch { throw new HttpError(400, "bad_url", "The address cannot be read.") }
+    if (TOKEN_PARAMS.some((name) => url.searchParams.has(name))) throw new HttpError(401, "token_in_query", "A token is never accepted in the address.")
+    if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
+      if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "method_not_allowed", "Not allowed here.")
+      // The bundle has no icon; an empty answer keeps the console clean.
+      if (url.pathname === "/favicon.ico") res.writeHead(204, SECURITY).end()
+      else serveExpo(req, res, url.pathname, bundle)
+      return
+    }
+    if (!timingSafeEqual(digest(req.headers.authorization ?? ""), expected)) throw new HttpError(401, "unauthorized", "This request has no valid token.")
+    if (parts[2] !== "flow") throw new HttpError(404, "not_found", "Nothing is here.")
+    const rest = parts.slice(3)
+    if (req.method === "GET" && rest.length === 1 && rest[0] === "stream") return stream.add(req, res)
+    sendJson(res, await api(req, rest, url.searchParams))
+  }
+
+  const server = createServer((req, res) => {
+    handle(req, res).catch((error) => {
+      if (!(error instanceof HttpError)) options.log?.(`openflow web: ${req.method} ${req.url?.split("?")[0]}: ${(error as Error).stack ?? error}`)
+      if (res.headersSent) return res.destroy()
+      const known = error instanceof HttpError ? error : new HttpError(500, "internal", "The server failed to answer.")
+      // An unread body would be parsed as the next request, so the connection ends with this reply.
+      if (!req.complete) res.setHeader("Connection", "close")
+      sendJson(res, errorReply(known))
+      req.resume()
+    })
+  })
+  server.requestTimeout = 30_000
+  await new Promise<void>((done, fail) => {
+    server.once("error", fail)
+    server.listen(options.port ?? 0, host, () => { server.off("error", fail); done() })
+  })
+  port = (server.address() as { port: number }).port
+  const url = `http://${host === "::1" ? "[::1]" : host}:${port}/#t=${token}`
+  const close = async () => {
+    stream.close()
+    await new Promise<void>((done) => {
+      server.close(() => done())
+      server.closeAllConnections()
+    })
+  }
+  return { url, port, token, close }
+}

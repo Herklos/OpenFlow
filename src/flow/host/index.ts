@@ -1,0 +1,196 @@
+// The process that runs flows. It holds .flows/.lock, applies the inbox, fires triggers and prunes old runs.
+import { mkdirSync, readdirSync, statSync, watch, type FSWatcher } from "node:fs"
+import { join } from "node:path"
+import { acquireLock, LockHeld, readLock, type Lock } from "../../lock.ts"
+import { loadConfig, loadFlows } from "../def/index.ts"
+import { createProviders, skillText } from "../providers/index.ts"
+import { Engine } from "../run/index.ts"
+import type { AgentProvider, FlowsConfig, LoadedFlow } from "../types.ts"
+import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
+import { pruneRuns } from "./prune.ts"
+import { Triggers } from "./triggers.ts"
+
+export { gestureResult, sendGesture } from "./inbox.ts"
+
+const POLL_MS = 1000
+const PRUNE_MS = 60 * 60 * 1000
+
+export class HostRunning extends Error {
+  readonly pid?: number
+  constructor(pid?: number) {
+    super(`another openflow host${pid === undefined ? "" : ` (pid ${pid})`} holds .flows/.lock`)
+    this.name = "HostRunning"
+    this.pid = pid
+  }
+}
+
+export type HostOptions = {
+  root: string
+  log?: (line: string) => void
+  now?: () => Date
+  /** Off for a host that only carries one run. */
+  schedule?: boolean
+}
+
+export type Host = { engine: Engine; close(): Promise<void> }
+
+export function hostStatus(root: string): { running: boolean; pid?: number } {
+  let owner: { pid: number } | undefined
+  try { owner = readLock(join(root, ".flows")) } catch { owner = undefined }
+  return owner ? { running: true, pid: owner.pid } : { running: false }
+}
+
+const errorsOf = (problems: { path: string; message: string; severity: string }[]) =>
+  problems.filter((p) => p.severity === "error").map((p) => `${p.path || "config.yaml"}: ${p.message}`).join("; ")
+
+/** Changes when a file that matters changes. */
+function signature(root: string): string {
+  const out: string[] = []
+  const add = (path: string) => {
+    try {
+      const stat = statSync(path)
+      out.push(`${path}:${stat.mtimeMs}:${stat.size}`)
+    } catch { /* missing */ }
+  }
+  add(join(root, ".flows", "config.yaml"))
+  for (const dir of ["flows", "prompts", "skills"]) {
+    try {
+      for (const name of readdirSync(join(root, ".flows", dir), { recursive: true })) add(join(root, ".flows", dir, String(name)))
+    } catch { /* missing */ }
+  }
+  return out.sort().join("\n")
+}
+
+/** Keeps the instance of an unchanged provider. Running work holds the old object, so replaced ones close with the host. */
+function providerSet(root: string, log: (line: string) => void) {
+  const live = new Map<string, AgentProvider>()
+  const keys = new Map<string, string>()
+  const retired: AgentProvider[] = []
+  return {
+    live,
+    update(config: FlowsConfig) {
+      const fresh = createProviders(config, { root, log })
+      for (const name of [...live.keys()]) {
+        if (fresh.has(name)) continue
+        retired.push(live.get(name)!)
+        live.delete(name)
+        keys.delete(name)
+      }
+      for (const [name, provider] of fresh) {
+        const key = JSON.stringify([config.providers[name], config.sandbox])
+        if (keys.get(name) === key) continue
+        const old = live.get(name)
+        if (old) retired.push(old)
+        live.set(name, provider)
+        keys.set(name, key)
+      }
+    },
+    async close() {
+      await Promise.allSettled([...retired, ...live.values()].map((provider) => provider.close?.()))
+    },
+  }
+}
+
+export async function startHost(options: HostOptions): Promise<Host> {
+  const { root } = options
+  const log = options.log ?? (() => {})
+  const now = options.now ?? (() => new Date())
+  const flowsDir = join(root, ".flows")
+  try { statSync(flowsDir) } catch { throw new Error(`no .flows/ in ${root}: run openflow init`) }
+  let lock: Lock
+  try { lock = acquireLock(flowsDir) } catch (e) {
+    if (e instanceof LockHeld) throw new HostRunning(e.owner?.pid)
+    throw e
+  }
+
+  let engine: Engine | undefined
+  const providers = providerSet(root, log)
+  try {
+    const first = loadConfig(root)
+    if (errorsOf(first.problems)) throw new Error(errorsOf(first.problems))
+    let config = first.config
+    let flows: LoadedFlow[] = loadFlows(root, config)
+    let seen = signature(root)
+    providers.update(config)
+
+    engine = new Engine({ root, config: () => config, providers: providers.live, skillText: (name) => skillText(root, name), now })
+    const running = engine
+    const reload = () => {
+      const next = signature(root)
+      if (next === seen) return
+      seen = next
+      const loaded = loadConfig(root)
+      const broken = errorsOf(loaded.problems)
+      if (broken) log(`config not reloaded: ${broken}`)
+      else {
+        config = loaded.config
+        providers.update(config)
+      }
+      flows = loadFlows(root, config)
+    }
+
+    mkdirSync(inboxDir(root), { recursive: true })
+    await running.open()
+
+    const triggers = new Triggers(root, log)
+    let pruned = 0
+    const housekeeping = () => {
+      const at = now().getTime()
+      if (at - pruned < PRUNE_MS) return
+      pruned = at
+      pruneInbox(root, Date.now())
+      for (const id of pruneRuns(root, config.runs.keep_days, at, log)) log(`pruned ${id}`)
+    }
+
+    let closed = false
+    let busy: Promise<void> | undefined
+    let again = false
+    const work = async () => {
+      do {
+        again = false
+        try {
+          reload()
+          await drainInbox(root, (gesture) => running.apply(gesture), log)
+          if (options.schedule !== false && !closed) {
+            await triggers.tick(flows, now(), (flow, inputs, run) =>
+              running.apply({ type: "start", flow, inputs, run, trigger: "schedule" as "manual" }))
+          }
+          housekeeping()
+        } catch (e) {
+          log(`host: ${(e as Error).message}`)
+        }
+      } while (again && !closed)
+    }
+    const kick = () => {
+      if (closed) return
+      if (busy) { again = true; return }
+      busy = work().finally(() => { busy = undefined })
+    }
+
+    kick()
+    await busy
+    const poll = setInterval(kick, POLL_MS)
+    let watcher: FSWatcher | undefined
+    try {
+      watcher = watch(inboxDir(root), kick)
+      watcher.on("error", () => watcher?.close())
+    } catch { /* the poll covers it */ }
+
+    let done: Promise<void> | undefined
+    const close = () => done ??= (async () => {
+      closed = true
+      clearInterval(poll)
+      watcher?.close()
+      await busy
+      await running.close()
+      await providers.close()
+      lock.release()
+    })()
+    return { engine: running, close }
+  } catch (e) {
+    await engine?.close()
+    await providers.close()
+    lock.release()
+    throw e
+  }
+}

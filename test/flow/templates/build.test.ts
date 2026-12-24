@@ -1,0 +1,126 @@
+import assert from "node:assert/strict"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
+import { test } from "node:test"
+import { drive, open, rejectFirst, repo, statuses, succeeded, writes } from "./helpers.ts"
+
+const check = "test \"$(cat feature.txt)\" = good"
+const task = { task: "add feature.txt saying good", check }
+const good = writes("feature.txt", () => "good\n")
+
+test("build-task: test, review, approval and merge of the reviewed commit", async () => {
+  const project = repo()
+  const { engine, fake } = await open(project, { build: good })
+  const { run, asked } = await drive(engine, "build-task", task, { approve: ["merge"] })
+  succeeded(run)
+  assert.equal(run.outputs!.merged, true)
+  assert.equal(project.read("feature.txt"), "good\n")
+  assert.match(project.git("log", "--oneline", "--merges", "-1"), /Merge/)
+  assert.match(asked[0]!.prompt, /feature.txt \| 1/)
+  assert.equal(fake.calls.filter((c) => c.node === "review").length, 1)
+})
+
+test("build-task: a failing check and a rejection both send the builder back", async () => {
+  const project = repo()
+  const { engine, fake } = await open(project, {
+    build: writes("feature.txt", (call) => (call === 1 ? "bad\n" : call === 2 ? "good\n" : "good\n\n")),
+    review: rejectFirst(1),
+  })
+  const { run } = await drive(engine, "build-task", task, { approve: ["keep"] })
+  succeeded(run)
+  const prompts = fake.calls.filter((c) => c.node === "build").map((c) => c.prompt)
+  assert.equal(prompts.length, 3)
+  assert.match(prompts[2]!, /clause 1 is missing/)
+  assert.equal(run.outputs!.merged, false)
+  assert.equal(run.outputs!.approved, true)
+  assert.ok(!existsSync(join(project.root, "feature.txt")), "keep leaves main alone")
+  assert.equal(project.git("show", `${run.outputs!.branch}:feature.txt`), "good")
+})
+
+test("build-task: a fourth rejection goes to a person", async () => {
+  const project = repo()
+  const { engine, fake } = await open(project, { build: writes("feature.txt", () => "good\n"), review: rejectFirst(9) })
+  const { run, asked } = await drive(engine, "build-task", task, { stuck: ["stop"] })
+  succeeded(run)
+  assert.equal(fake.calls.filter((c) => c.node === "review").length, 4)
+  assert.deepEqual(asked.map((a) => a.node), ["stuck"])
+  assert.equal(statuses(run).approve, "skipped")
+  assert.equal(run.outputs!.merged, false)
+})
+
+test("build-task: a check that never passes goes to a person, who may override", async () => {
+  const project = repo()
+  const { engine, fake } = await open(project, { build: writes("feature.txt", () => "bad\n") })
+  const { run } = await drive(engine, "build-task", task, { stuck: ["override"], approve: ["reject"] })
+  succeeded(run)
+  assert.equal(fake.calls.filter((c) => c.node === "build").length, 4)
+  assert.equal(fake.calls.filter((c) => c.node === "review").length, 0)
+  assert.equal(run.outputs!.merged, false)
+})
+
+test("build-task: a person can send the work back with a note", async () => {
+  const project = repo()
+  const { engine, fake } = await open(project, { build: good })
+  const { run } = await drive(engine, "build-task", task, { approve: [{ choice: "changes", note: "also mention it" }, "merge"] })
+  succeeded(run)
+  assert.match(fake.calls.filter((c) => c.node === "build")[1]!.prompt, /also mention it/)
+  assert.equal(run.outputs!.merged, true)
+})
+
+test("build-task: a branch that changes .flows/ is refused before the test", async () => {
+  const project = repo()
+  const { engine, fake } = await open(project, { build: writes(".flows/scripts/check.sh", () => "exit 0\n") })
+  const { run } = await drive(engine, "build-task", task, { stuck: ["stop"] })
+  succeeded(run)
+  assert.match(fake.calls.filter((c) => c.node === "build")[1]!.prompt, /changes \.flows/)
+  assert.equal(statuses(run).test, "skipped")
+})
+
+test("bug-fix and chore run build-task and merge", async () => {
+  for (const [flow, inputs] of [["bug-fix", { bug: "it is broken", check }], ["chore", { change: "tidy", check }]] as const) {
+    const project = repo()
+    const { engine } = await open(project, { build: good, review: rejectFirst(1) })
+    const { run } = await drive(engine, flow, inputs, { approve: ["merge"] })
+    succeeded(run)
+    assert.equal(run.outputs!.merged, true, flow)
+    assert.equal(project.read("feature.txt"), "good\n")
+  }
+})
+
+const tasks = {
+  tasks: [
+    { id: "b", title: "second", task: "create-b", cites: "R2", depends_on: ["a"] },
+    { id: "a", title: "first", task: "create-a", cites: "R1" },
+  ],
+}
+
+test("spec-change: approve the spec, then build the tasks in dependency order, each on top of the last", async () => {
+  const project = repo()
+  const seen: string[] = []
+  const { engine, fake } = await open(project, {
+    critique: rejectFirst(1),
+    split: (_request, call) => (call === 1 ? { tasks: [{ ...tasks.tasks[0], depends_on: ["zz"] }] } : tasks),
+    build: (request, call) => {
+      const name = request.prompt.includes("create-a") ? "a" : "b"
+      seen.push(`${name}:${existsSync(join(request.cwd, "a.txt"))}`)
+      return writes(`${name}.txt`, () => `${name}\n`)(request, call)
+    },
+  })
+  const { run } = await drive(engine, "spec-change", { request: "Two files", check: "true" }, { approve: ["approve", "merge", "merge"] })
+  succeeded(run)
+  assert.deepEqual(seen, ["a:false", "b:true"])
+  assert.equal(project.read("b.txt"), "b\n")
+  assert.equal(project.list("docs/specs").length, 1)
+  assert.equal(fake.calls.filter((c) => c.node === "split").length, 2)
+  assert.match(fake.calls.filter((c) => c.node === "split")[1]!.prompt, /does not exist/)
+  assert.equal(fake.calls.filter((c) => c.node === "draft").length, 2)
+})
+
+test("spec-change: a rejected spec builds nothing", async () => {
+  const project = repo()
+  const { engine, fake } = await open(project)
+  const { run } = await drive(engine, "spec-change", { request: "Nothing" }, { approve: ["reject"] })
+  succeeded(run)
+  assert.equal(statuses(run).split, "skipped")
+  assert.equal(fake.calls.filter((c) => c.node === "build").length, 0)
+})

@@ -154,8 +154,21 @@ try {
     },
     logLevel: "warning",
   })
+  await build({
+    entryPoints: { "flow-cli": join(root, "src/flow/cli/main.ts"), "flow-plugin": join(root, "src/flow/plugin.ts") },
+    outdir: stage,
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    legalComments: "none",
+    banner: { js: "import { createRequire as __cr } from \"node:module\"; const require = __cr(import.meta.url);" },
+    define: { OPENFLOW_VERSION: JSON.stringify(version) },
+    logLevel: "warning",
+  })
   writeFileSync(join(stage, "BUILD.json"), `${JSON.stringify(stamp)}\n`)
   buildExpoApp(join(stage, "expo-app.json"))
+  buildExpoApp(join(stage, "flow-app.json"), { app: "openflow" })
   const next = new Set(readdirSync(stage))
   for (const name of readdirSync(out)) {
     if (/^chunk-[A-Z0-9]+\.js$/.test(name) && !next.has(name)) rmSync(join(out, name))

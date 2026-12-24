@@ -11,7 +11,7 @@ export const NODE_W = 224
 export const NODE_H = 92
 /** Narrow screens show a column, with cards slim enough for two side by side. */
 export const NODE_W_TB = 184
-const GAP_RANK = { lr: 176, tb: 76 }
+const GAP_RANK = { lr: 132, tb: 76 }
 const GAP_SIDE = { lr: 28, tb: 16 }
 const VIRTUAL = 28
 const MARGIN = 24

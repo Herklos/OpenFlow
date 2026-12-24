@@ -1,0 +1,85 @@
+version: 1
+title: Release
+description: Check the tree, write release notes, have them reviewed, get approval, save them and optionally tag.
+inputs:
+  version: { type: string, required: true, description: "Tag name, such as v1.2.0" }
+  check: { type: string, default: npm test }
+nodes:
+  checks:
+    type: script
+    file: release-checks.sh
+    on_interrupt: rerun
+    timeout: 30m
+    env: { VERSION: "{{ inputs.version }}", CHECK: "{{ inputs.check }}" }
+  notes:
+    type: agent
+    model: xai/grok-4.5
+    skills: [draft]
+    session: continue
+    prompt: |
+      Write release notes for {{ inputs.version }} from these commits. Start with `# {{ inputs.version }}`.
+      List only what the commits show.
+      {{ nodes.checks.output.stdout }}
+
+      Notes to fix (empty on the first pass):
+      {{ nodes.review.output.verdict == 'reject' ? nodes.review.output.notes : '' }}
+      {{ nodes.approve.output.choice == 'changes' ? nodes.approve.output.note : '' }}
+  review:
+    type: agent
+    model: openai/gpt-6.2-sol
+    skills: [verify]
+    independent_of: notes
+    prompt: |
+      Check these release notes against the commits. Is anything missing, wrong or claimed without a commit?
+      Commits:
+      {{ nodes.checks.output.stdout }}
+      Notes:
+      {{ nodes.notes.output.text }}
+    output:
+      type: object
+      required: [verdict, notes]
+      properties:
+        verdict: { type: string, enum: [accept, reject] }
+        notes: { type: string }
+  stuck:
+    type: human
+    prompt: "The notes were rejected three times: {{ nodes.review.output.notes }}"
+    options:
+      - { id: override, label: Go on to approval anyway }
+      - { id: stop, label: Stop, recommended: true }
+  approve:
+    type: human
+    prompt: |
+      Release {{ inputs.version }}? The checks passed.
+
+      {{ nodes.notes.output.text }}
+    options:
+      - { id: tag, label: Save the notes and create the tag }
+      - { id: notes, label: Save the notes only }
+      - { id: changes, label: Send back with a note }
+      - { id: reject, label: Reject }
+  save:
+    type: script
+    file: save-doc.sh
+    output_as: json
+    stdin: "{{ nodes.notes.output.text }}"
+    env: { DIR: docs/releases, TITLE: "{{ inputs.version }}" }
+  tag:
+    type: script
+    file: tag.sh
+    env:
+      VERSION: "{{ inputs.version }}"
+      CHECKED: "{{ nodes.checks.output.stderr }}"
+      NOTES_COMMIT: "{{ nodes.save.output.commit }}"
+edges:
+  - checks -> notes -> review
+  - { from: review, to: notes, when: "output.verdict == 'reject'", loop: { max: 3 } }
+  - { from: review, to: stuck, on: exhausted }
+  - { from: review, to: approve, when: "output.verdict == 'accept'" }
+  - { from: stuck, to: approve, when: "output.choice == 'override'" }
+  - { from: approve, to: notes, when: "output.choice == 'changes'", loop: { max: 5 } }
+  - { from: approve, to: save, when: "output.choice == 'tag' || output.choice == 'notes'" }
+  - { from: save, to: tag, when: "nodes.approve.output.choice == 'tag'" }
+outputs:
+  path: nodes.save.output.path
+  tagged: "nodes.tag.status == 'succeeded'"

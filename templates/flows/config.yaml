@@ -1,0 +1,76 @@
+# OpenFlow config. This file, flows/, prompts/, scripts/ and skills/ belong in git.
+version: 1
+max_runs: 4
+max_executions: 4
+
+# The provider of every agent node that does not name one. Set it to `mock` to try
+# every flow with no model and no network: the mock answers with the smallest value
+# that fits the node's output schema, so reviews accept and task lists are empty.
+default_provider: opencode
+
+providers:
+  opencode:
+    type: opencode
+  mock:
+    type: mock
+
+  # Command providers run a CLI once per turn. To use one, uncomment it, set
+  # default_provider to its name, and change the `model:` lines in flows/*.yaml:
+  # they name opencode models (provider/model). A review node must use a model of
+  # another family than the author (independent_of), so one vendor alone is refused
+  # with same_family.
+  #
+  # Claude Code. These flags are the ones `claude --help` lists (-p, --output-format,
+  # --model, --permission-mode, --resume). result, session_id and total_cost_usd are
+  # the fields of its JSON result. The sandbox drops variables it was not told about:
+  # add ANTHROPIC_* to sandbox.env_allow if you sign in with an API key.
+  # claude:
+  #   type: command
+  #   command: [claude, -p, --output-format, json, --model, "{model}", --permission-mode, acceptEdits]
+  #   prompt: stdin
+  #   result: json
+  #   result_path: result
+  #   session_path: session_id
+  #   cost_path: total_cost_usd
+  #   resume_args: [--resume, "{session}"]
+  #
+  # Codex CLI. NOT CHECKED here (codex was not installed): check these flags with
+  # `codex exec --help` before use.
+  # codex:
+  #   type: command
+  #   command: [codex, exec, --model, "{model}", "-"]
+  #   prompt: stdin
+  #   result: text
+  #
+  # Gemini CLI. NOT CHECKED here (gemini was not installed): check these flags with
+  # `gemini --help` before use.
+  # gemini:
+  #   type: command
+  #   command: [gemini, --model, "{model}"]
+  #   prompt: stdin
+  #   result: text
+
+# model reference (provider/model) -> family; the independence rule compares families, never model names
+families:
+  - { contains: claude, family: anthropic }
+  - { contains: gpt, family: openai }
+  - { contains: codex, family: openai }
+  - { contains: gemini, family: google }
+  - { contains: grok, family: xai }
+  - { contains: qwen, family: qwen }
+  - { contains: llama, family: llama }
+  - { contains: mistral, family: mistral }
+
+# Where worktrees go (default: a sibling directory, <project>-flows) and what they
+# start from (default: the current branch).
+# worktrees_dir: ../my-project-flows
+# base_branch: main
+
+runs:
+  keep_days: 30
+
+sandbox:
+  network: allow
+  env_allow: []
+  deny_read: []
+  allow_read: []

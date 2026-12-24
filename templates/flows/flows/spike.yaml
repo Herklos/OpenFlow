@@ -1,0 +1,39 @@
+version: 1
+title: Spike
+description: Investigate a question and report findings. Code changes stay in a throwaway worktree.
+inputs:
+  question: { type: string, required: true }
+nodes:
+  investigate:
+    type: agent
+    model: xai/grok-4.5
+    skills: [plan]
+    isolation: worktree
+    session: continue
+    prompt: |
+      Investigate this question. You may try things in your working directory; none of it is kept.
+      Reply with a Markdown report starting with a `#` title: findings, what you ruled out, what to try next.
+      {{ inputs.question }}
+
+      Note from the person (empty on the first pass):
+      {{ nodes.approve.output.note }}
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.investigate.output.text }}
+    options:
+      - { id: approve, label: Accept and save }
+      - { id: changes, label: Dig further }
+      - { id: reject, label: Drop it }
+  save:
+    type: script
+    file: save-doc.sh
+    output_as: json
+    stdin: "{{ nodes.investigate.output.text }}"
+    env: { DIR: docs/spikes, TITLE: "{{ slice(inputs.question, 0, 60) }}" }
+edges:
+  - investigate -> approve
+  - { from: approve, to: investigate, when: "output.choice == 'changes'", loop: { max: 3 } }
+  - { from: approve, to: save, when: "output.choice == 'approve'" }
+outputs:
+  path: nodes.save.output.path

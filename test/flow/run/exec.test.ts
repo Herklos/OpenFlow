@@ -1,7 +1,7 @@
 // The executors: scripts, agents, worktrees and large outputs.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { nodeDir, readEvents, readRun } from "../../../src/flow/run/index.ts"
@@ -82,6 +82,26 @@ nodes:
   assert.equal(run.status, "failed")
   assert.equal(run.error!.code, sandboxUsable() ? "exit_code" : "sandbox_unavailable")
   assert.equal(existsSync(join(p.root, ".flows", "nope")), false)
+})
+
+test("a sandboxed script can use an interpreter that is not a shell", async () => {
+  if (!sandboxUsable()) return
+  const p = project({
+    f: `
+version: 1
+nodes:
+  inline: { type: script, shell: node, run: "console.log(process.argv.at(-1))", args: ["it's one"], sandbox: true }
+  file: { type: script, shell: node, file: x.mjs, args: [two], sandbox: true }
+  sh: { type: script, run: 'echo "$1"', args: [three], sandbox: true }
+edges: [inline -> file -> sh]
+`,
+  })
+  mkdirSync(join(p.root, ".flows", "scripts"), { recursive: true })
+  writeFileSync(join(p.root, ".flows", "scripts", "x.mjs"), "console.log(process.argv[2])\n")
+  const e = await p.engine()
+  const run = await finished(e, await start(e, "f"))
+  assert.equal(run.status, "succeeded", JSON.stringify(run.error))
+  assert.deepEqual(["inline", "file", "sh"].map((id) => (run.nodes[id]!.output as { stdout: string }).stdout.trim()), ["it's one", "two", "three"])
 })
 
 test("agent output: skills and contract in the prompt, last JSON wins, one repair turn", async () => {

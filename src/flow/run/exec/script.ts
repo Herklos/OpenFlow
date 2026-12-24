@@ -1,7 +1,7 @@
 // Script nodes: a process group of its own, output to log.txt, bounded capture, killed as a group.
 import { spawn } from "node:child_process"
 import { accessSync, constants, createWriteStream, mkdirSync, writeFileSync } from "node:fs"
-import { join, resolve, sep } from "node:path"
+import { basename, join, resolve, sep } from "node:path"
 import { gitEnv } from "../../../root.ts"
 import { readDenies, sandboxEnv, sandboxUsable, wrapShell } from "../../../sandbox.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
@@ -37,6 +37,10 @@ function usable(network: "allow" | "deny"): boolean {
 }
 
 const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
+
+const isShell = (bin: string) => /^(?:ba|da|z|k|a)?sh$/.test(basename(bin))
+/** How an interpreter takes a program as an argument. */
+const evalFlag = (bin: string) => /^(?:node|bun|ruby|perl)$/.test(basename(bin)) ? "-e" : "-c"
 
 class Tail {
   private parts: Buffer[] = []
@@ -77,18 +81,15 @@ function prepare(job: ScriptJob) {
   const base = job.tree ?? root
   const cwd = node.cwd ? resolve(base, render(node.cwd)) : base
   const args = node.args.map(render)
-  let command: string
   let argv: string[]
   if (node.run !== undefined) {
     const script = textOf(renderTemplate(node.run, scope, { shell: true }))
-    argv = [node.shell, "-c", script, node.shell, ...args]
-    command = args.length ? `set -- ${args.map(quote).join(" ")}\n${script}` : script
+    argv = evalFlag(node.shell) === "-e" ? [node.shell, "-e", script, ...args] : [node.shell, "-c", script, ...(isShell(node.shell) ? [node.shell] : []), ...args]
   } else {
     const scripts = join(root, ".flows", "scripts")
     const file = resolve(scripts, node.file!)
     if (!file.startsWith(scripts + sep)) throw new Error("file must stay under .flows/scripts/")
     argv = executable(file) ? [file, ...args] : [node.shell, file, ...args]
-    command = argv.map(quote).join(" ")
   }
   if (node.sandbox) {
     const sb = job.config.sandbox
@@ -97,7 +98,7 @@ function prepare(job: ScriptJob) {
     const deny = readDenies(env, sb.deny_read, sb.allow_read).active
     const opts = { network: sb.network, env_allow: [...sb.env_allow, "OPENFLOW_*", ...Object.keys(own)] }
     Object.assign(env, sandboxEnv(protectedDirs, process.platform, deny, opts))
-    argv = ["/bin/sh", "-c", wrapShell(command, node.shell, protectedDirs, process.platform, deny, opts)]
+    argv = ["/bin/sh", "-c", wrapShell(`exec ${argv.map(quote).join(" ")}`, "/bin/sh", protectedDirs, process.platform, deny, opts)]
   }
   return { refused: false as const, argv, cwd, env, dir, stdin: node.stdin === undefined ? undefined : render(node.stdin) }
 }

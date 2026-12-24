@@ -1,0 +1,27 @@
+version: 1
+title: Product discovery
+description: Research a question, then write a reviewed and approved brief from it.
+inputs:
+  question: { type: string, required: true }
+nodes:
+  research:
+    type: agent
+    model: xai/grok-4.7
+    skills: [plan]
+    prompt: |
+      Investigate this product question using the repository and the material it holds. Change nothing.
+      Give findings, the source of each, and what you could not find out.
+      {{ inputs.question }}
+  brief:
+    type: flow
+    flow: decision-record
+    inputs:
+      kind: product discovery brief
+      dir: docs/discovery
+      request: "{{ inputs.question }}"
+      context: "{{ nodes.research.output.text }}"
+edges:
+  - research -> brief
+outputs:
+  approved: nodes.brief.output.approved
+  path: nodes.brief.output.path

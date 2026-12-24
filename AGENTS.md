@@ -1,6 +1,8 @@
 # AGENTS.md
 
-This repository holds OpenBoard: a board of records, workflows, claims, independent verification and approvals, for opencode V2 agents, stored as files under `.board/`.
+This repository is OpenFlow, a graph-based flow runner built on a fork of OpenBoard. OpenFlow lives in `src/flow/` (`def` parses, `run` is the engine, `providers`, `host`, `cli`, `web`), `apps/openflow/`, `templates/flows/` and `test/flow/`; its spec is `docs/FLOWS.md`, and a change of behaviour changes that file too. Run its tests with `node --test "test/flow/**/*.test.ts"`. Never write a project's `.flows/runs/`, `.flows/inbox/` or `.flows/state/` by hand.
+
+It also holds OpenBoard: a board of records, workflows, claims, independent verification and approvals, for opencode V2 agents, stored as files under `.board/`.
 
 - Work through the `board_*` tools. Never write under `.board/`.
 - `npm test` runs the tests with Node 22.18 or later; the few that need the bundle build it themselves (`npm run build`, esbuild, devDependency only). TypeScript runs in strip-only mode: no enums, no parameter properties, `import type` for types, `.ts` extensions in imports.

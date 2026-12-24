@@ -1,13 +1,14 @@
 // The only OpenFlow file that opencode loads. It never runs the engine: reads go through the files under .flows/,
 // writes are gesture files in .flows/inbox/ that the process holding .flows/.lock applies.
 import { randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { boardRoot } from "../root.ts"
 import { effectiveSandboxDirs, ENV_NAME, protectedPaths, readDenies, sandboxEnv, sandboxStatus, shellEffect, wrapShell, writesProtected, type Rule } from "../sandbox.ts"
 import { loadConfig, loadFlows } from "./def/index.ts"
+import { writeGesture } from "./host/inbox.ts"
 import { listRuns, readRun } from "./run/index.ts"
-import type { Gesture, RunState } from "./types.ts"
+import type { RunState } from "./types.ts"
 
 const str = (description: string) => ({ type: "string", description })
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false })
@@ -16,16 +17,6 @@ const refusal = (error: string, message: string) => new Error(JSON.stringify({ e
 const runId = () => {
   const stamp = new Date().toISOString().replace(/[-:]/g, "")
   return `r-${stamp.slice(0, 8)}-${stamp.slice(9, 15)}-${randomBytes(2).toString("hex")}`
-}
-
-export function writeGesture(root: string, gesture: Gesture): string {
-  const inbox = join(root, ".flows", "inbox")
-  mkdirSync(inbox, { recursive: true })
-  const name = `${Date.now()}-${randomBytes(4).toString("hex")}.json`
-  const temp = join(inbox, `.${name}.tmp`)
-  writeFileSync(temp, JSON.stringify(gesture), { flag: "wx" })
-  renameSync(temp, join(inbox, name))
-  return name
 }
 
 const brief = (run: RunState) => ({ id: run.id, flow: run.flow, title: run.title, status: run.status, created_at: run.created_at, ended_at: run.ended_at })

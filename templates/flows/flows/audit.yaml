@@ -1,0 +1,38 @@
+version: 1
+title: Audit
+description: Audit a deployment, a subsystem or a practice, and save the approved report.
+inputs:
+  subject: { type: string, required: true }
+nodes:
+  audit:
+    type: agent
+    model: openai/gpt-6.2-sol
+    skills: [verify]
+    session: continue
+    prompt: |
+      Audit this and change nothing: {{ inputs.subject }}
+      Reply with a Markdown report starting with a `#` title: what was checked, the command or file
+      that shows each finding, the severity, and what was not checked.
+
+      Note from the person (empty on the first pass):
+      {{ nodes.approve.output.note }}
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.audit.output.text }}
+    options:
+      - { id: approve, label: Approve and save }
+      - { id: changes, label: Send back with a note }
+      - { id: reject, label: Reject }
+  save:
+    type: script
+    file: save-doc.sh
+    output_as: json
+    stdin: "{{ nodes.audit.output.text }}"
+    env: { DIR: docs/audits, TITLE: "{{ slice(inputs.subject, 0, 60) }}" }
+edges:
+  - audit -> approve
+  - { from: approve, to: audit, when: "output.choice == 'changes'", loop: { max: 3 } }
+  - { from: approve, to: save, when: "output.choice == 'approve'" }
+outputs:
+  path: nodes.save.output.path

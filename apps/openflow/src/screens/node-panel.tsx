@@ -38,7 +38,7 @@ export function NodePanel({ run, node, state }: { run: RunState; node: FlowNode;
   const { theme } = useTheme()
   const flow = useFlow()
   const { send, busy, error } = useGesture()
-  const now = useNow(state.status === "running")
+  const now = useNow(state.status === "running" || state.status === "waiting")
   const [item, setItem] = useState(0)
   const requests = state.status === "waiting" || state.status === "interrupted" ? requestsFor(run, node, state, flow.needs) : []
   const attempts = state.attempts
@@ -91,7 +91,7 @@ export function NodePanel({ run, node, state }: { run: RunState; node: FlowNode;
       {state.visit && (node.type === "agent" || node.type === "script") ? (
         <LogTail run={run.id} node={node.id} visit={state.visit} index={node.for_each ? item : undefined} active={state.status === "running"} revision={runKey(flow.live, run.id)} />
       ) : null}
-      {attempts.length ? (
+      {attempts.length && node.type !== "human" ? (
         <Section title="Attempts">
           {attempts.map((a, i) => (
             <View key={i} style={{ gap: 2 }}>

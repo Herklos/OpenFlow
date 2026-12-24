@@ -1,0 +1,67 @@
+version: 1
+title: Specification change
+description: Write and approve a specification, split it into tasks, then build the tasks one after another in dependency order.
+inputs:
+  request: { type: string, required: true }
+  check: { type: string, default: npm test }
+nodes:
+  spec:
+    type: flow
+    flow: decision-record
+    inputs: { kind: specification, dir: docs/specs, request: "{{ inputs.request }}" }
+  split:
+    type: agent
+    model: xai/grok-4.5
+    skills: [plan]
+    session: continue
+    prompt: |
+      Split this approved specification into tasks. Do not add or change requirements.
+      Give every task a short unique `id`, a `title`, the `task` with one testable acceptance sentence,
+      `cites` (the requirement lines it serves) and `depends_on` (ids of tasks that must be merged first).
+
+      {{ nodes.spec.output.text }}
+
+      Problem with your last list (empty on the first pass):
+      {{ nodes.order.output.exit_code ? nodes.order.output.stderr : '' }}
+    output:
+      type: object
+      required: [tasks]
+      properties:
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [id, title, task, cites]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              task: { type: string }
+              cites: { type: string }
+              depends_on: { type: array, items: { type: string } }
+  order:
+    type: script
+    title: Order the tasks by dependency
+    run: 'node "$OPENFLOW_ROOT/.flows/scripts/order-tasks.mjs"'
+    stdin: "{{ json(nodes.split.output.tasks) }}"
+    output_as: json
+    on_interrupt: rerun
+  tasks:
+    type: flow
+    flow: build-task
+    # One at a time: each worktree starts from the branch as it is after the merge of the task before.
+    for_each: { items: nodes.order.output, max_parallel: 1 }
+    inputs:
+      check: "{{ inputs.check }}"
+      task: |
+        {{ item.title }}
+        {{ item.task }}
+        Requirement served: {{ item.cites }}
+        Depends on: {{ join(item.depends_on, ', ') }} (if one of these is not in your branch, say so and stop)
+        The whole specification is in {{ nodes.spec.output.path }}.
+edges:
+  - { from: spec, to: split, when: "output.approved" }
+  - split -> order -> tasks
+  - { from: order, to: split, on: failure, loop: { max: 2 } }
+outputs:
+  spec: nodes.spec.output.path
+  tasks: nodes.tasks.output

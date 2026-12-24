@@ -90,13 +90,11 @@ export function RunScreen() {
   const [tab, setTab] = useState<"graph" | "timeline">("graph")
   const [picked, setPicked] = useState<{ run: string; node: string } | null>(null)
   const run = found.data?.run
-  // On a wide screen, open on the node that needs looking at; on a narrow one the graph comes first.
+  // Until a node is picked, a wide screen follows the one that needs looking at; a narrow one shows the graph.
   useEffect(() => {
-    if (!run || picked?.run === run.id) return
-    if (wanted) setPicked({ run: run.id, node: wanted })
-    else if (side) setPicked({ run: run.id, node: needsLook(run) })
-  }, [run, side, wanted, picked?.run])
-  const selected = run && picked?.run === run.id ? picked.node : ""
+    if (run && wanted && picked?.run !== run.id) setPicked({ run: run.id, node: wanted })
+  }, [run, wanted, picked?.run])
+  const selected = run && picked?.run === run.id ? picked.node : run && side && !wanted ? needsLook(run) : ""
   const select = (node: string) => setPicked(run ? { run: run.id, node } : null)
   const node = run?.def.nodes.find((n) => n.id === selected)
   const state = run && node ? run.nodes[node.id] ?? { id: node.id, status: "pending" as const, visit: 0, attempts: [], children: [] } : null

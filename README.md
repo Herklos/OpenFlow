@@ -1,3 +1,49 @@
+# OpenFlow
+
+Automate flows, processes and procedures with graphs of agents, scripts and people. One instance runs any number of flows at once, and everything is saved in the repo under `.flows/`.
+
+![A run waiting for a person: plan, build, test and review are done, and review sent the work back once](docs/img/flow-run.png)
+
+A flow is a YAML file. Its nodes run an agent, a script, a question for a person, another flow, a computed value or a wait. Its edges choose what comes next, with conditions, failure paths and bounded loops. Each agent node has its own provider, model, fallbacks, prompt, skills, output schema, worktree and retries.
+
+```yaml
+version: 1
+inputs:
+  issue: { type: string, required: true }
+nodes:
+  build: { type: agent, model: xai/grok-4.7, skills: [build], isolation: worktree, prompt: "Fix: {{ inputs.issue }}" }
+  test: { type: script, run: npm test, worktree_of: build }
+  approve: { type: human, prompt: "Merge {{ nodes.build.worktree.branch }}?" }
+edges:
+  - build -> test -> approve
+  - { from: test, to: build, on: failure, loop: 3 }
+```
+
+## Try it
+
+Node 22.18 or later. From this checkout:
+
+```sh
+npm ci && npm run build
+export PATH="$PWD/bin:$PATH"
+cd /path/to/your/repo
+openflow init
+openflow run hello --input name=Paul   # needs no model
+openflow up                            # host and web page
+```
+
+Agent nodes use opencode by default, so install opencode and sign in to a provider first. `config.yaml` also shows other agent command lines and a mock provider. Scripts are sandboxed by default (bubblewrap on Linux, Seatbelt on macOS); `openflow doctor` says what is missing.
+
+`openflow init --list` lists the 15 ready-made flows: build a task, fix a bug, spec to tasks, decision record, discovery, roadmap, release, deploy, incident, audit and more.
+
+- [docs/FLOWS.md](docs/FLOWS.md): the format and exactly how a run moves.
+- [docs/PORTING.md](docs/PORTING.md): how each OpenBoard workflow maps to a flow, and what is not covered yet.
+- [docs/BACKLOG.md](docs/BACKLOG.md): ideas not built.
+
+OpenFlow is a fork of [OpenBoard](https://github.com/Herklos/OpenBoard). The board is still here, unchanged, as the `openboard` command. Its README follows.
+
+---
+
 # OpenBoard
 
 A local board where agents do the work and a person approves it. The journal stays in the repo.

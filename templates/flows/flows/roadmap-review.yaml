@@ -1,0 +1,36 @@
+version: 1
+title: Weekly roadmap review
+description: Every Monday, summarize progress against the roadmap for a person to accept.
+triggers:
+  - { type: schedule, cron: "0 9 * * 1" }
+nodes:
+  gather:
+    type: script
+    file: gather.sh
+    args: [activity]
+    on_interrupt: rerun
+  summarize:
+    type: agent
+    model: xai/grok-4.5
+    skills: [plan]
+    session: continue
+    prompt: |
+      Summarize progress against the roadmap: what moved this week, what is late, what is at risk
+      and what you would change. Start with a `#` title. Change nothing.
+      {{ nodes.gather.output.stdout }}
+  approve:
+    type: human
+    prompt: |
+      {{ nodes.summarize.output.text }}
+    options:
+      - { id: accept, label: Accept and save }
+      - { id: dismiss, label: Dismiss }
+  save:
+    type: script
+    file: save-doc.sh
+    output_as: json
+    stdin: "{{ nodes.summarize.output.text }}"
+    env: { DIR: docs/reviews, TITLE: roadmap review }
+edges:
+  - gather -> summarize -> approve
+  - { from: approve, to: save, when: "output.choice == 'accept'" }

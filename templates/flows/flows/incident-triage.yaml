@@ -1,0 +1,34 @@
+version: 1
+title: Incident triage
+description: Write up an incident, have it verified and approved, then decide whether to start a fix.
+inputs:
+  incident: { type: string, required: true, description: "What happened, with logs or messages" }
+  check: { type: string, default: npm test }
+nodes:
+  report:
+    type: flow
+    flow: decision-record
+    inputs:
+      kind: incident report (impact, timeline, cause or suspects, action items)
+      dir: docs/incidents
+      request: "{{ inputs.incident }}"
+  follow:
+    type: human
+    prompt: |
+      The report is saved in {{ nodes.report.output.path }}. Start a fix now?
+    options:
+      - { id: fix, label: Start a bug fix }
+      - { id: done, label: No, recommended: true }
+  fix:
+    type: flow
+    flow: bug-fix
+    inputs:
+      check: "{{ inputs.check }}"
+      bug: "{{ inputs.incident }}"
+      actual: "See the incident report in {{ nodes.report.output.path }}"
+edges:
+  - { from: report, to: follow, when: "output.approved" }
+  - { from: follow, to: fix, when: "output.choice == 'fix'" }
+outputs:
+  path: nodes.report.output.path
+  fixed: nodes.fix.output.merged

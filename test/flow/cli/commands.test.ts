@@ -1,0 +1,83 @@
+import assert from "node:assert/strict"
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { spawnSync } from "node:child_process"
+import { test, type TestContext } from "node:test"
+import { ASK, MAIN, project } from "./helpers.ts"
+
+const TEMPLATES = {
+  "config.yaml": "version: 1\ndefault_provider: mock\nproviders: { mock: { type: mock } }\n",
+  "flows/one.yaml": "version: 1\ntitle: First\nnodes:\n  a: { type: agent, provider: mock, prompt_file: a.md, skills: [s] }\n  b: { type: flow, flow: two }\n",
+  "flows/two.yaml": "version: 1\nnodes:\n  c: { type: script, file: c.sh }\n  d: { type: script, run: 'sh \"$OPENFLOW_ROOT/.flows/scripts/d.sh\"' }\n",
+  "flows/other.yaml": "version: 1\nnodes:\n  x: { type: script, file: x.sh }\n",
+  "prompts/a.md": "a",
+  "scripts/c.sh": "true",
+  "scripts/d.sh": "true",
+  "scripts/x.sh": "true",
+  "skills/s/SKILL.md": "skill",
+}
+
+function setup(t: TestContext) {
+  const base = mkdtempSync(join(tmpdir(), "openflow-init-"))
+  t.after(() => rmSync(base, { recursive: true, force: true }))
+  const templates = join(base, "templates")
+  for (const [path, text] of Object.entries(TEMPLATES)) {
+    mkdirSync(dirname(join(templates, path)), { recursive: true })
+    writeFileSync(join(templates, path), text)
+  }
+  const dir = join(base, "project")
+  const cli = (args: string[]) => {
+    const r = spawnSync(process.execPath, [MAIN, ...args], { cwd: base, encoding: "utf8", env: { ...process.env, OPENFLOW_TEMPLATES: templates } })
+    return { code: r.status, out: r.stdout, err: r.stderr }
+  }
+  const read = (path: string) => readFileSync(join(dir, path), "utf8")
+  return { dir, templates, cli, read }
+}
+
+test("init copies the templates, keeps edited files and records what it wrote", (t) => {
+  const { dir, templates, cli, read } = setup(t)
+  const first = cli(["init", dir])
+  assert.equal(first.code, 0, first.err)
+  assert.equal(read(".flows/flows/other.yaml"), TEMPLATES["flows/other.yaml"])
+  assert.equal(read(".gitignore"), ".flows/runs/\n.flows/inbox/\n.flows/state/\n.flows/.lock\n")
+  assert.ok(JSON.parse(read(".flows/install.json")).files[".flows/config.yaml"])
+
+  writeFileSync(join(dir, ".flows/prompts/a.md"), "mine")
+  writeFileSync(join(templates, "prompts/a.md"), "newer")
+  writeFileSync(join(templates, "scripts/c.sh"), "newer")
+  const second = cli(["init", dir])
+  assert.match(second.out, /skipped +\.flows\/scripts\/c\.sh: a newer version/)
+  const forced = cli(["init", dir, "--force"])
+  assert.match(forced.out, /updated +\.flows\/scripts\/c\.sh/)
+  assert.match(forced.out, /skipped +\.flows\/prompts\/a\.md: modified since install/)
+  assert.equal(read(".flows/prompts/a.md"), "mine")
+  assert.equal(read(".gitignore").split("\n").filter((l) => l === ".flows/runs/").length, 1)
+  assert.match(cli(["init", "--list"]).out, /one +First/)
+})
+
+test("init --template copies one flow and what it refers to", (t) => {
+  const { dir, cli, read } = setup(t)
+  const done = cli(["init", dir, "--template", "one"])
+  assert.equal(done.code, 0, done.err)
+  const files = Object.keys(JSON.parse(read(".flows/install.json")).files).filter((p) => p.startsWith(".flows/")).sort()
+  assert.deepEqual(files, [".flows/config.yaml", ".flows/flows/one.yaml", ".flows/flows/two.yaml", ".flows/prompts/a.md",
+    ".flows/scripts/c.sh", ".flows/scripts/d.sh", ".flows/skills/s/SKILL.md"])
+  assert.match(cli(["init", dir, "--template", "none"]).err, /no template none/)
+})
+
+test("validate, list, show, providers, version and help", (t) => {
+  const p = project(t, { ask: ASK })
+  assert.equal(p.cli(["validate"]).code, 0)
+  assert.match(p.cli(["list"]).out, /ask +3 nodes/)
+  assert.match(p.cli(["show", "ask"]).out, /hello -> ask/)
+  assert.match(p.cli(["providers"]).out, /mock +mock .*default.*ok/)
+  p.write(".flows/flows/broken.yaml", "version: 1\ntriggers: [{ type: schedule, cron: '99 * * * *' }]\nnodes:\n  a: { type: set, values: {} }\n")
+  const bad = p.cli(["validate", "broken"])
+  assert.equal(bad.code, 1)
+  assert.match(bad.out, /triggers\.0\.cron: cron minute/)
+  assert.match(p.cli(["--version"]).out, /^openflow \d+\.\d+\.\d+\n$/)
+  assert.match(p.cli(["--help"]).out, /openflow up/)
+  assert.equal(p.cli(["nope"]).code, 1)
+  assert.match(p.cli(["needs"]).out, /nothing waits/)
+})

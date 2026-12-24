@@ -1,0 +1,77 @@
+// Schedule triggers. The last fire of each one is kept in .flows/state/triggers.json.
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { readRun, type Applied } from "../run/index.ts"
+import type { Json, LoadedFlow, Trigger } from "../types.ts"
+import { nextMatch, parseCron } from "./cron.ts"
+import { newId } from "./inbox.ts"
+
+export type Fired = { last: string; run?: string }
+export type Start = (flow: string, inputs: Record<string, Json>, run: string) => Promise<Applied>
+
+const ENDED = new Set(["succeeded", "failed", "cancelled"])
+
+export class Triggers {
+  private root: string
+  private file: string
+  private state: Record<string, Fired>
+  private log: (line: string) => void
+  private reported = new Set<string>()
+
+  constructor(root: string, log: (line: string) => void) {
+    this.root = root
+    this.log = log
+    this.file = join(root, ".flows", "state", "triggers.json")
+    try { this.state = JSON.parse(readFileSync(this.file, "utf8")) as Record<string, Fired> } catch { this.state = {} }
+  }
+
+  private save() {
+    mkdirSync(join(this.root, ".flows", "state"), { recursive: true })
+    const temp = `${this.file}.${process.pid}.tmp`
+    writeFileSync(temp, JSON.stringify(this.state, null, 2))
+    renameSync(temp, this.file)
+  }
+
+  private due(trigger: Trigger, last: Date, now: Date): boolean {
+    if (trigger.every_ms !== undefined) return now.getTime() - last.getTime() >= trigger.every_ms
+    return !!nextMatch(parseCron(trigger.cron!), last, now)
+  }
+
+  private busy(run?: string): boolean {
+    if (!run) return false
+    try {
+      const found = readRun(this.root, run)
+      return !!found && !ENDED.has(found.status)
+    } catch { return false }
+  }
+
+  /** A trigger seen for the first time counts from now. A slot missed several times fires once. */
+  async tick(flows: LoadedFlow[], now: Date, start: Start): Promise<void> {
+    for (const flow of flows) {
+      for (const [i, trigger] of (flow.def?.triggers ?? []).entries()) {
+        const key = `${flow.name}#${i}:${trigger.cron ?? trigger.every_ms}`
+        try {
+          const known = this.state[key]
+          if (!known || Date.parse(known.last) > now.getTime()) {
+            this.state[key] = { last: now.toISOString(), run: known?.run }
+            this.save()
+            continue
+          }
+          if (!this.due(trigger, new Date(known.last), now)) continue
+          const overlap = this.busy(known.run)
+          const run = overlap ? known.run : newId(now)
+          // Saved first: a crash here loses one firing and never repeats one.
+          this.state[key] = { last: now.toISOString(), run }
+          this.save()
+          if (overlap) continue
+          const result = await start(flow.name, trigger.inputs, run!)
+          if (!result.ok) this.log(`trigger of ${flow.name}: ${result.message}`)
+        } catch (e) {
+          const line = `trigger of ${flow.name}: ${(e as Error).message}`
+          if (!this.reported.has(line)) this.log(line)
+          this.reported.add(line)
+        }
+      }
+    }
+  }
+}

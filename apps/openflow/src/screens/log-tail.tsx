@@ -27,10 +27,12 @@ export function LogTail({ run, node, visit, index, active, revision }: { run: st
       try {
         const part = await client.get<LogPayload>(`/runs/${encodeURIComponent(run)}/log${query({ node, visit, index, offset: offset.current })}`)
         if (stopped) return
+        // A character still being written leaves bytes behind that cannot be read yet: wait for them.
+        const moved = part.next > offset.current
         offset.current = part.next
         if (part.text) setText((have) => appendLog(have, part.text))
         setError("")
-        if (part.next < part.size) timer = setTimeout(read, 0)
+        if (moved && part.next < part.size) timer = setTimeout(read, 0)
         else if (active) timer = setTimeout(read, 2000)
       } catch (failure) {
         if (!stopped && (failure as ApiError).status !== 404) setError((failure as ApiError).message)
