@@ -8,13 +8,13 @@ export const errorText = (error: { code: string; message: string }): string => (
 /** A step without a title is named by its id, in words: `no_criteria` reads "No criteria". */
 export const nodeTitle = (node: Pick<FlowNode, "id" | "title">): string => node.title ?? plainName(node.id)
 
-export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record" }
+export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record", chat: "Conversation" }
 
 const recordDetail = (action: string, kind: string): string => `${action.replace(/^./, (c) => c.toUpperCase())} ${kind}`.trim()
 
 /** The one line under a node title: what will do the work. */
 export function nodeDetail(node: FlowNode, model?: string): string {
-  if (node.type === "agent") {
+  if (node.type === "agent" || node.type === "chat") {
     const used = model ?? node.model
     if (!used) return node.provider
     return used.startsWith(`${node.provider}/`) ? used : `${used} via ${node.provider}`
@@ -26,6 +26,7 @@ export function nodeDetail(node: FlowNode, model?: string): string {
   if (node.type === "http") return `${node.method} ${node.url}`
   if (node.type === "tool") return `${node.tool} on ${node.connection}`
   if (node.type === "record") return recordDetail(node.action, node.kind)
+  if (node.type === "chat") return node.options.map((o) => o.label).join(", ")
   return Object.keys(node.values).join(", ")
 }
 

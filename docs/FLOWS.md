@@ -112,7 +112,7 @@ A list is the model and then its fallbacks, which go before the node's own `fall
 
 `{{ expr }}` inside a string is replaced; a string that is exactly one `{{ expr }}` keeps the value's type. `when`, `for_each.items` and `outputs` strings take a bare expression (`outputs` also takes templates).
 
-Scope: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|artifacts`, `run.id|flow`, `state.<key>` (see Keeping things between runs), `item` and `index` under `for_each`, and on an edge `output`, `status` and `error` of the source node.
+Scope: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|artifacts|messages`, `run.id|flow`, `state.<key>` (see Keeping things between runs), `item` and `index` under `for_each`, and on an edge `output`, `status` and `error` of the source node.
 
 Grammar: literals (`'x'`, `"x"`, numbers, `true`, `false`, `null`, `[a, b]`), paths with `.name`, `[0]` (also written `.0`), `['key']`, operators `|| && ! == != < <= > >= in + - * / %`, ternary, and the functions `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice` and those below. No assignment, no host access. A missing path is `null`, never an error. A template prints `null` as an empty string and objects as JSON. In an agent's `prompt` and `system`, a `human` prompt and a record `body`, a line that holds only one placeholder which gives empty text is left out, so `{{ inputs.urgent ? 'Answer today.' : '' }}` on its own line leaves no gap. Scripts and every other value keep the line.
 
@@ -166,6 +166,31 @@ An option may have `when`, an expression read when the question is asked (with `
 An option may also have `requires: [field, ...]`, such as `{ id: reject, requires: [reason] }`: choosing it needs those fields filled in (empty text and an empty list do not count), otherwise the answer is refused and nothing is journaled. The option in the question carries `requires`, so a page can show it. An `on_due` option that requires a field needs a default written out for it.
 
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
+
+## Conversations: the `chat` node
+
+A person and an agent talk until the person ends it.
+
+```yaml
+- id: interview
+  type: chat
+  prompt: "Find out what {{ inputs.name }} needs. Ask one question at a time."
+  opens: agent            # who speaks first: agent (default) or person
+  output: { type: object, required: [summary], properties: { summary: { type: string } } }
+  options: [ { id: done, label: This is right }, { id: drop, label: Drop it } ]   # default: done
+  max_turns: 40
+```
+
+`prompt` is the instructions of the agent, not a message to the person. The node also takes what an agent node does to choose and run a model (`provider`, `model`, `fallback_models`, `agent`, `system`, `skills`, `env`, `access`, `worktree_of`, `retry`, `timeout` and `idle_timeout` per reply, `for_each`), and `assignee`, `due` and `remind` of a human node, counted from the first question. It has no `on_due`, `independent_of` or `isolation`, and its options take no `when` or `requires`.
+
+- While it is the person's turn the node waits like a `human` node: it is listed in `needs`, its question is the agent's last reply, and the run holds no place. A notification goes out for the first turn, for a failed turn, for a result to confirm and for the reminder, not for every reply.
+- The person answers with `say`, or ends with one of `options` (`decide`). What is said while the agent replies is kept and answered in the next turn, all of it at once. An option can not be chosen while the agent is at work.
+- With `output`, the agent writes it from the conversation after the choice. The person sees it and confirms with a choice, or says what to change and the talk goes on.
+- The node's output is `{choice, turns, ...output}`; `turns` counts the agent's replies. `nodes.<id>.messages` is the conversation as `{by, text, at}` (one list per item under `for_each`). A loop that starts the node again starts a new conversation.
+- Each reply is an attempt: caps, budgets, suspended providers, retries and interruption apply as for an agent node. A turn that still fails after its retries does not fail the run: the error is shown, and `say` or `retry <run>` tries again.
+- After `max_turns` replies nothing more can be said and the person chooses.
+- The provider's session is continued and told the new messages only. When it can not be continued (lost, or a command without `{session}`), the whole conversation is replayed into a new one from the journal. What a person writes is never read as a template.
+- A chat in a subflow is answered from the parent run, as its questions are; an item of a fan-out is named by `--index`.
 
 ## How a run moves
 
@@ -388,6 +413,7 @@ cases:
 | `{output}` | agent, script, subflow, set, record, http, tool | the node's output. It must fit the output schema; an agent without one gives `{text}`; a text script gives `{stdout, stderr, exit_code}`, missing keys filled in; a subflow gives its `outputs` |
 | `{fail, code}` | the same | the attempt fails with this message. A number as `code` is a script's exit code, a string the error code. A failed script has the message as `stderr` |
 | `{choice, note, fields}` | human | the answer |
+| `{says, choice, output}` | chat | the person says each of `says`, one per turn, then chooses `choice` (else the recommended or first option); `output` is what the agent writes, confirmed with the same choice. All may be left out |
 | `{due: true}` | human with `on_due` | nobody answers and the date passes |
 | `{run: true}` | script, subflow, record | run it for real |
 
@@ -401,7 +427,7 @@ When every case of a file runs, a coverage line names the nodes and edges none o
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `write_sent` (node, visit, index?, attempt). `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt). `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_finished` carries `skipped`, the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
 
@@ -416,6 +442,8 @@ A run is named by its id, by a unique start or end of it, or by `last` (the newe
 With no host running, `decide`, `resume` and `retry` start one for that run (it fires no schedules), apply the gesture, follow the run from its top to its end or to the next question, and exit with the codes of `run`: 0 succeeded, 1 failed, 3 waiting for a person. A run that only waits for a date more than 5 minutes away is left: they say until when, exit 3, and `openflow up` carries it on (`run` does the same). A run of a flow without `outputs:` prints the output of its last node in short: a record as its id and title, a text as its first line. Like `run`, that host also carries the other unfinished runs and waits for them. `pause` and `cancel` apply and return without starting any node. `--detach` queues the gesture for the next host instead (exit 2). With a host running, gestures go to it as before. A gesture the run cannot take is refused before anything is queued: `retry` of a run that has not ended, `resume` of one that is not paused, `pause` or `cancel` of a finished one. With no host, a subflow run cannot be paused: pause its parent.
 
 `decide <run> <choice>`, with no node, answers the question of the run or of its subflows when only one waits. For a question asked inside a subflow, the parent run also takes its node's name or the flow node that called (`--index` picks the item of a `for_each` node); when more than one waits, the command of each is printed. `status` shows the duration, model, tokens and cost of each node (subflows included, and in the total of the run; the duration counts from the first start, also after a retry), and under `next:` the commands that move the run on, those of questions asked in its subflows included. `log <run> <node>` prints the log, or with `--prompt` or `--output` what the agent was asked and what the node returned; `--visit n` picks an earlier visit. `needs` prints each question in full with its command. `list` shows required inputs, triggers and the last run of each flow. `show <flow> --mermaid` prints the graph as Mermaid.
+
+`talk <run> [node]` holds the conversation of a `chat` node in the terminal: type a message, `/done` or another option id (words after it are a note), `/retry` after a failed turn, or `/quit` to leave it waiting; lines may be piped in. `say <run> [node] "text"` sends one message and, like `decide`, carries the run on and prints the reply (exit 3 while it is the person's turn). `run` in a terminal also asks at a conversation. The gesture is `say {run, node, index?, text}`, also for the web.
 
 `add` and `packs` are under Packs.
 
