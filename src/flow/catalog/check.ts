@@ -1,5 +1,5 @@
 // What can be said about a sign-in and the models flows name.
-import { asksModel, type Talker } from "../talk/node.ts"
+import { asksModel, namedBy, type Talker } from "../talk/node.ts"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { PROVIDER_ENV } from "../../credentials.ts"
@@ -17,7 +17,8 @@ export function nextStep(id: string, offer?: Pick<ProviderOffer, "env" | "login"
 
 /** The models a node may call with an opencode provider, names resolved, with the name that led to each. */
 export function modelsOf(node: Talker, config: FlowsConfig): { model: string; via?: string }[] {
-  const asked = [node.model ?? config.providers[node.provider]?.model, ...node.fallback_models].filter((m): m is string => !!m)
+  const preset = node.model === undefined ? config.providers[node.provider]?.model : undefined
+  const asked = [...(preset ? [preset] : []), ...namedBy(node)]
   return asked.flatMap((name) => (config.models && Object.hasOwn(config.models, name) ? config.models[name]!.map((model) => ({ model, via: name })) : [{ model: name }]))
 }
 

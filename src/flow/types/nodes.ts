@@ -58,7 +58,7 @@ export type ConnectionGrant = { name: string; tools?: string[]; write: "refuse" 
 /** `standing` is the body of the role, pinned with the run; the role's settings are already on the node. */
 export type RoleUse = { role?: string; standing?: string }
 
-export type Judge = RoleUse & { provider: string; model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
+export type Judge = RoleUse & { model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
 /** Several attempts at one agent step, of which one is picked. */
 export type Proposals = {
   count: number

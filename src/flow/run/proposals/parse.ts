@@ -1,7 +1,7 @@
 // `proposals:` on an agent node.
 import { at, knownKeys, Reader } from "../../def/check.ts"
 import { isObject } from "../../def/expr-eval.ts"
-import { inline, providerName, skillNames, type NodeContext } from "../../def/nodes.ts"
+import { inline, skillNames, type NodeContext } from "../../def/nodes.ts"
 import { checkExpression, checkTemplate } from "../../def/refs.ts"
 import { roleAt } from "../../roles/apply.ts"
 import { merge } from "../../roles/load.ts"
@@ -9,9 +9,9 @@ import type { AgentNode, Judge, Json, Proposals } from "../../types.ts"
 
 export const MAX_PROPOSALS = 8
 const PICKS = ["judge", "person", "first_valid"] as const
-const JUDGE_KEYS = ["role", "provider", "model", "fallback_models", "system", "system_file", "prompt", "prompt_file", "skills"]
+const JUDGE_KEYS = ["role", "model", "fallback_models", "system", "system_file", "prompt", "prompt_file", "skills"]
 
-function judge(ctx: NodeContext, path: string, raw: Json | undefined, node: AgentNode, item: boolean): Judge | undefined {
+function judge(ctx: NodeContext, path: string, raw: Json | undefined, item: boolean): Judge | undefined {
   if (!isObject(raw)) return void ctx.problems.error(path, "needs a map such as { prompt: \"Which one is clearest?\" }")
   knownKeys(ctx.problems, path, raw, JUDGE_KEYS)
   const role = roleAt(ctx, at(path, "role"), raw.role)
@@ -22,7 +22,6 @@ function judge(ctx: NodeContext, path: string, raw: Json | undefined, node: Agen
   const system = inline(ctx, reader, "system")
   for (const [key, value] of [["prompt", prompt], ["system", system]] as const) if (value) checkTemplate(ctx, at(path, key), value, { item })
   const found: Judge = {
-    provider: reader.get("provider") === undefined ? node.provider : providerName(ctx, reader),
     fallback_models: reader.strings("fallback_models") ?? [],
     skills: skillNames(ctx, reader),
     prompt,
@@ -62,7 +61,7 @@ export function parseProposals(ctx: NodeContext, node: Reader, agent: AgentNode,
       found.check = check
     }
   } else if (check !== undefined) problems.error(at(path, "check"), "goes with pick: first_valid")
-  if (pick === "judge") found.judge = judge(ctx, at(path, "judge"), raw.judge, agent, item)
+  if (pick === "judge") found.judge = judge(ctx, at(path, "judge"), raw.judge, item)
   else if (raw.judge !== undefined) problems.error(at(path, "judge"), "goes with pick: judge")
 
   if (agent.for_each) problems.error(path, "cannot be used with for_each: put the fan-out in a flow of its own, and the proposals in that")

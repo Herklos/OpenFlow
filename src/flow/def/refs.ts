@@ -10,7 +10,7 @@ export type Allowed = { item?: boolean; edge?: boolean; record?: boolean; secret
 /** `refs` collects what was read, to check it against the output schemas once every node is parsed. */
 export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; /** Keys some set node saves. */ saved?: Set<string>; refs?: { path: string; ref: string }[] }
 
-const NODE_FIELDS = ["output", "status", "error", "visit", "worktree", "failed", "artifacts", "messages"]
+const NODE_FIELDS = ["output", "status", "error", "visit", "worktree", "failed", "artifacts", "messages", "proposals"]
 
 export function checkExpression(ctx: RefContext, path: string, expression: string, allowed: Allowed = {}): void {
   let found: string[]

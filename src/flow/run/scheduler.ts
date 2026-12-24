@@ -3,6 +3,7 @@ import { chatOf } from "../talk/transcript.ts"
 import { asksModel, type Talker } from "../talk/node.ts"
 import { forwardIn, out, startNodes } from "../def/index.ts"
 import type { FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
+import { isPicker, isProposing, settled as proposed, totalUnits, variant } from "./proposals/units.ts"
 import { duePlan } from "./state/due.ts"
 import { TERMINAL, unitKey, type Fold, type NodeMeta, type Unit } from "./fold.ts"
 
@@ -81,6 +82,8 @@ export function retryAt(node: FlowNode, unit: Unit): number {
   return Date.parse(unit.ended_at!) + Math.max(node.retry.delay_ms * node.retry.backoff ** (unit.failures - 1), unit.error?.retry_after_ms ?? 0)
 }
 
+const unitsOf = (node: FlowNode, meta: NodeMeta): number => (node.for_each ? (meta.items?.length ?? 0) : isProposing(node) ? totalUnits(node, meta) : 1)
+
 export function plan(fold: Fold, world: World): Plan {
   const run = fold.run
   const result: Plan = { blocked: false }
@@ -112,14 +115,14 @@ export function plan(fold: Fold, world: World): Plan {
     const meta = fold.nodes[node.id]!
     if (!meta.active) continue
     const units = Object.values(meta.units)
-    const total = node.for_each ? (meta.items?.length ?? 0) : 1
+    const total = unitsOf(node, meta)
     for (const unit of units) {
       const at = { node: node.id, index: unit.index }
       const talk = node.type === "chat" ? chatOf(run.nodes[node.id]!, unit.index) : undefined
       // Neither the person's turn nor the agent's: ask the person.
       if (node.type === "chat" && ((unit.state === "running" && !unit.request && !talk?.replying) || spent(node, unit))) return give({ t: "chat_wait", ...at })
       if (unit.state === "running") {
-        if (node.timeout_ms !== undefined && unit.request?.kind !== "tool" && (node.type !== "chat" || talk?.replying)) {
+        if (node.timeout_ms !== undefined && unit.request?.kind !== "tool" && !unit.request?.picking && (node.type !== "chat" || talk?.replying)) {
           const deadline = Date.parse(unit.started_at!) + node.timeout_ms + (unit.waited ?? 0)
           if (deadline <= world.now) return give({ t: "fail_unit", ...at, error: { code: "timeout", message: `timed out after ${node.timeout_ms} ms` } })
           wake(deadline)
@@ -180,11 +183,12 @@ export function plan(fold: Fold, world: World): Plan {
           else wake(at)
         }
       }
-      const total = node.for_each ? (meta.items?.length ?? 0) : 1
+      const total = unitsOf(node, meta)
       let open = units.filter((u) => u.state !== "done" && !exhaustedUnit(node, u)).length
       const never = unreachableItems(node, meta)
       for (let i = 0; i < total; i++) {
-        const index = node.for_each ? i : undefined
+        const index = node.for_each || isProposing(node) ? i : undefined
+        if (isProposing(node) && isPicker(node, i) && !proposed(node, meta)) continue
         if (meta.units[unitKey(index)] || never.has(i)) continue
         if (meta.needs && !meta.needs[i]!.every((j) => meta.units[unitKey(j)]?.state === "done")) continue
         if (node.for_each && open >= node.for_each.max_parallel) break
@@ -192,7 +196,7 @@ export function plan(fold: Fold, world: World): Plan {
         open++
       }
       if (!due.length) continue
-      if ((executes(node) && (world.executing >= world.config.max_executions || world.executingHere >= run.def.concurrency)) || (asksModel(node) && world.waits?.(node))) {
+      if ((executes(node) && (world.executing >= world.config.max_executions || world.executingHere >= run.def.concurrency)) || (asksModel(node) && world.waits?.(isProposing(node) ? variant(node, meta, due[0]!) : node))) {
         result.blocked = true
         continue
       }

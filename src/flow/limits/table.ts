@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { cachedCatalog } from "../catalog/cache.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import type { FlowsConfig, LoadedFlow } from "../types.ts"
+import { namedBy } from "../talk/node.ts"
 import { readCaps } from "./caps.ts"
 import { Ledger } from "./ledger.ts"
 import type { LevelKind } from "./levels.ts"
@@ -28,7 +29,7 @@ export function providersUsed(config: FlowsConfig, flows: LoadedFlow[], fallback
   return flows.flatMap((flow) => (flow.def?.nodes ?? []).flatMap((node) => {
     if (node.type !== "agent") return []
     const own = node.model ?? config.providers[node.provider]?.model
-    const names = [own, ...node.fallback_models].flatMap((m) => (m !== undefined && config.models && Object.hasOwn(config.models, m) ? config.models[m]! : [m]))
+    const names = [...new Set([own, ...namedBy(node)])].flatMap((m) => (m !== undefined && config.models && Object.hasOwn(config.models, m) ? config.models[m]! : [m]))
     const type = config.providers[node.provider]?.type
     return names.map((name) => {
       const model = name ?? (type === "opencode" ? fallback : undefined)

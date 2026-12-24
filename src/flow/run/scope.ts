@@ -12,6 +12,7 @@ export function scopeOf(fold: Fold, node?: string, index?: number, now = (node =
   for (const state of Object.values(run.nodes)) {
     const worktree = fold.nodes[state.id]!.worktrees[unitKey(index)] ?? state.worktree
     nodes[state.id] = { output: state.output ?? null, status: state.status, error: (state.error as Json | undefined) ?? null, visit: state.visit, worktree: (worktree as Json | undefined) ?? null, failed: (state.failed as Json | undefined) ?? [], artifacts: (state.artifacts as Json | undefined) ?? [] }
+    if (state.proposals) (nodes[state.id] as Scope).proposals = state.proposals.map(({ id, output, model, picked, why }) => ({ id, output: output ?? null, model: model ?? null, picked: !!picked, why: why ?? null }))
     if (state.chat) (nodes[state.id] as Scope).messages = messagesOf(state, index, fold.run.def.nodes.find((n) => n.id === state.id)!.for_each !== undefined)
   }
   const scope: Scope = atTime({ inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow }, state: fold.state ?? {} }, now)

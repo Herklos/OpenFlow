@@ -1,4 +1,5 @@
 // State is a pure fold of the journal. RunState is what others see; `Fold.nodes` is the scheduler's bookkeeping.
+import { pickProposal, proposalsOf } from "./proposals/fold.ts"
 import { foldChat, restartChats, stopReplies } from "../talk/transcript.ts"
 import { remember, restore, type Previous } from "./items/remember.ts"
 import type { Artifact, Attempt, FlowDef, FlowEvent, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
@@ -48,6 +49,10 @@ export type NodeMeta = {
   once?: string[]
   /** The first visit since a loop sent the work back: what earlier visits created is not taken over. */
   since?: number
+  /** Proposals: `order[0]` is the unit that is `A`. */
+  order?: number[]
+  /** The worktree of the proposal the last visit picked: the next visit starts from its branch. */
+  picked?: Worktree
 }
 
 export type Fold = {
@@ -159,7 +164,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   const d = event.data as any
   const node: NodeState | undefined = typeof d.node === "string" ? run.nodes[d.node] : undefined
   const meta: NodeMeta | undefined = node ? fold.nodes[node.id] : undefined
-  const unit: Unit | undefined = meta?.units[unitKey(d.index)]
+  let unit: Unit | undefined = meta?.units[unitKey(d.index)]
   const current = !!node && node.visit === d.visit && !!meta?.active
   run.seq = event.seq
   fold.at = ts
@@ -234,6 +239,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     // Journals before 0.16 have no `now`: the event says when.
     meta.now = d.now ?? ts
     meta.once = d.once
+    meta.order = d.order
+    delete node.proposals
     node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0 } : undefined
     delete node.failed
     delete node.artifacts
@@ -267,7 +274,9 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       unit.failures--
       unit.state = "approved"
     }
-  } else if (event.type === "node_waiting" && node && meta && current && unit) {
+  } else if (event.type === "node_waiting" && node && meta && current && (unit || d.request?.picking)) {
+    // A person picking a proposal is a unit of its own, with no attempt.
+    unit ??= meta.units[unitKey(d.index)] = { index: d.index, state: "running", attempts: 0, failures: 0 }
     if (d.request) {
       unit.request = d.request
       unit.reminded = false
@@ -309,6 +318,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     node.ended_at = ts
     node.request = undefined
     meta.active = false
+    if (d.picked) pickProposal(node, meta, d.picked)
   } else if (event.type === "node_skipped" && node) {
     node.status = "skipped"
     node.ended_at = ts
@@ -360,6 +370,7 @@ function deriveNode(node: NodeState, meta: NodeMeta, paused: boolean) {
   const artifacts = units.flatMap((u) => u.artifacts ?? []).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
   if (artifacts.length) node.artifacts = artifacts
   if (!meta.active) return
+  if (meta.order) proposalsOf(node, meta)
   node.request = units.find((u) => u.request)?.request
   if (units.some((u) => u.state === "running" && !waits(u))) node.status = "running"
   else if (units.some(waits)) node.status = "waiting"

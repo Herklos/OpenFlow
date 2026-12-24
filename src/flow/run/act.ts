@@ -16,6 +16,8 @@ import { createChild, finishAttempt, launch } from "./launch.ts"
 import type { Host, Live, Position } from "./live.ts"
 import type { Action } from "./scheduler.ts"
 import { scopeOf, type Scope } from "./scope.ts"
+import { dropTrees, proposalsResult } from "./proposals/finish.ts"
+import { draw, isPicker, isProposing, variant } from "./proposals/units.ts"
 import { onceOnly, type Expanded } from "./state/once.ts"
 import { readKept } from "./state/store.ts"
 
@@ -57,7 +59,8 @@ function dependencies(each: ForEach, items: Json[], scope: Scope): number[][] {
   return needs
 }
 
-function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Expanded> & { invalid?: NodeError; kept?: Kept } {
+function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Expanded> & { invalid?: NodeError; kept?: Kept; order?: number[] } {
+  if (isProposing(node)) return { order: draw(node.proposals.count) }
   if (!node.for_each) return {}
   const bad = (message: string) => ({ items: [], invalid: { code: "invalid_items", message, retryable: false } })
   try {
@@ -115,9 +118,18 @@ export function act(host: Host, live: Live, action: Action) {
     const now = host.now().toISOString()
     return host.emit(live, "node_started", { node: node.id, visit: state.visit + 1, now, ...expand(host, live, node, now) })
   }
+  if (action.t === "node_done" && isProposing(node) && !live.fold.nodes[node.id]!.invalid) {
+    const trees = live.fold.nodes[node.id]!.worktrees
+    const result = proposalsResult(live.fold, node)
+    host.emit(live, "node_finished", { node: node.id, visit: state.visit, ...result })
+    // Read before the fold forgets them: a failed node keeps them all, to be looked at.
+    if (result.picked) dropTrees(host.options.root, Object.entries(trees).filter(([key]) => key !== unitKey(result.picked!.index)).map(([, tree]) => tree))
+    return
+  }
   if (action.t === "node_done") return host.emit(live, "node_finished", { node: node.id, visit: state.visit, ...nodeResult(live, node) })
   if (action.t === "start_unit") {
-    if (asksModel(node) && host.hold(live, node)) return
+    const asked = isProposing(node) ? (isPicker(node, action.index) && node.proposals.pick === "person" ? undefined : variant(node, live.fold.nodes[node.id]!, action.index!)) : node
+    if (asked && asksModel(asked) && host.hold(live, asked)) return
     return launch(host, live, node, action.index)
   }
 
