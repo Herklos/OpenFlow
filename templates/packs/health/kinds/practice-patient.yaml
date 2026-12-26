@@ -3,6 +3,7 @@ version: 1
 title: Patients
 prefix: PAT
 title_field: name
+personal: [title, body]
 keep_for: 3650d   # set the time your own rules require; OpenFlow only lists what is past it
 statuses:
   - { id: active }

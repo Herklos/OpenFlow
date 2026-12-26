@@ -110,12 +110,19 @@ export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; nam
 
 /** GET /api/flow/config. `notify` holds the digest entries; one with `command: true` runs a command, which the page neither sees nor changes. */
 export type DigestEntry = { on: NotifyOn[]; at: string; url?: string; command?: true }
-export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; problems: Problem[] }
+export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; problems: Problem[] }
+/** `days` are sun to sat, `holidays` days such as 2026-12-25, `hours` such as "09:00-18:00". */
+export type CalendarSettings = { days: string[]; holidays: string[]; hours: string | null }
+/**
+ * GET and POST (write mode, makes or changes the key) /api/flow/domains/:name/calendar. `made` is null while there is no key.
+ * `address` is a path of this server; it holds `?key=` only in the answer to POST, the one time the key is known.
+ */
+export type CalendarAddressPayload = { made: string | null; address: string | null }
 /**
  * POST /api/flow/config (write mode): what is left out stays. `notify` replaces the digest entries with a url, `knowledge` all sources,
- * `quiet: null` removes it. Answers with the new ConfigPayload; 409 `config_changed` when `base` is stale, 422 when it would not load.
+ * `quiet: null` removes it, `calendar` replaces the working days (`calendar: null` removes them). `converters` is refused. Answers with the new ConfigPayload; 409 `config_changed` when `base` is stale, 422 when it would not load.
  */
-export type SaveConfigBody = { base: string; quiet?: string | null; notify?: { on: NotifyOn[]; at: string; url: string }[]; knowledge?: Record<string, KnowledgeSource> }
+export type SaveConfigBody = { base: string; calendar?: Partial<CalendarSettings> | null; quiet?: string | null; notify?: { on: NotifyOn[]; at: string; url: string }[]; knowledge?: Record<string, KnowledgeSource> }
 
 export type StatsUsage = { cost_usd: number; input_tokens: number; output_tokens: number }
 /** Rates are 0 to 1, and null when there is nothing to divide by; so are the percentiles. */

@@ -1,7 +1,7 @@
 // The documents of a source: files of the project, records of a kind, or what the runs of a flow put out.
 import { readFileSync, statSync } from "node:fs"
 import { FileError, resolveIn } from "../files/paths.ts"
-import { hide, personalNames, publicRecord, runNeedles } from "../privacy/fields.ts"
+import { bodyIsPersonal, hide, personalNames, publicRecord, runNeedles, titleIsPersonal } from "../privacy/fields.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { queryRecords } from "../records/list.ts"
 import { findFiles } from "../run/artifacts/glob.ts"
@@ -54,7 +54,7 @@ function records(root: string, { kind, where, fields: only }: Extract<KnowledgeS
   const kinds = loadKinds(root)
   const found = queryRecords(root, kinds, { kind, where })
   const def = kinds.find((k) => k.name === kind)!.def!
-  const withheld = personalNames(def.fields).filter((name) => !only?.includes(name))
+  const withheld = [...personalNames(def.fields), ...(titleIsPersonal(def) ? ["title"] : []), ...(bodyIsPersonal(def) ? ["body"] : [])].filter((name) => !only?.includes(name))
   const broken = found.records.filter((r) => r.broken)
   if (broken.length) skipped.push(`left out, they do not fit their kind: ${broken.map((r) => r.id).join(", ")}`)
   return found.records.filter((r) => !r.broken).map((record): Doc => {

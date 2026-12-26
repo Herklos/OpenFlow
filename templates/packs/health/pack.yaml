@@ -1,5 +1,5 @@
 name: health
-version: "1.0.0"
+version: "1.0.1"
 title: Health practice office
 description: The paperwork of a practice - mail, appointments, missing papers and recalls. It decides nothing clinical and sends nothing; a person does both. Not medical or legal advice.
 field: health

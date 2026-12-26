@@ -1,6 +1,7 @@
 version: 1
 title: Mail
 prefix: PLTR
+personal: [title, body]
 keep_for: 3650d   # set the time your own rules require
 statuses:
   - { id: new, title: To handle }

@@ -9,6 +9,7 @@ statuses:
   - { id: negotiation }
   - { id: won, done: true }
   - { id: lost, done: true }
+personal: [title]
 fields:
   company: { type: string }
   contact: { type: string }

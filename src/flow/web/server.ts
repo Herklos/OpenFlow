@@ -2,6 +2,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { resolve } from "node:path"
+import { calendarAddress } from "../calendar/api.ts"
 import { sendCalendar } from "../calendar/web.ts"
 import { handleHook } from "../host/triggers/webhook.ts"
 import { loadExpoBundle } from "../../web/expo/assets.ts"
@@ -70,7 +71,13 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
 
   const api = async (req: IncomingMessage, parts: string[], query: URLSearchParams): Promise<Reply> => {
     const method = req.method ?? "GET"
-    if (method === "GET" || method === "HEAD") {
+    if (parts.length === 3 && parts[0] === "domains" && parts[2] === "calendar" && ["GET", "HEAD", "POST"].includes(method)) {
+      if (method === "POST") {
+        writable(req)
+        await readJson(req, GESTURE_BODY_MAX)
+      }
+      return calendarAddress(root, parts[1]!, method === "POST")
+    } else if (method === "GET" || method === "HEAD") {
       const found = await handleRead(context, parts, query)
       if (found) return found
     } else if (method === "PUT" && parts.length === 2 && parts[0] === "flows") {

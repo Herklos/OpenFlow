@@ -1,6 +1,7 @@
 version: 1
 title: Repairs
 prefix: MNT
+personal: [body]
 keep_for: 1095d   # set your own period
 statuses:
   - { id: new }

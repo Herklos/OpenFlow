@@ -1,6 +1,7 @@
 version: 1
 title: Tickets
 prefix: TCK
+personal: [body]
 keep_for: 730d
 after: status
 statuses:

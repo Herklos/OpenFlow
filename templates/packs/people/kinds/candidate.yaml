@@ -3,6 +3,7 @@ version: 1
 title: Candidates
 prefix: CAND
 title_field: name
+personal: [title, body]
 keep_for: 180d
 after: status
 statuses:

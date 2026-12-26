@@ -2,6 +2,7 @@ version: 1
 title: Members
 prefix: MEMB
 title_field: name
+personal: [title, body]
 keep_for: 365d
 after: status
 statuses:

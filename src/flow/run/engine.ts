@@ -19,6 +19,7 @@ import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
 import { keep } from "./state/keep.ts"
 import { busyWith, holderOf } from "./state/queue.ts"
 import { listRuns, readRun, runIds } from "./read.ts"
+import { cancelAndForget } from "../privacy/cancel.ts"
 import { executes, exhaustedUnit, plan, type World } from "./scheduler.ts"
 
 export class Engine {
@@ -82,7 +83,7 @@ export class Engine {
   /** `sentAt`: when a gesture that waited in the inbox was sent. */
   async apply(gesture: Gesture, sentAt?: number, id?: string): Promise<Applied> {
     if (this.closed) return { ok: false, error: "closed", message: "the engine is closed" }
-    const result = applyGesture(this.host(), gesture, sentAt, id)
+    const result = gesture.type === "forget" && gesture.cancel ? await cancelAndForget(this.host(), gesture, () => { this.reap(); this.pump() }) : applyGesture(this.host(), gesture, sentAt, id)
     this.reap()
     this.pump()
     return result
@@ -130,8 +131,6 @@ export class Engine {
     this.runs.clear()
     for (const waiter of this.waiters.splice(0)) waiter.resolve()
   }
-
-  // ---- internals ---------------------------------------------------------------------------------------------
 
   private now(): Date {
     return this.options.now?.() ?? new Date()

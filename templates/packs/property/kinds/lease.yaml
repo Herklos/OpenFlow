@@ -1,6 +1,7 @@
 version: 1
 title: Leases
 prefix: LSE
+personal: [title, body]
 keep_for: 2190d   # set what your law asks you to keep after a lease ends
 after: ends
 statuses:

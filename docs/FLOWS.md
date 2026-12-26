@@ -624,12 +624,17 @@ fields:
   email: { type: string, format: email, personal: true }
 ```
 
+- `personal: [title, body]` on a kind, beside `keep_for`, says the same of every record's title and body, such as a title that is a name. They are treated as personal fields everywhere: a knowledge source shows the id for the title and leaves the body out unless `fields` names `title` or `body`, digests and notifications replace them (a body line by line, lines of 20 characters and more), exports mark the columns, evaluation cases leave them out and the calendar shows the id.
 - A knowledge source over records leaves personal fields out unless its `fields` names them, and shows the id for a personal title. Notifications and digests replace personal values with `(personal)`, in titles and in the first line of a question; so do knowledge sources over runs.
 - `eval add` (and the gesture `eval_add {run, node, eval?, omit?}`) leaves personal inputs out of the case (a required one gets a made-up value) and replaces personal values elsewhere; `--keep name` leaves one in, `--omit name` leaves out another input or node. The answer names what the case holds. What a model wrote about a person in other words is not found: read the case.
 - `records export` marks the columns as `email (personal)`; an import reads past the mark. JSON is not marked.
 - `openflow records due-to-delete` lists what is past `keep_for`, the digest says how many, and `records purge` shows what forgetting each would touch and asks. `runs: { keep: 90d }` in the config (or `keep_days: 90`) says how long finished runs are kept. A run that waits is never removed.
 
-`openflow records forget <id> [--cases]` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished. Then:
+`openflow records forget <id> [--cases] [--cancel]` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished; with `--cancel` (`cancel: true` in the gesture) those runs are cancelled first, and the plan names them (`cancels`).
+
+Some values do not say who is meant, and empty and clean nothing by themselves: a title that is not marked personal and holds no personal value (such as "Refund"), a value under 4 characters, and a value that 3 or more other records of the kind hold too. A run or file found by those alone is listed under "may mention it" (`may`) and left alone; the record id always counts.
+
+Then:
 
 - each such run, with the runs it started, becomes a stub: the same events with only ids, times, choices, models and money, chained anew, so `verify` passes and `stats` and the day's spending do not change. Inputs, outputs, prompts, logs, files and answers are gone, and with them the run's title, its `one_at_a_time` value, saved mail attachments, the conversations of `chat` nodes and the proposals;
 - files of the project that such a run gave to an agent are named as to be looked at, since a scan or a PDF can not be searched; `.eml` files are read decoded;
@@ -642,7 +647,7 @@ Other records and files of the project that mention the person are listed and le
 
 On the page: `GET /api/flow/privacy` gives `{due}`, each record past its time with `why`; `GET /api/flow/records/:id/forget` the plan (everything it would touch, `unreachable`, `blocked` when a run still holds it) with its hash `plan`; `GET /api/flow/privacy/about?q=` what `about` finds. The gesture `forget {id, plan}` takes that hash and is refused with `plan_changed` when what it would touch is no longer what was shown. `records forget` does the same; `purge` asks once for its whole list.
 
-`openflow records about <text>` lists the records, runs and files that hold a name or an address; `--out file.json` writes the records with their history and what the runs say, for the person who asks.
+`openflow records about <text>` lists the records, runs and files that hold a name or an address, naming apart the knowledge files (what a source with `paths` reads, and the indexes) and the evaluation cases and results; `--out file.json` writes the records with their history and what the runs say, for the person who asks.
 
 ## Packs
 
@@ -946,7 +951,7 @@ One run per item not seen before. `tool` asks an `mcp` connection, `get` an `htt
 
 ### Calendar address
 
-`openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with; where the screen has `until`, the event ends there. An event is a record's title (its id when the title is `personal`) and a date, nothing else.
+`openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with; where the screen has `until`, the event ends there. An event is a record's title (its id when the title is `personal`) and a date, nothing else. `GET /api/flow/domains/:name/calendar` answers `{made, address}`, null while there is no key; `POST` (write mode) makes or changes the key and answers the address with `?key=`, the only time it holds the key.
 
 ## Notifications
 
@@ -975,7 +980,7 @@ quiet: "22:00-07:00"
 
 At `at` each day (or at the next start of a host, when none ran then) the target gets `{id, event: "digest", at, since, project, waiting, failed, spent: {cost_usd, tokens}, rules, text, hint}`: what waits and what of it is late, and since the last digest the runs that failed, the answers of rules and the spend. `text` says it in words. No prompts, inputs or outputs. With nothing to say nothing is sent; `flows` limits it. A target seen for the first time gets its first digest the next time `at` comes. `openflow digest [--days n] [--json]` prints it without sending.
 
-The web page reads and changes `quiet`, the digest entries and `knowledge` through `GET/POST /api/flow/config`, keeping comments and checking the text as reading the file does; a save with a stale `base` is refused. A digest entry from the page takes `on`, `at` and `url`; a command is only written by hand, and command entries stay as they are. `knowledge_files` names the sources kept in `.flows/knowledge/`; a save does not copy them into the config.
+The web page reads and changes `quiet`, the digest entries, `knowledge` and `calendar` (`{days, holidays, hours}`, `null` removes it) through `GET/POST /api/flow/config`, keeping comments and checking the text as reading the file does; a save with a stale `base` is refused. A digest entry from the page takes `on`, `at` and `url`; a command is only written by hand, and command entries stay as they are. `knowledge_files` names the sources kept in `.flows/knowledge/`; a save does not copy them into the config. `converters` is shown and never taken: a converter is a command.
 
 ## Running unattended
 

@@ -5,6 +5,7 @@ prefix: NSRC
 statuses:
   - { id: active }
   - { id: retired, done: true }
+personal: [title, body]
 fields:
   role: { type: string }
   attribution: { type: string, title: Agreed attribution, enum: [not-agreed, on-the-record, background, off-the-record], default: not-agreed }

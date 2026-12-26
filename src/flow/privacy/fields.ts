@@ -11,31 +11,43 @@ export const HIDDEN = "(personal)"
 
 export const personalNames = (specs: Record<string, object>): string[] => Object.entries(specs).flatMap(([name, spec]) => ((spec as { personal?: boolean }).personal ? [name] : []))
 
-/** The title is personal when it is taken from a field that is. */
-export const titleIsPersonal = (def: KindDef) => personalNames(def.fields).includes(def.title_field)
+/** The title is personal when the kind says so, or when it is taken from a field that is. */
+export const titleIsPersonal = (def: KindDef) => !!def.personal?.includes("title") || personalNames(def.fields).includes(def.title_field)
+export const bodyIsPersonal = (def: KindDef) => !!def.personal?.includes("body")
+export const holdsPersonal = (def: KindDef) => !!def.personal?.length || personalNames(def.fields).length > 0
+
+/** A body is prose: what a run copies of it is a line, not the whole. Headings and short lines say nothing by themselves. */
+export function bodyValues(body: string): string[] {
+  const lines = body.split("\n").map((line) => line.trim()).filter((line) => line.length >= 20 && !line.startsWith("#"))
+  return body.trim() ? [...new Set([body.trim(), ...lines])] : []
+}
 
 function needlesOf(values: Json[]): Needle[] {
   return values.flatMap((value) => [...strings(value)].flatMap((text) => needle("personal", text) ?? []))
 }
 
-function recordValues(def: KindDef, record: Pick<StoredRecord, "title" | "fields">, names = personalNames(def.fields)): Json[] {
-  return [...names.flatMap((name) => record.fields[name] ?? []), ...(names.includes(def.title_field) ? [record.title] : [])]
+type Held = Pick<StoredRecord, "title" | "fields"> & { body?: string }
+
+function recordValues(def: KindDef, record: Held, names = personalNames(def.fields), title = titleIsPersonal(def), body = bodyIsPersonal(def)): Json[] {
+  return [...names.flatMap((name) => record.fields[name] ?? []), ...(title ? [record.title] : []), ...(body ? bodyValues(record.body ?? "") : [])]
 }
 
-/** The record as it may be shown outside. `named` are the fields a person asked for by name. */
+/** The record as it may be shown outside. `named` are the fields, `title` or `body` a person asked for by name. */
 export function publicRecord(def: KindDef, record: StoredRecord, named: string[] = []): { title: string; fields: Record<string, Json>; body: string } {
   const hidden = personalNames(def.fields).filter((name) => !named.includes(name))
-  if (!hidden.length) return { title: record.title, fields: record.fields, body: record.body }
-  const needles = needlesOf(recordValues(def, record, hidden))
+  const hideTitle = titleIsPersonal(def) && !named.includes(def.title_field) && !named.includes("title")
+  const hideBody = bodyIsPersonal(def) && !named.includes("body")
+  if (!hidden.length && !hideTitle && !hideBody) return { title: record.title, fields: record.fields, body: record.body }
+  const needles = needlesOf(recordValues(def, record, hidden, hideTitle, hideBody))
   const fields = Object.fromEntries(Object.entries(record.fields).filter(([name]) => !hidden.includes(name)).map(([name, value]) => [name, scrubbed(needles, value, HIDDEN)]))
-  return { title: hidden.includes(def.title_field) ? record.id : replaced(needles, record.title, HIDDEN), fields, body: replaced(needles, record.body, HIDDEN) }
+  return { title: hideTitle ? record.id : replaced(needles, record.title, HIDDEN), fields, body: hideBody ? "" : replaced(needles, record.body, HIDDEN) }
 }
 
 function fromId(root: string, kinds: LoadedKind[], id: unknown): Json[] {
   if (typeof id !== "string") return []
   try {
     const def = kindOfId(kinds, id)
-    if (!personalNames(def.fields).length) return []
+    if (!holdsPersonal(def)) return []
     const record = getRecord(root, def, id)?.record
     return record ? recordValues(def, record) : []
   } catch { return [] }
@@ -53,7 +65,7 @@ function ownValues(root: string, kinds: LoadedKind[], run: RunState): Json[] {
       for (const one of [output].flat(2)) {
         if (!isObject(one)) continue
         const def = kinds.find((k) => k.name === node.kind)?.def
-        if (def && isObject(one.fields)) out.push(...recordValues(def, { title: String(one.title ?? ""), fields: one.fields as Record<string, Json> }))
+        if (def && isObject(one.fields)) out.push(...recordValues(def, { title: String(one.title ?? ""), fields: one.fields as Record<string, Json>, body: String(one.body ?? "") }))
       }
     }
   }

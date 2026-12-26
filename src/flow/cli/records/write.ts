@@ -7,7 +7,8 @@ import { applyKind, type KindGesture } from "../../records/change-kind.ts"
 import { applyRecord, type RecordGesture } from "../../records/gesture.ts"
 import { applyForget } from "../../privacy/forget.ts"
 import { applyImport, type ImportGesture } from "../../records/transfer/apply.ts"
-import type { Applied } from "../../run/index.ts"
+import { loadConfig } from "../../def/index.ts"
+import { Engine, type Applied } from "../../run/index.ts"
 import type { Gesture } from "../../types.ts"
 
 type ForgetGesture = Extract<Gesture, { type: "forget" }>
@@ -37,7 +38,12 @@ export async function writeRecord(root: string, gesture: RecordGesture | ImportG
           if (answered) return answered
           rmSync(join(inboxDir(root), `${sent}.json`), { force: true })
         }
-        if (gesture.type === "forget") return applyForget(root, gesture.id, new Date(), { plan: gesture.plan, cases: gesture.cases })
+        if (gesture.type === "forget") {
+          if (!gesture.cancel) return applyForget(root, gesture.id, new Date(), { plan: gesture.plan, cases: gesture.cases })
+          // Cancelling is the engine's: one with no providers ends the runs and starts nothing.
+          const engine = new Engine({ root, config: () => loadConfig(root).config, providers: new Map() })
+          try { return await engine.apply(gesture) } finally { await engine.close() }
+        }
         if (gesture.type === "kind") return applyKind(root, gesture, new Date())
         // A holder that died may have applied what is taken back here.
         const id = sent

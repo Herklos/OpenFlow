@@ -1,6 +1,7 @@
 version: 1
 title: Bookings
 prefix: BKG
+personal: [title, body]
 keep_for: 1095d   # guests are people; set what your law asks
 after: depart
 statuses:

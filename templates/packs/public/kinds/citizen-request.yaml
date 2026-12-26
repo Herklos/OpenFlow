@@ -1,6 +1,7 @@
 version: 1
 title: Requests
 prefix: CREQ
+personal: [title, body]
 keep_for: 1825d   # set your office's own retention period; OpenFlow only lists what is past it
 statuses:
   - { id: received, title: To check }

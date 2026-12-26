@@ -62,3 +62,38 @@ test("a source in a file of its own is named, and a save does not copy it into t
   assert.deepEqual(Object.keys(saved.json.knowledge).sort(), ["docs", "pack"])
   assert.deepEqual(saved.json.knowledge_files, ["pack"])
 })
+
+test("the page reads converters, saves the calendar and never a converter", async () => {
+  const p = project({ review: FLOW })
+  const file = join(p.root, ".flows/config.yaml")
+  writeFileSync(file, 'version: 1\nconverters:\n  pdf: [my-reader, "{file}"]\ncalendar:\n  days: [mon-fri] # the office\n  holidays: [2026-12-25]\n')
+  const web = await serve(p.root)
+  const got = (await call(web, "/api/flow/config")).json
+  assert.deepEqual(got.converters, { pdf: ["my-reader", "{file}"] })
+  assert.deepEqual(got.calendar, { days: ["mon", "tue", "wed", "thu", "fri"], holidays: ["2026-12-25"], hours: null })
+  const post = (body: object) => call(web, "/api/flow/config", { method: "POST", body })
+  assert.match((await post({ base: got.base, converters: { pdf: ["rm", "{file}"] } })).body, /by hand/)
+  assert.equal((await post({ base: got.base, calendar: { days: ["someday"] } })).status, 422)
+  const saved = await post({ base: got.base, calendar: { days: ["mon-fri"], holidays: ["2027-01-01"], hours: "09:00-18:00" } })
+  assert.equal(saved.status, 200, saved.body)
+  assert.equal(saved.json.calendar.hours, "09:00-18:00")
+  assert.match(readFileSync(file, "utf8"), /# the office[\s\S]*2027-01-01/)
+  assert.match(readFileSync(file, "utf8"), /my-reader/)
+  assert.equal((await post({ base: saved.json.base, calendar: null })).json.calendar, null)
+})
+
+test("the page asks for the calendar address, and makes its key in write mode only", async () => {
+  const p = project({ review: FLOW })
+  mkdirSync(join(p.root, ".flows/domains"), { recursive: true })
+  writeFileSync(join(p.root, ".flows/domains/office.yaml"), "version: 1\nflows: [review]\n")
+  const reader = await serve(p.root, false)
+  const url = "/api/flow/domains/office/calendar"
+  assert.deepEqual((await call(reader, url)).json, { made: null, address: null })
+  assert.equal((await call(reader, url, { method: "POST", body: {} })).status, 403)
+  const web = await serve(p.root)
+  assert.equal((await call(web, "/api/flow/domains/nowhere/calendar")).status, 404)
+  const made = (await call(web, url, { method: "POST", body: {} })).json
+  assert.match(made.address, /^\/calendar\/office\.ics\?key=.{20,}/)
+  assert.equal((await call(web, url)).json.address, "/calendar/office.ics")
+  assert.equal((await fetch(`http://127.0.0.1:${web.port}${made.address}`)).status, 200)
+})
