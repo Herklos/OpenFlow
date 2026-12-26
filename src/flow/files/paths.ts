@@ -15,12 +15,18 @@ const unsafe = (message: string) => new FileError("unsafe_path", message)
 /** Read and written by nothing. */
 const PRIVATE = ["secrets.env", "state", "runs", "inbox", ".lock"]
 /** Read by anyone, written only by their own gestures and commands: a written value must not become a command or a record. */
-const OWNED = ["config.yaml", "records", "packs.lock"]
+const OWNED = ["config.yaml", "rules.yaml", "flows", "roles", "scripts", "records", "packs.lock"]
+/** opencode takes plugins and commands from these. */
+const AGENT_SETUP = [".opencode", "opencode.json", "opencode.jsonc"]
 
-/** Why a path relative to the run's folder is off limits, or nothing. Case is ignored: some file systems do. */
+/** As a case-folding disk compares names: some letters and invisible characters make another spelling of the same file. */
+const folded = (name: string) => name.normalize("NFKC").replace(/\p{Default_Ignorable_Code_Point}/gu, "").toUpperCase().toLowerCase()
+
+/** Why a path relative to the run's folder is off limits, or nothing. */
 function forbidden(rel: string, write: boolean): string | undefined {
-  const parts = rel.toLowerCase().split("/").filter((p) => p && p !== ".")
+  const parts = rel.split("/").map(folded).filter((p) => p && p !== ".")
   if (parts.includes(".git")) return "is inside .git"
+  if (write && parts.some((p) => AGENT_SETUP.includes(p))) return "sets up opencode, which is not written by a file node"
   const at = parts.indexOf(".flows")
   if (at === -1) return
   const next = parts[at + 1]
