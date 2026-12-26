@@ -6,14 +6,23 @@ import { edit, ensureMap, root as top } from "../../../apps/openflow/src/edit/mo
 import { checkConfig, loadConfig } from "../def/config.ts"
 import { knowledgeFiles } from "../knowledge/config.ts"
 import { isObject } from "../def/expr-eval.ts"
+import type { WorkCalendar } from "../calendar/work.ts"
 import type { Json } from "../types.ts"
 import type { ConfigPayload, DigestEntry } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import { current, digest, replace } from "./writes.ts"
 
-const SHAPE = "Send {base, quiet?, notify?: [{on, at, url}], knowledge?: {name: source}}, as GET /api/flow/config gives them."
+const SHAPE = "Send {base, quiet?, notify?: [{on, at, url}], knowledge?: {name: source}, calendar?: {days, holidays, hours}}, as GET /api/flow/config gives them."
 const pathOf = (root: string) => join(root, ".flows", "config.yaml")
 const bad = (message: string) => new HttpError(400, "invalid_body", message)
+
+const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`
+
+function calendarShown(calendar: WorkCalendar | undefined): ConfigPayload["calendar"] {
+  if (!calendar) return null
+  return { days: calendar.days.map((day) => DAYS[day]!), holidays: calendar.holidays, hours: calendar.hours ? calendar.hours.map(clock).join("-") : null }
+}
 
 export function configPayload(root: string): ConfigPayload {
   const { config, problems } = loadConfig(root)
@@ -25,6 +34,8 @@ export function configPayload(root: string): ConfigPayload {
     notify: (config.notify ?? []).filter((n) => n.on.includes("digest")).map((n): DigestEntry => ({ on: n.on, at: n.at!, ...("url" in n ? { url: n.url } : { command: true }) })),
     knowledge: config.knowledge ?? {},
     knowledge_files: Object.keys(knowledgeFiles(root, inline).sources),
+    converters: config.converters ?? {},
+    calendar: calendarShown(config.calendar),
     problems,
   }
 }
@@ -84,11 +95,24 @@ function setKnowledge(doc: Document, root: string, given: Record<string, Json>) 
   }
 }
 
+/** Keys that did not change keep their comments and the way they are written. */
+function setCalendar(doc: Document, given: Record<string, unknown> | null) {
+  if (given === null) return void top(doc).delete("calendar")
+  const map = ensureMap(doc, top(doc), "calendar")
+  for (const name of ["days", "holidays", "hours"]) {
+    const value = given[name]
+    if (value === undefined || value === null || (Array.isArray(value) && !value.length && name === "holidays")) map.delete(name)
+    else if (JSON.stringify(read(map.get(name, true))) !== JSON.stringify(value)) map.set(map.has(name) ? name : doc.createNode(name), doc.createNode(value, { flow: true }))
+  }
+}
+
 export function saveConfig(root: string, body: Record<string, unknown>): Reply {
-  const { base, quiet, notify, knowledge, ...rest } = body
+  const { base, quiet, notify, knowledge, calendar, ...rest } = body
+  if ("converters" in rest) throw new HttpError(422, "command_refused", "A converter is a command: write it in .flows/config.yaml by hand, not from the page.")
   if (typeof base !== "string" || Object.keys(rest).length) throw bad(SHAPE)
   if (quiet !== undefined && quiet !== null && typeof quiet !== "string") throw bad('`quiet` is two times of day, such as "22:00-07:00", or null.')
   if (knowledge !== undefined && !isObject(knowledge)) throw bad(SHAPE)
+  if (calendar !== undefined && calendar !== null && !(isObject(calendar) && Object.keys(calendar).every((key) => ["days", "holidays", "hours"].includes(key)))) throw bad(SHAPE)
   const digests = notify === undefined ? undefined : wantedEntries(notify)
   const path = pathOf(root)
   const source = current(root, path, "")
@@ -101,6 +125,7 @@ export function saveConfig(root: string, body: Record<string, unknown>): Reply {
       if (quiet === null) top(doc).delete("quiet")
       else if (quiet !== undefined && top(doc).get("quiet") !== quiet) top(doc).set(top(doc).has("quiet") ? "quiet" : doc.createNode("quiet"), quiet)
       if (digests) setDigests(doc, digests)
+      if (calendar !== undefined) setCalendar(doc, calendar as Record<string, unknown> | null)
       if (knowledge !== undefined) setKnowledge(doc, root, knowledge as Record<string, Json>)
     })
   } catch (e) {
