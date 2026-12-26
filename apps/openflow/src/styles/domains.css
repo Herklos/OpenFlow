@@ -67,6 +67,8 @@ a[dir].of-section-link { font: inherit; }
 .of-wrow .what { display: flex; flex-direction: column; min-width: 0; }
 .of-wrow .step { font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .of-wrow .sub { display: flex; gap: 12px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.of-wrow .sub > span { overflow: hidden; text-overflow: ellipsis; }
+.of-wrow .sub.about > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .of-wrow .drawing { display: flex; min-width: 0; overflow: hidden; }
 .of-wrow .age { text-align: right; font-size: 13px; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .of-waiting-group { margin: 8px 0 4px; font-size: 13px; line-height: 18px; font-weight: 800; }

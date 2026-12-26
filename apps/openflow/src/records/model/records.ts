@@ -38,6 +38,9 @@ export const fieldValue = (record: { fields: Record<string, Json> }, name: strin
 export const fieldTitle = (kind: KindDef, name: string): string => (name === "status" ? "Status" : (fieldSpec(kind, name) as { title?: string } | undefined)?.title ?? plainName(name))
 export const kindTitle = (kind: KindDef): string => kind.title ?? plainName(kind.name)
 
+/** One record of a kind, inside a sentence: `household-task` reads "household task". */
+export const kindWord = (name: string): string => name.replace(/[-_]+/g, " ")
+
 /** The ids a link field holds, one or many. */
 export const linkIds = (value: Json | undefined): string[] => (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === "string" && id !== "")
 
@@ -102,6 +105,15 @@ export function daysLate(kind: KindDef, record: { status: string; fields: Record
   if (!spec || isLink(spec) || !spec.deadline || kind.statuses.find((s) => s.id === record.status)?.done) return 0
   const day = dayOf(fieldValue(record, name))
   return day && day < today ? Math.round((Date.parse(day < today ? today : day) - Date.parse(day)) / DAY) : 0
+}
+
+/** The nearest day an open record has to meet, and which field says so. */
+export function deadlineOf(kind: KindDef, record: { fields: Record<string, Json> }): { field?: string; day?: string } {
+  const days = Object.entries(kind.fields).flatMap(([field, spec]) => {
+    const day = !isLink(spec) && spec.deadline ? dayOf(fieldValue(record, field)) : undefined
+    return day ? [{ field, day }] : []
+  })
+  return days.sort((a, b) => a.day.localeCompare(b.day))[0] ?? {}
 }
 
 export type Column = { id: string; title: string; value: Json; count: number; cards: RecordRow[] }

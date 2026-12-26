@@ -4,6 +4,7 @@ import type { KindsPayload } from "../../../../src/flow/web/contract.ts"
 import { plainName } from "../data/format.ts"
 import { plural } from "../model/format.ts"
 import { useFlow } from "../api/live.tsx"
+import { Section } from "../blocks/section"
 import { Problems } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Code } from "../ui/text"
@@ -22,8 +23,22 @@ function NoKinds() {
   )
 }
 
+/** From this many kinds on, the ones with no records are listed apart: packs bring many at once. */
+const MANY = 8
+
 export function KindList({ kinds }: { kinds: KindsPayload["kinds"] }) {
   if (!kinds.length) return <NoKinds />
+  const empty = kinds.filter((k) => k.count === 0 && !k.problems.length)
+  if (kinds.length < MANY || !empty.length || empty.length === kinds.length) return <Rows kinds={kinds} />
+  return (
+    <div className="of-stack" style={{ gap: 24 }}>
+      <Rows kinds={kinds.filter((k) => !empty.includes(k))} />
+      <Section title="Nothing in these yet"><Rows kinds={empty} /></Section>
+    </div>
+  )
+}
+
+function Rows({ kinds }: { kinds: KindsPayload["kinds"] }) {
   return (
     <ul className="of-list">
       {kinds.map((kind) => {
@@ -34,7 +49,7 @@ export function KindList({ kinds }: { kinds: KindsPayload["kinds"] }) {
               <Link href={`/records?kind=${encodeURIComponent(kind.name)}`} className="of-rec-kind">
                 <span className="title">{title}</span>
                 <span className="sub">{kind.def.description}</span>
-                <span className="count">{plural(kind.count ?? 0, "record")}, {kind.open ?? 0} open</span>
+                <span className="count">{kind.count ? `${plural(kind.count, "record")}, ${kind.open ?? 0} open` : "No records"}</span>
               </Link>
             ) : (
               <div className="of-rec-kind"><span className="title">{title}</span><span className="sub">Fix the errors in this kind file to see its records.</span></div>

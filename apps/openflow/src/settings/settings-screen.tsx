@@ -9,6 +9,7 @@ import { RulesSection } from "./project/rules-section"
 import { ProvidersSection } from "./providers-section"
 import { RolesSection } from "./roles-section"
 import { SpendingSection } from "./spending-section"
+import { YouSection } from "./you/you-section"
 import "../styles/settings.css"
 
 const SECTIONS = [
@@ -20,6 +21,7 @@ const SECTIONS = [
   { value: "rules", label: "Rules", view: RulesSection },
   { value: "notices", label: "Notices", view: NoticesSection },
   { value: "connections", label: "Connections", view: ConnectionsSection },
+  { value: "you", label: "You", view: YouSection },
 ] as const
 
 export function SettingsScreen() {

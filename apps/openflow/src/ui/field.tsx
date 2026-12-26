@@ -69,11 +69,11 @@ export function TextArea({ value, onChange, label, mono, rows = 4, ...rest }: Co
   )
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
+export function Switch({ checked, onChange, label, disabled }: { disabled?: boolean; checked: boolean; onChange: (value: boolean) => void; label: string }) {
   const field = useFieldProps()
   return (
     <label className="of-switch">
-      <input {...field} type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input {...field} type="checkbox" role="switch" disabled={disabled} checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>{label}</span>
     </label>
   )

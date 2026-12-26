@@ -30,7 +30,7 @@ test("few periods say their value above the bar, many have a scale instead", () 
   const many = columns(screen({ by, groups: Array.from({ length: 20 }, (_, i) => group(`m${i}`, i)) }))
   assert.equal(many.top, "€19")
   assert.equal(many.columns[0]!.label, undefined)
-  assert.equal(chartTitle(screen({ by })), "Amount by month of expected close")
+  assert.equal(chartTitle(screen({ by })), "Amount by month (Expected close)")
   assert.equal(chartTitle(screen()), "Amount by status")
 })
 

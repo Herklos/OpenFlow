@@ -21,6 +21,7 @@ import { domainHref } from "../../views/model/screens.ts"
 import { StoppedProviders } from "../../settings/kit/stopped-providers"
 import { FlowGroups } from "./flow-groups"
 import { FlowRows } from "./flow-rows"
+import { InYourName } from "./in-your-name"
 import { runPlace } from "../run-table"
 import { WaitingList } from "../waiting-list"
 
@@ -84,6 +85,7 @@ export function OverviewScreen() {
             {flow.needs.length ? <WaitingList needs={flow.needs} limit={5} more="/needs" /> : null}
           </Section>
         ) : null}
+        <InYourName />
         {moving.length ? (
           <Section title="In progress">
             <Running runs={moving} titles={titles} />

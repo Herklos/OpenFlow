@@ -18,8 +18,7 @@ import { isMonth } from "../views/model/calendar.ts"
 import { KindList } from "./kind-list"
 import { useDebounced } from "./link-picker"
 import { ColumnPicker } from "./list/column-picker"
-import { startValues } from "./model/filters.ts"
-import { dateField, kindTitle, selfLink, tableColumns } from "./model/records.ts"
+import { dateField, kindTitle, kindWord, selfLink, tableColumns } from "./model/records.ts"
 import { NewRecord } from "./new-record"
 import { RecordsView } from "./list/records-view"
 import { askedWhere, useAskedFilters, useRecordFilters } from "./list/use-record-filters.ts"
@@ -50,7 +49,7 @@ function KindScreen({ kind }: { kind: KindDef }) {
   const panel = useFilterPanel()
   const cols = tableColumns(kind, data?.records ?? [], params.cols?.split(","))
   const title = kindTitle(kind)
-  const add = <Button kind="primary" disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setAdding(true)}>New {kind.name}</Button>
+  const add = <Button kind="primary" disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setAdding(true)}>New {kindWord(kind.name)}</Button>
   return (
     <div className="of-screen">
       <div className="of-bar of-rec-bar">
@@ -61,6 +60,7 @@ function KindScreen({ kind }: { kind: KindDef }) {
         <div className="tools">
           <Segmented label="View" value={view} onChange={(next) => router.setParams({ view: next })} options={views.map((v) => ({ value: v, label: VIEW_NAMES[v] }))} />
           <div className="search"><Input label={`Search ${title.toLowerCase()}`} placeholder="Search" value={text} onChange={setText} /></div>
+          {filters.mine ? <Button pressed={filters.mine.on} onPress={filters.mine.toggle}>Mine</Button> : null}
           <FilterButton open={panel.open} count={filters.words.length} controls={panel.id} onPress={panel.toggle} />
           {view === "table" ? <Button onPress={() => setPicking(true)}>Columns</Button> : null}
           <TextLink href={`/import?kind=${encodeURIComponent(kind.name)}`}>Import</TextLink>
@@ -90,7 +90,7 @@ function KindScreen({ kind }: { kind: KindDef }) {
         />
       ) : null}
       <ColumnPicker kind={kind} open={picking} all={cols.all} shown={cols.shown} onChange={(next) => router.setParams({ cols: next.join(",") || undefined })} onClose={() => setPicking(false)} />
-      <NewRecord kind={kind} start={startValues(filters.value)} open={adding} onClose={() => setAdding(false)} />
+      <NewRecord kind={kind} start={filters.start} open={adding} onClose={() => setAdding(false)} />
     </div>
   )
 }

@@ -55,7 +55,7 @@ test("a field is offered when picking from it would help", () => {
 })
 
 test("a new record starts with the values the list is filtered by", () => {
-  const draft = startWith(kind, startValues({ owner: '"Kim"', status: '"won"', next: ":late", tags: '"TAG-1"' }))
+  const draft = startWith(kind, startValues(kind, { owner: '"Kim"', status: '"won"', next: ":late", tags: '"TAG-1"' }))
   assert.deepEqual([draft.values.owner, draft.status, draft.links.tags, draft.values.next], ["Kim", "won", ["TAG-1"], undefined])
 })
 

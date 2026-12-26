@@ -37,7 +37,8 @@ const records = (n: number) => `${n} ${n === 1 ? "record" : "records"}`
 
 export function chartTitle(screen: Figures): string {
   if (!screen.by || !screen.measure) return ""
-  return `${screen.measure.title} by ${screen.by.every ?? screen.by.title.toLowerCase()}${screen.by.every ? ` of ${screen.by.title.toLowerCase()}` : ""}`
+  // The title of a date field is often a verb, "Arrives" or "Due", which "by month of" does not take.
+  return `${screen.measure.title} by ${screen.by.every ? `${screen.by.every} (${screen.by.title})` : screen.by.title.toLowerCase()}`
 }
 
 const counted = (screen: Figures) => screen.measure?.title === "Count"

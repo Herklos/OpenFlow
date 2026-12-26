@@ -6,6 +6,7 @@ import { useTheme, useViewport } from "../../../openboard/src/theme"
 import type { DomainsPayload } from "../../../../src/flow/web/contract.ts"
 import type { KindsPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
+import { useNotices } from "../api/use-notices.ts"
 import { useResource } from "../api/use-resource.ts"
 import { CreateDomain } from "../domain-edit/create-domain"
 import { recordsKey } from "../model/stream.ts"
@@ -44,6 +45,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets()
   const pathname = usePathname()
   const flow = useFlow()
+  useNotices()
   const [running, setRunning] = useState<{ flow: string; inputs?: FormValues }>()
   const [creating, setCreating] = useState(false)
   const [finding, setFinding] = useState(false)
