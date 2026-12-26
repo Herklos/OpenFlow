@@ -26,13 +26,13 @@ What building and using 0.17 left open, and how each would be built.
 | D. Documents | PDF, Word and spreadsheet files as input; a document as output | the `file` node calls a converter named in the config (`converters: { pdf: [pdftotext, "{file}", "-"] }`), so no dependency is added; print styles are in `docs/WEB-NEXT.md` | |
 | E. Mail and calendar | A message that arrives starts a flow; a draft is put in the mailbox; dates go in a calendar | recipes over MCP connections, a `poll` trigger (a read tool, a schedule and a key already seen, kept in `state`), an `.ics` address per domain | |
 | F. Personal data | Records with names and addresses are kept as long as needed and no longer | `personal: true` on fields, left out of knowledge and exports unless named; `keep_for` per kind with a list to confirm before anything is deleted; `openflow records forget <id>` cleans the record, its history and the runs that hold it, and says what stays in git | |
-| G. Speed | A project with every pack stays quick | flows parsed once and kept by file hash, runs older than the kept ones summed in one file | |
+| G. Speed | Dropped: measured with 115 flows and 3,000 runs, every command is under 1.5 s and every page route under 0.25 s | | |
 | H. Page | Built in 0.17.1. Left: changing rules from the page, turning a run into an evaluation case | a gesture for each, with the `base` of the file | |
-| I. Isolation | An agent with an unsandboxed shell can read `.flows/secrets.env`, and the token of another attempt running at the same time | the shell of an opencode session wrapped as scripts are, on by default when a flow has connections | |
+| I. Isolation | Reduced to a review of 0.17: the shell of an opencode agent is already confined when the plugin and the sandbox are there | see part H of `docs/NEXT.md` | |
 | J. Engine | Subflows that run again make a second record; a person's data for one run is typed again in the next | an idempotency key passed to child runs; `for_each` over a table edited in the page | |
 | K. Fields | Health practice administration, public services, agriculture, logistics, translation, game and film production, architecture, insurance claims | packs as before, each tried by a person of the trade before it is called ready | |
 
-D, E, F, G, I and J do not depend on each other and can be built by separate agents, each in its own folder (`src/flow/files/convert/`, `src/flow/host/poll.ts`, `src/flow/records/privacy/`, `src/flow/def/cache.ts`, `src/flow/providers/shell.ts`, `src/flow/run/child.ts`). H belongs to the web part. A comes first as soon as a cap is set, because it decides which prompts and packs need work.
+D, E, F and J are specified in `docs/NEXT.md` and being built. They do not depend on each other, so separate agents build them, each in its own folder. H, the page, is in `docs/WEB-NEXT.md`. A comes first as soon as a cap is set, because it decides which prompts and packs need work.
 
 ## What using it showed
 
