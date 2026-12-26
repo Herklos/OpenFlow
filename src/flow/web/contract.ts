@@ -170,7 +170,7 @@ export type RecordPayload = {
 /** A column of a board. Moving a card there is the `record` gesture setting `group_by` to `value`, with the row's `hash` as `base`. */
 export type RecordGroup = { id: string; title: string; value: Json; done?: boolean; count: number }
 /** `values` has the screen's columns. `group` on a board, `date` on a calendar, `parent` in a tree. */
-export type RecordRow = { id: string; title: string; status: string; updated_at: string; updated_by: string; hash: string; values: Record<string, Json>; broken?: boolean; group?: string; date?: string; parent?: string }
+export type RecordRow = { id: string; title: string; status: string; updated_at: string; updated_by: string; hash: string; values: Record<string, Json>; broken?: boolean; group?: string; date?: string; /** A calendar with `until`: the last day or moment the record lasts to. */ until?: string; parent?: string }
 
 /** POST /api/flow/gesture (write mode). `run` is set for `start`. `queued` means no host is running yet. */
 export type GestureBody = { gesture: Gesture | EvalGesture; click_id?: string }
@@ -272,7 +272,7 @@ export type ScreenPayload = ScreenBase & (
   | { type: "timeline"; days: number; from: string; to: string; total: number; bars: ScreenCard[] }
   | { type: "table"; columns: ValueHead[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
   | { type: "needs"; needs: ScreenNeed[] }
-  | { type: "records"; view: RecordView; kind: { name: string; title: string; title_field: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string
+  | { type: "records"; view: RecordView; kind: { name: string; title: string; title_field: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string; until_field?: string
       columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; rows: RecordRow[]; refs: Record<string, RecordRef>
       /** Nothing matches the screen's `where`, and this many records of the kind exist. */
       hidden?: number }

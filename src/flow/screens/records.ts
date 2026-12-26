@@ -85,6 +85,9 @@ export function records(data: ScreenData, screen: RecordsScreen, report: Report)
     if (dateField) {
       const date = valueOf(record, dateField)
       if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}/.test(date)) row.date = date
+      const last = screen.until === undefined ? undefined : valueOf(record, screen.until)
+      // An end before the start says nothing about which days are meant.
+      if (row.date && typeof last === "string" && /^\d{4}-\d{2}-\d{2}/.test(last) && last >= row.date) row.until = last
     }
     if (screen.view === "tree") {
       const parent = valueOf(record, groupBy!)
@@ -95,6 +98,6 @@ export function records(data: ScreenData, screen: RecordsScreen, report: Report)
   return {
     ...empty, kind, total: found.total, rows, refs: refsOf(data.root, kinds, found.records.slice(0, ROWS_MAX)),
     columns: names.map((name) => ({ id: name, title: `${name[0]!.toUpperCase()}${name.slice(1).replace(/_/g, " ")}` })),
-    ...(groupBy ? { group_by: groupBy } : {}), ...(dateField ? { date_field: dateField } : {}), ...(groups ? { groups } : {}),
+    ...(groupBy ? { group_by: groupBy } : {}), ...(dateField ? { date_field: dateField } : {}), ...(dateField && screen.until ? { until_field: screen.until } : {}), ...(groups ? { groups } : {}),
   }
 }

@@ -6,7 +6,7 @@ flows: [hotel-booking, hotel-request, hotel-review, hotel-briefing]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: arrivals, width: half }, { screen: occupancy }, { screen: bookings } ] }
   - { id: bookings, type: records, title: Bookings, kind: booking, view: board }
-  - { id: arrivals, type: records, title: Arrivals, kind: booking, view: calendar, date_field: arrive, where: "record.status == 'confirmed' || record.status == 'in-house'" }
+  - { id: arrivals, type: records, title: Arrivals, kind: booking, view: calendar, date_field: arrive, until: depart, where: "record.status == 'confirmed' || record.status == 'in-house'" }
   - { id: requests, type: records, title: Special requests, kind: guest-request, view: board }
   - { id: reviews, type: records, title: Reviews, kind: guest-review, view: board }
   - { id: occupancy, type: figures, title: Bookings by month of arrival, kind: booking, where: "record.status != 'declined'", figures: [ { title: Bookings }, { title: Guests, of: party }, { title: Enquiries, where: "record.status == 'enquiry'" } ], by: { field: arrive, every: month }, measure: { of: party } }

@@ -7,6 +7,7 @@ screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: ends, width: half }, { screen: repairs } ] }
   - { id: repairs, type: records, title: Repairs, kind: repair-request, view: board }
   - { id: ends, type: records, title: Lease ends, kind: lease, view: calendar, date_field: ends }
+  - { id: tenancies, type: records, title: Tenancies, kind: lease, view: calendar, date_field: starts, until: ends }
   - { id: leases, type: records, title: Leases, kind: lease, view: table, columns: [unit, tenant, rent, ends, notice_by] }
   - { id: units, type: records, title: Units, kind: rental-unit, view: table, columns: [address, rent] }
   - { id: add, type: form, title: New repair request, flow: property-request, submit: Sort it }

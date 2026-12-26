@@ -8,13 +8,13 @@ import type { Json, KindDef, LoadedFlow } from "../types.ts"
 
 const EVENTS_MAX = 5000
 
-type Source = { kind: string; field: string; where?: string; open: boolean }
+type Source = { kind: string; field: string; until?: string; where?: string; open: boolean }
 
 /** `personal` marks a field whose values stay inside the project. */
 const personal = (def: KindDef, field: string) => (def.fields[field] as { personal?: boolean } | undefined)?.personal === true
 
 /** What the calendar screens of the records show, and every `deadline` of a kind the domain works with. */
-function sources(flows: LoadedFlow[], screens: { type: string; kind?: string; view?: string; date_field?: string; where?: string }[], kinds: KindDef[]): Source[] {
+function sources(flows: LoadedFlow[], screens: { type: string; kind?: string; view?: string; date_field?: string; until?: string; where?: string }[], kinds: KindDef[]): Source[] {
   const used = new Set<string>(screens.flatMap((screen) => screen.kind ?? []))
   for (const flow of flows) {
     for (const node of flow.def?.nodes ?? []) if (node.type === "record") used.add(node.kind)
@@ -25,7 +25,7 @@ function sources(flows: LoadedFlow[], screens: { type: string; kind?: string; vi
     if (screen.type !== "records" || screen.view !== "calendar" || !screen.date_field) continue
     // A screen may filter by an input of a page, which a calendar has none of.
     const where = screen.where !== undefined && /\binputs\b/.test(screen.where) ? undefined : screen.where
-    out.set(JSON.stringify([screen.kind, screen.date_field, where]), { kind: screen.kind!, field: screen.date_field, where, open: false })
+    out.set(JSON.stringify([screen.kind, screen.date_field, screen.until, where]), { kind: screen.kind!, field: screen.date_field, until: screen.until, where, open: false })
   }
   for (const def of kinds) {
     if (!used.has(def.name)) continue
@@ -58,10 +58,16 @@ export function domainCalendar(root: string, name: string, now = new Date()): st
       if (record.broken || (source.open && done.has(record.status)) || typeof value !== "string" || !value) continue
       const label = (def.fields[source.field] as { title?: string } | undefined)?.title ?? source.field
       const title = personal(def, def.title_field) || !record.title ? record.id : record.title
-      const event = { id: `${record.id}-${source.field}@openflow`, title: dated > 1 ? `${title} (${label})` : title, start: value }
-      // A value nobody checked, such as a hand-edited file, leaves out its own event only.
-      try { writeIcs([event], now) } catch { continue }
-      events.set(event.id, event)
+      const last = source.until === undefined || personal(def, source.until) ? undefined : record.fields[source.until]
+      const id = `${record.id}-${source.field}@openflow`
+      // The same date as a deadline must not take away the end a screen gave.
+      if (events.has(id) && typeof last !== "string") continue
+      const event = { id, title: dated > 1 ? `${title} (${label})` : title, start: value, ...(typeof last === "string" && last >= value ? { end: last } : {}) }
+      // A value nobody checked, such as a hand-edited file, leaves out its own event only, or only its end.
+      const good = [event, { ...event, end: undefined }].find((one) => {
+        try { return !!writeIcs([JSON.parse(JSON.stringify(one))], now) } catch { return false }
+      })
+      if (good) events.set(event.id, JSON.parse(JSON.stringify(good)) as Json)
     }
   }
   return writeIcs([...events.values()].slice(0, EVENTS_MAX), now, domain.title ?? domain.name)
