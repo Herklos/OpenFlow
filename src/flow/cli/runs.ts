@@ -125,7 +125,7 @@ export const needs: Command = (context, argv) => {
     return 0
   }
   const waiting = suspendedNeeds(root)
-  for (const one of pollProblems(root)) waiting.push(`the poll of ${one.flow} through "${one.connection}" failed ${one.failures} times: ${oneLine(one.message, 300)}\n  > openflow connections test ${one.connection}`)
+  for (const one of pollProblems(root)) waiting.push(`the poll of ${one.flow} through "${one.connection}" failed ${one.failures} times: ${oneLine(one.message, 300)}\n  > openflow connections tools ${one.connection}`)
   if (!found.length && !waiting.length) context.out("nothing waits for you")
   for (const line of waiting) context.out(line)
   for (const need of found) {
