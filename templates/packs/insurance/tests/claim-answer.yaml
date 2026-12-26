@@ -1,0 +1,20 @@
+version: 1
+cases:
+  - name: a sent answer closes the question
+    inputs: { query: IQRY-1 }
+    records:
+      insurance-claim: [ { title: Pipe } ]
+      insurance-query: [ { title: When?, claim: ICLM-1, reply_by: "2099-01-01" } ]
+    nodes:
+      docx: { fail: none, code: no_converter }
+      check: { choice: sent, fields: { letter: On Monday., sent_on: "2026-03-10" } }
+    expect:
+      path: [query, claim, draft, check, md, docx, done]
+      records: { insurance-query: [ { id: IQRY-1, status: answered } ] }
+  - name: nothing is sent by itself
+    inputs: { query: IQRY-1 }
+    records:
+      insurance-claim: [ { title: Pipe } ]
+      insurance-query: [ { title: When?, claim: ICLM-1 } ]
+    expect:
+      skipped: [md, done]

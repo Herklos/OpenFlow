@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: a person tells the insurer
+    inputs: { happened: Pipe burst, insured: Ana, insurer: Acme }
+    nodes:
+      tell: { choice: notified, fields: { notified_on: "2026-03-10" } }
+    expect:
+      path: [policy_text, draft, keep, tell, notified]
+      records: { insurance-claim: [ { id: ICLM-1, status: notified } ] }
+  - name: a date is noted from the policy
+    inputs: { happened: Pipe burst, insured: Ana, insurer: Acme, policy: inbox/policy.txt }
+    nodes:
+      policy_text: { output: [ { path: inbox/policy.txt, content: Tell us within 14 days. } ] }
+      tell: { choice: dated, fields: { notify_by: "2099-01-01" } }
+    expect:
+      path: [policy_text, draft, keep, tell, dated]
+      records: { insurance-claim: [ { id: ICLM-1, notify_by: "2099-01-01", status: gathering } ] }
+  - name: nothing changes by itself
+    inputs: { happened: x, insured: y, insurer: z }
+    expect:
+      skipped: [dated, notified]

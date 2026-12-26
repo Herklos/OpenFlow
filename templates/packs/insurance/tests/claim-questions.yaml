@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: questions are kept with dates
+    now: 2026-03-10T09:00
+    inputs: { claim: ICLM-1, path: inbox/letter.eml }
+    records: { insurance-claim: [ { title: Pipe } ] }
+    nodes:
+      check: { choice: keep, fields: { questions: [ { question: When was it noticed?, reply_by: "2026-03-20" }, { question: Send photos } ] } }
+    expect:
+      path: [claim, letter, read, check, queries, assessing]
+      records: { insurance-query: [ { id: IQRY-1, reply_by: "2026-03-20" }, { id: IQRY-2, reply_by: "2026-03-24" } ], insurance-claim: [ { id: ICLM-1, status: assessing } ] }
+  - name: nothing to answer
+    inputs: { claim: ICLM-1, path: a.txt }
+    records: { insurance-claim: [ { title: Pipe } ] }
+    nodes:
+      check: { choice: none }
+    expect:
+      skipped: [queries]

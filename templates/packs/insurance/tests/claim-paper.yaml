@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: a checked description is noted
+    inputs: { claim: ICLM-1, path: inbox/insurance/a.txt }
+    records: { insurance-claim: [ { title: Pipe } ] }
+    nodes:
+      check: { choice: keep, fields: { description: Receipt for a pump } }
+    expect:
+      path: [claim, read, describe, check, note]
+  - name: not kept by itself
+    inputs: { claim: ICLM-1, path: a.txt }
+    records: { insurance-claim: [ { title: Pipe } ] }
+    expect:
+      skipped: [note]
