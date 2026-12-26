@@ -17,18 +17,13 @@ Found by running the sales, operations, legal, people, events and education pack
 | | Package | Needs | Size |
 | --- | --- | --- | --- |
 | W11 | A stay on a calendar, from one date to another | an `until` field in the engine | S |
-| W12 | A flow started for each ticked record | nothing | M |
 | W10 | A flow drafted from a description | a model, a spending cap | L |
 
-Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18).
+Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18), a flow started for each ticked record (W12).
 
 ## W11. A stay on a calendar
 
 A booking, a lease, a leave or a festival lasts from one date to another, and a calendar of records shows its first day only. `until` beside `date_field` names the second date. In `blocks/month` an entry with two dates is a bar across its days, cut at the end of a week and carried on in the next; on a phone the agenda says "until 5 January". Two stays that overlap lie under each other in the same order in every week.
-
-## W12. A flow started for each ticked record
-
-`Change` in the bar of ticked records gets a neighbour, `Start a flow`, with the flows that take a record of the kind. The dialog says how many runs start, asks the other inputs once, and says how many can start at a time. A record for which the flow's `when` is false is named and left out.
 
 ## W10. A flow drafted from a description
 
@@ -38,7 +33,7 @@ A person says what should happen in their own words. An agent with the flow refe
 
 | Field | Pack | What the page still lacks for it |
 | --- | --- | --- |
-| Support | support | a flow for each ticked ticket (W12) |
+| Support | support | nothing found |
 | Finance, legal, hiring, teaching, events | finance, legal, people, education, events | a stay on a calendar for events and leave (W11) |
 | Front desk | hospitality | a booking from arrival to departure (W11) |
 | Property | property | a lease on a calendar (W11) |

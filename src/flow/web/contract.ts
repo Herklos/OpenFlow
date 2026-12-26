@@ -139,6 +139,8 @@ export type RecordHistoryItem = { at: string; by: string; type: "created" | "cha
 /** GET /api/flow/records/:id : `links` are the records that point at it, `runs` the runs that wrote it. */
 /** A flow that takes a record of this kind: starting it with `input` set to the id. */
 export type RecordFlow = { name: string; title?: string; description?: string; input: string }
+/** GET /api/flow/kinds/:name/flows?ids=A,B : the flows that can start with some of these records, and which `takes`. The host runs `at_once` runs at a time; the others wait. */
+export type KindFlowsPayload = { flows: (RecordFlow & { takes: string[] })[]; at_once: number }
 export type RecordPayload = {
   record: FlowRecord & { broken?: boolean }
   kind: KindDef

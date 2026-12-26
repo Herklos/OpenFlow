@@ -11,10 +11,9 @@ import { Button } from "../../ui/button"
 import { Dialog } from "../../ui/dialog"
 import { Field } from "../../ui/field"
 import { Select } from "../../ui/select"
-import { bulkGestures, sharedFields, sheetRows } from "../model/bulk.ts"
+import { BulkStart } from "./bulk-start"
+import { bulkGestures, sharedFields, sheetRows, type Refused } from "../model/bulk.ts"
 import { kindTitle, orderedStatuses, statusTitle, type RecordRow, type RecordsData } from "../model/records.ts"
-
-type Refused = { id: string; why: string }
 
 function Change({ data, chosen, onDone }: { data: RecordsData; chosen: RecordRow[]; onDone: (refused: Refused[]) => void }) {
   const { kind } = data
@@ -65,8 +64,10 @@ function Change({ data, chosen, onDone }: { data: RecordsData; chosen: RecordRow
 }
 
 export function BulkEdit({ data, names, chosen, onChosen }: { data: RecordsData; names: string[]; chosen: RecordRow[]; onChosen: (ids: string[]) => void }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState<"change" | "start" | "">("")
   const [refused, setRefused] = useState<Refused[]>([])
+  const [what, setWhat] = useState("")
+  const done = (word: string) => (failed: Refused[]) => { setWhat(word); setRefused(failed); setOpen(""); onChosen(failed.map((r) => r.id)) }
   const sheet = () => sheetRows(data.kind, names, chosen, data.refs)
   const { copy, save } = useSheet({ name: kindTitle(data.kind), rows: sheet })
   if (!chosen.length) return null
@@ -74,14 +75,18 @@ export function BulkEdit({ data, names, chosen, onChosen }: { data: RecordsData;
     <div className="of-bulk" role="region" aria-label="Selected records">
       <div className="of-actions">
         <b role="status">{plural(chosen.length, "record")} selected</b>
-        <Button small kind="primary" onPress={() => { setRefused([]); setOpen(true) }}>Change</Button>
+        <Button small kind="primary" onPress={() => { setRefused([]); setOpen("change") }}>Change</Button>
+        <Button small onPress={() => { setRefused([]); setOpen("start") }}>Start a flow</Button>
         <Button small onPress={copy}>Copy</Button>
         <Button small onPress={save}>Save as CSV</Button>
         <Button small kind="quiet" onPress={() => { setRefused([]); onChosen([]) }}>Clear</Button>
       </div>
-      {refused.length ? <div role="alert"><p>These were not changed and are still selected.</p><ul>{refused.map((r) => <li key={r.id}>{r.id}: {r.why}</li>)}</ul></div> : null}
-      <Dialog open={open} onClose={() => setOpen(false)} title={`Change ${plural(chosen.length, "record")}`} testID="bulk-edit">
-        <Change data={data} chosen={chosen} onDone={(failed) => { setRefused(failed); setOpen(false); onChosen(failed.map((r) => r.id)) }} />
+      {refused.length ? <div role="alert"><p>These were not {what} and are still selected.</p><ul>{refused.map((r) => <li key={r.id}>{r.id}: {r.why}</li>)}</ul></div> : null}
+      <Dialog open={open === "change"} onClose={() => setOpen("")} title={`Change ${plural(chosen.length, "record")}`} testID="bulk-edit">
+        <Change data={data} chosen={chosen} onDone={done("changed")} />
+      </Dialog>
+      <Dialog open={open === "start"} onClose={() => setOpen("")} title={`Start a flow for ${plural(chosen.length, "record")}`} testID="bulk-start">
+        <BulkStart kind={data.kind.name} chosen={chosen} onDone={done("started")} />
       </Dialog>
     </div>
   )

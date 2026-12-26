@@ -10,6 +10,7 @@
 - Web page: documents, runs and figures print without the chrome. Any table can be copied for a spreadsheet or saved as CSV.
 - Web page: a field of `type: table` in a question or a form is a table to correct, with cells pasted from a spreadsheet.
 - Web page: a record says what is wrong with it.
+- Web page: with rows ticked in a table of records, a flow is started for each of them. `GET /api/flow/kinds/:name/flows?ids=` says which flows take which records.
 
 ### Changed
 - What waits is listed by what it asks, not by the name of its step.
