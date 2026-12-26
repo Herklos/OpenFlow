@@ -18,6 +18,8 @@ export type InputSpec = Look & {
   required?: boolean
   default?: Json
   enum?: Json[]
+  /** About a person: left out of knowledge sources, digests, notifications and evaluation cases. */
+  personal?: boolean
   /** The value is the id of a record of this kind. `when`, over `record`, says which records are offered. */
   kind?: string
   when?: string

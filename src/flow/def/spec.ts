@@ -20,7 +20,7 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       problems.error(where, `must be a type (${TYPES.join(", ")}) or a map such as {type: string}`)
       return [name, { type: "string" }]
     }
-    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when"])
+    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when", "personal"])
     const reader = new Reader(problems, where, raw)
     const type = reader.oneOf("type", TYPES) ?? "string"
     if (reader.get("type") === undefined) problems.error(at(where, "type"), "is required")
@@ -43,6 +43,7 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
     }
     const description = reader.string("description")
     if (description !== undefined) spec.description = description
+    if (reader.boolean("personal")) spec.personal = true
     const required = reader.boolean("required")
     if (required !== undefined) spec.required = required
     const options = reader.get("enum")

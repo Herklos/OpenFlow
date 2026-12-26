@@ -6,6 +6,7 @@ import { didYouMean } from "../def/check.ts"
 import { equal } from "../def/expr-eval.ts"
 import type { Json, KindDef, LoadedKind } from "../types.ts"
 import { checkValue, isEmpty, linksOf } from "./fields.ts"
+import { forgottenIds } from "./forgotten.ts"
 import { changedFile, newFile, readBody, storedBody, type Source } from "./format.ts"
 import { backlinks, linkProblem } from "./links.ts"
 import { appendLog, changesBetween, logPath, MAX_NOTE, readLog, type LogEntry } from "./log.ts"
@@ -120,7 +121,9 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   kindDir(writer.root, kind)
   // A history left without its record keeps its id, so that no record takes over another's past.
   const taken = fileNames(writer.root, kind, true).filter((name) => name.startsWith(`${def.prefix}-`)).map((name) => idNumber(name.split(".")[0]!))
-  let number = Math.max(0, ...taken.filter(Number.isSafeInteger))
+  // A forgotten id is not given again: old runs and links would point at someone else.
+  const gone = forgottenIds(writer.root).filter((f) => f.id.startsWith(`${def.prefix}-`)).map((f) => idNumber(f.id))
+  let number = Math.max(0, ...taken.filter(Number.isSafeInteger), ...gone)
   for (;;) {
     const id = `${def.prefix}-${++number}`
     if (!publish(recordPath(writer.root, kind, id), text, false)) continue

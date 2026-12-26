@@ -1,6 +1,7 @@
 // The documents of a source: files of the project, records of a kind, or what the runs of a flow put out.
 import { readFileSync, statSync } from "node:fs"
 import { FileError, resolveIn } from "../files/paths.ts"
+import { hide, personalNames, publicRecord, runNeedles } from "../privacy/fields.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { queryRecords } from "../records/list.ts"
 import { findFiles } from "../run/artifacts/glob.ts"
@@ -50,14 +51,18 @@ function files(root: string, globs: string[], skipped: string[]): Doc[] {
 }
 
 function records(root: string, { kind, where, fields: only }: Extract<KnowledgeSource, { kind: string }>, skipped: string[]): Doc[] {
-  const found = queryRecords(root, loadKinds(root), { kind, where })
+  const kinds = loadKinds(root)
+  const found = queryRecords(root, kinds, { kind, where })
+  const def = kinds.find((k) => k.name === kind)!.def!
+  const withheld = personalNames(def.fields).filter((name) => !only?.includes(name))
   const broken = found.records.filter((r) => r.broken)
   if (broken.length) skipped.push(`left out, they do not fit their kind: ${broken.map((r) => r.id).join(", ")}`)
   return found.records.filter((r) => !r.broken).map((record): Doc => {
-    const fields = Object.entries(record.fields).flatMap(([name, value]) => (value === null || value === "" || (only && !only.includes(name)) ? [] : [`${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`]))
-    const text = [...fields, "", ...(!only || only.includes("body") ? [record.body] : [])].join("\n")
-    const load = () => ({ text: `${record.title}\n${text}`, cut: () => markdown(text).map((c) => ({ ...c, anchor: "", title: [record.title, c.title].filter(Boolean).join(" > ") })) })
-    return { key: record.id, stamp: only ? `${record.hash}:${only.join()}` : record.hash, load }
+    const shown = publicRecord(def, record, only)
+    const fields = Object.entries(shown.fields).flatMap(([name, value]) => (value === null || value === "" || (only && !only.includes(name)) ? [] : [`${name}: ${typeof value === "string" ? value : JSON.stringify(value)}`]))
+    const text = [...fields, "", ...(!only || only.includes("body") ? [shown.body] : [])].join("\n")
+    const load = () => ({ text: `${shown.title}\n${text}`, cut: () => markdown(text).map((c) => ({ ...c, anchor: "", title: [shown.title, c.title].filter(Boolean).join(" > ") })) })
+    return { key: record.id, stamp: `${record.hash}${only ? `:${only.join()}` : ""}${withheld.length ? `-${withheld.join()}` : ""}`, load }
   })
 }
 
@@ -71,8 +76,9 @@ function runs(root: string, flow: string): Doc[] {
     const load = () => {
       const run = readRun(root, id)
       const outputs = run?.status === "succeeded" ? Object.entries(run.outputs ?? {}) : []
-      const text = outputs.map(([name, value]) => `## ${name}\n\n${outputText(value as Json)}`).join("\n\n")
-      return { text, cut: () => plain(text, run?.title ?? flow) }
+      const needles = run ? runNeedles(root, run) : []
+      const text = hide(needles, outputs.map(([name, value]) => `## ${name}\n\n${outputText(value as Json)}`).join("\n\n"))
+      return { text, cut: () => plain(text, hide(needles, run?.title ?? flow)) }
     }
     return [{ key: id, stamp: `${stat.mtimeMs}:${stat.size}`, load }]
   })

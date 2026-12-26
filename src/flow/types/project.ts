@@ -32,9 +32,9 @@ export type RecordView = "board" | "table" | "calendar" | "tree"
 
 // ---- records: .flows/kinds/<kind>.yaml describes them, .flows/records/<kind>/<id>.md holds one each -----------
 /** `deadline`: a date field whose day an open record should not pass. A record past it is shown as late. */
-export type FieldSpec = (InputSpec & { deadline?: boolean }) | { type: "link"; kind: string; many?: boolean; description?: string; required?: boolean }
+export type FieldSpec = (InputSpec & { deadline?: boolean }) | { type: "link"; kind: string; many?: boolean; description?: string; required?: boolean; personal?: boolean }
 export type RecordStatus = { id: string; title?: string; done?: boolean }
-export type KindDef = { version: 1; name: string; title?: string; description?: string; prefix: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec>; title_field: string }
+export type KindDef = { version: 1; name: string; title?: string; description?: string; prefix: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec>; title_field: string; /** How long a record is kept, counted from `after`: `updated`, `status` (since it was done) or a date field. */ keep_for_days?: number; after?: string }
 export type LoadedKind = { name: string; file: string; def?: KindDef; problems: Problem[]; hash: string }
 export type FlowRecord = { id: string; kind: string; title: string; status: string; fields: Record<string, Json>; body: string; created_at: string; updated_at: string; /** The run, or `owner`, that wrote it last. */ updated_by: string; hash: string }
 

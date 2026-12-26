@@ -107,7 +107,12 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
     knownKeys(problems, name, value, keys)
     return new Reader(problems, name, value)
   }
-  config.runs.keep_days = section("runs", ["keep_days"]).int("keep_days", 0) ?? config.runs.keep_days
+  const runs = section("runs", ["keep_days", "keep"])
+  const keep = runs.string("keep")
+  const days = keep === undefined ? undefined : /^(\d{1,5})d$/.exec(keep.trim())
+  if (days === null) runs.problems.error("runs.keep", 'must be a number of days such as "90d"')
+  else if (days && runs.get("keep_days") !== undefined) runs.problems.error("runs.keep", "say `keep` or `keep_days`, not both")
+  config.runs.keep_days = days ? Number(days[1]) : runs.int("keep_days", 0) ?? config.runs.keep_days
   const sandbox = section("sandbox", ["network", "env_allow", "deny_read", "allow_read"])
   config.sandbox.network = sandbox.oneOf("network", ["allow", "deny"] as const) ?? "allow"
   for (const key of ["env_allow", "deny_read", "allow_read"] as const) config.sandbox[key] = sandbox.strings(key) ?? []
