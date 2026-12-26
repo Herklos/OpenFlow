@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { lstatSync, readFileSync, rmdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { applyPlan, type Plan } from "../../install.ts"
-import { LOCK, lockText, type Installed, type Lock } from "./lock.ts"
+import { LOCK, lockText, readLock, type Installed, type Lock } from "./lock.ts"
 import { PackError, type Pack } from "./manifest.ts"
 import type { Source } from "./source.ts"
 
@@ -15,6 +15,8 @@ export type Changes = {
   /** Said to the person: files of theirs that are left as they are. */
   kept: { path: string; why: string }[]
   lock: Lock
+  /** The lock and the files as they were when this was planned. */
+  seen?: string
 }
 
 export const hashOf = (data: Buffer) => createHash("sha256").update(data).digest("hex")
@@ -31,6 +33,12 @@ export function current(root: string, path: string): Buffer | undefined {
   }
   return readFileSync(join(root, ".flows", path))
 }
+
+const stateOf = (root: string, { writes, deletes }: Changes) =>
+  JSON.stringify([lockText(readLock(root)), ...[...writes.map((w) => w.path), ...deletes].map((path) => { const data = current(root, path); return data ? hashOf(data) : null })])
+
+/** Someone may be asked between planning and writing: what changed meanwhile would be lost. */
+const planned = (root: string, changes: Changes): Changes => ({ ...changes, seen: stateOf(root, changes) })
 
 const others = (lock: Lock, name: string) => [...lock].filter(([other]) => other !== name)
 
@@ -59,7 +67,7 @@ export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, re
   for (const [other, one] of others(lock, name)) {
     if ([...replaced].some((path) => one.files[path] !== undefined)) changes.lock.set(other, { ...one, files: Object.fromEntries(Object.entries(one.files).filter(([path]) => !replaced.has(path))) })
   }
-  return changes
+  return planned(root, changes)
 }
 
 export function planUpdate(root: string, lock: Lock, name: string, pack: Pack): Changes {
@@ -91,7 +99,7 @@ export function planUpdate(root: string, lock: Lock, name: string, pack: Pack): 
   }
   const { version, title } = pack.manifest
   changes.lock.set(name, { version, title, source: installed.source, files })
-  return changes
+  return planned(root, changes)
 }
 
 export function planRemove(root: string, lock: Lock, name: string): Changes {
@@ -105,7 +113,7 @@ export function planRemove(root: string, lock: Lock, name: string): Changes {
     else changes.kept.push({ path, why: "you changed it" })
   }
   changes.lock.delete(name)
-  return changes
+  return planned(root, changes)
 }
 
 export const changed = (lock: Lock, name: string, changes: Changes) =>
@@ -113,6 +121,7 @@ export const changed = (lock: Lock, name: string, changes: Changes) =>
 
 export function apply(root: string, changes: Changes): void {
   if (changes.conflicts.length) throw new PackError("nothing written: there are conflicts")
+  if (changes.seen !== stateOf(root, changes)) throw new PackError("nothing written: the files or packs.lock changed since this was shown; run the command again")
   const plan: Plan = [
     ...changes.writes.map(({ path, data }) => ({ path: `.flows/${path}`, data })),
     ...changes.deletes.map((path) => ({ path: `.flows/${path}` })),
