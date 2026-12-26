@@ -13,6 +13,7 @@ export const JUDGE_HEADING = "## The proposals"
 const FOR_JUDGE = 40_000
 const FOR_PERSON = 4_000
 
+// Masked before it is cut: half a secret is not found afterwards.
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n[cut: ${text.length - max} more characters]` : text)
 
 const shown = (node: Proposing, output: Json | undefined) =>
@@ -38,8 +39,8 @@ export function changesOf(tree: Worktree): string {
 function section(node: Proposing, meta: NodeMeta, unit: Unit, max: number, show = shown): string {
   const tree = meta.worktrees[unitKey(unit.index)]
   const diff = tree ? changesOf(tree) : ""
-  const changed = tree ? `\n\nFiles changed:\n\n\`\`\`diff\n${cut(diff, max) || "(none)"}\n\`\`\`` : ""
-  return `### Proposal ${idOf(meta.order!, unit.index!)}\n\n${cut(show(node, unit.output), max)}${changed}`
+  const changed = tree ? `\n\nFiles changed:\n\n\`\`\`diff\n${cut(mask(diff), max) || "(none)"}\n\`\`\`` : ""
+  return `### Proposal ${idOf(meta.order!, unit.index!)}\n\n${cut(mask(show(node, unit.output)), max)}${changed}`
 }
 
 const sections = (node: Proposing, meta: NodeMeta, max: number, show?: typeof shown) => succeeded(node, meta).map((unit) => section(node, meta, unit, max, show)).join("\n\n")

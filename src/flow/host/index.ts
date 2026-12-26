@@ -173,7 +173,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
           watching.see(flows, now())
           notifier.see()
           await drainInbox(root, async (gesture, sentAt) =>
-            gesture.type === "eval" || gesture.type === "eval_stop" ? evals.apply(gesture, sentAt) : running.apply(gesture), log)
+            gesture.type === "eval" || gesture.type === "eval_stop" ? evals.apply(gesture, sentAt) : running.apply(gesture, sentAt), log)
           running.release()
           if (options.schedule !== false && !closed) {
             await triggers.tick(flows, now(), (flow, inputs, run) =>

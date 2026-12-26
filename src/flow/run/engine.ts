@@ -78,9 +78,10 @@ export class Engine {
     }
   }
 
-  async apply(gesture: Gesture): Promise<Applied> {
+  /** `sentAt`: when a gesture that waited in the inbox was sent. */
+  async apply(gesture: Gesture, sentAt?: number): Promise<Applied> {
     if (this.closed) return { ok: false, error: "closed", message: "the engine is closed" }
-    const result = applyGesture(this.host(), gesture)
+    const result = applyGesture(this.host(), gesture, sentAt)
     this.reap()
     this.pump()
     return result

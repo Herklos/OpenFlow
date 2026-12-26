@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import { request } from "node:http"
 import { join } from "node:path"
 import { test } from "node:test"
+import { drainInbox, gestureResult, sendGesture } from "../../../src/flow/host/inbox.ts"
+import type { Gesture } from "../../../src/flow/types.ts"
 import { absent, everything, json, server } from "../connect/helpers.ts"
 import { send, start, until } from "../run/helpers.ts"
 import { events, granted, held, names, rpc, tool } from "./helpers.ts"
@@ -171,4 +173,33 @@ test("a connection that cannot give its tools fails the attempt before the model
   assert.equal(node.error!.code, "unknown_tool")
   assert.match(node.error!.message, /"notes" has no tool "nothing_here": see openflow connections tools notes/)
   assert.equal(p.fake.calls.length, 0)
+})
+
+test("write: ask: an answer sent before a question was asked does not allow it", slow, async () => {
+  const p = granted("connections: [{ name: notes, write: ask }]")
+  const engine = await p.engine({ now: () => new Date() })
+  const run = await start(engine, "demo")
+  const gateway = await held(p.fake)
+  const waiting = () => engine.get(run)!.nodes.work!.request
+  const first = tool(gateway, "notes_add_note", { title: "one" })
+  await until(waiting)
+  const second = tool(gateway, "notes_add_note", { title: "two" })
+  // A double click: both answers leave while only the first question is there.
+  const click = () => sendGesture(p.root, { type: "decide", run, node: "work", choice: "allow" }).id
+  const ids = [click(), click()]
+  await new Promise((r) => setTimeout(r, 20))
+  // As the host takes the inbox; the next question is there before the second answer is.
+  let taken = 0
+  await drainInbox(p.root, async (gesture, sentAt) => {
+    if (taken++) await until(() => waiting()?.call?.arguments.title === "two")
+    return engine.apply(gesture as Gesture, sentAt)
+  }, () => {})
+  await first
+  const got = await Promise.all(ids.map((id) => gestureResult(p.root, id, 1000)))
+  assert.deepEqual(got.map((r) => r?.ok).sort(), [false, true], JSON.stringify(got))
+  assert.deepEqual(p.received(), ["add_note"])
+  await send(engine, { type: "decide", run, node: "work", choice: "refuse" })
+  assert.match((await second).text, /refused/)
+  p.fake.release("work")
+  await engine.idle(run)
 })

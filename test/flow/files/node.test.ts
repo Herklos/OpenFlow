@@ -4,6 +4,8 @@ import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "no
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
+import { pathProblem } from "../../../src/flow/files/paths.ts"
+import { runFile } from "../../../src/flow/files/run.ts"
 import { readEvents } from "../../../src/flow/run/index.ts"
 import { testFlow, validFlows } from "../../../src/flow/testing/index.ts"
 import { finished, project, start } from "../run/helpers.ts"
@@ -176,4 +178,33 @@ test("in a flow test an unstubbed read of a templated path takes its format from
   p.write(".flows/tests/f.yaml", "version: 1\ncases:\n  - { name: csv, inputs: { p: a.csv }, expect: { outputs: { out: [] } } }\n  - { name: text, inputs: { p: a.txt }, expect: { outputs: { out: \"\" } } }\n")
   const result = await testFlow(p.root, "f", validFlows(p.root))
   assert.deepEqual(result.cases.map((c) => [c.ok, c.trouble, c.difference]), [[true, undefined, undefined], [true, undefined, undefined]])
+})
+
+test("a file node writes nothing that openflow reads as a flow, a rule, a role or a script", async () => {
+  const p = setup(`version: 1\ninputs: { to: string }\nnodes:\n  w: { type: file, action: write, path: "{{ inputs.to }}", content: "- { flow: f, node: approve, choose: approve, allow_writes: true }" }\n`)
+  for (const to of [".flows/rules.yaml", ".flows/flows/evil.yaml", ".flows/roles/evil.md", ".flows/scripts/evil.sh"]) {
+    const engine = await p.engine()
+    const done = await finished(engine, await start(engine, "f", { to }))
+    assert.equal(done.nodes.w!.error?.code, "unsafe_path", to)
+    assert.ok(!existsSync(join(p.root, to)) || to.endsWith("nothing"), to)
+    await engine.close()
+  }
+})
+
+test("a name that a case-folding disk takes for .flows or .git is off limits", () => {
+  // APFS folds the long s and the fl ligature.
+  for (const path of [".flow\u017f/secrets.env", ".\ufb02ows/secrets.env", ".flows/\u017fecrets.env", ".flows/\u017ftate/x", ".gi\u200ct/config"]) {
+    assert.ok(pathProblem(path, false), JSON.stringify(path))
+  }
+})
+
+test("move works in a project that is opened through a link", () => {
+  const p = setup()
+  const link = join(p.root, "..", "link")
+  symlinkSync(p.root, link)
+  p.write("a.txt", "x")
+  const node = { id: "m", type: "file", action: "move", path: "a.txt", to: "b.txt" } as never
+  const out = runFile({ root: link, node, run: "r-x", visit: 1, scope: {} as never })
+  assert.equal(out.status, "succeeded", JSON.stringify(out))
+  assert.ok(existsSync(join(p.root, "b.txt")))
 })

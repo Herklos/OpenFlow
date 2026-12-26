@@ -4,6 +4,9 @@ import { chmodSync, mkdirSync, rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { pathToFileURL } from "node:url"
+import { readLock } from "../../../src/flow/packs/lock.ts"
+import { readPack } from "../../../src/flow/packs/manifest.ts"
+import { apply, planAdd } from "../../../src/flow/packs/plan.ts"
 import { flow, MANIFEST, pack, project, temp } from "./helpers.ts"
 
 describe("openflow add", () => {
@@ -140,4 +143,21 @@ describe("openflow add", () => {
     mkdirSync(join(p.dir, "empty"))
     assert.match(p.cli("add", "./empty").err, /no pack\.yaml/)
   })
+})
+
+test("a plan is not applied over what changed while the person was asked", (t) => {
+  const p = project(t)
+  p.init()
+  const read = (name: string) => readPack(pack(t, { "pack.yaml": MANIFEST.replace("name: demo", `name: ${name}`), [`flows/${name}.yaml`]: flow(name) }).dir)
+  const plan = (name: string) => planAdd(p.dir, readLock(p.dir), read(name), { type: "folder", location: name }, [])
+  // Two terminals plan, then both say yes.
+  const [first, second] = [plan("first"), plan("second")]
+  apply(p.dir, first)
+  assert.throws(() => apply(p.dir, second), /changed/)
+  assert.deepEqual([...readLock(p.dir).keys()], ["first"])
+  // A file written meanwhile by hand is not replaced.
+  const third = plan("third")
+  p.write(".flows/flows/third.yaml", flow("mine"))
+  assert.throws(() => apply(p.dir, third), /changed/)
+  assert.equal(p.read(".flows/flows/third.yaml"), flow("mine"))
 })
