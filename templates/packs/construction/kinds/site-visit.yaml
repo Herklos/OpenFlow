@@ -1,0 +1,10 @@
+version: 1
+title: Site reports
+prefix: SITE
+statuses:
+  - { id: filed, done: true }
+fields:
+  project: { type: string }
+  visited_on: { type: string, title: Visit date, format: date }
+  weather: { type: string }
+  file: { type: string }

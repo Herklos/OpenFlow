@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: a person sends it
+    now: 2026-03-10T09:00
+    inputs: { project: House, question: Which door?, to: Architect }
+    nodes:
+      send: { choice: sent, fields: { text: Which door?, reply_by: "2026-03-17" } }
+    expect:
+      path: [draft, keep, send, sent]
+      records: { site-rfi: [ { id: RFIQ-1, status: sent } ] }
+  - name: not sent by itself
+    inputs: { project: House, question: x, to: y }
+    expect:
+      skipped: [sent]

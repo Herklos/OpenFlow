@@ -1,0 +1,27 @@
+version: 1
+title: Late defects, questions and permits
+description: Each weekday, list defects and requests past their date and permits expiring within six weeks. A person follows them up.
+triggers:
+  - { type: schedule, cron: "0 7 * * 1-5" }
+nodes:
+  defects: { type: record, action: find, kind: site-defect, where: "(record.status == 'open' || record.status == 'assigned') && record.fix_by && record.fix_by < today()", sort: fix_by }
+  rfis: { type: record, action: find, kind: site-rfi, where: "record.status == 'sent' && record.reply_by && record.reply_by < today()", sort: reply_by }
+  permits: { type: record, action: find, kind: site-permit, where: "record.status == 'granted' && record.expires_on && record.expires_on <= add_days(today(), 42)", sort: expires_on }
+  tell:
+    type: human
+    prompt: |
+      Defects past their date:
+      {{ lines(nodes.defects.output, '- {id}: {title} (by {fields.fix_by:date})') }}
+
+      Requests without an answer:
+      {{ lines(nodes.rfis.output, '- {id}: {title} (by {fields.reply_by:date})') }}
+
+      Permits expiring within six weeks:
+      {{ lines(nodes.permits.output, '- {id}: {title} ({fields.expires_on:date})') }}
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - defects -> rfis -> permits
+  - { from: permits, to: tell, when: "len(nodes.defects.output) + len(nodes.rfis.output) + len(output) > 0" }
+outputs:
+  late: len(nodes.defects.output) + len(nodes.rfis.output) + len(nodes.permits.output)

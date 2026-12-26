@@ -1,0 +1,44 @@
+version: 1
+title: Read a permit decision
+description: Read the decision letter of a permit and propose its dates and conditions. A person checks every one against the letter.
+inputs:
+  permit: { type: string, title: Permit, kind: site-permit, when: "record.status == 'applied'", required: true }
+  path: { type: string, title: The decision letter, required: true }
+nodes:
+  get: { type: record, action: get, kind: site-permit, record: "{{ inputs.permit }}", required: true }
+  letter: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    model: writer
+    prompt_file: construction-permit.md
+    attach: ["{{ nodes.letter.output.scanned ? inputs.path : '' }}"]
+    output:
+      type: object
+      required: [outcome, conditions]
+      properties:
+        outcome: { type: string, enum: [unclear, granted, refused] }
+        reference: { type: string }
+        granted_on: { type: string, format: date }
+        expires_on: { type: string, format: date }
+        conditions: { type: string, format: multiline }
+  confirm:
+    type: human
+    prompt: |
+      {{ inputs.permit }} {{ nodes.get.output.title }}. The letter reads: {{ nodes.read.output.outcome }}. Read it yourself: {{ inputs.path }}
+    fields:
+      reference: { type: string, default: "{{ nodes.read.output.reference }}" }
+      granted_on: { type: string, title: Granted, format: date, default: "{{ nodes.read.output.granted_on }}" }
+      expires_on: { type: string, title: Expires, format: date, default: "{{ nodes.read.output.expires_on }}" }
+      conditions: { type: string, format: multiline, default: "{{ nodes.read.output.conditions }}" }
+    options:
+      - { id: granted, label: Granted, requires: [granted_on] }
+      - { id: refused, label: Refused }
+      - { id: later, label: Not yet, recommended: true }
+  granted: { type: record, action: update, kind: site-permit, record: "{{ inputs.permit }}", fields: { status: granted, reference: "{{ nodes.confirm.output.fields.reference }}", granted_on: "{{ nodes.confirm.output.fields.granted_on }}", expires_on: "{{ nodes.confirm.output.fields.expires_on }}", conditions: "{{ nodes.confirm.output.fields.conditions }}" } }
+  refused: { type: record, action: update, kind: site-permit, record: "{{ inputs.permit }}", fields: { status: refused } }
+edges:
+  - get -> letter -> read -> confirm
+  - { from: confirm, to: granted, when: "output.choice == 'granted'" }
+  - { from: confirm, to: refused, when: "output.choice == 'refused'" }
+outputs:
+  choice: nodes.confirm.output.choice

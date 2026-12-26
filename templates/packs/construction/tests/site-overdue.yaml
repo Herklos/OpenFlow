@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: late things are listed
+    now: 2026-03-10T09:00
+    records: { site-defect: [ { title: Crack, fix_by: "2026-03-01" } ] }
+    nodes:
+      tell: { choice: seen }
+    expect:
+      path: [defects, rfis, permits, tell]
+      outputs: { late: 1 }
+  - name: a quiet day asks nobody
+    expect:
+      skipped: [tell]

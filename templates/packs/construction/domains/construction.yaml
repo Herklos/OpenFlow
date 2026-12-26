@@ -1,0 +1,15 @@
+version: 1
+title: Construction
+description: Site reports, defects, questions and permits. A person decides.
+color: "#b45309"
+flows: [site-report, site-defect, site-rfi, site-rfi-answer, site-permit, site-overdue]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: fix-dates, width: half }, { screen: defects }, { screen: rfis } ] }
+  - { id: defects, type: records, title: Defects, kind: site-defect, view: board }
+  - { id: fix-dates, type: records, title: Fix by, kind: site-defect, view: calendar, date_field: fix_by, where: "record.status != 'closed' && record.status != 'rejected'" }
+  - { id: rfis, type: records, title: Requests for information, kind: site-rfi, view: board }
+  - { id: permits, type: records, title: Permits, kind: site-permit, view: table, columns: [project, status, authority, reference, expires_on] }
+  - { id: expiry, type: records, title: Permit expiry, kind: site-permit, view: calendar, date_field: expires_on }
+  - { id: reports, type: records, title: Site reports, kind: site-visit, view: table, columns: [project, visited_on, weather] }
+  - { id: new, type: form, title: New site report, flow: site-report, submit: Write it up }
+  - { id: needs, type: needs }

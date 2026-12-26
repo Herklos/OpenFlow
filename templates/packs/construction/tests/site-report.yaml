@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: a person files the report and its defects
+    inputs: { project: House, notes: Crack in wall, visited_on: "2026-03-10" }
+    nodes:
+      check: { choice: file, fields: { summary: Progress fine, defects: [ { title: Crack, location: Hall, severity: major } ] } }
+    expect:
+      path: [draft, check, report, defects, md, docx]
+      records: { site-visit: [ { id: SITE-1 } ], site-defect: [ { title: Crack, report: SITE-1, status: open } ] }
+  - name: nothing is filed by itself
+    inputs: { project: House, notes: x }
+    expect:
+      skipped: [report, defects]

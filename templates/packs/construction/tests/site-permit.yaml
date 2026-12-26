@@ -1,0 +1,17 @@
+version: 1
+cases:
+  - name: a person records a grant
+    inputs: { permit: PERM-1, path: inbox/decision.txt }
+    records: { site-permit: [ { title: Planning } ] }
+    nodes:
+      confirm: { choice: granted, fields: { granted_on: "2026-01-01", expires_on: "2029-01-01" } }
+    expect:
+      path: [get, letter, read, confirm, granted]
+      records: { site-permit: [ { id: PERM-1, status: granted, expires_on: "2029-01-01" } ] }
+  - name: refused
+    inputs: { permit: PERM-1, path: x.txt }
+    records: { site-permit: [ { title: Planning } ] }
+    nodes:
+      confirm: { choice: refused }
+    expect:
+      path: [confirm, refused]
