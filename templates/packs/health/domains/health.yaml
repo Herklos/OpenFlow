@@ -1,0 +1,14 @@
+version: 1
+title: Practice office
+description: Mail, appointments, missing papers and recalls. A person decides and sends.
+color: "#0e7490"
+flows: [practice-mail, practice-book, practice-papers, practice-recalls, practice-recall]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: diary, width: half }, { screen: mail } ] }
+  - { id: mail, type: records, title: Mail, kind: practice-letter, view: board }
+  - { id: diary, type: records, title: Appointments, kind: practice-appointment, view: calendar, date_field: starts }
+  - { id: appointments, type: records, title: To book and booked, kind: practice-appointment, view: board }
+  - { id: recalls, type: records, title: Recalls, kind: practice-patient, view: calendar, date_field: recall_on }
+  - { id: patients, type: records, title: Patients, kind: practice-patient, view: table, columns: [name, contact, recall_on, recall_reason] }
+  - { id: add, type: form, title: New appointment request, flow: practice-book, submit: Take it in }
+  - { id: needs, type: needs }

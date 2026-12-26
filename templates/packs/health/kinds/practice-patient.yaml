@@ -1,0 +1,15 @@
+# Health data. Check what your law asks before you keep it here, and keep the project out of a public repository.
+version: 1
+title: Patients
+prefix: PAT
+title_field: name
+keep_for: 3650d   # set the time your own rules require; OpenFlow only lists what is past it
+statuses:
+  - { id: active }
+  - { id: left, title: No longer with us, done: true }
+fields:
+  name: { type: string, required: true, personal: true }
+  contact: { type: string, personal: true }
+  recall_on: { type: string, title: Recall due, format: date, deadline: true, description: "Set by the clinician" }
+  recall_reason: { type: string, title: Recall for, personal: true }
+  recalled_on: { type: string, title: Last recall drafted, format: date }

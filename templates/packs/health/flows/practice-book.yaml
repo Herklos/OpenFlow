@@ -1,0 +1,60 @@
+version: 1
+title: Take an appointment request
+description: Note a request for an appointment; a person picks the time in the diary and tells the patient. The flow does not judge how urgent a complaint is.
+inputs:
+  message: { type: string, title: What was asked, format: multiline, required: true, personal: true }
+  patient: { type: string, title: Patient, kind: practice-patient }
+nodes:
+  read:
+    type: agent
+    model: writer
+    prompt_file: health-book.md
+    output:
+      type: object
+      required: [title, reply]
+      properties:
+        title: { type: string }
+        wishes: { type: string }
+        see_now: { type: string }
+        papers: { type: string }
+        reply: { type: string, format: multiline }
+  keep:
+    type: record
+    action: create
+    kind: practice-appointment
+    fields:
+      title: "{{ or(nodes.read.output.title, 'Appointment request') }}"
+      patient: "{{ inputs.patient ? inputs.patient : null }}"
+    body: "{{ inputs.message }}"
+  book:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.read.output.see_now ? 'PASS TO A CLINICIAN NOW: the message says ' + nodes.read.output.see_now : '' }}
+      {{ nodes.keep.output.id }}: {{ nodes.keep.output.title }}
+      {{ inputs.message }}
+
+      Wishes: {{ or(nodes.read.output.wishes, 'none stated') }}
+    fields:
+      starts: { type: string, title: Date and time, format: datetime }
+      with: { type: string, title: With }
+      papers: { type: string, title: Papers to bring or send, format: multiline, default: "{{ nodes.read.output.papers }}" }
+      reply: { type: string, title: Message you sent, format: multiline, default: "{{ nodes.read.output.reply }}", personal: true }
+    options:
+      - { id: booked, label: Booked and told, requires: [starts] }
+      - { id: cancelled, label: No appointment }
+      - { id: later, label: Not yet, recommended: true }
+  # To put it in your diary software, add an `http` (or `tool`) node after `book`.
+  booked:
+    type: record
+    action: update
+    kind: practice-appointment
+    record: "{{ nodes.keep.output.id }}"
+    fields: { status: booked, starts: "{{ nodes.book.output.fields.starts }}", with: "{{ nodes.book.output.fields.with }}", papers: "{{ nodes.book.output.fields.papers }}" }
+  cancelled: { type: record, action: update, kind: practice-appointment, record: "{{ nodes.keep.output.id }}", fields: { status: cancelled } }
+edges:
+  - read -> keep -> book
+  - { from: book, to: booked, when: "output.choice == 'booked'" }
+  - { from: book, to: cancelled, when: "output.choice == 'cancelled'" }
+outputs:
+  appointment: nodes.keep.output.id
