@@ -54,5 +54,11 @@ export function tableToCsv(columns: FileColumn[], value: Json | undefined): stri
   return [columns.map((c) => c.name), ...rows.map((row) => columns.map((c) => row[c.name] ?? null))].map((cells) => `${csvLine(cells, ",")}\n`).join("")
 }
 
+/** The rows as they are listed for a person, the first twenty. */
+export function tableLines(columns: FileColumn[], value: Json | undefined): string[] {
+  const lines = tableToCsv(columns, value).trimEnd().split("\n")
+  return lines.length > 21 ? [...lines.slice(0, 21), `and ${lines.length - 21} more rows`] : lines
+}
+
 /** A value typed on the command line for this field: JSON, or the CSV text of a file. */
 export const tableOf = (spec: InputSpec, text: string): Json => (text.trimStart().startsWith("[") ? JSON.parse(text) as Json : tableFromCsv(spec.columns!, text))

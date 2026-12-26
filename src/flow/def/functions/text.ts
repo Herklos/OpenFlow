@@ -1,6 +1,6 @@
 // Values written out for a person: an amount, and one line of text per item of a list.
 import type { Json } from "../../types.ts"
-import { format } from "../expr-eval.ts"
+import { format, isObject } from "../expr-eval.ts"
 import { ExprError } from "../expr-tokens.ts"
 import { formatDate, parseWhen } from "./dates.ts"
 
@@ -40,4 +40,15 @@ export function lines(items: Json[], template: string, pick: (item: Json, key: s
     if (out.length > MAX_TEXT) throw new ExprError("lines() gives a result that is too large")
   }
   return out
+}
+
+/** A list of maps as a Markdown table, for a document. Without `columns`, every key of the rows. */
+export function mdTable(rows: Json[], columns?: string[]): string {
+  const maps = rows.filter(isObject)
+  const names = columns ?? [...new Set(maps.flatMap((row) => Object.keys(row)))]
+  if (!names.length) return ""
+  const line = (cells: string[]) => `| ${cells.map((cell) => cell.replace(/[\\|]/g, "\\$&").replace(/\s*\n\s*/g, " ")).join(" | ")} |`
+  const text = [line(names), line(names.map(() => "---")), ...maps.map((row) => line(names.map((name) => format(row[name] ?? ""))))].join("\n")
+  if (text.length > MAX_TEXT) throw new ExprError("md_table: the table is over 4 MB")
+  return text
 }

@@ -44,7 +44,9 @@ export function decideCommand(need: NeedItem): string {
   const index = need.index === undefined ? "" : ` --index ${need.index}`
   if (need.request.chat) return `${need.request.chat.error ? `openflow retry ${need.run}   # or: ` : ""}openflow talk ${need.run} ${need.node}${index}${need.request.chat.error ? ", " : "   # or: "}openflow say ${need.run} ${need.node} "..."${index}, openflow decide ${need.run} ${need.node} ${[first, ...others].join("|")}${index}`
   const fields = Object.entries(need.request.fields).filter(([name, spec]) => spec.required || need.request.options[0]?.requires?.includes(name)).map(([name, spec]) => ` --field ${name}=${spec.type === "table" ? "@rows.csv" : `<${spec.type}>`}`).join("")
-  return `openflow decide ${need.run} ${need.node} ${first}${index}${fields}${others.length ? `   # or ${others.join(", ")}` : ""}`
+  const rows = Object.entries(need.request.fields).find(([name, spec]) => spec.type === "table" && !fields.includes(` ${name}=`))?.[0]
+  const notes = [others.length ? `or ${others.join(", ")}` : "", rows ? `--field ${rows}=@rows.csv replaces the rows` : ""].filter(Boolean).join("; ")
+  return `openflow decide ${need.run} ${need.node} ${first}${index}${fields}${notes ? `   # ${notes}` : ""}`
 }
 
 /** The result of a run whose flow names no outputs: what its last node made, in a few lines. */

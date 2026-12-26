@@ -80,7 +80,7 @@ export function converterReport(config: FlowsConfig): { level: "ok" | "warn"; de
   const label = (key: string) => key.replace("write_", "")
   const usable = (write: boolean) => names.filter((n) => "steps" in n.found && n.key.startsWith("write_") === write).map((n) => label(n.key)).join(", ") || "nothing"
   return [
-    { level: "ok", detail: `reads text, csv, json, yaml, markdown, image${usable(false) === "nothing" ? "" : `, ${usable(false)}`}; writes ${usable(true)} from Markdown` },
+    { level: "ok", detail: `reads text, csv, json, yaml, markdown, image${usable(false) === "nothing" ? "" : `, ${usable(false)}`}${usable(true) === "nothing" ? "" : `; writes ${usable(true)} from Markdown`}` },
     ...names.flatMap((n) => ("missing" in n.found ? [{ level: "warn" as const, detail: `cannot ${n.key.startsWith("write_") ? "write" : "read"} ${label(n.key)}: ${n.found.missing}` }] : [])),
   ]
 }
