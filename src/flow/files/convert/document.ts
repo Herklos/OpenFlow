@@ -1,0 +1,56 @@
+// A document as a value: its text, the sheets of a workbook as tables, or what a picture is.
+import { copyFileSync, readFileSync, statSync } from "node:fs"
+import { basename, extname, join } from "node:path"
+import type { FlowsConfig, Json } from "../../types.ts"
+import { parseCsv, unguard } from "../csv.ts"
+import { FileError } from "../paths.ts"
+import { OUTPUT_MAX } from "./exec.ts"
+import { sniffImage } from "./image.ts"
+import { convertWith, withScratch } from "./pipeline.ts"
+import { stepsFor, type ReadDoc } from "./programs.ts"
+
+export type ReadJob = { root: string; config: FlowsConfig; signal: AbortSignal; path: string; name: string }
+
+/** The first row names the columns; a name that is missing or given twice gets the number of its column. */
+function sheet(name: string, text: string): Json {
+  const { rows } = parseCsv(text, ",")
+  const width = rows.reduce((most, row) => Math.max(most, row.length), 0)
+  const columns: string[] = []
+  for (let i = 0; i < width; i++) {
+    const own = unguard((rows[0]?.[i] ?? "").trim())
+    columns.push(!own ? `column_${i + 1}` : columns.includes(own) ? `${own}_${i + 1}` : own)
+  }
+  return { name, columns, rows: rows.slice(1).map((row) => Object.fromEntries(columns.map((column, i) => [column, unguard(row[i] ?? "")]))) }
+}
+
+export async function readDocument(job: ReadJob, format: ReadDoc | "image"): Promise<Json> {
+  let size: number
+  try {
+    const stat = statSync(job.path)
+    if (!stat.isFile()) throw new FileError("not_a_file", `"${job.name}" is not a file`)
+    size = stat.size
+  } catch (error) {
+    if (error instanceof FileError) throw error
+    throw new FileError("not_found", `there is no file "${job.name}"`)
+  }
+  if (size > OUTPUT_MAX) throw new FileError("too_large", `"${job.name}" is larger than 20 MB`)
+  if (format === "image") {
+    const found = sniffImage(readFileSync(job.path))
+    if (!found) throw new FileError("invalid_file", `"${job.name}" is not a PNG, JPEG, GIF or WebP picture`)
+    // Like a scan: there is no text, so a flow hands it to an agent.
+    return { path: job.name, name: basename(job.name), size, ...found, text: "", scanned: true }
+  }
+  const found = stepsFor(job.config, format)
+  if ("missing" in found) throw new FileError("no_converter", `cannot read "${job.name}": ${found.missing}`)
+  const outputs = await withScratch(async (scratch) => {
+    const file = join(scratch, `in.${format}`)
+    copyFileSync(job.path, file)
+    return convertWith(found.steps, { root: job.root, config: job.config, scratch, signal: job.signal }, { file })
+  })
+  if (format === "xlsx") {
+    // soffice names each sheet's file `in-<sheet>.csv`.
+    return { sheets: outputs.map((o) => sheet(extname(o.name) ? o.name.replace(/^in-|\.csv$/g, "") : "Sheet1", o.data.toString("utf8"))) }
+  }
+  const text = outputs[0]!.data.toString("utf8").replace(/\f/g, "\n").trim()
+  return { text, scanned: text === "" }
+}

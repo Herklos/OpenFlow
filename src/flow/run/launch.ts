@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import { ConnectError } from "../connect/error.ts"
 import { journalHooks } from "../gateway/asks.ts"
 import { renderTemplate } from "../def/index.ts"
+import { convertFile, converts } from "../files/convert/node.ts"
 import { runFile } from "../files/run.ts"
 import { runSearch } from "../knowledge/run.ts"
 import { withArtifacts } from "./artifacts/collect.ts"
@@ -96,7 +97,9 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
   if (node.type === "search") return finishAttempt(host, live, at, runSearch(root, config, node, scope))
   if (node.type === "file") {
     const tree = node.worktree_of === undefined ? undefined : borrowed(live.fold, node.worktree_of, index)
-    return finishAttempt(host, live, at, runFile({ root, node, tree, run: live.id, visit: at.visit, since: meta.since, index, scope }))
+    const job = { root, node, tree, run: live.id, visit: at.visit, since: meta.since, index, scope }
+    if (converts(job)) return host.start(live, at, (signal) => convertFile(job, config, signal))
+    return finishAttempt(host, live, at, runFile(job))
   }
   if (node.type === "http" || node.type === "tool") return startCall(host, live, node, at)
   startProcess(host, live, node, at, worktree, appendix)
