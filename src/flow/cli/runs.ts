@@ -2,6 +2,7 @@
 import { closeSync, fstatSync, openSync, readdirSync, readFileSync, readSync } from "node:fs"
 import { join } from "node:path"
 import { hostStatus } from "../host/index.ts"
+import { pollProblems } from "../host/poll/problems.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
 import { proposalLines, unitName } from "../run/proposals/words.ts"
 import { runDir } from "../run/journal.ts"
@@ -118,10 +119,11 @@ export const needs: Command = (context, argv) => {
   const root = projectRoot(context.cwd)
   const found = readNeeds(root)
   if (args.flag("json")) {
-    context.out(JSON.stringify({ needs: found, suspended: suspendedProviders(root) }, null, 2))
+    context.out(JSON.stringify({ needs: found, suspended: suspendedProviders(root), polls: pollProblems(root) }, null, 2))
     return 0
   }
   const waiting = suspendedNeeds(root)
+  for (const one of pollProblems(root)) waiting.push(`the poll of ${one.flow} through "${one.connection}" failed ${one.failures} times: ${oneLine(one.message, 300)}\n  > openflow connections test ${one.connection}`)
   if (!found.length && !waiting.length) context.out("nothing waits for you")
   for (const line of waiting) context.out(line)
   for (const need of found) {

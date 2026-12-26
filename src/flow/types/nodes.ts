@@ -220,7 +220,9 @@ export type GitTrigger = { type: "git"; branch?: string; paths?: string[]; input
 export type FilesTrigger = { type: "files"; paths: string[]; on: "added" | "changed"; inputs: Record<string, Json> }
 /** Starts on POST /hook/<flow>. `inputs` see `request.{body,query}`. `secret` names an entry of `secrets`. */
 export type WebhookTrigger = { type: "webhook"; secret: string; inputs: Record<string, Json> }
-export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger
+/** Asks a connection what there is, and starts a run for each item not seen before. Exactly one of `tool` (mcp) and `get` (http). */
+export type PollTrigger = { type: "poll"; every_ms: number; connection: string; tool?: string; arguments?: Record<string, Json>; /** With `tool`: the person says it only reads, for a server that does not. */ effect?: "read"; get?: string; query?: Record<string, Json>; items: string; key: string; when?: string; inputs: Record<string, Json>; max: number; backlog?: boolean }
+export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger | PollTrigger
 
 /** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. `day_cost_usd` covers every run of the flow since local midnight. */
 export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number }

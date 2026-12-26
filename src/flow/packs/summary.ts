@@ -60,6 +60,7 @@ function startWords(trigger: Record<string, Json>): string {
   if (trigger.type === "schedule") return `every ${String(trigger.every)}`
   if (trigger.type === "files") return `for each new file in ${[trigger.paths].flat().join(", ")}`
   if (trigger.type === "flow") return `after ${[trigger.flow ?? trigger.flows].flat().join(", ")}`
+  if (trigger.type === "poll") return `for each new item of the connection "${String(trigger.connection)}", asked every ${String(trigger.every)}`
   return trigger.type === "git" ? "when the branch moves" : `on a ${String(trigger.type)} call`
 }
 
