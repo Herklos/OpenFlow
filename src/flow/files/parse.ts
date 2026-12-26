@@ -11,7 +11,7 @@ import { COLUMN_TYPES, type ColumnType } from "./table.ts"
 
 export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output"]
 const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move"]
-const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown"]
+const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "eml", "ics"]
 const USED: Record<FileAction, string[]> = {
   read: ["glob", "format", "columns", "header", "delimiter", "output"],
   write: ["format", "content", "columns", "header", "delimiter"],
@@ -19,7 +19,7 @@ const USED: Record<FileAction, string[]> = {
   list: ["glob"],
   move: ["glob", "to"],
 }
-const EXTENSIONS: Record<string, FileFormat> = { csv: "csv", tsv: "csv", json: "json", yaml: "yaml", yml: "yaml", md: "markdown", markdown: "markdown" }
+const EXTENSIONS: Record<string, FileFormat> = { csv: "csv", tsv: "csv", json: "json", yaml: "yaml", yml: "yaml", md: "markdown", markdown: "markdown", eml: "eml", ics: "ics" }
 
 export const formatOf = (name: string): FileFormat => EXTENSIONS[/\.([a-z]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ""] ?? "text"
 
@@ -84,6 +84,7 @@ export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, 
     for (const key of ["columns", "header", "delimiter"]) if (reader.get(key) !== undefined) problems.error(at(path, key), `is for CSV, and this is ${named}`)
   }
   if (action === "append" && (named === "json" || named === "yaml")) problems.error(at(path, "format"), `${named} cannot be appended to: use text, markdown or csv, or read, change and write the file`)
+  if (action === "append" && (named === "eml" || named === "ics")) problems.error(at(path, "format"), `${named} cannot be appended to: write the whole file`)
   if (output && named && named !== "json" && named !== "yaml") problems.error(at(path, "output"), `describes what a json or yaml file holds; this is ${named}${named === "csv" ? ": use `columns`" : ""}`)
   if (node.delimiter !== undefined && !(DELIMITERS as readonly string[]).includes(node.delimiter)) problems.error(at(path, "delimiter"), 'must be ",", ";" or a tab ("\\t")')
   if (node.header === false && !node.columns) problems.error(at(path, "header"), "without a first row of names, give `columns`")
@@ -101,6 +102,8 @@ function contentShape(node: FileNode, format: FileFormat | undefined): Shape {
   }
   if (format === "markdown") return { type: "object", properties: { front: {}, body: { type: "string" } } }
   if (format === "text") return { type: "string" }
+  if (format === "eml") return object("from", "to", "cc", "subject", "date", "message_id", "in_reply_to", "text", "html", "attachments")
+  if (format === "ics") return { type: "array", items: object("id", "title", "start", "end", "all_day", "zone", "location", "description", "status", "repeats") }
   return node.output ?? {}
 }
 
@@ -121,5 +124,5 @@ export function fileDefault(node: FileNode): Json {
   if (node.action === "move") return { from: path, path: node.to ?? "" }
   if (node.action !== "read") return { path, bytes: 0, rows: 0 }
   const format = node.format ?? formatOf(path)
-  return format === "csv" ? [] : format === "markdown" ? { front: {}, body: "" } : format === "text" ? "" : null
+  return format === "csv" || format === "ics" ? [] : format === "eml" ? { from: null, to: [], cc: [], subject: "", date: null, message_id: null, in_reply_to: null, text: "", attachments: [] } : format === "markdown" ? { front: {}, body: "" } : format === "text" ? "" : null
 }

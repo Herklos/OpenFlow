@@ -2,7 +2,9 @@
 import { parse, stringify } from "yaml"
 import { isObject } from "../def/expr-eval.ts"
 import type { FileColumn, FileFormat, FileNode, Json } from "../types.ts"
+import { readIcs, writeIcs } from "./calendar/ics.ts"
 import { csvLine, stripBom } from "./csv.ts"
+import { writeEml } from "./mail/write.ts"
 import { FileError } from "./paths.ts"
 import { convert, readTable } from "./table.ts"
 
@@ -26,6 +28,7 @@ export function decode(node: FileNode, format: FileFormat, source: string, name:
   const text = stripBom(source)
   try {
     if (format === "text") return text
+    if (format === "ics") return readIcs(source) as unknown as Json
     if (format === "csv") return fromCsv(node, text, node.delimiter ?? (name.toLowerCase().endsWith(".tsv") ? "\t" : undefined))
     if (format === "json") return JSON.parse(text) as Json
     if (format === "yaml") return (parse(text, { maxAliasCount: 50 }) ?? null) as Json
@@ -64,6 +67,8 @@ export function encodeCsv(node: FileNode, content: Json, name: string, before?: 
 
 export function encode(node: FileNode, format: FileFormat, content: Json, name: string): { text: string; rows?: number } {
   if (format === "csv") return encodeCsv(node, content, name)
+  if (format === "ics") return { text: writeIcs(content) }
+  if (format === "eml") return { text: writeEml(content) }
   if (format === "json") return { text: `${JSON.stringify(content, null, 2)}\n` }
   if (format === "yaml") return { text: stringify(content) }
   if (format === "markdown" && isObject(content) && typeof content.body === "string") {
