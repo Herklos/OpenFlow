@@ -21,8 +21,8 @@ export function SheetTools(props: Sheet) {
   const { copy, save } = useSheet(props)
   return (
     <div className="of-sheet">
-      <Button small kind="quiet" label={`Copy ${props.name}`} onPress={copy}>Copy table</Button>
-      <Button small kind="quiet" label={`Save ${props.name} as CSV`} onPress={save}>Save as CSV</Button>
+      <Button small kind="quiet" label={`Copy table, ${props.name}`} onPress={copy}>Copy table</Button>
+      <Button small kind="quiet" label={`Save as CSV, ${props.name}`} onPress={save}>Save as CSV</Button>
     </div>
   )
 }

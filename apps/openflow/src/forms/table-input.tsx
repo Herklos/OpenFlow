@@ -78,7 +78,7 @@ export function TableInput({ spec, raw, label, onChange }: { spec: InputSpec; ra
       {rows.length ? (
         <div className="of-data" role="region" aria-label={label}>
           <table aria-label={label}>
-            <thead><tr>{columns.map(([name, column]) => <th key={name} scope="col" className={column.type === "number" ? "num" : undefined}><span>{columnTitle(name, column)}{column.unit ? <small> {column.unit}</small> : null}</span></th>)}<th aria-label="Remove a row" /></tr></thead>
+            <thead><tr>{columns.map(([name, column]) => <th key={name} scope="col" className={column.type === "number" ? "num" : undefined}><span>{columnTitle(name, column)}{column.unit ? <small> {column.unit}</small> : null}</span></th>)}<td /></tr></thead>
             <tbody>
               {shown.map((row, r) => (
                 <tr key={r}>
