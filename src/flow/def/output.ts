@@ -26,7 +26,7 @@ export function validateOutput(schema: OutputSchema, value: Json, { formats = fa
 }
 
 export const matchesType = (type: InputSpec["type"], value: Json): boolean =>
-  type === "json" || (type === "number" ? typeof value === "number" && Number.isFinite(value) : typeof value === type)
+  type === "json" || (type === "table" ? Array.isArray(value) : type === "number" ? typeof value === "number" && Number.isFinite(value) : typeof value === type)
 
 function coerce(type: InputSpec["type"], value: Json): Json | undefined {
   if (typeof value === "string") {

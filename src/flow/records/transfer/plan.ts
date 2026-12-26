@@ -53,7 +53,7 @@ function titleOf(def: KindDef, { values }: ImportRow, standIn: string | undefine
 function fromCell(spec: FieldSpec, text: string, delimiter: string): Json {
   if (spec.type === "string") return text === "" ? null : text
   if (spec.type === "link") return !text.trim() ? null : spec.many ? text.split(",").map((id) => id.trim()).filter(Boolean) : text.trim()
-  const read = convert(spec.type, text, delimiter)
+  const read = convert(spec.type === "table" ? "json" : spec.type, text, delimiter)
   if ("problem" in read) throw new Refused(read.problem)
   return read.value
 }

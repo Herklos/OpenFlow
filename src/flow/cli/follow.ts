@@ -2,7 +2,9 @@
 import { createInterface } from "node:readline/promises"
 import { loadConfig } from "../def/index.ts"
 import { listRuns, readEvents, readNeeds, readRun } from "../run/index.ts"
-import type { Gesture, Json, RunState } from "../types.ts"
+import { tableToCsv } from "../files/table/field.ts"
+import type { Gesture, InputSpec, Json, RunState } from "../types.ts"
+import { editorOf, editTable, tableArgument } from "../files/table/terminal.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { clean, oneLine, type Context } from "./common.ts"
 import { chatAnswer } from "../talk/answer.ts"
@@ -90,6 +92,11 @@ async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promi
     }
     const values: [string, Json][] = []
     for (const [name, spec] of Object.entries(fields)) {
+      if (spec.type === "table") {
+        const rows = await askTable(context, name, spec, question)
+        if (rows !== undefined) values.push([name, rows])
+        continue
+      }
       const answer = await question(`${spec.title ? `${oneLine(spec.title)} [${name}]` : name} (${spec.format ?? spec.type}${spec.required ? ", required" : ""}): `)
       if (answer !== "") values.push([name, fieldValue(spec.type, answer)])
     }
@@ -99,6 +106,21 @@ async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promi
   } catch {
     return
   } finally { reader.close() }
+}
+
+/** The rows are shown; with an editor they are corrected there, else given as a file. Empty keeps them. */
+async function askTable(context: Context, name: string, spec: InputSpec, question: (text: string) => Promise<string>): Promise<Json | undefined> {
+  const title = spec.title ? `${oneLine(spec.title)} [${name}]` : name
+  context.out(`  ${title} (table):\n${tableToCsv(spec.columns!, spec.default).trimEnd().split("\n").map((line) => `    ${clean(line)}`).join("\n")}`)
+  const editor = editorOf(process.env)
+  for (;;) {
+    const answer = (await question(editor ? "  edit these rows? (y, or empty to keep them): " : "  @file.csv with other rows (empty to keep these): ")).trim()
+    if (!answer) return
+    try {
+      if (editor && /^y(es)?$/i.test(answer)) return editTable(spec, editor, spec.default)
+      return tableArgument(name, spec, answer, context.cwd)
+    } catch (error) { context.out(`  ${(error as Error).message}`) }
+  }
 }
 
 export function fieldValue(type: string, text: string): Json {

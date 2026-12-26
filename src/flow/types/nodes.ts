@@ -13,7 +13,9 @@ export type Look = { title?: string; format?: Format; unit?: string }
 export type InputSpec = Look & {
   /** With `format: list` (type json): the choices offered. Without it the person types the entries. */
   items?: string[]
-  type: "string" | "number" | "boolean" | "json"
+  /** `table` is for the fields of a question: rows with `columns`, a list of maps. */
+  type: "string" | "number" | "boolean" | "json" | "table"
+  columns?: FileColumn[]
   description?: string
   required?: boolean
   default?: Json

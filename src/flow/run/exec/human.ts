@@ -1,6 +1,7 @@
 import { evaluate, renderTemplate } from "../../def/index.ts"
 import { isTemplated } from "../../def/spec.ts"
 import { formatProblem } from "../../def/value/look.ts"
+import { checkTable } from "../../files/table/field.ts"
 import type { HumanNode, HumanOption, HumanRequest, InputSpec, Json } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { asked } from "../state/due.ts"
@@ -14,8 +15,10 @@ function prefill(specs: Record<string, InputSpec>, scope: Scope): Record<string,
     const { default: template, ...rest } = spec
     let value: Json = null
     try { value = renderTemplate(template!, scope) } catch { /* left out */ }
-    const fits = value !== null && value !== "" && !("problem" in checkFields({ [name]: rest }, { [name]: value }))
-    return [name, fits ? { ...rest, default: value } : rest]
+    const fits = value !== null && value !== "" && !("problem" in checkFields({ [name]: { ...rest, default: value } }, {}))
+    // The person is shown the columns of the field, not whatever else the step's rows hold.
+    const table = fits && rest.type === "table" ? checkTable(rest.columns!, value, true) : undefined
+    return [name, fits ? { ...rest, default: table && "rows" in table ? table.rows : value } : rest]
   }))
 }
 
@@ -62,6 +65,12 @@ export function checkFields(specs: Record<string, InputSpec>, given: Record<stri
     const value = Object.hasOwn(given, name) ? given[name]! : spec.default
     if (value === undefined || value === null) {
       if (spec.required) return { problem: `field "${name}" is required` }
+      continue
+    }
+    if (spec.type === "table") {
+      const checked = checkTable(spec.columns!, value, !Object.hasOwn(given, name))
+      if ("problem" in checked) return { problem: `field "${name}": ${checked.problem}` }
+      fields[name] = checked.rows
       continue
     }
     if (!matches(spec, value)) return { problem: `field "${name}" must be a ${spec.type}` }

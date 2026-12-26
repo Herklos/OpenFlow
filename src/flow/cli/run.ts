@@ -38,7 +38,7 @@ function flowUsage(def: FlowDef): string {
 const EXAMPLES: Record<string, string> = { date: "2026-01-31", datetime: "2026-01-31T09:00", email: "name@example.com", url: "https://example.com", duration: "3600" }
 
 function example(name: string, spec: InputSpec): string {
-  const value = spec.default ?? spec.enum?.[0] ?? EXAMPLES[spec.format ?? ""] ?? (spec.kind ? `<${spec.kind} id>` : { string: "...", number: 10, boolean: true, json: spec.format === "list" ? ["a"] : {} }[spec.type])
+  const value = spec.default ?? spec.enum?.[0] ?? EXAMPLES[spec.format ?? ""] ?? (spec.kind ? `<${spec.kind} id>` : { string: "...", number: 10, boolean: true, json: spec.format === "list" ? ["a"] : {}, table: [] }[spec.type])
   const text = typeof value === "string" ? value : JSON.stringify(value)
   return `${name}=${/^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`}`
 }

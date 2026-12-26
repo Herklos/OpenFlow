@@ -18,7 +18,7 @@ export async function scaffold(root: string, flow: string, flows: Map<string, Fl
   const inputs: Record<string, Json> = {}
   for (const [name, spec] of Object.entries(def.inputs)) {
     if (!spec.required || spec.default !== undefined) continue
-    inputs[name] = spec.enum?.[0] ?? { string: `some ${name}`, number: 1, boolean: true, json: {} }[spec.type]
+    inputs[name] = spec.enum?.[0] ?? { string: `some ${name}`, number: 1, boolean: true, json: {}, table: [] }[spec.type]
   }
   const test: Case = { name: "the default answers", inputs, nodes: {}, expect: { status: "succeeded" } }
   const done = await runCase(root, flow, test, flows)

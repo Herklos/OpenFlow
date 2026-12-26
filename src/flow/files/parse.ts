@@ -8,7 +8,7 @@ import type { FileAction, FileColumn, FileFormat, FileNode, Json, NodeBase, Outp
 import { DELIMITERS } from "./csv.ts"
 import { pathProblem } from "./paths.ts"
 import { READ_DOCS, WRITE_DOCS } from "./convert/programs.ts"
-import { COLUMN_TYPES, type ColumnType } from "./table.ts"
+import { columns } from "./table/columns.ts"
 
 export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template"]
 const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move"]
@@ -27,22 +27,6 @@ const USED: Record<FileAction, string[]> = {
 const EXTENSIONS: Record<string, FileFormat> = { csv: "csv", tsv: "csv", json: "json", yaml: "yaml", yml: "yaml", md: "markdown", markdown: "markdown", pdf: "pdf", docx: "docx", xlsx: "xlsx", odt: "odt", png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image" }
 
 export const formatOf = (name: string): FileFormat => EXTENSIONS[/\.([a-z]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ""] ?? "text"
-
-function columns(reader: Reader, path: string): FileColumn[] | undefined {
-  const raw = reader.get("columns")
-  if (raw === undefined) return
-  const usage = `needs a list of names, or a map of name to type (${COLUMN_TYPES.join(", ")})`
-  const pairs: [Json, Json][] = Array.isArray(raw) ? raw.map((name) => [name, "string"]) : isObject(raw) ? Object.entries(raw) : []
-  if (!pairs.length) reader.problems.error(path, usage)
-  return pairs.flatMap(([name, type], i): FileColumn[] => {
-    if (typeof name !== "string" || !name) {
-      reader.problems.error(at(path, i), usage)
-      return []
-    }
-    if (!COLUMN_TYPES.includes(type as ColumnType)) reader.problems.error(at(path, name), usage)
-    return [{ name, type: type as ColumnType }]
-  })
-}
 
 export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, item: boolean, output: OutputSchema | undefined): FileNode {
   const { path, problems } = reader
