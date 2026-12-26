@@ -3,6 +3,7 @@ import { loadConfig, loadFlows } from "../def/index.ts"
 import type { FlowsConfig } from "../types.ts"
 import { ruleProblems } from "./check.ts"
 import { loadRules } from "./load.ts"
+import { rulesBase } from "./save.ts"
 import { answeredByRules, countToday, midnight } from "./log.ts"
 
 export function ruleList(root: string, config: FlowsConfig) {
@@ -17,4 +18,4 @@ export function ruleAnswers(root: string, days?: number) {
   return answeredByRules(root, since)
 }
 
-export const rulesPayload = (root: string, days?: number) => ({ ...ruleList(root, loadConfig(root).config), answers: ruleAnswers(root, days) })
+export const rulesPayload = (root: string, days?: number) => ({ base: rulesBase(root), ...ruleList(root, loadConfig(root).config), answers: ruleAnswers(root, days) })

@@ -68,7 +68,13 @@ export type EvalPlanPayload = {
   hash: string
 }
 /** GET /api/flow/rules?days= : the rules with today's count, their problems, and what they answered (oldest first). */
-export type RulesPayload = { rules: (Rule & { today: number })[]; problems: Problem[]; answers: Answered[] }
+export type RulesPayload = { base: string; rules: (Rule & { today: number })[]; problems: Problem[]; answers: Answered[] }
+/**
+ * POST /api/flow/rules (write mode): `rules` is the whole list in order; one with `at` (as GET gave it) keeps its
+ * place in the file and its comments, one without is new, one left out is removed. Answers with the new RulesPayload;
+ * 409 `rules_changed` when `base` is stale, 422 `needs_allow_writes` for a new or changed rule that reaches outside.
+ */
+export type SaveRulesBody = { base: string; rules: { at?: number; name?: string; flow: string; node: string; when?: string; choose: string; max_per_day?: number; allow_writes?: boolean }[] }
 export type { EvalGesture, EvalProgress, Rule }
 export type { EvalAttempt, EvalCell, EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 

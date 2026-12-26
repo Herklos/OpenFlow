@@ -35,7 +35,7 @@ export function createChild(host: Host, live: Live, node: SubflowNode, at: Posit
   const config = host.options.config()
   const prepared = prepareChild(host.options.root, config, node, scopeOf(live.fold, node.id, at.index), host.options.anyRecord)
   if (!prepared.ok) return finishAttempt(host, live, at, fail(prepared.error, prepared.message, false))
-  host.create(id, { ...prepared.data, trigger: "parent", title: node.title, parent: { run: live.id, node: node.id, index: at.index } })
+  host.create(id, { ...prepared.data, trigger: "parent", title: node.title, parent: { run: live.id, node: node.id, index: at.index }, via: `${live.fold.via ?? live.id}/${node.id}.${at.index ?? ""}@${live.fold.nodes[node.id]!.since ?? 1}` })
 }
 
 /** The worktree of `worktree_of`: the same item when both fan out, else the node's latest. */
@@ -92,7 +92,7 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
       return finishAttempt(host, live, at, fail("subflow_failed", messageOf(e)))
     }
   }
-  if (node.type === "record") return finishAttempt(host, live, at, runRecord({ root, node, run: live.id, visit: at.visit, since: meta.since, index, scope, now: host.now() }))
+  if (node.type === "record") return finishAttempt(host, live, at, runRecord({ root, node, run: live.id, visit: at.visit, since: meta.since, via: live.fold.via, index, scope, now: host.now() }))
   if (node.type === "search") return finishAttempt(host, live, at, runSearch(root, config, node, scope))
   if (node.type === "file") {
     const tree = node.worktree_of === undefined ? undefined : borrowed(live.fold, node.worktree_of, index)

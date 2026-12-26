@@ -60,6 +60,14 @@ function parse(problems: Problems, source: string): Rule[] {
 
 let last: LoadedRules | undefined
 
+/** The rules of a text that is not saved yet. */
+export function parseRules(source: string): LoadedRules {
+  const problems = new Problems()
+  const rules = parse(problems, source)
+  problems.place()
+  return { rules, problems: problems.list, source }
+}
+
 /** A rule with an error is left out: it answers nothing. */
 export function loadRules(root: string): LoadedRules {
   let source = ""

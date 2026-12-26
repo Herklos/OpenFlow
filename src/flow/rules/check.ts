@@ -6,11 +6,19 @@ import type { LoadedFlow, Problem } from "../types.ts"
 import { callersOf, writeAfter } from "./effects.ts"
 import { flowMap } from "./judge.ts"
 import { loadRules } from "./load.ts"
+import type { Rule } from "./types.ts"
 
 const DEFAULTS = ["approve", "reject"]
 
-export function ruleProblems(root: string, flows: LoadedFlow[]): Problem[] {
-  const loaded = loadRules(root)
+/** What the choice of a rule would set going with no person asked, or nothing. */
+export function ruleWrites(root: string, flows: LoadedFlow[], rule: Pick<Rule, "flow" | "node" | "choose">): string | undefined {
+  const defs = flowMap(flows)
+  const def = defs.get(rule.flow)
+  const node = def?.nodes.find((n) => n.id === rule.node)
+  return def && node?.type === "human" ? writeAfter(root, defs, def, node, rule.choose, callersOf(defs, def.name)) : undefined
+}
+
+export function ruleProblems(root: string, flows: LoadedFlow[], loaded = loadRules(root)): Problem[] {
   if (!loaded.rules.length) return loaded.problems
   const problems = new Problems()
   problems.locate = locate(loaded.source)

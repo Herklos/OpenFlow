@@ -3,10 +3,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { Document, parseDocument } from "yaml"
 import { equal, isObject } from "../def/expr-eval.ts"
 import { loadConfig, loadKinds } from "../def/index.ts"
+import { hideIn, runNeedles } from "../privacy/fields.ts"
+import { foundIn, strings } from "../privacy/match.ts"
 import { readLog } from "../records/log.ts"
 import { getRecord } from "../records/store.ts"
+import type { Applied } from "../run/gestures.ts"
 import { validFlows } from "../testing/index.ts"
-import type { AgentNode, FlowDef, FlowNode, Json, RunState } from "../types.ts"
+import type { AgentNode, FlowDef, FlowNode, Gesture, InputSpec, Json, RunState } from "../types.ts"
 import { EVAL_NAME, evalDir, evalPath, parseEval } from "./file.ts"
 import { EvalError } from "./plan.ts"
 
@@ -92,9 +95,45 @@ function checksFor(node: AgentNode, answer: Json, corrected: Record<string, Json
   return { checks: guessed.length ? guessed : [node.output ? "output != null" : "len(output.text) > 0"], verified: false }
 }
 
-export type Added = { name: string; file: string; case: string; created: boolean; corrected: string[]; verified: boolean }
+export type Added = {
+  name: string; file: string; case: string; created: boolean; corrected: string[]; verified: boolean
+  /** What the case holds: its inputs and the nodes whose answers it gives. `left_out` is what it does not. */
+  inputs: string[]; nodes: string[]; left_out: string[]
+}
 
-export function addCase(root: string, run: RunState, nodeId: string, into?: string): Added {
+/** `omit` names inputs and nodes to leave out; `keep`, personal inputs and fields to leave in. */
+export type AddOptions = { omit?: string[]; keep?: string[] }
+
+/** Stands for a required personal input, and is written as its format asks. */
+function standIn({ type, format, enum: options }: InputSpec): Json {
+  if (options?.length) return options[0]!
+  if (format === "email") return "person@example.com"
+  if (format === "url") return "https://example.com"
+  if (format === "date") return "2000-01-01"
+  if (format === "datetime") return "2000-01-01T00:00"
+  return type === "number" ? 0 : type === "boolean" ? false : type === "json" ? [] : "(left out)"
+}
+
+function caseInputs(def: FlowDef, run: RunState, { omit = [], keep = [] }: AddOptions) {
+  const left: string[] = []
+  const inputs = Object.fromEntries(Object.entries(run.inputs).flatMap(([name, value]): [string, Json][] => {
+    const spec = def.inputs[name]
+    const personal = spec?.personal && !keep.includes(name)
+    if (!omit.includes(name) && !personal) return [[name, value]]
+    left.push(name)
+    return personal && !omit.includes(name) && spec.required && spec.default === undefined ? [[name, standIn(spec)]] : []
+  }))
+  return { inputs, left }
+}
+
+/** The personal values of the run that nobody asked to keep. */
+function withheld(root: string, run: RunState, keep: string[]) {
+  const kept = [run.inputs, ...Object.values(run.nodes).map((n) => n.output)].flatMap((from) => [from].flat()).flatMap((one) => (isObject(one) ? [one, isObject(one.fields) ? one.fields : {}] : []))
+    .flatMap((map) => keep.flatMap((name) => [...strings((map as Record<string, Json>)[name])]))
+  return runNeedles(root, run).filter((n) => !kept.includes(n.text))
+}
+
+export function addCase(root: string, run: RunState, nodeId: string, into?: string, options: AddOptions = {}): Added {
   const node = run.def.nodes.find((n) => n.id === nodeId)
   const agents = run.def.nodes.filter((n) => n.type === "agent").map((n) => n.id)
   if (node?.type !== "agent") throw new EvalError(`"${nodeId}" is not an agent node of this run: ${agents.join(", ") || "it has none"}`)
@@ -107,12 +146,20 @@ export function addCase(root: string, run: RunState, nodeId: string, into?: stri
 
   const name = into ?? `${run.flow}-${nodeId}`
   if (!EVAL_NAME.test(name)) throw new EvalError(`"${name}" is not a name for an evaluation: letters, digits, - and _`)
+  const needles = withheld(root, run, options.keep ?? [])
   const answer = state.output ?? null
-  const corrected = isObject(answer) ? corrections(root, run, nodeId, answer as Record<string, Json>) : {}
+  const changed = isObject(answer) ? corrections(root, run, nodeId, answer as Record<string, Json>) : {}
+  // A check that compares with a hidden value could never pass.
+  const corrected = Object.fromEntries(Object.entries(changed).filter(([, value]) => !foundIn(needles, value).size))
   const { config } = loadConfig(root)
   const judge = config.models?.reviewer ? "reviewer" : undefined
   const { checks, verified } = checksFor(node, answer, corrected, judge)
-  const before = stubs(def, run, nodeId)
+  const stubbed = stubs(def, run, nodeId)
+  const omitted = Object.keys(stubbed).filter((id) => options.omit?.includes(id))
+  const before = hideIn(needles, Object.fromEntries(Object.entries(stubbed).filter(([id]) => !omitted.includes(id)))) as Record<string, Json>
+  const given = caseInputs(def, run, options)
+  const unknown = (options.omit ?? []).filter((name) => !Object.hasOwn(run.inputs, name) && !Object.hasOwn(stubbed, name))
+  if (unknown.length) throw new EvalError(`nothing to omit called ${unknown.join(", ")}: the case holds the inputs ${Object.keys(run.inputs).join(", ") || "(none)"} and the nodes ${Object.keys(stubbed).join(", ") || "(none)"}`)
   const created = !existsSync(evalPath(root, name))
   const document = created
     ? new Document({ version: 1, flow: run.flow, node: nodeId, cases: [] })
@@ -125,8 +172,8 @@ export function addCase(root: string, run: RunState, nodeId: string, into?: stri
   let label = `from ${run.id}`
   for (let i = 2; taken.has(label); i++) label = `from ${run.id} (${i})`
   const added = {
-    name: label, inputs: run.inputs, ...(Object.keys(before).length ? { nodes: before } : {}), checks,
-    ...(Object.keys(corrected).length && isObject(answer) ? { expected: { ...(answer as Record<string, Json>), ...corrected } } : {}),
+    name: label, inputs: hideIn(needles, given.inputs), ...(Object.keys(before).length ? { nodes: before } : {}), checks,
+    ...(Object.keys(corrected).length && isObject(answer) ? { expected: hideIn(needles, { ...(answer as Record<string, Json>), ...corrected }) } : {}),
   }
   document.addIn(["cases"], document.createNode(added))
   if (created) document.commentBefore = ` Cases go into git with the project: take out what should not be there.`
@@ -135,5 +182,17 @@ export function addCase(root: string, run: RunState, nodeId: string, into?: stri
   if (problems.length) throw new EvalError(`the case does not fit, nothing was written: ${problems.map((p) => `${p.path}: ${p.message}`).join("; ")}`)
   mkdirSync(evalDir(root), { recursive: true })
   writeFileSync(evalPath(root, name), text)
-  return { name, file: `.flows/evals/${name}.yaml`, case: label, created, corrected: Object.keys(corrected), verified }
+  return { name, file: `.flows/evals/${name}.yaml`, case: label, created, corrected: Object.keys(corrected), verified, inputs: Object.keys(given.inputs), nodes: Object.keys(before), left_out: [...given.left, ...omitted] }
+}
+
+/** The `eval_add` gesture: `eval add` for the page. */
+export function applyEvalAdd(root: string, gesture: Extract<Gesture, { type: "eval_add" }>, lookup: (id: string) => RunState | undefined): Applied {
+  const run = lookup(gesture.run)
+  if (!run) return { ok: false, error: "unknown_run", message: `no run ${gesture.run}` }
+  try {
+    return { ok: true, data: addCase(root, run, gesture.node, gesture.eval, { omit: gesture.omit }) as unknown as Json }
+  } catch (error) {
+    if (!(error instanceof EvalError)) throw error
+    return { ok: false, error: "invalid_eval", message: error.message }
+  }
 }

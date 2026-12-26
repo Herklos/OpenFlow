@@ -12,6 +12,7 @@ import { installPack } from "./packs.ts"
 import { importRecords } from "../records/transfer/web.ts"
 import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from "./http.ts"
 import { resumeProvider, saveLimit } from "./limits.ts"
+import { saveRules } from "../rules/save.ts"
 import { saveConfig } from "./config.ts"
 import { handleRead, type ReadContext } from "./reads.ts"
 import { createRunIndex } from "./runs.ts"
@@ -82,6 +83,9 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     } else if (method === "PUT" && parts.length === 1 && parts[0] === "limits") {
       writable(req)
       return saveLimit(root, await readJson(req, GESTURE_BODY_MAX))
+    } else if (method === "POST" && parts.length === 1 && parts[0] === "rules") {
+      writable(req)
+      return saveRules(root, await readJson(req, SOURCE_BODY_MAX))
     } else if (method === "POST" && parts.length === 1 && parts[0] === "config") {
       writable(req)
       return saveConfig(root, await readJson(req, SOURCE_BODY_MAX))

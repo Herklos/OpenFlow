@@ -5,7 +5,8 @@ import { isObject } from "../def/expr-eval.ts"
 import type { Json, KindDef } from "../types.ts"
 
 /** The attempt that created a record, so that running it again finds it. */
-export type Source = { run: string; node: string; index?: number; visit: number }
+/** `via`: in a subflow, the calls that led here, the same when the subflow is run again. */
+export type Source = { run: string; node: string; index?: number; visit: number; via?: string }
 
 export type Parts = { front: Record<string, Json>; yaml: string; body: string; eol: string }
 export type Broken = { message: string; line?: number; column?: number }
