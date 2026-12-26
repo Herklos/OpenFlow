@@ -1,0 +1,47 @@
+version: 1
+title: Check a proof of delivery
+description: Look at the photo or scan of a signed note, then a person says whether the goods arrived whole.
+inputs:
+  shipment: { type: string, title: Shipment, kind: shipment, when: "record.status != 'delivered' && record.status != 'cancelled'", required: true }
+  proof: { type: string, title: Photo or scan of the note, required: true, description: "A file of the project, such as inbox/pod/SHIP-1.jpg" }
+nodes:
+  get: { type: record, action: get, kind: shipment, record: "{{ inputs.shipment }}", required: true }
+  doc: { type: file, action: read, path: "{{ inputs.proof }}" }
+  read:
+    type: agent
+    model: writer
+    prompt_file: logistics-proof.md
+    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.proof : '' }}", "{{ nodes.doc.artifacts }}"]
+    output:
+      type: object
+      required: [seen, signature]
+      properties:
+        seen: { type: string }
+        signature: { type: string, enum: [unclear, "yes", "no"] }
+        date: { type: string }
+        remarks: { type: string }
+  confirm:
+    type: human
+    prompt: |
+      {{ inputs.shipment }} {{ nodes.get.output.title }}. Look at {{ inputs.proof }} yourself.
+      Signature: {{ nodes.read.output.signature }}. Written remarks: {{ or(nodes.read.output.remarks, 'none seen') }}
+
+      {{ nodes.read.output.seen }}
+    fields:
+      delivered_on: { type: string, title: Delivered on, format: date, default: "{{ nodes.read.output.date }}" }
+      problem: { type: string, title: What is wrong, format: multiline, default: "{{ nodes.read.output.remarks }}" }
+    options:
+      - { id: whole, label: "Delivered, no remarks", requires: [delivered_on] }
+      - { id: remarks, label: Delivered with damage or shortage, requires: [delivered_on, problem] }
+      - { id: none, label: This does not prove delivery, recommended: true }
+  delivered: { type: record, action: update, kind: shipment, record: "{{ inputs.shipment }}", fields: { status: delivered, delivered_on: "{{ nodes.confirm.output.fields.delivered_on }}", pod: "{{ inputs.proof }}" } }
+  damaged: { type: record, action: update, kind: shipment, record: "{{ inputs.shipment }}", fields: { status: problem, delivered_on: "{{ nodes.confirm.output.fields.delivered_on }}", pod: "{{ inputs.proof }}", problem: "{{ nodes.confirm.output.fields.problem }}" } }
+edges:
+  - { from: get, to: doc }
+  # A PDF that cannot be read here (no converter) is given to the model as it is.
+  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - read -> confirm
+  - { from: confirm, to: delivered, when: "output.choice == 'whole'" }
+  - { from: confirm, to: damaged, when: "output.choice == 'remarks'" }
+outputs:
+  choice: nodes.confirm.output.choice

@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: a checked order is registered
+    inputs: { instruction: Ten boxes to town }
+    records: { shipment: [] }
+    nodes:
+      check: { choice: keep, fields: { recipient: A, address: 1 Road, tracking: T1 } }
+    expect:
+      path: [read, check, keep]
+      records: { shipment: [ { id: SHIP-1, status: shipped, tracking: T1 } ] }
+  - name: not registered by default
+    inputs: { instruction: Something }
+    records: { shipment: [] }
+    expect:
+      skipped: [keep]

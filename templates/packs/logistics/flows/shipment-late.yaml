@@ -1,0 +1,22 @@
+version: 1
+title: Late shipments and claims to chase
+description: Each working morning, list shipments past their promised day and claims due a chase. A person follows them up.
+triggers:
+  - { type: schedule, cron: "0 7 * * 1-5" }
+nodes:
+  late: { type: record, action: find, kind: shipment, where: "(record.status == 'planned' || record.status == 'shipped') && record.promised && record.promised < today()", sort: promised }
+  claims: { type: record, action: find, kind: freight-claim, where: "record.status == 'sent' && record.answer_by && record.answer_by <= today()", sort: answer_by }
+  tell:
+    type: human
+    prompt: |
+      {{ len(nodes.late.output) > 0 ? 'Late. Tell the customer before they ask.' : '' }}
+      {{ lines(nodes.late.output, '- {id} {title}, {fields.carrier}, promised {fields.promised:date}') }}
+      {{ len(nodes.claims.output) > 0 ? 'Claims to chase (run claim-follow-up):' : '' }}
+      {{ lines(nodes.claims.output, '- {id} {title}, {fields.carrier}') }}
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - late -> claims
+  - { from: claims, to: tell, when: "len(nodes.late.output) + len(output) > 0" }
+outputs:
+  late: len(nodes.late.output)

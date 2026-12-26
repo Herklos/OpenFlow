@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: messages are noted once a person sent them
+    inputs: { shipment: SHIP-1, report: Box wet }
+    records: { shipment: [ { title: Boxes } ] }
+    nodes:
+      act: { choice: handled, fields: { customer: Sorry, carrier: Notice } }
+    expect:
+      path: [get, sort, mark, act, noted]
+      records: { shipment: [ { id: SHIP-1, status: problem } ] }
+  - name: not sent by default
+    inputs: { shipment: SHIP-1, report: Late }
+    records: { shipment: [ { title: Boxes } ] }
+    expect:
+      skipped: [noted]

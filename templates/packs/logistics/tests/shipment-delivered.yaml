@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a clean note closes the shipment
+    inputs: { shipment: SHIP-1, proof: inbox/pod/a.jpg }
+    records: { shipment: [ { title: Boxes, status: shipped } ] }
+    nodes:
+      confirm: { choice: whole, fields: { delivered_on: "2027-03-02" } }
+    expect:
+      path: [get, doc, read, confirm, delivered]
+      records: { shipment: [ { id: SHIP-1, status: delivered } ] }
+  - name: remarks open a problem
+    inputs: { shipment: SHIP-1, proof: inbox/pod/a.jpg }
+    records: { shipment: [ { title: Boxes, status: shipped } ] }
+    nodes:
+      confirm: { choice: remarks, fields: { delivered_on: "2027-03-02", problem: One box crushed } }
+    expect:
+      path: [confirm, damaged]
+      records: { shipment: [ { id: SHIP-1, status: problem } ] }
+  - name: no proof by default
+    inputs: { shipment: SHIP-1, proof: inbox/pod/a.jpg }
+    records: { shipment: [ { title: Boxes, status: shipped } ] }
+    expect:
+      skipped: [delivered, damaged]

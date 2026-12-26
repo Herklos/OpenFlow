@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a paid claim is closed
+    inputs: { claim: FCLM-1 }
+    records: { freight-claim: [ { title: C, status: sent } ] }
+    nodes:
+      ask: { choice: paid, fields: { outcome: Credited } }
+    expect:
+      path: [get, ask, closed]
+      records: { freight-claim: [ { id: FCLM-1, status: paid } ] }
+  - name: chasing moves the date
+    inputs: { claim: FCLM-1 }
+    records: { freight-claim: [ { title: C, status: sent } ] }
+    nodes:
+      ask: { choice: chase, fields: { next: "2027-05-01" } }
+    expect:
+      path: [ask, chased]
+      records: { freight-claim: [ { id: FCLM-1, answer_by: "2027-05-01" } ] }
+  - name: nothing yet
+    inputs: { claim: FCLM-1 }
+    records: { freight-claim: [ { title: C, status: sent } ] }
+    expect:
+      skipped: [closed, chased]

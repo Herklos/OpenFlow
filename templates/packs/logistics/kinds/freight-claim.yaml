@@ -1,0 +1,16 @@
+version: 1
+title: Freight claims
+prefix: FCLM
+statuses:
+  - { id: open, title: To send }
+  - { id: sent, title: With the carrier }
+  - { id: paid, done: true }
+  - { id: rejected, done: true }
+  - { id: dropped, done: true }
+fields:
+  shipment: { type: link, kind: shipment }
+  carrier: { type: string }
+  reason: { type: string, enum: [other, damage, loss, shortage, delay], default: other }
+  amount: { type: number, format: money, unit: EUR }
+  answer_by: { type: string, title: Chase on, format: date, deadline: true }
+  outcome: { type: string, format: multiline }

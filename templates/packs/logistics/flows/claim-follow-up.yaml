@@ -1,0 +1,27 @@
+version: 1
+title: Follow up a claim
+description: Record what the carrier answered, or draft a reminder. A person decides whether to accept.
+inputs:
+  claim: { type: string, title: Claim, kind: freight-claim, when: "record.status == 'sent' || record.status == 'open'", required: true }
+nodes:
+  get: { type: record, action: get, kind: freight-claim, record: "{{ inputs.claim }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.claim }} to {{ or(nodes.get.output.fields.carrier, 'the carrier') }}, {{ money(nodes.get.output.fields.amount, 'EUR') }}. What happened?
+    fields:
+      outcome: { type: string, title: What the carrier answered, format: multiline }
+      next: { type: string, title: Chase again on, format: date, default: "{{ add_days(today(), 14) }}" }
+    options:
+      - { id: paid, label: Paid or credited, requires: [outcome] }
+      - { id: rejected, label: Rejected and we accept it, requires: [outcome] }
+      - { id: chase, label: I chased them, requires: [next] }
+      - { id: later, label: Nothing yet, recommended: true }
+  closed: { type: record, action: update, kind: freight-claim, record: "{{ inputs.claim }}", fields: { status: "{{ nodes.ask.output.choice }}", outcome: "{{ nodes.ask.output.fields.outcome }}" } }
+  chased: { type: record, action: update, kind: freight-claim, record: "{{ inputs.claim }}", fields: { answer_by: "{{ nodes.ask.output.fields.next }}" } }
+edges:
+  - get -> ask
+  - { from: ask, to: closed, when: "output.choice == 'paid' || output.choice == 'rejected'" }
+  - { from: ask, to: chased, when: "output.choice == 'chase'" }
+outputs:
+  choice: nodes.ask.output.choice

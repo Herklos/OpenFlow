@@ -1,0 +1,54 @@
+version: 1
+title: Register a shipment
+description: Turn an order or transport instruction into a shipment, after a person checks it.
+inputs:
+  instruction: { type: string, title: Order or instruction, format: multiline, required: true, personal: true }
+nodes:
+  read:
+    type: agent
+    model: writer
+    prompt_file: logistics-register.md
+    output:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+        customer: { type: string }
+        recipient: { type: string }
+        address: { type: string }
+        promised: { type: string }
+        missing: { type: string }
+  check:
+    type: human
+    prompt: |
+      {{ inputs.instruction }}
+
+      Not stated: {{ or(nodes.read.output.missing, 'nothing') }}
+    fields:
+      customer: { type: string, title: Customer, default: "{{ nodes.read.output.customer }}" }
+      recipient: { type: string, title: Recipient, default: "{{ nodes.read.output.recipient }}", personal: true }
+      address: { type: string, title: Address, format: multiline, default: "{{ nodes.read.output.address }}", personal: true }
+      promised: { type: string, title: Promised for, format: date, default: "{{ nodes.read.output.promised }}" }
+      carrier: { type: string, title: Carrier }
+      tracking: { type: string, title: Tracking number }
+    options:
+      - { id: keep, label: Register, requires: [recipient, address] }
+      - { id: skip, label: Do not register, recommended: true }
+  keep:
+    type: record
+    action: create
+    kind: shipment
+    fields:
+      title: "{{ or(nodes.read.output.title, 'Shipment') }}"
+      customer: "{{ nodes.check.output.fields.customer }}"
+      recipient: "{{ nodes.check.output.fields.recipient }}"
+      address: "{{ nodes.check.output.fields.address }}"
+      promised: "{{ nodes.check.output.fields.promised }}"
+      carrier: "{{ nodes.check.output.fields.carrier }}"
+      tracking: "{{ nodes.check.output.fields.tracking }}"
+      status: "{{ nodes.check.output.fields.tracking ? 'shipped' : 'planned' }}"
+edges:
+  - read -> check
+  - { from: check, to: keep, when: "output.choice == 'keep'" }
+outputs:
+  shipment: nodes.keep.output.id
