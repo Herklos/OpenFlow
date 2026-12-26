@@ -9,6 +9,12 @@ export function useFieldProps() {
   return field ? { id: field.id, "aria-describedby": field.describedBy, "aria-invalid": field.invalid || undefined } : {}
 }
 
+/** A control among others in one field, such as a cell of a table: it has an error of its own, or none. */
+export function Part({ invalid, children }: { invalid: boolean; children: ReactNode }) {
+  const id = useId()
+  return <Context.Provider value={{ id, invalid }}>{children}</Context.Provider>
+}
+
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   const id = useId()
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined
