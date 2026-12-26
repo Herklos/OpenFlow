@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.1 - 2026-12-26
 
 ### Added
 - Web page: Settings, Calendar sets the working days, the hours and the holidays, and makes the addresses with which a calendar program on the same computer follows the dates of the domains.
