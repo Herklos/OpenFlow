@@ -92,3 +92,11 @@ export function needAbout(need: Pick<NeedItem, "request">): string {
   const line = need.request.prompt.split("\n").map((l) => l.replace(/^\s*(#+|[-*>]|\d+\.)\s+/, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*`]+|\b__|__\b/g, "").trim()).find(Boolean) ?? ""
   return clip(line, 120)
 }
+
+/** The other items of the same step that wait with the same choices. A write to allow is read one by one, and so are conversations and proposals. */
+export function alikeNeeds(need: NeedItem, needs: NeedItem[]): NeedItem[] {
+  const { request } = need
+  if (need.index === undefined || request.kind === "tool" || request.chat || request.picking) return []
+  const choices = (n: NeedItem) => JSON.stringify([n.request.kind, n.request.options.map((o) => o.id), Object.keys(n.request.fields)])
+  return needs.filter((n) => n.run === need.run && n.node === need.node && n.index !== need.index && choices(n) === choices(need))
+}
