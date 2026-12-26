@@ -8,9 +8,9 @@ import { loadKinds } from "./kinds.ts"
 import { MAX_NOTE } from "./log.ts"
 import { sortProblem, unknownFields } from "./query.ts"
 
-export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "key", "text", "where", "sort", "limit", "required"]
+export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "key", "text", "where", "sort", "limit", "required", "add"]
 const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete", "note"]
-const USED: Record<RecordAction, string[]> = { create: ["fields", "body", "key"], update: ["record", "fields", "body"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"] }
+const USED: Record<RecordAction, string[]> = { create: ["fields", "body", "key"], update: ["record", "fields", "body", "add"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"] }
 
 const literal = (value: Json) => !JSON.stringify(value).includes("{{")
 
@@ -44,6 +44,8 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   const kind = reader.string("kind")
   if (kind === undefined && reader.get("kind") === undefined) problems.error(at(path, "kind"), "is required")
   const node: RecordNode = { ...base, type: "record", action: action ?? "find", kind: kind ?? "", fields: reader.object("fields") ?? {} }
+  const add = reader.object("add")
+  if (add !== undefined) node.add = add
   const record = reader.string("record")
   if (record !== undefined) node.record = record
   const body = reader.string("body")
@@ -65,7 +67,7 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   if (reader.boolean("required")) node.required = true
 
   if (action) {
-    for (const key of ["record", "fields", "body", "key", "text", "where", "sort", "limit", "required"]) {
+    for (const key of ["record", "fields", "body", "key", "text", "where", "sort", "limit", "required", "add"]) {
       if (reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
     }
     if (USED[action].includes("record") && reader.get("record") === undefined) problems.error(at(path, "record"), `\`${action}\` needs \`record\`, the id of the record such as INV-1`)
@@ -75,7 +77,7 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
       else if (text !== undefined && literal(text) && text.length > MAX_NOTE) problems.error(at(path, "text"), `a note is at most ${MAX_NOTE} characters`)
     }
   }
-  for (const [key, value] of [["record", record], ["body", body], ["text", text], ["fields", node.fields]] as const) {
+  for (const [key, value] of [["record", record], ["body", body], ["text", text], ["fields", node.fields], ["add", node.add]] as const) {
     if (value !== undefined) checkTemplate(ctx, at(path, key), value, { item })
   }
   if (where !== undefined) checkExpression(ctx, at(path, "where"), where, { item, record: true })
@@ -87,6 +89,11 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   else if (!found.def) problems.error(at(path, "kind"), `kind "${kind}" is invalid: see openflow validate`)
   else {
     checkGiven(ctx, path, node, found.def)
+    for (const name of Object.keys(node.add ?? {})) {
+      const where = at(at(path, "add"), name)
+      if (found.def.fields[name]?.type !== "number") problems.error(where, `\`add\` takes number fields of ${kind}${found.def.fields[name] ? "" : didYouMean(name, Object.keys(found.def.fields))}`)
+      else if (Object.hasOwn(node.fields, name)) problems.error(where, "is in `fields` too: give one")
+    }
     const wrong = sort === undefined ? undefined : sortProblem(sort, [found.def])
     if (wrong) problems.error(at(path, "sort"), wrong)
     try {

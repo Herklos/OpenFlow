@@ -45,7 +45,7 @@ nodes:
       ## Contacts
       {{ nodes.fill.output.fields.contacts }}
   # Needs pandoc or soffice. Without them send the Markdown file.
-  docx: { type: file, action: write, path: "out/callsheets/{{ slug(inputs.project) }}-{{ inputs.date }}.docx", content: "# Call sheet: {{ inputs.project }}, {{ inputs.date }}\n\nCall: {{ nodes.fill.output.fields.call_time }}. Meet: {{ nodes.fill.output.fields.meet }}.\n\n{{ lines(nodes.scenes.output, '- {fields.number} {title}: {fields.location}. Cast: {fields.cast}') }}\n\n## Safety\n\n{{ nodes.fill.output.fields.safety }}\n\n## Contacts\n\n{{ nodes.fill.output.fields.contacts }}" }
+  docx: { type: file, action: write, path: "out/callsheets/{{ slug(inputs.project) }}-{{ inputs.date }}.docx", content: "# Call sheet: {{ inputs.project }}, {{ inputs.date }}\n\nCall: {{ nodes.fill.output.fields.call_time }}. Meet: {{ nodes.fill.output.fields.meet }}.\n\n{{ lines(nodes.scenes.output, '- {fields.number} {title}: {fields.location}. Cast: {fields.cast}') }}\n\n## Safety\n\n{{ nodes.fill.output.fields.safety }}\n\n## Contacts\n\n{{ nodes.fill.output.fields.contacts }}", required: false }
   mark:
     type: record
     action: update
@@ -53,12 +53,10 @@ nodes:
     for_each: { items: nodes.scenes.output }
     record: "{{ item.id }}"
     fields: { status: scheduled }
-    join: any
 edges:
   - { from: scenes, to: none, when: "len(output) == 0" }
   - { from: scenes, to: fill, when: "len(output) > 0" }
   - { from: fill, to: sheet, when: "output.choice == 'make'" }
   - sheet -> docx -> mark
-  - { from: docx, to: mark, on: failure }
 outputs:
   scenes: len(nodes.scenes.output)

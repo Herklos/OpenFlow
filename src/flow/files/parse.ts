@@ -10,7 +10,7 @@ import { pathProblem } from "./paths.ts"
 import { READ_DOCS, WRITE_DOCS } from "./convert/programs.ts"
 import { columns } from "./table/columns.ts"
 
-export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template"]
+export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template", "required"]
 const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move"]
 // A format read or written by code of its own lives in a subfolder of files/ and is listed here and in EXTENSIONS.
 const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "pdf", "docx", "xlsx", "odt", "image", "html", "eml", "ics"]
@@ -47,10 +47,11 @@ export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, 
   const reference = reader.string("template")
   if (reference !== undefined) node.template = reference
   if (output) node.output = output
+  if (reader.boolean("required") === false) node.required = false
 
   if (action) {
     for (const key of FILE_KEYS) {
-      if (!["action", "path", "worktree_of"].includes(key) && reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
+      if (!["action", "path", "worktree_of", "required"].includes(key) && reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
     }
     if ((action === "write" || action === "append") && !Object.hasOwn(reader.value, "content")) problems.error(at(path, "content"), `\`${action}\` needs \`content\``)
     if (action === "move" && reader.get("to") === undefined) problems.error(at(path, "to"), "`move` needs `to`: the new path, or a folder ending in /")
@@ -100,9 +101,9 @@ function contentShape(node: FileNode, format: FileFormat | undefined): Shape {
   }
   if (format === "markdown") return { type: "object", properties: { front: {}, body: { type: "string" } } }
   if (format === "text") return { type: "string" }
-  if (format === "xlsx") return { type: "object", properties: { sheets: { type: "array", items: { type: "object", properties: { name: { type: "string" }, columns: { type: "array" }, rows: { type: "array" } } } } } }
+  if (format === "xlsx") return { type: "object", properties: { sheets: { type: "array", items: { type: "object", properties: { name: { type: "string" }, columns: { type: "array" }, rows: { type: "array" } } } }, text: { type: "string" }, scanned: { type: "boolean" }, reason: { type: "string" } } }
   if (format === "image") return object("path", "name", "size", "type", "width", "height", "text", "scanned")
-  if (format && BINARY.includes(format)) return { type: "object", properties: { text: { type: "string" }, scanned: { type: "boolean" } } }
+  if (format && BINARY.includes(format)) return { type: "object", properties: { text: { type: "string" }, scanned: { type: "boolean" }, reason: { type: "string" } } }
   if (format === "eml") return object("from", "to", "cc", "subject", "date", "message_id", "in_reply_to", "text", "html", "attachments")
   if (format === "ics") return { type: "array", items: object("id", "title", "start", "end", "all_day", "zone", "location", "description", "status", "repeats") }
   return node.output ?? {}

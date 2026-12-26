@@ -35,18 +35,16 @@ nodes:
       - { id: later, label: Not yet, recommended: true }
   md: { type: file, action: write, path: "out/claims/{{ inputs.query }}.md", content: "{{ nodes.check.output.fields.letter }}" }
   # Needs pandoc or soffice. Without them use the Markdown file.
-  docx: { type: file, action: write, path: "out/claims/{{ inputs.query }}.docx", content: "{{ nodes.check.output.fields.letter }}" }
+  docx: { type: file, action: write, path: "out/claims/{{ inputs.query }}.docx", content: "{{ nodes.check.output.fields.letter }}", required: false }
   done:
     type: record
     action: update
     kind: insurance-query
     record: "{{ inputs.query }}"
     fields: { status: answered, answered_on: "{{ nodes.check.output.fields.sent_on }}", answer: "{{ nodes.check.output.fields.letter }}" }
-    join: any
 edges:
   - query -> claim -> draft -> check
   - { from: check, to: md, when: "output.choice == 'sent'" }
   - md -> docx -> done
-  - { from: docx, to: done, on: failure }
 outputs:
   choice: nodes.check.output.choice

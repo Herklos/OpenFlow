@@ -41,3 +41,35 @@ test("nothing else under .flows/runs is opened", { skip: noSandbox }, async () =
     assert.equal(done.error!.code, "unsafe_path", path)
   }
 })
+
+test("a flow that is called, and one it calls, read and attach what the callers keep", async () => {
+  const p = project({
+    f: `version: 1
+nodes:
+  mail: { type: file, action: read, path: inbox/a.eml }
+  one: { type: flow, flow: g, inputs: { file: "{{ nodes.mail.output.attachments[0].path }}" } }
+edges: [mail -> one]
+outputs: { text: nodes.one.output.text }
+`,
+    g: `version: 1
+inputs: { file: { type: string } }
+nodes:
+  two: { type: flow, flow: h, inputs: { file: "{{ inputs.file }}" } }
+outputs: { text: nodes.two.output.text }
+`,
+    h: `version: 1
+inputs: { file: { type: string } }
+nodes:
+  read: { type: file, action: read, path: "{{ inputs.file }}" }
+  see: { type: agent, provider: fake, prompt: look, attach: ["{{ inputs.file }}"] }
+edges: [read -> see]
+outputs: { text: nodes.read.output }
+`,
+  })
+  p.write("inbox/a.eml", ["Subject: Bill", "Content-Type: multipart/mixed; boundary=b", "", "--b", "", "See attached.", "--b", "Content-Type: text/plain", 'Content-Disposition: attachment; filename="bill.txt"', "", "Invoice 7", "--b--"].join("\r\n"))
+  const engine = await p.engine()
+  const done = await finished(engine, await start(engine, "f"))
+  assert.equal(done.status, "succeeded", JSON.stringify(done.error))
+  assert.equal(done.outputs!.text, "Invoice 7")
+  assert.deepEqual(p.fake.calls[0]!.files!.map((f) => f.name), ["1-bill.txt"])
+})

@@ -62,7 +62,7 @@ export type ConnectionGrant = { name: string; tools?: string[]; write: "refuse" 
 /** `standing` is the body of the role, pinned with the run; the role's settings are already on the node. */
 export type RoleUse = { role?: string; standing?: string }
 
-export type Judge = RoleUse & { attach?: string[]; model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
+export type Judge = RoleUse & { attach?: string[]; attach_skip?: boolean; model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
 /** Several attempts at one agent step, of which one is picked. */
 export type Proposals = {
   count: number
@@ -85,6 +85,8 @@ export type AgentNode = NodeBase & RoleUse & {
   type: "agent"
   /** Templates naming files of the project or kept files of an earlier step, sent with the prompt. */
   attach?: string[]
+  /** `attach: { unsupported: skip }`. */
+  attach_skip?: boolean
   /** Name in config.yaml `providers`. */
   provider: string
   model?: string
@@ -156,6 +158,8 @@ export type HumanNode = NodeBase & {
 export type ChatNode = NodeBase & RoleUse & {
   type: "chat"
   attach?: string[]
+  /** `attach: { unsupported: skip }`. */
+  attach_skip?: boolean
   provider: string
   model?: string
   fallback_models: string[]
@@ -191,14 +195,14 @@ export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "
 /** Calls one tool of an MCP server. */
 export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; /** Left out: the server's readOnlyHint decides, else it is a write. */ effect?: "read" | "write"; output?: OutputSchema }
 export type RecordAction = "create" | "update" | "get" | "find" | "delete" | "note"
-export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; /** `create`: the field by which a record is already there, and is then updated. */ key?: string; /** The text of a `note`. */ text?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
+export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; /** `update`: amounts added to number fields, once for one run, node and item. */ add?: Record<string, Json>; /** `create`: the field by which a record is already there, and is then updated. */ key?: string; /** The text of a `note`. */ text?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
 
 export type FileAction = "read" | "write" | "append" | "list" | "move"
 /** `pdf` to `image` are read through a converter; `docx`, `pdf` and `html` are written from Markdown. */
 export type FileFormat = "text" | "json" | "yaml" | "csv" | "markdown" | "pdf" | "docx" | "xlsx" | "odt" | "image" | "html" | "eml" | "ics"
 export type FileColumn = Look & { name: string; type: "string" | "number" | "boolean" | "date" | "datetime" | "json"; /** An empty cell is refused. */ required?: boolean; enum?: string[] }
 /** Reads and changes files under the run's folder: the project, or the worktree named by `worktree_of`. Exactly one of `path` and `glob`. */
-export type FileNode = NodeBase & { type: "file"; action: FileAction; path?: string; glob?: string; /** Left out: guessed from the name. */ format?: FileFormat; content?: Json; /** `move`: the new path, or with a `/` at the end the folder. */ to?: string; columns?: FileColumn[]; /** CSV without a first row of names. */ header?: boolean; delimiter?: string; worktree_of?: string; output?: OutputSchema; /** `write` of a document: a reference .docx, or for html a stylesheet. */ template?: string }
+export type FileNode = NodeBase & { type: "file"; action: FileAction; path?: string; glob?: string; /** Left out: guessed from the name. */ format?: FileFormat; content?: Json; /** `move`: the new path, or with a `/` at the end the folder. */ to?: string; columns?: FileColumn[]; /** CSV without a first row of names. */ header?: boolean; delimiter?: string; worktree_of?: string; output?: OutputSchema; /** `write` of a document: a reference .docx, or for html a stylesheet. */ template?: string; /** False: an empty path, a missing file or a missing converter gives null. */ required?: boolean }
 
 export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode | FileNode | SearchNode | ChatNode
 export type NodeType = FlowNode["type"]

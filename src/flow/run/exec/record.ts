@@ -1,11 +1,11 @@
 // `record` nodes. The host runs them itself, at once, so the lock it holds covers the write.
-import { mkdirSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { renderTemplate } from "../../def/index.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { select } from "../../records/query.ts"
 import { getRecord, listRecords, pickKind, problemText, RecordError, relativeFile, type StoredRecord } from "../../records/store.ts"
-import { addNote, createRecord, deleteRecord, updateRecord, upsertRecord, type Writer } from "../../records/write.ts"
+import { addNote, addToRecord, createRecord, deleteRecord, updateRecord, upsertRecord, type AddMark, type Writer } from "../../records/write.ts"
 import type { Json, RecordNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import { textOf, type Scope } from "../scope.ts"
@@ -24,7 +24,9 @@ export function renderValues(node: RecordNode, scope: Scope) {
     const rendered = renderTemplate(value, scope)
     return rendered === null && value !== null ? [] : [[name, rendered]]
   }))
+  const add = node.add && Object.fromEntries(Object.entries(node.add).map(([name, value]) => [name, renderTemplate(value, scope)]))
   return {
+    ...(add ? { add } : {}),
     id: node.record === undefined ? "" : textOf(renderTemplate(node.record, scope)).trim(),
     values: { fields, ...(node.body === undefined ? {} : { body: textOf(renderTemplate(node.body, scope, { text: true })) }) },
     ...(node.text === undefined ? {} : { text: textOf(renderTemplate(node.text, scope, { text: true })) }),
@@ -39,6 +41,19 @@ function note(job: RecordJob, lines: string[]) {
   writeFileSync(join(dir, "log.txt"), lines.map((line) => `${line}\n`).join(""))
 }
 
+const markPath = (job: RecordJob, visit: number) => join(nodeDir(job.root, job.run, job.node.id, visit, job.index), "add.json")
+
+function marked(job: RecordJob): AddMark | undefined {
+  for (let visit = job.visit; visit >= (job.since ?? 1); visit--) {
+    try { return JSON.parse(readFileSync(markPath(job, visit), "utf8")) as AddMark } catch { /* none in this visit */ }
+  }
+}
+
+function keep(job: RecordJob, mark: AddMark) {
+  mkdirSync(nodeDir(job.root, job.run, job.node.id, job.visit, job.index), { recursive: true })
+  writeFileSync(markPath(job, job.visit), JSON.stringify(mark))
+}
+
 function perform(job: RecordJob): Json {
   const { root, node, scope } = job
   const writer: Writer = { root, kinds: loadKinds(root), by: job.run, now: job.now }
@@ -49,7 +64,7 @@ function perform(job: RecordJob): Json {
     const found = select(records.filter((r) => !r.broken), { where: node.where, sort: node.sort, limit: node.limit ?? FIND_LIMIT, scope }, [def])
     return found.map(output)
   }
-  const { id, values, text } = renderValues(node, scope)
+  const { id, values, text, add } = renderValues(node, scope)
   const source = { run: job.run, node: node.id, index: job.index, visit: job.visit, ...(job.via ? { via: job.via } : {}) }
   if (node.action === "create" && node.key !== undefined) {
     const { record, created, others } = upsertRecord(writer, node.kind, node.key, values, source, job.since ?? 1)
@@ -59,6 +74,7 @@ function perform(job: RecordJob): Json {
   if (node.action === "create") return output(createRecord(writer, node.kind, values, source, job.since ?? 1))
   if (!id) throw new RecordError("unknown_record", `"record" is empty: node "${node.id}" needs the id of a record`)
   if (node.action === "note") return output(addNote(writer, node.kind, id, text, source, job.since ?? 1))
+  if (node.action === "update" && add) return output(addToRecord(writer, node.kind, id, add, values, { source, since: job.since ?? 1, mark: marked(job), note: (mark) => keep(job, mark) }))
   if (node.action === "update") return output(updateRecord(writer, node.kind, id, values))
   if (node.action === "delete") return { id, deleted: deleteRecord(writer, node.kind, id) }
   const found = getRecord(root, def, id)

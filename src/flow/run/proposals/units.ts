@@ -59,7 +59,7 @@ export function variant(node: Proposing, meta: NodeMeta, index: number): AgentNo
     if (!judge) return plain
     return {
       id: node.id, type: "agent", title: node.title, join: node.join, retry: node.retry, timeout_ms: node.timeout_ms, idle_timeout_ms: node.idle_timeout_ms, on_interrupt: node.on_interrupt,
-      provider: node.provider, model: judge.model, fallback_models: judge.fallback_models, prompt: judge.prompt, system: judge.system, standing: judge.standing, skills: judge.skills, attach: judge.attach,
+      provider: node.provider, model: judge.model, fallback_models: judge.fallback_models, prompt: judge.prompt, system: judge.system, standing: judge.standing, skills: judge.skills, attach: judge.attach, attach_skip: judge.attach_skip,
       output: verdict(succeeded(node, meta).map((unit) => idOf(meta.order!, unit.index!))), isolation: "none", independent_of: [], session: "new", env: node.env, options: node.options,
     }
   }

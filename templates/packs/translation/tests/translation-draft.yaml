@@ -12,7 +12,7 @@ cases:
     inputs: { job: TRJ-1 }
     records: { translation-job: [ { title: a, status: accepted, file: a.txt } ] }
     nodes:
-      docx: { fail: no converter, code: no_converter }
+      docx: { output: null }
       check: { choice: approve, fields: { segments: [ { source: Bonjour, target: Hello } ] } }
     expect:
       path: [text, docx, ready]

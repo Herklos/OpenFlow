@@ -11,7 +11,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: finance-read.md
-    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    attach: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
     output:
       type: object
       required: [supplier, number, amount, currency]
@@ -89,8 +89,7 @@ nodes:
     record: "{{ nodes.save.output.id }}"
     fields: { status: refused }
 edges:
-  # A PDF that cannot be read here (no converter) is given to the model as it is.
-  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - doc -> read
   - read -> suppliers -> same -> save -> approve
   - { from: approve, to: approved, when: "output.choice == 'approve'" }
   - { from: approve, to: refused, when: "output.choice == 'refuse'" }

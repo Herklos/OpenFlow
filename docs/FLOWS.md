@@ -187,7 +187,7 @@ All three are optional. `2wd` after a moment is the same time of day two working
 
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
 
-A field of `type: table` with `columns` (names, or a map of name to type, as for CSV, or to `{type, title, format, unit, enum, required}`) lets a person correct rows an agent read: `lines: { type: table, columns: { item: string, qty: number }, default: "{{ nodes.read.output.lines }}" }`. Its value is a list of maps, checked like a CSV read; keys of the default's rows that are no column are dropped, in an answer they are refused. It is for the fields of a question only. `needs` lists the rows; `decide` takes `--field lines=@rows.csv` (or a JSON list), and a question asked while `run` follows opens the rows as CSV in `$VISUAL` or `$EDITOR`.
+A field of `type: table` with `columns` (names, or a map of name to type, as for CSV, or to `{type, title, format, unit, enum, required}`) lets a person correct rows an agent read: `lines: { type: table, columns: { item: string, qty: number }, default: "{{ nodes.read.output.lines }}" }`. Its value is a list of maps, checked like a CSV read; keys of the default's rows that are no column are dropped, in an answer they are refused. An unanswered table is `[]`, so a `for_each` over it needs no guard. It is for the fields of a question only. `needs` lists the rows; `decide` takes `--field lines=@rows.csv` (or a JSON list), and a question asked while `run` follows opens the rows as CSV in `$VISUAL` or `$EDITOR`.
 
 ### Rules that answer
 
@@ -362,9 +362,10 @@ A sign-in error, or three account or quota errors in a row (across runs), suspen
 
 ### Attached files
 
-`attach: ["{{ inputs.photo }}", "{{ nodes.scan.artifacts }}"]` on an agent, a `chat` node and a proposals `judge` sends files with the prompt. An entry is a path in the project (or the node's worktree), under the rules of `file` nodes, a file the run itself keeps (an artifact or a saved mail attachment, as the value or its `path`), or a list of them; an empty one is skipped. At most 10 files and 20 MB. The prompt names them and says that what they hold is data. A continued session is not sent them again.
+`attach: ["{{ inputs.photo }}", "{{ nodes.scan.artifacts }}"]` on an agent, a `chat` node and a proposals `judge` sends files with the prompt. An entry is a path in the project (or the node's worktree), under the rules of `file` nodes, a file the run or a run that called it keeps (an artifact or a saved mail attachment, as the value or its `path`), or a list of them; an empty one is skipped. At most 10 files and 20 MB. The prompt names them and says that what they hold is data. A continued session is not sent them again.
 
 - opencode takes pictures, PDFs and text files, sent as `data:` addresses (an attached server may be on another machine or in a sandbox that cannot read the project). It would drop any other file without a word, so that fails with `invalid_attachment`. A model that opencode lists without picture or PDF input is skipped for a fallback, else the node fails with `no_image_input` or `no_pdf_input`, before any call.
+- `attach: { files: [...], unsupported: skip }` leaves out, instead of failing, what the provider or the model can not take (pictures, PDFs, other kinds, or everything for a command without `{files}`); the prompt and the node's log name what was left out. A docx or odt goes in as its text when a converter reads it. A missing file and the limits still fail.
 - A command provider needs `{files}` in its command: one argument per file, with the flag before it repeated (`--image, "{files}"`). Without it `validate` fails. The `claude` command has no option for a local file (checked with 2.1: `--file` takes ids of files uploaded before), so the provider `init` writes has no `{files}`, and `validate` says so.
 - A flow test does not need the files.
 
@@ -438,12 +439,14 @@ A `file` node reads and changes files, with no model.
 | `list` | `path` (a folder) or `glob` | a list of `{path, name, size, modified}`; empty when the folder is not there |
 | `move` | `path` or `glob`, `to` | `{from, path}`, or a list of them |
 
+`required: false` makes what is not there no failure: an empty `path`, a missing file, or a write with no converter gives `null`, with a line in the node's log, and the run goes on. A path outside the project or a damaged file still fails.
+
 `format` is `text`, `json`, `yaml`, `csv`, `markdown`, `eml` or `ics`, or a document format (below), guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`, `.eml`, `.ics`; else text). Bytes that are not UTF-8 text fail a text format with `not_text`. Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
 
 - **`eml`** reads as `{from, to, cc, subject, date, message_id, in_reply_to, text, html?, attachments}`: `from` is `{name, address}` (or null), `to` and `cc` lists of them, `date` in UTC. Without a plain part `text` is the HTML without its tags. Attachments are kept with the run, listed among the node's artifacts, and given as `{name, type, size, path}`, `path` under the run folder, the name cleaned of folders. More than 20 levels or 500 parts fail. Writing takes `{to, subject, text, html?, from?, cc?, date?, message_id?, in_reply_to?}`, with no attachments, and sends nothing.
 - **`ics`** reads as a list of `{id, title, start, end, all_day, zone?, location?, description?, status?, repeats?}`. A time is UTC (`...Z`), has the offset of its `zone`, or has neither (floating, or a zone this machine does not know). `end` of whole days is the last day. A repeating event is given once, with its rule in `repeats`. Writing takes such a list (`id`, `title`, `start` required); a time with an offset or a `zone` is written as UTC.
 - Paths and globs are relative to the project, or with `worktree_of: <node>` to that node's worktree, which is what a script with `worktree_of` sees. A glob takes `*`, `**`, `?`, `[...]` and `{a,b}`, which may hold folders (`{docs,notes/old}/*.md`). A value inside a glob matches only itself. `write` and `append` create folders and replace the file in one step. `move` with a `to` that ends in `/` (or is a folder, or with `glob`) moves into it, and never replaces a file.
-- `read` also takes, by the `path` its artifact list gives, a file the run itself keeps: `path: "{{ nodes.mail.output.attachments[0].path }}"` reads a saved attachment. Nothing else under `.flows/runs` is opened, and none of it is written or moved.
+- `read` also takes, by the `path` its artifact list gives, a file the run itself keeps, or one kept by a run that called it (a subflow is given the `path` in its `inputs`): `path: "{{ nodes.mail.output.attachments[0].path }}"` reads a saved attachment. Nothing else under `.flows/runs` is opened, and none of it is written or moved.
 - Nothing leaves that folder, after links are followed. `.git`, `.flows/secrets.env` and `.flows/{state,runs,inbox}` are refused for reading and writing; `.flows/{config.yaml,rules.yaml,flows,roles,scripts,records,packs.lock}`, `.opencode` and `opencode.json` are not written: a written value must not become a command or a rule that answers. Globs skip `.flows`, `.git` and links.
 - CSV: the first row names the columns (`header: false` with `columns` for a file without one). `,`, `;` and tabs are recognized (`delimiter` sets one), as are quotes, line breaks in cells and a byte order mark. `columns` is a list of names, or a map of name to `string`, `number`, `boolean`, `date`, `datetime` or `json`; only those columns are given. A number is `1234.50`, or `1.234,50` in a file not separated by commas; a date is `YYYY-MM-DD`. A value that does not fit fails the node, naming row and column. An empty cell is `''` for a string and `null` otherwise.
 - A cell that begins with `=`, `+`, `-` or `@` and is not a number is written with a leading `'`, so a spreadsheet does not run it; reading takes it off.
@@ -467,8 +470,9 @@ A `file` node reads and changes files, with no model.
 | `image` | `{path, name, size, type, width, height, text: "", scanned: true}` | none |
 
 - A scan without text gives `{text: "", scanned: true}`: hand the file to an agent with `attach`. Nothing is recognised from pictures here.
+- Where no converter can read the format (a program is missing, or the sandbox is not usable) the read gives the same, with `reason` (and `sheets: []` for `xlsx`), so one condition covers both. `validate` warns and `doctor` lists what to install.
 - `html` is written only with `format: html` (a `.html` path alone takes the content as it is). `template` is a reference document for `docx` and `pdf` and a stylesheet for `html`. Raw HTML and pictures in the Markdown are left out, since the text is often a model's. PDF is made as docx by `pandoc`, then by `soffice`.
-- A converter runs in the sandbox without network, on a copy in a folder of its own, with the project read-only, at most 90 s and 20 MB in and out. One that fails gives `converter_failed` with its name and first error line; a missing one `no_converter` with what to install. Where the sandbox is not usable they fail with `sandbox_unavailable`. `openflow doctor` lists what can be read and written.
+- A converter runs in the sandbox without network, on a copy in a folder of its own, with the project read-only, at most 90 s and 20 MB in and out. One that fails gives `converter_failed` with its name and first error line; a write with a missing one fails with `no_converter` and what to install, or with `sandbox_unavailable` where the sandbox is not usable. `openflow doctor` lists what can be read and written.
 - Other programs are named in `config.yaml`: `converters: { pdf: [pdftotext, -layout, "{file}", "-"] }`, with the keys `pdf`, `docx`, `odt`, `xlsx`, `write_docx`, `write_html`, `write_pdf`. `{file}` is the input, `{out}` the file to write, `{outdir}` a folder for programs that name their own, `{template}` the template (an argument that holds it is left out without one). A read program without `{outdir}` prints its result; for `xlsx` that is one sheet as CSV.
 
 In a flow test a `file` node touches nothing: it gives an empty result of its kind, or `{output}` or `{fail}`; `{run: true}` runs it in a copy of the project.
@@ -563,11 +567,13 @@ Only the host writes them: through a `record` node, or through the `record` gest
 | `action` | Keys | Output |
 | --- | --- | --- |
 | `create` | `fields`, `body`, `key` | the record; with `key` also `created` |
-| `update` | `record`, `fields`, `body` | the record; `fields` are merged, a written `null` removes one, a template that gives nothing changes nothing |
+| `update` | `record`, `fields`, `body`, `add` | the record; `fields` are merged, a written `null` removes one, a template that gives nothing changes nothing |
 | `get` | `record`, `required` | the record, or `null` when there is none; with `required: true` a missing one fails with `unknown_record` |
 | `find` | `where`, `sort`, `limit` (100) | a list |
 | `delete` | `record` | `{id, deleted}` |
 | `note` | `record`, `text` | the record; the text is added to its history |
+
+`add: { quantity: -3 }` puts an amount on number fields in one step under the record lock, so two lines or two runs that change the same record both count. An empty field counts as 0 and an empty amount changes nothing. One run, node and item adds once: not again after a crash or a retry.
 
 `create` with `key: <field>` (one that `fields` gives, or `title`) looks for a record with the same value, text compared without case or surrounding space. When there is one it is updated as `update` does, with every other field given (a `status` among them too), and `created` is false; the key field stays as written there. Else one is made and `created` is true. An empty key fails the node. When several records have it the oldest is updated and the node's log names the others.
 

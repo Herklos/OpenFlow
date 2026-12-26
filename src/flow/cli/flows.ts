@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { unusableModels } from "../catalog/check.ts"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
+import { converterWarnings } from "../files/convert/node.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { KIND_NAME, loadKinds } from "../records/kinds.ts"
@@ -36,7 +37,7 @@ export const validate: Command = async (context, argv) => {
     if (!bad) context.out(`kind ${kind.name}: ok`)
   }
   for (const flow of flows) {
-    const problems = [...problemsOf(root, flow), ...commitWarnings(root, all, flow)]
+    const problems = [...problemsOf(root, flow), ...commitWarnings(root, all, flow), ...(flow.def ? converterWarnings(config, flow.def) : [])]
     for (const p of problems) context.out(formatProblem(flow.file, p))
     const bad = problems.some((p) => p.severity === "error")
     failed ||= bad

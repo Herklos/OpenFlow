@@ -9,8 +9,7 @@ inputs:
   happened_on: { type: string, title: Happened on, format: date, default: "" }
   policy: { type: string, title: Policy document, default: "" }
 nodes:
-  # An empty list when no policy is given.
-  policy_text: { type: file, action: read, glob: "{{ inputs.policy ? inputs.policy : 'inbox/insurance/no-policy-given' }}" }
+  policy_text: { type: file, action: read, path: "{{ inputs.policy }}", required: false }
   draft:
     type: agent
     model: writer

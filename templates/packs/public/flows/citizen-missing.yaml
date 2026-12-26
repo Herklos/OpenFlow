@@ -26,13 +26,13 @@ nodes:
     options:
       - { id: sent, label: Write the file and I send it, requires: [letter] }
       - { id: skip, label: Not yet, recommended: true }
-  file: { type: file, action: write, path: "out/letters/{{ inputs.request }}-missing.docx", content: "{{ nodes.send.output.fields.letter }}" }
+  file: { type: file, action: write, path: "out/letters/{{ inputs.request }}-missing.docx", content: "{{ nodes.send.output.fields.letter }}", required: false }
   # Also runs when no converter is installed: the text is then kept on the request only.
   noted: { type: record, action: note, kind: citizen-request, record: "{{ inputs.request }}", text: "Asked for documents, answer by {{ or(nodes.send.output.fields.answer_by, 'no date') }}: {{ nodes.send.output.fields.letter }}" }
 edges:
   - { from: get, to: draft, when: "output.status == 'waiting' || output.status == 'received'" }
   - draft -> send
   - { from: send, to: file, when: "output.choice == 'sent'" }
-  - { from: file, to: noted, on: always }
+  - file -> noted
 outputs:
   choice: nodes.send.output.choice

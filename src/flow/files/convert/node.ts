@@ -7,12 +7,13 @@ import { readable } from "../../run/artifacts/read.ts"
 import { fail, messageOf, type Outcome } from "../../run/exec/outcome.ts"
 import { ensureTree } from "../../run/exec/worktree.ts"
 import { textOf } from "../../run/scope.ts"
-import type { FlowsConfig, Json } from "../../types.ts"
+import type { FlowDef, FlowsConfig, Json, Problem } from "../../types.ts"
 import { decode } from "../content.ts"
 import { formatOf, isReadDoc, isWriteDoc } from "../parse.ts"
 import { FileError, resolveIn } from "../paths.ts"
-import { isFolder, matches, read, renderFile, replace, TOTAL_MAX, type FileJob } from "../run.ts"
+import { isFolder, matches, optional, read, renderFile, replace, TOTAL_MAX, type FileJob } from "../run.ts"
 import { OUTPUT_MAX } from "./exec.ts"
+import { stepsFor } from "./programs.ts"
 import { readDocument } from "./document.ts"
 import { writeDocument } from "./write.ts"
 
@@ -60,14 +61,31 @@ async function perform(job: FileJob, config: FlowsConfig, base: string, signal: 
   return { status: "succeeded", output }
 }
 
+/** For `validate`: the documents a flow reads or writes that have no converter here. */
+export function converterWarnings(config: FlowsConfig, def: FlowDef): Problem[] {
+  return def.nodes.flatMap((node): Problem[] => {
+    if (node.type !== "file" || (node.action !== "read" && node.action !== "write")) return []
+    const name = node.path ?? node.glob ?? ""
+    const format = node.format ?? (/\}\}[^.]*$/.test(name) ? undefined : formatOf(name))
+    const write = node.action === "write"
+    if (!format || !(write ? isWriteDoc(format) : isReadDoc(format) && format !== "image")) return []
+    const found = stepsFor(config, write ? `write_${format}` : format)
+    if (!("missing" in found)) return []
+    const then = write ? (node.required === false ? "gives null" : "fails") : "gives no text"
+    return [{ path: `nodes.${node.id}`, severity: "warning", message: `${write ? "writing" : "reading"} ${format} ${then} on this machine: ${found.missing}` }]
+  })
+}
+
 export async function convertFile(job: FileJob, config: FlowsConfig, signal: AbortSignal): Promise<Outcome> {
   try {
     if (job.node.worktree_of !== undefined) {
       if (!job.tree) return fail("no_worktree", `"${job.node.worktree_of}" has no worktree yet`, false)
       ensureTree(job.root, job.tree)
     }
-    return await perform(job, config, job.tree?.path ?? job.root, signal)
+    return optional(job) ?? await perform(job, config, job.tree?.path ?? job.root, signal)
   } catch (error) {
+    const absent = optional(job, error)
+    if (absent) return absent
     if (error instanceof FileError) return fail(error.code, error.message, false)
     return fail("file_failed", messageOf(error))
   }

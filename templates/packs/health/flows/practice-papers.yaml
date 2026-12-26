@@ -37,7 +37,7 @@ nodes:
     options:
       - { id: sent, label: Write the file and I send it, requires: [letter] }
       - { id: skip, label: Not now, recommended: true }
-  file: { type: file, action: write, path: "out/letters/{{ inputs.appointment }}.docx", content: "{{ nodes.send.output.fields.letter }}" }
+  file: { type: file, action: write, path: "out/letters/{{ inputs.appointment }}.docx", content: "{{ nodes.send.output.fields.letter }}", required: false }
   # Also runs when no converter is installed: the text is then kept on the appointment only.
   noted: { type: record, action: note, kind: practice-appointment, record: "{{ inputs.appointment }}", text: "Asked for missing papers: {{ nodes.send.output.fields.letter }}" }
   missing: { type: record, action: update, kind: practice-appointment, record: "{{ inputs.appointment }}", fields: { missing: "{{ nodes.check.output.fields.missing }}" } }
@@ -46,6 +46,6 @@ edges:
   - { from: check, to: missing, when: "output.choice == 'missing'" }
   - missing -> draft -> send
   - { from: send, to: file, when: "output.choice == 'sent'" }
-  - { from: file, to: noted, on: always }
+  - file -> noted
 outputs:
   choice: nodes.check.output.choice

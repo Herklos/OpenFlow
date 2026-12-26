@@ -60,19 +60,18 @@ nodes:
       - { id: later, label: Not yet, recommended: true }
   text: { type: file, action: write, path: "out/translations/{{ inputs.job }}.md", content: "{{ join(pluck(nodes.check.output.fields.segments, 'target'), '\n\n') }}" }
   # Needs pandoc or soffice. Without them the Markdown file above is what you deliver.
-  docx: { type: file, action: write, path: "out/translations/{{ inputs.job }}.docx", content: "{{ join(pluck(nodes.check.output.fields.segments, 'target'), '\n\n') }}" }
+  docx: { type: file, action: write, path: "out/translations/{{ inputs.job }}.docx", content: "{{ join(pluck(nodes.check.output.fields.segments, 'target'), '\n\n') }}", required: false }
   ready:
     type: record
     action: update
     kind: translation-job
     record: "{{ inputs.job }}"
-    fields: { status: ready, translation: "{{ nodes.docx.status == 'succeeded' ? 'out/translations/' + inputs.job + '.docx' : 'out/translations/' + inputs.job + '.md' }}" }
-    join: any
+    fields: { status: ready, translation: "{{ nodes.docx.output ? 'out/translations/' + inputs.job + '.docx' : 'out/translations/' + inputs.job + '.md' }}" }
   terms:
     type: record
     action: create
     kind: glossary-term
-    for_each: { items: concat(nodes.check.output.fields.terms), when: "item.term && item.translation" }
+    for_each: { items: nodes.check.output.fields.terms, when: "item.term && item.translation" }
     fields:
       title: "{{ item.term }}"
       translation: "{{ item.translation }}"
@@ -84,7 +83,6 @@ edges:
   - { from: check, to: translate, when: "output.choice == 'redo'", loop: { max: 3 } }
   - { from: check, to: text, when: "output.choice == 'approve'" }
   - text -> docx -> ready
-  - { from: docx, to: ready, on: failure }
   - ready -> terms
 outputs:
   choice: nodes.check.output.choice

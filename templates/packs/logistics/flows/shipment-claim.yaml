@@ -67,7 +67,7 @@ nodes:
       amount: "{{ sum(pluck(nodes.values.output.fields.lines, 'value')) }}"
       answer_by: "{{ nodes.values.output.fields.answer_by }}"
     body: "{{ md_table(nodes.values.output.fields.lines) }}\n\n{{ nodes.draft.output.letter }}"
-  file: { type: file, action: write, path: "out/claims/{{ inputs.shipment }}.docx", content: "{{ nodes.send.output.fields.letter }}\n\n{{ md_table(nodes.values.output.fields.lines) }}" }
+  file: { type: file, action: write, path: "out/claims/{{ inputs.shipment }}.docx", content: "{{ nodes.send.output.fields.letter }}\n\n{{ md_table(nodes.values.output.fields.lines) }}", required: false }
   # Also runs when no converter is installed: the text is then kept on the claim only.
   sent: { type: record, action: update, kind: freight-claim, record: "{{ nodes.keep.output.id }}", fields: { status: sent }, body: "{{ nodes.send.output.fields.letter }}" }
 edges:
@@ -76,6 +76,6 @@ edges:
   - { from: values, to: draft, when: "output.choice == 'claim'" }
   - draft -> keep -> send
   - { from: send, to: file, when: "output.choice == 'sent'" }
-  - { from: file, to: sent, on: always }
+  - file -> sent
 outputs:
   claim: nodes.keep.output.id

@@ -1,5 +1,6 @@
 // Agent nodes: prompt assembly, model fallback, the output contract with one repair turn, family independence.
-import { attachNote, refusesFiles, resolveAttachments } from "../../attach/resolve.ts"
+import { attachNote, refusesFiles, resolveAttachments, siftFiles } from "../../attach/resolve.ts"
+import { asText } from "../../attach/text.ts"
 import { FileError } from "../../files/paths.ts"
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs"
 import { join, relative } from "node:path"
@@ -122,6 +123,12 @@ async function checked(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   return { ...outcome, ...fail("wrote_files", `files changed while this read-only node ran: ${names}${shared}`, false) }
 }
 
+const masked = ({ prompt, system }: ReturnType<typeof buildPrompt>) => ({ prompt: mask(prompt), system: system && mask(system) })
+
+function writePrompt(job: AgentJob, dir: string, built: ReturnType<typeof buildPrompt>) {
+  writeFileSync(join(dir, "prompt.md"), job.turn ? (job.session ? mask(job.turn.next) : `${built.prompt}\n\n${mask(job.turn.replay)}`) : built.prompt)
+}
+
 async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   const { node } = job
   const dir = nodeDir(job.root, job.run, node.id, job.visit, job.index)
@@ -135,8 +142,8 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
     if (files.length) writeFileSync(join(dir, "attached.json"), JSON.stringify(files.map((f) => relative(realpathSync(job.root), f.path))))
     built = buildPrompt(files.length ? { ...job, appendix: [job.appendix, attachNote(files)].filter(Boolean).join("\n\n") } : job)
     env = Object.fromEntries(Object.entries(node.env).map(([k, v]) => [k, textOf(renderTemplate(v, job.scope))]))
-    built = { ...built, prompt: mask(built.prompt), system: built.system && mask(built.system) }
-    writeFileSync(join(dir, "prompt.md"), job.turn ? (job.session ? mask(job.turn.next) : `${built.prompt}\n\n${mask(job.turn.replay)}`) : built.prompt)
+    built = masked(built)
+    writePrompt(job, dir, built)
   } catch (e) {
     return fail(e instanceof FileError ? e.code : "prompt_failed", messageOf(e), false)
   }
@@ -182,6 +189,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   }
 
   let model = models[0]
+  const named = files
   try {
     if (node.connections?.length) {
       grant = await openGrant({ root: job.root, config: job.config, grants: node.connections, limit: node.max_tool_calls, signal, hooks: { ...job.journal!, log, busy: job.hold } })
@@ -196,7 +204,16 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
         continue
       }
       if (capped) throw new ProviderError("budget", capped, "agent", true)
-      const blind = refusesFiles(job.root, job.config.providers[node.provider]?.type === "opencode", model, files)
+      const settings = job.config.providers[node.provider]
+      if (node.attach_skip && named.length) {
+        const bin = settings?.type === "command" && !settings.command.some((arg) => arg.includes("{files}")) ? settings.command[0] : undefined
+        const sifted = await siftFiles(job.root, settings?.type === "opencode", model, named, asText(job.root, job.config, dir, signal), bin)
+        files = sifted.send
+        for (const gone of sifted.left) log(`[status] left out ${gone.name}: ${gone.why}`)
+        built = masked(buildPrompt({ ...job, appendix: [job.appendix, attachNote(files, sifted.left)].filter(Boolean).join("\n\n") }))
+        writePrompt(job, dir, built)
+      }
+      const blind = node.attach_skip ? undefined : refusesFiles(job.root, settings?.type === "opencode", model, files)
       if (blind && i + 1 < models.length) {
         log(`[status] ${model} skipped: ${blind.message}`)
         continue

@@ -51,7 +51,7 @@ nodes:
     options:
       - { id: signed, label: Signed and sent, requires: [letter] }
       - { id: later, label: Not yet, recommended: true }
-  file: { type: file, action: write, path: "out/decisions/{{ inputs.request }}.docx", content: "{{ nodes.sign.output.fields.letter }}" }
+  file: { type: file, action: write, path: "out/decisions/{{ inputs.request }}.docx", content: "{{ nodes.sign.output.fields.letter }}", required: false }
   # Also runs when no converter is installed: the text is then kept on the request only.
   close:
     type: record
@@ -66,6 +66,6 @@ edges:
   - { from: decide, to: draft, when: "output.choice != 'later'" }
   - draft -> sign
   - { from: sign, to: file, when: "output.choice == 'signed'" }
-  - { from: file, to: close, on: always }
+  - file -> close
 outputs:
   decision: nodes.decide.output.choice

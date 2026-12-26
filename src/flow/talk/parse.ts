@@ -52,7 +52,7 @@ export function parseChat(ctx: NodeContext, reader: Reader, base: NodeBase, item
     return value
   }
   const optional = {
-    attach: parseAttach(ctx, at(path, "attach"), reader.get("attach"), node.provider, item),
+    ...parseAttach(ctx, at(path, "attach"), reader.get("attach"), node.provider, item),
     role: reader.string("role"),
     model: reader.string("model"),
     agent: reader.string("agent"),

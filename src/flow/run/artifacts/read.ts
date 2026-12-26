@@ -5,6 +5,7 @@ import { FileError, resolveIn } from "../../files/paths.ts"
 import type { Artifact, RunState } from "../../types.ts"
 import type { Scope } from "../scope.ts"
 import { runDir } from "../journal.ts"
+import { readRun } from "../read.ts"
 
 export type Found = Artifact & { run: string; node: string }
 
@@ -31,8 +32,7 @@ export function artifactFile(root: string, artifact: Found): string | undefined 
 
 export type Kept = Record<string, { artifacts?: Artifact[] }>
 
-/** A file the run keeps (an artifact, a saved attachment), named by the path its artifact list gives. */
-export function keptFile(root: string, run: string, nodes: Kept, path: string): { real: string; name: string } | undefined {
+function inRun(root: string, run: string, nodes: Kept, path: string): { real: string; name: string } | undefined {
   for (const [node, state] of Object.entries(nodes)) {
     const found = state.artifacts?.find((a) => a.path === path)
     if (!found) continue
@@ -42,7 +42,22 @@ export function keptFile(root: string, run: string, nodes: Kept, path: string): 
   }
 }
 
-/** What a reader may open: a file of the run by its path, else a file under `base`. */
+/**
+ * A file the run keeps (an artifact, a saved attachment), named by the path its artifact list gives. A run that was
+ * called may also read what the runs that called it keep; its own comes first.
+ */
+export function keptFile(root: string, run: string, nodes: Kept, path: string): { real: string; name: string } | undefined {
+  const own = inRun(root, run, nodes, path)
+  if (own || !path.startsWith("files/")) return own
+  for (let id = readRun(root, run)?.parent?.run; id; ) {
+    const caller = readRun(root, id)
+    const found = caller && inRun(root, id, caller.nodes, path)
+    if (found) return found
+    id = caller?.parent?.run
+  }
+}
+
+/** What a reader may open: a file of the run or of its callers by its path, else a file under `base`. */
 export function readable(job: { root: string; run: string; scope: Scope }, base: string, path: string): string {
   return keptFile(job.root, job.run, job.scope.nodes as Kept, path)?.real ?? resolveIn(base, path, false)
 }

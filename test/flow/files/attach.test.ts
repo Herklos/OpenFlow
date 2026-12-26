@@ -2,10 +2,13 @@ import assert from "node:assert/strict"
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
+import { siftFiles } from "../../../src/flow/attach/resolve.ts"
+import { asText } from "../../../src/flow/attach/text.ts"
 import { saveCatalog } from "../../../src/flow/catalog/cache.ts"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
 import { fillArgs } from "../../../src/flow/providers/command.ts"
 import { testFlow, validFlows } from "../../../src/flow/testing/index.ts"
+import { sandboxStatus } from "../../../src/sandbox.ts"
 import { finished, project, start } from "../run/helpers.ts"
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0])
@@ -76,6 +79,42 @@ describe("attachments", () => {
       assert.equal(done.error!.code, code, done.error!.message)
       assert.equal(p.fake.calls.length, 0)
     }
+  })
+
+  test("unsupported: skip leaves out what can not be taken, and says so", async () => {
+    const p = project({ f: `version: 1
+nodes:
+  see: { type: agent, provider: fake, prompt: look, attach: { files: [shot.png, note.txt], unsupported: skip } }
+` })
+    writeFileSync(join(p.root, "shot.png"), PNG)
+    writeFileSync(join(p.root, "note.txt"), "hello")
+    p.write(".flows/config.yaml", "version: 1\nproviders: { fake: { type: command, command: [cat] } }\n")
+    assert.deepEqual(loadFlows(p.root, loadConfig(p.root).config)[0]!.problems, [])
+    saveCatalog(p.root, { at: new Date().toISOString(), bin: "x", source: "server", providers: [], models: [{ ref: "a/blind", provider: "a", name: "blind", tools: true, inputs: ["text"] }] })
+    const files = ["shot.png", "note.txt", "memo.docx"].map((name) => ({ name, path: join(p.root, name), type: name.endsWith("png") ? "image/png" : name.endsWith("txt") ? "text/plain" : "application/zip" }))
+    const words = async () => ({ name: "memo.docx (as text)", path: files[1]!.path, type: "text/plain" })
+    const sifted = await siftFiles(p.root, true, "a/blind", files, words)
+    assert.deepEqual(sifted.send.map((f) => f.name), ["note.txt", "memo.docx (as text)"])
+    assert.deepEqual(sifted.left, [{ name: "shot.png", why: "the model takes no pictures" }])
+    const unread = await siftFiles(p.root, true, "a/blind", files, async () => undefined)
+    assert.deepEqual(unread.left.map((f) => f.name), ["shot.png", "memo.docx"])
+
+    const engine = await p.engine()
+    const done = await finished(engine, await start(engine, "f"))
+    assert.equal(done.status, "succeeded", JSON.stringify(done.error))
+    const dir = join(p.root, ".flows/runs", done.id, "nodes/see/1")
+    assert.match(readFileSync(join(dir, "prompt.md"), "utf8"), /## Files left out[\s\S]*- shot\.png: this provider takes no files\n- note\.txt/)
+    assert.match(readFileSync(join(dir, "log.txt"), "utf8"), /left out note\.txt: this provider takes no files/)
+  })
+
+  test("a docx goes in as its text", async () => {
+    const p = project({})
+    writeFileSync(join(p.root, "memo.docx"), "x")
+    const config = { ...loadConfig(p.root).config, converters: { docx: ["sh", "-c", "echo words", "{file}"] } }
+    const file = { name: "memo.docx", path: join(p.root, "memo.docx"), type: "application/zip" }
+    const made = await asText(p.root, config, p.root, new AbortController().signal)(file)
+    if (sandboxStatus({ network: "deny" }) === "unavailable") return assert.equal(made, undefined)
+    assert.deepEqual([made!.name, made!.type, readFileSync(made!.path, "utf8")], ["memo.docx (as text)", "text/plain", "words"])
   })
 
   test("a flow test needs no file", async () => {

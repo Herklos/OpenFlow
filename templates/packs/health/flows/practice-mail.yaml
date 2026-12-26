@@ -11,7 +11,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: health-mail.md
-    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    attach: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
     output:
       type: object
       required: [title, type, summary, clinical, reply]
@@ -53,8 +53,7 @@ nodes:
   done: { type: record, action: update, kind: practice-letter, record: "{{ nodes.keep.output.id }}", fields: { status: handled } }
   passed: { type: record, action: update, kind: practice-letter, record: "{{ nodes.keep.output.id }}", fields: { status: clinician } }
 edges:
-  # A PDF that cannot be read here (no converter) is given to the model as it is.
-  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - doc -> read
   - read -> keep -> handle
   - { from: handle, to: done, when: "output.choice == 'answered' || output.choice == 'filed'" }
   - { from: handle, to: passed, when: "output.choice == 'clinician'" }

@@ -11,7 +11,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: logistics-proof.md
-    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.proof : '' }}", "{{ nodes.doc.artifacts }}"]
+    attach: ["{{ nodes.doc.output.scanned ? inputs.proof : '' }}", "{{ nodes.doc.artifacts }}"]
     output:
       type: object
       required: [seen, signature]
@@ -38,8 +38,7 @@ nodes:
   damaged: { type: record, action: update, kind: shipment, record: "{{ inputs.shipment }}", fields: { status: problem, delivered_on: "{{ nodes.confirm.output.fields.delivered_on }}", pod: "{{ inputs.proof }}", problem: "{{ nodes.confirm.output.fields.problem }}" } }
 edges:
   - { from: get, to: doc }
-  # A PDF that cannot be read here (no converter) is given to the model as it is.
-  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - doc -> read
   - read -> confirm
   - { from: confirm, to: delivered, when: "output.choice == 'whole'" }
   - { from: confirm, to: damaged, when: "output.choice == 'remarks'" }

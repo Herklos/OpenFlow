@@ -14,7 +14,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: public-intake.md
-    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    attach: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
     output:
       type: object
       required: [title, asks, documents]
@@ -73,8 +73,7 @@ nodes:
     inputs: { request: "{{ nodes.keep.output.id }}" }
 edges:
   - { from: service, to: doc }
-  # A PDF that cannot be read here (no converter) is given to the model as it is.
-  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - doc -> read
   - read -> keep -> check
   - { from: check, to: complete, when: "output.choice == 'complete'" }
   - { from: check, to: missing, when: "output.choice == 'missing'" }

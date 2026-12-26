@@ -59,7 +59,7 @@ nodes:
     type: record
     action: create
     kind: site-defect
-    for_each: { items: concat(nodes.check.output.fields.defects), max_parallel: 1 }
+    for_each: { items: nodes.check.output.fields.defects, max_parallel: 1 }
     fields:
       title: "{{ item.title }}"
       project: "{{ inputs.project }}"

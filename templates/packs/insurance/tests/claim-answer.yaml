@@ -6,7 +6,7 @@ cases:
       insurance-claim: [ { title: Pipe } ]
       insurance-query: [ { title: When?, claim: ICLM-1, reply_by: "2099-01-01" } ]
     nodes:
-      docx: { fail: none, code: no_converter }
+      docx: { output: null }
       check: { choice: sent, fields: { letter: On Monday., sent_on: "2026-03-10" } }
     expect:
       path: [query, claim, draft, check, md, docx, done]
