@@ -1,0 +1,22 @@
+# The done jobs are the treatment and harvest record: check which fields your rules and buyers ask for.
+version: 1
+title: Field jobs
+prefix: FJOB
+keep_for: 1825d   # operators are named; set how long your rules ask you to keep the record
+statuses:
+  - { id: planned }
+  - { id: done, done: true }
+  - { id: dropped, done: true }
+fields:
+  plot: { type: link, kind: farm-plot }
+  type: { type: string, enum: [other, sowing, fertiliser, treatment, irrigation, soil, harvest], default: other }
+  planned_for: { type: string, title: Planned for, format: date, deadline: true }
+  needs_weather: { type: string, title: Weather needed }
+  done_on: { type: string, title: Done on, format: date }
+  product: { type: string }
+  dose: { type: string, title: Dose as applied }
+  quantity: { type: number }
+  unit: { type: string }
+  harvest_from: { type: string, title: No harvest before, format: date, description: "From the product label" }
+  operator: { type: string, personal: true }
+  conditions: { type: string, title: Weather at the time }

@@ -1,0 +1,57 @@
+version: 1
+title: Record a job as done
+description: Write what was really done, with what and in which weather, and take the product out of stock. Only what the person enters goes on the record.
+inputs:
+  job: { type: string, title: Job, kind: farm-job, when: "record.status == 'planned'", required: true }
+nodes:
+  get: { type: record, action: get, kind: farm-job, record: "{{ inputs.job }}", required: true }
+  stock: { type: record, action: find, kind: farm-stock, where: "nodes.get.output.fields.product && lower(record.title) == lower(nodes.get.output.fields.product)" }
+  log:
+    type: human
+    prompt: |
+      {{ inputs.job }} {{ nodes.get.output.title }} on {{ or(nodes.get.output.fields.plot, 'no plot') }}.
+      {{ nodes.get.output.fields.type == 'treatment' ? 'Treatment: take the dose and the waiting period from the label.' : '' }}
+      In stock: {{ lines(nodes.stock.output, '{fields.quantity} {fields.unit} of {title}') }}
+    fields:
+      done_on: { type: string, title: Done on, format: date, default: "{{ today() }}" }
+      product: { type: string, title: Product, default: "{{ nodes.get.output.fields.product }}" }
+      dose: { type: string, title: Dose as applied }
+      quantity: { type: number, title: Quantity used }
+      unit: { type: string, title: Unit, default: "{{ nodes.stock.output[0].fields.unit }}" }
+      harvest_from: { type: string, title: No harvest before, format: date }
+      operator: { type: string, title: Done by, personal: true }
+      conditions: { type: string, title: Weather at the time }
+    options:
+      - { id: done, label: Done, requires: [done_on] }
+      - { id: dropped, label: Will not be done }
+      - { id: later, label: Not yet, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: farm-job
+    record: "{{ inputs.job }}"
+    fields:
+      status: done
+      done_on: "{{ nodes.log.output.fields.done_on }}"
+      product: "{{ nodes.log.output.fields.product }}"
+      dose: "{{ nodes.log.output.fields.dose }}"
+      quantity: "{{ nodes.log.output.fields.quantity }}"
+      unit: "{{ nodes.log.output.fields.unit }}"
+      harvest_from: "{{ nodes.log.output.fields.harvest_from }}"
+      operator: "{{ nodes.log.output.fields.operator }}"
+      conditions: "{{ nodes.log.output.fields.conditions }}"
+  dropped: { type: record, action: update, kind: farm-job, record: "{{ inputs.job }}", fields: { status: dropped } }
+  use:
+    type: record
+    action: update
+    kind: farm-stock
+    record: "{{ nodes.stock.output[0].id }}"
+    fields: { quantity: "{{ round(nodes.stock.output[0].fields.quantity - nodes.log.output.fields.quantity, 3) }}" }
+edges:
+  - get -> stock -> log
+  - { from: log, to: close, when: "output.choice == 'done'" }
+  - { from: log, to: dropped, when: "output.choice == 'dropped'" }
+  # Stock is only changed when the unit used is the unit it is counted in.
+  - { from: close, to: use, when: "len(nodes.stock.output) > 0 && nodes.log.output.fields.quantity && nodes.log.output.fields.unit == nodes.stock.output[0].fields.unit" }
+outputs:
+  choice: nodes.log.output.choice

@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: lines are added to stock after a person checks them
+    inputs: { path: inbox/deliveries/n.txt }
+    records: { farm-stock: [ { title: Seed, quantity: 2, unit: t } ] }
+    nodes:
+      doc: { output: "1 t seed, 5 l oil" }
+      check: { choice: book, fields: { lines: [ { stock: STK-1, product: Seed, quantity: 1, unit: t }, { product: Oil, quantity: 5, unit: l } ] } }
+    expect:
+      path: [stock, doc, read, check, more, new]
+      records: { farm-stock: [ { id: STK-1, quantity: 3 }, { id: STK-2, title: Oil, quantity: 5 } ] }
+  - name: nothing is booked by default
+    inputs: { path: inbox/deliveries/n.jpg }
+    records: { farm-stock: [] }
+    expect:
+      skipped: [more, new]
