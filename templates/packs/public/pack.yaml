@@ -1,0 +1,7 @@
+name: public
+version: "1.0.0"
+title: Public services
+description: Requests of residents - missing documents, deadlines in working days and files prepared for an official. An official makes and signs every decision. Not legal advice; time limits and appeal rights come from your own rules.
+field: public
+needs:
+  models: [writer]

@@ -1,0 +1,22 @@
+version: 1
+title: Requests
+prefix: CREQ
+keep_for: 1825d   # set your office's own retention period; OpenFlow only lists what is past it
+statuses:
+  - { id: received, title: To check }
+  - { id: waiting, title: Waiting for documents }
+  - { id: complete, title: Ready to decide }
+  - { id: decided, title: Decided, done: true }
+  - { id: forwarded, title: Sent to another office, done: true }
+fields:
+  service: { type: link, kind: public-service }
+  applicant: { type: string, personal: true }
+  contact: { type: string, title: Address or email, personal: true }
+  asks: { type: string, title: What is asked, format: multiline, personal: true }
+  received_on: { type: string, title: Received, format: date }
+  decide_by: { type: string, title: Decide by, format: date, deadline: true }
+  missing: { type: string, format: multiline }
+  decision: { type: string, enum: [granted, partly, refused] }
+  reason: { type: string, format: multiline, personal: true }
+  decided_by: { type: string, personal: true }
+  file: { type: string, personal: true }

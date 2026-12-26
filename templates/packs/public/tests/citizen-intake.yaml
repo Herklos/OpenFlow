@@ -1,0 +1,34 @@
+version: 1
+cases:
+  - name: a complete request is ready to decide
+    now: 2027-03-01T09:00
+    inputs: { path: inbox/requests/PSVC-1/a.txt, service: PSVC-1 }
+    records: { public-service: [ { name: Street permit, working_days: 10 } ], citizen-request: [] }
+    nodes:
+      doc: { output: "A permit please" }
+      read: { output: { title: Permit, asks: A permit, documents: [ { document: Plan, state: present } ] } }
+      check: { choice: complete }
+    expect:
+      path: [service, doc, read, keep, check, complete]
+      records: { citizen-request: [ { id: CREQ-1, status: complete, decide_by: "2027-03-15" } ] }
+  - name: missing documents start the letter
+    inputs: { path: inbox/requests/PSVC-1/a.pdf, service: PSVC-1 }
+    records: { public-service: [ { name: Permit } ], citizen-request: [] }
+    nodes:
+      check: { choice: missing, fields: { documents: [ { document: Plan, state: missing } ] } }
+      letter: { output: { choice: skip } }
+    expect:
+      path: [check, missing, letter]
+      records: { citizen-request: [ { id: CREQ-1, status: waiting, missing: "Plan" } ] }
+  - name: another office
+    inputs: { path: a.txt, service: PSVC-1 }
+    records: { public-service: [ { name: Permit } ], citizen-request: [] }
+    nodes:
+      check: { choice: forward }
+    expect:
+      path: [check, forwarded]
+  - name: nothing moves until it is checked
+    inputs: { path: a.txt, service: PSVC-1 }
+    records: { public-service: [ { name: Permit } ], citizen-request: [] }
+    expect:
+      skipped: [complete, missing, forwarded, letter]

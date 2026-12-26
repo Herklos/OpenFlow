@@ -1,0 +1,38 @@
+version: 1
+title: Ask for missing documents
+description: Draft the letter that lists what is missing. An official sends it.
+inputs:
+  request: { type: string, title: Request, kind: citizen-request, when: "record.status == 'waiting' || record.status == 'received'", required: true }
+nodes:
+  get: { type: record, action: get, kind: citizen-request, record: "{{ inputs.request }}", required: true }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: public-missing.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: multiline }
+  send:
+    type: human
+    prompt: |
+      Letter for {{ inputs.request }} to {{ or(nodes.get.output.fields.contact, 'no address on the record') }}. Set the date to answer by, as your rules say.
+
+      {{ nodes.draft.output.letter }}
+    fields:
+      letter: { type: string, title: Letter as you send it, format: multiline, default: "{{ nodes.draft.output.letter }}", personal: true }
+      answer_by: { type: string, title: Answer expected by, format: date }
+    options:
+      - { id: sent, label: Write the file and I send it, requires: [letter] }
+      - { id: skip, label: Not yet, recommended: true }
+  file: { type: file, action: write, path: "out/letters/{{ inputs.request }}-missing.docx", content: "{{ nodes.send.output.fields.letter }}" }
+  # Also runs when no converter is installed: the text is then kept on the request only.
+  noted: { type: record, action: note, kind: citizen-request, record: "{{ inputs.request }}", text: "Asked for documents, answer by {{ or(nodes.send.output.fields.answer_by, 'no date') }}: {{ nodes.send.output.fields.letter }}" }
+edges:
+  - { from: get, to: draft, when: "output.status == 'waiting' || output.status == 'received'" }
+  - draft -> send
+  - { from: send, to: file, when: "output.choice == 'sent'" }
+  - { from: file, to: noted, on: always }
+outputs:
+  choice: nodes.send.output.choice

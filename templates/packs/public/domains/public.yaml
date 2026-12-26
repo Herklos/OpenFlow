@@ -1,0 +1,12 @@
+version: 1
+title: Public services
+description: Requests of residents, their deadlines and decisions. An official decides.
+color: "#1d4ed8"
+flows: [citizen-intake, citizen-missing, citizen-decision, citizen-deadlines]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deadlines, width: half }, { screen: requests } ] }
+  - { id: requests, type: records, title: Requests, kind: citizen-request, view: board }
+  - { id: deadlines, type: records, title: Decide by, kind: citizen-request, view: calendar, date_field: decide_by, where: "record.status != 'decided' && record.status != 'forwarded'" }
+  - { id: services, type: records, title: Services, kind: public-service, view: table, columns: [name, working_days, documents] }
+  - { id: add, type: form, title: Register a request, flow: citizen-intake, submit: Register }
+  - { id: needs, type: needs }

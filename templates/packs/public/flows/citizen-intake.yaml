@@ -1,0 +1,84 @@
+version: 1
+title: Register a request
+description: Register a letter, mail or scanned form, tick the documents it came with and count the working days. A person confirms the list. Put files in inbox/requests/<service id>/.
+inputs:
+  path: { type: string, title: Request file, required: true, description: "A file of the project, such as inbox/requests/PSVC-1/form.pdf" }
+  service: { type: string, title: Service, kind: public-service, required: true }
+  received_on: { type: string, title: Received on, format: date }
+triggers:
+  - { type: files, paths: ["inbox/requests/*/*"], inputs: { path: "{{ file.path }}", service: "{{ split(file.path, '/')[2] }}" } }
+nodes:
+  service: { type: record, action: get, kind: public-service, record: "{{ inputs.service }}", required: true }
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    model: writer
+    prompt_file: public-intake.md
+    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    output:
+      type: object
+      required: [title, asks, documents]
+      properties:
+        title: { type: string }
+        applicant: { type: string }
+        contact: { type: string }
+        asks: { type: string }
+        documents:
+          type: array
+          items:
+            type: object
+            required: [document, state]
+            properties:
+              document: { type: string }
+              state: { type: string, enum: [present, missing, unclear] }
+  keep:
+    type: record
+    action: create
+    kind: citizen-request
+    fields:
+      title: "{{ nodes.read.output.title ? nodes.read.output.title : inputs.path }}"
+      service: "{{ inputs.service }}"
+      applicant: "{{ nodes.read.output.applicant }}"
+      contact: "{{ nodes.read.output.contact }}"
+      asks: "{{ nodes.read.output.asks }}"
+      received_on: "{{ or(inputs.received_on, today()) }}"
+      decide_by: "{{ nodes.service.output.fields.working_days ? add_workdays(or(inputs.received_on, today()), nodes.service.output.fields.working_days) : null }}"
+      file: "{{ inputs.path }}"
+  check:
+    type: human
+    due: "{{ add_workdays(today(), 2) }}"
+    prompt: |
+      {{ nodes.keep.output.id }} for {{ nodes.service.output.title }}, decide by {{ or(nodes.keep.output.fields.decide_by, 'no time limit recorded') }}.
+      Look at the file yourself: {{ inputs.path }}
+
+      {{ nodes.read.output.asks }}
+    fields:
+      documents: { type: table, title: Documents, columns: { document: string, state: { type: string, enum: [present, missing, unclear] } }, default: "{{ nodes.read.output.documents }}" }
+    options:
+      - { id: complete, label: Complete }
+      - { id: missing, label: Documents are missing }
+      - { id: forward, label: Belongs to another office }
+      - { id: later, label: Not checked yet, recommended: true }
+  complete: { type: record, action: update, kind: citizen-request, record: "{{ nodes.keep.output.id }}", fields: { status: complete } }
+  missing:
+    type: record
+    action: update
+    kind: citizen-request
+    record: "{{ nodes.keep.output.id }}"
+    fields: { status: waiting, missing: "{{ lines(where(nodes.check.output.fields.documents, 'state', 'missing'), '{document}') }}" }
+  forwarded: { type: record, action: update, kind: citizen-request, record: "{{ nodes.keep.output.id }}", fields: { status: forwarded } }
+  letter:
+    type: flow
+    flow: citizen-missing
+    inputs: { request: "{{ nodes.keep.output.id }}" }
+edges:
+  - { from: service, to: doc }
+  # A PDF that cannot be read here (no converter) is given to the model as it is.
+  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - read -> keep -> check
+  - { from: check, to: complete, when: "output.choice == 'complete'" }
+  - { from: check, to: missing, when: "output.choice == 'missing'" }
+  - { from: check, to: forwarded, when: "output.choice == 'forward'" }
+  - missing -> letter
+outputs:
+  request: nodes.keep.output.id
