@@ -4,7 +4,7 @@ import type { KindDef, LoadedKind, RecordView, Screen } from "../types.ts"
 import { RESERVED } from "./fields.ts"
 import { whereProblem } from "./query.ts"
 
-export const RECORDS_SCREEN_KEYS = ["kind", "view", "group_by", "date_field", "columns", "where"]
+export const RECORDS_SCREEN_KEYS = ["kind", "view", "group_by", "date_field", "until", "columns", "where"]
 const VIEWS: readonly RecordView[] = ["board", "table", "calendar", "tree"]
 /** What a column may name besides a field. */
 const SHOWN = RESERVED.filter((name) => !["kind", "body", "fields", "hash"].includes(name))
@@ -12,6 +12,8 @@ const SHOWN = RESERVED.filter((name) => !["kind", "body", "fields", "hash"].incl
 /** The link a tree hangs on: from a record to one other record of the same kind. */
 export const treeFields = (def: KindDef) => Object.entries(def.fields)
   .filter(([, spec]) => spec.type === "link" && spec.kind === def.name && !spec.many).map(([name]) => name)
+
+const isDate = (spec: KindDef["fields"][string]) => "format" in spec && (spec.format === "date" || spec.format === "datetime")
 
 function checkNames(reader: Reader, def: KindDef, screen: Screen & { type: "records" }) {
   const { path, problems } = reader
@@ -21,6 +23,13 @@ function checkNames(reader: Reader, def: KindDef, screen: Screen & { type: "reco
   for (const name of screen.columns ?? []) if (!known.includes(name)) unknown("columns", name, known)
   if (screen.group_by !== undefined && !known.includes(screen.group_by)) unknown("group_by", screen.group_by, known)
   if (screen.date_field !== undefined && !known.includes(screen.date_field)) unknown("date_field", screen.date_field, known)
+  if (screen.until !== undefined) {
+    const spec = Object.hasOwn(def.fields, screen.until) ? def.fields[screen.until]! : undefined
+    const dates = Object.entries(def.fields).flatMap(([name, one]) => (isDate(one) ? [name] : []))
+    if (screen.view !== "calendar") problems.error(at(path, "until"), "is for `view: calendar`: it names the date a record lasts to")
+    else if (!spec) unknown("until", screen.until, dates)
+    else if (!isDate(spec)) problems.error(at(path, "until"), `"${screen.until}" holds no date: name a field with format: date or datetime (${dates.join(", ") || "this kind has none"})`)
+  }
   if (screen.where !== undefined) {
     const wrong = whereProblem(screen.where, [def])
     if (wrong) problems.error(at(path, "where"), wrong)
@@ -44,7 +53,7 @@ export function parseRecordsScreen(reader: Reader, base: { id: string; title?: s
     return
   }
   const screen: Screen & { type: "records" } = { ...base, type: "records", kind, view }
-  for (const key of ["group_by", "date_field", "where"] as const) {
+  for (const key of ["group_by", "date_field", "until", "where"] as const) {
     const value = reader.string(key)
     if (value !== undefined) screen[key] = value
   }

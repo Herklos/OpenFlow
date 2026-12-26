@@ -26,7 +26,7 @@ nodes:
     assignee: "{{ nodes.get.output.fields.owner }}"
     due: 14d
     prompt: |
-      {{ nodes.get.output.fields.type == 'vendor' ? 'Vendor review' : 'Access review' }} of {{ inputs.asset }}, {{ nodes.get.output.title }}. Last reviewed: {{ default(nodes.get.output.fields.reviewed_on, 'never') }}.
+      {{ nodes.get.output.fields.type == 'vendor' ? 'Vendor review' : 'Access review' }} of {{ inputs.asset }}, {{ nodes.get.output.title }}. Last reviewed: {{ or(day(nodes.get.output.fields.reviewed_on), 'never') }}.
 
       {{ nodes.prepare.output.findings }}
 

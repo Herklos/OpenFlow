@@ -34,8 +34,8 @@ nodes:
     assignee: "{{ nodes.get.output.fields.owner }}"
     due: 3d
     prompt: |
-      {{ inputs.contract }} ({{ nodes.get.output.title }}), signed {{ inputs.signed_on }}. {{ len(nodes.extract.output.obligations) }} obligations found.
-      End date read: {{ default(nodes.extract.output.end_date, 'none') }}. Notice period read, in days: {{ default(nodes.extract.output.notice_days, 'none') }}.
+      {{ inputs.contract }} ({{ nodes.get.output.title }}), signed {{ is_date(inputs.signed_on) ? day(inputs.signed_on) : or(inputs.signed_on, '') }}. {{ len(nodes.extract.output.obligations) }} obligations found.
+      End date read: {{ is_date(nodes.extract.output.end_date) ? day(nodes.extract.output.end_date) : or(nodes.extract.output.end_date, 'none') }}. Notice period read, in days: {{ default(nodes.extract.output.notice_days, 'none') }}.
 
       {{ nodes.extract.output.summary }}
 

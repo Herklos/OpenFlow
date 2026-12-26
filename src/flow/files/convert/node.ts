@@ -3,6 +3,7 @@ import { basename } from "node:path"
 import { validateOutput } from "../../def/index.ts"
 import { literal } from "../../run/artifacts/glob.ts"
 import { withArtifacts } from "../../run/artifacts/collect.ts"
+import { readable } from "../../run/artifacts/read.ts"
 import { fail, messageOf, type Outcome } from "../../run/exec/outcome.ts"
 import { ensureTree } from "../../run/exec/worktree.ts"
 import { textOf } from "../../run/scope.ts"
@@ -45,7 +46,7 @@ async function perform(job: FileJob, config: FlowsConfig, base: string, signal: 
   let total = 0
   const one = async (name: string): Promise<Json> => {
     const format = node.format ?? formatOf(name)
-    const real = resolveIn(base, name, false)
+    const real = readable(job, base, name)
     const value = isReadDoc(format) ? await readDocument({ root, config, signal, path: real, name }, format) : decode(node, format, read(real, name), name)
     total += JSON.stringify(value).length
     if (total > TOTAL_MAX) throw new FileError("too_large", `"${glob ?? name}" holds more than 25 MB of text: name fewer files`)

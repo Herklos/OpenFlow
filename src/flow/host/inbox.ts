@@ -64,7 +64,7 @@ type Kind = "string" | "text" | "run" | "count" | "map" | "trigger" | "flag" | "
 const SHAPES: Record<string, { required: Record<string, Kind>; optional: Record<string, Kind> }> = {
   start: { required: { flow: "string", inputs: "map" }, optional: { run: "run", title: "string", trigger: "trigger" } },
   decide: { required: { run: "run", node: "string", choice: "string" }, optional: { index: "count", visit: "count", note: "text", fields: "map", by: "string", since: "string", all: "flag" } },
-  forget: { required: { id: "string" }, optional: {} },
+  forget: { required: { id: "string" }, optional: { plan: "string", cases: "flag" } },
   eval_add: { required: { run: "run", node: "string" }, optional: { eval: "string", omit: "names" } },
   say: { required: { run: "run", node: "string", text: "text" }, optional: { index: "count" } },
   cancel: { required: { run: "run" }, optional: { note: "text" } },
@@ -129,8 +129,11 @@ const listed = (dir: string): string[] => {
   try { return readdirSync(dir).sort() } catch { return [] }
 }
 
-/** Applies what waits, oldest first. The result is written before the gesture goes, so it is not applied twice. */
-export async function drainInbox(root: string, apply: (gesture: HostGesture, sentAt: number) => Promise<Applied>, log: (line: string) => void): Promise<void> {
+/**
+ * Applies what waits, oldest first. The result is written before the gesture goes. A host that dies between the two
+ * reads the gesture again: its id, kept with what it did, says that it is done.
+ */
+export async function drainInbox(root: string, apply: (gesture: HostGesture, sentAt: number, id: string) => Promise<Applied>, log: (line: string) => void): Promise<void> {
   for (const name of listed(inboxDir(root))) {
     if (!name.endsWith(".json") || name.startsWith(".")) continue
     const path = join(inboxDir(root), name)
@@ -146,7 +149,7 @@ export async function drainInbox(root: string, apply: (gesture: HostGesture, sen
           continue
         }
         let result: Applied
-        try { result = await apply(checked.gesture, Number.parseInt(name, 10)) } catch (e) {
+        try { result = await apply(checked.gesture, Number.parseInt(name, 10), id) } catch (e) {
           result = { ok: false, error: "engine_error", message: (e as Error).message }
         }
         // The engine is closing: the gesture stays for the next host.

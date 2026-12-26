@@ -56,6 +56,8 @@ describe("attachments", () => {
     p.write(".flows/config.yaml", "version: 1\nproviders: { fake: { type: mock }, cli: { type: command, command: [cat] } }\n")
     const problems = loadFlows(p.root, loadConfig(p.root).config)[0]!.problems
     assert.match(problems[0]!.message, /can not take files: put \{files\}/)
+    p.write(".flows/config.yaml", "version: 1\nproviders: { fake: { type: mock }, cli: { type: command, command: [/usr/bin/claude, -p] } }\n")
+    assert.match(loadFlows(p.root, loadConfig(p.root).config)[0]!.problems[0]!.message, /claude command has no option that takes a local file/)
     assert.deepEqual(fillArgs(["-p", "--image", "{files}", "x"], {}, ["a", "b"]), ["-p", "--image", "a", "--image", "b", "x"])
     assert.deepEqual(fillArgs(["-p", "--image", "{files}"], {}, []), ["-p"])
     assert.deepEqual(fillArgs(["--in={files}"], {}, ["a", "b"]), ["--in=a", "--in=b"])

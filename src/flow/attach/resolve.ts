@@ -6,38 +6,28 @@ import { cachedCatalog } from "../catalog/cache.ts"
 import { renderTemplate } from "../def/index.ts"
 import { sniffImage } from "../files/convert/image.ts"
 import { FileError, resolveIn } from "../files/paths.ts"
-import { artifactFile, type Found } from "../run/artifacts/read.ts"
+import { keptFile, type Kept } from "../run/artifacts/read.ts"
 import { mimeOf } from "../run/artifacts/types.ts"
 import type { Scope } from "../run/scope.ts"
-import type { Artifact, Attachment, Json } from "../types.ts"
+import type { Attachment, Json } from "../types.ts"
 
 export const MAX_FILES = 10
 export const MAX_BYTES = 20 * 1024 * 1024
 
 export type AttachJob = { root: string; /** Where the node works. */ cwd: string; run: string; scope: Scope }
 
-/** An artifact of this run, by what the journal lists: a value that only looks like one is a project path. */
-function artifact(job: AttachJob, value: { [key: string]: Json }): { real: string; name: string } | undefined {
-  const nodes = Object.entries(job.scope.nodes as Record<string, { artifacts?: Artifact[] }>)
-  for (const [node, state] of nodes) {
-    const found = state.artifacts?.find((a) => a.path === value.path && a.name === value.name)
-    if (!found) continue
-    const real = artifactFile(job.root, { ...found, run: job.run, node } satisfies Found)
-    if (!real) throw new FileError("not_found", `the kept file "${found.name}" of "${node}" is gone`)
-    return { real, name: found.name }
-  }
-}
-
 function one(job: AttachJob, value: Json): { real: string; name: string }[] {
   if (value === null || value === "") return []
   if (Array.isArray(value)) return value.flatMap((entry) => one(job, entry))
-  if (typeof value === "object") {
-    const kept = artifact(job, value)
-    if (kept) return [kept]
-    if (typeof value.path === "string") return one(job, value.path)
+  const kept = (path: string) => keptFile(job.root, job.run, job.scope.nodes as Kept, path)
+  if (typeof value === "object" && typeof value.path === "string") {
+    // A saved attachment keeps the name the mail gave it.
+    const own = kept(value.path)
+    return own ? [{ real: own.real, name: typeof value.name === "string" && value.name ? value.name : own.name }] : one(job, value.path)
   }
   if (typeof value !== "string") throw new FileError("invalid_attachment", `\`attach\` names files: got ${JSON.stringify(value)?.slice(0, 80)}`)
-  return [{ real: resolveIn(job.cwd, value, false), name: value }]
+  const own = kept(value)
+  return [own ?? { real: resolveIn(job.cwd, value, false), name: value }]
 }
 
 /** A picture by its first bytes, a PDF by its name, and any other file that is text as plain text. */

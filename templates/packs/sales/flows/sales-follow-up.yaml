@@ -24,7 +24,7 @@ nodes:
   ask:
     type: human
     prompt: |
-      {{ inputs.deal }}: {{ nodes.get.output.title }}. Next step was "{{ or(nodes.get.output.fields.next_step, 'not written') }}" on {{ nodes.get.output.fields.next_step_on }}.
+      {{ inputs.deal }}: {{ nodes.get.output.title }}. Next step was "{{ or(nodes.get.output.fields.next_step, 'not written') }}" on {{ day(nodes.get.output.fields.next_step_on) }}.
       To {{ default(nodes.get.output.fields.email, 'no address on the deal') }}
 
       Subject: {{ nodes.draft.output.subject }}

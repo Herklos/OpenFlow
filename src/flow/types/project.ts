@@ -24,7 +24,7 @@ export type Screen = { id: string; title?: string; flows?: string[] } & (
   | { type: "calendar"; date?: string }
   /** Other screens of the same owner side by side. A dashboard cannot hold a dashboard or a form. */
   | { type: "dashboard"; blocks: DashboardBlock[] }
-  | { type: "records"; kind: string; view: RecordView; group_by?: string; date_field?: string; columns?: string[]; where?: string }
+  | { type: "records"; kind: string; view: RecordView; group_by?: string; date_field?: string; /** A calendar: the date field a record lasts to. */ until?: string; columns?: string[]; where?: string }
 )
 /** `value` is an expression over run, nodes and inputs. */
 export type ValueColumn = Look & { title: string; value: string }

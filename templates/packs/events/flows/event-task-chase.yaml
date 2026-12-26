@@ -16,7 +16,7 @@ nodes:
     type: human
     assignee: "{{ nodes.get.output.fields.owner }}"
     prompt: |
-      {{ inputs.task }} for {{ default(nodes.event.output[0].title, 'no event') }} was due {{ nodes.get.output.fields.due }}: {{ nodes.get.output.title }}
+      {{ inputs.task }} for {{ default(nodes.event.output[0].title, 'no event') }} was due {{ day(nodes.get.output.fields.due) }}: {{ nodes.get.output.title }}
 
       {{ nodes.get.output.body }}
     fields:

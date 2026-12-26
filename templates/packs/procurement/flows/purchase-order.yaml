@@ -60,7 +60,7 @@ nodes:
   arrived:
     type: human
     prompt: |
-      {{ inputs.request }} from {{ nodes.chosen.output.fields.vendor }} was expected on {{ nodes.choose.output.fields.expected_on }}. Has it arrived, complete and as ordered?
+      {{ inputs.request }} from {{ nodes.chosen.output.fields.vendor }} was expected on {{ day(nodes.choose.output.fields.expected_on) }}. Has it arrived, complete and as ordered?
     fields:
       remark: { type: string, title: What was wrong or missing, format: multiline }
     options:

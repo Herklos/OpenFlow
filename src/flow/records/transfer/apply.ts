@@ -2,6 +2,7 @@
 import type { Applied } from "../../run/gestures.ts"
 import type { Gesture, Json } from "../../types.ts"
 import { loadKinds } from "../kinds.ts"
+import { writtenBy } from "../log.ts"
 import { RecordError } from "../store.ts"
 import { createRecord, updateRecord, type Writer } from "../write.ts"
 import { planImport, type PlanRow } from "./plan.ts"
@@ -11,7 +12,7 @@ export type Imported = { created: string[]; updated: string[]; unchanged: number
 
 export const refusedRows = (rows: PlanRow[]) => rows.filter((r) => r.action === "refused")
 
-export function applyImport(root: string, gesture: ImportGesture, now: Date, by = "owner"): Applied {
+export function applyImport(root: string, gesture: ImportGesture, now: Date, by = "owner", applied?: string): Applied {
   try {
     const writer: Writer = { root, kinds: loadKinds(root), by, now }
     const { kind, key, delimiter } = gesture
@@ -22,6 +23,9 @@ export function applyImport(root: string, gesture: ImportGesture, now: Date, by 
       return { ok: false, error: "refused_rows", message: `${refused.length} row(s) are refused, so nothing was written; row ${refused[0]!.row}: ${refused[0]!.message}`, data: out as unknown as Json }
     }
     for (const row of plan) {
+      // A row written before the host died is not written again.
+      writer.gesture = applied === undefined ? undefined : `${applied}#${row.row}`
+      if (writer.gesture !== undefined && writtenBy(root, kind, writer.gesture) !== undefined) continue
       try {
         if (row.action === "create") out.created.push(createRecord(writer, kind, row.values!).id)
         else if (row.action === "update") out.updated.push(updateRecord(writer, kind, row.id!, row.values!).id)

@@ -33,7 +33,7 @@ nodes:
   approve:
     type: human
     prompt: |
-      {{ inputs.destination }}, {{ inputs.start }} to {{ inputs.end }} ({{ days_between(inputs.start, inputs.end) + 1 }} days)
+      {{ inputs.destination }}, {{ is_date(inputs.start) ? day(inputs.start) : or(inputs.start, '') }} to {{ is_date(inputs.end) ? day(inputs.end) : or(inputs.end, '') }} ({{ days_between(inputs.start, inputs.end) + 1 }} days)
 
       {{ nodes.plan.output.outline }}
 

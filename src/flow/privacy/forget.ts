@@ -1,7 +1,9 @@
 // `records forget`: what it would touch, and the removal. Done by whoever holds .flows/.lock. The record itself goes
 // last, so that an interrupted forget is run again and finds what is left.
 import { spawnSync } from "node:child_process"
-import { appendFileSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { removeCases, traceCases } from "./cases.ts"
+import { createHash } from "node:crypto"
+import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join, relative } from "node:path"
 import { gitBin, gitEnv } from "../../root.ts"
 import { isObject } from "../def/expr-eval.ts"
@@ -15,29 +17,15 @@ import { forgottenFile, forgottenIds } from "../records/forgotten.ts"
 import type { Applied } from "../run/gestures.ts"
 import type { Json, KindDef, LoadedKind } from "../types.ts"
 import { personalNames } from "./fields.ts"
-import { foundIn, needle, MIN_CHARS, type Needle } from "./match.ts"
+import { found, foundIn, hiddenKey, needle, MIN_CHARS, type Needle } from "./match.ts"
 import { stubRun } from "./stub.ts"
-import { anyOf, inFile, traceFiles, traceRuns, type FileHit, type RunHit } from "./trace.ts"
+import { anyOf, inFile, traceFiles, traceRuns, walk } from "./trace.ts"
+import { runDir } from "../run/journal.ts"
+import type { FileHit, ForgetPlanPayload, Plan } from "./types.ts"
+
+export type { Plan }
 
 type Target = { kinds: LoadedKind[]; def: KindDef; record: StoredRecord; needles: Needle[]; short: string[] }
-
-export type Plan = {
-  id: string
-  kind: string
-  title: string
-  /** What is searched for, with what it is called. */
-  values: { label: string; text: string }[]
-  /** Fields whose value is too short to search for. */
-  short: string[]
-  history: number
-  runs: RunHit[]
-  /** Removed or emptied: state of flows, indexes, logs, waiting gestures, evaluation results. */
-  stores: FileHit[]
-  links: { id: string; field: string; required: boolean }[]
-  /** Holding a value and left as they are: other records and files of the project. */
-  kept: FileHit[]
-  tracked: boolean
-}
 
 function target(root: string, id: string): Target {
   const kinds = loadKinds(root)
@@ -70,7 +58,7 @@ function target(root: string, id: string): Target {
   return { kinds, def, record, needles: [...needles.values()], short: [...short] }
 }
 
-const STORES = [/^\.flows\/state\/flows\/.*\.json$/, /^\.flows\/state\/knowledge\//, /^\.flows\/state\/service\.log/, /^\.flows\/inbox\//, /^\.flows\/evals\/results\//]
+const STORES = [/^\.flows\/state\/flows\/.*\.json$/, /^\.flows\/state\/knowledge\//, /^\.flows\/state\/service\.log/, /^\.flows\/state\/polls\.json$/, /^\.flows\/state\/evals\//, /^\.flows\/inbox\//, /^\.flows\/evals\/results\//]
 
 /** Other records that mention the person, as files to change by hand. */
 function otherRecords(root: string, { kinds, def, record, needles }: Target): FileHit[] {
@@ -84,6 +72,21 @@ function otherRecords(root: string, { kinds, def, record, needles }: Target): Fi
   }))
 }
 
+/** Files of the project that a run gave to an agent: what they show can not always be searched (a scan, a PDF). */
+function givenToAgents(root: string, runs: string[]): FileHit[] {
+  const out = new Map<string, string>()
+  for (const id of runs) {
+    for (const path of walk(runDir(root, id)).filter((p) => p.endsWith("/attached.json"))) {
+      let list: unknown
+      try { list = JSON.parse(readFileSync(path, "utf8")) } catch { continue }
+      for (const file of Array.isArray(list) ? list : []) {
+        if (typeof file === "string" && !file.startsWith(".flows/runs/") && existsSync(join(root, file))) out.set(file, id)
+      }
+    }
+  }
+  return [...out].map(([path, id]) => ({ path, labels: [`given to an agent in ${id}`] }))
+}
+
 const tracked = (root: string) => !!spawnSync(gitBin(), ["ls-files", ".flows/records"], { cwd: root, encoding: "utf8", timeout: 8000, env: gitEnv() }).stdout?.trim()
 
 function planOf(root: string, t: Target): Plan {
@@ -94,14 +97,28 @@ function planOf(root: string, t: Target): Plan {
     const spec = kinds.find((k) => k.name === l.kind)?.def?.fields[l.field]
     return { id: l.id, field: l.field, required: !!(spec && "required" in spec && spec.required) }
   })
+  const runs = traceRuns(root, needles)
+  const cases = traceCases(root, needles)
+  // A file that only names the record's id, such as a test with a made-up one, says nothing about the person.
+  const others = files.filter((f) => !stores.includes(f) && !cases.some((c) => c.path === f.path) && f.labels.join() !== "record id")
+  const given = givenToAgents(root, runs.map((r) => r.id)).filter((f) => !others.some((o) => o.path === f.path))
   return {
     id: record.id, kind: def.name, title: record.title, values: needles.map(({ label, text }) => ({ label, text })), short: t.short,
-    history: readLog(root, def.name, record.id).entries.length, runs: traceRuns(root, needles), stores, links,
-    kept: [...otherRecords(root, t), ...files.filter((f) => !stores.includes(f))], tracked: tracked(root),
+    history: readLog(root, def.name, record.id).entries.length, runs, stores, links, cases,
+    kept: [...otherRecords(root, t), ...others, ...given], tracked: tracked(root),
   }
 }
 
 export const planForget = (root: string, id: string): Plan => planOf(root, target(root, id))
+
+/** What grows by itself (the gesture that carries the hash, the service log, the index) changes nothing a person agreed to. */
+const PASSING = /^\.flows\/(inbox\/|state\/knowledge\/|state\/service\.log)/
+
+function hashOf(record: StoredRecord, plan: Plan): string {
+  const { id, values, history, runs, links, kept } = plan
+  const agreed = [id, record.hash, values, history, runs.map((r) => [r.id, r.going, r.sent, !!r.damaged]), plan.stores.map((f) => f.path).filter((path) => !PASSING.test(path)), links, kept.map((f) => f.path), plan.cases]
+  return createHash("sha256").update(JSON.stringify(agreed)).digest("hex")
+}
 
 export const UNREACHABLE = [
   "git history, and worktrees of runs",
@@ -132,24 +149,51 @@ function emptyStore(root: string, path: string, needles: Needle[]) {
     const done = Object.fromEntries(Object.entries(kept.done).map(([node, list]) => [node, list.filter((e) => !anyOf(needles, e.key))]))
     return rewrite(full, JSON.stringify({ values, done }, null, 2))
   }
+  if (path === ".flows/state/polls.json") return rewrite(full, JSON.stringify(withoutPolled(JSON.parse(readFileSync(full, "utf8")) as Polled, needles), null, 2))
   if (path.startsWith(".flows/state/service.log")) {
     return rewrite(full, readFileSync(full, "utf8").split("\n").map((line) => (anyOf(needles, line) ? "(a line removed by records forget)" : line)).join("\n"))
   }
   rmSync(full, { force: true })
 }
 
-export type Forgotten = { id: string; kind: string; runs: string[]; stores: number; links: number; left: string[] }
+type Polled = { polls: Record<string, { seen: string[]; error?: string }>; pending: Record<string, unknown> }
 
-export function forget(root: string, id: string, now: Date, by = "owner"): Forgotten {
+function withoutPolled({ polls, pending }: Polled, needles: Needle[]): Polled {
+  for (const entry of Object.values(polls)) {
+    entry.seen = entry.seen.map((key) => (found(needles, key).length ? hiddenKey(key) : key))
+    if (entry.error && found(needles, entry.error).length) entry.error = "(a line removed by records forget)"
+  }
+  return { polls, pending: Object.fromEntries(Object.entries(pending).filter(([, firing]) => !foundIn(needles, firing).size)) }
+}
+
+export type Forgotten = { id: string; kind: string; runs: string[]; stores: number; links: number; cases: string[]; left: string[] }
+
+export type ForgetOptions = { /** The hash of the plan that was shown. */ plan?: string; /** Take evaluation cases out of their files too. */ cases?: boolean }
+
+export function describeForget(root: string, id: string): ForgetPlanPayload {
+  const t = target(root, id)
+  const plan = planOf(root, t)
+  const why = blocked(plan)
+  return { ...plan, plan: hashOf(t.record, plan), unreachable: UNREACHABLE, ...(why ? { blocked: why } : {}) }
+}
+
+/** With the hash of the plan that was shown, nothing is taken when the plan is another by now. */
+export function forget(root: string, id: string, now: Date, by = "owner", { plan: expected, cases = false }: ForgetOptions = {}): Forgotten {
   const t = target(root, id)
   const plan = planOf(root, t)
   const why = blocked(plan)
   if (why) throw new RecordError("run_going", why)
+  if (expected !== undefined && hashOf(t.record, plan) !== expected) throw new RecordError("plan_changed", `what forgetting ${id} touches has changed since it was shown: look at the plan again, then confirm`)
   const mark = { at: now.toISOString(), by }
   for (const run of plan.runs) stubRun(root, run.id, t.needles, mark)
   for (const { path } of plan.stores) emptyStore(root, path, t.needles)
   const writer = { root, kinds: t.kinds, by, now }
   const left = plan.kept.map((f) => f.path)
+  for (const { path } of plan.cases) {
+    if (cases) removeCases(root, path, t.needles)
+    // A comment or another key of the file may still say it.
+    if (!cases || (existsSync(join(root, path)) && inFile(t.needles, join(root, path)).size)) left.push(path)
+  }
   for (const { id: from, field, required } of plan.links) {
     const def = kindOfId(t.kinds, from)
     const read = readRecordFile(recordPath(root, def.name, from))
@@ -163,12 +207,12 @@ export function forget(root: string, id: string, now: Date, by = "owner"): Forgo
   if (!forgottenIds(root).some((f) => f.id === id)) appendFileSync(forgottenFile(root), `${JSON.stringify({ id, kind: t.def.name, ...mark })}\n`)
   rmSync(logPath(root, t.def.name, id), { force: true })
   rmSync(recordPath(root, t.def.name, id), { force: true })
-  return { id, kind: t.def.name, runs: plan.runs.map((r) => r.id), stores: plan.stores.length, links: plan.links.length, left }
+  return { id, kind: t.def.name, runs: plan.runs.map((r) => r.id), stores: plan.stores.length, links: plan.links.length, cases: cases ? plan.cases.flatMap((c) => c.cases) : [], left }
 }
 
-export function applyForget(root: string, id: string, now: Date): Applied {
+export function applyForget(root: string, id: string, now: Date, options: ForgetOptions = {}): Applied {
   try {
-    return { ok: true, data: forget(root, id, now) as unknown as Json }
+    return { ok: true, data: forget(root, id, now, "owner", options) as unknown as Json }
   } catch (error) {
     return { ok: false, error: error instanceof RecordError ? error.code : "record_failed", message: (error as Error).message }
   }

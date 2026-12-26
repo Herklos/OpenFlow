@@ -37,7 +37,7 @@ nodes:
     assignee: IT
     due: "{{ add_days(inputs.start_date, -3) }}"
     prompt: |
-      Set up the accounts and equipment of {{ nodes.get.output.title }}, first day {{ inputs.start_date }}. Give only the access the role needs.
+      Set up the accounts and equipment of {{ nodes.get.output.title }}, first day {{ is_date(inputs.start_date) ? day(inputs.start_date) : or(inputs.start_date, '') }}. Give only the access the role needs.
     options:
       - { id: done, label: Ready }
   papers:
@@ -45,7 +45,7 @@ nodes:
     assignee: People
     due: "{{ add_days(inputs.start_date, -1) }}"
     prompt: |
-      Contract, payroll and benefits for {{ nodes.get.output.title }}, first day {{ inputs.start_date }}. Also set the retention date of the other candidates' data.
+      Contract, payroll and benefits for {{ nodes.get.output.title }}, first day {{ is_date(inputs.start_date) ? day(inputs.start_date) : or(inputs.start_date, '') }}. Also set the retention date of the other candidates' data.
     options:
       - { id: done, label: Done }
   welcome:

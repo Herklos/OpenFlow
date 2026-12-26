@@ -46,7 +46,7 @@ nodes:
   answer:
     type: human
     prompt: |
-      {{ nodes.save.output.id }} {{ nodes.save.output.title }}: {{ or(nodes.read.output.arrive, 'no arrival date') }} to {{ or(nodes.read.output.depart, 'no departure date') }}, {{ or(nodes.read.output.party, '?') }} guests
+      {{ nodes.save.output.id }} {{ nodes.save.output.title }}: {{ is_date(nodes.read.output.arrive) ? day(nodes.read.output.arrive) : or(nodes.read.output.arrive, 'no arrival date') }} to {{ is_date(nodes.read.output.depart) ? day(nodes.read.output.depart) : or(nodes.read.output.depart, 'no departure date') }}, {{ or(nodes.read.output.party, '?') }} guests
       {{ inputs.message }}
 
       {{ lines(nodes.read.output.requests, '- asks: {what}') }}

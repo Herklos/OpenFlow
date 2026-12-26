@@ -22,7 +22,7 @@ nodes:
     for_each: { items: nodes.due.output, max_parallel: 20 }
     assignee: "{{ item.fields.who }}"
     prompt: |
-      {{ item.id }} {{ item.title }}, due {{ item.fields.next_on }}{{ item.fields.who ? ', turn of ' + item.fields.who : '' }}.
+      {{ item.id }} {{ item.title }}, due {{ day(item.fields.next_on) }}{{ item.fields.who ? ', turn of ' + item.fields.who : '' }}.
     fields:
       by: { type: string, title: Who did it, default: "{{ item.fields.who }}" }
       move_to: { type: string, title: New date, format: date }

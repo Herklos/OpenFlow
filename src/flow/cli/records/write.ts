@@ -37,9 +37,11 @@ export async function writeRecord(root: string, gesture: RecordGesture | ImportG
           if (answered) return answered
           rmSync(join(inboxDir(root), `${sent}.json`), { force: true })
         }
-        if (gesture.type === "forget") return applyForget(root, gesture.id, new Date())
+        if (gesture.type === "forget") return applyForget(root, gesture.id, new Date(), { plan: gesture.plan, cases: gesture.cases })
         if (gesture.type === "kind") return applyKind(root, gesture, new Date())
-        return gesture.type === "import" ? applyImport(root, gesture, new Date()) : applyRecord(root, gesture, new Date())
+        // A holder that died may have applied what is taken back here.
+        const id = sent
+        return gesture.type === "import" ? applyImport(root, gesture, new Date(), "owner", id) : applyRecord(root, gesture, new Date(), "owner", id)
       } finally {
         lock.release()
       }

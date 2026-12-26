@@ -2,6 +2,7 @@
 import { calendar } from "../calendar/cli.ts"
 import { didYouMean } from "../def/check.ts"
 import { call } from "./connect/call.ts"
+import { poll } from "./connect/poll.ts"
 import { connections } from "./connect/connections.ts"
 import { files } from "./artifacts/files.ts"
 import { evaluate } from "./evals/evals.ts"
@@ -71,12 +72,13 @@ const COMMANDS: Record<string, Entry> = {
   limits: { run: limits, usage: USAGE.limits, summary: "Daily spending caps: what is set, spent and left." },
   connections: { run: connections, usage: USAGE.connections, summary: "The outside services, what they still need, and their tools." },
   call: { run: call, usage: USAGE.call, summary: "Try one tool of an MCP connection; --write for one that may write." },
+  poll: { run: poll, usage: USAGE.poll, summary: "What a poll trigger would start now; it starts nothing." },
   mcp: { run: mcp, usage: USAGE.mcp, summary: "The tools of a running step over stdio; OpenFlow sets what it needs." },
   rules: { run: rules, usage: USAGE.rules, summary: "Rules that answer questions: list, try them, see what they answered." },
   digest: { run: digest, usage: USAGE.digest, summary: "What waits, failed and was spent, as the morning digest says it." },
   service: { run: service, usage: USAGE.service, summary: "Keep openflow up running: a systemd unit or a LaunchAgent." },
   backup: { run: backup, usage: USAGE.backup, summary: "Save .flows/ to one file, without secrets and caches." },
-  restore: { run: restore, usage: USAGE.restore, summary: "Put a backup into a project; --force to write over runs." },
+  restore: { run: restore, usage: USAGE.restore, summary: "Put a backup into a project; --force to write over runs, records and flows." },
   repair: { run: repair, usage: USAGE.repair, summary: "Cut a damaged journal at its last good event, keeping the rest." },
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
   up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
@@ -92,7 +94,7 @@ const GROUPS: [string, string[]][] = [
   ["answer", ["needs", "decide", "talk", "say", "rules", "digest"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
   ["records", ["records", "record", "search", "kinds", "calendar"]],
-  ["money and models", ["limits", "providers", "models", "connections", "call", "mcp"]],
+  ["money and models", ["limits", "providers", "models", "connections", "call", "poll", "mcp"]],
   ["packs", ["add", "packs"]],
   ["keep it running", ["service", "backup", "restore", "repair"]],
 ]

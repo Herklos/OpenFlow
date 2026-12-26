@@ -5,6 +5,10 @@ import { readEvents, readRun, runIds } from "../run/read.ts"
 import { runDir } from "../run/journal.ts"
 import { TERMINAL } from "../run/fold.ts"
 import { found, foundIn, type Needle } from "./match.ts"
+import { readEml } from "../files/mail/eml.ts"
+import type { FileHit, RunHit } from "./types.ts"
+
+export type { FileHit, RunHit }
 
 const FILE_MAX = 20 * 1024 * 1024
 const FILES_MAX = 20_000
@@ -34,22 +38,16 @@ export function inFile(needles: Needle[], path: string, name = ""): Set<string> 
   try {
     if (lstatSync(path).size > FILE_MAX) return hits
     const text = readFileSync(path, "utf8")
+    // A mail hides what it says in base64 and quoted-printable.
+    if (/\.eml$/i.test(path)) {
+      const mail = readEml(readFileSync(path))
+      foundIn(needles, [mail.from, mail.to, mail.cc, mail.subject, mail.text, mail.html ?? "", mail.attachments.map((a) => [a.name, a.data.toString("utf8")])], hits)
+    }
     if (/\.(ndjson|jsonl)$/.test(path)) {
       for (const line of text.split("\n")) if (line) foundIn(needles, parsed(line), hits)
     } else foundIn(needles, path.endsWith(".json") ? parsed(text) : text, hits)
   } catch { /* gone, or not readable: nothing to report */ }
   return hits
-}
-
-export type RunHit = {
-  id: string
-  flow: string
-  labels: string[]
-  /** Not ended: nothing may be taken from it. */
-  going: boolean
-  /** It sent something to the outside. */
-  sent: boolean
-  damaged?: boolean
 }
 
 type Head = { id: string; flow: string; parent?: string; forgotten: boolean }
@@ -117,8 +115,6 @@ export function traceRuns(root: string, needles: Needle[]): RunHit[] {
     } catch { return { ...hit, damaged: true } }
   })
 }
-
-export type FileHit = { path: string; labels: string[] }
 
 /** Files of the project that hold a value, outside the runs, the records and `.git`. */
 export function traceFiles(root: string, needles: Needle[]): FileHit[] {

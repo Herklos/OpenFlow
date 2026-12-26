@@ -21,7 +21,7 @@ nodes:
     type: human
     for_each: { items: nodes.due.output, max_parallel: 20 }
     prompt: |
-      {{ item.id }} {{ item.title }}: {{ money(item.fields.amount, 'EUR') }} due {{ item.fields.due_on }}. Pay it in your bank, then answer.
+      {{ item.id }} {{ item.title }}: {{ money(item.fields.amount, 'EUR') }} due {{ day(item.fields.due_on) }}. Pay it in your bank, then answer.
     fields:
       next_due: { type: string, title: Next due date (if it repeats), format: date, default: "{{ item.fields.repeats == 'monthly' ? add_months(item.fields.due_on, 1) : item.fields.repeats == 'quarterly' ? add_months(item.fields.due_on, 3) : item.fields.repeats == 'yearly' ? add_months(item.fields.due_on, 12) : '' }}" }
       why: { type: string, title: What is wrong }

@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { test, type TestContext } from "node:test"
 import { fileURLToPath } from "node:url"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
-import { createPoller, type PollFiring } from "../../../src/flow/host/poll/poller.ts"
+import { createPoller, previewPoll, type PollFiring } from "../../../src/flow/host/poll/poller.ts"
 import { pollProblems } from "../../../src/flow/host/poll/problems.ts"
 import { project, until } from "../host/helpers.ts"
 
@@ -142,4 +142,19 @@ test("a host starts a run for a new message", async (t) => {
   await until(() => p.runs("triage").length === 1)
   assert.equal(p.runs("triage")[0]!.trigger, "poll")
   assert.equal(p.runs("triage")[0]!.inputs.id, "b")
+})
+
+test("a preview lists what would start, and starts and remembers nothing", async (t) => {
+  const r = rig(t)
+  const look = async () => (await previewPoll(r.root, loadConfig(r.root).config, loadFlows(r.root, loadConfig(r.root).config)[0]!, AbortSignal.timeout(20_000)))[0]!
+  r.box("a", "b")
+  assert.deepEqual([(await look()).noting, (await look()).start], [true, []])
+  assert.equal(existsSync(join(r.root, ".flows/state/polls.json")), false)
+  await r.poll()
+  r.box("a", "b", "c", "r1")
+  const before = readFileSync(join(r.root, ".flows/state/polls.json"), "utf8")
+  const found = await look()
+  assert.deepEqual([found.items, found.seen, found.start.map((one) => [one.key, one.inputs.id])], [4, 2, [["c", "c"]]])
+  assert.equal(readFileSync(join(r.root, ".flows/state/polls.json"), "utf8"), before)
+  assert.deepEqual(await r.poll(), ["c"])
 })

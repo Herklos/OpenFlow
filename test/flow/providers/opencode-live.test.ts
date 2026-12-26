@@ -1,9 +1,10 @@
 // Needs a real opencode: OPENFLOW_OPENCODE_BIN=/path/to/opencode node --test <this file>. The model is spikes/lib/mockllm.mjs.
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
+import { dirname } from "node:path"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { createProviders } from "../../../src/flow/providers/index.ts"
@@ -115,9 +116,12 @@ test("live: the openflow plugin in a node session starts runs, cannot decide, ca
 
 test("live: an attached picture and a text file reach the model", { skip, timeout: 120_000 }, async () => {
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP4z8AARwzEcQCukw/x0F8jngAAAABJRU5ErkJggg==", "base64")
-  writeFileSync(`${root}/dot.png`, png)
+  // Where a run keeps a saved attachment: opencode is sent the bytes, so it needs no right to read there.
+  const dot = `${root}/.flows/runs/r-1/files/mail/1/1-dot.png`
+  mkdirSync(dirname(dot), { recursive: true })
+  writeFileSync(dot, png)
   writeFileSync(`${root}/notes.txt`, "the word is pelican")
-  const { result } = await run({ prompt: "describe the attached", files: [{ path: `${root}/dot.png`, name: "dot.png", type: "image/png" }, { path: `${root}/notes.txt`, name: "notes.txt", type: "text/plain" }] })
+  const { result } = await run({ prompt: "describe the attached", files: [{ path: dot, name: "dot.png", type: "image/png" }, { path: `${root}/notes.txt`, name: "notes.txt", type: "text/plain" }] })
   assert.equal(result.text, "ok")
   const sent = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { script: string; media?: string[] }).filter((line) => line.media)
   assert.ok(sent.some((line) => line.media!.some((part) => part.startsWith("image_url data:image/png;base64,iVBOR"))), JSON.stringify(sent))

@@ -141,9 +141,10 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
+| `day(d)`, `day(d, 'fr')` | a day for people: `30 November 2026`, or in that language; `null` for a missing date |
 | `add_days(d, n)`, `add_months(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; `add_months` gives the last day of a shorter month (31 January and 1 is 28 February); a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
 
-A readable date is `format_date(d, 'd MMM yyyy')`. A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
+A readable date is `day(d)`, or `format_date(d, 'd MMM yyyy')` for another shape. A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
 
 ## Keeping things between runs
 
@@ -361,10 +362,10 @@ A sign-in error, or three account or quota errors in a row (across runs), suspen
 
 ### Attached files
 
-`attach: ["{{ inputs.photo }}", "{{ nodes.scan.artifacts }}"]` on an agent, a `chat` node and a proposals `judge` sends files with the prompt. An entry is a path in the project (or the node's worktree), under the rules of `file` nodes, a file an earlier step kept under `artifacts`, or a list of them; an empty one is skipped. At most 10 files and 20 MB. The prompt names them and says that what they hold is data. A continued session is not sent them again.
+`attach: ["{{ inputs.photo }}", "{{ nodes.scan.artifacts }}"]` on an agent, a `chat` node and a proposals `judge` sends files with the prompt. An entry is a path in the project (or the node's worktree), under the rules of `file` nodes, a file the run itself keeps (an artifact or a saved mail attachment, as the value or its `path`), or a list of them; an empty one is skipped. At most 10 files and 20 MB. The prompt names them and says that what they hold is data. A continued session is not sent them again.
 
 - opencode takes pictures, PDFs and text files, sent as `data:` addresses (an attached server may be on another machine or in a sandbox that cannot read the project). It would drop any other file without a word, so that fails with `invalid_attachment`. A model that opencode lists without picture or PDF input is skipped for a fallback, else the node fails with `no_image_input` or `no_pdf_input`, before any call.
-- A command provider needs `{files}` in its command: one argument per file, with the flag before it repeated (`--image, "{files}"`). Without it `validate` fails.
+- A command provider needs `{files}` in its command: one argument per file, with the flag before it repeated (`--image, "{files}"`). Without it `validate` fails. The `claude` command has no option for a local file (checked with 2.1: `--file` takes ids of files uploaded before), so the provider `init` writes has no `{files}`, and `validate` says so.
 - A flow test does not need the files.
 
 ## Read-only agents
@@ -372,6 +373,8 @@ A sign-in error, or three account or quota errors in a row (across runs), suspen
 With `access: read`, the engine looks at the checkout the node runs in before and after the attempt: the current branch and `HEAD`, and `git status --porcelain=v1 -uall` with a content hash of each file it lists. A difference fails the attempt with `wrote_files`, which is not retried, and names the files. Changes that were already there do not count. Nothing is ever reverted. Outside a git repository the node is refused with `not_read_only`. Files git ignores, the engine's own files under `.flows/`, and anything written elsewhere on the machine are not looked at. As a second line, a sandboxed command provider gets the working directory mounted read-only, and an opencode session is created with edits denied (its shell follows its own permissions).
 
 The check cannot tell who wrote. In a checkout that is not the node's own worktree, a person editing files, another node or another run's merge or saved document during the attempt also fails it; the message says so. A node with its own or a borrowed worktree (`worktree_of`) avoids this.
+
+A gesture waits as a file in `.flows/inbox/`, and its name is its id. What it does is marked with that id (in the events it journals, in the history of the records it writes, beside the evaluation case it adds), so a host that dies before writing the result reads the file again and does nothing twice.
 
 After a crash the host replays the journals. A node that was running is `interrupted`: `on_interrupt: rerun` (default for agent, set, wait, flow) starts a new attempt that does not count as a retry; `ask` (default for script, which may have had side effects) waits for a person with the choices `rerun`, `skip` (counts as success with null output) and `fail`; `fail` fails the node. A human node keeps waiting and a wait node keeps its original deadline. After a crash each item of a fan-out asks by itself: `openflow decide <run> <node> rerun --all` (the gesture `decide` with `all: true`) gives one answer to every item of the node whose question is of the same kind with the same choices. Writes an agent asks for are allowed one by one. A `decide` gesture may carry `since`, the time of the question that was read: it is refused when the node asks something else by now.
 
@@ -440,6 +443,7 @@ A `file` node reads and changes files, with no model.
 - **`eml`** reads as `{from, to, cc, subject, date, message_id, in_reply_to, text, html?, attachments}`: `from` is `{name, address}` (or null), `to` and `cc` lists of them, `date` in UTC. Without a plain part `text` is the HTML without its tags. Attachments are kept with the run, listed among the node's artifacts, and given as `{name, type, size, path}`, `path` under the run folder, the name cleaned of folders. More than 20 levels or 500 parts fail. Writing takes `{to, subject, text, html?, from?, cc?, date?, message_id?, in_reply_to?}`, with no attachments, and sends nothing.
 - **`ics`** reads as a list of `{id, title, start, end, all_day, zone?, location?, description?, status?, repeats?}`. A time is UTC (`...Z`), has the offset of its `zone`, or has neither (floating, or a zone this machine does not know). `end` of whole days is the last day. A repeating event is given once, with its rule in `repeats`. Writing takes such a list (`id`, `title`, `start` required); a time with an offset or a `zone` is written as UTC.
 - Paths and globs are relative to the project, or with `worktree_of: <node>` to that node's worktree, which is what a script with `worktree_of` sees. A glob takes `*`, `**`, `?`, `[...]` and `{a,b}`, which may hold folders (`{docs,notes/old}/*.md`). A value inside a glob matches only itself. `write` and `append` create folders and replace the file in one step. `move` with a `to` that ends in `/` (or is a folder, or with `glob`) moves into it, and never replaces a file.
+- `read` also takes, by the `path` its artifact list gives, a file the run itself keeps: `path: "{{ nodes.mail.output.attachments[0].path }}"` reads a saved attachment. Nothing else under `.flows/runs` is opened, and none of it is written or moved.
 - Nothing leaves that folder, after links are followed. `.git`, `.flows/secrets.env` and `.flows/{state,runs,inbox}` are refused for reading and writing; `.flows/{config.yaml,rules.yaml,flows,roles,scripts,records,packs.lock}`, `.opencode` and `opencode.json` are not written: a written value must not become a command or a rule that answers. Globs skip `.flows`, `.git` and links.
 - CSV: the first row names the columns (`header: false` with `columns` for a file without one). `,`, `;` and tabs are recognized (`delimiter` sets one), as are quotes, line breaks in cells and a byte order mark. `columns` is a list of names, or a map of name to `string`, `number`, `boolean`, `date`, `datetime` or `json`; only those columns are given. A number is `1234.50`, or `1.234,50` in a file not separated by commas; a date is `YYYY-MM-DD`. A value that does not fit fails the node, naming row and column. An empty cell is `''` for a string and `null` otherwise.
 - A cell that begins with `=`, `+`, `-` or `@` and is not a number is written with a leading `'`, so a spreadsheet does not run it; reading takes it off.
@@ -619,13 +623,18 @@ fields:
 - `records export` marks the columns as `email (personal)`; an import reads past the mark. JSON is not marked.
 - `openflow records due-to-delete` lists what is past `keep_for`, the digest says how many, and `records purge` shows what forgetting each would touch and asks. `runs: { keep: 90d }` in the config (or `keep_days: 90`) says how long finished runs are kept. A run that waits is never removed.
 
-`openflow records forget <id>` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished. Then:
+`openflow records forget <id> [--cases]` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished. Then:
 
-- each such run, with the runs it started, becomes a stub: the same events with only ids, times, choices, models and money, chained anew, so `verify` passes and `stats` and the day's spending do not change. Inputs, outputs, prompts, logs, files and answers are gone;
+- each such run, with the runs it started, becomes a stub: the same events with only ids, times, choices, models and money, chained anew, so `verify` passes and `stats` and the day's spending do not change. Inputs, outputs, prompts, logs, files and answers are gone, and with them the run's title, its `one_at_a_time` value, saved mail attachments, the conversations of `chat` nodes and the proposals;
+- files of the project that such a run gave to an agent are named as to be looked at, since a scan or a PDF can not be searched; `.eml` files are read decoded;
+- evaluation cases that hold the person are named in the plan (`cases`) and stay: the files are in git. They are taken out only with `--cases` (`cases: true` in the gesture), or a yes to the second question; a file left without a case is removed;
+- a key of a `poll` that holds the person is replaced by its hash, so the item is not taken again;
 - saved `state` and `once` keys that hold a value are dropped (a later run may take that item again), matching indexes, waiting gestures, evaluation results and lines of the service log are removed, and links to the record are cleared;
 - the record and its history go last, so a forget that was interrupted is run again. `.flows/records/forgotten.jsonl` keeps the id, when and by whom; the id is not given again.
 
 Other records and files of the project that mention the person are listed and left as they are. Out of reach: git history, worktrees, backups, what was sent outside, and what the provider keeps. A running host does the removal; else the command does, under the lock.
+
+On the page: `GET /api/flow/privacy` gives `{due}`, each record past its time with `why`; `GET /api/flow/records/:id/forget` the plan (everything it would touch, `unreachable`, `blocked` when a run still holds it) with its hash `plan`; `GET /api/flow/privacy/about?q=` what `about` finds. The gesture `forget {id, plan}` takes that hash and is refused with `plan_changed` when what it would touch is no longer what was shown. `records forget` does the same; `purge` asks once for its whole list.
 
 `openflow records about <text>` lists the records, runs and files that hold a name or an address; `--out file.json` writes the records with their history and what the runs say, for the person who asks.
 
@@ -749,7 +758,7 @@ A run is named by its id, by a unique start or end of it, or by `last` (the newe
 
 Every command that only reads takes `--json`: `list`, `show`, `runs`, `status`, `needs`, `files`, `verify`, `roles`, `packs`, `rules`, `doctor`, and `records`, `stats`, `models` and the rest. `log` prints text as it is.
 
-`run <flow> name=value...` takes inputs as arguments (also `--input`, `--input-file`). A missing or unknown input prints the usage line of the flow with the type, default and description of each input.
+`run <flow> name=value...` takes inputs as arguments (also `--input k=v` or `-i k=v`, and `--input-file`). A missing or unknown input prints the usage line of the flow with the type, default and description of each input.
 
 With no host running, `decide`, `resume` and `retry` start one for that run (it fires no schedules), apply the gesture, follow the run from its top to its end or to the next question, and exit with the codes of `run`: 0 succeeded, 1 failed, 3 waiting for a person. A run that only waits for a date more than 5 minutes away is left: they say until when, exit 3, and `openflow up` carries it on (`run` does the same). A run of a flow without `outputs:` prints the output of its last node in short: a record as its id and title, a text as its first line. Like `run`, that host also carries the other unfinished runs and waits for them. `pause` and `cancel` apply and return without starting any node. `--detach` queues the gesture for the next host instead (exit 2). With a host running, gestures go to it as before. A gesture the run cannot take is refused before anything is queued: `retry` of a run that has not ended, `resume` of one that is not paused, `pause` or `cancel` of a finished one. With no host, a subflow run cannot be paused: pause its parent.
 
@@ -797,7 +806,7 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 | `timeline` | `days` (7) | runs that are still going or ended in the window, at most 200 |
 | `table` | `columns: [{title, value, format, unit}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
 | `needs` | | decisions, writes an agent asks to make, interrupted nodes and runs paused over their budget, in child runs too |
-| `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, at most 1000 rows. A board groups by `group_by` (`status`), at most 100 rows a column; a calendar uses `date_field` (`created_at`); a tree hangs on a link to the same kind |
+| `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, at most 1000 rows. A board groups by `group_by` (`status`), at most 100 rows a column; a calendar uses `date_field` (`created_at`), and with `until: <date field>` a record spans the days up to it (a stay, a lease); a tree hangs on a link to the same kind |
 | `figures` | `kind`, `where`, `figures`, `by`, `measure` | sums and counts over the records of a kind, and a bar per group or period |
 | `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |
 | `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow |
@@ -927,9 +936,11 @@ One run per item not seen before. `tool` asks an `mcp` connection, `get` an `htt
 - Keys, the newest 5,000, are kept in `.flows/state/polls.json` with the runs still to be started, saved in one step before anything starts: an item starts one run, also when the host dies in between. A change of `connection`, `tool`, `get`, `arguments`, `query`, `items` or `key` starts over.
 - A failing poll waits twice as long each time, up to a day. From the third failure `openflow needs` (and `polls` of `GET /api/flow/needs`) says so.
 
+`openflow poll <flow>` asks now and shows what the poll triggers of the flow would start, with their inputs, and what would wait for `max`; it starts nothing and remembers nothing (`--json`).
+
 ### Calendar address
 
-`openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with. An event is a record's title (its id when the title is `personal`) and a date, nothing else.
+`openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with; where the screen has `until`, the event ends there. An event is a record's title (its id when the title is `personal`) and a date, nothing else.
 
 ## Notifications
 
@@ -966,9 +977,10 @@ The web page reads and changes `quiet`, the digest entries and `knowledge` throu
 
 | Command | Does |
 | --- | --- |
+| `openflow poll <flow> [--json]` | what a poll trigger would start now, starting nothing (see Poll) |
 | `openflow calendar [key\|off]` | the calendar address: whether it is on, a new key, or off (see Calendar address) |
 | `openflow backup [file]` | `.flows/` into one private file, without `secrets.env` and other `*.env`, caches, the lock and gestures not yet applied; links are not followed. It never overwrites a file |
-| `openflow restore <file> [--force]` | puts it back, after checking every file against its hash. Refused while a host runs, and, without `--force`, where there are runs or records that differ. Files the backup does not have stay |
+| `openflow restore <file> [--force]` | puts it back, after checking every file against its hash. Refused while a host runs, and, without `--force`, where there are runs, records that differ, or flows of its own (not in the backup, or different there). Files the backup does not have stay |
 | `openflow repair <run>` | cuts a damaged journal after its last good event and keeps the rest beside it (`events.ndjson.cut-<time>`). An unfinished run is left paused: steps whose end was cut run again, and may send their writes twice. Not while a host runs |
 
 ## Statistics

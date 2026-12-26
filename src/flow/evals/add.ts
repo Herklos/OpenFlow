@@ -102,7 +102,7 @@ export type Added = {
 }
 
 /** `omit` names inputs and nodes to leave out; `keep`, personal inputs and fields to leave in. */
-export type AddOptions = { omit?: string[]; keep?: string[] }
+export type AddOptions = { omit?: string[]; keep?: string[]; /** Written beside the case, so that the gesture adds it once. */ gesture?: string }
 
 /** Stands for a required personal input, and is written as its format asks. */
 function standIn({ type, format, enum: options }: InputSpec): Json {
@@ -175,7 +175,9 @@ export function addCase(root: string, run: RunState, nodeId: string, into?: stri
     name: label, inputs: hideIn(needles, given.inputs), ...(Object.keys(before).length ? { nodes: before } : {}), checks,
     ...(Object.keys(corrected).length && isObject(answer) ? { expected: hideIn(needles, { ...(answer as Record<string, Json>), ...corrected }) } : {}),
   }
-  document.addIn(["cases"], document.createNode(added))
+  const entry = document.createNode(added)
+  if (options.gesture) entry.commentBefore = ` added by ${options.gesture}`
+  document.addIn(["cases"], entry)
   if (created) document.commentBefore = ` Cases go into git with the project: take out what should not be there.`
   const text = String(document)
   const problems = parseEval(text, name, flows).problems.filter((p) => p.severity === "error")
@@ -186,11 +188,13 @@ export function addCase(root: string, run: RunState, nodeId: string, into?: stri
 }
 
 /** The `eval_add` gesture: `eval add` for the page. */
-export function applyEvalAdd(root: string, gesture: Extract<Gesture, { type: "eval_add" }>, lookup: (id: string) => RunState | undefined): Applied {
+export function applyEvalAdd(root: string, gesture: Extract<Gesture, { type: "eval_add" }>, lookup: (id: string) => RunState | undefined, applied?: string): Applied {
   const run = lookup(gesture.run)
   if (!run) return { ok: false, error: "unknown_run", message: `no run ${gesture.run}` }
+  const name = gesture.eval ?? `${run.flow}-${gesture.node}`
+  if (applied !== undefined && EVAL_NAME.test(name) && existsSync(evalPath(root, name)) && readFileSync(evalPath(root, name), "utf8").includes(`added by ${applied}`)) return { ok: true, data: { name } }
   try {
-    return { ok: true, data: addCase(root, run, gesture.node, gesture.eval, { omit: gesture.omit }) as unknown as Json }
+    return { ok: true, data: addCase(root, run, gesture.node, gesture.eval, { omit: gesture.omit, gesture: applied }) as unknown as Json }
   } catch (error) {
     if (!(error instanceof EvalError)) throw error
     return { ok: false, error: "invalid_eval", message: error.message }

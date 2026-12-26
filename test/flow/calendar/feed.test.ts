@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { domainCalendar } from "../../../src/flow/calendar/feed.ts"
+import { loadDomains } from "../../../src/flow/def/domain/load.ts"
 import { dropKey, keyFits, makeKey } from "../../../src/flow/calendar/key.ts"
 import { readIcs } from "../../../src/flow/files/calendar/ics.ts"
 import { startFlowWeb } from "../../../src/flow/web/server.ts"
@@ -57,4 +58,25 @@ test("the address is off until a key is made, and opens only with it", async (t)
   assert.ok(!keyFits(p.root, key) && keyFits(p.root, next))
   dropKey(p.root)
   assert.equal((await get(`/calendar/works.ics?key=${next}`)).status, 404)
+})
+
+test("`until` makes a record span days, on the page and in the calendar address", async (t) => {
+  const p = setup(t)
+  p.write(".flows/kinds/job.yaml", `${KIND}  ends: { type: string, format: date }\n`)
+  p.write(".flows/domains/works.yaml", DOMAIN.replace("date_field: visit", "date_field: due, until: ends"))
+  p.write(".flows/records/job/JOB-1.md", record("JOB-1", "open", "due: 2026-03-10\nends: 2026-03-13"))
+  p.write(".flows/records/job/JOB-2.md", record("JOB-2", "done", "due: 2026-03-11\nends: 2026-03-01"))
+  const events = readIcs(domainCalendar(p.root, "works")!)
+  assert.deepEqual(events.map((e) => [e.start, e.end]).sort(), [["2026-03-10", "2026-03-13"], ["2026-03-11", "2026-03-11"]])
+
+  const server = await startFlowWeb({ root: p.root })
+  t.after(() => server.close())
+  const screen = await (await fetch(`http://127.0.0.1:${server.port}/api/flow/screens/domain/works/visits`, { headers: { authorization: `Bearer ${server.token}` } })).json() as { until_field: string; rows: { id: string; until?: string }[] }
+  assert.equal(screen.until_field, "ends", JSON.stringify(screen).slice(0, 300))
+  assert.deepEqual(screen.rows.map((r) => [r.id, r.until]).sort(), [["JOB-1", "2026-03-13"], ["JOB-2", undefined]])
+
+  for (const [until, message] of [["client", /holds no date/], ["nope", /has no field "nope"/]] as const) {
+    p.write(".flows/domains/works.yaml", DOMAIN.replace("date_field: visit", `date_field: due, until: ${until}`))
+    assert.match(loadDomains(p.root, [])[0]!.problems.map((x) => x.message).join(), message)
+  }
 })

@@ -19,7 +19,7 @@ nodes:
   sign:
     type: human
     prompt: |
-      {{ inputs.asset }}: {{ nodes.get.output.title }} ({{ nodes.get.output.fields.channel }}, {{ or(nodes.get.output.fields.publish_on, 'no date yet') }})
+      {{ inputs.asset }}: {{ nodes.get.output.title }} ({{ nodes.get.output.fields.channel }}, {{ or(day(nodes.get.output.fields.publish_on), 'no date yet') }})
 
       {{ nodes.get.output.fields.copy }}
 

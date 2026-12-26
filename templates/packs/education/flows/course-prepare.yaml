@@ -13,7 +13,7 @@ nodes:
   tell:
     type: human
     prompt: |
-      Taught within a week and not written yet: {{ join(pluck(nodes.soon.output, 'id'), ', ') }}. First: {{ nodes.soon.output[0].title }} on {{ nodes.soon.output[0].fields.date }}.
+      Taught within a week and not written yet: {{ join(pluck(nodes.soon.output, 'id'), ', ') }}. First: {{ nodes.soon.output[0].title }} on {{ day(nodes.soon.output[0].fields.date) }}.
       Run course-lesson for each.
     options:
       - { id: seen, label: Seen }

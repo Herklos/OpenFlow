@@ -26,7 +26,7 @@ nodes:
     type: human
     assignee: "{{ inputs.auditor }}"
     prompt: |
-      {{ nodes.save.output.id }}: audit of {{ inputs.area }} on {{ inputs.audit_on }}. Checklist:
+      {{ nodes.save.output.id }}: audit of {{ inputs.area }} on {{ is_date(inputs.audit_on) ? day(inputs.audit_on) : or(inputs.audit_on, '') }}. Checklist:
 
       {{ nodes.prepare.output.text }}
 

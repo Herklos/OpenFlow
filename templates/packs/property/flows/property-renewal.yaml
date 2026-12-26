@@ -21,8 +21,8 @@ nodes:
     type: human
     due: "{{ or(nodes.lease.output.fields.notice_by, add_days(today(), 14)) }}"
     prompt: |
-      {{ inputs.lease }}: {{ nodes.lease.output.title }}. Ends {{ or(nodes.lease.output.fields.ends, 'unknown') }}.
-      Last day to give notice: {{ or(nodes.lease.output.fields.notice_by, 'NOT RECORDED: check the lease and your local law first') }}
+      {{ inputs.lease }}: {{ nodes.lease.output.title }}. Ends {{ or(day(nodes.lease.output.fields.ends), 'unknown') }}.
+      Last day to give notice: {{ or(day(nodes.lease.output.fields.notice_by), 'NOT RECORDED: check the lease and your local law first') }}
 
       {{ nodes.prepare.output.facts }}
     fields:

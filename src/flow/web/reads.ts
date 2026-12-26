@@ -22,6 +22,7 @@ import { limits, offered } from "./limits.ts"
 import { configPayload } from "./config.ts"
 import { packList, packPlan } from "./packs.ts"
 import { nodeRead } from "./nodes.ts"
+import { handlePrivacy } from "../privacy/web.ts"
 import { handleRecords, kindFlows } from "./records.ts"
 import type { RunIndex } from "./runs.ts"
 
@@ -197,6 +198,8 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
   const [head, id, tail] = parts
   const records = handleRecords(ctx.root, ctx.runs, parts, query)
   if (records) return records
+  const privacy = handlePrivacy(ctx.root, parts, query)
+  if (privacy) return privacy
   if (parts.length === 1) {
     if (head === "packs") return ok(packList(ctx.root))
     if (head === "info") {

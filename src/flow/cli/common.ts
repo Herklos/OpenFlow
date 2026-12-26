@@ -24,14 +24,14 @@ export const USAGE = {
   validate: "validate [name]",
   list: "list [--json]",
   show: "show <flow> [--mermaid] [--json]",
-  run: "run <flow> [name=value]... [--input k=v]... [--input-file f] [--title t] [--detach] [--json]",
+  run: "run <flow> [name=value]... [-i|--input k=v]... [--input-file f] [--title t] [--detach] [--json]",
   runs: "runs [--flow <name>] [--status <status>] [--json]",
   status: "status <run> [--json]",
   log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",
   needs: "needs [--json]",
   files: "files <run> [--copy dir] [--json]",
   kinds: "kinds [--json]",
-  records: "records [kind] [--where expr] [--sort [-]field] [--limit n] [--json] | records check [kind] | records import <file.csv|json> --kind k [--map \"Column=field\"]... [--key field] [--dry-run] [--skip-invalid] | records export [kind] [--where expr] [--format csv|json] | records due-to-delete [--json] | records purge [--yes] | records forget <id> [--yes] | records about <text> [--out file.json]",
+  records: "records [kind] [--where expr] [--sort [-]field] [--limit n] [--json] | records check [kind] | records import <file.csv|json> --kind k [--map \"Column=field\"]... [--key field] [--dry-run] [--skip-invalid] | records export [kind] [--where expr] [--format csv|json] | records due-to-delete [--json] | records purge [--yes] | records forget <id> [--yes] [--cases] | records about <text> [--out file.json]",
   record: "record <id> [--json] | record new <kind> name=value... | record set <id> name=value... | record delete <id> | record note <id> text | record log <id> [--json]  [--status s] [--body text] [--body-file f] [--base hash]",
   search: "search <word>... [--json] | search --in <source> [--in ...] <word>... [--limit n] [--rebuild] [--json]",
   domains: "domains [--json]",
@@ -54,6 +54,7 @@ export const USAGE = {
   limits: "limits [--json] | limits set <dollars> | limits off, with [--domain d | --flow f | --provider p]",
   connections: "connections [--json] | connections test [name] | connections tools <name> [--json]",
   call: "call <connection> <tool> [name=value]... [--write]",
+  poll: "poll <flow> [--json]",
   mcp: "mcp",
   doctor: "doctor [--json]",
   backup: "backup [file]",
@@ -71,8 +72,8 @@ export const QUEUED = "queued for the host (not applied yet): no host is running
 
 type Spec = Record<string, "string" | "boolean" | "list">
 
-export function parse(argv: string[], spec: Spec, min: number, max: number, usage: string) {
-  const options = Object.fromEntries(Object.entries(spec).map(([name, kind]) => [name, kind === "list" ? { type: "string" as const, multiple: true } : { type: kind }]))
+export function parse(argv: string[], spec: Spec, min: number, max: number, usage: string, short: Record<string, string> = {}) {
+  const options = Object.fromEntries(Object.entries(spec).map(([name, kind]) => [name, { ...(kind === "list" ? { type: "string" as const, multiple: true } : { type: kind }), ...(short[name] ? { short: short[name] } : {}) }]))
   let parsed
   try { parsed = parseArgs({ args: argv, options, allowPositionals: true }) } catch (e) {
     throw new CliError(`${(e as Error).message}\nusage: openflow ${usage}`)

@@ -12,7 +12,7 @@ import { backlinks, linkProblem } from "./links.ts"
 import { appendLog, changesBetween, logPath, MAX_NOTE, readLog, type LogEntry } from "./log.ts"
 import { fileNames, fit, getRecord, idNumber, kindDir, listRecords, MAX_RECORD_BYTES, pickKind, readRecordFile, recordPath, RecordError, relativeFile, type StoredRecord } from "./store.ts"
 
-export type Writer = { root: string; kinds: LoadedKind[]; by: string; now: Date }
+export type Writer = { root: string; kinds: LoadedKind[]; by: string; now: Date; /** Kept in the history entries it writes. */ gesture?: string }
 export type Values = { title?: Json; status?: Json; fields?: Record<string, Json>; body?: string }
 
 const bad = (message: string) => new RecordError("invalid_fields", message)
@@ -74,7 +74,7 @@ export function publishFile(path: string, text: string, replace: boolean): boole
 
 /** After the record, so a crash loses an entry and never a change. A log that cannot be written does not undo it. */
 function logChange(writer: Writer, kind: string, id: string, entry: Pick<LogEntry, "type" | "changes">) {
-  try { appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, ...entry }) } catch { /* reading the log says what is wrong with it */ }
+  try { appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, ...entry, ...(writer.gesture ? { gesture: writer.gesture } : {}) }) } catch { /* reading the log says what is wrong with it */ }
 }
 
 /** What an earlier visit of this node, item and run made: the latest one from `since` on. */
@@ -209,7 +209,7 @@ export function addNote(writer: Writer, kind: string, id: string, text: Json | u
   if (note.length > MAX_NOTE) throw bad(`a note is at most ${MAX_NOTE} characters, this one has ${note.length}`)
   const written = source && readLog(writer.root, kind, id).entries.some(({ type, source: s, text: t }) =>
     type === "note" && s && (source.via ? s.via === source.via : s.run === source.run) && s.node === source.node && s.index === source.index && ((s.visit === source.visit && s.run === source.run) || (s.visit >= since && s.visit <= source.visit && t === note)))
-  if (!written) appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, type: "note", text: note, ...(source ? { source } : {}) })
+  if (!written) appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, type: "note", text: note, ...(source ? { source } : {}), ...(writer.gesture ? { gesture: writer.gesture } : {}) })
   return record
 }
 
