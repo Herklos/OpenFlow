@@ -1,0 +1,21 @@
+version: 1
+title: Record a guest's answer
+description: Keep whether a guest comes, with their diet and access needs, and count who is coming.
+inputs:
+  guest: { type: string, title: Guest, kind: event-guest, when: "record.status == 'invited' || record.status == 'coming'", required: true }
+  answer: { type: string, title: Answer, enum: [coming, declined], required: true }
+  diet: { type: string, title: Diet, default: "", personal: true }
+  access: { type: string, title: Access needs, default: "", personal: true }
+nodes:
+  get: { type: record, action: get, kind: event-guest, record: "{{ inputs.guest }}", required: true }
+  set:
+    type: record
+    action: update
+    kind: event-guest
+    record: "{{ inputs.guest }}"
+    fields: { status: "{{ inputs.answer }}", diet: "{{ inputs.diet ? inputs.diet : nodes.get.output.fields.diet }}", access: "{{ inputs.access ? inputs.access : nodes.get.output.fields.access }}" }
+  coming: { type: record, action: find, kind: event-guest, where: "record.event == nodes.get.output.fields.event && record.status == 'coming'", limit: 1000 }
+edges:
+  - get -> set -> coming
+outputs:
+  coming: len(nodes.coming.output)

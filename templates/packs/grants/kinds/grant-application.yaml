@@ -1,6 +1,8 @@
 version: 1
 title: Applications
 prefix: APPL
+keep_for: 2555d
+after: status
 statuses:
   - { id: submitted }
   - { id: awarded }
@@ -9,6 +11,7 @@ statuses:
 fields:
   call: { type: link, kind: funding-call }
   funder: { type: string }
+  contact: { type: string, title: Contact person at the funder, personal: true }
   requested: { type: number }
   awarded: { type: number }
   submitted_on: { type: string, title: Submitted on, format: date }

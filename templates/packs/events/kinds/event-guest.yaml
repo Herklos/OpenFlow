@@ -1,0 +1,16 @@
+version: 1
+title: Guests
+prefix: GUE
+title_field: name
+keep_for: 180d
+statuses:
+  - { id: invited }
+  - { id: coming }
+  - { id: declined, done: true }
+  - { id: attended, done: true }
+fields:
+  name: { type: string, personal: true }
+  event: { type: link, kind: event }
+  email: { type: string, personal: true }
+  diet: { type: string, title: Diet, personal: true }
+  access: { type: string, title: Access needs, personal: true }

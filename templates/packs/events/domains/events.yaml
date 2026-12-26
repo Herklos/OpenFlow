@@ -2,7 +2,7 @@ version: 1
 title: Events
 description: Events and the tasks that get them there. A person approves plans and messages.
 color: "#be185d"
-flows: [event-plan, event-invite, event-debrief, event-chase, event-task-chase]
+flows: [event-plan, event-guest-add, event-guest-answer, event-invite, event-debrief, event-chase, event-task-chase]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deadlines, width: half }, { screen: spending }, { screen: events } ] }
   - { id: events, type: records, title: Events, kind: event, view: board }
@@ -13,4 +13,5 @@ screens:
   - { id: spending, type: figures, title: Spent against budget, kind: event, where: "record.status != 'cancelled'", figures: [ { title: Budget, of: budget }, { title: Estimated, of: estimate }, { title: Spent, of: spent }, { title: Events } ], by: title, measure: { of: spent } }
   - { id: new, type: form, title: Plan an event, flow: event-plan, submit: Draft the plan }
   - { id: needs, type: needs }
+  - { id: guests, type: records, title: Guests, kind: event-guest, view: table, columns: [event, status, email, diet, access] }
   - { id: debriefs, type: documents, title: Debriefs, flows: [event-debrief], value: nodes.draft.output.summary, name: nodes.get.output.title, format: markdown }

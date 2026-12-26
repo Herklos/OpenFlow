@@ -2,16 +2,16 @@ version: 1
 title: Welcome a member
 description: Record a new member and draft a welcome. A person sends it, or not.
 inputs:
-  name: { type: string, title: Name, required: true }
-  email: { type: string, title: Email, format: email, default: "" }
-  intro: { type: string, title: What they said about themselves, format: multiline, default: "" }
+  name: { type: string, title: Name, required: true, personal: true }
+  email: { type: string, title: Email, format: email, default: "", personal: true }
+  intro: { type: string, title: What they said about themselves, format: multiline, default: "", personal: true }
 nodes:
   guide: { type: file, action: read, glob: "community/welcome*.md" }
   member:
     type: record
     action: create
     kind: community-member
-    fields: { title: "{{ inputs.name }}", email: "{{ inputs.email }}", interests: "{{ inputs.intro }}", joined: "{{ today() }}" }
+    fields: { name: "{{ inputs.name }}", title: "{{ inputs.name }}", email: "{{ inputs.email }}", interests: "{{ inputs.intro }}", joined: "{{ today() }}" }
   draft:
     type: agent
     model: writer

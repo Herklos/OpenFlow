@@ -1,0 +1,20 @@
+version: 1
+title: Take in a support mail
+description: Read a mail saved as .eml and open a ticket from it. Put mails in inbox/support/. Attachments are kept with the run and named on the ticket.
+inputs:
+  path: { type: string, title: Mail file, required: true }
+triggers:
+  - { type: files, paths: ["inbox/support/*.eml"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  mail: { type: file, action: read, path: "{{ inputs.path }}", format: eml }
+  triage:
+    type: flow
+    flow: ticket-triage
+    inputs:
+      message: "Subject: {{ or(nodes.mail.output.subject, 'none') }}\n\n{{ nodes.mail.output.text }}{{ len(nodes.mail.output.attachments) > 0 ? '\n\nAttachments, kept with run ' + run.id + ': ' + join(pluck(nodes.mail.output.attachments, 'name'), ', ') : '' }}"
+      customer: "{{ or(nodes.mail.output.from.name, '') }}"
+      email: "{{ or(nodes.mail.output.from.address, '') }}"
+edges:
+  - mail -> triage
+outputs:
+  ticket: nodes.triage.output.ticket

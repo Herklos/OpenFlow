@@ -1,0 +1,8 @@
+version: 1
+cases:
+  - name: a guest is listed
+    inputs: { event: EVNT-1, name: Ana }
+    records: { event: [ { title: Fair, status: planning } ] }
+    expect:
+      path: [get, add]
+      records: { event-guest: [ { title: Ana, status: invited, event: EVNT-1 } ] }

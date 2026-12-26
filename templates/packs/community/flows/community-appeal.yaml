@@ -3,7 +3,7 @@ title: Hear an appeal
 description: Set out an appeal against a decision. A person, preferably not the one who decided, upholds or overturns it.
 inputs:
   case: { type: string, title: Case, kind: moderation-case, when: "record.status == 'warned' || record.status == 'suspended'", required: true }
-  appeal: { type: string, title: What the member says, format: multiline, required: true }
+  appeal: { type: string, title: What the member says, format: multiline, required: true, personal: true }
 nodes:
   case: { type: record, action: get, kind: moderation-case, record: "{{ inputs.case }}", required: true }
   rules: { type: file, action: read, glob: "community/rules*.md" }

@@ -38,8 +38,8 @@ export function filesText(plan: PackPlanPayload): string {
 
 const GROUPS: [string, string[]][] = [
   ["Customers and sales", ["sales", "marketing", "support", "ecommerce", "community", "hospitality"]],
-  ["Making and publishing", ["product", "content", "journalism", "research", "data", "automation", "laboratory", "manufacturing quality"]],
-  ["Running an organization", ["finance", "procurement", "legal", "people", "operations", "security", "property", "nonprofit"]],
+  ["Making and publishing", ["product", "content", "journalism", "research", "data", "automation", "translation", "production", "laboratory", "manufacturing quality"]],
+  ["Running an organization", ["finance", "procurement", "legal", "people", "operations", "security", "property", "construction", "insurance", "nonprofit"]],
   ["Learning, events and home", ["education", "events", "personal", "household"]],
 ]
 

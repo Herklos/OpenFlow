@@ -1,0 +1,18 @@
+version: 1
+title: Add a guest to an event
+description: Put one person on the guest list of an event. Nothing is sent to them.
+inputs:
+  event: { type: string, title: Event, kind: event, when: "record.status == 'planning' || record.status == 'invited'", required: true }
+  name: { type: string, title: Name, required: true, personal: true }
+  email: { type: string, title: Email, default: "", personal: true }
+nodes:
+  get: { type: record, action: get, kind: event, record: "{{ inputs.event }}", required: true }
+  add:
+    type: record
+    action: create
+    kind: event-guest
+    fields: { name: "{{ inputs.name }}", title: "{{ inputs.name }}", event: "{{ inputs.event }}", email: "{{ inputs.email }}" }
+edges:
+  - get -> add
+outputs:
+  guest: nodes.add.output.id

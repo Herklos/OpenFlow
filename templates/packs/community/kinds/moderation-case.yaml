@@ -1,6 +1,8 @@
 version: 1
 title: Moderation cases
 prefix: MODC
+keep_for: 730d
+after: status
 statuses:
   - { id: open }
   - { id: warned, done: true }
@@ -9,9 +11,9 @@ statuses:
   - { id: overturned, done: true }
 fields:
   member: { type: link, kind: community-member }
-  reporter: { type: string }
+  reporter: { type: string, personal: true }
   rule: { type: string }
   severity: { type: string, enum: [low, serious, urgent], default: serious }
-  decided_by: { type: string, title: Decided by }
-  reason: { type: string, format: multiline }
+  decided_by: { type: string, title: Decided by, personal: true }
+  reason: { type: string, format: multiline, personal: true }
   appeal_until: { type: string, title: Appeal open until, format: date }

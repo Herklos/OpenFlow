@@ -1,5 +1,5 @@
 name: laboratory
-version: "1.0.0"
+version: "1.0.1"
 title: Laboratory
 description: Draft protocols, plan experiments under them, register samples from a CSV and read results against the protocol's criteria. A scientist approves every protocol and judges every result.
 field: laboratory

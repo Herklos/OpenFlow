@@ -1,6 +1,8 @@
 version: 1
 title: Tickets
 prefix: TCK
+keep_for: 730d
+after: status
 statuses:
   - { id: new }
   - { id: waiting, title: Waiting for the customer }
@@ -8,10 +10,10 @@ statuses:
   - { id: solved, done: true }
   - { id: closed, title: "Closed, no help page", done: true }
 fields:
-  customer: { type: string }
-  email: { type: string }
+  customer: { type: string, personal: true }
+  email: { type: string, personal: true }
   category: { type: string, enum: [question, bug, refund, billing, other], default: other }
   priority: { type: string, enum: [low, normal, high, urgent], default: normal }
   summary: { type: string }
   reply_by: { type: string, title: Reply by, format: date, deadline: true }
-  reply: { type: string, title: Last reply sent, format: multiline }
+  reply: { type: string, title: Last reply sent, format: multiline, personal: true }

@@ -9,6 +9,6 @@ screens:
   - { id: protocols, type: records, title: Protocols, kind: lab-protocol, view: board }
   - { id: samples, type: records, title: Samples, kind: lab-sample, view: table, columns: [status, code, material, location, received_on, use_by, experiment] }
   - { id: expiry, type: records, title: Use-by dates, kind: lab-sample, view: calendar, date_field: use_by, where: "record.status != 'used-up' && record.status != 'discarded'" }
-  - { id: outcomes, type: figures, title: Experiments, kind: lab-experiment, figures: [ { title: Experiments }, { title: To judge, where: "record.status == 'measured'" }, { title: Accepted, where: "record.status == 'accepted'" } ], by: status }
+  - { id: outcomes, type: figures, title: Results, kind: lab-experiment, figures: [ { title: Experiments }, { title: To judge, where: "record.status == 'measured'" }, { title: Accepted, where: "record.status == 'accepted'" } ], by: status }
   - { id: new, type: form, title: New protocol, flow: lab-protocol, submit: Draft it }
   - { id: needs, type: needs }
