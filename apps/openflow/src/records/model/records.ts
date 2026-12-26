@@ -3,26 +3,28 @@ import type { FieldSpec, Gesture, InputSpec, Json, KindDef, RecordView } from ".
 import type { RecordRef, RecordsPayload, ScreenPayload } from "../../../../../src/flow/web/contract.ts"
 import { plainName, valueText } from "../../data/format.ts"
 import { localDay } from "../../views/model/calendar.ts"
+import type { Stay } from "../../views/model/stays.ts"
 
 export type Refs = Record<string, RecordRef>
 /** A record in a list, without its text. */
 export type RecordRow = RecordsPayload["records"][number]
 /** What every record view draws, from the records page or from a screen. `counts` has the size of columns that were cut. */
-export type RecordsData = { kind: KindDef; view: RecordView; group_by: string; date_field?: string; columns: string[]; records: RecordRow[]; total: number; refs: Refs; counts?: Record<string, number>; hidden?: number }
+export type RecordsData = { kind: KindDef; view: RecordView; group_by: string; date_field?: string; /** The date a record lasts to. */ until_field?: string; columns: string[]; records: RecordRow[]; total: number; refs: Refs; counts?: Record<string, number>; hidden?: number }
 
 /** A screen names its values by column; the views read them as fields of a record. */
 export function fromScreen(screen: Extract<ScreenPayload, { type: "records" }>): RecordsData {
-  const { kind, group_by: by = "status", date_field, groups } = screen
+  const { kind, group_by: by = "status", date_field, until_field, groups } = screen
   const values = new Map(groups?.map((g) => [g.id, g.value]))
   const placed = by !== "status" && screen.view !== "table"
   return {
-    kind: { version: 1, prefix: "", ...kind }, view: screen.view, group_by: by, date_field, columns: screen.columns.map((c) => c.id), total: screen.total, refs: screen.refs, hidden: screen.hidden,
-    records: screen.rows.map(({ values: fields, group, date, parent, ...row }) => ({
+    kind: { version: 1, prefix: "", ...kind }, view: screen.view, group_by: by, date_field, until_field, columns: screen.columns.map((c) => c.id), total: screen.total, refs: screen.refs, hidden: screen.hidden,
+    records: screen.rows.map(({ values: fields, group, date, until, parent, ...row }) => ({
       ...row, kind: kind.name, created_at: "",
       fields: {
         ...fields,
         ...(placed && group !== undefined ? { [by]: values.get(group) ?? null } : {}),
         ...(date_field && date !== undefined ? { [date_field]: date } : {}),
+        ...(until_field && until !== undefined ? { [until_field]: until } : {}),
         ...(screen.view === "tree" && parent !== undefined ? { [by]: parent } : {}),
       },
     })),
@@ -245,14 +247,18 @@ export function dayOf(value: Json): string | undefined {
   return Number.isNaN(at.getTime()) ? found[1] : localDay(at)
 }
 
-export function recordDays(records: RecordRow[], field: string): { days: Map<string, RecordDay[]>; undated: number } {
+/** With `until`, a record that says its last day is a stay. One that does not, or that would end before it begins, is on its first day. */
+export function recordDays(records: RecordRow[], field: string, until?: string): { days: Map<string, RecordDay[]>; stays: Stay<RecordDay>[]; undated: number } {
   const days = new Map<string, RecordDay[]>()
+  const stays: Stay<RecordDay>[] = []
   let undated = 0
   for (const record of records) {
     const day = dayOf(fieldValue(record, field))
     if (!day) { undated++; continue }
+    const to = until ? dayOf(fieldValue(record, until)) : undefined
+    if (to && to >= day) { stays.push({ key: record.id, entry: { key: record.id, record }, from: day, to }); continue }
     const list = days.get(day)
     if (list) list.push({ key: record.id, record }); else days.set(day, [{ key: record.id, record }])
   }
-  return { days, undated }
+  return { days, stays, undated }
 }

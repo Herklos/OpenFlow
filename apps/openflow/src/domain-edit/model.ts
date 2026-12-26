@@ -28,7 +28,7 @@ export const screenName = (type: unknown): string => SCREENS.find((s) => s.type 
 /** The keys each type takes besides id, type, title and flows. */
 export const KEYS: Record<ScreenType, string[]> = {
   graph: ["flow"], board: ["columns", "card"], timeline: ["days"], table: ["columns"], needs: [], connectors: [], metrics: ["days"],
-  form: ["flow", "intro", "submit"], documents: ["value", "name", "format"], calendar: ["date"], dashboard: ["blocks"], records: ["kind", "view", "group_by", "date_field", "columns", "where"],
+  form: ["flow", "intro", "submit"], documents: ["value", "name", "format"], calendar: ["date"], dashboard: ["blocks"], records: ["kind", "view", "group_by", "date_field", "until", "columns", "where"],
   figures: ["kind", "where", "figures", "by", "measure"],
 }
 export const COMMON = ["id", "type", "title", "flows"]

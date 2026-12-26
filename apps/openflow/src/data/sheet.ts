@@ -12,7 +12,7 @@ export const asCsv = (rows: Cell[][]): string =>
   rows.map((row) => row.map((cell) => { const text = inert(cell); return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text }).join(",")).join("\r\n") + "\r\n"
 
 /** A name every system takes, from the words of a title. */
-export const fileName = (title: string): string => `${title.normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80).toLowerCase() || "table"}.csv`
+export const fileName = (title: string, ending = "csv"): string => `${title.normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80).toLowerCase() || "table"}.${ending}`
 
 /** A value of a result as a cell: a number stays one, a list or an object is written out. */
 export const cellOf = (value: Json | undefined): Cell =>

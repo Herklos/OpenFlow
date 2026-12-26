@@ -16,14 +16,9 @@ Found by running the sales, operations, legal, people, events and education pack
 
 | | Package | Needs | Size |
 | --- | --- | --- | --- |
-| W11 | A stay on a calendar, from one date to another | an `until` field in the engine | S |
 | W10 | A flow drafted from a description | a model, a spending cap | L |
 
-Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18), a flow started for each ticked record (W12), rules made in the page, and one answer for requests that ask the same.
-
-## W11. A stay on a calendar
-
-A booking, a lease, a leave or a festival lasts from one date to another, and a calendar of records shows its first day only. `until` beside `date_field` names the second date. In `blocks/month` an entry with two dates is a bar across its days, cut at the end of a week and carried on in the next; on a phone the agenda says "until 5 January". Two stays that overlap lie under each other in the same order in every week.
+Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18), a flow started for each ticked record (W12), rules made in the page, one answer for requests that ask the same, stays on a calendar (W11), and personal data: what is past its time, what is held about someone, and forgetting.
 
 ## W10. A flow drafted from a description
 
@@ -34,9 +29,9 @@ A person says what should happen in their own words. An agent with the flow refe
 | Field | Pack | What the page still lacks for it |
 | --- | --- | --- |
 | Support | support | nothing found |
-| Finance, legal, hiring, teaching, events | finance, legal, people, education, events | a stay on a calendar for events and leave (W11) |
-| Front desk | hospitality | a booking from arrival to departure (W11) |
-| Property | property | a lease on a calendar (W11) |
+| Finance, legal, hiring, teaching, events | finance, legal, people, education, events | nothing found |
+| Front desk | hospitality | nothing found |
+| Property | property | nothing found |
 | Laboratory | laboratory | nothing found; two of its screens have the same title |
 | Grants | grants | nothing found |
 | Household | household | nothing found |
@@ -45,5 +40,4 @@ A person says what should happen in their own words. An agent with the flow refe
 ## Waiting for the engine
 
 - Working days and converters of files are keys of `config.yaml` that `/api/flow/config` does not give yet, so Settings has no fields for them. The address of a domain's calendar has no route.
-- What is past the time it is kept, what is held about a person, and forgetting a record with everything that would go.
 - Turning a run into a case (`openflow eval add`) from the step of a run: it needs a gesture, and a look at what personal data the case would hold.

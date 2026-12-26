@@ -62,6 +62,8 @@ export function byDay(items: CalendarItem[], planned: CalendarPlan[]): Map<strin
 const at = (day: string, options: Intl.DateTimeFormatOptions) => new Date(utc(day)).toLocaleDateString("en-GB", { timeZone: "UTC", ...options })
 export const monthName = (month: string) => at(`${month}-01`, { month: "long", year: "numeric" })
 export const longDay = (day: string) => at(day, { weekday: "long", day: "numeric", month: "long" })
+/** `5 Jan`, with the year when it is not this one. */
+export const shortDay = (day: string, now = localDay(new Date())) => at(day, { day: "numeric", month: "short", ...(day.slice(0, 4) === now.slice(0, 4) ? {} : { year: "numeric" }) })
 export const weekdayName = (day: string) => at(day, { weekday: "short" })
 
 /** The closest month with a day in it: the next one, else the last one before. */
