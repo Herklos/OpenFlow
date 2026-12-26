@@ -1,0 +1,17 @@
+version: 1
+cases:
+  - name: a missing paper is asked for
+    inputs: { appointment: APT-1 }
+    records: { practice-appointment: [ { title: Visit, status: booked } ] }
+    nodes:
+      check: { choice: missing, fields: { missing: Referral } }
+      draft: { output: { letter: Please send it. } }
+      send: { choice: sent, fields: { letter: Please send it. } }
+    expect:
+      path: [get, check, missing, draft, send, file, noted]
+      records: { practice-appointment: [ { id: APT-1, missing: Referral } ] }
+  - name: nothing asked by default
+    inputs: { appointment: APT-1 }
+    records: { practice-appointment: [ { title: Visit, status: booked } ] }
+    expect:
+      skipped: [missing, draft, send, file, noted]

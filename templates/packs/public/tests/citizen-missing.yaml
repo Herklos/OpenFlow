@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: a person sends the letter
+    inputs: { request: CREQ-1 }
+    records: { citizen-request: [ { title: Permit, status: waiting, missing: Plan } ] }
+    nodes:
+      send: { choice: sent, fields: { letter: Please send the plan. } }
+    expect:
+      path: [get, draft, send, file, noted]
+  - name: not sent by default
+    inputs: { request: CREQ-1 }
+    records: { citizen-request: [ { title: Permit, status: waiting } ] }
+    expect:
+      skipped: [file, noted]

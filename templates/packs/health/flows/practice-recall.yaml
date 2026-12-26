@@ -1,0 +1,35 @@
+version: 1
+title: Draft a recall
+description: Draft the reminder for one patient whose recall is due. A person checks it is still wanted and sends it.
+inputs:
+  patient: { type: string, title: Patient, kind: practice-patient, when: "record.status == 'active'", required: true }
+nodes:
+  get: { type: record, action: get, kind: practice-patient, record: "{{ inputs.patient }}", required: true }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: health-recall.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: multiline }
+  # Marked when drafted, so next week does not ask again.
+  mark: { type: record, action: update, kind: practice-patient, record: "{{ inputs.patient }}", fields: { recalled_on: "{{ today() }}" } }
+  send:
+    type: human
+    prompt: |
+      Recall of {{ inputs.patient }}, due {{ or(nodes.get.output.fields.recall_on, 'no date') }}, to {{ or(nodes.get.output.fields.contact, 'no contact on the record') }}:
+
+      {{ nodes.draft.output.letter }}
+    fields:
+      letter: { type: string, title: Message as you sent it, format: multiline, default: "{{ nodes.draft.output.letter }}", personal: true }
+    options:
+      - { id: sent, label: I sent it, requires: [letter] }
+      - { id: skip, label: Do not send, recommended: true }
+  noted: { type: record, action: note, kind: practice-patient, record: "{{ inputs.patient }}", text: "Recall sent: {{ nodes.send.output.fields.letter }}" }
+edges:
+  - get -> draft -> mark -> send
+  - { from: send, to: noted, when: "output.choice == 'sent'" }
+outputs:
+  choice: nodes.send.output.choice

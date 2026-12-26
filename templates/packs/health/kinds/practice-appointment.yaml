@@ -1,0 +1,15 @@
+version: 1
+title: Appointments
+prefix: APT
+keep_for: 3650d   # set the time your own rules require
+statuses:
+  - { id: requested, title: To book }
+  - { id: booked }
+  - { id: attended, done: true }
+  - { id: cancelled, done: true }
+fields:
+  patient: { type: link, kind: practice-patient }
+  starts: { type: string, format: datetime }
+  with: { type: string, title: With }
+  papers: { type: string, title: Papers to bring or send, format: multiline }
+  missing: { type: string, title: Papers missing, format: multiline, personal: true }

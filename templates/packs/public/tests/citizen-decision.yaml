@@ -1,0 +1,17 @@
+version: 1
+cases:
+  - name: an official decides and signs
+    inputs: { request: CREQ-1 }
+    records: { public-service: [ { name: Permit, appeal: Within a month to the mayor. } ], citizen-request: [ { title: Permit, status: complete, service: PSVC-1 } ] }
+    nodes:
+      decide: { choice: refused, fields: { reason: Too wide, official: A. Officer } }
+      sign: { choice: signed, fields: { letter: Refused. } }
+    expect:
+      path: [get, service, prepare, decide, draft, sign, file, close]
+      records: { citizen-request: [ { id: CREQ-1, status: decided, decision: refused } ] }
+  - name: undecided by default
+    inputs: { request: CREQ-1 }
+    records: { public-service: [ { name: Permit } ], citizen-request: [ { title: Permit, status: complete, service: PSVC-1 } ] }
+    expect:
+      skipped: [draft, sign, file, close]
+      records: { citizen-request: [ { id: CREQ-1, status: complete } ] }

@@ -2,6 +2,7 @@
 version: 1
 title: Special requests
 prefix: GREQ
+keep_for: 365d   # allergies and access needs should not be kept longer than needed
 statuses:
   - { id: new, title: To answer }
   - { id: agreed }
@@ -11,4 +12,4 @@ fields:
   booking: { type: link, kind: booking }
   category: { type: string, enum: [other, dietary, access, arrival, celebration, room], default: other }
   for_date: { type: string, title: For, format: date, deadline: true }
-  answer: { type: string, format: multiline }
+  answer: { type: string, format: multiline, personal: true }

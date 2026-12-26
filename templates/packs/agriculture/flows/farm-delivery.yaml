@@ -1,0 +1,61 @@
+version: 1
+title: Book a delivery into stock
+description: Read a delivery note or its photo, correct the lines, then add them to stock. Put files in inbox/deliveries/.
+inputs:
+  path: { type: string, title: Delivery note, required: true, description: "A file of the project, such as inbox/deliveries/note.jpg" }
+triggers:
+  - { type: files, paths: ["inbox/deliveries/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  stock: { type: record, action: find, kind: farm-stock, where: "record.status == 'in-stock'", limit: 500 }
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    model: writer
+    prompt_file: agriculture-delivery.md
+    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    output:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            required: [product, quantity]
+            properties:
+              stock: { type: string }
+              product: { type: string }
+              quantity: { type: number }
+              unit: { type: string }
+  check:
+    type: human
+    prompt: |
+      Lines of {{ inputs.path }}. Compare with the goods. `stock` is the id to add to; empty means a new product. Units must match the stock's.
+      {{ lines(nodes.stock.output, '- {id} {title}: {fields.quantity} {fields.unit}') }}
+    fields:
+      lines: { type: table, columns: { stock: string, product: { type: string, required: true }, quantity: { type: number, required: true }, unit: string }, default: "{{ nodes.read.output.lines }}" }
+    options:
+      - { id: book, label: Book into stock, requires: [lines] }
+      - { id: skip, label: Do not book, recommended: true }
+  more:
+    type: record
+    action: update
+    kind: farm-stock
+    for_each: { items: nodes.check.output.fields.lines, when: "item.stock", max_parallel: 1, on_error: continue }
+    record: "{{ item.stock }}"
+    fields: { quantity: "{{ round(first(where(nodes.stock.output, 'id', item.stock)).fields.quantity + item.quantity, 3) }}" }
+  new:
+    type: record
+    action: create
+    kind: farm-stock
+    for_each: { items: nodes.check.output.fields.lines, when: "!item.stock", max_parallel: 1 }
+    fields: { title: "{{ item.product }}", quantity: "{{ item.quantity }}", unit: "{{ item.unit }}" }
+edges:
+  - { from: stock, to: doc }
+  # A PDF that cannot be read here (no converter) is given to the model as it is.
+  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - read -> check
+  - { from: check, to: more, when: "output.choice == 'book'" }
+  - { from: check, to: new, when: "output.choice == 'book'" }
+outputs:
+  choice: nodes.check.output.choice

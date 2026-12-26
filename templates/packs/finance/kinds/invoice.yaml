@@ -12,7 +12,7 @@ fields:
   direction: { type: string, enum: [to_pay, to_collect], default: to_pay }
   party: { type: string, title: Supplier or customer }
   supplier: { type: link, kind: supplier }
-  email: { type: string, title: Customer email }
+  email: { type: string, title: Customer email, personal: true }
   number: { type: string, title: Invoice number }
   amount: { type: number, format: money, unit: EUR }
   currency: { type: string, title: Currency on the invoice }

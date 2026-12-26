@@ -8,4 +8,4 @@ statuses:
 fields:
   address: { type: string }
   rent: { type: number, title: Asking rent }
-  keys: { type: string, title: Access notes }
+  keys: { type: string, title: Access notes, personal: true }

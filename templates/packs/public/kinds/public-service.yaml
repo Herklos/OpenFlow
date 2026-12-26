@@ -1,0 +1,14 @@
+# One record per kind of request your office handles. Take the documents, criteria, time limit and appeal text from your own rules.
+version: 1
+title: Services
+prefix: PSVC
+title_field: name
+statuses:
+  - { id: open }
+  - { id: closed, done: true }
+fields:
+  name: { type: string, required: true }
+  documents: { type: string, title: "Documents needed, one per line", format: multiline }
+  criteria: { type: string, title: "What the rules require, one per line", format: multiline }
+  working_days: { type: number, title: Working days to decide }
+  appeal: { type: string, title: "How to appeal, as printed on decisions", format: multiline }

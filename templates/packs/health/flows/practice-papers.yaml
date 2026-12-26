@@ -1,0 +1,51 @@
+version: 1
+title: Ask for missing papers
+description: Tick what has arrived for an appointment; if something is missing, a letter is drafted for a person to send.
+inputs:
+  appointment: { type: string, title: Appointment, kind: practice-appointment, when: "record.status == 'booked'", required: true }
+nodes:
+  get: { type: record, action: get, kind: practice-appointment, record: "{{ inputs.appointment }}", required: true }
+  check:
+    type: human
+    prompt: |
+      {{ inputs.appointment }} {{ nodes.get.output.title }}, {{ or(nodes.get.output.fields.starts, 'no time yet') }}.
+      Papers asked for:
+      {{ or(nodes.get.output.fields.papers, 'none recorded') }}
+    fields:
+      missing: { type: string, title: "Still missing, one per line", format: multiline, personal: true }
+    options:
+      - { id: complete, label: All there }
+      - { id: missing, label: Something is missing, requires: [missing] }
+      - { id: later, label: Check later, recommended: true }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: health-papers.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: multiline }
+  send:
+    type: human
+    prompt: |
+      Letter about {{ inputs.appointment }}:
+
+      {{ nodes.draft.output.letter }}
+    fields:
+      letter: { type: string, title: Letter as you send it, format: multiline, default: "{{ nodes.draft.output.letter }}", personal: true }
+    options:
+      - { id: sent, label: Write the file and I send it, requires: [letter] }
+      - { id: skip, label: Not now, recommended: true }
+  file: { type: file, action: write, path: "out/letters/{{ inputs.appointment }}.docx", content: "{{ nodes.send.output.fields.letter }}" }
+  # Also runs when no converter is installed: the text is then kept on the appointment only.
+  noted: { type: record, action: note, kind: practice-appointment, record: "{{ inputs.appointment }}", text: "Asked for missing papers: {{ nodes.send.output.fields.letter }}" }
+  missing: { type: record, action: update, kind: practice-appointment, record: "{{ inputs.appointment }}", fields: { missing: "{{ nodes.check.output.fields.missing }}" } }
+edges:
+  - get -> check
+  - { from: check, to: missing, when: "output.choice == 'missing'" }
+  - missing -> draft -> send
+  - { from: send, to: file, when: "output.choice == 'sent'" }
+  - { from: file, to: noted, on: always }
+outputs:
+  choice: nodes.check.output.choice

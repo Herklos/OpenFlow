@@ -1,0 +1,38 @@
+version: 1
+title: Record a harvest
+description: Check the waiting periods of the treatments on a plot before a harvest is recorded. A person decides.
+inputs:
+  plot: { type: string, title: Plot, kind: farm-plot, required: true }
+  harvest_on: { type: string, title: Harvest day, format: date }
+nodes:
+  plot: { type: record, action: get, kind: farm-plot, record: "{{ inputs.plot }}", required: true }
+  treated: { type: record, action: find, kind: farm-job, where: "record.plot == inputs.plot && record.status == 'done' && record.harvest_from && record.harvest_from > or(inputs.harvest_on, today())", sort: -done_on }
+  record:
+    type: human
+    prompt: |
+      Harvest of {{ nodes.plot.output.title }} on {{ or(inputs.harvest_on, today()) }}.
+      {{ len(nodes.treated.output) > 0 ? 'STOP: a waiting period is not over.' : 'No waiting period recorded as open. This only knows the treatments entered here.' }}
+      {{ lines(nodes.treated.output, '- {fields.product} on {fields.done_on:date}: not before {fields.harvest_from:date}') }}
+    fields:
+      quantity: { type: number, title: Quantity }
+      unit: { type: string, title: Unit, default: t }
+    options:
+      - { id: harvested, label: Harvested, requires: [quantity], when: "len(nodes.treated.output) == 0" }
+      - { id: later, label: Not yet, recommended: true }
+  keep:
+    type: record
+    action: create
+    kind: farm-job
+    fields:
+      title: "Harvest {{ nodes.plot.output.title }}"
+      plot: "{{ inputs.plot }}"
+      type: harvest
+      status: done
+      done_on: "{{ or(inputs.harvest_on, today()) }}"
+      quantity: "{{ nodes.record.output.fields.quantity }}"
+      unit: "{{ nodes.record.output.fields.unit }}"
+edges:
+  - plot -> treated -> record
+  - { from: record, to: keep, when: "output.choice == 'harvested'" }
+outputs:
+  choice: nodes.record.output.choice

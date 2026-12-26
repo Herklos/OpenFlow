@@ -1,0 +1,7 @@
+name: agriculture
+version: "1.0.0"
+title: Agriculture
+description: Plots, jobs that wait for the weather, treatment and harvest records and stock. The farmer decides what to do and when; doses and waiting periods come from the product label.
+field: agriculture
+needs:
+  models: [writer]

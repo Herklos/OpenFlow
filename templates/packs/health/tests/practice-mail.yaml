@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: a letter is answered by a person
+    inputs: { path: inbox/practice/a.txt }
+    records: { practice-letter: [] }
+    nodes:
+      doc: { output: "Please send our records." }
+      read: { output: { title: Records request, type: records_request, summary: A request, clinical: "no", answer_by: "2027-02-01", reply: Received. } }
+      handle: { choice: answered, fields: { reply: Received. } }
+    expect:
+      path: [doc, read, keep, handle, done]
+      records: { practice-letter: [ { id: PLTR-1, status: handled, answer_by: "2027-02-01" } ] }
+  - name: clinical mail goes to a clinician
+    inputs: { path: inbox/practice/b.pdf }
+    records: { practice-letter: [] }
+    nodes:
+      handle: { choice: clinician }
+    expect:
+      path: [handle, passed]
+      records: { practice-letter: [ { id: PLTR-1, status: clinician } ] }
+  - name: left open by default
+    inputs: { path: inbox/practice/c.txt }
+    records: { practice-letter: [] }
+    expect:
+      skipped: [done, passed]

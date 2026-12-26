@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: a job is planned once a person agrees
+    inputs: { plot: PLOT-1, note: Spray the wheat }
+    records: { farm-plot: [ { title: North field } ], farm-job: [] }
+    nodes:
+      confirm: { choice: plan, fields: { planned_for: "2027-04-02", needs_weather: dry } }
+    expect:
+      path: [plot, read, confirm, keep]
+      records: { farm-job: [ { id: FJOB-1, plot: PLOT-1, planned_for: "2027-04-02" } ] }
+  - name: nothing is planned by default
+    inputs: { plot: PLOT-1, note: Maybe }
+    records: { farm-plot: [ { title: North field } ] }
+    expect:
+      skipped: [keep]

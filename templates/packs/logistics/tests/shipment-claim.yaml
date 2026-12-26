@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a claim adds up what a person entered
+    inputs: { shipment: SHIP-1 }
+    records: { shipment: [ { title: Boxes, status: problem } ], freight-claim: [] }
+    nodes:
+      values: { choice: claim, fields: { lines: [ { goods: Lamp, value: 30 }, { goods: Vase, value: 12.5 } ], reason: damage, answer_by: "2027-04-01" } }
+      send: { choice: sent, fields: { letter: We claim. } }
+    expect:
+      path: [get, lines, values, draft, keep, send, file, sent]
+      records: { freight-claim: [ { id: FCLM-1, amount: 42.5, status: sent } ] }
+  - name: no claim by default
+    inputs: { shipment: SHIP-1 }
+    records: { shipment: [ { title: Boxes, status: problem } ] }
+    expect:
+      skipped: [draft, keep, send, file, sent]

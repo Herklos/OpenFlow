@@ -6,7 +6,7 @@ cases:
     nodes:
       decide: { choice: offer, fields: { rent: 950, letter: Dear tenant } }
     expect:
-      path: [lease, repairs, mark, prepare, decide, offered, letter]
+      path: [lease, repairs, mark, prepare, decide, offered, file, letter]
       records: { lease: [ { id: LSE-1, status: offered, offered_rent: 950 } ] }
   - name: a person gives notice
     inputs: { lease: LSE-1 }

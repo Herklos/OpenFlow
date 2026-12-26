@@ -1,0 +1,35 @@
+version: 1
+title: Plan the next days
+description: Each morning, show the jobs of the next days and the stock that runs low. The farmer reads the forecast and moves the dates.
+triggers:
+  - { type: schedule, cron: "0 6 * * *" }
+nodes:
+  jobs: { type: record, action: find, kind: farm-job, where: "record.status == 'planned' && record.planned_for && record.planned_for <= add_days(today(), 7)", sort: planned_for }
+  low: { type: record, action: find, kind: farm-stock, where: "record.status == 'in-stock' && record.reorder_at != null && record.quantity <= record.reorder_at" }
+  # To have the forecast in the question, add an `http` node here that reads your weather service.
+  look:
+    type: human
+    prompt: |
+      Jobs up to a week ahead. Check the forecast, then change the dates that will not work.
+      {{ lines(nodes.jobs.output, '- {id} {title}: {fields.planned_for:date}, needs {fields.needs_weather}') }}
+
+      {{ len(nodes.low.output) > 0 ? 'Running low:' : '' }}
+      {{ lines(nodes.low.output, '- {title}: {fields.quantity} {fields.unit}') }}
+    fields:
+      moves: { type: table, title: New dates, columns: { job: string, planned_for: date } }
+    options:
+      - { id: seen, label: Seen, recommended: true }
+      - { id: move, label: Move these, requires: [moves] }
+  move:
+    type: record
+    action: update
+    kind: farm-job
+    for_each: { items: nodes.look.output.fields.moves, max_parallel: 1, on_error: continue }
+    record: "{{ item.job }}"
+    fields: { planned_for: "{{ item.planned_for }}" }
+edges:
+  - jobs -> low
+  - { from: low, to: look, when: "len(nodes.jobs.output) + len(output) > 0" }
+  - { from: look, to: move, when: "output.choice == 'move'" }
+outputs:
+  jobs: len(nodes.jobs.output)

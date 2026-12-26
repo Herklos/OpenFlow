@@ -1,0 +1,21 @@
+version: 1
+title: Shipments
+prefix: SHIP
+keep_for: 1095d   # recipients are people; set the time your contracts and rules require
+statuses:
+  - { id: planned }
+  - { id: shipped, title: On the way }
+  - { id: problem }
+  - { id: delivered, done: true }
+  - { id: cancelled, done: true }
+fields:
+  customer: { type: string }
+  recipient: { type: string, personal: true }
+  address: { type: string, format: multiline, personal: true }
+  carrier: { type: string }
+  tracking: { type: string }
+  ship_on: { type: string, title: Ship on, format: date }
+  promised: { type: string, title: Promised for, format: date, deadline: true }
+  delivered_on: { type: string, title: Delivered on, format: date }
+  pod: { type: string, title: Proof of delivery file, personal: true }
+  problem: { type: string, format: multiline }

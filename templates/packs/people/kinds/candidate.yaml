@@ -1,7 +1,10 @@
-# Candidate records are personal data: keep them out of a public repository and delete them after `keep_until`.
+# Candidate records are personal data: keep them out of a public repository. Set keep_for to what your law and your notice to candidates say.
 version: 1
 title: Candidates
 prefix: CAND
+title_field: name
+keep_for: 180d
+after: status
 statuses:
   - { id: applied, title: To decide }
   - { id: interview, title: Interviewing }
@@ -10,13 +13,14 @@ statuses:
   - { id: declined, done: true }
   - { id: withdrawn, done: true }
 fields:
+  name: { type: string, personal: true }
   role: { type: link, kind: role }
-  email: { type: string }
-  file: { type: string, title: Application file }
-  decision_reason: { type: string, format: multiline }
+  email: { type: string, personal: true }
+  file: { type: string, title: Application file, personal: true }
+  decision_reason: { type: string, format: multiline, personal: true }
   interview_at: { type: string, format: datetime }
-  interviewers: { type: string }
-  feedback: { type: string, format: markdown }
+  interviewers: { type: string, personal: true }
+  feedback: { type: string, format: markdown, personal: true }
   start_date: { type: string, format: date }
   told_on: { type: string, title: Told on, format: date }
   keep_until: { type: string, title: Delete after, format: date }

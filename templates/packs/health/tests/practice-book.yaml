@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: a booked visit
+    inputs: { message: Can I come Tuesday }
+    records: { practice-appointment: [] }
+    nodes:
+      book: { choice: booked, fields: { starts: "2027-03-02T10:00", with: Dr A } }
+    expect:
+      path: [read, keep, book, booked]
+      records: { practice-appointment: [ { id: APT-1, status: booked, with: Dr A } ] }
+  - name: no appointment
+    inputs: { message: Never mind }
+    records: { practice-appointment: [] }
+    nodes:
+      book: { choice: cancelled }
+    expect:
+      path: [book, cancelled]
+  - name: nothing is booked by itself
+    inputs: { message: An appointment please }
+    records: { practice-appointment: [] }
+    expect:
+      skipped: [booked, cancelled]

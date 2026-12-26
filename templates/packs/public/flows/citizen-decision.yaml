@@ -1,0 +1,71 @@
+version: 1
+title: Prepare a decision
+description: Set out the request against each requirement of the service for an official, who decides, gives the reason and signs. No outcome is proposed.
+inputs:
+  request: { type: string, title: Request, kind: citizen-request, when: "record.status == 'complete'", required: true }
+nodes:
+  get: { type: record, action: get, kind: citizen-request, record: "{{ inputs.request }}", required: true }
+  service: { type: record, action: get, kind: public-service, record: "{{ nodes.get.output.fields.service }}", required: true }
+  prepare:
+    type: agent
+    model: writer
+    prompt_file: public-file.md
+    output:
+      type: object
+      required: [review]
+      properties:
+        review: { type: string, format: markdown }
+  decide:
+    type: human
+    due: "{{ or(nodes.get.output.fields.decide_by, add_workdays(today(), 5)) }}"
+    prompt: |
+      {{ inputs.request }} ({{ nodes.service.output.title }}), decide by {{ or(nodes.get.output.fields.decide_by, 'no time limit recorded') }}. File: {{ or(nodes.get.output.fields.file, 'none') }}
+
+      {{ nodes.prepare.output.review }}
+    fields:
+      reason: { type: string, title: "Reasons, as they will appear in the decision", format: multiline, personal: true }
+      official: { type: string, title: Your name, personal: true }
+    options:
+      - { id: granted, label: Grant, requires: [reason, official] }
+      - { id: partly, label: Grant in part, requires: [reason, official] }
+      - { id: refused, label: Refuse, requires: [reason, official] }
+      - { id: later, label: Not yet, recommended: true }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: public-decision.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: multiline }
+  sign:
+    type: human
+    prompt: |
+      Check every line of the decision on {{ inputs.request }} before you sign it.
+      {{ nodes.service.output.fields.appeal ? '' : 'THE SERVICE HAS NO APPEAL TEXT: add how to appeal before it leaves.' }}
+
+      {{ nodes.draft.output.letter }}
+    fields:
+      letter: { type: string, title: Decision as signed, format: multiline, default: "{{ nodes.draft.output.letter }}", personal: true }
+    options:
+      - { id: signed, label: Signed and sent, requires: [letter] }
+      - { id: later, label: Not yet, recommended: true }
+  file: { type: file, action: write, path: "out/decisions/{{ inputs.request }}.docx", content: "{{ nodes.sign.output.fields.letter }}" }
+  # Also runs when no converter is installed: the text is then kept on the request only.
+  close:
+    type: record
+    action: update
+    kind: citizen-request
+    record: "{{ inputs.request }}"
+    fields: { status: decided, decision: "{{ nodes.decide.output.choice }}", reason: "{{ nodes.decide.output.fields.reason }}", decided_by: "{{ nodes.decide.output.fields.official }}" }
+    body: "{{ nodes.sign.output.fields.letter }}"
+edges:
+  - { from: get, to: service, when: "output.status == 'complete'" }
+  - service -> prepare -> decide
+  - { from: decide, to: draft, when: "output.choice != 'later'" }
+  - draft -> sign
+  - { from: sign, to: file, when: "output.choice == 'signed'" }
+  - { from: file, to: close, on: always }
+outputs:
+  decision: nodes.decide.output.choice

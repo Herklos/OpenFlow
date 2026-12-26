@@ -1,0 +1,28 @@
+version: 1
+title: Close a repair
+description: Ask whether the work was done and the tenant agrees, then close the request. A person decides.
+inputs:
+  repair: { type: string, title: Repair, kind: repair-request, when: "record.status == 'ordered' || record.status == 'waiting' || record.status == 'new'", required: true }
+  photo: { type: string, title: Photo of the finished work, default: "" }
+nodes:
+  get: { type: record, action: get, kind: repair-request, record: "{{ inputs.repair }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.repair }} {{ nodes.get.output.title }}, {{ or(nodes.get.output.fields.contractor, 'no contractor recorded') }}.
+      Has the tenant confirmed that it works?
+      {{ inputs.photo ? 'Photo: ' + inputs.photo : '' }}
+    fields:
+      note: { type: string, title: What was done or is still wrong, format: multiline, personal: true }
+    options:
+      - { id: done, label: Done and confirmed }
+      - { id: again, label: Still not right, requires: [note] }
+      - { id: later, label: Not known yet, recommended: true }
+  done: { type: record, action: update, kind: repair-request, record: "{{ inputs.repair }}", fields: { status: done, note: "{{ nodes.ask.output.fields.note }}" } }
+  again: { type: record, action: update, kind: repair-request, record: "{{ inputs.repair }}", fields: { status: new, note: "{{ nodes.ask.output.fields.note }}" } }
+edges:
+  - get -> ask
+  - { from: ask, to: done, when: "output.choice == 'done'" }
+  - { from: ask, to: again, when: "output.choice == 'again'" }
+outputs:
+  choice: nodes.ask.output.choice

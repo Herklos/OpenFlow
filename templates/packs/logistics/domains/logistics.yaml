@@ -1,0 +1,12 @@
+version: 1
+title: Shipping
+description: Shipments, delivery problems and claims. A person decides.
+color: "#c2410c"
+flows: [shipment-register, shipment-delivered, shipment-problem, shipment-claim, claim-follow-up, shipment-late]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: promised, width: half }, { screen: shipments } ] }
+  - { id: shipments, type: records, title: Shipments, kind: shipment, view: board }
+  - { id: promised, type: records, title: Promised dates, kind: shipment, view: calendar, date_field: promised, where: "record.status != 'delivered' && record.status != 'cancelled'" }
+  - { id: claims, type: records, title: Claims, kind: freight-claim, view: table, columns: [shipment, carrier, reason, amount, answer_by] }
+  - { id: add, type: form, title: New shipment, flow: shipment-register, submit: Register }
+  - { id: needs, type: needs }

@@ -1,0 +1,15 @@
+version: 1
+title: Mail
+prefix: PLTR
+keep_for: 3650d   # set the time your own rules require
+statuses:
+  - { id: new, title: To handle }
+  - { id: handled, done: true }
+  - { id: clinician, title: With a clinician }
+fields:
+  type: { type: string, enum: [other, appointment, referral, records_request, result, bill, complaint], default: other }
+  from: { type: string, personal: true }
+  patient: { type: link, kind: practice-patient }
+  answer_by: { type: string, title: Answer by, format: date, deadline: true }
+  summary: { type: string, format: multiline, personal: true }
+  file: { type: string, personal: true }

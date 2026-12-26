@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: dates are moved by the farmer
+    now: 2027-04-01T06:00
+    records: { farm-job: [ { title: Spray, planned_for: "2027-04-02" } ], farm-stock: [ { title: Seed, quantity: 1, reorder_at: 5 } ] }
+    nodes:
+      look: { choice: move, fields: { moves: [ { job: FJOB-1, planned_for: "2027-04-05" } ] } }
+    expect:
+      path: [jobs, low, look, move]
+      records: { farm-job: [ { id: FJOB-1, planned_for: "2027-04-05" } ] }
+  - name: a quiet day asks nobody
+    records: { farm-job: [], farm-stock: [] }
+    expect:
+      skipped: [look, move]

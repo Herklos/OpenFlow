@@ -1,0 +1,49 @@
+version: 1
+title: Plan a field job
+description: Turn a note into a planned job on a plot, with the weather it waits for. A person checks it.
+inputs:
+  plot: { type: string, title: Plot, kind: farm-plot, required: true }
+  note: { type: string, title: What is to be done, format: multiline, required: true }
+nodes:
+  plot: { type: record, action: get, kind: farm-plot, record: "{{ inputs.plot }}", required: true }
+  read:
+    type: agent
+    model: writer
+    prompt_file: agriculture-job.md
+    output:
+      type: object
+      required: [title, type]
+      properties:
+        title: { type: string }
+        type: { type: string, enum: [other, sowing, fertiliser, treatment, irrigation, soil, harvest] }
+        planned_for: { type: string }
+        needs_weather: { type: string }
+        product: { type: string }
+  confirm:
+    type: human
+    prompt: |
+      {{ nodes.plot.output.title }}: {{ nodes.read.output.title }} ({{ nodes.read.output.type }})
+      {{ inputs.note }}
+    fields:
+      planned_for: { type: string, title: Planned for, format: date, default: "{{ nodes.read.output.planned_for }}" }
+      needs_weather: { type: string, title: Weather needed, default: "{{ nodes.read.output.needs_weather }}" }
+      product: { type: string, title: Product, default: "{{ nodes.read.output.product }}" }
+    options:
+      - { id: plan, label: Plan it, requires: [planned_for] }
+      - { id: drop, label: Do not plan, recommended: true }
+  keep:
+    type: record
+    action: create
+    kind: farm-job
+    fields:
+      title: "{{ or(nodes.read.output.title, slice(inputs.note, 0, 60)) }}"
+      plot: "{{ inputs.plot }}"
+      type: "{{ nodes.read.output.type }}"
+      planned_for: "{{ nodes.confirm.output.fields.planned_for }}"
+      needs_weather: "{{ nodes.confirm.output.fields.needs_weather }}"
+      product: "{{ nodes.confirm.output.fields.product }}"
+edges:
+  - plot -> read -> confirm
+  - { from: confirm, to: keep, when: "output.choice == 'plan'" }
+outputs:
+  job: nodes.keep.output.id

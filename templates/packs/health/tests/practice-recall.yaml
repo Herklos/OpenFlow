@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a recall is sent by a person
+    now: 2027-03-01T08:00
+    inputs: { patient: PAT-1 }
+    records: { practice-patient: [ { name: Example Person, recall_on: "2027-03-05" } ] }
+    nodes:
+      send: { choice: sent, fields: { letter: Please book. } }
+    expect:
+      path: [get, draft, mark, send, noted]
+      records: { practice-patient: [ { id: PAT-1, recalled_on: "2027-03-01" } ] }
+  - name: not sent by default
+    inputs: { patient: PAT-1 }
+    records: { practice-patient: [ { name: Example Person } ] }
+    expect:
+      skipped: [noted]

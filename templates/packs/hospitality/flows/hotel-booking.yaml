@@ -2,8 +2,8 @@ version: 1
 title: Take a booking enquiry
 description: Read an enquiry, record it, let the desk confirm or decline it, then ask about each special request of a confirmed stay.
 inputs:
-  message: { type: string, title: The enquiry, format: multiline, required: true }
-  contact: { type: string, title: Email or phone, default: "" }
+  message: { type: string, title: The enquiry, format: multiline, required: true, personal: true }
+  contact: { type: string, title: Email or phone, default: "", personal: true }
 # To take enquiries from a channel manager, add a webhook trigger. To read availability, add an `http` (or
 # `tool`) node before `answer`.
 nodes:

@@ -1,0 +1,81 @@
+version: 1
+title: Claim from a carrier
+description: List the goods damaged or lost and their value, draft the claim and keep a record to follow. A person enters the values and sends it.
+inputs:
+  shipment: { type: string, title: Shipment, kind: shipment, when: "record.status == 'problem'", required: true }
+  invoice_value: { type: string, title: Goods and values, format: multiline, default: "", description: "Lines from your invoice" }
+nodes:
+  get: { type: record, action: get, kind: shipment, record: "{{ inputs.shipment }}", required: true }
+  lines:
+    type: agent
+    model: writer
+    prompt_file: logistics-claim-lines.md
+    output:
+      type: object
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            required: [goods]
+            properties:
+              goods: { type: string }
+              quantity: { type: number }
+              value: { type: number }
+  values:
+    type: human
+    prompt: |
+      {{ inputs.shipment }} {{ nodes.get.output.title }}: {{ nodes.get.output.fields.problem }}
+      Enter what was lost or damaged and its value from your invoice. Check the liability limit and time limit in your contract.
+    fields:
+      lines: { type: table, title: Goods, columns: { goods: { type: string, required: true }, quantity: number, value: { type: number, required: true, title: Value of the line } }, default: "{{ nodes.lines.output.lines }}" }
+      reason: { type: string, title: Reason, enum: [damage, loss, shortage, delay, other], default: damage }
+      answer_by: { type: string, title: Chase on, format: date, default: "{{ add_days(today(), 30) }}" }
+    options:
+      - { id: claim, label: Claim, requires: [lines, answer_by] }
+      - { id: none, label: No claim, recommended: true }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: logistics-claim.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: multiline }
+  send:
+    type: human
+    prompt: |
+      Claim of {{ money(sum(pluck(nodes.values.output.fields.lines, 'value')), 'EUR') }} on {{ inputs.shipment }}. Attach the proof of delivery, photos and invoice.
+
+      {{ nodes.draft.output.letter }}
+    fields:
+      letter: { type: string, title: Claim as sent, format: multiline, default: "{{ nodes.draft.output.letter }}", personal: true }
+    options:
+      - { id: sent, label: I sent it, requires: [letter] }
+      - { id: later, label: Not yet, recommended: true }
+  keep:
+    type: record
+    action: create
+    kind: freight-claim
+    fields:
+      title: "Claim {{ inputs.shipment }}"
+      shipment: "{{ inputs.shipment }}"
+      carrier: "{{ nodes.get.output.fields.carrier }}"
+      reason: "{{ nodes.values.output.fields.reason }}"
+      amount: "{{ sum(pluck(nodes.values.output.fields.lines, 'value')) }}"
+      answer_by: "{{ nodes.values.output.fields.answer_by }}"
+    body: "{{ md_table(nodes.values.output.fields.lines) }}\n\n{{ nodes.draft.output.letter }}"
+  file: { type: file, action: write, path: "out/claims/{{ inputs.shipment }}.docx", content: "{{ nodes.send.output.fields.letter }}\n\n{{ md_table(nodes.values.output.fields.lines) }}" }
+  # Also runs when no converter is installed: the text is then kept on the claim only.
+  sent: { type: record, action: update, kind: freight-claim, record: "{{ nodes.keep.output.id }}", fields: { status: sent }, body: "{{ nodes.send.output.fields.letter }}" }
+edges:
+  - { from: get, to: lines, when: "output.status == 'problem'" }
+  - lines -> values
+  - { from: values, to: draft, when: "output.choice == 'claim'" }
+  - draft -> keep -> send
+  - { from: send, to: file, when: "output.choice == 'sent'" }
+  - { from: file, to: sent, on: always }
+outputs:
+  claim: nodes.keep.output.id

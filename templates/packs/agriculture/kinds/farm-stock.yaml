@@ -1,0 +1,10 @@
+version: 1
+title: Stock
+prefix: STK
+statuses:
+  - { id: in-stock, title: In stock }
+  - { id: retired, title: No longer used, done: true }
+fields:
+  quantity: { type: number, default: 0 }
+  unit: { type: string }
+  reorder_at: { type: number, title: Reorder at or below }

@@ -1,7 +1,7 @@
 name: people
-version: "1.0.0"
+version: "1.1.0"
 title: People
-description: Screen applications against a role's criteria, plan interviews, collect feedback and onboard. The model prepares; a person makes every decision about a candidate. Not legal advice.
+description: Screen applications (PDF or document) against a role's criteria, plan interviews, collect feedback and onboard. The model prepares; a person makes every decision about a candidate. Not legal advice.
 field: people
 needs:
   models: [writer]

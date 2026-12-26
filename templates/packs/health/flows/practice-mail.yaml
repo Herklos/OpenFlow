@@ -1,0 +1,62 @@
+version: 1
+title: Sort an incoming letter
+description: Read a letter, mail or scan from inbox/practice/, say what it asks and draft an answer. Anything clinical goes to a clinician; a person sends every answer.
+inputs:
+  path: { type: string, title: Letter file, required: true, description: "A file of the project, such as inbox/practice/letter.pdf" }
+triggers:
+  - { type: files, paths: ["inbox/practice/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    model: writer
+    prompt_file: health-mail.md
+    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    output:
+      type: object
+      required: [title, type, summary, clinical, reply]
+      properties:
+        title: { type: string }
+        type: { type: string, enum: [other, appointment, referral, records_request, result, bill, complaint] }
+        from: { type: string }
+        summary: { type: string }
+        clinical: { type: string, enum: ["yes", "no"] }
+        answer_by: { type: string }
+        reply: { type: string, format: multiline }
+  keep:
+    type: record
+    action: create
+    kind: practice-letter
+    fields:
+      title: "{{ nodes.read.output.title ? nodes.read.output.title : inputs.path }}"
+      type: "{{ nodes.read.output.type }}"
+      from: "{{ nodes.read.output.from }}"
+      summary: "{{ nodes.read.output.summary }}"
+      answer_by: "{{ is_date(nodes.read.output.answer_by) ? nodes.read.output.answer_by : null }}"
+      file: "{{ inputs.path }}"
+  handle:
+    type: human
+    due: "{{ add_workdays(today(), 2) }}"
+    prompt: |
+      {{ nodes.keep.output.id }} ({{ nodes.read.output.type }}), file {{ inputs.path }}. Read the letter itself.
+      {{ nodes.read.output.clinical == 'yes' ? 'CLINICAL CONTENT: give it to a clinician.' : '' }}
+      {{ nodes.read.output.type == 'records_request' ? 'Records requested: check who is asking and that they may have them before anything leaves.' : '' }}
+
+      {{ nodes.read.output.summary }}
+    fields:
+      reply: { type: string, title: Answer as you sent it, format: multiline, default: "{{ nodes.read.output.reply }}", personal: true }
+    options:
+      - { id: answered, label: I sent the answer, requires: [reply] }
+      - { id: filed, label: "Filed, no answer needed" }
+      - { id: clinician, label: Passed to a clinician }
+      - { id: later, label: Not yet, recommended: true }
+  done: { type: record, action: update, kind: practice-letter, record: "{{ nodes.keep.output.id }}", fields: { status: handled } }
+  passed: { type: record, action: update, kind: practice-letter, record: "{{ nodes.keep.output.id }}", fields: { status: clinician } }
+edges:
+  # A PDF that cannot be read here (no converter) is given to the model as it is.
+  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - read -> keep -> handle
+  - { from: handle, to: done, when: "output.choice == 'answered' || output.choice == 'filed'" }
+  - { from: handle, to: passed, when: "output.choice == 'clinician'" }
+outputs:
+  letter: nodes.keep.output.id

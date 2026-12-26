@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: a due recall is drafted
+    now: 2027-03-01T08:00
+    records: { practice-patient: [ { name: A, recall_on: "2027-03-05" }, { name: B, recall_on: "2027-09-01" } ] }
+    nodes:
+      each: { output: { choice: skip } }
+    expect:
+      path: [due, each]
+      outputs: { due: 1 }

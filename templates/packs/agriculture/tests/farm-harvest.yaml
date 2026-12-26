@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: an open waiting period leaves no way to record the harvest
+    now: 2027-04-03T09:00
+    inputs: { plot: PLOT-1 }
+    records: { farm-plot: [ { title: North } ], farm-job: [ { title: Spray, plot: PLOT-1, status: done, product: Mix, done_on: "2027-04-01", harvest_from: "2027-05-01" } ] }
+    nodes:
+      record: { choice: later }
+    expect:
+      path: [plot, treated, record]
+      skipped: [keep]
+  - name: a harvest is recorded
+    inputs: { plot: PLOT-1 }
+    records: { farm-plot: [ { title: North } ], farm-job: [] }
+    nodes:
+      record: { choice: harvested, fields: { quantity: 3, unit: t } }
+    expect:
+      path: [record, keep]
+      records: { farm-job: [ { id: FJOB-1, type: harvest, status: done, quantity: 3 } ] }

@@ -1,0 +1,23 @@
+version: 1
+title: Requests near their time limit
+description: Each working morning, list open requests due within three working days or late. A person takes them up.
+triggers:
+  - { type: schedule, cron: "0 8 * * 1-5" }
+nodes:
+  near:
+    type: record
+    action: find
+    kind: citizen-request
+    where: "record.status != 'decided' && record.status != 'forwarded' && record.decide_by && record.decide_by <= add_workdays(today(), 3)"
+    sort: decide_by
+  tell:
+    type: human
+    prompt: |
+      Requests due within three working days, or late:
+      {{ lines(nodes.near.output, '- {id}: {title}, {status}, decide by {fields.decide_by:date}') }}
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - { from: near, to: tell, when: "len(output) > 0" }
+outputs:
+  near: len(nodes.near.output)

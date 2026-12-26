@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: a done job takes the product out of stock
+    inputs: { job: FJOB-1 }
+    records: { farm-job: [ { title: Spray, type: treatment, product: Mix } ], farm-stock: [ { title: Mix, quantity: 10, unit: l } ] }
+    nodes:
+      log: { choice: done, fields: { done_on: "2027-04-02", quantity: 4, unit: l } }
+    expect:
+      path: [get, stock, log, close, use]
+      records: { farm-job: [ { id: FJOB-1, status: done } ], farm-stock: [ { id: STK-1, quantity: 6 } ] }
+  - name: dropped
+    inputs: { job: FJOB-1 }
+    records: { farm-job: [ { title: Spray } ], farm-stock: [] }
+    nodes:
+      log: { choice: dropped }
+    expect:
+      path: [log, dropped]
+  - name: stays planned by default
+    inputs: { job: FJOB-1 }
+    records: { farm-job: [ { title: Spray } ], farm-stock: [] }
+    expect:
+      skipped: [close, dropped, use]

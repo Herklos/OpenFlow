@@ -27,19 +27,22 @@ nodes:
       {{ nodes.prepare.output.facts }}
     fields:
       rent: { type: number, title: Rent offered, default: "{{ nodes.lease.output.fields.rent }}" }
-      letter: { type: string, title: Letter as you sent it, format: multiline, default: "{{ nodes.prepare.output.letter }}" }
+      letter: { type: string, title: Letter as you sent it, format: multiline, personal: true, default: "{{ nodes.prepare.output.letter }}" }
     options:
       - { id: offer, label: I offered a renewal, requires: [rent, letter] }
       - { id: end, label: I gave notice, requires: [letter] }
       - { id: later, label: Not yet, recommended: true }
   offered: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: offered, offered_rent: "{{ nodes.decide.output.fields.rent }}" } }
   ending: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: ending } }
-  letter: { type: record, action: note, kind: lease, record: "{{ inputs.lease }}", text: "Sent: {{ nodes.decide.output.fields.letter }}", join: any }
+  file: { type: file, action: write, path: "out/leases/{{ inputs.lease }}.docx", content: "{{ nodes.decide.output.fields.letter }}", join: any }
+  # Also runs when no converter is installed: the letter is then kept on the lease only.
+  letter: { type: record, action: note, kind: lease, record: "{{ inputs.lease }}", text: "Sent: {{ nodes.decide.output.fields.letter }}" }
 edges:
   - lease -> repairs -> mark -> prepare -> decide
   - { from: decide, to: offered, when: "output.choice == 'offer'" }
   - { from: decide, to: ending, when: "output.choice == 'end'" }
-  - offered -> letter
-  - ending -> letter
+  - offered -> file
+  - ending -> file
+  - { from: file, to: letter, on: always }
 outputs:
   choice: nodes.decide.output.choice

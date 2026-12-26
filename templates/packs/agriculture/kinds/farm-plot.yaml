@@ -1,0 +1,11 @@
+version: 1
+title: Plots
+prefix: PLOT
+statuses:
+  - { id: in-use, title: In use }
+  - { id: fallow }
+  - { id: given-up, title: Given up, done: true }
+fields:
+  crop: { type: string }
+  hectares: { type: number }
+  sown_on: { type: string, title: Sown or planted, format: date }
