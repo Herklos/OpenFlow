@@ -2,7 +2,7 @@ version: 1
 title: Front desk
 description: Bookings, special requests, reviews and the daily briefing. Nothing is charged or sent by these flows.
 color: "#a16207"
-flows: [hotel-booking, hotel-request, hotel-review, hotel-briefing]
+flows: [hotel-booking, hotel-request, hotel-review, hotel-briefing, hotel-stay, hotel-letter]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: arrivals, width: half }, { screen: occupancy }, { screen: bookings } ] }
   - { id: bookings, type: records, title: Bookings, kind: booking, view: board }

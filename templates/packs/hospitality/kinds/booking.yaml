@@ -1,6 +1,8 @@
 version: 1
 title: Bookings
 prefix: BKG
+keep_for: 1095d   # guests are people; set what your law asks
+after: depart
 statuses:
   - { id: enquiry, title: To answer }
   - { id: confirmed }
@@ -8,8 +10,8 @@ statuses:
   - { id: departed, done: true }
   - { id: declined, title: Declined or cancelled, done: true }
 fields:
-  guest: { type: string }
-  contact: { type: string }
+  guest: { type: string, personal: true }
+  contact: { type: string, personal: true }
   arrive: { type: string, title: Arrives, format: date }
   depart: { type: string, title: Leaves, format: date, deadline: true }
   party: { type: number, title: Guests }

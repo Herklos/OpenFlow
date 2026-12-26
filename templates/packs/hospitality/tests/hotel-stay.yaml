@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: a guest is checked in
+    inputs: { booking: BKG-1 }
+    records: { booking: [ { title: Doe, status: confirmed } ], guest-request: [] }
+    nodes:
+      ask: { choice: in-house }
+    expect:
+      path: [get, requests, ask, save]
+      records: { booking: [ { id: BKG-1, status: in-house } ] }
+  - name: nothing changes by itself
+    inputs: { booking: BKG-1 }
+    records: { booking: [ { title: Doe, status: confirmed } ], guest-request: [] }
+    expect:
+      skipped: [save]

@@ -1,6 +1,8 @@
 version: 1
 title: Leases
 prefix: LSE
+keep_for: 2190d   # set what your law asks you to keep after a lease ends
+after: ends
 statuses:
   - { id: active }
   - { id: offered, title: Renewal offered }
@@ -8,8 +10,8 @@ statuses:
   - { id: ended, done: true }
 fields:
   unit: { type: link, kind: rental-unit }
-  tenant: { type: string }
-  email: { type: string }
+  tenant: { type: string, personal: true }
+  email: { type: string, personal: true }
   rent: { type: number }
   starts: { type: string, format: date }
   ends: { type: string, format: date, deadline: true }

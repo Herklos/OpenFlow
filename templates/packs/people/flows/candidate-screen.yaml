@@ -15,10 +15,12 @@ nodes:
       Write the criteria first (openflow record set {{ inputs.role }} criteria="..."), then run candidate-screen again.
     options:
       - { id: seen, label: Seen }
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
     model: writer
     prompt_file: people-screen.md
+    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
     output:
       type: object
       required: [name, evidence]
@@ -34,6 +36,7 @@ nodes:
     kind: candidate
     fields:
       title: "{{ or(nodes.read.output.name, inputs.path) }}"
+      name: "{{ nodes.read.output.name }}"
       role: "{{ inputs.role }}"
       email: "{{ nodes.read.output.email }}"
       file: "{{ inputs.path }}"
@@ -51,7 +54,7 @@ nodes:
       {{ nodes.read.output.flags }}
       Decide on the criteria only, and write your reason.
     fields:
-      reason: { type: string, title: Your job-related reason, format: multiline }
+      reason: { type: string, title: Your job-related reason, format: multiline, personal: true }
     options:
       - { id: interview, label: Invite to interview, requires: [reason] }
       - { id: decline, label: Decline, requires: [reason] }
@@ -74,7 +77,9 @@ nodes:
     inputs: { candidate: "{{ nodes.save.output.id }}" }
 edges:
   - { from: role, to: no_criteria, when: "!output.fields.criteria" }
-  - { from: role, to: read, when: "output.fields.criteria" }
+  - { from: role, to: doc, when: "output.fields.criteria" }
+  # A PDF that cannot be read here (no converter) is given to the model as it is.
+  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
   - read -> save -> decide
   - { from: decide, to: interview, when: "output.choice == 'interview'" }
   - { from: decide, to: declined, when: "output.choice == 'decline'" }

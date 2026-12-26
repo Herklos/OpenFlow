@@ -19,3 +19,12 @@ cases:
     expect:
       path: [approve, refused]
       skipped: [approved]
+  - name: a person corrects the total and the lines
+    inputs: { path: inbox/invoices/scan.jpg }
+    records: { invoice: [], supplier: [] }
+    nodes:
+      read: { output: { supplier: Acme, number: B-1, amount: 90, currency: EUR, lines: [ { item: Paper, qty: 1, amount: 90 } ] } }
+      approve: { choice: approve, fields: { amount: 99, lines: [ { item: Paper, qty: 1, amount: 99 } ] } }
+    expect:
+      path: [doc, read, approve, approved]
+      records: { invoice: [ { id: INV-1, amount: 99, status: approved } ] }

@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a confirmed repair is closed
+    inputs: { repair: MNT-1 }
+    records: { repair-request: [ { title: Tap, status: ordered } ] }
+    nodes:
+      ask: { choice: done }
+    expect:
+      path: [get, ask, done]
+      records: { repair-request: [ { id: MNT-1, status: done } ] }
+  - name: still broken goes back
+    inputs: { repair: MNT-1 }
+    records: { repair-request: [ { title: Tap, status: ordered } ] }
+    nodes:
+      ask: { choice: again, fields: { note: Drips } }
+    expect:
+      path: [ask, again]
+      records: { repair-request: [ { id: MNT-1, status: new } ] }
+  - name: stays open by default
+    inputs: { repair: MNT-1 }
+    records: { repair-request: [ { title: Tap, status: ordered } ] }
+    expect:
+      skipped: [done, again]

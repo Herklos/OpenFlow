@@ -2,14 +2,16 @@ version: 1
 title: Take in a repair request
 description: Sort a tenant's message, say how urgent it is and draft a reply. A person orders any work and sends the reply.
 inputs:
-  message: { type: string, title: What the tenant wrote, format: multiline, required: true }
+  message: { type: string, title: What the tenant wrote, format: multiline, required: true, personal: true }
   unit: { type: string, title: Unit, kind: rental-unit }
-  from: { type: string, title: From, default: "" }
+  from: { type: string, title: From, default: "", personal: true }
+  photo: { type: string, title: Photo, default: "", description: "A picture in the project, such as inbox/repairs/leak.jpg" }
 nodes:
   sort:
     type: agent
     model: writer
     prompt_file: property-sort.md
+    attach: ["{{ inputs.photo }}"]
     output:
       type: object
       required: [title, urgency, reply]
@@ -28,6 +30,7 @@ nodes:
       title: "{{ nodes.sort.output.title ? nodes.sort.output.title : slice(inputs.message, 0, 60) }}"
       unit: "{{ inputs.unit ? inputs.unit : null }}"
       reported_by: "{{ inputs.from }}"
+      photo: "{{ inputs.photo }}"
       category: "{{ nodes.sort.output.category }}"
       urgency: "{{ nodes.sort.output.urgency }}"
       respond_by: "{{ add_days(today(), nodes.sort.output.urgency == 'emergency' ? 0 : nodes.sort.output.urgency == 'urgent' ? 2 : 14) }}"
@@ -41,11 +44,12 @@ nodes:
       {{ nodes.sort.output.danger }}
 
       {{ inputs.message }}
+      {{ inputs.photo ? 'Photo: ' + inputs.photo : '' }}
 
       Still to ask: {{ or(nodes.sort.output.ask, 'nothing') }}
     fields:
       contractor: { type: string, title: Contractor }
-      reply: { type: string, title: Reply to the tenant, format: multiline, default: "{{ nodes.sort.output.reply }}" }
+      reply: { type: string, title: Reply to the tenant, format: multiline, personal: true, default: "{{ nodes.sort.output.reply }}" }
       why: { type: string, title: Why not, format: multiline }
     options:
       - { id: ordered, label: I ordered the work, requires: [contractor] }

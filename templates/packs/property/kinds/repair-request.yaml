@@ -1,6 +1,7 @@
 version: 1
 title: Repairs
 prefix: MNT
+keep_for: 1095d   # set your own period
 statuses:
   - { id: new }
   - { id: ordered, title: Contractor ordered }
@@ -11,7 +12,8 @@ fields:
   unit: { type: link, kind: rental-unit }
   category: { type: string, enum: [heating, water, electrical, gas, security, damp, appliance, structure, other], default: other }
   urgency: { type: string, enum: [emergency, urgent, routine], default: urgent }
-  reported_by: { type: string }
+  reported_by: { type: string, personal: true }
   contractor: { type: string }
   respond_by: { type: string, title: Act by, format: date, deadline: true }
-  note: { type: string, format: multiline }
+  note: { type: string, format: multiline, personal: true }
+  photo: { type: string, title: Photo, personal: true }

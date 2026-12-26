@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: staff send the letter
+    inputs: { booking: BKG-1 }
+    records: { booking: [ { title: Doe, status: confirmed } ], guest-request: [] }
+    nodes:
+      check: { choice: send, fields: { letter: See you soon. } }
+    expect:
+      path: [get, requests, draft, check, file, noted]
+  - name: no file by default
+    inputs: { booking: BKG-1 }
+    records: { booking: [ { title: Doe, status: confirmed } ], guest-request: [] }
+    expect:
+      skipped: [file, noted]

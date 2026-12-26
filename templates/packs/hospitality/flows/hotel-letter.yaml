@@ -1,0 +1,37 @@
+version: 1
+title: Write a confirmation letter
+description: Draft the confirmation of a booked stay as a document. Staff check it and send it.
+inputs:
+  booking: { type: string, title: Booking, kind: booking, when: "record.status == 'confirmed'", required: true }
+nodes:
+  get: { type: record, action: get, kind: booking, record: "{{ inputs.booking }}", required: true }
+  requests: { type: record, action: find, kind: guest-request, where: "record.booking == inputs.booking && record.status == 'agreed'" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: hospitality-letter.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: multiline }
+  check:
+    type: human
+    prompt: |
+      Confirmation for {{ inputs.booking }} {{ nodes.get.output.title }}. Add price and terms from your own system.
+
+      {{ nodes.draft.output.letter }}
+    fields:
+      letter: { type: string, title: Letter as you send it, format: multiline, default: "{{ nodes.draft.output.letter }}", personal: true }
+    options:
+      - { id: send, label: Write the file and I send it, requires: [letter] }
+      - { id: later, label: Not now, recommended: true }
+  file: { type: file, action: write, path: "out/bookings/{{ inputs.booking }}.docx", content: "{{ nodes.check.output.fields.letter }}" }
+  # Also runs when no converter is installed: the text is then kept on the booking only.
+  noted: { type: record, action: note, kind: booking, record: "{{ inputs.booking }}", text: "Confirmation: {{ nodes.check.output.fields.letter }}" }
+edges:
+  - get -> requests -> draft -> check
+  - { from: check, to: file, when: "output.choice == 'send'" }
+  - { from: file, to: noted, on: always }
+outputs:
+  choice: nodes.check.output.choice

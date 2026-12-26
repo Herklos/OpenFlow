@@ -1,0 +1,25 @@
+version: 1
+title: Check a guest in or out
+description: Mark a booking as arrived, departed or cancelled. Staff settle the bill in their own system.
+inputs:
+  booking: { type: string, title: Booking, kind: booking, when: "record.status == 'confirmed' || record.status == 'in-house'", required: true }
+nodes:
+  get: { type: record, action: get, kind: booking, record: "{{ inputs.booking }}", required: true }
+  requests: { type: record, action: find, kind: guest-request, where: "record.booking == inputs.booking && record.status != 'done' && record.status != 'refused'" }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.booking }} {{ nodes.get.output.title }} ({{ nodes.get.output.status }}), room {{ or(nodes.get.output.fields.room, 'not set') }}.
+      {{ len(nodes.requests.output) > 0 ? 'Open requests:' : '' }}
+      {{ lines(nodes.requests.output, '- {id} {title} ({status})') }}
+    options:
+      - { id: in-house, label: Checked in, when: "nodes.get.output.status == 'confirmed'" }
+      - { id: departed, label: Checked out, when: "nodes.get.output.status == 'in-house'" }
+      - { id: declined, label: Cancelled or did not come, when: "nodes.get.output.status == 'confirmed'" }
+      - { id: later, label: Not yet, recommended: true }
+  save: { type: record, action: update, kind: booking, record: "{{ inputs.booking }}", fields: { status: "{{ nodes.ask.output.choice }}" } }
+edges:
+  - get -> requests -> ask
+  - { from: ask, to: save, when: "output.choice != 'later'" }
+outputs:
+  choice: nodes.ask.output.choice

@@ -6,10 +6,12 @@ inputs:
 triggers:
   - { type: files, paths: ["inbox/invoices/**"], inputs: { path: "{{ file.path }}" } }
 nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
     model: writer
     prompt_file: finance-read.md
+    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
     output:
       type: object
       required: [supplier, number, amount, currency]
@@ -21,6 +23,15 @@ nodes:
         date: { type: string, format: date }
         due: { type: string, format: date }
         concerns: { type: string }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [item]
+            properties:
+              item: { type: string }
+              qty: { type: number }
+              amount: { type: number }
   suppliers:
     type: record
     action: find
@@ -45,6 +56,7 @@ nodes:
       date: "{{ nodes.read.output.date }}"
       due: "{{ nodes.read.output.due }}"
       file: "{{ inputs.path }}"
+    body: "{{ md_table(nodes.read.output.lines) }}"
   approve:
     type: human
     prompt: |
@@ -53,7 +65,10 @@ nodes:
       {{ len(nodes.suppliers.output) == 0 ? 'NEW SUPPLIER: check who they are and their bank details.' : '' }}
       {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE of ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
       {{ nodes.read.output.concerns }}
-      Approve it for payment?
+      Check the total and the lines against the file. Approve it for payment?
+    fields:
+      amount: { type: number, title: Total, default: "{{ nodes.read.output.amount }}" }
+      lines: { type: table, title: Lines, columns: { item: string, qty: number, amount: number }, default: "{{ nodes.read.output.lines }}" }
     options:
       - { id: approve, label: Approve for payment }
       - { id: refuse, label: Refuse, recommended: true }
@@ -63,7 +78,8 @@ nodes:
     action: update
     kind: invoice
     record: "{{ nodes.save.output.id }}"
-    fields: { status: approved }
+    fields: { status: approved, amount: "{{ nodes.approve.output.fields.amount }}" }
+    body: "{{ md_table(or(nodes.approve.output.fields.lines, nodes.read.output.lines)) }}"
   # To send approved invoices to your accounting or bank system, add here an `http` (or `tool`) node after
   # `approved`. Keep the payment itself behind a person: add a `human` node before anything that pays.
   refused:
@@ -73,6 +89,8 @@ nodes:
     record: "{{ nodes.save.output.id }}"
     fields: { status: refused }
 edges:
+  # A PDF that cannot be read here (no converter) is given to the model as it is.
+  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
   - read -> suppliers -> same -> save -> approve
   - { from: approve, to: approved, when: "output.choice == 'approve'" }
   - { from: approve, to: refused, when: "output.choice == 'refuse'" }
