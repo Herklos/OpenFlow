@@ -26,12 +26,12 @@ nodes:
     options:
       - { id: send, label: Write the file and I send it, requires: [letter] }
       - { id: later, label: Not now, recommended: true }
-  file: { type: file, action: write, path: "out/bookings/{{ inputs.booking }}.docx", content: "{{ nodes.check.output.fields.letter }}" }
+  file: { type: file, action: write, path: "out/bookings/{{ inputs.booking }}.docx", content: "{{ nodes.check.output.fields.letter }}", required: false }
   # Also runs when no converter is installed: the text is then kept on the booking only.
   noted: { type: record, action: note, kind: booking, record: "{{ inputs.booking }}", text: "Confirmation: {{ nodes.check.output.fields.letter }}" }
 edges:
   - get -> requests -> draft -> check
   - { from: check, to: file, when: "output.choice == 'send'" }
-  - { from: file, to: noted, on: always }
+  - file -> noted
 outputs:
   choice: nodes.check.output.choice

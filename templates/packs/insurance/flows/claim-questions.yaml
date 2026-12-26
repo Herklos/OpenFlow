@@ -42,7 +42,7 @@ nodes:
     type: record
     action: create
     kind: insurance-query
-    for_each: { items: concat(nodes.check.output.fields.questions), max_parallel: 1 }
+    for_each: { items: nodes.check.output.fields.questions, max_parallel: 1 }
     fields:
       title: "{{ item.question }}"
       claim: "{{ inputs.claim }}"

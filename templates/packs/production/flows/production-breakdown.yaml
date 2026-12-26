@@ -54,7 +54,7 @@ nodes:
     type: record
     action: create
     kind: production-scene
-    for_each: { items: concat(nodes.check.output.fields.scenes), max_parallel: 1 }
+    for_each: { items: nodes.check.output.fields.scenes, max_parallel: 1 }
     fields:
       title: "{{ item.title }}"
       project: "{{ inputs.project }}"
@@ -67,7 +67,7 @@ nodes:
     type: record
     action: create
     kind: production-asset
-    for_each: { items: concat(nodes.check.output.fields.assets), max_parallel: 1 }
+    for_each: { items: nodes.check.output.fields.assets, max_parallel: 1 }
     fields: { title: "{{ item.title }}", project: "{{ inputs.project }}", type: "{{ or(item.type, 'other') }}", note: "{{ item.note }}" }
 edges:
   - read -> draft -> check

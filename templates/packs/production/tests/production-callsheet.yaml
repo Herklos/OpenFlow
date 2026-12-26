@@ -12,7 +12,7 @@ cases:
     inputs: { project: Ep1, date: "2099-01-05" }
     records: { production-scene: [ { title: Kitchen, project: Ep1, shoot_date: "2099-01-05" } ] }
     nodes:
-      docx: { fail: none, code: no_converter }
+      docx: { output: null }
       fill: { choice: make, fields: { call_time: "8", meet: Gate, safety: x, contacts: y } }
     expect:
       path: [sheet, docx, mark]

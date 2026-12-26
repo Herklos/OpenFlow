@@ -12,7 +12,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: agriculture-delivery.md
-    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    attach: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
     output:
       type: object
       required: [lines]
@@ -43,7 +43,7 @@ nodes:
     kind: farm-stock
     for_each: { items: nodes.check.output.fields.lines, when: "item.stock", max_parallel: 1, on_error: continue }
     record: "{{ item.stock }}"
-    fields: { quantity: "{{ round(first(where(nodes.stock.output, 'id', item.stock)).fields.quantity + item.quantity, 3) }}" }
+    add: { quantity: "{{ item.quantity }}" }
   new:
     type: record
     action: create
@@ -52,8 +52,7 @@ nodes:
     fields: { title: "{{ item.product }}", quantity: "{{ item.quantity }}", unit: "{{ item.unit }}" }
 edges:
   - { from: stock, to: doc }
-  # A PDF that cannot be read here (no converter) is given to the model as it is.
-  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - doc -> read
   - read -> check
   - { from: check, to: more, when: "output.choice == 'book'" }
   - { from: check, to: new, when: "output.choice == 'book'" }

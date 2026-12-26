@@ -46,7 +46,7 @@ nodes:
     action: update
     kind: farm-stock
     record: "{{ nodes.stock.output[0].id }}"
-    fields: { quantity: "{{ round(nodes.stock.output[0].fields.quantity - nodes.log.output.fields.quantity, 3) }}" }
+    add: { quantity: "{{ -nodes.log.output.fields.quantity }}" }
 edges:
   - get -> stock -> log
   - { from: log, to: close, when: "output.choice == 'done'" }

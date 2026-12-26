@@ -20,7 +20,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: people-screen.md
-    attach: ["{{ nodes.doc.output.scanned || nodes.doc.status == 'failed' ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    attach: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
     output:
       type: object
       required: [name, evidence]
@@ -78,8 +78,7 @@ nodes:
 edges:
   - { from: role, to: no_criteria, when: "!output.fields.criteria" }
   - { from: role, to: doc, when: "output.fields.criteria" }
-  # A PDF that cannot be read here (no converter) is given to the model as it is.
-  - { from: doc, to: read, on: always, when: "status == 'succeeded' || error.code == 'no_converter' || error.code == 'sandbox_unavailable'" }
+  - doc -> read
   - read -> save -> decide
   - { from: decide, to: interview, when: "output.choice == 'interview'" }
   - { from: decide, to: declined, when: "output.choice == 'decline'" }

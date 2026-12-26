@@ -34,7 +34,7 @@ nodes:
       - { id: later, label: Not yet, recommended: true }
   offered: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: offered, offered_rent: "{{ nodes.decide.output.fields.rent }}" } }
   ending: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: ending } }
-  file: { type: file, action: write, path: "out/leases/{{ inputs.lease }}.docx", content: "{{ nodes.decide.output.fields.letter }}", join: any }
+  file: { type: file, action: write, path: "out/leases/{{ inputs.lease }}.docx", content: "{{ nodes.decide.output.fields.letter }}", join: any, required: false }
   # Also runs when no converter is installed: the letter is then kept on the lease only.
   letter: { type: record, action: note, kind: lease, record: "{{ inputs.lease }}", text: "Sent: {{ nodes.decide.output.fields.letter }}" }
 edges:
@@ -43,6 +43,6 @@ edges:
   - { from: decide, to: ending, when: "output.choice == 'end'" }
   - offered -> file
   - ending -> file
-  - { from: file, to: letter, on: always }
+  - file -> letter
 outputs:
   choice: nodes.decide.output.choice
