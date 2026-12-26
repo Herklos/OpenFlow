@@ -29,7 +29,7 @@ export function Proposals({ node, state, need, onDone }: { node: AgentNode; stat
   const pick = async (id: string) => {
     if (!need) return
     setPicked(id)
-    if (!await send({ type: "decide", run: need.run, node: need.node, index: need.index, choice: id, note: why.trim() || undefined }, `Picked proposal ${id}.`)) return
+    if (!await send({ type: "decide", run: need.run, node: need.node, index: need.index, since: need.request.since, choice: id, note: why.trim() || undefined }, `Picked proposal ${id}.`)) return
     setSent(true)
     onDone?.()
   }

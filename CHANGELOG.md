@@ -11,14 +11,22 @@
 - Web page: a field of `type: table` in a question or a form is a table to correct, with cells pasted from a spreadsheet.
 - Web page: a record says what is wrong with it.
 - Web page: with rows ticked in a table of records, a flow is started for each of them. `GET /api/flow/kinds/:name/flows?ids=` says which flows take which records.
+- Web page: rules are made and changed under Settings, from conditions picked in a form, and shown in words. A condition that the form can not hold is kept as text.
+- Web page: when several requests ask the same, one answer can be given to all of them.
+- Web page: a queued run names the run it waits for, and a service that a flow asks for new items and that keeps failing is shown on Overview.
+- Editor: tables to correct and their columns, files given to an agent or a conversation, triggers that ask a service for new items, one run at a time, documents to read and write, and fields about a person.
+- Kinds: how long a record is kept, and which fields are about a person.
 
 ### Changed
+- An answer from the page goes only to the question that was read. When the question changed meanwhile, the page says so and shows the new one.
 - What waits is listed by what it asks, not by the name of its step.
 - Problems of records are told once for all the records that share them, and only errors are red.
 
 ### Fixed
 - Menus are no longer cut off by the list they are in.
 - A dialog closes when you go back in the browser.
+- Green and amber words keep their contrast on a row under the pointer.
+- The small drawing of a run with branches no longer covers the due date in the waiting list.
 
 ## 0.17.1 - 2026-12-24
 

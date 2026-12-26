@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
-import type { InfoPayload, NeedItem, NeedsPayload, SuspendedProvider } from "../../../../src/flow/web/contract.ts"
+import type { InfoPayload, NeedItem, NeedsPayload, PollProblem, SuspendedProvider } from "../../../../src/flow/web/contract.ts"
 import { initialLive, liveReducer, flowsKey, type LiveState } from "../model/stream.ts"
 import { withHeld } from "../screens/model/held.ts"
 import { createClient, type ApiError, type Client } from "./client.ts"
@@ -20,6 +20,8 @@ export type Flow = {
   hold: (need: NeedItem) => () => void
   /** Providers that stopped and wait for a person. */
   suspended: SuspendedProvider[]
+  /** Services that are asked for new items and have not answered three times or more. */
+  polls: PollProblem[]
   needsError?: ApiError
   needsLoading: boolean
   hostRunning: boolean
@@ -81,7 +83,7 @@ export function FlowProvider({ children }: { children: ReactNode }) {
   const value: Flow = {
     client, live, hostRunning, blocked, notice, say,
     info: info.data, infoError: info.error,
-    needs: withHeld(needs.data?.needs ?? [], held), asked: needs.data?.needs.length ?? 0, hold, suspended: needs.data?.suspended ?? [], needsError: needs.error, needsLoading: needs.loading,
+    needs: withHeld(needs.data?.needs ?? [], held), asked: needs.data?.needs.length ?? 0, hold, suspended: needs.data?.suspended ?? [], polls: needs.data?.polls ?? [], needsError: needs.error, needsLoading: needs.loading,
     refresh: () => dispatch({ type: "poll" }),
   }
   return <Context.Provider value={value}>{children}</Context.Provider>

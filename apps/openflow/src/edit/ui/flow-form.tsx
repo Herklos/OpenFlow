@@ -1,7 +1,8 @@
 // The inspector of the flow itself, shown when nothing is selected.
-import { Button } from "../../ui"
+import { Button, Input, Select } from "../../ui"
+import { isRaw } from "../model/doc.ts"
 import type { Editor } from "../state/use-editor.ts"
-import { LongSetting, More, NumberSetting, TextSetting, bind } from "./controls"
+import { LongSetting, More, NumberSetting, Setting, TextSetting, asText, bind, type Bound } from "./controls"
 import { PairsEditor, SpecEditor } from "./lists"
 import { MoneySetting, Triggers } from "./steps/triggers"
 
@@ -26,6 +27,21 @@ function AllProblems({ editor }: { editor: Editor }) {
   )
 }
 
+/** Two runs for one customer: the second waits, or is not started. */
+function OneAtATime({ bound }: { bound: Bound }) {
+  const value = bound.get(["one_at_a_time"])
+  const whole = isRaw(value)
+  const key = asText(whole ? value.key : value)
+  const skip = whole && value.else === "skip"
+  const put = (nextKey: string, nextSkip: boolean) => bound.set(["one_at_a_time"], !nextKey ? undefined : nextSkip ? { key: nextKey, else: "skip" } : nextKey)
+  return (
+    <Setting label="One run at a time for the same" name="one_at_a_time" hint="Such as {{ inputs.customer }}. Runs with another value go on beside it." problems={bound.problems("one_at_a_time")} onBlur={bound.editor.seal}>
+      <Input mono value={key} placeholder="{{ inputs.customer }}" onChange={(next) => put(next, skip)} />
+      {key ? <Select label="What the next run does" value={skip ? "skip" : "wait"} options={[{ value: "wait", label: "The next one waits" }, { value: "skip", label: "The next one is not started" }]} onChange={(next) => put(key, next === "skip")} /> : null}
+    </Setting>
+  )
+}
+
 export function FlowForm({ editor }: { editor: Editor }) {
   const bound = bind(editor, { kind: "flow" }, editor.model?.data ?? {})
   return (
@@ -40,6 +56,7 @@ export function FlowForm({ editor }: { editor: Editor }) {
       <SpecEditor bound={bound} name="inputs" title="Inputs" empty="Values asked for when a run starts." add="Add an input" />
       <More>
         <NumberSetting bound={bound} path={["concurrency"]} label="Steps at a time" placeholder="4" />
+        <OneAtATime bound={bound} />
         <TextSetting bound={bound} path={["timeout"]} label="Time limit for a run" placeholder="2h" />
         <PairsEditor bound={bound} path={["outputs"]} title="Outputs" add="Add an output" empty="The outputs of the last steps." base="result" initial="run.id" />
         <MoneySetting bound={bound} path={["budget", "day_cost_usd"]} label="Most to spend in a day (USD)" hint="For every run of this flow since midnight. Over it, a run pauses." />

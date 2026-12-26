@@ -11,6 +11,8 @@ import { ShapeEditor } from "../lists"
 import { BodySetting } from "./parts"
 
 const ACTIONS: Record<(typeof FILE_ACTIONS)[number], string> = { read: "Read", write: "Write, replacing what is there", append: "Add at the end", list: "List", move: "Move" }
+const READ_FORMATS = [{ value: "pdf", label: "PDF" }, { value: "docx", label: "Word document" }, { value: "odt", label: "OpenDocument text" }, { value: "xlsx", label: "Excel workbook" }, { value: "image", label: "Picture" }, { value: "eml", label: "Email" }, { value: "ics", label: "Calendar" }]
+const WRITE_FORMATS = [{ value: "docx", label: "Word document, from Markdown" }, { value: "pdf", label: "PDF, from Markdown" }, { value: "html", label: "Web page, from Markdown" }, { value: "eml", label: "Email, saved and not sent" }, { value: "ics", label: "Calendar" }]
 const FORMATS = [{ value: "", label: "By the name of the file" }, { value: "text", label: "Text" }, { value: "markdown", label: "Markdown" }, { value: "csv", label: "Table (CSV)" }, { value: "json", label: "JSON" }, { value: "yaml", label: "YAML" }]
 const refsOf = (bound: Bound) => references(bound.editor.model!, bound.target.kind === "node" ? bound.target.id : "")
 
@@ -28,6 +30,7 @@ export function FileForm({ bound }: { bound: Bound }) {
     ...bound,
     set: (path, value) => { bound.editor.apply((text) => setField(setField(text, bound.target, [keep === "path" ? "glob" : "path"], undefined), bound.target, path, value), "Edit the path", `${keep}:${bound.target.kind === "node" ? bound.target.id : ""}`) },
   })
+  const document = asText(bound.get(["format"])) || (/\.(docx|pdf)$/i.exec(asText(bound.get(["path"])))?.[1]?.toLowerCase() ?? "")
   const table = asText(bound.get(["format"])) === "csv" || /\.(csv|tsv)$/i.test(asText(bound.get([several ? "glob" : "path"])))
   return (
     <>
@@ -38,7 +41,8 @@ export function FileForm({ bound }: { bound: Bound }) {
         : <LongSetting bound={only("path")} path={["path"]} label={action === "list" ? "Folder" : "File"} rows={2} mono refs={refs} hint="From the project folder." />}
       {fileUses(action, "to") ? <LongSetting bound={bound} path={["to"]} label="Move to" rows={2} mono refs={refs} hint="A folder ends with a slash, such as done/. A file that is there is never replaced." /> : null}
       {fileUses(action, "content") ? <BodySetting bound={bound} path={["content"]} label="Content" hint="Text, or a value from an earlier step such as {{ nodes.rows.output }}." /> : null}
-      {fileUses(action, "format") ? <ChoiceSetting bound={bound} path={["format"]} label="Kind of file" options={FORMATS} /> : null}
+      {fileUses(action, "format") ? <ChoiceSetting bound={bound} path={["format"]} label="Kind of file" options={[...FORMATS, ...(action === "read" ? READ_FORMATS : action === "write" ? WRITE_FORMATS : [])]} /> : null}
+      {action === "write" && ["docx", "pdf", "html"].includes(document) ? <TextSetting bound={bound} path={["template"]} label="Take its look from" placeholder={document === "html" ? "templates/letter.css" : "templates/letter.docx"} hint={document === "html" ? "A stylesheet in the project." : "A Word document in the project whose styles are used."} mono /> : null}
       {table && action === "read" ? <ListSetting bound={bound} path={["columns"]} label="Columns to read" hint="Names, separated by commas. Empty reads all. Types are set in the YAML tab." /> : null}
       {action === "read" && !table ? <ShapeEditor bound={bound} path={["output"]} title="Check what is read" /> : null}
       <More>

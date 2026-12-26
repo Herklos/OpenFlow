@@ -58,6 +58,9 @@ export function Prompt({ bound, label, refs }: { bound: Bound; label: string; re
 
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : typeof value === "string" ? [value] : [])
 
+/** Files that go with the prompt. */
+const AttachSetting = ({ bound }: { bound: Bound }) => <ListSetting bound={bound} path={["attach"]} label="Files it is given" placeholder="{{ inputs.photo }}" hint="Pictures, PDFs and text: paths in the project, or files of an earlier step such as {{ nodes.scan.artifacts }}. Separate with commas." />
+
 /** Who does the work and what it may reach: the same for a step and for a conversation. */
 function Worker({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
   const chosen = bound.get(["provider"])
@@ -102,6 +105,7 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
   return (
     <>
       <Prompt bound={bound} label="Instructions" refs={refs} />
+      <AttachSetting bound={bound} />
       <Worker bound={bound} lookups={lookups} />
       <ShapeEditor bound={bound} path={["output"]} title="Answer it must give" />
       <ProposalsSetting bound={bound} lookups={lookups} />
@@ -127,6 +131,7 @@ export function ChatForm({ bound, lookups }: { bound: Bound; lookups: Lookups })
   return (
     <>
       <Prompt bound={bound} label="Instructions for the agent" refs={refs} />
+      <AttachSetting bound={bound} />
       <ChoiceSetting bound={bound} path={["opens"]} label="Who speaks first" fallback="agent" options={[{ value: "agent", label: "The agent" }, { value: "person", label: "The person" }]} />
       <ShapeEditor bound={bound} path={["output"]} title="What it writes down at the end" empty="Nothing. Add fields, and the agent fills them in from the conversation for the person to confirm." />
       <ChoicesEditor bound={bound} usual={[{ id: "done", label: "Done" }]} title="Ways to end it" />

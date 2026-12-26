@@ -27,6 +27,7 @@ export function sentence(event: FlowEvent, titleOf: (node: string) => string, ch
   switch (event.type) {
     case "run_created": return "the run was created"
     case "run_started": return "the run started"
+    case "run_held": return "the run waits for the one before it"
     case "run_paused": return "the run was paused"
     case "run_resumed": return "the run resumed"
     case "run_finished": return RUN_END[str(d.status)] ?? "the run ended"

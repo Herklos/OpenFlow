@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react"
+import { useRef, useState, type KeyboardEvent } from "react"
 import type { HumanOption } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
@@ -6,12 +6,14 @@ import { useGesture } from "../api/use-gesture.ts"
 import { useRunStates } from "../api/use-graphs.ts"
 import { useMe } from "../api/use-local.ts"
 import { useNow } from "../api/use-now.ts"
+import { alikeNeeds } from "../model/node-text.ts"
 import { isMine } from "../model/reader/me.ts"
 import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
 import { Field, TextArea } from "../ui/field"
 import { ToolCall } from "../blocks/tool-call"
+import { AlikeChoice } from "./alike"
 import { ProposalsRequest } from "./proposals"
 import { TalkRequest } from "./talk"
 import { Fold } from "../data/fold"
@@ -50,8 +52,10 @@ function marked(request: NeedItem["request"]): NeedItem["request"]["fields"] {
 
 /** A waiting request: what is asked, the choices, a note and any fields. `listed`: the row above says who and by when. */
 function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; onDone?: () => void }) {
-  const { blocked } = useFlow()
+  const { blocked, client, needs, refresh, say } = useFlow()
   const { send, busy, error } = useGesture()
+  const others = alikeNeeds(need, needs)
+  const [together, setTogether] = useState(false)
   const [note, setNote] = useState("")
   const [noting, setNoting] = useState(false)
   const [values, setValues] = useState<FormValues>(() => initialForm(need.request.fields))
@@ -71,8 +75,16 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
     setErrors(found)
     if (Object.keys(found).length) return
     setPicked(choice)
-    const done = await send({ type: "decide", run: need.run, node: need.node, index: need.index, choice, note: note.trim() || undefined, fields: result.inputs }, `Sent: ${label}.`)
+    const answer = (n: NeedItem) => ({ type: "decide" as const, run: n.run, node: n.node, index: n.index, since: n.request.since, choice, note: note.trim() || undefined, fields: result.inputs })
+    const done = await send(answer(need), `Sent: ${label}.`)
     if (!done) return
+    if (together && others.length) {
+      // Only the ones that were listed, each as it was read: an item that asks something new by now is not answered.
+      let failed = 0
+      for (const other of others) { try { await client.gesture(answer(other)) } catch { failed++ } }
+      say(failed ? `Sent: ${label}, to ${others.length + 1 - failed} items. ${failed} could not be answered and still wait.` : `Sent: ${label}, to ${others.length + 1} items.`)
+      refresh()
+    }
     setSent(label)
     onDone?.()
   }
@@ -95,6 +107,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
           <TextArea autoFocus value={note} onChange={setNote} rows={2} label="Note" />
         </Field>
       ) : <button type="button" className="of-more of-add-note" onClick={() => setNoting(true)}>Add a note</button>}
+      <AlikeChoice need={need} others={others} checked={together} onChange={setTogether} />
       {hints.map((o) => <Text key={o.id} size={12} tone="ink2">{o.label}: {o.description}</Text>)}
       <Row wrap>
         {options.map((option) => (
@@ -105,7 +118,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
             busy={Boolean(busy) && picked === option.id}
             onPress={() => { void decide(option.id, option.label) }}
           >
-            {option.label}
+            {together && others.length ? `${option.label}, all ${others.length + 1}` : option.label}
           </Button>
         ))}
       </Row>
@@ -118,9 +131,14 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
 /** The form for a request, by what is asked: a choice, a tool call to allow, proposals to pick from, or a conversation. */
 export function DecideForm(props: { need: NeedItem; listed?: boolean; onDone?: () => void }) {
   const { chat, picking } = props.need.request
-  if (!chat && !picking) return <Decide {...props} />
+  // A step that asks something new, while its question is open, starts a new form: what was typed was for the old one.
+  const { since } = props.need.request
+  const first = useRef(since)
+  const changed = first.current !== since ? <Text size={13} alert>This question changed while it was open. Read it again.</Text> : null
+  if (!chat && !picking) return <>{changed}<Decide key={since} {...props} /></>
   return (
     <div className="of-stack" style={{ gap: 12 }}>
+      {chat ? null : changed}
       {props.listed ? null : <RequestFacts request={props.need.request} />}
       {picking ? <ProposalsRequest need={props.need} onDone={props.onDone} /> : <TalkRequest need={props.need} onDone={props.onDone} />}
     </div>

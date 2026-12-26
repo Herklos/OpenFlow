@@ -31,7 +31,7 @@ export function SpendingTable({ label, rows, editing, editor, onEdit }: Props) {
                 {editing === rowKey(row) ? editor(row) : (
                   <span className="value">
                     <span>{cap}</span>
-                    <Button small label={`${row.day_cost_usd === null ? "Set" : "Change"} the daily cap for ${rowTitle(row)}`} onPress={() => onEdit(row)}>{row.day_cost_usd === null ? "Set cap" : "Change"}</Button>
+                    <Button small label={`${row.day_cost_usd === null ? "Set cap" : "Change"}, daily, ${rowTitle(row)}`} onPress={() => onEdit(row)}>{row.day_cost_usd === null ? "Set cap" : "Change"}</Button>
                   </span>
                 )}
               </td>

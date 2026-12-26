@@ -18,7 +18,7 @@ function Result({ value, schema, children }: { value: Json; schema?: OutputSchem
 }
 
 /** `at` is the time the replay shows: a conversation of the past is read, not answered. */
-export function Talk({ run, node, chat, at = null, onDone }: { run: RunState; node: ChatNode; chat: ChatState; at?: number | null; onDone?: () => void }) {
+export function Talk({ run, node, chat, since, at = null, onDone }: { /** Of the question that is shown. */ since?: string; run: RunState; node: ChatNode; chat: ChatState; at?: number | null; onDone?: () => void }) {
   const { blocked } = useFlow()
   const { send, busy, error } = useGesture()
   const [picked, setPicked] = useState("")
@@ -29,7 +29,7 @@ export function Talk({ run, node, chat, at = null, onDone }: { run: RunState; no
   if (at !== null) return <Conversation label={label} messages={messages} />
   const decide = async (choice: string, name: string) => {
     setPicked(choice)
-    const sent = await send({ type: "decide", ...place, choice }, `Sent: ${name}.`)
+    const sent = await send({ type: "decide", ...place, since, choice }, `Sent: ${name}.`)
     // With a result to write, the conversation goes on until that is confirmed.
     if (sent && (!node.output || chat.draft !== undefined)) onDone?.()
   }
@@ -75,5 +75,5 @@ export function TalkRequest({ need, onDone }: { need: NeedItem; onDone?: () => v
   const over = Boolean(chat?.done)
   useEffect(() => { if (over) onDone?.() }, [over])
   if (!run || node?.type !== "chat") return <Loading />
-  return <Talk run={run} node={node} chat={chat ?? { index: need.index, messages: [], replying: false, turns: 0 }} onDone={onDone} />
+  return <Talk run={run} node={node} since={need.request.since} chat={chat ?? { index: need.index, messages: [], replying: false, turns: 0 }} onDone={onDone} />
 }

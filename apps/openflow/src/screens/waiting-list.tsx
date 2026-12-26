@@ -185,7 +185,7 @@ export function WaitingSplit({ needs: asked, after }: { needs: NeedItem[]; after
     <div className="of-waiting split" onKeyDown={walk}>
       {groups.map(([flow, items]) => (
         <div key={flow || "all"}>
-          {flow ? <h3 className="of-waiting-group">{title(flow)}</h3> : null}
+          {flow ? <h2 className="of-waiting-group">{title(flow)}</h2> : null}
           <ul>
             {items.map((need) => {
               const key = keyOf(need)

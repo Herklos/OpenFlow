@@ -75,7 +75,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
       {node.type === "chat" ? chats.map((chat) => (
         <section key={`chat ${state.visit} ${chat.index ?? ""}`}>
           <h3>{chat.index === undefined ? "Conversation" : `Conversation, item ${chat.index + 1}`}</h3>
-          <Talk run={run} node={node} chat={chat} at={at} />
+          <Talk run={run} node={node} chat={chat} at={at} since={flow.needs.find((n) => n.run === run.id && n.node === node.id && n.index === chat.index)?.request.since} />
         </section>
       )) : null}
       {requests.map((need) => (

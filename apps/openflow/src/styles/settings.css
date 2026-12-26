@@ -95,6 +95,7 @@
 .of-stopped > div { flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 20px; }
 .of-stopped .title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 15px; font-weight: 600; }
 .of-stopped .more { font-size: 13px; color: var(--ink2); }
+.of-list + .of-list, .of-list + .of-waiting { margin-top: 12px; }
 .of-stopped .wrong { font-weight: 600; color: var(--failed); }
 .of-run-stopped { padding: 12px 16px; border-bottom: 1px solid var(--groove); }
 .of-eval { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -122,3 +123,17 @@
 .of-setting-row code { font-family: var(--mono); font-size: 12px; }
 .of-eval-work { display: flex; flex-direction: column; gap: 8px; }
 .of-setting-row .what .wrong { color: var(--ink); }
+
+/* Conditions read as a sentence: "when" and "and" stand before the choices. */
+.of-conditions { display: flex; flex-direction: column; gap: 8px; }
+.of-conditions ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.of-conditions li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; }
+.of-conditions .of-word { font-size: 13px; font-weight: 700; color: var(--ink2); }
+.of-conditions .parts { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.of-conditions .error { grid-column: 2; font-size: 12px; line-height: 16px; color: var(--failed); }
+.of-rule-new { padding: 16px; border: 1px solid var(--groove); border-radius: 10px; background: var(--plate); }
+@media (max-width: 599px) {
+  .of-conditions li { grid-template-columns: minmax(0, 1fr) auto; }
+  .of-conditions .parts { grid-column: 1 / -1; grid-row: 2; grid-template-columns: minmax(0, 1fr); }
+  .of-conditions .error { grid-column: 1 / -1; }
+}
