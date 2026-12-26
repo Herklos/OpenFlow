@@ -71,6 +71,8 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   if (existsSync(journalPath(root, id))) return host.lookup(id)?.flow === gesture.flow ? { ok: true, run: id } : no("run_exists", `run ${id} already exists`)
   const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {}, host.options.anyRecord)
   if (!prepared.ok) return no(prepared.error, prepared.message)
+  const holder = host.busy(prepared.data.flow, prepared.data.queue)
+  if (holder) return no("skipped", `run ${holder} of "${gesture.flow}" for "${prepared.data.queue!.key.slice(0, 100)}" is still going: this one is not started (one_at_a_time, else: skip)`)
   host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title ?? titleOf(root, prepared.data) })
   return { ok: true, run: id }
 }

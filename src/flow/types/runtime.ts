@@ -93,6 +93,10 @@ export type RunState = {
   status: RunStatus
   def: FlowDef
   inputs: Record<string, Json>
+  /** `one_at_a_time` of the flow, with the value of this run. */
+  queue?: { key: string; else: "wait" | "skip" }
+  /** Queued behind this run, which has the same value. */
+  waits_for?: string
   outputs?: Json
   /** On a succeeded run that a condition stopped: the last node that ran and the edges not taken. */
   note?: string

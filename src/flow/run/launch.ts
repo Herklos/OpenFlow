@@ -35,6 +35,8 @@ export function createChild(host: Host, live: Live, node: SubflowNode, at: Posit
   const config = host.options.config()
   const prepared = prepareChild(host.options.root, config, node, scopeOf(live.fold, node.id, at.index), host.options.anyRecord)
   if (!prepared.ok) return finishAttempt(host, live, at, fail(prepared.error, prepared.message, false))
+  // Not started is not failed: the node gives nothing, as for an item that `when` leaves out.
+  if (host.busy(prepared.data.flow, prepared.data.queue, { run: live.id, node: node.id })) return finishAttempt(host, live, at, { status: "succeeded", output: null })
   host.create(id, { ...prepared.data, trigger: "parent", title: node.title, parent: { run: live.id, node: node.id, index: at.index } })
 }
 

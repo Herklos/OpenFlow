@@ -9,6 +9,7 @@ import { TERMINAL, unitKey, type Fold, type NodeMeta, type Unit } from "./fold.t
 
 export type Action =
   | { t: "run_start" }
+  | { t: "hold"; by: string }
   | { t: "finish"; status: "succeeded" | "failed"; error?: NonNullable<RunState["error"]> }
   | { t: "resolve"; node: string }
   | { t: "node_done"; node: string }
@@ -34,6 +35,8 @@ export type World = {
   executing: number
   executingHere: number
   child(id: string): RunState | undefined
+  /** The run with the same `one_at_a_time` value that this one, not started, waits for. */
+  holder?(): string | undefined
   /** A daily cap leaves no room for this agent node until a running attempt ends. */
   waits?(node: Talker): boolean
   /** No due date or reminder acts by itself (`openflow test`). */
@@ -91,6 +94,8 @@ export function plan(fold: Fold, world: World): Plan {
   const give = (action: Action): Plan => ({ ...result, action })
   if (TERMINAL.has(run.status)) return result
   if (!fold.started) {
+    const by = world.holder?.()
+    if (by !== undefined) return by === run.waits_for ? result : give({ t: "hold", by })
     if (run.parent || world.activeRuns < world.config.max_runs) return give({ t: "run_start" })
     return { blocked: true }
   }
@@ -140,7 +145,7 @@ export function plan(fold: Fold, world: World): Plan {
           const child = world.child(unit.child)
           if (!child) return give({ t: "child_missing", ...at })
           if (TERMINAL.has(child.status)) return give({ t: "child_done", ...at, child })
-          const waiting = child.status === "waiting"
+          const waiting = child.status === "waiting" || !!child.waits_for
           if (waiting !== !!unit.childWaiting) return give({ t: "child_waiting", ...at, waiting })
         }
       } else if (unit.state === "interrupted" && !unit.request && careful(node)) {

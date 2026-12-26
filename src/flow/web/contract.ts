@@ -14,6 +14,8 @@ export type RunSummary = { id: string; flow: string; title?: string; status: Run
   /** From the definition the run pinned. `def_hash` is equal for runs of the same pinned definition. */
   flow_title?: string; def_hash: string
   steps: Record<string, NodeStatus>; track: Record<string, EdgeStatus>
+  /** `one_at_a_time`: queued until this run ends. */
+  waits_for?: string
   /** Steps a pause holds: their status is `waiting`. */
   held?: string[] }
 export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary }

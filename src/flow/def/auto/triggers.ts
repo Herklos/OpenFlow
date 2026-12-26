@@ -18,8 +18,8 @@ const KEYS = {
   files: ["type", "paths", "on", "inputs"],
   webhook: ["type", "secret", "inputs"],
 }
-type Root = "run" | "git" | "file" | "request" | "item" | "result"
-const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"], item: [], result: [] }
+type Root = "run" | "git" | "file" | "request" | "item" | "result" | "inputs"
+const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"], item: [], result: [], inputs: [] }
 const BRANCH = /^(?![-/.])(?!.*(\.\.|\/\/|@\{))[^\s~^:?*[\\]+(?<![/.])$/
 
 /** An expression of an event trigger sees one name only. */

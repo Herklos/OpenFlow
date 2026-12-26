@@ -52,6 +52,8 @@ export type FlowDef = {
   timeout_ms?: number
   budget?: Budget
   triggers: Trigger[]
+  /** Runs with the same value of `key` go on one after another, or with `skip` the later ones are not started. */
+  one_at_a_time?: { key: string; else: "wait" | "skip" }
   /** Default: one `graph` screen. */
   screens?: Screen[]
   /** Expressions or templates over node outputs. Default: outputs of the nodes with no outgoing forward edge. */
