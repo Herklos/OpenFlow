@@ -5,6 +5,7 @@ import { stripBom } from "../../files/csv.ts"
 import { readTable } from "../../files/table.ts"
 import type { Json, KindDef } from "../../types.ts"
 import { RecordError } from "../store.ts"
+import { MARK } from "./export.ts"
 
 /** `row` as a spreadsheet numbers it (the first row of names is 1); for JSON the place in the list, from 1. */
 export type ImportRow = { row: number; values: Record<string, Json> }
@@ -37,8 +38,9 @@ export function mapColumns(def: KindDef, columns: string[], map: Record<string, 
   }
   const out = columns.map((column) => {
     if (Object.hasOwn(map, column)) return { column, field: map[column] || null }
-    const exact = all.find((t) => t.field === column)
-    const close = exact ?? all.find((t) => t.names.some((name) => plain(name) === plain(column)))
+    const bare = column.endsWith(MARK) ? column.slice(0, -MARK.length) : column
+    const exact = all.find((t) => t.field === bare)
+    const close = exact ?? all.find((t) => t.names.some((name) => plain(name) === plain(bare)))
     // A column that was mapped elsewhere keeps its place.
     return { column, field: close && !Object.values(map).includes(close.field) ? close.field : null }
   })

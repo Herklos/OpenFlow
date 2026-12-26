@@ -11,7 +11,7 @@ import { CliError, findRun, pairs, parse, projectConfig, projectRoot, QUEUED, US
 import { fieldValue, treeOf } from "./follow.ts"
 import { applyHere, carry, decideCommand, openHost } from "./hosting.ts"
 
-type Owned = Exclude<Gesture, { type: "start" | "record" | "import" }>
+type Owned = Exclude<Gesture, { type: "start" | "record" | "import" | "forget" | "eval_add" }>
 
 async function send(context: Context, root: string, gesture: Owned, done: string): Promise<number> {
   const running = hostStatus(root).running
@@ -52,27 +52,30 @@ function below(root: string, run: RunState, node: string, index?: number): NeedI
 const commands = (needs: NeedItem[]) => needs.map((need) => `  ${decideCommand(need)}`)
 
 /** The one question meant. Without `node`: the only one waiting in the run and its subflows. */
-function question(root: string, run: RunState, node: string | undefined, index: number | undefined): NeedItem {
+function question(root: string, run: RunState, node: string | undefined, index: number | undefined, all = false): NeedItem {
   const tree = new Set(treeOf(root, run.id).map((r) => r.id))
   const inTree = readNeeds(root).filter((need) => tree.has(need.run) && (index === undefined || need.index === index))
   let asking = node === undefined ? inTree : inTree.filter((need) => need.run === run.id && need.node === node)
-  if (node !== undefined && asking.length > 1) throw new CliError(`${node} asks for ${asking.length} items: name one with --index`)
+  if (node !== undefined && asking.length > 1 && !all) throw new CliError(`${node} asks for ${asking.length} items: name one with --index, or answer them all with --all`)
   // The flow node that called, else the node of that name in a subflow: `last` names the top run.
   if (node !== undefined && !asking.length) asking = below(root, run, node, index)
   if (node !== undefined && !asking.length) asking = inTree.filter((need) => need.node === node)
   if (!asking.length) throw new CliError(node === undefined ? `nothing in ${run.id} waits for a decision` : `${node} in ${run.id} is not waiting for a decision`)
+  if (all && asking.every((n) => n.run === asking[0]!.run && n.node === asking[0]!.node)) return asking[0]!
   if (asking.length > 1) throw new CliError([`${asking.length} questions wait ${node === undefined ? `in ${run.id}` : `below ${node}`}: answer one of them`, ...commands(asking)].join("\n"))
   return asking[0]!
 }
 
 export const decide: Command = (context, argv) => {
-  const args = parse(argv, { note: "string", field: "list", index: "string", detach: "boolean" }, 2, 3, USAGE.decide)
+  const args = parse(argv, { note: "string", field: "list", index: "string", detach: "boolean", all: "boolean" }, 2, 3, USAGE.decide)
   const root = projectRoot(context.cwd)
   const ref = args.args[0]!
   const choice = args.args.at(-1)!
   const node = args.args.length === 3 ? args.args[1] : undefined
   const run = findRun(root, ref)
-  const need = question(root, run, node, whole(args.text("index"), "--index"))
+  const all = args.flag("all")
+  if (all && args.text("index") !== undefined) throw new CliError("--all answers every item, so it takes no --index")
+  const need = question(root, run, node, whole(args.text("index"), "--index"), all)
   const target = need.run === run.id ? run : findRun(root, need.run)
   const options = need.request.options.map((o) => o.id)
   if (!options.includes(choice)) throw new CliError(`choose one of: ${options.join(", ")}`)
@@ -83,9 +86,10 @@ export const decide: Command = (context, argv) => {
   // The visit makes a late answer stale instead of answering a question not yet asked.
   const gesture: Owned = {
     type: "decide", run: need.run, node: need.node, choice, visit: target.nodes[need.node]!.visit, by: "owner", fields,
-    ...(need.index === undefined ? {} : { index: need.index }), ...(args.text("note") === undefined ? {} : { note: args.text("note")! }),
+    ...(need.index === undefined ? {} : { index: need.index }), ...(all ? { all: true } : {}), ...(args.text("note") === undefined ? {} : { note: args.text("note")! }),
   }
-  const done = `${target === run ? "" : `${need.run} `}${need.node}: ${choice}`
+  const items = all ? readNeeds(root).filter((n) => n.run === need.run && n.node === need.node && n.request.kind === need.request.kind).length : 0
+  const done = `${target === run ? "" : `${need.run} `}${need.node}: ${choice}${items > 1 ? ` for ${items} items` : ""}`
   return move(context, root, run, gesture, done, args.flag("detach"))
 }
 

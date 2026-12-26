@@ -144,7 +144,13 @@ export function readGesture(value: unknown): HostGesture {
   }
   if (g.type === "start") return { type: "start", flow: text("flow", FLOW_NAME), inputs: map("inputs") ?? {}, run: optional("run", RUN_ID), title: optional("title"), trigger: "manual" }
   const run = text("run", RUN_ID)
-  if (g.type === "decide") return { type: "decide", run, node: text("node", node), index: whole("index"), visit: whole("visit"), choice: text("choice"), note: optional("note", undefined, 20_000), fields: map("fields"), by: "you" }
+  if (g.type === "eval_add") {
+    const omit = g.omit
+    if (omit !== undefined && !(Array.isArray(omit) && omit.length <= 100 && omit.every((name) => typeof name === "string" && name.length <= 100))) throw bad("`omit` must be a list of names.")
+    return { type: "eval_add", run, node: text("node", node), eval: optional("eval", /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/), ...(omit ? { omit: omit as string[] } : {}) }
+  }
+  if (g.type === "decide" && g.all !== undefined && typeof g.all !== "boolean") throw bad("`all` must be true or false.")
+  if (g.type === "decide") return { type: "decide", run, node: text("node", node), index: whole("index"), visit: whole("visit"), choice: text("choice"), note: optional("note", undefined, 20_000), fields: map("fields"), by: "you", ...(g.all ? { all: true } : {}) }
   if (g.type === "say") return { type: "say", run, node: text("node", node), index: whole("index"), text: text("text", undefined, 20_000) }
   if (g.type === "cancel") return { type: "cancel", run, note: optional("note", undefined, 20_000) }
   if (g.type === "pause" || g.type === "resume") return { type: g.type, run }

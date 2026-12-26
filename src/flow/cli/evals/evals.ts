@@ -1,7 +1,7 @@
 // `openflow eval`: is a new prompt or a cheaper model as good? Nothing is asked of a model before a person agreed.
 import { isAbsolute, join, relative, resolve } from "node:path"
 import { catalogOf } from "../../catalog/cache.ts"
-import { addCase } from "../../evals/add.ts"
+import { addCase, type AddOptions } from "../../evals/add.ts"
 import { listEvals } from "../../evals/file.ts"
 import { EvalError, loadEval, planEval, type Plan } from "../../evals/plan.ts"
 import { compareResults } from "../../evals/compare.ts"
@@ -46,15 +46,16 @@ function totals(result: Parameters<typeof summarize>[0]) {
   return { passed: cells.reduce((s, c) => s + c.passed, 0), ran: cells.reduce((s, c) => s + c.passed + c.failed, 0) }
 }
 
-function add(context: Context, root: string, args: string[], into: string | undefined, json: boolean): number {
+function add(context: Context, root: string, args: string[], into: string | undefined, json: boolean, options: AddOptions): number {
   if (args.length !== 2) throw new CliError("usage: openflow eval add <run> <node> [--eval name]")
-  const added = addCase(root, findRun(root, args[0]!), args[1]!, into)
+  const added = addCase(root, findRun(root, args[0]!), args[1]!, into, options)
   if (json) context.out(JSON.stringify(added, null, 2))
   else {
     context.out(`${added.created ? "wrote" : "added to"} ${added.file}: case "${added.case}"`)
     context.out(added.verified
       ? `its checks hold what a person corrected: ${added.corrected.join(", ")}`
       : "nobody corrected this answer: its checks only repeat what the model said, so read and edit them")
+    context.out(`it holds the inputs ${added.inputs.join(", ") || "(none)"} and the answers of ${added.nodes.join(", ") || "no other node"}${added.left_out.length ? `; left out: ${added.left_out.join(", ")}` : ""}`)
     context.out("this file goes into git with the inputs of a real run: remove names and other personal data before you commit it")
     context.out(`next: openflow eval ${added.name} --dry-run`)
   }
@@ -93,13 +94,13 @@ async function prepare(root: string, name: string, args: ReturnType<typeof parse
 }
 
 export const evaluate: Command = async (context, argv) => {
-  const args = parse(argv, { models: "string", prompts: "string", repeat: "string", "max-cost": "string", yes: "boolean", "dry-run": "boolean", json: "boolean", eval: "string" }, 0, 3, USAGE.eval)
+  const args = parse(argv, { models: "string", prompts: "string", repeat: "string", "max-cost": "string", yes: "boolean", "dry-run": "boolean", json: "boolean", eval: "string", omit: "list", keep: "list" }, 0, 3, USAGE.eval)
   const root = projectRoot(context.cwd)
   const [name, ...rest] = args.args
   const json = args.flag("json")
   try {
     if (name === undefined) return listAll(context, root, json)
-    if (name === "add") return add(context, root, rest, args.text("eval"), json)
+    if (name === "add") return add(context, root, rest, args.text("eval"), json, { omit: args.list("omit"), keep: args.list("keep") })
     if (name === "compare") return compare(context, root, rest, json)
     if (rest.length) throw new CliError(`usage: openflow ${USAGE.eval}`)
     const maxCost = number(args.text("max-cost"), "--max-cost", 0)

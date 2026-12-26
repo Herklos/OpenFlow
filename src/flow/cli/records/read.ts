@@ -10,6 +10,7 @@ import { CliError, oneLine, parse, projectRoot, USAGE, whole, type Command } fro
 import { knowledge } from "../knowledge/search.ts"
 import { transfer } from "../transfer/records.ts"
 import { defOf, kindsOf, line, plain, printProblems } from "./common.ts"
+import { personal } from "./personal.ts"
 
 export const kinds: Command = (context, argv) => {
   const args = parse(argv, { json: "boolean" }, 0, 0, USAGE.kinds)
@@ -40,6 +41,7 @@ const joinSort = (argv: string[]) => argv.flatMap((arg, i) => (argv[i - 1] === "
 
 export const records: Command = (context, argv) => {
   if (argv[0] && Object.hasOwn(transfer, argv[0])) return transfer[argv[0]]!(context, argv.slice(1))
+  if (argv[0] && Object.hasOwn(personal, argv[0])) return personal[argv[0]]!(context, argv.slice(1))
   const args = parse(joinSort(argv), { where: "string", sort: "string", limit: "string", json: "boolean" }, 0, 2, USAGE.records)
   const root = projectRoot(context.cwd)
   const [first, second] = args.args

@@ -6,6 +6,7 @@ import { didYouMean } from "../def/check.ts"
 import { equal } from "../def/expr-eval.ts"
 import type { Json, KindDef, LoadedKind } from "../types.ts"
 import { checkValue, isEmpty, linksOf } from "./fields.ts"
+import { forgottenIds } from "./forgotten.ts"
 import { changedFile, newFile, readBody, storedBody, type Source } from "./format.ts"
 import { backlinks, linkProblem } from "./links.ts"
 import { appendLog, changesBetween, logPath, MAX_NOTE, readLog, type LogEntry } from "./log.ts"
@@ -38,7 +39,7 @@ function checkTitle(title: Json | undefined): string {
 function checkFieldValues(writer: Writer, def: KindDef, fields: Record<string, Json>) {
   const names = Object.keys(def.fields)
   for (const [name, value] of Object.entries(fields)) {
-    if (!Object.hasOwn(def.fields, name)) throw bad(`kind "${def.name}" has no field "${name}"${didYouMean(name, [...names, "title", "status"])}: it has ${names.join(", ") || "none"}`)
+    if (!Object.hasOwn(def.fields, name)) throw bad(`kind "${def.name}" has no field "${name}"${didYouMean(name, [...names, "title", "status"])}: it has ${names.join(", ") || "none"}. The title of a record is \`title\``)
     const spec = def.fields[name]!
     if (isEmpty(value)) {
       if (spec.required) throw bad(`field "${name}" is required and cannot be empty`)
@@ -78,7 +79,7 @@ function logChange(writer: Writer, kind: string, id: string, entry: Pick<LogEntr
 
 /** What an earlier visit of this node, item and run made: the latest one from `since` on. */
 function madeBefore(records: StoredRecord[], at: Source, since: number): StoredRecord | undefined {
-  const same = records.filter(({ source: s }) => s && s.run === at.run && s.node === at.node && s.index === at.index && s.visit >= since && s.visit <= at.visit)
+  const same = records.filter(({ source: s }) => s && (at.via ? s.via === at.via : s.run === at.run) && s.node === at.node && s.index === at.index && s.visit >= since && s.visit <= at.visit)
   return same.sort((a, b) => b.source!.visit - a.source!.visit)[0]
 }
 
@@ -104,9 +105,12 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   const def = pickKind(writer.kinds, kind)
   if (source) {
     const made = madeBefore(listRecords(writer.root, kind, writer.kinds).records, source, since)
-    if (made) return made.source!.visit === source.visit ? made : retake(writer, def, made, values)
+    if (made) return made.source!.visit === source.visit && made.source!.run === source.run ? made : retake(writer, def, made, values)
   }
   const given = separate(values)
+  // Said before what is missing: a misspelt name is often why something is.
+  const unknown = Object.keys(given.fields).filter((name) => !Object.hasOwn(def.fields, name))
+  if (unknown.length) checkFieldValues(writer, def, Object.fromEntries(unknown.map((name) => [name, given.fields[name]!])))
   const fields: Record<string, Json> = {}
   for (const [name, spec] of Object.entries(def.fields)) {
     const value = given.fields[name] ?? (spec.type === "link" ? undefined : spec.default)
@@ -120,7 +124,9 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   kindDir(writer.root, kind)
   // A history left without its record keeps its id, so that no record takes over another's past.
   const taken = fileNames(writer.root, kind, true).filter((name) => name.startsWith(`${def.prefix}-`)).map((name) => idNumber(name.split(".")[0]!))
-  let number = Math.max(0, ...taken.filter(Number.isSafeInteger))
+  // A forgotten id is not given again: old runs and links would point at someone else.
+  const gone = forgottenIds(writer.root).filter((f) => f.id.startsWith(`${def.prefix}-`)).map((f) => idNumber(f.id))
+  let number = Math.max(0, ...taken.filter(Number.isSafeInteger), ...gone)
   for (;;) {
     const id = `${def.prefix}-${++number}`
     if (!publish(recordPath(writer.root, kind, id), text, false)) continue
@@ -202,7 +208,7 @@ export function addNote(writer: Writer, kind: string, id: string, text: Json | u
   if (!note.trim()) throw bad("a note needs text")
   if (note.length > MAX_NOTE) throw bad(`a note is at most ${MAX_NOTE} characters, this one has ${note.length}`)
   const written = source && readLog(writer.root, kind, id).entries.some(({ type, source: s, text: t }) =>
-    type === "note" && s && s.run === source.run && s.node === source.node && s.index === source.index && (s.visit === source.visit || (s.visit >= since && s.visit < source.visit && t === note)))
+    type === "note" && s && (source.via ? s.via === source.via : s.run === source.run) && s.node === source.node && s.index === source.index && ((s.visit === source.visit && s.run === source.run) || (s.visit >= since && s.visit <= source.visit && t === note)))
   if (!written) appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, type: "note", text: note, ...(source ? { source } : {}) })
   return record
 }

@@ -59,6 +59,8 @@ export type NodeMeta = {
 
 export type Fold = {
   run: RunState
+  /** In a subflow: the calls that led to it, which a rerun of the parent keeps. */
+  via?: string
   nodes: Record<string, NodeMeta>
   /** Nodes that must start regardless of their incoming edges (loop targets and retries). */
   forced: string[]
@@ -92,7 +94,7 @@ export function createFold(first: FlowEvent, id: string): Fold {
     trigger: d.trigger ?? "manual", nodes: {}, edges: {}, usage: {}, created_at: first.ts, seq: first.seq,
   }
   if (d.cause) run.cause = d.cause
-  const fold: Fold = { run, nodes: {}, forced: [], started: false, paused: false, children: [], baseline: {}, at: first.ts }
+  const fold: Fold = { run, ...((d as { via?: string }).via ? { via: (d as { via?: string }).via } : {}), nodes: {}, forced: [], started: false, paused: false, children: [], baseline: {}, at: first.ts }
   for (const node of d.def.nodes) {
     run.nodes[node.id] = freshNode(node.id)
     fold.nodes[node.id] = freshMeta()

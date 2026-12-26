@@ -153,7 +153,7 @@ function listKind(root: string, def: KindDef, out: Listed) {
 function orphans(root: string, kinds: LoadedKind[]): RecordProblem[] {
   let folders: string[]
   try {
-    folders = readdirSync(join(root, ".flows", "records"), { withFileTypes: true }).filter((e) => !e.name.startsWith(".") && !kinds.some((k) => k.name === e.name && k.def)).map((e) => e.name)
+    folders = readdirSync(join(root, ".flows", "records"), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".") && !kinds.some((k) => k.name === e.name && k.def)).map((e) => e.name)
   } catch {
     return []
   }

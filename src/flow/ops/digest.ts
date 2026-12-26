@@ -4,6 +4,8 @@ import { headline } from "../cli/common.ts"
 import { mask } from "../connect/mask.ts"
 import { usd } from "../limits/price.ts"
 import { basename, resolve } from "node:path"
+import { dueToDelete } from "../privacy/retention.ts"
+import { hiding } from "../privacy/fields.ts"
 import { answeredByRules, type Answered } from "../rules/log.ts"
 import { listRuns, readEvents, readNeeds, runIds } from "../run/read.ts"
 import type { Usage } from "../types.ts"
@@ -17,6 +19,8 @@ export type Digest = {
   waiting: { run: string; flow: string; title?: string; node: string; index?: number; assignee?: string; due?: string; late: boolean; asks: string }[]
   failed: { run: string; flow: string; title?: string; node?: string }[]
   spent: { cost_usd: number; tokens: number }
+  /** Records past the `keep_for` of their kind. */
+  due_to_delete?: number
   rules: { rule: string; run: string; flow: string; node: string; choice: string }[]
   /** The same in words, to send as it is. */
   text: string
@@ -54,6 +58,7 @@ function words(d: Omit<Digest, "text">): string {
     ...section(`failed: ${d.failed.length}`, d.failed, where),
     ...section(`answered by rules: ${d.rules.length}`, d.rules, (r) => `${r.rule} chose ${r.choice}: ${where(r)}`),
     ...(d.spent.cost_usd || d.spent.tokens ? [`spent: ${usd(d.spent.cost_usd)}, ${d.spent.tokens} tokens`] : []),
+    ...(d.due_to_delete ? [`records past their keep_for: ${d.due_to_delete} (openflow records due-to-delete)`] : []),
     ...(d.waiting.length ? ["openflow needs"] : []),
   ].join("\n")
 }
@@ -63,16 +68,17 @@ export function buildDigest(root: string, since: string, now: Date, only?: strin
   const flows = only && new Set(only)
   const wanted = (flow: string) => !flows || flows.has(flow)
   const at = now.toISOString()
-  const waiting = readNeeds(root).filter((n) => wanted(n.flow)).map((n) => ({
-    run: n.run, flow: n.flow, title: n.title, node: n.node, index: n.index, assignee: n.request.assignee, due: n.request.due,
-    late: !!n.request.due && n.request.due <= at, asks: mask(headline(n.request.prompt, 100)),
+  const waiting = readNeeds(root).filter((n) => wanted(n.flow)).map((n) => ({ ...n, hidden: hiding(root, n.run) })).map((n) => ({
+    run: n.run, flow: n.flow, title: n.title && n.hidden(n.title), node: n.node, index: n.index, assignee: n.request.assignee, due: n.request.due,
+    late: !!n.request.due && n.request.due <= at, asks: mask(headline(n.hidden(n.request.prompt), 100)),
   }))
   const failed = listRuns(root)
     .filter((r) => r.status === "failed" && !r.parent && wanted(r.flow) && (r.ended_at ?? "") >= since)
-    .map((r) => ({ run: r.id, flow: r.flow, title: r.title, node: r.error?.node }))
+    .map((r) => ({ run: r.id, flow: r.flow, title: r.title && hiding(root, r.id)(r.title), node: r.error?.node }))
   const rules = answeredByRules(root, since).filter((a) => wanted(a.flow)).map(({ rule, run, flow, node, choice }: Answered) => ({ rule, run, flow, node, choice }))
   const spent = spentSince(root, since, flows)
-  if (!waiting.length && !failed.length && !rules.length && !spent.cost_usd && !spent.tokens) return
-  const body = { id: `d-${at}`, event: "digest" as const, at, since, project: basename(resolve(root)), waiting, failed, spent, rules, hint: "openflow needs" }
+  const due = dueToDelete(root, now).length
+  if (!waiting.length && !failed.length && !rules.length && !spent.cost_usd && !spent.tokens && !due) return
+  const body = { id: `d-${at}`, event: "digest" as const, at, since, project: basename(resolve(root)), waiting, failed, spent, rules, ...(due ? { due_to_delete: due } : {}), hint: "openflow needs" }
   return { ...body, text: words(body) }
 }

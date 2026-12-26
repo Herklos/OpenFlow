@@ -2,6 +2,8 @@
 import { missingRecord, recordTitle } from "../records/inputs.ts"
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
+import { applyEvalAdd } from "../evals/add.ts"
+import { applyForget } from "../privacy/forget.ts"
 import { applyRecord } from "../records/gesture.ts"
 import { applyImport } from "../records/transfer/apply.ts"
 import { endChat, retryChats, say } from "../talk/gesture.ts"
@@ -35,9 +37,11 @@ export function applyGesture(host: GestureHost, gesture: Gesture, sentAt?: numbe
   if (gesture.type === "retry") return retry(host, gesture)
   if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now())
   if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now())
+  if (gesture.type === "forget") return applyForget(host.options.root, gesture.id, host.now())
+  if (gesture.type === "eval_add") return applyEvalAdd(host.options.root, gesture, (id) => host.lookup(id))
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)
-  if (gesture.type === "decide") return decide(host, live, gesture, sentAt)
+  if (gesture.type === "decide") return gesture.all ? decideAll(host, live, gesture, sentAt) : decide(host, live, gesture, sentAt)
   if (gesture.type === "say") return say(host, live, gesture)
   if (gesture.type === "cancel") {
     finishRun(host, live, "cancelled", { code: "cancelled", message: gesture.note ?? "cancelled" })
@@ -90,6 +94,7 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
     return no("stale", taken ? `${first}: "${String(taken.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
   }
   const request = unit.request
+  if (gesture.since !== undefined && gesture.since !== request.since) return no("stale", `"${gesture.node}" asks something else now: read it, then answer`)
   // A second click, or an answer that waited: the agent has asked something else since, with other arguments.
   if (request.kind === "tool" && sentAt !== undefined && sentAt < Date.parse(request.since)) return no("stale", `"${gesture.node}" asks about another call now: read it, then answer`)
   const option = request.options.find((o) => o.id === gesture.choice)
@@ -103,6 +108,24 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner", ...(gesture.rule ? { rule: gesture.rule } : {}), ...(request.picking ? { picking: true } : {}) })
   if (request.kind === "tool") answer(live, { node: gesture.node, visit: state.visit, index: unit.index, attempt: unit.attempts }, gesture.choice === "allow", gesture.note)
   return { ok: true, run: live.id }
+}
+
+/** After a crash each item of a fan-out asks its own question: one answer for those of the same kind with the same choices. */
+function decideAll(host: GestureHost, live: Live, gesture: Extract<Gesture, { type: "decide" }>, sentAt?: number): Applied {
+  const asking = Object.values(live.fold.nodes[gesture.node]?.units ?? {}).filter((u) => u.request)
+  const first = asking.find((u) => u.index === gesture.index) ?? asking[0]
+  const same = (u: Unit) => u.request!.kind === first!.request!.kind && u.request!.options.map((o) => o.id).join() === first!.request!.options.map((o) => o.id).join()
+  const { all, index, since, ...one } = gesture
+  if (!first) return decide(host, live, one, sentAt)
+  // Each call has arguments of its own: one yes must not send those nobody read.
+  if (first.request!.kind === "tool" && gesture.choice === "allow") return no("one_by_one", `"${gesture.node}" asks to send several things: allow each one after reading it`)
+  let answered = 0
+  for (const unit of asking.filter(same)) {
+    const result = decide(host, live, { ...one, ...(unit.index === undefined ? {} : { index: unit.index }) }, sentAt)
+    if (!result.ok) return answered ? { ...result, message: `${answered} answered, then: ${result.message}` } : result
+    answered++
+  }
+  return { ok: true, run: live.id, data: { answered } }
 }
 
 function retry(host: GestureHost, gesture: Extract<Gesture, { type: "retry" }>): Applied {

@@ -4,8 +4,12 @@ import { join } from "node:path"
 import { acquireLock, LockHeld, type Lock } from "../../../lock.ts"
 import { gestureResult, inboxDir, MAX_BYTES, sendGesture } from "../../host/inbox.ts"
 import { applyRecord, type RecordGesture } from "../../records/gesture.ts"
+import { applyForget } from "../../privacy/forget.ts"
 import { applyImport, type ImportGesture } from "../../records/transfer/apply.ts"
 import type { Applied } from "../../run/index.ts"
+import type { Gesture } from "../../types.ts"
+
+type ForgetGesture = Extract<Gesture, { type: "forget" }>
 
 const WAIT_MS = 15_000
 const IMPORT_WAIT_MS = 120_000
@@ -20,7 +24,7 @@ function tryLock(root: string): Lock | undefined {
  * Undefined when the holder did not answer: the change stays in the inbox for the next host.
  * The holder may be another command, which reads no inbox: then the change is taken back and applied here.
  */
-export async function writeRecord(root: string, gesture: RecordGesture | ImportGesture, waitMs = gesture.type === "import" ? IMPORT_WAIT_MS : WAIT_MS): Promise<Applied | undefined> {
+export async function writeRecord(root: string, gesture: RecordGesture | ImportGesture | ForgetGesture, waitMs = gesture.type === "record" ? WAIT_MS : IMPORT_WAIT_MS): Promise<Applied | undefined> {
   const end = Date.now() + waitMs
   let sent: string | undefined
   for (;;) {
@@ -32,6 +36,7 @@ export async function writeRecord(root: string, gesture: RecordGesture | ImportG
           if (answered) return answered
           rmSync(join(inboxDir(root), `${sent}.json`), { force: true })
         }
+        if (gesture.type === "forget") return applyForget(root, gesture.id, new Date())
         return gesture.type === "import" ? applyImport(root, gesture, new Date()) : applyRecord(root, gesture, new Date())
       } finally {
         lock.release()

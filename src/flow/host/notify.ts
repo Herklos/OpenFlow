@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto"
 import { basename, resolve } from "node:path"
 import { isQuiet } from "../ops/quiet.ts"
+import { hide, runNeedles } from "../privacy/fields.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
 import type { FlowEvent, HumanRequest, Notify, NotifyOn, RunState } from "../types.ts"
 import { deliver } from "./send.ts"
@@ -37,7 +38,7 @@ function payload(root: string, run: RunState, event: FlowEvent): Notification | 
   const d = event.data as { node?: string; index?: number; request?: HumanRequest; status?: string; reason?: string; providers?: string[]; first?: boolean }
   const base = {
     id: `n-${run.id}-${event.seq}`, at: event.ts, project: basename(resolve(root)), run: run.id, flow: run.flow,
-    flow_title: run.def.title, title: run.title,
+    flow_title: run.def.title, title: run.title && hide(runNeedles(root, run), run.title),
   }
   // A conversation is told of once, and again only for what needs attention: not at every reply.
   if (event.type === "node_waiting" && d.request?.chat && !d.request.chat.notify) return

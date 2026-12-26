@@ -13,7 +13,7 @@ import { fail, messageOf, type Outcome } from "./outcome.ts"
 
 const FIND_LIMIT = 100
 
-export type RecordJob = { root: string; node: RecordNode; run: string; visit: number; /** The first visit whose records `create` takes over. */ since?: number; index?: number; scope: Scope; now: Date }
+export type RecordJob = { root: string; node: RecordNode; run: string; visit: number; /** The first visit whose records `create` takes over. */ since?: number; /** In a subflow: see `Source.via`. */ via?: string; index?: number; scope: Scope; now: Date }
 
 /** A record as a node's output: what is on disk, without the bookkeeping. */
 const output = ({ source, broken, ...record }: StoredRecord): Json => record as unknown as Json
@@ -50,7 +50,7 @@ function perform(job: RecordJob): Json {
     return found.map(output)
   }
   const { id, values, text } = renderValues(node, scope)
-  const source = { run: job.run, node: node.id, index: job.index, visit: job.visit }
+  const source = { run: job.run, node: node.id, index: job.index, visit: job.visit, ...(job.via ? { via: job.via } : {}) }
   if (node.action === "create" && node.key !== undefined) {
     const { record, created, others } = upsertRecord(writer, node.kind, node.key, values, source, job.since ?? 1)
     note(job, others.length ? [`updated ${record.id}; ${others.join(", ")} have the same ${node.key} too`] : [])

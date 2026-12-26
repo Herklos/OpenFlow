@@ -11,7 +11,7 @@ import { RESERVED } from "./fields.ts"
 export const KIND_NAME = /^[a-z][a-z0-9_-]{0,63}$/
 const PREFIX = /^[A-Z][A-Z0-9]{0,9}$/
 /** `openflow records check`, `import` and `export` are commands. */
-const TAKEN_NAMES = ["check", "import", "export"]
+const TAKEN_NAMES = ["check", "import", "export", "forget", "about", "purge", "due-to-delete"]
 
 function statuses(problems: Problems, raw: Json | undefined): RecordStatus[] {
   if (!Array.isArray(raw) || !raw.length) {
@@ -54,7 +54,7 @@ function field(problems: Problems, name: string, raw: Json): FieldSpec {
     else if (deadline && spec.format !== "date" && spec.format !== "datetime") problems.error(at(where, "deadline"), "only goes with `format: date` or `datetime`")
     return deadline === true ? { ...spec, deadline } : spec
   }
-  knownKeys(problems, where, raw, ["type", "kind", "many", "description", "required"])
+  knownKeys(problems, where, raw, ["type", "kind", "many", "description", "required", "personal"])
   const reader = new Reader(problems, where, raw)
   const kind = reader.string("kind")
   if (kind === undefined) problems.error(at(where, "kind"), "is required: the kind the link points to")
@@ -65,11 +65,28 @@ function field(problems: Problems, name: string, raw: Json): FieldSpec {
   if (description !== undefined) spec.description = description
   const required = reader.boolean("required")
   if (required !== undefined) spec.required = required
+  if (reader.boolean("personal")) spec.personal = true
   return spec
 }
 
+function retention(problems: Problems, top: Reader, def: KindDef) {
+  const keep = top.string("keep_for")
+  const after = top.string("after")
+  if (keep === undefined) {
+    if (after !== undefined) problems.error("after", "only goes with `keep_for`, such as `keep_for: 180d`")
+    return
+  }
+  const days = /^([1-9]\d{0,4})d$/.exec(keep.trim())
+  if (!days) return problems.error("keep_for", 'must be a number of days such as "180d"')
+  def.keep_for_days = Number(days[1])
+  if (after === undefined) return
+  const dates = Object.entries(def.fields).flatMap(([name, spec]) => (spec.type === "string" && (spec.format === "date" || spec.format === "datetime") ? [name] : []))
+  if (after !== "status" && after !== "updated" && !dates.includes(after)) problems.error("after", `is updated, status (since the record was done) or a field with format date${didYouMean(after, ["updated", "status", ...dates])}`)
+  def.after = after
+}
+
 function build(problems: Problems, raw: Record<string, Json>, name: string): KindDef {
-  knownKeys(problems, "", raw, ["version", "name", "title", "description", "prefix", "statuses", "fields", "title_field"])
+  knownKeys(problems, "", raw, ["version", "name", "title", "description", "prefix", "statuses", "fields", "title_field", "keep_for", "after"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== 1) problems.error("version", 'must be 1: add "version: 1"')
   if (top.get("name") !== undefined && top.get("name") !== name) problems.error("name", `the file name is the kind name, "${name}"`)
@@ -84,6 +101,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string): Kin
   if (title !== undefined) def.title = title
   const description = top.string("description")
   if (description !== undefined) def.description = description
+  retention(problems, top, def)
   return def
 }
 

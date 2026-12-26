@@ -119,7 +119,7 @@ export type FlowEvent = { seq: number; ts: string; type: string; data: Record<st
 // ---- owner gestures: files in .flows/inbox/, applied by the process that holds .flows/.lock ----------------
 export type Gesture =
   | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" | "webhook" }
-  | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string; /** The rule of rules.yaml that answered. Only the host sets it: the inbox refuses it. */ rule?: string }
+  | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string; /** `since` of the question that was read. When it asks something else by now, the answer is refused. */ since?: string; /** Also every other item of the node that asks the same. */ all?: boolean; /** The rule of rules.yaml that answered. Only the host sets it: the inbox refuses it. */ rule?: string }
   | { type: "cancel"; run: string; note?: string }
   | { type: "pause"; run: string }
   | { type: "resume"; run: string }
@@ -129,5 +129,9 @@ export type Gesture =
   | { type: "say"; run: string; node: string; index?: number; text: string }
   /** Rows from a file, made or matched by `key`. `delimiter` is set for CSV, whose values are text. */
   | { type: "import"; kind: string; rows: { row: number; values: Record<string, Json> }[]; key?: string; skip_invalid?: boolean; delimiter?: string }
+  /** `records forget`: the record, its history, and the runs that hold it. */
+  | { type: "forget"; id: string }
+  /** A real run kept as an evaluation case. `omit` names inputs and nodes to leave out. */
+  | { type: "eval_add"; run: string; node: string; eval?: string; omit?: string[] }
   /** A person's change to a record. `base` is the hash they saw; a `note` with `text` needs none. */
   | { type: "record"; action: "create" | "update" | "delete" | "note"; text?: string; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }
