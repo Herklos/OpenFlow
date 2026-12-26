@@ -18,7 +18,7 @@ export type Palette = {
 
 export const light: Palette = {
   panel: "#E6EBE7", plate: "#FAFCFA", groove: "#CBD4CE", ink: "#15201B", ink2: "#4A5852", onInk: "#FAFCFA", hover: "#DCE3DE",
-  running: "#1557D6", waiting: "#8F5A00", waitingFill: "#FFD978", done: "#1B7446", failed: "#BE2A1C",
+  running: "#1557D6", waiting: "#875500", waitingFill: "#FFD978", done: "#196E42", failed: "#BE2A1C",
 }
 
 export const dark: Palette = {

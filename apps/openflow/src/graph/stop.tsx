@@ -55,7 +55,7 @@ export function Stop({ node, state, mark, lit, box, selected, target, problems, 
       >
         <TypeIcon type={node.type} />
         <span className="of-stop-text">
-          <span className="of-stop-title">{title}</span>
+          <span className="of-stop-title">{title}</span>{" "}
           <span className="of-stop-sub">
             {status && status !== "pending" ? <><Status status={status} size={12} label={chosen} />{extra ? <span>{extra}</span> : null}</> : <span>{detail}</span>}
             {status === "pending" ? <span className="of-hidden">Not started</span> : null}

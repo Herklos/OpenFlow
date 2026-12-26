@@ -24,8 +24,8 @@ Chrome is monochrome. Buttons, selection, focus and links use ink. A hue on scre
 | ink | `#15201B` | `#E9F0EC` | text, primary buttons, lit track |
 | ink 2 | `#4A5852` | `#A9B8B0` | secondary text |
 | running | `#1557D6` | `#7FB0FF` | work in progress |
-| waiting | `#8F5A00` on `#FFD978` | `#FFD978` on `#4A3A10` | a person is needed; the only filled hue |
-| done | `#1B7446` | `#6CCB97` | succeeded |
+| waiting | `#875500` on `#FFD978` | `#FFD978` on `#4A3A10` | a person is needed; the only filled hue |
+| done | `#196E42` | `#6CCB97` | succeeded |
 | failed | `#BE2A1C` | `#FF8E80` | failed |
 
 State is never colour alone: each has a mark and a word. Text meets 4.5:1; on the waiting fill, words are ink and the mark keeps the hue.

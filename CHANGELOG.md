@@ -25,6 +25,7 @@
 ### Fixed
 - Menus are no longer cut off by the list they are in.
 - A dialog closes when you go back in the browser.
+- Green and amber words keep their contrast on a row under the pointer.
 - The small drawing of a run with branches no longer covers the due date in the waiting list.
 
 ## 0.17.1 - 2026-12-24
