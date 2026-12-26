@@ -91,6 +91,8 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - `data/table`: the one table. It sorts by a column, keeps its header in view, scrolls in its own frame and turns numbers to the right.
 - `forms/table-input`: a table in a form, for rows that a program read and a person corrects. Cells of a spreadsheet are pasted from any cell on, a first row with the names of the columns says which goes where, and a CSV file adds rows. What is wrong is said in its cell once the form was sent. A sum stands under amounts only while every one of them can be read. On a phone each row is a list of named values.
 - `forms/inputs-form`: the one form. Labels come from `title`, else from the name in plain words. Dates, lists of choices, long text and money each have their control. An input with a `kind` is a record, picked by searching its title; when its `when` reads other inputs, the list follows them.
+- `forms/condition-builder`: a condition made of a value, a sign and what it is held against, with "all of" or "any of", said in words by `sayConditions` in `forms/conditions`. An expression it can not hold is edited as text and never rewritten. Rules use it.
+- `forms/alike`: "Also answer the 2 others" under a question that waiting items share. Each item gets its own answer, for the question that was read, and the button says the number.
 - `blocks/split`: a list and what is picked in it, side by side, or one after the other on a phone. Used by Documents and by the waiting list.
 - `blocks/section`: a titled block with an optional link and actions. Used by Overview and by dashboards.
 
@@ -104,7 +106,7 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - `blocks/month`: a month of days, or an agenda on a phone. Runs and records both use it.
 - `records/record-picker`: one record of a kind, held as its id. `records/link-picker` is the same for the link fields of a record, one or many.
 - `forms/resend-dialog`: what a retry would send again, for any button that retries.
-- `settings/kit`: providers that stopped with the button that lets runs use them again (Overview, Needs you, the run and Settings), a meter against a limit, a line to copy, a fold, a state word with its mark, and links to the flows that use something.
+- `settings/kit`: providers that stopped with the button that lets runs use them again (Overview, Needs you, the run and Settings), services that fail when asked for new items (not counted as a question, since nobody has to answer), a meter against a limit, a line to copy, a fold, a state word with its mark, and links to the flows that use something.
 - `edit/ui/steps`: one form per step type, made of the settings controls. A new step type is a form here and an entry in `edit/model/steps.ts`.
 
 **Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, runs and actions (Run a flow, Create a flow, switch theme).
@@ -114,5 +116,6 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - One moment of motion: when a stop finishes, its outgoing track fills towards the next stop in 400 ms. The running stop has a slow pulse on its mark. Both are off under reduced motion.
 - Everything works by keyboard: arrows walk the graph along the track, Enter opens the inspector, Escape closes it, Delete removes in Edit, `⌘Z` undoes, `⌘S` saves.
 - Phones: the stage runs top to bottom, the inspector is a sheet, touch targets are 44 px, and Edit supports adding, connecting by choosing a target from a list, and editing fields.
+- An answer carries the time of the question it was read from. When the question changed, the form starts again and says so, and nothing is sent.
 - An error under a field goes as soon as the field is typed in. A comma before one or two digits is a decimal point.
 - Destructive actions name what they destroy. A button keeps its name in the message that follows it.

@@ -95,6 +95,7 @@
 .of-stopped > div { flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 20px; }
 .of-stopped .title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 15px; font-weight: 600; }
 .of-stopped .more { font-size: 13px; color: var(--ink2); }
+.of-list + .of-list, .of-list + .of-waiting { margin-top: 12px; }
 .of-stopped .wrong { font-weight: 600; color: var(--failed); }
 .of-run-stopped { padding: 12px 16px; border-bottom: 1px solid var(--groove); }
 .of-eval { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

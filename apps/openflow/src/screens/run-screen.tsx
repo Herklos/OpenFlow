@@ -54,6 +54,7 @@ function Header({ run }: { run: RunState }) {
           <span className="id">{run.id}</span>
         </div>
         {run.error ? <Text size={13} tone="failed">{run.error.node ? `${run.error.node}: ` : ""}{errorText(run.error)}</Text> : null}
+        {run.status === "queued" && run.waits_for ? <Text size={13}>Starts when <TextLink href={`/run?id=${encodeURIComponent(run.waits_for)}`}>the run before it</TextLink> has ended: both are about “{run.queue?.key}”, and this flow does one at a time.</Text> : null}
         {run.status === "paused" && run.pause?.message && run.pause.reason !== "provider" ? <Text size={13}>{run.pause.message}</Text> : null}
         {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
       </div>

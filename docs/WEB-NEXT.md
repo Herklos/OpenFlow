@@ -19,7 +19,7 @@ Found by running the sales, operations, legal, people, events and education pack
 | W11 | A stay on a calendar, from one date to another | an `until` field in the engine | S |
 | W10 | A flow drafted from a description | a model, a spending cap | L |
 
-Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18), a flow started for each ticked record (W12).
+Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18), a flow started for each ticked record (W12), rules made in the page, and one answer for requests that ask the same.
 
 ## W11. A stay on a calendar
 
@@ -44,5 +44,6 @@ A person says what should happen in their own words. An agent with the flow refe
 
 ## Waiting for the engine
 
-- Changing rules from the page: they are written in `.flows/rules.yaml`. It would need a save with a `base`, as `/api/flow/config` has.
+- Working days and converters of files are keys of `config.yaml` that `/api/flow/config` does not give yet, so Settings has no fields for them. The address of a domain's calendar has no route.
+- What is past the time it is kept, what is held about a person, and forgetting a record with everything that would go.
 - Turning a run into a case (`openflow eval add`) from the step of a run: it needs a gesture, and a look at what personal data the case would hold.

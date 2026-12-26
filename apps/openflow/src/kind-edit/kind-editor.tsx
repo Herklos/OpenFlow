@@ -109,7 +109,7 @@ function Editor({ name, payload, onExit }: { name: string; payload: KindPayload;
       <Adder label="New status">{(text, clear) => <Button disabled={!text} onPress={() => addStatus(text, clear)}>Add</Button>}</Adder>
       <h2>Fields</h2>
       <PickList picked={field && picked && "index" in picked ? picked.index : null} onPick={(index) => setPicked({ part: "fields", index })} onMove={reorder("fields")} onRemove={drop("fields")}
-        items={fields.map((f) => ({ key: f.name, title: titleOf(f), sub: [shapeName(f.spec), f.spec.deadline === true ? "deadline" : "", f.spec.required === true ? "required" : ""].filter(Boolean).join(", "), wrong: wrong(`fields.${f.name}`) }))} />
+        items={fields.map((f) => ({ key: f.name, title: titleOf(f), sub: [shapeName(f.spec), f.spec.deadline === true ? "deadline" : "", f.spec.required === true ? "required" : "", f.spec.personal === true ? "personal" : ""].filter(Boolean).join(", "), wrong: wrong(`fields.${f.name}`) }))} />
       <Adder label="New field">{(text, clear) => <Menu label="What the new field holds" items={SHAPES.map((s) => ({ label: s.name, hint: "hint" in s ? s.hint : undefined, onSelect: () => add(text || s.name, s.id, clear) }))}>Add</Menu>}</Adder>
     </div>
   )

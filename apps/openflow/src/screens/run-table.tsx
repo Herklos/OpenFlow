@@ -15,6 +15,7 @@ import { Status } from "../ui/status"
 export function runPlace(run: RunSummary, state: RunState | undefined): string {
   const named = (id: string) => { const node = state?.def.nodes.find((n) => n.id === id); return node ? nodeTitle(node) : id }
   if (run.error) return `${run.error.node ? `${named(run.error.node)}: ` : ""}${run.error.message}`
+  if (run.status === "queued" && run.waits_for) return "Behind another run about the same"
   return run.active.map(named).join(", ")
 }
 

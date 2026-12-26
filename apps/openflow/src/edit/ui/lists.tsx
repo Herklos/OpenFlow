@@ -2,11 +2,12 @@
 import { useState } from "react"
 import { parseDocument, stringify } from "yaml"
 import { Button, Input, Select, Switch, TextArea } from "../../ui"
-import { isRaw, type Plain } from "../model/doc.ts"
+import { isRaw, type Plain, type Raw } from "../model/doc.ts"
 import { renameKey, type Path } from "../model/fields.ts"
 import { specMap } from "../model/graph.ts"
 import { fieldsOf, schemaOf, type Field } from "../model/shape.ts"
 import { asText, type Bound } from "./controls"
+import { ColumnsEditor } from "./steps/columns"
 
 const TYPES = [{ value: "string", label: "Text" }, { value: "number", label: "Number" }, { value: "boolean", label: "Yes or no" }, { value: "array", label: "List" }, { value: "object", label: "Object" }]
 const INPUT_TYPES = [...TYPES.slice(0, 3), { value: "json", label: "Any JSON" }]
@@ -22,17 +23,20 @@ function Head({ title, name }: { title: string; name: string }) {
 }
 
 /** A name that is committed when the field is left, so half-typed names never rename anything. */
-function Name({ value, label, onCommit }: { value: string; label: string; onCommit: (next: string) => void }) {
+/** `check` says why a name can not be used: it is shown, and the name is not written. */
+export function Name({ value, label, onCommit, check }: { value: string; label: string; onCommit: (next: string) => void; check?: (next: string) => string | undefined }) {
   const [text, setText] = useState<string | null>(null)
-  const commit = () => { if (text && text !== value) onCommit(text); setText(null) }
+  const bad = text && text !== value ? check?.(text) : undefined
+  const commit = () => { if (bad) return; if (text && text !== value) onCommit(text); setText(null) }
   return (
     <div onBlur={commit}>
       <Input label={label} mono value={text ?? value} onChange={setText} onEnter={commit} />
+      {bad ? <p className="of-ed-error" role="alert">{bad}</p> : null}
     </div>
   )
 }
 
-function ValueText({ value, label, onChange }: { value: Plain | undefined; label: string; onChange: (value: Plain | undefined) => void }) {
+function ValueText({ value, label, placeholder, onChange }: { value: Plain | undefined; label: string; placeholder?: string; onChange: (value: Plain | undefined) => void }) {
   // Numbers, true, false and lists are written as such; everything else is text.
   const [typed, setTyped] = useState<string | null>(null)
   const shown = value === undefined ? "" : typeof value === "string" ? value : JSON.stringify(value)
@@ -42,7 +46,7 @@ function ValueText({ value, label, onChange }: { value: Plain | undefined; label
     try { const parsed = JSON.parse(text) as Plain; if (parsed !== null && typeof parsed !== "string") next = parsed } catch { /* text */ }
     onChange(text === "" ? undefined : next)
   }
-  return <div onBlur={() => setTyped(null)}><Input label={label} value={typed ?? shown} onChange={change} /></div>
+  return <div onBlur={() => setTyped(null)}><Input label={label} placeholder={placeholder} value={typed ?? shown} onChange={change} /></div>
 }
 
 export function ShapeEditor({ bound, path, title, empty = "Free text. Add fields to require a structured answer that later steps can read." }: { bound: Bound; path: Path; title: string; empty?: string }) {
@@ -117,14 +121,16 @@ export function SpecEditor({ bound, name, title, empty, add }: { bound: Bound; n
           <div className="of-ed-item" key={i}>
             <div className="of-ed-cols">
               <Name label="Name" value={key} onCommit={(next) => bound.editor.apply((text) => renameKey(text, bound.target, [name], key, next), `Rename ${key}`)} />
-              <Select label="Type" value={type} options={INPUT_TYPES} onChange={(v) => bound.set([name, key, "type"], v)} />
+              <Select label="Type" value={type} options={name === "fields" ? [...INPUT_TYPES, { value: "table", label: "Table to correct" }] : INPUT_TYPES} onChange={(v) => (v === "table" && spec.columns === undefined ? bound.set([name, key], { ...(spec as Raw), type: v, columns: { column_1: "string" } }, "Ask for a table") : bound.set([name, key, "type"], v))} />
             </div>
             <Input label="Description" placeholder="Description" value={asText(spec.description)} onChange={(v) => bound.set([name, key, "description"], v)} />
-            <ValueText label="Default value" value={spec.default} onChange={(v) => bound.set([name, key, "default"], v)} />
+            <ValueText label="Default value" placeholder={type === "table" ? "Its rows, such as {{ nodes.read.output.lines }}" : "Default value"} value={spec.default} onChange={(v) => bound.set([name, key, "default"], v)} />
+            {type === "table" ? <ColumnsEditor bound={bound} path={[name, key, "columns"]} label={`Columns of ${key}`} /> : null}
             <div className="of-ed-between">
               <Switch label="Required" checked={spec.required === true} onChange={(on) => bound.set([name, key, "required"], on || undefined)} />
               <Button kind="quiet" small label={`Remove ${key}`} onPress={() => bound.set([name, key], undefined, `Remove ${key}`)}>Remove</Button>
             </div>
+            <Switch label="About a person: left out of notifications and knowledge" checked={isRaw(raw) && raw.personal === true} onChange={(on) => bound.set([name, key, "personal"], on || undefined)} />
             <Problem bound={bound} path={`${name}.${key}`} />
           </div>
         )

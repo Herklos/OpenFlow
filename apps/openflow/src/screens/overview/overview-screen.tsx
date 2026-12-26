@@ -18,6 +18,7 @@ import { Input } from "../../ui/field"
 import { Section } from "../../blocks/section"
 import { Status } from "../../ui/status"
 import { domainHref } from "../../views/model/screens.ts"
+import { FailingPolls } from "../../settings/kit/failing-polls"
 import { StoppedProviders } from "../../settings/kit/stopped-providers"
 import { FlowGroups } from "./flow-groups"
 import { FlowRows } from "./flow-rows"
@@ -79,9 +80,10 @@ export function OverviewScreen() {
         <h1 className="of-hidden">Overview</h1>
         {found.error ? <LoadError error={found.error} /> : null}
         {!flows && found.loading ? <Loading lines={6} /> : null}
-        {flow.needs.length || flow.suspended.length ? (
+        {flow.needs.length || flow.suspended.length || flow.polls.length ? (
           <Section title="Waiting for you" count={flow.asked + flow.suspended.length}>
             <StoppedProviders />
+            <FailingPolls />
             {flow.needs.length ? <WaitingList needs={flow.needs} limit={5} more="/needs" /> : null}
           </Section>
         ) : null}

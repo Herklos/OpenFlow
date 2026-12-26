@@ -13,7 +13,7 @@ type Common = { editor: FileEditor; payload: KindPayload; onRename: (from: strin
 
 const Used = ({ count, what }: { count: number; what: string }) => (count ? <p className="of-ed-hint">{plural(count, "record")} {count === 1 ? "has" : "have"} {what}.</p> : null)
 
-const KNOWN = ["title", "description", "prefix", "title_field", "statuses", "fields"]
+const KNOWN = ["title", "description", "prefix", "title_field", "statuses", "fields", "keep_for", "after"]
 
 export function KindForm({ editor, payload }: Omit<Common, "onRename">) {
   const { total } = payload.used
@@ -31,7 +31,23 @@ export function KindForm({ editor, payload }: Omit<Common, "onRename">) {
       <Choose label="Records are called by" value={textAt(editor, ["title_field"])} problems={problemsAt(editor, ["title_field"])}
         options={[{ value: "", label: "A title of their own" }, ...texts.map((f) => ({ value: f.name, label: titleOf(f) }))]}
         onChange={(next) => { write(editor, ["title_field"], next || undefined); editor.seal() }} />
+      <Keeping editor={editor} />
     </div>
+  )
+}
+
+/** How long a record is kept. Past it a record is listed, and a person removes it. */
+function Keeping({ editor }: { editor: FileEditor }) {
+  const time = textAt(editor, ["keep_for"])
+  const dates = fieldsOf(editor.data).filter((f) => f.spec.type === "string" && (f.spec.format === "date" || f.spec.format === "datetime"))
+  return (
+    <>
+      <CommitField label="Keep a record for (optional)" hint="Such as 180d. Past that it is listed as due to go. Nothing is removed by itself." placeholder="180d" value={time} problems={problemsAt(editor, ["keep_for"])}
+        onCommit={(next) => { write(editor, ["keep_for"], next.trim() || undefined); if (!next.trim()) write(editor, ["after"], undefined); editor.seal() }} />
+      {time ? <Choose label="Counted from" value={textAt(editor, ["after"]) || "updated"} problems={problemsAt(editor, ["after"])}
+        options={[{ value: "updated", label: "The last change" }, { value: "status", label: "The day it was finished" }, ...dates.map((f) => ({ value: f.name, label: titleOf(f) }))]}
+        onChange={(next) => { write(editor, ["after"], next === "updated" ? undefined : next); editor.seal() }} /> : null}
+    </>
   )
 }
 
@@ -77,7 +93,7 @@ function Choices({ editor, path, label, value }: { editor: FileEditor; path: str
   return <Setting label={label} hint="One on each line" problems={problemsAt(editor, path)} onBlur={commit}><TextArea value={typed ?? written} rows={Math.min(12, Math.max(3, (typed ?? written).split("\n").length + 1))} onChange={setTyped} /></Setting>
 }
 
-const FIELD_KEYS = ["title", "description", "type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "required"]
+const FIELD_KEYS = ["title", "description", "type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "required", "personal"]
 
 export function FieldForm({ editor, payload, field, kinds, onRename }: Common & { field: Field; kinds: KindsPayload["kinds"] }) {
   const { name, spec } = field
@@ -123,6 +139,10 @@ export function FieldForm({ editor, payload, field, kinds, onRename }: Common & 
       {shape === "text" ? <TextField editor={editor} path={[...at, "default"]} label="A new record has" placeholder="Nothing until somebody types it" /> : null}
       {shape === "number" || shape === "money" || shape === "percent" ? <NumberField editor={editor} path={[...at, "default"]} label="A new record has" placeholder="Nothing until somebody types it" /> : null}
       <Switch label="A record cannot be made without it" checked={spec.required === true} onChange={(next) => flag("required", next)} />
+      <div className="of-ed-setting">
+        <Switch label="It is about a person" checked={spec.personal === true} onChange={(next) => flag("personal", next)} />
+        <p className="of-ed-hint">Then it is left out of notifications, digests and what agents look up, and is marked in exports.</p>
+      </div>
       <TextField editor={editor} path={[...at, "description"]} label="Help under the field" />
       <CommitField label="Name in files" hint="Flows use it. Changing it changes the records too." value={name} problems={wrong ? [{ path: "", message: wrong, severity: "error" }] : undefined} onCommit={commit} />
     </div>
