@@ -1,0 +1,13 @@
+version: 1
+title: Translation
+description: Jobs, glossary and delivery. A person approves every translation and sends it.
+color: "#0f766e"
+flows: [translation-intake, translation-draft, translation-deliver, translation-term, translation-due]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: jobs } ] }
+  - { id: jobs, type: records, title: Jobs, kind: translation-job, view: board }
+  - { id: dates, type: records, title: Delivery dates, kind: translation-job, view: calendar, date_field: due, where: "record.status != 'delivered' && record.status != 'cancelled'" }
+  - { id: glossary, type: records, title: Glossary, kind: glossary-term, view: table, columns: [translation, source_lang, target_lang, status, note] }
+  - { id: new, type: form, title: New job, flow: translation-intake, submit: Take it in }
+  - { id: term, type: form, title: Add a term, flow: translation-term, submit: Add it }
+  - { id: needs, type: needs }

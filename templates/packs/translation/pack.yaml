@@ -1,0 +1,7 @@
+name: translation
+version: "1.0.0"
+title: Translation
+description: Take in translation jobs, draft them with your glossary, have every segment checked by a person and keep track of delivery. A person accepts each job, approves the text and sends it. Not a certified or sworn translation.
+field: translation
+needs:
+  models: [writer, reviewer]

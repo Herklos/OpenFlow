@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: checked segments are written and the job is ready
+    inputs: { job: TRJ-1 }
+    records: { translation-job: [ { title: a, status: accepted, file: a.txt } ] }
+    nodes:
+      check: { choice: approve, fields: { segments: [ { source: Bonjour, target: Hello } ], terms: [ { term: devis, translation: quote } ] } }
+    expect:
+      path: [job, source, translate, review, check, text, docx, ready, terms]
+      records: { translation-job: [ { id: TRJ-1, status: ready } ], glossary-term: [ { title: devis, translation: quote } ] }
+  - name: without a converter the text file is delivered
+    inputs: { job: TRJ-1 }
+    records: { translation-job: [ { title: a, status: accepted, file: a.txt } ] }
+    nodes:
+      docx: { fail: no converter, code: no_converter }
+      check: { choice: approve, fields: { segments: [ { source: Bonjour, target: Hello } ] } }
+    expect:
+      path: [text, docx, ready]
+      records: { translation-job: [ { id: TRJ-1, status: ready, translation: out/translations/TRJ-1.md } ] }
+  - name: a draft can be asked again
+    inputs: { job: TRJ-1 }
+    records: { translation-job: [ { title: a, status: accepted, file: a.txt } ] }
+    nodes:
+      check: [ { choice: redo, fields: { remark: Formal } }, { choice: later } ]
+    expect:
+      visits: { translate: 2 }
+      skipped: [text]

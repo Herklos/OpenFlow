@@ -1,0 +1,90 @@
+version: 1
+title: Translate and check
+description: Draft the translation segment by segment with your glossary, have a second model look for errors, and let a person correct every segment before the file is written to out/translations/.
+inputs:
+  job: { type: string, title: Job, kind: translation-job, when: "record.status == 'accepted'", required: true }
+one_at_a_time: "{{ inputs.job }}"
+nodes:
+  job: { type: record, action: get, kind: translation-job, record: "{{ inputs.job }}", required: true }
+  source: { type: file, action: read, path: "{{ nodes.job.output.fields.file }}" }
+  translate:
+    type: agent
+    model: writer
+    prompt_file: translation-draft.md
+    attach: ["{{ nodes.source.output.scanned ? nodes.job.output.fields.file : '' }}"]
+    knowledge: [{ source: translation-glossary, query: "{{ slice(or(nodes.source.output.text, nodes.source.output.body, nodes.job.output.title), 0, 4000) }}", limit: 30 }]
+    output:
+      type: object
+      required: [segments]
+      properties:
+        segments:
+          type: array
+          items:
+            type: object
+            required: [source, target]
+            properties:
+              source: { type: string }
+              target: { type: string }
+              doubt: { type: string }
+        terms:
+          type: array
+          items:
+            type: object
+            required: [term, translation]
+            properties:
+              term: { type: string }
+              translation: { type: string }
+  review:
+    type: agent
+    model: reviewer
+    prompt_file: translation-review.md
+    output:
+      type: object
+      required: [findings]
+      properties:
+        findings: { type: string, format: markdown }
+  check:
+    type: human
+    prompt: |
+      {{ inputs.job }}: {{ nodes.job.output.title }}. Compare every segment with the source file, {{ nodes.job.output.fields.file }}.
+
+      Second reading:
+      {{ nodes.review.output.findings }}
+    fields:
+      segments: { type: table, title: Segments, columns: { source: { type: string }, target: { type: string, title: Translation, required: true }, doubt: { type: string } }, default: "{{ nodes.translate.output.segments }}" }
+      terms: { type: table, title: Terms to keep in the glossary, columns: { term: string, translation: string }, default: "{{ nodes.translate.output.terms }}" }
+      remark: { type: string, title: What to change, format: multiline }
+    options:
+      - { id: approve, label: I checked every segment, requires: [segments] }
+      - { id: redo, label: Draft it again, requires: [remark] }
+      - { id: later, label: Not yet, recommended: true }
+  text: { type: file, action: write, path: "out/translations/{{ inputs.job }}.md", content: "{{ join(pluck(nodes.check.output.fields.segments, 'target'), '\n\n') }}" }
+  # Needs pandoc or soffice. Without them the Markdown file above is what you deliver.
+  docx: { type: file, action: write, path: "out/translations/{{ inputs.job }}.docx", content: "{{ join(pluck(nodes.check.output.fields.segments, 'target'), '\n\n') }}" }
+  ready:
+    type: record
+    action: update
+    kind: translation-job
+    record: "{{ inputs.job }}"
+    fields: { status: ready, translation: "{{ nodes.docx.status == 'succeeded' ? 'out/translations/' + inputs.job + '.docx' : 'out/translations/' + inputs.job + '.md' }}" }
+    join: any
+  terms:
+    type: record
+    action: create
+    kind: glossary-term
+    for_each: { items: concat(nodes.check.output.fields.terms), when: "item.term && item.translation" }
+    fields:
+      title: "{{ item.term }}"
+      translation: "{{ item.translation }}"
+      source_lang: "{{ nodes.job.output.fields.source_lang }}"
+      target_lang: "{{ nodes.job.output.fields.target_lang }}"
+edges:
+  - { from: job, to: source, when: "output.status == 'accepted'" }
+  - source -> translate -> review -> check
+  - { from: check, to: translate, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: check, to: text, when: "output.choice == 'approve'" }
+  - text -> docx -> ready
+  - { from: docx, to: ready, on: failure }
+  - ready -> terms
+outputs:
+  choice: nodes.check.output.choice

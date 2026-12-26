@@ -1,0 +1,11 @@
+version: 1
+cases:
+  - name: delivery is recorded by a person
+    now: 2026-03-10T09:00
+    inputs: { job: TRJ-1 }
+    records: { translation-job: [ { title: a, status: ready, due: "2026-03-12" } ] }
+    nodes:
+      send: { choice: sent, fields: { delivered_on: "2026-03-10" } }
+    expect:
+      path: [job, send, delivered]
+      records: { translation-job: [ { id: TRJ-1, status: delivered } ] }

@@ -1,0 +1,23 @@
+version: 1
+title: Deliver a translation
+description: Remind you what to send and record that you sent it. Nothing is sent from here.
+inputs:
+  job: { type: string, title: Job, kind: translation-job, when: "record.status == 'ready'", required: true }
+nodes:
+  job: { type: record, action: get, kind: translation-job, record: "{{ inputs.job }}", required: true }
+  send:
+    type: human
+    due: "{{ nodes.job.output.fields.due }}"
+    prompt: |
+      Send {{ nodes.job.output.fields.translation }} for {{ inputs.job }} ({{ nodes.job.output.title }}) to {{ or(nodes.job.output.fields.client_email, nodes.job.output.fields.client, 'the client') }}.
+    fields:
+      delivered_on: { type: string, title: Sent on, format: date, default: "{{ today() }}" }
+    options:
+      - { id: sent, label: I sent it, requires: [delivered_on] }
+      - { id: later, label: Not yet, recommended: true }
+  delivered: { type: record, action: update, kind: translation-job, record: "{{ inputs.job }}", fields: { status: delivered, delivered_on: "{{ nodes.send.output.fields.delivered_on }}" } }
+edges:
+  - { from: job, to: send, when: "output.status == 'ready'" }
+  - { from: send, to: delivered, when: "output.choice == 'sent'" }
+outputs:
+  choice: nodes.send.output.choice

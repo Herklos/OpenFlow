@@ -1,0 +1,21 @@
+version: 1
+title: Translation jobs
+prefix: TRJ
+keep_for: 730d
+after: status
+statuses:
+  - { id: new, title: To accept }
+  - { id: accepted, title: To translate }
+  - { id: ready, title: Ready to deliver }
+  - { id: delivered, done: true }
+  - { id: cancelled, done: true }
+fields:
+  client: { type: string, personal: true }
+  client_email: { type: string, title: Client email, format: email, personal: true }
+  source_lang: { type: string, title: From }
+  target_lang: { type: string, title: Into }
+  file: { type: string, title: Source file }
+  words: { type: number, title: About how many words }
+  due: { type: string, title: Deliver by, format: date, deadline: true }
+  translation: { type: string, title: Translated file }
+  delivered_on: { type: string, title: Delivered on, format: date }

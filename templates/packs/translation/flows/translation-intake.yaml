@@ -1,0 +1,50 @@
+version: 1
+title: Take in a translation job
+description: Record a job from a file in the project, with its languages and date. A person accepts it or not.
+inputs:
+  path: { type: string, title: Source file, required: true, description: "Such as inbox/translations/contract.docx" }
+  source_lang: { type: string, title: From language, required: true }
+  target_lang: { type: string, title: Into language, required: true }
+  client: { type: string, title: Client, default: "", personal: true }
+  client_email: { type: string, title: Client email, format: email, default: "", personal: true }
+  due: { type: string, title: Client wants it by, format: date, default: "" }
+nodes:
+  read: { type: file, action: read, path: "{{ inputs.path }}" }
+  count:
+    type: set
+    values:
+      words: "{{ len(split(or(nodes.read.output.text, nodes.read.output.body, nodes.read.output.scanned ? '' : nodes.read.output, ''), ' ')) }}"
+  keep:
+    type: record
+    action: create
+    kind: translation-job
+    fields:
+      title: "{{ inputs.path }}, {{ inputs.source_lang }} to {{ inputs.target_lang }}"
+      client: "{{ inputs.client }}"
+      client_email: "{{ inputs.client_email }}"
+      source_lang: "{{ inputs.source_lang }}"
+      target_lang: "{{ inputs.target_lang }}"
+      file: "{{ inputs.path }}"
+      words: "{{ nodes.read.output.scanned ? null : nodes.count.output.words }}"
+      due: "{{ inputs.due ? inputs.due : null }}"
+  accept:
+    type: human
+    due: 1wd
+    prompt: |
+      {{ nodes.keep.output.id }}: {{ inputs.path }}, {{ inputs.source_lang }} to {{ inputs.target_lang }}.
+      {{ nodes.read.output.scanned ? 'The file is a scan or a picture: count the words yourself before quoting.' : 'About ' + nodes.count.output.words + ' words, counted roughly.' }}
+      Price, terms and any confidentiality duty are yours to settle with the client.
+    fields:
+      due: { type: string, title: Deliver by, format: date, default: "{{ or(inputs.due, add_workdays(today(), 5)) }}" }
+    options:
+      - { id: accept, label: Accept the job, requires: [due] }
+      - { id: decline, label: Decline }
+      - { id: later, label: Not yet, recommended: true }
+  accepted: { type: record, action: update, kind: translation-job, record: "{{ nodes.keep.output.id }}", fields: { status: accepted, due: "{{ nodes.accept.output.fields.due }}" } }
+  declined: { type: record, action: update, kind: translation-job, record: "{{ nodes.keep.output.id }}", fields: { status: cancelled } }
+edges:
+  - read -> count -> keep -> accept
+  - { from: accept, to: accepted, when: "output.choice == 'accept'" }
+  - { from: accept, to: declined, when: "output.choice == 'decline'" }
+outputs:
+  job: nodes.keep.output.id
