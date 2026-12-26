@@ -33,7 +33,7 @@ nodes:
     type: human
     due: "{{ nodes.call.output.fields.deadline ? add_days(nodes.call.output.fields.deadline, -3) : add_days(today(), 7) }}"
     prompt: |
-      Application for {{ inputs.call }} ({{ nodes.call.output.title }}), asking {{ inputs.amount }}. Deadline {{ or(nodes.call.output.fields.deadline, 'unknown') }}.
+      Application for {{ inputs.call }} ({{ nodes.call.output.title }}), asking {{ inputs.amount }}. Deadline {{ or(day(nodes.call.output.fields.deadline), 'unknown') }}.
       The draft is in grants/applications/{{ inputs.call }}.md. Edit it there, submit it on the funder's site, then record it here.
 
       Check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}

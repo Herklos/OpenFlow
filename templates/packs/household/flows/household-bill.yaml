@@ -22,7 +22,7 @@ nodes:
   confirm:
     type: human
     prompt: |
-      {{ inputs.path }}: {{ nodes.read.output.payee }} asks {{ money(nodes.read.output.amount, 'EUR') }}, due {{ or(nodes.read.output.due_on, 'no date') }}.
+      {{ inputs.path }}: {{ nodes.read.output.payee }} asks {{ money(nodes.read.output.amount, 'EUR') }}, due {{ is_date(nodes.read.output.due_on) ? day(nodes.read.output.due_on) : or(nodes.read.output.due_on, 'no date') }}.
       {{ len(nodes.same.output) > 0 ? 'Already open for this payee: ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
       {{ nodes.read.output.warning }}
       Check it against the paper, above all the account it asks you to pay.

@@ -39,7 +39,7 @@ nodes:
   adopt:
     type: human
     prompt: |
-      {{ inputs.name }} on {{ inputs.date }} ({{ nodes.time.output.days_left }} days away), {{ inputs.headcount }} people.
+      {{ inputs.name }} on {{ is_date(inputs.date) ? day(inputs.date) : or(inputs.date, '') }} ({{ nodes.time.output.days_left }} days away), {{ inputs.headcount }} people.
       Estimated cost {{ money(nodes.costs.output.estimate, 'EUR') }} of {{ money(inputs.budget, 'EUR') }}. {{ nodes.costs.output.estimate > inputs.budget ? 'OVER BUDGET.' : '' }} Lines without a cost are not in the sum.
 
       Tasks (days before the event):

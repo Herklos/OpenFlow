@@ -22,7 +22,7 @@ nodes:
     type: human
     due: "{{ nodes.report.output.fields.due }}"
     prompt: |
-      {{ inputs.report }}: {{ nodes.report.output.title }}, due {{ nodes.report.output.fields.due }}
+      {{ inputs.report }}: {{ nodes.report.output.title }}, due {{ day(nodes.report.output.fields.due) }}
 
       {{ nodes.draft.output.outline }}
 

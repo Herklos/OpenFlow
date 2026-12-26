@@ -42,7 +42,7 @@ nodes:
     due: 7d
     prompt: |
       {{ nodes.keep.output.id }}: {{ nodes.keep.output.title }}, {{ or(nodes.assess.output.funder, 'funder unknown') }}
-      Deadline: {{ or(nodes.keep.output.fields.deadline, 'NOT FOUND: look it up before anything else') }}
+      Deadline: {{ or(day(nodes.keep.output.fields.deadline), 'NOT FOUND: look it up before anything else') }}
 
       Against our profile:
       {{ nodes.assess.output.criteria }}

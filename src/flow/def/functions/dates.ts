@@ -110,3 +110,11 @@ export function formatDate(when: When, pattern: string): string {
   }
   return pattern.replace(TOKENS, (token, literal: string | undefined) => literal ?? values[token]!)
 }
+
+/** A day as people write it: "30 November 2026", or in the language of `locale`. */
+export function dayFor({ day }: When, locale = "en-GB"): string {
+  let known = false
+  try { known = Intl.DateTimeFormat.supportedLocalesOf(locale).length > 0 } catch { /* not a language tag */ }
+  if (!known) throw new ExprError(`day() knows no language ${shown(locale)}: give one such as "fr" or "de-CH"`)
+  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(serial(day) * DAY_MS)
+}

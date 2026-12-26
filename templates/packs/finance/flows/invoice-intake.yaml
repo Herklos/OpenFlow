@@ -48,7 +48,7 @@ nodes:
   approve:
     type: human
     prompt: |
-      {{ nodes.save.output.id }}: {{ nodes.read.output.supplier }} asks {{ money(nodes.read.output.amount, nodes.read.output.currency) }}, invoice {{ nodes.read.output.number }}, due {{ or(nodes.read.output.due, 'not stated') }}.
+      {{ nodes.save.output.id }}: {{ nodes.read.output.supplier }} asks {{ money(nodes.read.output.amount, nodes.read.output.currency) }}, invoice {{ nodes.read.output.number }}, due {{ is_date(nodes.read.output.due) ? day(nodes.read.output.due) : or(nodes.read.output.due, 'not stated') }}.
       File: {{ inputs.path }}
       {{ len(nodes.suppliers.output) == 0 ? 'NEW SUPPLIER: check who they are and their bank details.' : '' }}
       {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE of ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}

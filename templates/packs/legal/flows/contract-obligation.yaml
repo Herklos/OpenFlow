@@ -18,7 +18,7 @@ nodes:
     due: "{{ nodes.get.output.fields.due }}"
     prompt: |
       {{ inputs.obligation }} on {{ nodes.get.output.fields.contract }}: {{ nodes.get.output.title }}
-      Owed by: {{ nodes.get.output.fields.who }}. Due: {{ default(nodes.get.output.fields.due, 'no date') }}. Clause: {{ default(nodes.get.output.fields.clause, 'not noted') }}.
+      Owed by: {{ nodes.get.output.fields.who }}. Due: {{ or(day(nodes.get.output.fields.due), 'no date') }}. Clause: {{ default(nodes.get.output.fields.clause, 'not noted') }}.
       {{ nodes.get.output.fields.type == 'notice' ? 'A notice missed here may renew the contract. Send it the way the contract requires.' : '' }}
     options:
       - { id: done, label: It is done }

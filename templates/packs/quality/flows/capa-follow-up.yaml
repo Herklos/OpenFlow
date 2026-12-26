@@ -27,7 +27,7 @@ nodes:
     assignee: "{{ item.fields.owner }}"
     prompt: |
       {{ item.id }} for {{ item.fields.nonconformity }}: {{ item.title }}
-      Due {{ item.fields.due_on }}, owner {{ item.fields.owner }}. Where does it stand?
+      Due {{ day(item.fields.due_on) }}, owner {{ item.fields.owner }}. Where does it stand?
     fields:
       evidence: { type: string, title: Evidence it is done, format: multiline }
       new_due: { type: string, title: New date, format: date }

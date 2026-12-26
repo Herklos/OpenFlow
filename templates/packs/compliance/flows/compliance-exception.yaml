@@ -22,7 +22,7 @@ nodes:
     type: human
     due: 7d
     prompt: |
-      Exception for {{ inputs.control }} ({{ nodes.control.output.title }}) until {{ inputs.until }}
+      Exception for {{ inputs.control }} ({{ nodes.control.output.title }}) until {{ is_date(inputs.until) ? day(inputs.until) : or(inputs.until, '') }}
 
       Asked because: {{ inputs.reason }}
 

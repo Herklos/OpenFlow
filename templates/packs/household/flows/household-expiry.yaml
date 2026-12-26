@@ -21,7 +21,7 @@ nodes:
     type: human
     for_each: { items: nodes.due.output, max_parallel: 20 }
     prompt: |
-      {{ item.id }} {{ item.title }} ({{ or(item.fields.holder, 'no holder') }}) {{ item.fields.expires_on < today() ? 'EXPIRED on' : 'expires on' }} {{ item.fields.expires_on }}.
+      {{ item.id }} {{ item.title }} ({{ or(item.fields.holder, 'no holder') }}) {{ item.fields.expires_on < today() ? 'EXPIRED on' : 'expires on' }} {{ day(item.fields.expires_on) }}.
       Check with the issuer how long renewing takes and what it needs.
     fields:
       new_expiry: { type: string, title: New expiry date, format: date }

@@ -38,7 +38,7 @@ nodes:
 
       Must be true: {{ nodes.control.output.fields.requirement }}
 
-      Reading: shows it: {{ nodes.assess.output.shows }}. Dated {{ or(nodes.assess.output.dated, 'unknown') }}, period {{ or(nodes.assess.output.period, 'unknown') }}.
+      Reading: shows it: {{ nodes.assess.output.shows }}. Dated {{ is_date(nodes.assess.output.dated) ? day(nodes.assess.output.dated) : or(nodes.assess.output.dated, 'unknown') }}, period {{ or(nodes.assess.output.period, 'unknown') }}.
       {{ nodes.assess.output.missing }}
 
       Open the file yourself before you accept it.
