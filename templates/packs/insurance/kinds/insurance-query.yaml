@@ -1,0 +1,13 @@
+version: 1
+title: Insurer's questions
+prefix: IQRY
+statuses:
+  - { id: open, title: To answer }
+  - { id: answered, done: true }
+  - { id: dropped, done: true }
+fields:
+  claim: { type: link, kind: insurance-claim }
+  asked_on: { type: string, title: Asked on, format: date }
+  reply_by: { type: string, title: Answer by, format: date, deadline: true }
+  answered_on: { type: string, title: Answered on, format: date }
+  answer: { type: string, format: multiline, personal: true }

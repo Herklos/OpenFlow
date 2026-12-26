@@ -1,0 +1,18 @@
+version: 1
+title: Scenes and tasks
+prefix: SCN
+statuses:
+  - { id: planned }
+  - { id: scheduled }
+  - { id: pickup, title: Needs a pickup }
+  - { id: done, done: true }
+  - { id: cut, done: true }
+fields:
+  project: { type: string }
+  number: { type: string, title: Scene or task number }
+  location: { type: string }
+  setting: { type: string, title: Interior or exterior, enum: [interior, exterior, both, none], default: none }
+  daylight: { type: string, title: Time of day, enum: [day, night, either], default: either }
+  cast: { type: string, title: Cast and people needed, format: multiline, personal: true }
+  shoot_date: { type: string, title: Shoot date, format: date }
+  note: { type: string, format: multiline }

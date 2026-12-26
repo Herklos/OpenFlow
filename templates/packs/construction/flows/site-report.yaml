@@ -1,0 +1,95 @@
+version: 1
+title: Write up a site visit
+description: Turn visit notes and photos into a report and a list of defects. A person corrects the rows before anything is recorded.
+inputs:
+  project: { type: string, title: Project, required: true }
+  notes: { type: string, title: Visit notes, format: multiline, required: true }
+  photos: { type: json, title: Photo files, format: list, default: [], description: "Paths such as inbox/photos/a.jpg" }
+  visited_on: { type: string, title: Visit date, format: date, default: "" }
+  weather: { type: string, title: Weather, default: "" }
+nodes:
+  draft:
+    type: agent
+    model: writer
+    prompt_file: construction-report.md
+    attach: ["{{ inputs.photos }}"]
+    output:
+      type: object
+      required: [summary, defects]
+      properties:
+        summary: { type: string, format: markdown }
+        defects:
+          type: array
+          items:
+            type: object
+            required: [title, severity]
+            properties:
+              title: { type: string }
+              location: { type: string }
+              trade: { type: string }
+              severity: { type: string, enum: [major, minor, safety] }
+              photo: { type: string }
+        questions: { type: string }
+  check:
+    type: human
+    due: 1wd
+    prompt: |
+      Site report for {{ inputs.project }}. A safety defect is dealt with on site first.
+
+      {{ nodes.draft.output.summary }}
+
+      Still to check: {{ or(nodes.draft.output.questions, 'nothing') }}
+    fields:
+      summary: { type: string, title: Report text, format: markdown, default: "{{ nodes.draft.output.summary }}" }
+      defects: { type: table, columns: { title: { type: string, required: true }, location: string, trade: string, severity: { type: string, enum: [major, minor, safety] }, photo: string }, default: "{{ nodes.draft.output.defects }}" }
+    options:
+      - { id: file, label: File the report, requires: [summary] }
+      - { id: drop, label: Discard, recommended: true }
+  report:
+    type: record
+    action: create
+    kind: site-visit
+    fields:
+      title: "{{ inputs.project }} {{ or(inputs.visited_on, today()) }}"
+      project: "{{ inputs.project }}"
+      visited_on: "{{ or(inputs.visited_on, today()) }}"
+      weather: "{{ inputs.weather }}"
+    body: "{{ nodes.check.output.fields.summary }}"
+  defects:
+    type: record
+    action: create
+    kind: site-defect
+    for_each: { items: concat(nodes.check.output.fields.defects), max_parallel: 1 }
+    fields:
+      title: "{{ item.title }}"
+      project: "{{ inputs.project }}"
+      location: "{{ item.location }}"
+      trade: "{{ item.trade }}"
+      severity: "{{ or(item.severity, 'major') }}"
+      report: "{{ nodes.report.output.id }}"
+      photos: "{{ item.photo }}"
+  md:
+    type: file
+    action: write
+    path: "out/site/{{ nodes.report.output.id }}.md"
+    content: |
+      # Site report {{ nodes.report.output.id }}: {{ inputs.project }}
+
+      Visit {{ nodes.report.output.fields.visited_on }}. Weather: {{ or(inputs.weather, 'not noted') }}
+
+      {{ nodes.check.output.fields.summary }}
+
+      ## Defects
+      {{ lines(nodes.check.output.fields.defects, '- {severity}: {title} ({location}, {trade})') }}
+  # Needs pandoc or soffice. Without them use the Markdown file.
+  docx:
+    type: file
+    action: write
+    path: "out/site/{{ nodes.report.output.id }}.docx"
+    content: "# Site report {{ nodes.report.output.id }}: {{ inputs.project }}\n\n{{ nodes.check.output.fields.summary }}\n\n## Defects\n\n{{ lines(nodes.check.output.fields.defects, '- {severity}: {title} ({location}, {trade})') }}"
+edges:
+  - draft -> check
+  - { from: check, to: report, when: "output.choice == 'file'" }
+  - report -> defects -> md -> docx
+outputs:
+  report: nodes.report.output.id

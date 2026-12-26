@@ -1,0 +1,77 @@
+version: 1
+title: Break down a script or design document
+description: Read a script, shot list or design document and propose the scenes or tasks and the assets they need. A person corrects the rows before anything is recorded.
+inputs:
+  path: { type: string, title: Script or design file, required: true, description: "Such as inbox/scripts/ep1.pdf" }
+  project: { type: string, title: Project, required: true }
+nodes:
+  read: { type: file, action: read, path: "{{ inputs.path }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: production-breakdown.md
+    attach: ["{{ nodes.read.output.scanned ? inputs.path : '' }}"]
+    output:
+      type: object
+      required: [scenes]
+      properties:
+        scenes:
+          type: array
+          items:
+            type: object
+            required: [number, title]
+            properties:
+              number: { type: string }
+              title: { type: string }
+              location: { type: string }
+              setting: { type: string, enum: [none, interior, exterior, both] }
+              daylight: { type: string, enum: [either, day, night] }
+              cast: { type: string }
+        assets:
+          type: array
+          items:
+            type: object
+            required: [title, type]
+            properties:
+              title: { type: string }
+              type: { type: string, enum: [other, prop, costume, set, model, texture, audio, music, footage, image, code] }
+              note: { type: string }
+        questions: { type: string }
+  check:
+    type: human
+    prompt: |
+      {{ inputs.project }}, from {{ inputs.path }}. Read the rows against the source; scenes the model missed are yours to add.
+
+      Unclear:
+      {{ or(nodes.draft.output.questions, 'nothing') }}
+    fields:
+      scenes: { type: table, columns: { number: string, title: { type: string, required: true }, location: string, setting: { type: string, enum: [none, interior, exterior, both] }, daylight: { type: string, enum: [either, day, night] }, cast: string }, default: "{{ nodes.draft.output.scenes }}" }
+      assets: { type: table, columns: { title: { type: string, required: true }, type: { type: string, enum: [other, prop, costume, set, model, texture, audio, music, footage, image, code] }, note: string }, default: "{{ nodes.draft.output.assets }}" }
+    options:
+      - { id: keep, label: Record these, requires: [scenes] }
+      - { id: drop, label: Record nothing, recommended: true }
+  scenes:
+    type: record
+    action: create
+    kind: production-scene
+    for_each: { items: concat(nodes.check.output.fields.scenes), max_parallel: 1 }
+    fields:
+      title: "{{ item.title }}"
+      project: "{{ inputs.project }}"
+      number: "{{ item.number }}"
+      location: "{{ item.location }}"
+      setting: "{{ or(item.setting, 'none') }}"
+      daylight: "{{ or(item.daylight, 'either') }}"
+      cast: "{{ item.cast }}"
+  assets:
+    type: record
+    action: create
+    kind: production-asset
+    for_each: { items: concat(nodes.check.output.fields.assets), max_parallel: 1 }
+    fields: { title: "{{ item.title }}", project: "{{ inputs.project }}", type: "{{ or(item.type, 'other') }}", note: "{{ item.note }}" }
+edges:
+  - read -> draft -> check
+  - { from: check, to: scenes, when: "output.choice == 'keep'" }
+  - scenes -> assets
+outputs:
+  choice: nodes.check.output.choice

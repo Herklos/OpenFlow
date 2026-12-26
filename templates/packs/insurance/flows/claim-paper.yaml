@@ -1,0 +1,39 @@
+version: 1
+title: Add a paper or photo to a claim
+description: Read a receipt, report, quote or photo and keep on the claim what it shows. A person checks the description. The file stays where it is.
+inputs:
+  claim: { type: string, title: Claim, kind: insurance-claim, when: "record.status != 'closed' && record.status != 'settled'", required: true }
+  path: { type: string, title: File, required: true, description: "Such as inbox/insurance/receipt.pdf" }
+nodes:
+  claim: { type: record, action: get, kind: insurance-claim, record: "{{ inputs.claim }}", required: true }
+  read: { type: file, action: read, path: "{{ inputs.path }}" }
+  describe:
+    type: agent
+    model: writer
+    prompt_file: insurance-paper.md
+    attach: ["{{ nodes.read.output.scanned ? inputs.path : '' }}"]
+    output:
+      type: object
+      required: [kind, description]
+      properties:
+        kind: { type: string, enum: [other, photo, receipt, quote, invoice, report, letter] }
+        description: { type: string, format: multiline }
+        amount: { type: number }
+        date: { type: string, format: date }
+        unclear: { type: string }
+  check:
+    type: human
+    prompt: |
+      {{ inputs.path }} for {{ inputs.claim }}: {{ nodes.describe.output.kind }}{{ nodes.describe.output.amount ? ', amount ' + nodes.describe.output.amount : '' }}
+      {{ nodes.describe.output.unclear }}
+    fields:
+      description: { type: string, title: What it shows, format: multiline, default: "{{ nodes.describe.output.description }}", personal: true }
+    options:
+      - { id: keep, label: Keep on the claim, requires: [description] }
+      - { id: skip, label: Do not keep, recommended: true }
+  note: { type: record, action: note, kind: insurance-claim, record: "{{ inputs.claim }}", text: "Paper: {{ inputs.path }} ({{ nodes.describe.output.kind }}). {{ nodes.check.output.fields.description }}" }
+edges:
+  - claim -> read -> describe -> check
+  - { from: check, to: note, when: "output.choice == 'keep'" }
+outputs:
+  choice: nodes.check.output.choice

@@ -1,0 +1,18 @@
+version: 1
+title: Jobs due soon
+description: Each working morning, list the jobs not delivered that are due within two working days. A person acts on them.
+triggers:
+  - { type: schedule, cron: "0 8 * * 1-5" }
+nodes:
+  soon: { type: record, action: find, kind: translation-job, where: "record.status != 'delivered' && record.status != 'cancelled' && record.due && record.due <= add_workdays(today(), 2)", sort: due }
+  tell:
+    type: human
+    prompt: |
+      Due within two working days, or late. Tell the client early if a date cannot be met.
+      {{ lines(nodes.soon.output, '- {id} {status}: {title} (by {fields.due:date})') }}
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - { from: soon, to: tell, when: "len(output) > 0" }
+outputs:
+  due: len(nodes.soon.output)

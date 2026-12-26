@@ -1,0 +1,20 @@
+version: 1
+cases:
+  - name: a person accepts a job with its date
+    inputs: { path: inbox/translations/a.txt, source_lang: French, target_lang: English }
+    nodes:
+      read: { output: Bonjour tout le monde }
+      accept: { choice: accept, fields: { due: "2099-01-01" } }
+    expect:
+      path: [read, count, keep, accept, accepted]
+      records: { translation-job: [ { id: TRJ-1, status: accepted, words: 4 } ] }
+  - name: declined
+    inputs: { path: a.txt, source_lang: French, target_lang: English }
+    nodes:
+      accept: { choice: decline }
+    expect:
+      path: [accept, declined]
+  - name: nothing is accepted by itself
+    inputs: { path: a.txt, source_lang: French, target_lang: English }
+    expect:
+      skipped: [accepted, declined]

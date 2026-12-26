@@ -1,0 +1,9 @@
+version: 1
+cases:
+  - name: each late milestone is asked about
+    nodes:
+      late: { output: [ { id: MLS-1, fields: {} } ] }
+      ask: { output: { choice: later } }
+    expect:
+      path: [late, ask]
+      outputs: { late: 1 }

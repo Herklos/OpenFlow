@@ -1,0 +1,30 @@
+version: 1
+title: Review an asset
+description: Approve an asset or send it back with what to change. It is approved only when a person has noted its rights and clearance.
+inputs:
+  asset: { type: string, title: Asset, kind: production-asset, when: "record.status != 'approved' && record.status != 'dropped'", required: true }
+  file: { type: string, title: File to look at, default: "" }
+nodes:
+  asset: { type: record, action: get, kind: production-asset, record: "{{ inputs.asset }}", required: true }
+  sent: { type: record, action: update, kind: production-asset, record: "{{ inputs.asset }}", fields: { status: review, file: "{{ inputs.file ? inputs.file : nodes.asset.output.fields.file }}" } }
+  decide:
+    type: human
+    due: 2wd
+    prompt: |
+      {{ inputs.asset }} {{ nodes.asset.output.title }} ({{ nodes.asset.output.fields.type }})
+      File: {{ or(inputs.file, nodes.asset.output.fields.file, 'none given') }}
+    fields:
+      rights: { type: string, title: "Rights and clearance (who made it, licence, releases)", format: multiline, default: "{{ nodes.asset.output.fields.rights }}" }
+      changes: { type: string, title: What to change, format: multiline }
+    options:
+      - { id: approve, label: Approve it, requires: [rights] }
+      - { id: changes, label: Ask for changes, requires: [changes] }
+      - { id: later, label: Not yet, recommended: true }
+  approved: { type: record, action: update, kind: production-asset, record: "{{ inputs.asset }}", fields: { status: approved, rights: "{{ nodes.decide.output.fields.rights }}" } }
+  changes: { type: record, action: update, kind: production-asset, record: "{{ inputs.asset }}", fields: { status: changes, note: "{{ nodes.decide.output.fields.changes }}" } }
+edges:
+  - asset -> sent -> decide
+  - { from: decide, to: approved, when: "output.choice == 'approve'" }
+  - { from: decide, to: changes, when: "output.choice == 'changes'" }
+outputs:
+  choice: nodes.decide.output.choice

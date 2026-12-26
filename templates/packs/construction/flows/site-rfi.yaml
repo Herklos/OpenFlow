@@ -1,0 +1,47 @@
+version: 1
+title: Ask a request for information
+description: Draft a clear question about a drawing or specification. A person sends it and the answer date is followed.
+inputs:
+  project: { type: string, title: Project, required: true }
+  question: { type: string, title: What you need to know, format: multiline, required: true }
+  reference: { type: string, title: Drawing or specification, default: "" }
+  to: { type: string, title: Who to ask, required: true, personal: true }
+nodes:
+  draft:
+    type: agent
+    model: writer
+    prompt_file: construction-rfi.md
+    output:
+      type: object
+      required: [title, text]
+      properties:
+        title: { type: string }
+        text: { type: string, format: multiline }
+  keep:
+    type: record
+    action: create
+    kind: site-rfi
+    fields:
+      title: "{{ or(nodes.draft.output.title, slice(inputs.question, 0, 60)) }}"
+      project: "{{ inputs.project }}"
+      to: "{{ inputs.to }}"
+      reference: "{{ inputs.reference }}"
+    body: "{{ nodes.draft.output.text }}"
+  send:
+    type: human
+    prompt: |
+      {{ nodes.keep.output.id }} to {{ inputs.to }}. Send it yourself.
+
+      {{ nodes.draft.output.text }}
+    fields:
+      text: { type: string, title: As you sent it, format: multiline, default: "{{ nodes.draft.output.text }}" }
+      reply_by: { type: string, title: Answer needed by, format: date, default: "{{ add_workdays(today(), 5) }}" }
+    options:
+      - { id: sent, label: I sent it, requires: [text, reply_by] }
+      - { id: hold, label: Not yet, recommended: true }
+  sent: { type: record, action: update, kind: site-rfi, record: "{{ nodes.keep.output.id }}", fields: { status: sent, asked_on: "{{ today() }}", reply_by: "{{ nodes.send.output.fields.reply_by }}" }, body: "{{ nodes.send.output.fields.text }}" }
+edges:
+  - draft -> keep -> send
+  - { from: send, to: sent, when: "output.choice == 'sent'" }
+outputs:
+  rfi: nodes.keep.output.id

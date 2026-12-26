@@ -18,6 +18,7 @@ nodes:
       properties:
         title: { type: string }
         funder: { type: string }
+        contact: { type: string }
         deadline: { type: string, format: date }
         amount: { type: number }
         eligibility: { type: string }
@@ -31,6 +32,7 @@ nodes:
     fields:
       title: "{{ nodes.assess.output.title ? nodes.assess.output.title : inputs.path }}"
       funder: "{{ nodes.assess.output.funder }}"
+      contact: "{{ nodes.assess.output.contact }}"
       deadline: "{{ is_date(nodes.assess.output.deadline) ? nodes.assess.output.deadline : null }}"
       amount: "{{ nodes.assess.output.amount }}"
       eligibility: "{{ nodes.assess.output.eligibility }}"

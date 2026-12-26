@@ -1,0 +1,4 @@
+# Terms a person approved. They are given to the model with each job that uses them.
+kind: glossary-term
+where: "record.status == 'approved'"
+fields: [translation, source_lang, target_lang, note]

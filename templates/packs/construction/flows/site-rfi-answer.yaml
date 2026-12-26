@@ -1,0 +1,29 @@
+version: 1
+title: Record an answer to a request for information
+description: Keep the answer and say whether it changes cost or programme. A person decides what follows.
+inputs:
+  rfi: { type: string, title: Request, kind: site-rfi, when: "record.status == 'sent'", required: true }
+  answer: { type: string, title: The answer received, format: multiline, required: true }
+nodes:
+  get: { type: record, action: get, kind: site-rfi, record: "{{ inputs.rfi }}", required: true }
+  decide:
+    type: human
+    prompt: |
+      {{ inputs.rfi }}: {{ nodes.get.output.title }}
+
+      {{ inputs.answer }}
+
+      A change to cost or programme is usually raised in writing under the contract: check yours.
+    options:
+      - { id: none, label: No change to cost or programme }
+      - { id: change, label: It changes cost or programme }
+      - { id: again, label: "Not answered, ask again" }
+      - { id: later, label: Not yet, recommended: true }
+  done: { type: record, action: update, kind: site-rfi, record: "{{ inputs.rfi }}", fields: { status: answered, answer: "{{ inputs.answer }}", changes_work: "{{ nodes.decide.output.choice == 'change' ? 'yes' : 'no' }}" } }
+  again: { type: record, action: note, kind: site-rfi, record: "{{ inputs.rfi }}", text: "Not answered: {{ inputs.answer }}. Ask again." }
+edges:
+  - get -> decide
+  - { from: decide, to: done, when: "output.choice == 'none' || output.choice == 'change'" }
+  - { from: decide, to: again, when: "output.choice == 'again'" }
+outputs:
+  choice: nodes.decide.output.choice

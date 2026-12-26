@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: assigned to a contractor
+    inputs: { defect: DEF-1 }
+    records: { site-defect: [ { title: Crack } ] }
+    nodes:
+      decide: { choice: assign, fields: { contractor: Acme, fix_by: "2099-01-01" } }
+    expect:
+      path: [get, decide, assigned]
+      records: { site-defect: [ { id: DEF-1, status: assigned } ] }
+  - name: closed once seen
+    inputs: { defect: DEF-1 }
+    records: { site-defect: [ { title: Crack } ] }
+    nodes:
+      decide: { choice: close, fields: { checked_by: Sam } }
+    expect:
+      path: [decide, closed]
+  - name: rejected with a reason
+    inputs: { defect: DEF-1 }
+    records: { site-defect: [ { title: Crack } ] }
+    nodes:
+      decide: { choice: reject, fields: { why: Design intent } }
+    expect:
+      path: [decide, rejected]

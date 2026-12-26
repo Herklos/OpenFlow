@@ -1,0 +1,23 @@
+version: 1
+title: Claim dates coming up
+description: Each weekday, list claims not yet told to the insurer and questions due within three working days. A person acts on them.
+triggers:
+  - { type: schedule, cron: "0 8 * * 1-5" }
+nodes:
+  notice: { type: record, action: find, kind: insurance-claim, where: "record.status == 'gathering' && record.notify_by && record.notify_by <= add_workdays(today(), 3)", sort: notify_by }
+  questions: { type: record, action: find, kind: insurance-query, where: "record.status == 'open' && record.reply_by && record.reply_by <= add_workdays(today(), 3)", sort: reply_by }
+  tell:
+    type: human
+    prompt: |
+      Insurer not yet told:
+      {{ lines(nodes.notice.output, '- {id}: {title} (by {fields.notify_by:date})') }}
+
+      Questions to answer:
+      {{ lines(nodes.questions.output, '- {id}: {title} (by {fields.reply_by:date})') }}
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - notice -> questions
+  - { from: questions, to: tell, when: "len(nodes.notice.output) + len(output) > 0" }
+outputs:
+  due: len(nodes.notice.output) + len(nodes.questions.output)

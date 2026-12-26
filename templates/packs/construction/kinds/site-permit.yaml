@@ -1,0 +1,15 @@
+version: 1
+title: Permits
+prefix: PERM
+statuses:
+  - { id: applied }
+  - { id: granted }
+  - { id: refused, done: true }
+  - { id: lapsed, done: true }
+fields:
+  project: { type: string }
+  authority: { type: string }
+  reference: { type: string }
+  granted_on: { type: string, title: Granted, format: date }
+  expires_on: { type: string, title: Expires, format: date, deadline: true }
+  conditions: { type: string, format: multiline }

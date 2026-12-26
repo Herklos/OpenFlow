@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: met
+    inputs: { milestone: MLS-1 }
+    records: { production-milestone: [ { title: Alpha } ] }
+    nodes:
+      ask: { choice: met }
+    expect:
+      path: [get, mark, ask, met]
+      records: { production-milestone: [ { id: MLS-1, status: met } ] }
+  - name: moved with a reason
+    inputs: { milestone: MLS-1 }
+    records: { production-milestone: [ { title: Alpha } ] }
+    nodes:
+      ask: { choice: moved, fields: { due: "2099-02-01", why: Cast ill } }
+    expect:
+      path: [ask, moved]
+  - name: dropped
+    inputs: { milestone: MLS-1 }
+    records: { production-milestone: [ { title: Alpha } ] }
+    nodes:
+      ask: { choice: dropped, fields: { why: Cut } }
+    expect:
+      path: [ask, dropped]

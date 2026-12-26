@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: a mail becomes a ticket
+    inputs: { path: inbox/support/a.eml }
+    nodes:
+      mail: { output: { subject: Help, text: It broke, from: { name: Ana, address: ana@example.test }, attachments: [ { name: log.txt } ] } }
+      triage: { output: { ticket: TCK-1 } }
+    expect:
+      path: [mail, triage]
+      outputs: { ticket: TCK-1 }

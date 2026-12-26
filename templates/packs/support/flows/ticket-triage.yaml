@@ -2,9 +2,11 @@ version: 1
 title: Triage a ticket
 description: Record a customer message as a ticket with a category, a priority and a date to reply by, then draft the reply for a person to approve.
 inputs:
-  message: { type: string, title: What the customer wrote, format: multiline, required: true }
-  customer: { type: string, title: Customer name, default: "" }
-  email: { type: string, title: Customer email, default: "" }
+  message: { type: string, title: What the customer wrote, format: multiline, required: true, personal: true }
+  customer: { type: string, title: Customer name, default: "", personal: true }
+  email: { type: string, title: Customer email, default: "", personal: true }
+# One ticket of a customer at a time, so two replies to one person do not cross.
+one_at_a_time: "{{ lower(or(inputs.email, inputs.customer, '')) }}"
 # To take tickets from a help desk, add a flow with a `schedule` trigger that reads them with an `http`
 # (or `tool`) node and starts this flow for each, or point its webhook at this flow.
 nodes:
@@ -31,7 +33,7 @@ nodes:
       category: "{{ nodes.sort.output.category }}"
       priority: "{{ nodes.sort.output.priority }}"
       summary: "{{ nodes.sort.output.summary }}"
-      reply_by: "{{ add_days(today(), nodes.sort.output.priority == 'urgent' ? 0 : nodes.sort.output.priority == 'high' ? 1 : nodes.sort.output.priority == 'low' ? 5 : 2) }}"
+      reply_by: "{{ add_workdays(today(), nodes.sort.output.priority == 'urgent' ? 0 : nodes.sort.output.priority == 'high' ? 1 : nodes.sort.output.priority == 'low' ? 5 : 2) }}"
     body: "{{ inputs.message }}"
   reply:
     type: flow

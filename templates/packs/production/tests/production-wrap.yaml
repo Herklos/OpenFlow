@@ -1,0 +1,15 @@
+version: 1
+cases:
+  - name: a scene needs a pickup
+    inputs: { scene: SCN-1, report: Sound bad on take 3 }
+    records: { production-scene: [ { title: Kitchen, status: scheduled } ] }
+    nodes:
+      decide: { choice: pickup }
+    expect:
+      path: [scene, decide, note, close]
+      records: { production-scene: [ { id: SCN-1, status: pickup } ] }
+  - name: nothing closes by itself
+    inputs: { scene: SCN-1, report: x }
+    records: { production-scene: [ { title: Kitchen } ] }
+    expect:
+      skipped: [note, close]

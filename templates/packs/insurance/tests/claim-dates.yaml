@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: close dates are listed
+    now: 2026-03-10T09:00
+    records: { insurance-claim: [ { title: Pipe, notify_by: "2026-03-11" } ] }
+    nodes:
+      tell: { choice: seen }
+    expect:
+      path: [notice, questions, tell]
+      outputs: { due: 1 }
+  - name: a quiet day asks nobody
+    expect:
+      skipped: [tell]

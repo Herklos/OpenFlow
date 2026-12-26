@@ -1,0 +1,13 @@
+version: 1
+title: Insurance claims
+description: Claims, papers, questions and dates. A person decides and sends.
+color: "#4f46e5"
+flows: [claim-open, claim-paper, claim-questions, claim-answer, claim-dates]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: reply-dates, width: half }, { screen: claims } ] }
+  - { id: claims, type: records, title: Claims, kind: insurance-claim, view: board }
+  - { id: questions, type: records, title: Questions, kind: insurance-query, view: board }
+  - { id: reply-dates, type: records, title: Answer dates, kind: insurance-query, view: calendar, date_field: reply_by, where: "record.status == 'open'" }
+  - { id: money, type: figures, title: Claimed and paid, kind: insurance-claim, figures: [ { title: Claimed, of: claimed }, { title: Paid, of: paid }, { title: Claims } ], by: status }
+  - { id: new, type: form, title: Start a claim, flow: claim-open, submit: Set it out }
+  - { id: needs, type: needs }

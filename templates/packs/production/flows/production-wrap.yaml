@@ -1,0 +1,27 @@
+version: 1
+title: Wrap a scene
+description: Record what happened with one scene or task, and whether it needs a pickup.
+inputs:
+  scene: { type: string, title: Scene, kind: production-scene, when: "record.status == 'scheduled' || record.status == 'planned' || record.status == 'pickup'", required: true }
+  report: { type: string, title: "What was done, what is missing", format: multiline, required: true }
+nodes:
+  scene: { type: record, action: get, kind: production-scene, record: "{{ inputs.scene }}", required: true }
+  decide:
+    type: human
+    prompt: |
+      {{ inputs.scene }} {{ nodes.scene.output.fields.number }} {{ nodes.scene.output.title }}
+
+      {{ inputs.report }}
+    options:
+      - { id: done, label: It is done }
+      - { id: pickup, label: Needs a pickup }
+      - { id: cut, label: Cut it }
+      - { id: later, label: Not yet, recommended: true }
+  note: { type: record, action: note, kind: production-scene, record: "{{ inputs.scene }}", text: "Wrap: {{ inputs.report }}" }
+  close: { type: record, action: update, kind: production-scene, record: "{{ inputs.scene }}", fields: { status: "{{ nodes.decide.output.choice }}" } }
+edges:
+  - scene -> decide
+  - { from: decide, to: note, when: "output.choice != 'later'" }
+  - note -> close
+outputs:
+  choice: nodes.decide.output.choice

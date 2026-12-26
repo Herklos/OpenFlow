@@ -1,0 +1,6 @@
+version: 1
+cases:
+  - name: the term is kept
+    inputs: { term: devis, translation: quote, source_lang: French, target_lang: English }
+    expect:
+      path: [keep]

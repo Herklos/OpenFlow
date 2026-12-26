@@ -55,6 +55,7 @@ nodes:
       title: "{{ nodes.call.output.title }}"
       call: "{{ inputs.call }}"
       funder: "{{ nodes.call.output.fields.funder }}"
+      contact: "{{ nodes.call.output.fields.contact }}"
       requested: "{{ inputs.amount }}"
       submitted_on: "{{ nodes.decide.output.fields.submitted_on }}"
   applied: { type: record, action: update, kind: funding-call, record: "{{ inputs.call }}", fields: { status: applied } }

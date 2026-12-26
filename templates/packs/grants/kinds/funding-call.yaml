@@ -1,6 +1,8 @@
 version: 1
 title: Funding calls
 prefix: CALL
+keep_for: 2555d
+after: status
 statuses:
   - { id: found }
   - { id: pursuing, title: We will apply }
@@ -8,6 +10,7 @@ statuses:
   - { id: skipped, done: true }
 fields:
   funder: { type: string }
+  contact: { type: string, title: Contact person at the funder, personal: true }
   deadline: { type: string, format: date, deadline: true }
   amount: { type: number, title: Most they give }
   eligibility: { type: string, format: multiline }

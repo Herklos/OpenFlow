@@ -1,0 +1,64 @@
+version: 1
+title: Make a call sheet
+description: Put the scenes of one shoot day on a sheet with call time, safety and contacts. No model is used. You fill what only you know and send it yourself.
+inputs:
+  project: { type: string, title: Project, required: true }
+  date: { type: string, title: Shoot date, format: date, required: true }
+nodes:
+  scenes: { type: record, action: find, kind: production-scene, where: "record.project == inputs.project && record.shoot_date == inputs.date && record.status != 'cut' && record.status != 'done'", sort: number }
+  none:
+    type: human
+    prompt: "No scene of {{ inputs.project }} has shoot date {{ inputs.date }}. Set the date on the scenes, then run this again."
+    options:
+      - { id: seen, label: Seen }
+  fill:
+    type: human
+    prompt: |
+      Call sheet for {{ inputs.project }} on {{ format_date(inputs.date, 'EEEE d MMMM yyyy') }}.
+      {{ lines(nodes.scenes.output, '- {fields.number} {title}: {fields.location}, {fields.setting}, {fields.daylight}') }}
+    fields:
+      call_time: { type: string, title: Call time }
+      meet: { type: string, title: Where to meet }
+      safety: { type: string, title: "Safety: nearest hospital, first aid, risks on the day", format: multiline }
+      contacts: { type: string, title: Who to call, format: multiline, personal: true }
+      weather: { type: string, title: Weather and cover plan }
+    options:
+      - { id: make, label: Make the sheet, requires: [call_time, meet, safety, contacts] }
+      - { id: later, label: Not yet, recommended: true }
+  sheet:
+    type: file
+    action: write
+    path: "out/callsheets/{{ slug(inputs.project) }}-{{ inputs.date }}.md"
+    content: |
+      # Call sheet: {{ inputs.project }}, {{ format_date(inputs.date, 'EEEE d MMMM yyyy') }}
+
+      Call: {{ nodes.fill.output.fields.call_time }}. Meet: {{ nodes.fill.output.fields.meet }}.
+
+      Weather: {{ or(nodes.fill.output.fields.weather, 'not noted') }}
+
+      ## Scenes
+      {{ lines(nodes.scenes.output, '- {fields.number} {title}: {fields.location}, {fields.setting}, {fields.daylight}. Cast: {fields.cast}') }}
+
+      ## Safety
+      {{ nodes.fill.output.fields.safety }}
+
+      ## Contacts
+      {{ nodes.fill.output.fields.contacts }}
+  # Needs pandoc or soffice. Without them send the Markdown file.
+  docx: { type: file, action: write, path: "out/callsheets/{{ slug(inputs.project) }}-{{ inputs.date }}.docx", content: "# Call sheet: {{ inputs.project }}, {{ inputs.date }}\n\nCall: {{ nodes.fill.output.fields.call_time }}. Meet: {{ nodes.fill.output.fields.meet }}.\n\n{{ lines(nodes.scenes.output, '- {fields.number} {title}: {fields.location}. Cast: {fields.cast}') }}\n\n## Safety\n\n{{ nodes.fill.output.fields.safety }}\n\n## Contacts\n\n{{ nodes.fill.output.fields.contacts }}" }
+  mark:
+    type: record
+    action: update
+    kind: production-scene
+    for_each: { items: nodes.scenes.output }
+    record: "{{ item.id }}"
+    fields: { status: scheduled }
+    join: any
+edges:
+  - { from: scenes, to: none, when: "len(output) == 0" }
+  - { from: scenes, to: fill, when: "len(output) > 0" }
+  - { from: fill, to: sheet, when: "output.choice == 'make'" }
+  - sheet -> docx -> mark
+  - { from: docx, to: mark, on: failure }
+outputs:
+  scenes: len(nodes.scenes.output)

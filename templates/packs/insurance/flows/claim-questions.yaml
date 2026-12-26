@@ -1,0 +1,57 @@
+version: 1
+title: Take in the insurer's letter
+description: Read the insurer's mail or letter and list what it asks. A person checks each question and its date.
+inputs:
+  claim: { type: string, title: Claim, kind: insurance-claim, when: "record.status != 'closed' && record.status != 'settled'", required: true }
+  path: { type: string, title: The mail or letter, required: true, description: "An .eml file, a PDF or text" }
+nodes:
+  claim: { type: record, action: get, kind: insurance-claim, record: "{{ inputs.claim }}", required: true }
+  letter: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    model: writer
+    prompt_file: insurance-letter.md
+    attach: ["{{ nodes.letter.output.scanned ? inputs.path : '' }}"]
+    output:
+      type: object
+      required: [summary, questions]
+      properties:
+        summary: { type: string, format: markdown }
+        questions:
+          type: array
+          items:
+            type: object
+            required: [question]
+            properties:
+              question: { type: string }
+              reply_by: { type: string, format: date }
+  check:
+    type: human
+    due: 1wd
+    prompt: |
+      {{ inputs.claim }}: {{ inputs.path }}. Read the letter yourself; a date it states is the one that counts.
+
+      {{ nodes.read.output.summary }}
+    fields:
+      questions: { type: table, columns: { question: { type: string, required: true }, reply_by: { type: date } }, default: "{{ nodes.read.output.questions }}" }
+    options:
+      - { id: keep, label: Keep these questions, requires: [questions] }
+      - { id: none, label: Nothing to answer }
+      - { id: later, label: Not yet, recommended: true }
+  queries:
+    type: record
+    action: create
+    kind: insurance-query
+    for_each: { items: concat(nodes.check.output.fields.questions), max_parallel: 1 }
+    fields:
+      title: "{{ item.question }}"
+      claim: "{{ inputs.claim }}"
+      asked_on: "{{ today() }}"
+      reply_by: "{{ item.reply_by ? item.reply_by : add_workdays(today(), 10) }}"
+  assessing: { type: record, action: update, kind: insurance-claim, record: "{{ inputs.claim }}", fields: { status: assessing } }
+edges:
+  - claim -> letter -> read -> check
+  - { from: check, to: queries, when: "output.choice == 'keep'" }
+  - queries -> assessing
+outputs:
+  choice: nodes.check.output.choice

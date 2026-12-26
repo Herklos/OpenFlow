@@ -1,0 +1,19 @@
+version: 1
+title: Defects
+prefix: DEF
+statuses:
+  - { id: open }
+  - { id: assigned }
+  - { id: closed, done: true }
+  - { id: rejected, title: Not a defect, done: true }
+fields:
+  project: { type: string }
+  location: { type: string }
+  trade: { type: string }
+  severity: { type: string, enum: [minor, major, safety], default: major }
+  report: { type: link, kind: site-visit }
+  contractor: { type: string, personal: true }
+  fix_by: { type: string, title: Fix by, format: date, deadline: true }
+  checked_by: { type: string, title: Checked by, personal: true }
+  photos: { type: string }
+  note: { type: string, format: multiline }

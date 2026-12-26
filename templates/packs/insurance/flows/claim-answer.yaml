@@ -1,0 +1,52 @@
+version: 1
+title: Answer a question from the insurer
+description: Draft the answer from the claim and its papers. A person corrects it, sends it and records that; a letter is written to out/claims/.
+inputs:
+  query: { type: string, title: Question, kind: insurance-query, when: "record.status == 'open'", required: true }
+  facts: { type: string, title: What you know about it, format: multiline, default: "", personal: true }
+nodes:
+  query: { type: record, action: get, kind: insurance-query, record: "{{ inputs.query }}", required: true }
+  claim: { type: record, action: get, kind: insurance-claim, record: "{{ nodes.query.output.fields.claim }}", required: true }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: insurance-answer.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: markdown }
+        attach_these: { type: string }
+        missing: { type: string }
+  check:
+    type: human
+    due: "{{ nodes.query.output.fields.reply_by }}"
+    prompt: |
+      {{ inputs.query }} on {{ nodes.claim.output.id }}: {{ nodes.query.output.title }}
+
+      Attach: {{ or(nodes.draft.output.attach_these, 'nothing suggested') }}
+      Missing: {{ or(nodes.draft.output.missing, 'nothing noted') }}
+      State only what you know to be true.
+    fields:
+      letter: { type: string, title: Your answer, format: markdown, default: "{{ nodes.draft.output.letter }}", personal: true }
+      sent_on: { type: string, title: Sent on, format: date, default: "{{ today() }}" }
+    options:
+      - { id: sent, label: I sent it, requires: [letter, sent_on] }
+      - { id: later, label: Not yet, recommended: true }
+  md: { type: file, action: write, path: "out/claims/{{ inputs.query }}.md", content: "{{ nodes.check.output.fields.letter }}" }
+  # Needs pandoc or soffice. Without them use the Markdown file.
+  docx: { type: file, action: write, path: "out/claims/{{ inputs.query }}.docx", content: "{{ nodes.check.output.fields.letter }}" }
+  done:
+    type: record
+    action: update
+    kind: insurance-query
+    record: "{{ inputs.query }}"
+    fields: { status: answered, answered_on: "{{ nodes.check.output.fields.sent_on }}", answer: "{{ nodes.check.output.fields.letter }}" }
+    join: any
+edges:
+  - query -> claim -> draft -> check
+  - { from: check, to: md, when: "output.choice == 'sent'" }
+  - md -> docx -> done
+  - { from: docx, to: done, on: failure }
+outputs:
+  choice: nodes.check.output.choice

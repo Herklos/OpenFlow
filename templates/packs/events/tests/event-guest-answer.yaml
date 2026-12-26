@@ -1,0 +1,9 @@
+version: 1
+cases:
+  - name: a yes is counted
+    inputs: { guest: GUE-1, answer: coming, diet: vegan }
+    records: { event: [ { title: Fair } ], event-guest: [ { title: Ana, event: EVNT-1 } ] }
+    expect:
+      path: [get, set, coming]
+      records: { event-guest: [ { id: GUE-1, status: coming, diet: vegan } ] }
+      outputs: { coming: 1 }

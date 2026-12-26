@@ -1,12 +1,16 @@
 version: 1
 title: Members
 prefix: MEMB
+title_field: name
+keep_for: 365d
+after: status
 statuses:
   - { id: new }
   - { id: active }
   - { id: suspended }
   - { id: left, done: true }
 fields:
-  email: { type: string }
+  name: { type: string, personal: true }
+  email: { type: string, personal: true }
   joined: { type: string, title: Joined, format: date }
-  interests: { type: string, format: multiline }
+  interests: { type: string, format: multiline, personal: true }

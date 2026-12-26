@@ -2,9 +2,9 @@ version: 1
 title: Handle a report
 description: Set out a report about a member against the community rules in community/rules.md. A person decides; nothing is done to anyone without them.
 inputs:
-  report: { type: string, title: What was reported, format: multiline, required: true }
+  report: { type: string, title: What was reported, format: multiline, required: true, personal: true }
   member: { type: string, title: Member it is about, kind: community-member }
-  reporter: { type: string, title: Reported by, default: "" }
+  reporter: { type: string, title: Reported by, default: "", personal: true }
 nodes:
   rules: { type: file, action: read, glob: "community/rules*.md" }
   history: { type: record, action: find, kind: moderation-case, where: "inputs.member && record.member == inputs.member && record.status != 'dismissed' && record.status != 'overturned'" }

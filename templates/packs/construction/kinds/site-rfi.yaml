@@ -1,0 +1,16 @@
+version: 1
+title: Requests for information
+prefix: RFIQ
+statuses:
+  - { id: draft, title: To send }
+  - { id: sent, title: Waiting for an answer }
+  - { id: answered, done: true }
+  - { id: withdrawn, done: true }
+fields:
+  project: { type: string }
+  to: { type: string, title: Asked of, personal: true }
+  reference: { type: string, title: Drawing or specification }
+  asked_on: { type: string, title: Sent on, format: date }
+  reply_by: { type: string, title: Answer needed by, format: date, deadline: true }
+  answer: { type: string, format: multiline }
+  changes_work: { type: string, title: Changes cost or programme, enum: [unknown, "yes", "no"], default: unknown }

@@ -1,0 +1,35 @@
+version: 1
+title: Follow a defect
+description: Assign a defect to a contractor with a date, or close it after someone has seen the repair.
+inputs:
+  defect: { type: string, title: Defect, kind: site-defect, when: "record.status == 'open' || record.status == 'assigned'", required: true }
+one_at_a_time: "{{ inputs.defect }}"
+nodes:
+  get: { type: record, action: get, kind: site-defect, record: "{{ inputs.defect }}", required: true }
+  decide:
+    type: human
+    due: "{{ nodes.get.output.fields.severity == 'safety' ? today() : add_workdays(today(), 3) }}"
+    prompt: |
+      {{ nodes.get.output.fields.severity == 'safety' ? 'SAFETY. Make the area safe first.' : '' }}
+      {{ inputs.defect }}: {{ nodes.get.output.title }} ({{ nodes.get.output.fields.location }}, {{ nodes.get.output.fields.trade }})
+      {{ nodes.get.output.fields.contractor ? 'With ' + nodes.get.output.fields.contractor + ', fix by ' + nodes.get.output.fields.fix_by : '' }}
+    fields:
+      contractor: { type: string, title: Contractor, default: "{{ nodes.get.output.fields.contractor }}", personal: true }
+      fix_by: { type: string, title: Fix by, format: date, default: "{{ or(nodes.get.output.fields.fix_by, add_workdays(today(), nodes.get.output.fields.severity == 'safety' ? 1 : 10)) }}" }
+      checked_by: { type: string, title: Seen repaired by, personal: true }
+      why: { type: string, title: Why not a defect, format: multiline }
+    options:
+      - { id: assign, label: Sent to the contractor, requires: [contractor, fix_by] }
+      - { id: close, label: Repair seen, requires: [checked_by] }
+      - { id: reject, label: Not a defect, requires: [why] }
+      - { id: later, label: Not yet, recommended: true }
+  assigned: { type: record, action: update, kind: site-defect, record: "{{ inputs.defect }}", fields: { status: assigned, contractor: "{{ nodes.decide.output.fields.contractor }}", fix_by: "{{ nodes.decide.output.fields.fix_by }}" } }
+  closed: { type: record, action: update, kind: site-defect, record: "{{ inputs.defect }}", fields: { status: closed, checked_by: "{{ nodes.decide.output.fields.checked_by }}" } }
+  rejected: { type: record, action: update, kind: site-defect, record: "{{ inputs.defect }}", fields: { status: rejected, note: "{{ nodes.decide.output.fields.why }}" } }
+edges:
+  - get -> decide
+  - { from: decide, to: assigned, when: "output.choice == 'assign'" }
+  - { from: decide, to: closed, when: "output.choice == 'close'" }
+  - { from: decide, to: rejected, when: "output.choice == 'reject'" }
+outputs:
+  choice: nodes.decide.output.choice

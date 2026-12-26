@@ -1,0 +1,17 @@
+version: 1
+title: Add a glossary term
+description: Keep how you translate a term. It is given to the model on later jobs.
+inputs:
+  term: { type: string, title: Term, required: true }
+  translation: { type: string, title: Translation, required: true }
+  source_lang: { type: string, title: From language, required: true }
+  target_lang: { type: string, title: Into language, required: true }
+  note: { type: string, title: When to use it, default: "" }
+nodes:
+  keep:
+    type: record
+    action: create
+    kind: glossary-term
+    fields: { title: "{{ inputs.term }}", translation: "{{ inputs.translation }}", source_lang: "{{ inputs.source_lang }}", target_lang: "{{ inputs.target_lang }}", note: "{{ inputs.note }}" }
+outputs:
+  term: nodes.keep.output.id

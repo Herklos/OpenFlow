@@ -1,0 +1,17 @@
+version: 1
+title: Assets
+prefix: PASS
+statuses:
+  - { id: needed }
+  - { id: review, title: To review }
+  - { id: changes, title: Changes asked }
+  - { id: approved, done: true }
+  - { id: dropped, done: true }
+fields:
+  project: { type: string }
+  type: { type: string, enum: [other, prop, costume, set, model, texture, audio, music, footage, image, code], default: other }
+  owner: { type: string, personal: true }
+  due: { type: string, format: date, deadline: true }
+  file: { type: string }
+  rights: { type: string, title: Rights and clearance, format: multiline }
+  note: { type: string, format: multiline }

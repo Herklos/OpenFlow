@@ -1,0 +1,13 @@
+version: 1
+title: Milestones
+prefix: MLS
+statuses:
+  - { id: open }
+  - { id: met, done: true }
+  - { id: dropped, done: true }
+fields:
+  project: { type: string }
+  due: { type: string, format: date, deadline: true }
+  owner: { type: string, personal: true }
+  asked_on: { type: string, title: Last asked about, format: date }
+  note: { type: string, format: multiline }

@@ -1,0 +1,11 @@
+version: 1
+title: Glossary terms
+prefix: TERM
+statuses:
+  - { id: approved }
+  - { id: retired, done: true }
+fields:
+  translation: { type: string }
+  source_lang: { type: string, title: From }
+  target_lang: { type: string, title: Into }
+  note: { type: string, title: When to use it }

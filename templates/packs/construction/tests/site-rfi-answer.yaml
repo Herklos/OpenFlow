@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: the answer changes cost
+    inputs: { rfi: RFIQ-1, answer: Use oak }
+    records: { site-rfi: [ { title: Door, status: sent } ] }
+    nodes:
+      decide: { choice: change }
+    expect:
+      path: [get, decide, done]
+      records: { site-rfi: [ { id: RFIQ-1, status: answered, changes_work: "yes" } ] }
+  - name: not really answered
+    inputs: { rfi: RFIQ-1, answer: Later }
+    records: { site-rfi: [ { title: Door, status: sent } ] }
+    nodes:
+      decide: { choice: again }
+    expect:
+      path: [decide, again]
+      skipped: [done]

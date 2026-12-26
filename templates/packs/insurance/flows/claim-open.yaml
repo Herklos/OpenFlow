@@ -1,0 +1,65 @@
+version: 1
+title: Start a claim
+description: Set out what happened, list the papers to gather and what to ask the insurer. A person reads the policy, sets the date to notify by and tells the insurer.
+inputs:
+  happened: { type: string, title: What happened, format: multiline, required: true, personal: true }
+  insured: { type: string, title: Who is insured, required: true, personal: true }
+  insurer: { type: string, title: Insurer, required: true }
+  policy_ref: { type: string, title: Policy number, default: "", personal: true }
+  happened_on: { type: string, title: Happened on, format: date, default: "" }
+  policy: { type: string, title: Policy document, default: "" }
+nodes:
+  # An empty list when no policy is given.
+  policy_text: { type: file, action: read, glob: "{{ inputs.policy ? inputs.policy : 'inbox/insurance/no-policy-given' }}" }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: insurance-open.md
+    output:
+      type: object
+      required: [title, papers, questions]
+      properties:
+        title: { type: string }
+        papers: { type: string, format: markdown }
+        questions: { type: string, format: markdown }
+        notice: { type: string, format: markdown }
+  keep:
+    type: record
+    action: create
+    kind: insurance-claim
+    fields:
+      title: "{{ or(nodes.draft.output.title, 'Claim') }}"
+      insured: "{{ inputs.insured }}"
+      insurer: "{{ inputs.insurer }}"
+      policy_ref: "{{ inputs.policy_ref }}"
+      happened_on: "{{ inputs.happened_on ? inputs.happened_on : null }}"
+    body: "{{ inputs.happened }}\n\n## Papers to gather\n{{ nodes.draft.output.papers }}\n\n## Ask the insurer\n{{ nodes.draft.output.questions }}"
+  tell:
+    type: human
+    due: 1wd
+    prompt: |
+      {{ nodes.keep.output.id }}: {{ nodes.keep.output.title }}
+
+      Make things safe and limit the damage first, and keep damaged things until the insurer says.
+
+      What the policy text given says about notice: {{ or(nodes.draft.output.notice, 'nothing found or no policy given. Read your policy: many require notice quickly.') }}
+
+      Papers to gather:
+      {{ nodes.draft.output.papers }}
+    fields:
+      notify_by: { type: string, title: Tell the insurer by (from your policy), format: date }
+      notified_on: { type: string, title: I told them on, format: date }
+      claim_ref: { type: string, title: Their claim number, personal: true }
+    options:
+      - { id: notified, label: I told the insurer, requires: [notified_on] }
+      - { id: dated, label: Not told yet, requires: [notify_by] }
+      - { id: later, label: Later, recommended: true }
+  dated: { type: record, action: update, kind: insurance-claim, record: "{{ nodes.keep.output.id }}", fields: { notify_by: "{{ nodes.tell.output.fields.notify_by }}" } }
+  notified: { type: record, action: update, kind: insurance-claim, record: "{{ nodes.keep.output.id }}", fields: { status: notified, notified_on: "{{ nodes.tell.output.fields.notified_on }}", claim_ref: "{{ nodes.tell.output.fields.claim_ref }}" } }
+edges:
+  - policy_text -> draft
+  - draft -> keep -> tell
+  - { from: tell, to: dated, when: "output.choice == 'dated'" }
+  - { from: tell, to: notified, when: "output.choice == 'notified'" }
+outputs:
+  claim: nodes.keep.output.id

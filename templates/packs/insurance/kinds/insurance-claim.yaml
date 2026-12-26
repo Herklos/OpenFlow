@@ -1,0 +1,21 @@
+version: 1
+title: Insurance claims
+prefix: ICLM
+keep_for: 2190d
+after: status
+statuses:
+  - { id: gathering, title: Gathering papers }
+  - { id: notified, title: Told the insurer }
+  - { id: assessing, title: Being assessed }
+  - { id: settled, done: true }
+  - { id: closed, title: Closed or refused, done: true }
+fields:
+  insured: { type: string, personal: true }
+  insurer: { type: string }
+  policy_ref: { type: string, title: Policy number, personal: true }
+  claim_ref: { type: string, title: Insurer's claim number, personal: true }
+  happened_on: { type: string, title: Happened on, format: date }
+  notify_by: { type: string, title: Tell the insurer by, format: date, deadline: true, description: As your policy says. Not worked out here. }
+  notified_on: { type: string, title: Told the insurer on, format: date }
+  claimed: { type: number }
+  paid: { type: number }
