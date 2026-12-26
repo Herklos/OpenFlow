@@ -3,7 +3,7 @@ import { useState } from "react"
 import type { InputSpec, Json } from "../../../../../src/flow/types.ts"
 import type { ApiError } from "../../api/client.ts"
 import { useFlow } from "../../api/live.tsx"
-import { asCsv, asTabs } from "../../data/sheet.ts"
+import { useSheet } from "../../blocks/sheet-tools"
 import { InputsForm } from "../../forms/inputs-form"
 import { plural } from "../../model/format.ts"
 import { coerceForm, type FormValues } from "../../model/inputs.ts"
@@ -12,7 +12,7 @@ import { Dialog } from "../../ui/dialog"
 import { Field } from "../../ui/field"
 import { Select } from "../../ui/select"
 import { bulkGestures, sharedFields, sheetRows } from "../model/bulk.ts"
-import { orderedStatuses, statusTitle, type RecordRow, type RecordsData } from "../model/records.ts"
+import { kindTitle, orderedStatuses, statusTitle, type RecordRow, type RecordsData } from "../model/records.ts"
 
 type Refused = { id: string; why: string }
 
@@ -65,26 +65,18 @@ function Change({ data, chosen, onDone }: { data: RecordsData; chosen: RecordRow
 }
 
 export function BulkEdit({ data, names, chosen, onChosen }: { data: RecordsData; names: string[]; chosen: RecordRow[]; onChosen: (ids: string[]) => void }) {
-  const { say } = useFlow()
   const [open, setOpen] = useState(false)
   const [refused, setRefused] = useState<Refused[]>([])
   const sheet = () => sheetRows(data.kind, names, chosen, data.refs)
-  const copy = () => Promise.resolve().then(() => navigator.clipboard.writeText(asTabs(sheet()))).then(() => say("Copied. Paste it in a spreadsheet."), () => say("Could not copy. Save it as a file instead."))
-  const saveFile = () => {
-    // The mark at the start tells a spreadsheet that the text is UTF-8.
-    const url = URL.createObjectURL(new Blob(["\ufeff", asCsv(sheet())], { type: "text/csv" }))
-    const link = Object.assign(document.createElement("a"), { href: url, download: `${data.kind.name}.csv` })
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  const { copy, save } = useSheet({ name: kindTitle(data.kind), rows: sheet })
   if (!chosen.length) return null
   return (
     <div className="of-bulk" role="region" aria-label="Selected records">
       <div className="of-actions">
         <b role="status">{plural(chosen.length, "record")} selected</b>
         <Button small kind="primary" onPress={() => { setRefused([]); setOpen(true) }}>Change</Button>
-        <Button small onPress={() => { void copy() }}>Copy</Button>
-        <Button small onPress={saveFile}>Save as CSV</Button>
+        <Button small onPress={copy}>Copy</Button>
+        <Button small onPress={save}>Save as CSV</Button>
         <Button small kind="quiet" onPress={() => { setRefused([]); onChosen([]) }}>Clear</Button>
       </div>
       {refused.length ? <div role="alert"><p>These were not changed and are still selected.</p><ul>{refused.map((r) => <li key={r.id}>{r.id}: {r.why}</li>)}</ul></div> : null}

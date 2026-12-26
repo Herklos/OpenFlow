@@ -49,9 +49,9 @@
 .of-data thead svg.on { opacity: 1; }
 .of-data tfoot > tr > * { position: sticky; bottom: 0; background: var(--plate); border-top: 1px solid var(--groove); border-bottom: 0; font-weight: 700; }
 /* Alone on a screen it takes the height there is. */
-.of-view-scroll:has(> .of-column > .of-data:last-child):not(:has(> .of-column > :not(.of-bulk, .of-data))) { overflow: hidden; }
-.of-view-scroll > .of-column:has(> .of-data:last-child):not(:has(> :not(.of-bulk, .of-data))) { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
-.of-column:not(:has(> :not(.of-bulk, .of-data))) > .of-data { max-height: 100%; min-height: 0; flex: 0 1 auto; }
+.of-view-scroll:has(> .of-column > .of-data:last-child):not(:has(> .of-column > :not(.of-bulk, .of-sheet, .of-data))) { overflow: hidden; }
+.of-view-scroll > .of-column:has(> .of-data:last-child):not(:has(> :not(.of-bulk, .of-sheet, .of-data))) { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; }
+.of-column:not(:has(> :not(.of-bulk, .of-sheet, .of-data))) > .of-data { max-height: 100%; min-height: 0; flex: 0 1 auto; }
 .of-block .of-column > .of-data { max-height: min(60vh, 520px); }
 .of-data .num { text-align: right; }
 .of-data thead .num button { justify-content: flex-end; }

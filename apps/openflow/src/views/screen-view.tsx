@@ -53,7 +53,7 @@ function Body({ screen, block, stale, run, month }: { screen: ScreenPayload; blo
     case "needs": return <NeedsView screen={screen} />
     case "connectors": return <ConnectorsView screen={screen} />
     case "metrics": return <MetricsView screen={screen} />
-    case "figures": return <FiguresView screen={screen} />
+    case "figures": return <FiguresView screen={screen} embedded={Boolean(block)} />
     case "form": return <FormView screen={screen} />
     case "records": {
       const data = fromScreen(screen)

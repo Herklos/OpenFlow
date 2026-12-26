@@ -11,6 +11,7 @@ import "../styles/shell.css"
 import "../styles/pages.css"
 import "../styles/stage.css"
 import "../styles/views.css"
+import "../styles/print.css"
 
 // Take the token out of the address before the router reads it.
 readToken()

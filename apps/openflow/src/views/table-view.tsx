@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link } from "expo-router"
 import type { ScreenPayload } from "../../../../src/flow/web/contract.ts"
 import { valueText } from "../data/format.ts"
+import { cellOf } from "../data/sheet.ts"
 import { DataTable } from "../data/table"
 import { Value } from "../data/value"
 import { statusLook } from "../model/status.ts"
@@ -34,11 +35,16 @@ export function TableView({ screen }: { screen: Table }) {
       sort: [title, statusLook(row.status).label, ...row.cells.map((cell) => (typeof cell === "boolean" ? Number(cell) : cell === "" ? null : cell))],
     }
   })
+  const byRun = new Map(found.map((row) => [row.run, row]))
+  const sheet = {
+    head: ["Run", "Flow", "Status", ...screen.columns.map((column) => column.title)],
+    row: (key: string) => { const row = byRun.get(key); return row ? [row.title ?? row.run, titles[row.flow] ?? row.flow, statusLook(row.status).label, ...row.cells.map(cellOf)] : [] },
+  }
   return (
     <div className="of-view-scroll">
       <div className="of-column wide">
         {filtered ? <div className="of-filter"><Input label="Filter rows" placeholder="Filter rows" value={filter} onChange={setFilter} /></div> : null}
-        {rows.length ? <DataTable label={`${screen.title} table`} columns={[{ title: "Run" }, { title: "Status" }, ...screen.columns.map((column) => ({ title: column.title, look: column }))]} rows={rows} /> : <p className="of-note" role="status">No row matches.</p>}
+        {rows.length ? <DataTable label={`${screen.title} table`} columns={[{ title: "Run" }, { title: "Status" }, ...screen.columns.map((column) => ({ title: column.title, look: column }))]} rows={rows} sheet={sheet} /> : <p className="of-note" role="status">No row matches.</p>}
         {screen.total > screen.rows.length ? <p className="of-note">The newest {screen.rows.length} of {screen.total} runs are shown.</p> : null}
       </div>
     </div>
