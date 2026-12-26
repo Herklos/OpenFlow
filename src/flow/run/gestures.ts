@@ -30,14 +30,14 @@ export type GestureHost = Host & {
 
 const no = (error: string, message: string): Applied => ({ ok: false, error, message })
 
-export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
+export function applyGesture(host: GestureHost, gesture: Gesture, sentAt?: number): Applied {
   if (gesture.type === "start") return start(host, gesture)
   if (gesture.type === "retry") return retry(host, gesture)
   if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now())
   if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now())
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)
-  if (gesture.type === "decide") return decide(host, live, gesture)
+  if (gesture.type === "decide") return decide(host, live, gesture, sentAt)
   if (gesture.type === "say") return say(host, live, gesture)
   if (gesture.type === "cancel") {
     finishRun(host, live, "cancelled", { code: "cancelled", message: gesture.note ?? "cancelled" })
@@ -75,7 +75,7 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   return { ok: true, run: id }
 }
 
-function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type: "decide" }>): Applied {
+function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type: "decide" }>, sentAt?: number): Applied {
   const state = live.fold.run.nodes[gesture.node]
   const meta = live.fold.nodes[gesture.node]
   if (!state || !meta) return no("unknown_node", `no node "${gesture.node}"`)
@@ -90,6 +90,8 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
     return no("stale", taken ? `${first}: "${String(taken.choice)}" was taken` : `"${gesture.node}" is not waiting for this decision`)
   }
   const request = unit.request
+  // A second click, or an answer that waited: the agent has asked something else since, with other arguments.
+  if (request.kind === "tool" && sentAt !== undefined && sentAt < Date.parse(request.since)) return no("stale", `"${gesture.node}" asks about another call now: read it, then answer`)
   const option = request.options.find((o) => o.id === gesture.choice)
   if (!option) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
   const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>, option)
