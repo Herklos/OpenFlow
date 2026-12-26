@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: a person records corrected rows
+    inputs: { path: inbox/ep1.txt, project: Ep1 }
+    nodes:
+      read: { output: INT. KITCHEN - NIGHT }
+      check: { choice: keep, fields: { scenes: [ { number: "1", title: Kitchen, setting: interior, daylight: night } ], assets: [ { title: Kettle, type: prop } ] } }
+    expect:
+      path: [read, draft, check, scenes, assets]
+      records: { production-scene: [ { title: Kitchen, status: planned } ], production-asset: [ { title: Kettle, type: prop } ] }
+  - name: nothing is recorded by itself
+    inputs: { path: a.txt, project: X }
+    expect:
+      skipped: [scenes, assets]

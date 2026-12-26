@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: approval needs the rights noted
+    inputs: { asset: PASS-1 }
+    records: { production-asset: [ { title: Theme } ] }
+    nodes:
+      decide: { choice: approve, fields: { rights: Composer licence on file } }
+    expect:
+      path: [asset, sent, decide, approved]
+      records: { production-asset: [ { id: PASS-1, status: approved } ] }
+  - name: changes are asked
+    inputs: { asset: PASS-1 }
+    records: { production-asset: [ { title: Theme } ] }
+    nodes:
+      decide: { choice: changes, fields: { changes: Shorter } }
+    expect:
+      path: [decide, changes]
+      records: { production-asset: [ { id: PASS-1, status: changes } ] }

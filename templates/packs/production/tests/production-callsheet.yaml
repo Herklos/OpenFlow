@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: the day is put on a sheet and scenes are scheduled
+    inputs: { project: Ep1, date: "2099-01-05" }
+    records: { production-scene: [ { title: Kitchen, project: Ep1, number: "1", shoot_date: "2099-01-05" } ] }
+    nodes:
+      fill: { choice: make, fields: { call_time: "08:00", meet: Gate, safety: City hospital, contacts: Sam } }
+    expect:
+      path: [scenes, fill, sheet, docx, mark]
+      records: { production-scene: [ { id: SCN-1, status: scheduled } ] }
+  - name: without a converter the sheet still stands
+    inputs: { project: Ep1, date: "2099-01-05" }
+    records: { production-scene: [ { title: Kitchen, project: Ep1, shoot_date: "2099-01-05" } ] }
+    nodes:
+      docx: { fail: none, code: no_converter }
+      fill: { choice: make, fields: { call_time: "8", meet: Gate, safety: x, contacts: y } }
+    expect:
+      path: [sheet, docx, mark]
+  - name: an empty day is said
+    inputs: { project: Ep1, date: "2099-01-05" }
+    expect:
+      path: [scenes, none]
+      skipped: [fill]

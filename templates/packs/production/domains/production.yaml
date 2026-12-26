@@ -1,0 +1,14 @@
+version: 1
+title: Production
+description: Scenes, call sheets, assets and milestones. A person decides.
+color: "#c2410c"
+flows: [production-breakdown, production-callsheet, production-wrap, production-asset-review, production-milestone, production-late]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: shoots, width: half }, { screen: scenes } ] }
+  - { id: scenes, type: records, title: Scenes and tasks, kind: production-scene, view: board }
+  - { id: shoots, type: records, title: Shoot days, kind: production-scene, view: calendar, date_field: shoot_date, where: "record.status != 'cut'" }
+  - { id: assets, type: records, title: Assets, kind: production-asset, view: board }
+  - { id: asset-dates, type: records, title: Asset dates, kind: production-asset, view: calendar, date_field: due }
+  - { id: milestones, type: records, title: Milestones, kind: production-milestone, view: table, columns: [project, due, owner, status] }
+  - { id: new, type: form, title: Break down a script, flow: production-breakdown, submit: Break it down }
+  - { id: needs, type: needs }

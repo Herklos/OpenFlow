@@ -1,0 +1,31 @@
+version: 1
+title: Ask about a milestone
+description: Ask where one milestone stands. A person says it is met, moves the date or drops it.
+inputs:
+  milestone: { type: string, title: Milestone, kind: production-milestone, when: "record.status == 'open'", required: true }
+nodes:
+  get: { type: record, action: get, kind: production-milestone, record: "{{ inputs.milestone }}", required: true }
+  mark: { type: record, action: update, kind: production-milestone, record: "{{ inputs.milestone }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    assignee: "{{ nodes.get.output.fields.owner }}"
+    prompt: |
+      {{ inputs.milestone }}: {{ nodes.get.output.title }} ({{ nodes.get.output.fields.project }}), due {{ or(nodes.get.output.fields.due, 'no date') }}.
+    fields:
+      due: { type: string, title: New date, format: date, default: "{{ add_days(today(), 7) }}" }
+      why: { type: string, title: Why it moved, format: multiline }
+    options:
+      - { id: met, label: It is met }
+      - { id: moved, label: Move the date, requires: [due, why] }
+      - { id: dropped, label: Dropped, requires: [why] }
+      - { id: later, label: Still open, recommended: true }
+  met: { type: record, action: update, kind: production-milestone, record: "{{ inputs.milestone }}", fields: { status: met } }
+  moved: { type: record, action: update, kind: production-milestone, record: "{{ inputs.milestone }}", fields: { due: "{{ nodes.ask.output.fields.due }}", note: "{{ nodes.ask.output.fields.why }}" } }
+  dropped: { type: record, action: update, kind: production-milestone, record: "{{ inputs.milestone }}", fields: { status: dropped, note: "{{ nodes.ask.output.fields.why }}" } }
+edges:
+  - get -> mark -> ask
+  - { from: ask, to: met, when: "output.choice == 'met'" }
+  - { from: ask, to: moved, when: "output.choice == 'moved'" }
+  - { from: ask, to: dropped, when: "output.choice == 'dropped'" }
+outputs:
+  choice: nodes.ask.output.choice
