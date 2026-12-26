@@ -5,6 +5,7 @@ import { readEvents, readRun, runIds } from "../run/read.ts"
 import { runDir } from "../run/journal.ts"
 import { TERMINAL } from "../run/fold.ts"
 import { found, foundIn, type Needle } from "./match.ts"
+import { readEml } from "../files/mail/eml.ts"
 import type { FileHit, RunHit } from "./types.ts"
 
 export type { FileHit, RunHit }
@@ -37,6 +38,11 @@ export function inFile(needles: Needle[], path: string, name = ""): Set<string> 
   try {
     if (lstatSync(path).size > FILE_MAX) return hits
     const text = readFileSync(path, "utf8")
+    // A mail hides what it says in base64 and quoted-printable.
+    if (/\.eml$/i.test(path)) {
+      const mail = readEml(readFileSync(path))
+      foundIn(needles, [mail.from, mail.to, mail.cc, mail.subject, mail.text, mail.html ?? "", mail.attachments.map((a) => [a.name, a.data.toString("utf8")])], hits)
+    }
     if (/\.(ndjson|jsonl)$/.test(path)) {
       for (const line of text.split("\n")) if (line) foundIn(needles, parsed(line), hits)
     } else foundIn(needles, path.endsWith(".json") ? parsed(text) : text, hits)

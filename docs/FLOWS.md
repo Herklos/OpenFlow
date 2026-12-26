@@ -620,9 +620,12 @@ fields:
 - `records export` marks the columns as `email (personal)`; an import reads past the mark. JSON is not marked.
 - `openflow records due-to-delete` lists what is past `keep_for`, the digest says how many, and `records purge` shows what forgetting each would touch and asks. `runs: { keep: 90d }` in the config (or `keep_days: 90`) says how long finished runs are kept. A run that waits is never removed.
 
-`openflow records forget <id>` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished. Then:
+`openflow records forget <id> [--cases]` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished. Then:
 
-- each such run, with the runs it started, becomes a stub: the same events with only ids, times, choices, models and money, chained anew, so `verify` passes and `stats` and the day's spending do not change. Inputs, outputs, prompts, logs, files and answers are gone;
+- each such run, with the runs it started, becomes a stub: the same events with only ids, times, choices, models and money, chained anew, so `verify` passes and `stats` and the day's spending do not change. Inputs, outputs, prompts, logs, files and answers are gone, and with them the run's title, its `one_at_a_time` value, saved mail attachments, the conversations of `chat` nodes and the proposals;
+- files of the project that such a run gave to an agent are named as to be looked at, since a scan or a PDF can not be searched; `.eml` files are read decoded;
+- evaluation cases that hold the person are named in the plan (`cases`) and stay: the files are in git. They are taken out only with `--cases` (`cases: true` in the gesture), or a yes to the second question; a file left without a case is removed;
+- a key of a `poll` that holds the person is replaced by its hash, so the item is not taken again;
 - saved `state` and `once` keys that hold a value are dropped (a later run may take that item again), matching indexes, waiting gestures, evaluation results and lines of the service log are removed, and links to the record are cleared;
 - the record and its history go last, so a forget that was interrupted is run again. `.flows/records/forgotten.jsonl` keeps the id, when and by whom; the id is not given again.
 

@@ -5,6 +5,7 @@ import { evaluate, renderTemplate } from "../../def/index.ts"
 import { truthy } from "../../def/expr-eval.ts"
 import type { Applied } from "../../run/index.ts"
 import type { FlowsConfig, Json, LoadedFlow, PollTrigger } from "../../types.ts"
+import { hiddenKey } from "../../privacy/match.ts"
 import { triggeredId } from "../flow-trigger.ts"
 import { stateFile } from "../state.ts"
 import { ask } from "./fetch.ts"
@@ -72,12 +73,14 @@ export function createPoller(root: string, log: (line: string) => void, config: 
   /** The runs the answer asks for go into `pending`, their keys into `seen`, in one save by the caller. */
   function take(id: string, trigger: PollTrigger, entry: Entry, found: Map<string, Json>, now: Date) {
     const seen = new Set(entry.seen)
+    // `records forget` leaves a hash in place of a key that held a person.
+    const stored = (key: string) => (seen.has(key) ? key : seen.has(hiddenKey(key)) ? hiddenKey(key) : undefined)
     const taken: string[] = []
     if (!entry.started && !trigger.backlog) taken.push(...found.keys())
     else {
       let count = 0
       for (const [key, item] of found) {
-        if (seen.has(key) || count >= trigger.max) continue
+        if (stored(key) || count >= trigger.max) continue
         try {
           if (trigger.when !== undefined && !truthy(evaluate(trigger.when, { item }))) continue
           const inputs = Object.fromEntries(Object.entries(trigger.inputs).map(([name, value]) => [name, renderTemplate(value, { item })]))
@@ -91,7 +94,7 @@ export function createPoller(root: string, log: (line: string) => void, config: 
       }
     }
     // Keys still in the answer move to the end, so that the oldest dropped are those that are gone.
-    const present = [...found.keys()].filter((key) => seen.has(key))
+    const present = [...found.keys()].flatMap((key) => stored(key) ?? [])
     const moved = new Set([...present, ...taken])
     entry.seen = [...entry.seen.filter((key) => !moved.has(key)), ...present, ...taken].slice(-KEYS_MAX)
     entry.started = true

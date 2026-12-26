@@ -25,14 +25,15 @@ function show(context: Context, plan: Plan) {
   }
   if (plan.stores.length) lines.push("removed or cleaned:", ...some(plan.stores, (f) => `${f.path}  ${matched(f.labels)}`))
   if (plan.links.length) lines.push("links cleared:", ...some(plan.links, (l) => `${l.id} (${l.field})${l.required ? "  required: stays if it is the only one" : ""}`))
+  if (plan.cases.length) lines.push("evaluation cases, files in git, removed only if you say so:", ...some(plan.cases, (c) => `${c.path}  ${c.cases.join(", ")}`))
   if (plan.kept.length) lines.push("", "NOT changed, though they mention it; edit or forget these yourself:", ...some(plan.kept, (f) => `${f.path}  ${matched(f.labels)}`))
   lines.push("", "out of reach of this command:", ...UNREACHABLE.map((u) => `  ${u}`))
   if (plan.tracked) lines.push("  .flows/records is in git here: the old versions stay in its history until you rewrite it")
   for (const line of lines) context.out(clean(line))
 }
 
-async function remove(context: Context, root: string, id: string, shown?: string): Promise<number> {
-  const result = await writeRecord(root, { type: "forget", id, ...(shown ? { plan: shown } : {}) })
+async function remove(context: Context, root: string, id: string, shown?: string, cases?: boolean): Promise<number> {
+  const result = await writeRecord(root, { type: "forget", id, ...(shown ? { plan: shown } : {}), ...(cases ? { cases } : {}) })
   if (!result) {
     context.out("the running host has not answered yet: check with openflow record " + id)
     return 2
@@ -40,13 +41,14 @@ async function remove(context: Context, root: string, id: string, shown?: string
   if (!result.ok) throw new CliError(result.message)
   const done = result.data as unknown as Forgotten
   context.out(`forgot ${done.id}: the record, ${done.runs.length} run(s) emptied, ${done.stores} other file(s), ${done.links} link(s)`)
+  if (done.cases.length) context.out(`removed ${done.cases.length} evaluation case(s): commit the change to .flows/evals/`)
   if (done.left.length) context.out(`still to do by hand: ${done.left.slice(0, SHOWN).join(", ")}${done.left.length > SHOWN ? ` and ${done.left.length - SHOWN} more` : ""}`)
   return 0
 }
 
 /** Ids are written in capitals; typing them so is not required. */
 const forget: Command = async (context, argv) => {
-  const args = parse(argv, { yes: "boolean" }, 1, 1, USAGE.records)
+  const args = parse(argv, { yes: "boolean", cases: "boolean" }, 1, 1, USAGE.records)
   const root = projectRoot(context.cwd)
   const plan = describeForget(root, args.args[0]!.toUpperCase())
   show(context, plan)
@@ -54,7 +56,9 @@ const forget: Command = async (context, argv) => {
   if (why) throw new CliError(why)
   if (!args.flag("yes") && !hasTerminal()) context.out("nothing was removed: there is no terminal to ask on. Repeat with --yes")
   if (!(await confirm(context, `Forget ${plan.id}? This cannot be undone.`, args.flag("yes")))) return 1
-  return remove(context, root, plan.id, plan.plan)
+  let cases = args.flag("cases")
+  if (!cases && plan.cases.length && !args.flag("yes")) cases = await confirm(context, "Also take these evaluation cases out of their files?", false, "the cases stay")
+  return remove(context, root, plan.id, plan.plan, cases)
 }
 
 const dueLine = (d: Due) => `${d.id.padEnd(9)} ${d.kind.padEnd(12)} due ${d.due}  ${oneLine(d.title, 60)}`

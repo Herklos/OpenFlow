@@ -19,11 +19,16 @@ const errorOf = (error: unknown) => ({ code: (error as { code?: string } | undef
 
 function bare(type: string, data: Data, needles: Needle[], mark: { at: string; by: string }): Data {
   const out: Data = Object.fromEntries(Object.entries(data).filter(([key]) => KEPT.includes(key)))
+  // A trigger may name what set it off: a file, a key.
+  if (data.cause !== undefined) out.cause = scrubbed(needles, data.cause as Json, FORGOTTEN)
   if (data.error) out.error = errorOf(data.error)
   if (Array.isArray(data.failed)) out.failed = data.failed.map((f) => ({ index: (f as { index: number }).index, error: errorOf((f as Data).error) }))
   else if (data.failed !== undefined) out.failed = data.failed
   if (Array.isArray(data.items)) out.items = data.items.map(() => null)
-  if (data.picked) out.picked = (data.picked as Data[]).map(({ id, index }) => ({ id, index }))
+  if (data.picked) {
+    const { id, index } = data.picked as Data
+    out.picked = { id, index, why: FORGOTTEN }
+  }
   if (data.request) {
     const { kind, options, since } = data.request as { kind: string; options: { id: string }[]; since: string }
     out.request = { kind, since, prompt: FORGOTTEN, fields: {}, options: options.map(({ id }) => ({ id, label: id })) }

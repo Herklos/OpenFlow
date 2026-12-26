@@ -39,7 +39,7 @@ export function applyGesture(host: GestureHost, gesture: Gesture, sentAt?: numbe
   if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now())
   if (gesture.type === "kind") return applyKind(host.options.root, gesture, host.now())
   if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now())
-  if (gesture.type === "forget") return applyForget(host.options.root, gesture.id, host.now(), gesture.plan)
+  if (gesture.type === "forget") return applyForget(host.options.root, gesture.id, host.now(), { plan: gesture.plan, cases: gesture.cases })
   if (gesture.type === "eval_add") return applyEvalAdd(host.options.root, gesture, (id) => host.lookup(id))
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)

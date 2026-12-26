@@ -136,7 +136,10 @@ export function readGesture(value: unknown): HostGesture {
     return v as Record<string, Json>
   }
   const node = /^[a-z][a-z0-9_-]*$/
-  if (g.type === "forget") return { type: "forget", id: text("id", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/) }
+  if (g.type === "forget") {
+    if (g.cases !== undefined && typeof g.cases !== "boolean") throw bad("`cases` must be true or false.")
+    return { type: "forget", id: text("id", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/), ...(g.cases ? { cases: true } : {}) }
+  }
   if (g.type === "record") {
     const action = text("action", /^(create|update|delete|note)$/) as "create" | "update" | "delete" | "note"
     // An empty body is a change too, so it is not read as an absent one.

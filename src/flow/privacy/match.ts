@@ -1,4 +1,5 @@
 // Finding a value of a person in text: whole words only, so that "Ann" does not match "Annual".
+import { createHash } from "node:crypto"
 import type { Json } from "../types.ts"
 
 export type Needle = { label: string; text: string; re: RegExp }
@@ -50,3 +51,6 @@ export function scrubbed(needles: Needle[], value: Json, by: string): Json {
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [replaced(needles, key, by), scrubbed(needles, item, by)]))
   return value
 }
+
+/** What stands for a key of a poll that held a person: the item is still known as seen. */
+export const hiddenKey = (key: string) => `sha256:${createHash("sha256").update(key).digest("hex")}`

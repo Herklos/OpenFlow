@@ -1,8 +1,8 @@
 // Agent nodes: prompt assembly, model fallback, the output contract with one repair turn, family independence.
 import { attachNote, refusesFiles, resolveAttachments } from "../../attach/resolve.ts"
 import { FileError } from "../../files/paths.ts"
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs"
+import { join, relative } from "node:path"
 import { ConnectError } from "../../connect/error.ts"
 import { mask, streamMask } from "../../connect/mask.ts"
 import { openGrant, type Grant, type GrantJournal, type ToolCall } from "../../gateway/grant.ts"
@@ -131,6 +131,8 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   try {
     mkdirSync(dir, { recursive: true })
     if (node.attach && !job.provider.stub) files = resolveAttachments({ root: job.root, cwd: job.cwd, run: job.run, scope: job.scope }, node.attach)
+    // Which files of the project the agent was given: `records forget` names them.
+    if (files.length) writeFileSync(join(dir, "attached.json"), JSON.stringify(files.map((f) => relative(realpathSync(job.root), f.path))))
     built = buildPrompt(files.length ? { ...job, appendix: [job.appendix, attachNote(files)].filter(Boolean).join("\n\n") } : job)
     env = Object.fromEntries(Object.entries(node.env).map(([k, v]) => [k, textOf(renderTemplate(v, job.scope))]))
     built = { ...built, prompt: mask(built.prompt), system: built.system && mask(built.system) }

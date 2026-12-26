@@ -9,6 +9,8 @@ export type Due = {
 
 export type FileHit = { path: string; labels: string[] }
 
+export type CaseHit = { path: string; cases: string[] }
+
 export type RunHit = {
   id: string
   flow: string
@@ -33,6 +35,8 @@ export type Plan = {
   /** Removed or emptied: state of flows, indexes, logs, waiting gestures, evaluation results. */
   stores: FileHit[]
   links: { id: string; field: string; required: boolean }[]
+  /** Evaluation cases that hold a value. Removed only when the gesture says `cases: true`. */
+  cases: CaseHit[]
   /** Holding a value and left as they are: other records and files of the project. */
   kept: FileHit[]
   tracked: boolean
