@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
+import { forget, register } from "../../../src/flow/connect/mask.ts"
+import { pickRequest } from "../../../src/flow/run/proposals/judge.ts"
 import { loadConfig, loadFlow } from "../../../src/flow/def/index.ts"
 import { readEvents } from "../../../src/flow/run/index.ts"
 import type { RunState } from "../../../src/flow/types.ts"
@@ -167,4 +169,15 @@ test("a person reads the fields of each proposal, not one line of JSON", async (
   const id = await start(engine, "f")
   await engine.idle(id)
   assert.match(engine.needs()[0]!.request.prompt, /### Proposal A\n\nsubject: Hello \d\nbody:\n  first line\n  second line/)
+})
+
+test("a secret that the cut of a long proposal would split is not shown in half", () => {
+  const secret = "tok-split-9f8e7d6c5b4a3f2e"
+  register(secret)
+  const text = `${"a".repeat(3990)}${secret}`
+  const meta = { order: [0, 1], worktrees: {}, units: { "0": { index: 0, state: "done", output: { text } }, "1": { index: 1, state: "done", output: { text: "b" } } } }
+  const node = { id: "w", type: "agent", prompt: "go", proposals: { count: 2, pick: "person" } }
+  const { prompt } = pickRequest({ nodes: { w: meta } } as never, node as never, "2026-01-01T00:00:00Z")
+  assert.ok(!prompt.includes(secret.slice(0, 8)), prompt.slice(-200))
+  forget(secret)
 })
