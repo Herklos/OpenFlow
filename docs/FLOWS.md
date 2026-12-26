@@ -628,6 +628,8 @@ fields:
 
 Other records and files of the project that mention the person are listed and left as they are. Out of reach: git history, worktrees, backups, what was sent outside, and what the provider keeps. A running host does the removal; else the command does, under the lock.
 
+On the page: `GET /api/flow/privacy` gives `{due}`, each record past its time with `why`; `GET /api/flow/records/:id/forget` the plan (everything it would touch, `unreachable`, `blocked` when a run still holds it) with its hash `plan`; `GET /api/flow/privacy/about?q=` what `about` finds. The gesture `forget {id, plan}` takes that hash and is refused with `plan_changed` when what it would touch is no longer what was shown. `records forget` does the same; `purge` asks once for its whole list.
+
 `openflow records about <text>` lists the records, runs and files that hold a name or an address; `--out file.json` writes the records with their history and what the runs say, for the person who asks.
 
 ## Packs

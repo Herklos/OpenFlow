@@ -5,6 +5,9 @@ import { readEvents, readRun, runIds } from "../run/read.ts"
 import { runDir } from "../run/journal.ts"
 import { TERMINAL } from "../run/fold.ts"
 import { found, foundIn, type Needle } from "./match.ts"
+import type { FileHit, RunHit } from "./types.ts"
+
+export type { FileHit, RunHit }
 
 const FILE_MAX = 20 * 1024 * 1024
 const FILES_MAX = 20_000
@@ -39,17 +42,6 @@ export function inFile(needles: Needle[], path: string, name = ""): Set<string> 
     } else foundIn(needles, path.endsWith(".json") ? parsed(text) : text, hits)
   } catch { /* gone, or not readable: nothing to report */ }
   return hits
-}
-
-export type RunHit = {
-  id: string
-  flow: string
-  labels: string[]
-  /** Not ended: nothing may be taken from it. */
-  going: boolean
-  /** It sent something to the outside. */
-  sent: boolean
-  damaged?: boolean
 }
 
 type Head = { id: string; flow: string; parent?: string; forgotten: boolean }
@@ -117,8 +109,6 @@ export function traceRuns(root: string, needles: Needle[]): RunHit[] {
     } catch { return { ...hit, damaged: true } }
   })
 }
-
-export type FileHit = { path: string; labels: string[] }
 
 /** Files of the project that hold a value, outside the runs, the records and `.git`. */
 export function traceFiles(root: string, needles: Needle[]): FileHit[] {

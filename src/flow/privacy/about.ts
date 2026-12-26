@@ -9,16 +9,12 @@ import type { Json } from "../types.ts"
 import { personalNames } from "./fields.ts"
 import { found, foundIn, MIN_CHARS, needle, strings } from "./match.ts"
 import { inFile, traceFiles, traceRuns, walk } from "./trace.ts"
+import type { About } from "./types.ts"
+
+export type { About }
 
 const SNIPPET = 300
 const SNIPPETS = 40
-
-export type About = {
-  text: string
-  records: { id: string; kind: string; title: string; status: string; fields: Record<string, Json>; body: string; personal: string[]; history: unknown[] }[]
-  runs: { id: string; flow: string; says: string[]; files: string[] }[]
-  files: string[]
-}
 
 export function about(root: string, text: string): About {
   const one = needle("text", text)

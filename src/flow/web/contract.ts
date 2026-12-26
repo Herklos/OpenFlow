@@ -4,6 +4,7 @@ import type { KnowledgeSource, NotifyOn } from "../types.ts"
 import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 import type { EvalCheck, EvalGesture, EvalProgress, EvalResult, EvalSummary } from "../evals/types.ts"
 import type { Answered, Rule } from "../rules/types.ts"
+export type { AboutPayload, Due, ForgetPlanPayload, PrivacyPayload } from "../privacy/types.ts"
 
 /** GET /api/flow/info */
 export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }

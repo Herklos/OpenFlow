@@ -3,8 +3,9 @@ import { readLog } from "../records/log.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { listRecords, type StoredRecord } from "../records/store.ts"
 import type { KindDef } from "../types.ts"
+import type { Due } from "./types.ts"
 
-export type Due = { id: string; kind: string; title: string; since: string; due: string }
+export type { Due }
 
 const DAY = 86_400_000
 
@@ -21,6 +22,12 @@ function since(root: string, def: KindDef, record: StoredRecord): string | undef
   return changed?.at ?? record.updated_at ?? record.created_at
 }
 
+function why(def: KindDef, record: StoredRecord, from: string): string {
+  const after = def.after ?? "updated"
+  const what = after === "updated" ? "its last change" : after === "status" ? `it got the status ${record.status}` : `its ${after}`
+  return `a ${def.name} is kept ${def.keep_for_days} days after ${what} (${from.slice(0, 10)})`
+}
+
 export function dueToDelete(root: string, now: Date, kinds = loadKinds(root)): Due[] {
   return kinds.flatMap(({ def }) => {
     if (!def?.keep_for_days) return []
@@ -28,7 +35,7 @@ export function dueToDelete(root: string, now: Date, kinds = loadKinds(root)): D
       const from = since(root, def, record)
       const at = from ? Date.parse(from) : Number.NaN
       const due = at + def.keep_for_days! * DAY
-      return due <= now.getTime() ? [{ id: record.id, kind: def.name, title: record.title, since: from!, due: new Date(due).toISOString().slice(0, 10) }] : []
+      return due <= now.getTime() ? [{ id: record.id, kind: def.name, title: record.title, since: from!, due: new Date(due).toISOString().slice(0, 10), why: why(def, record, from!) }] : []
     })
   })
 }

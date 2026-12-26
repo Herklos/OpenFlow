@@ -136,6 +136,7 @@ export function readGesture(value: unknown): HostGesture {
     return v as Record<string, Json>
   }
   const node = /^[a-z][a-z0-9_-]*$/
+  if (g.type === "forget") return { type: "forget", id: text("id", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/) }
   if (g.type === "record") {
     const action = text("action", /^(create|update|delete|note)$/) as "create" | "update" | "delete" | "note"
     // An empty body is a change too, so it is not read as an absent one.
@@ -170,7 +171,7 @@ const STATUS: Record<string, number> = {
   resends_writes: 409,
   busy: 409, turns_exhausted: 409, not_chat: 422, invalid_text: 422,
   invalid_kind: 422, invalid_record: 422, missing_link: 422, unsafe_path: 422,
-  plan_changed: 409, unpriced_calls: 409, eval_running: 409, day_cap: 409, not_running: 409, no_host: 409, stale: 409, invalid_eval: 422,
+  run_going: 409, plan_changed: 409, unpriced_calls: 409, eval_running: 409, day_cap: 409, not_running: 409, no_host: 409, stale: 409, invalid_eval: 422,
   closed: 503,
 }
 

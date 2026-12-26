@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { about } from "../../privacy/about.ts"
-import { blocked, planForget, UNREACHABLE, type Forgotten, type Plan } from "../../privacy/forget.ts"
+import { blocked, describeForget, planForget, UNREACHABLE, type Forgotten, type Plan } from "../../privacy/forget.ts"
 import { dueToDelete, type Due } from "../../privacy/retention.ts"
 import { CliError, clean, oneLine, parse, projectRoot, USAGE, type Command, type Context } from "../common.ts"
 import { confirm, hasTerminal } from "../packs/show.ts"
@@ -31,8 +31,8 @@ function show(context: Context, plan: Plan) {
   for (const line of lines) context.out(clean(line))
 }
 
-async function remove(context: Context, root: string, id: string): Promise<number> {
-  const result = await writeRecord(root, { type: "forget", id })
+async function remove(context: Context, root: string, id: string, shown?: string): Promise<number> {
+  const result = await writeRecord(root, { type: "forget", id, ...(shown ? { plan: shown } : {}) })
   if (!result) {
     context.out("the running host has not answered yet: check with openflow record " + id)
     return 2
@@ -48,13 +48,13 @@ async function remove(context: Context, root: string, id: string): Promise<numbe
 const forget: Command = async (context, argv) => {
   const args = parse(argv, { yes: "boolean" }, 1, 1, USAGE.records)
   const root = projectRoot(context.cwd)
-  const plan = planForget(root, args.args[0]!.toUpperCase())
+  const plan = describeForget(root, args.args[0]!.toUpperCase())
   show(context, plan)
-  const why = blocked(plan)
+  const why = plan.blocked
   if (why) throw new CliError(why)
   if (!args.flag("yes") && !hasTerminal()) context.out("nothing was removed: there is no terminal to ask on. Repeat with --yes")
   if (!(await confirm(context, `Forget ${plan.id}? This cannot be undone.`, args.flag("yes")))) return 1
-  return remove(context, root, plan.id)
+  return remove(context, root, plan.id, plan.plan)
 }
 
 const dueLine = (d: Due) => `${d.id.padEnd(9)} ${d.kind.padEnd(12)} due ${d.due}  ${oneLine(d.title, 60)}`
