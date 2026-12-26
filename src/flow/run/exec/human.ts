@@ -65,6 +65,8 @@ export function checkFields(specs: Record<string, InputSpec>, given: Record<stri
     const value = Object.hasOwn(given, name) ? given[name]! : spec.default
     if (value === undefined || value === null) {
       if (spec.required) return { problem: `field "${name}" is required` }
+      // A `for_each` over unanswered rows runs nothing, without a guard.
+      if (spec.type === "table") fields[name] = []
       continue
     }
     if (spec.type === "table") {

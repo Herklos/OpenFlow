@@ -62,6 +62,17 @@ describe("table fields", () => {
     assert.deepEqual((await finished(engine, id)).outputs!.lines, [{ item: "a", price: 4 }])
   })
 
+  test("an unanswered table is an empty list, and a for_each over it runs nothing", async () => {
+    const p = project({ f: FLOW.replace(', default: "{{ nodes.read.output.lines }}" }', " }\n  each: { type: set, for_each: nodes.check.output.fields.lines, values: { a: \"{{ item }}\" } }").replace("edges: [read -> check]", "edges: [read -> check, check -> each]") })
+    const engine = await p.engine()
+    const id = await start(engine, "f")
+    await engine.idle(id)
+    await send(engine, { type: "decide", run: id, node: "check", choice: "approve", fields: {} })
+    const done = await finished(engine, id)
+    assert.equal(done.status, "succeeded", JSON.stringify(done.error))
+    assert.deepEqual([done.outputs!.lines, done.nodes.each!.output], [[], []])
+  })
+
   test("the terminal takes a file or an editor", () => {
     const p = project({})
     writeFileSync(join(p.root, "rows.csv"), "item,price\nx,1\n")
