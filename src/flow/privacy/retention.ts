@@ -24,8 +24,8 @@ function since(root: string, def: KindDef, record: StoredRecord): string | undef
 
 function why(def: KindDef, record: StoredRecord, from: string): string {
   const after = def.after ?? "updated"
-  const what = after === "updated" ? "its last change" : after === "status" ? `it got the status ${record.status}` : `its ${after}`
-  return `a ${def.name} is kept ${def.keep_for_days} days after ${what} (${from.slice(0, 10)})`
+  const what = after === "updated" ? "its last change" : after === "status" ? `it got the status ${record.status}` : `its ${def.fields[after]?.title ?? after}`
+  return `${def.title ?? def.name}: kept ${def.keep_for_days} days after ${what} (${from.slice(0, 10)})`
 }
 
 export function dueToDelete(root: string, now: Date, kinds = loadKinds(root)): Due[] {

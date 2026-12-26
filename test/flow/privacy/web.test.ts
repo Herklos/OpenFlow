@@ -20,7 +20,7 @@ test("due records with why, the plan of a forget, and a gesture refused when the
 
   const { due } = await get("privacy")
   assert.equal(due[0].id, "CAN-1")
-  assert.match(due[0].why, /a candidate is kept 30 days after it got the status rejected \(2000-/)
+  assert.match(due[0].why, /[Cc]andidate: kept 30 days after it got the status rejected \(2000-/)
   const about = await get(`privacy/about?q=${encodeURIComponent(EMAIL)}`)
   assert.equal(about.records[0].id, "CAN-1")
   assert.equal((await call(web, "/api/flow/privacy/about?q=a")).status, 400)

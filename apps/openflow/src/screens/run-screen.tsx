@@ -42,8 +42,7 @@ function Header({ run }: { run: RunState }) {
   const stopped = run.pause?.reason === "provider" && flow.suspended.some((s) => run.pause!.providers?.includes(s.provider))
   const actions = runActions(run.status).filter((action) => action !== "resume" || !stopped)
   const [asking, setAsking] = useState(false)
-  // The title that `records forget` leaves.
-  const gone = run.title === "(forgotten)"
+  const gone = !!run.forgotten
   const act = (action: RunAction) => send({ type: action, run: run.id }, ACTIONS[action].done)
   return (
     <div className="of-bar">

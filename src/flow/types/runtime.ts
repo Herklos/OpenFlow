@@ -93,6 +93,8 @@ export type RunState = {
   status: RunStatus
   def: FlowDef
   inputs: Record<string, Json>
+  /** A person was forgotten: what this run read, wrote and answered is gone. */
+  forgotten?: true
   /** `one_at_a_time` of the flow, with the value of this run. */
   queue?: { key: string; else: "wait" | "skip" }
   /** Queued behind this run, which has the same value. */

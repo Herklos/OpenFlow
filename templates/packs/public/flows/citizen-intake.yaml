@@ -14,7 +14,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: public-intake.md
-    attach: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     output:
       type: object
       required: [title, asks, documents]

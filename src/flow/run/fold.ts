@@ -88,13 +88,14 @@ const freshNode = (id: string): NodeState => ({ id, status: "pending", visit: 0,
 const freshMeta = (): NodeMeta => ({ active: false, units: {}, sessions: {}, worktrees: {} })
 
 export function createFold(first: FlowEvent, id: string): Fold {
-  const d = first.data as { flow: string; def: FlowDef; inputs: Record<string, Json>; trigger?: RunState["trigger"]; title?: string; parent?: RunState["parent"]; cause?: RunState["cause"]; id?: string; queue?: RunState["queue"] }
+  const d = first.data as { flow: string; def: FlowDef; inputs: Record<string, Json>; trigger?: RunState["trigger"]; title?: string; parent?: RunState["parent"]; cause?: RunState["cause"]; id?: string; queue?: RunState["queue"]; forgotten?: object }
   const run: RunState = {
     id: d.id ?? id, flow: d.flow, title: d.title, status: "queued", def: d.def, inputs: d.inputs ?? {}, parent: d.parent,
     trigger: d.trigger ?? "manual", nodes: {}, edges: {}, usage: {}, created_at: first.ts, seq: first.seq,
   }
   if (d.cause) run.cause = d.cause
   if (d.queue) run.queue = d.queue
+  if (d.forgotten) run.forgotten = true
   const fold: Fold = { run, ...((d as { via?: string }).via ? { via: (d as { via?: string }).via } : {}), nodes: {}, forced: [], started: false, paused: false, children: [], baseline: {}, at: first.ts }
   for (const node of d.def.nodes) {
     run.nodes[node.id] = freshNode(node.id)

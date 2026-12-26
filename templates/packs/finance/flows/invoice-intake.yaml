@@ -11,7 +11,7 @@ nodes:
     type: agent
     model: writer
     prompt_file: finance-read.md
-    attach: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"]
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     output:
       type: object
       required: [supplier, number, amount, currency]
