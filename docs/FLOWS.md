@@ -553,7 +553,7 @@ A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, 
 | Command | Does |
 | --- | --- |
 | `openflow packs` | the built-in packs, each with what it does, and the installed ones |
-| `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>`; without a terminal and `--yes` it says first that nothing is written, then what it would install |
+| `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>`; without a terminal and `--yes` it says first that nothing is written, then what it would install. What changed between the listing and the yes is not overwritten: run it again |
 | `openflow packs update [name]` | the newer files from where the pack came. `--yes`, `--dry-run` |
 | `openflow packs remove <name>` | deletes the files the lock names that you did not change. `--dry-run` |
 | `openflow init --pack <name>` | config and one built-in pack, without the software templates |
