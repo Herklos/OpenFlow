@@ -18,7 +18,7 @@ function show(context: Context, plan: Plan) {
   const lines = [`${plan.id}  ${oneLine(plan.title, 80)}  (${plan.kind})`]
   lines.push(`searched for: ${plan.values.map((v) => `${v.label} "${oneLine(v.text, 60)}"`).join(", ")}`)
   if (plan.short.length) lines.push(`too short to search for, so look yourself: ${plan.short.join(", ")}`)
-  lines.push("", `removed: the record and its history (${plan.history} entries)`)
+  lines.push("", `removed: the record and its history (${plan.history} entr${plan.history === 1 ? "y" : "ies"})`)
   if (plan.runs.length) {
     lines.push(`emptied: ${plan.runs.length} run${plan.runs.length === 1 ? "" : "s"}; inputs, outputs, prompts, logs, files and answers go, the figures stay`)
     lines.push(...some(plan.runs, (r) => `${r.id}  ${r.flow}  ${matched(r.labels)}${r.going ? "  [not finished]" : ""}${r.sent ? "  [sent something outside]" : ""}`))
