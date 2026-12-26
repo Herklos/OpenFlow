@@ -7,6 +7,7 @@ import { basename, dirname, join, relative, sep } from "node:path"
 import { evaluate, renderTemplate, validateOutput } from "../def/index.ts"
 import { segments } from "../def/template.ts"
 import { findFiles, globProblem, literal } from "../run/artifacts/glob.ts"
+import { readable } from "../run/artifacts/read.ts"
 import { fail, messageOf, type Outcome } from "../run/exec/outcome.ts"
 import { ensureTree } from "../run/exec/worktree.ts"
 import type { Worktree } from "../run/fold.ts"
@@ -175,12 +176,12 @@ function perform(job: FileJob, base: string, saved: Artifact[]): Json {
     let total = 0
     const one = (name: string): Json => {
       if ((node.format ?? formatOf(name)) === "eml") {
-        const path = resolveIn(base, name, false)
+        const path = readable(job, base, name)
         total += size(path, name)
         if (total > TOTAL_MAX) throw new FileError("too_large", `"${glob}" holds more than 25 MB: name fewer files`)
         return readMail(job, readFileSync(path), name, saved)
       }
-      const text = read(resolveIn(base, name, false), name)
+      const text = read(readable(job, base, name), name)
       total += text.length
       if (total > TOTAL_MAX) throw new FileError("too_large", `"${glob}" holds more than 25 MB: name fewer files`)
       const value = decode(node, node.format ?? formatOf(name), text, name)
