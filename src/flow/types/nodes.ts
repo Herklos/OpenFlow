@@ -58,7 +58,7 @@ export type ConnectionGrant = { name: string; tools?: string[]; write: "refuse" 
 /** `standing` is the body of the role, pinned with the run; the role's settings are already on the node. */
 export type RoleUse = { role?: string; standing?: string }
 
-export type Judge = RoleUse & { model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
+export type Judge = RoleUse & { attach?: string[]; model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
 /** Several attempts at one agent step, of which one is picked. */
 export type Proposals = {
   count: number
@@ -79,6 +79,8 @@ export type AgentNode = NodeBase & RoleUse & {
   /** Calls of those tools in one attempt. Default 100. */
   max_tool_calls?: number
   type: "agent"
+  /** Templates naming files of the project or kept files of an earlier step, sent with the prompt. */
+  attach?: string[]
   /** Name in config.yaml `providers`. */
   provider: string
   model?: string
@@ -149,6 +151,7 @@ export type HumanNode = NodeBase & {
 /** A person and an agent talk until the person ends it with one of `options`. With `output`, the agent then writes it and the person confirms. */
 export type ChatNode = NodeBase & RoleUse & {
   type: "chat"
+  attach?: string[]
   provider: string
   model?: string
   fallback_models: string[]

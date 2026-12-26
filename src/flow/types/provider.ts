@@ -3,7 +3,10 @@ import type { Json } from "./json.ts"
 import type { Usage } from "./runtime.ts"
 
 // ---- provider adapter --------------------------------------------------------------------------------------
+/** A file sent with a prompt. `path` is absolute. */
+export type Attachment = { path: string; name: string; type: string }
 export type AgentRequest = {
+  files?: Attachment[]
   run: string
   node: string
   visit: number
@@ -34,6 +37,8 @@ export type AgentEvent = { kind: "text" | "tool" | "status" | "activity"; text: 
 /** Throw ProviderError for failures. Honour `signal`: stop the work and reject. */
 export interface AgentProvider {
   readonly name: string
+  /** A stand-in of flow tests: the files of `attach` need not be there. */
+  stub?: boolean
   run(request: AgentRequest, onEvent: (event: AgentEvent) => void, signal: AbortSignal): Promise<AgentResult>
   /** One line per problem; empty when the provider is usable. */
   check?(): Promise<string[]>

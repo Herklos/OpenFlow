@@ -9,6 +9,8 @@ export type ModelInfo = {
   /** US dollars per million tokens. Absent: no known price. */
   price?: { input: number; output: number }
   tools: boolean
+  /** What it takes: `text`, `image`. Absent: not known. */
+  inputs?: string[]
   /** Milliseconds since 1970. */
   released?: number
   status?: string

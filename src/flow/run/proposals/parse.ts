@@ -1,4 +1,5 @@
 // `proposals:` on an agent node.
+import { parseAttach } from "../../attach/parse.ts"
 import { at, knownKeys, Reader } from "../../def/check.ts"
 import { isObject } from "../../def/expr-eval.ts"
 import { inline, skillNames, type NodeContext } from "../../def/nodes.ts"
@@ -9,9 +10,9 @@ import type { AgentNode, Judge, Json, Proposals } from "../../types.ts"
 
 export const MAX_PROPOSALS = 8
 const PICKS = ["judge", "person", "first_valid"] as const
-const JUDGE_KEYS = ["role", "model", "fallback_models", "system", "system_file", "prompt", "prompt_file", "skills"]
+const JUDGE_KEYS = ["role", "model", "fallback_models", "system", "system_file", "prompt", "prompt_file", "skills", "attach"]
 
-function judge(ctx: NodeContext, path: string, raw: Json | undefined, item: boolean): Judge | undefined {
+function judge(ctx: NodeContext, path: string, raw: Json | undefined, item: boolean, provider: string): Judge | undefined {
   if (!isObject(raw)) return void ctx.problems.error(path, "needs a map such as { prompt: \"Which one is clearest?\" }")
   knownKeys(ctx.problems, path, raw, JUDGE_KEYS)
   const role = roleAt(ctx, at(path, "role"), raw.role)
@@ -28,6 +29,8 @@ function judge(ctx: NodeContext, path: string, raw: Json | undefined, item: bool
   }
   const model = reader.string("model")
   if (model !== undefined) found.model = model
+  const attach = parseAttach(ctx, at(path, "attach"), reader.get("attach"), provider, item)
+  if (attach) found.attach = attach
   if (system !== undefined) found.system = system
   if (role) found.role = role.name
   if (role?.body) found.standing = role.body
@@ -61,7 +64,7 @@ export function parseProposals(ctx: NodeContext, node: Reader, agent: AgentNode,
       found.check = check
     }
   } else if (check !== undefined) problems.error(at(path, "check"), "goes with pick: first_valid")
-  if (pick === "judge") found.judge = judge(ctx, at(path, "judge"), raw.judge, item)
+  if (pick === "judge") found.judge = judge(ctx, at(path, "judge"), raw.judge, item, agent.provider)
   else if (raw.judge !== undefined) problems.error(at(path, "judge"), "goes with pick: judge")
 
   if (agent.for_each) problems.error(path, "cannot be used with for_each: put the fan-out in a flow of its own, and the proposals in that")
