@@ -71,7 +71,7 @@ export function converterWarnings(config: FlowsConfig, def: FlowDef): Problem[] 
     if (!format || !(write ? isWriteDoc(format) : isReadDoc(format) && format !== "image")) return []
     const found = stepsFor(config, write ? `write_${format}` : format)
     if (!("missing" in found)) return []
-    const then = write ? (node.required === false ? "writes nothing" : "fails") : "gives no text"
+    const then = write ? (node.required === false ? "gives null" : "fails") : "gives no text"
     return [{ path: `nodes.${node.id}`, severity: "warning", message: `${write ? "writing" : "reading"} ${format} ${then} on this machine: ${found.missing}` }]
   })
 }
