@@ -23,7 +23,7 @@ Ids match `[a-z][a-z0-9_-]*`. Unknown keys are errors. Every file starts with `v
 
 Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers`, `budget` (`cost_usd`, `tokens`, `day_cost_usd`), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
 
-Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`.
+Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`. A human field may also be `type: table` with `columns` (rows a person corrects).
 `format`: `multiline markdown code diff date datetime email url` (string), `money percent duration` (number; `unit: EUR` with money), `list` (json). `kind: invoice` makes the value the id of a record.
 
 Edges: `a -> b -> c`, or `{ from, to, on: success|failure|always|exhausted, when, label, loop: { max, renew } }`.
@@ -36,15 +36,15 @@ Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `descrip
 
 | type | its keys | output |
 | --- | --- | --- |
-| `agent` | `prompt` or `prompt_file`, `system` or `system_file`, `model` (a name under `models:`), `fallback_models`, `provider`, `agent`, `skills`, `knowledge`, `output`, `isolation: worktree`, `worktree_of`, `access: read`, `independent_of`, `session: new|continue`, `env`, `options`, `connections`, `max_tool_calls`, `role` (a file in `roles/`), `proposals` (`count`, `models`, `pick: judge|person|first_valid`), `artifacts`, `idle_timeout` / `idle_timeout_ms` | the `output` schema, else `{text}` |
+| `agent` | `prompt` or `prompt_file`, `system` or `system_file`, `model` (a name under `models:`), `fallback_models`, `provider`, `agent`, `skills`, `knowledge`, `output`, `isolation: worktree`, `worktree_of`, `access: read`, `independent_of`, `session: new|continue`, `env`, `options`, `connections`, `max_tool_calls`, `role` (a file in `roles/`), `proposals` (`count`, `models`, `pick: judge|person|first_valid`), `artifacts`, `idle_timeout` / `idle_timeout_ms`, `attach` (files or kept files sent with the prompt) | the `output` schema, else `{text}` |
 | `script` | `run` or `file` (under scripts/), `args`, `shell`, `cwd`, `worktree_of`, `env`, `stdin`, `output_as: text|json`, `output`, `ok_codes`, `sandbox`, `artifacts`, `idle_timeout` | `{stdout, stderr, exit_code}`, or the JSON |
 | `human` | `prompt` or `prompt_file`, `options`, `fields`, `assignee`, `due`, `remind`, `on_due` | `{choice, note, fields, by}` |
-| `chat` | `prompt` or `prompt_file`, `opens: agent|person`, `output`, `options`, `max_turns`, `assignee`, `due`, `remind`, and of an agent: `role provider model fallback_models agent system system_file skills knowledge connections max_tool_calls access worktree_of env idle_timeout idle_timeout_ms` | `{choice, turns, ...output}` |
+| `chat` | `prompt` or `prompt_file`, `opens: agent|person`, `output`, `options`, `max_turns`, `assignee`, `due`, `remind`, and of an agent: `role provider model fallback_models agent system system_file skills knowledge connections max_tool_calls access worktree_of env idle_timeout idle_timeout_ms attach` | `{choice, turns, ...output}` |
 | `flow` | `flow`, `inputs` (templates) | the child's `outputs` |
 | `set` | `values`, `save` (keys kept for later runs, read as `state.<key>`) | the values |
 | `wait` | `duration` / `duration_ms` (`30s 5m 2h 1d`) or `until` (a date) | |
 | `record` | `action: create|update|get|find|delete|note`, `kind`, `record` (an id), `fields`, `body`, `key` (of `create`: update the record with the same value), `text`, `where`, `sort`, `limit`, `required` | the record; `find` a list |
-| `file` | `action: read|write|append|list|move`, `path` or `glob`, `format`, `content`, `to`, `columns`, `header`, `delimiter`, `worktree_of`, `output` | content, or what was written |
+| `file` | `action: read|write|append|list|move`, `path` or `glob`, `format`, `content`, `to`, `columns`, `header`, `delimiter`, `worktree_of`, `output`, `template` (a `write` of `docx`, `pdf` or `html` takes Markdown; `read` also takes `pdf`, `docx`, `xlsx`, `odt`, `image`) | content, or what was written |
 | `search` | `in` (knowledge sources), `query`, `limit`, `max_chars` | list of `{address, source, title, text, score}` |
 | `http` | `connection`, `method`, `url`, `query`, `headers`, `body`, `output_as: json|text|file`, `output`, `ok_status` | `{status, headers, body}` |
 | `tool` | `connection`, `tool`, `arguments`, `effect: read|write`, `output` | the tool's result |
