@@ -3,7 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, rea
 import { isObject, equal } from "../def/expr-eval.ts"
 import type { Json } from "../types.ts"
 import type { Source } from "./format.ts"
-import { LOG_SUFFIX, recordPath, RecordError, type RecordProblem, type StoredRecord } from "./store.ts"
+import { fileNames, LOG_SUFFIX, recordPath, RecordError, type RecordProblem, type StoredRecord } from "./store.ts"
 
 export const MAX_LOG_BYTES = 10 * 1024 * 1024
 export const MAX_NOTE = 10_000
@@ -13,7 +13,7 @@ const MAX_WARNINGS = 20
 export type Changes = Record<string, [Json, Json]>
 export type HistoryEntry = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Changes; text?: string }
 /** `source` is the node that wrote a note, so that running it again does not write it twice. */
-export type LogEntry = HistoryEntry & { source?: Source }
+export type LogEntry = HistoryEntry & { source?: Source; /** The gesture that wrote it, so that it is not applied twice. */ gesture?: string }
 
 export const logPath = (root: string, kind: string, id: string) => `${recordPath(root, kind, id).slice(0, -".md".length)}${LOG_SUFFIX}`
 
@@ -107,11 +107,20 @@ export function changesBetween(before: StoredRecord, after: StoredRecord): Chang
  * edited by hand), the front matter does.
  */
 export function historyOf(record: StoredRecord, entries: LogEntry[]): HistoryEntry[] {
-  const all: HistoryEntry[] = entries.map(({ source, ...entry }) => entry)
+  const all: HistoryEntry[] = entries.map(({ source, gesture, ...entry }) => entry)
   if (record.created_at && !all.some((e) => e.type === "created")) {
     all.unshift({ at: record.created_at, by: record.updated_at === record.created_at ? record.updated_by : "", type: "created" })
   }
   const known = all.reduce((last, e) => (e.type !== "note" && e.at > last ? e.at : last), "")
   if (record.updated_at > known) all.push({ at: record.updated_at, by: record.updated_by, type: "changed" })
   return all.reverse().sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+}
+
+/** The record of a kind whose history holds this gesture. */
+export function writtenBy(root: string, kind: string, gesture: string): string | undefined {
+  for (const name of fileNames(root, kind, true)) {
+    if (!name.endsWith(LOG_SUFFIX)) continue
+    const id = name.slice(0, -LOG_SUFFIX.length)
+    if (readLog(root, kind, id).entries.some((entry) => entry.gesture === gesture)) return id
+  }
 }

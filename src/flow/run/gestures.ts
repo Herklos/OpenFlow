@@ -16,6 +16,7 @@ import { prepareFlow } from "./exec/flow.ts"
 import { TERMINAL, unitKey, type Unit } from "./fold.ts"
 import { answer } from "../gateway/asks.ts"
 import { journalPath } from "./journal.ts"
+import { readEvents } from "./read.ts"
 import { newRunId, type Host, type Live } from "./live.ts"
 
 /** What only the host adds to a start: a gesture from the inbox cannot carry these. */
@@ -33,14 +34,22 @@ export type GestureHost = Host & {
 
 const no = (error: string, message: string): Applied => ({ ok: false, error, message })
 
-export function applyGesture(host: GestureHost, gesture: Gesture, sentAt?: number): Applied {
+/** Whether the journal of the run already holds what this gesture did. */
+const journaled = (root: string, run: string, id: string) => readEvents(root, run).some((event) => event.data.gesture === id)
+
+/** `id` names the gesture's file: what it does is marked with it, so that a second reading does nothing again. */
+export function applyGesture(given: GestureHost, gesture: Gesture, sentAt?: number, id?: string): Applied {
+  if (id !== undefined && "run" in gesture && gesture.type !== "start" && gesture.type !== "eval_add" && existsSync(journalPath(given.options.root, gesture.run!)) && journaled(given.options.root, gesture.run!, id)) {
+    return { ok: true, run: gesture.run }
+  }
+  const host: GestureHost = id === undefined ? given : { ...given, emit: (live, type, data) => given.emit(live, type, { ...data, gesture: id }) }
   if (gesture.type === "start") return start(host, gesture)
   if (gesture.type === "retry") return retry(host, gesture)
-  if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now())
+  if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now(), "owner", id)
   if (gesture.type === "kind") return applyKind(host.options.root, gesture, host.now())
-  if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now())
+  if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now(), "owner", id)
   if (gesture.type === "forget") return applyForget(host.options.root, gesture.id, host.now(), { plan: gesture.plan, cases: gesture.cases })
-  if (gesture.type === "eval_add") return applyEvalAdd(host.options.root, gesture, (id) => host.lookup(id))
+  if (gesture.type === "eval_add") return applyEvalAdd(host.options.root, gesture, (run) => host.lookup(run), id)
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)
   if (gesture.type === "decide") return gesture.all ? decideAll(host, live, gesture, sentAt) : decide(host, live, gesture, sentAt)
