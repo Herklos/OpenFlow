@@ -69,6 +69,7 @@ function triggerText(trigger: Trigger): string {
   if (trigger.type === "schedule") return trigger.cron === undefined ? `every ${interval(trigger.every_ms!)}` : cronWords(trigger.cron)
   if (trigger.type === "flow") return `after ${trigger.flows.join("|")} ${trigger.on}`
   if (trigger.type === "git") return `git ${trigger.branch ?? "HEAD"}`
+  if (trigger.type === "poll") return `poll ${trigger.connection} every ${interval(trigger.every_ms)}`
   return trigger.type === "files" ? `files ${trigger.paths.join(" ")}` : "webhook"
 }
 
@@ -144,6 +145,8 @@ export const show: Command = (context, argv) => {
   context.out(`${def.name}${def.title ? `: ${oneLine(def.title)}` : ""}`)
   const inputs = Object.entries(def.inputs)
   if (inputs.length) context.out(`inputs: ${inputs.map(([k, v]) => `${k} (${v.type}${v.required ? ", required" : ""})`).join(", ")}`)
+  if (def.triggers.length) context.out(`triggers: ${def.triggers.map(triggerText).join(", ")}`)
+  if (def.one_at_a_time) context.out(`one at a time: ${def.one_at_a_time.key}${def.one_at_a_time.else === "skip" ? ", a second is not started" : ", a second waits"}`)
   context.out("nodes:")
   for (const node of def.nodes) context.out(`  ${node.id.padEnd(16)} ${node.type.padEnd(7)} ${detail(node)}${node.for_each ? `  for each ${oneLine(node.for_each.items, 60)}` : ""}`.trimEnd())
   context.out("edges:")

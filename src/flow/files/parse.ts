@@ -13,7 +13,7 @@ import { columns } from "./table/columns.ts"
 export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template"]
 const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move"]
 // A format read or written by code of its own lives in a subfolder of files/ and is listed here and in EXTENSIONS.
-const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "pdf", "docx", "xlsx", "odt", "image", "html"]
+const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "pdf", "docx", "xlsx", "odt", "image", "html", "eml", "ics"]
 const BINARY: readonly FileFormat[] = [...READ_DOCS, "image"]
 export const isReadDoc = (format: FileFormat): format is (typeof READ_DOCS)[number] | "image" => BINARY.includes(format)
 export const isWriteDoc = (format: FileFormat): format is (typeof WRITE_DOCS)[number] => (WRITE_DOCS as readonly string[]).includes(format)
@@ -24,7 +24,7 @@ const USED: Record<FileAction, string[]> = {
   list: ["glob"],
   move: ["glob", "to"],
 }
-const EXTENSIONS: Record<string, FileFormat> = { csv: "csv", tsv: "csv", json: "json", yaml: "yaml", yml: "yaml", md: "markdown", markdown: "markdown", pdf: "pdf", docx: "docx", xlsx: "xlsx", odt: "odt", png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image" }
+const EXTENSIONS: Record<string, FileFormat> = { csv: "csv", tsv: "csv", json: "json", yaml: "yaml", yml: "yaml", md: "markdown", markdown: "markdown", pdf: "pdf", docx: "docx", xlsx: "xlsx", odt: "odt", png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", eml: "eml", ics: "ics" }
 
 export const formatOf = (name: string): FileFormat => EXTENSIONS[/\.([a-z]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ""] ?? "text"
 
@@ -82,6 +82,7 @@ export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, 
     for (const key of ["columns", "header", "delimiter"]) if (reader.get(key) !== undefined) problems.error(at(path, key), `is for CSV, and this is ${named}`)
   }
   if (action === "append" && (named === "json" || named === "yaml")) problems.error(at(path, "format"), `${named} cannot be appended to: use text, markdown or csv, or read, change and write the file`)
+  if (action === "append" && (named === "eml" || named === "ics")) problems.error(at(path, "format"), `${named} cannot be appended to: write the whole file`)
   if (output && named && named !== "json" && named !== "yaml") problems.error(at(path, "output"), `describes what a json or yaml file holds; this is ${named}${named === "csv" ? ": use `columns`" : ""}`)
   if (node.delimiter !== undefined && !(DELIMITERS as readonly string[]).includes(node.delimiter)) problems.error(at(path, "delimiter"), 'must be ",", ";" or a tab ("\\t")')
   if (node.header === false && !node.columns) problems.error(at(path, "header"), "without a first row of names, give `columns`")
@@ -102,6 +103,8 @@ function contentShape(node: FileNode, format: FileFormat | undefined): Shape {
   if (format === "xlsx") return { type: "object", properties: { sheets: { type: "array", items: { type: "object", properties: { name: { type: "string" }, columns: { type: "array" }, rows: { type: "array" } } } } } }
   if (format === "image") return object("path", "name", "size", "type", "width", "height", "text", "scanned")
   if (format && BINARY.includes(format)) return { type: "object", properties: { text: { type: "string" }, scanned: { type: "boolean" } } }
+  if (format === "eml") return object("from", "to", "cc", "subject", "date", "message_id", "in_reply_to", "text", "html", "attachments")
+  if (format === "ics") return { type: "array", items: object("id", "title", "start", "end", "all_day", "zone", "location", "description", "status", "repeats") }
   return node.output ?? {}
 }
 
@@ -124,5 +127,6 @@ export function fileDefault(node: FileNode): Json {
   const format = node.format ?? formatOf(path)
   if (format === "xlsx") return { sheets: [] }
   if (isReadDoc(format)) return { text: "", scanned: false }
-  return format === "csv" ? [] : format === "markdown" ? { front: {}, body: "" } : format === "text" ? "" : null
+  if (format === "eml") return { from: null, to: [], cc: [], subject: "", date: null, message_id: null, in_reply_to: null, text: "", attachments: [] }
+  return format === "csv" || format === "ics" ? [] : format === "markdown" ? { front: {}, body: "" } : format === "text" ? "" : null
 }

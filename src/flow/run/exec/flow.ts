@@ -2,10 +2,10 @@
 import { checkInputs, loadFlow, renderTemplate } from "../../def/index.ts"
 import type { FlowDef, FlowsConfig, Json, RunState, SubflowNode } from "../../types.ts"
 import { missingRecord } from "../../records/inputs.ts"
-import type { Scope } from "../scope.ts"
+import { textOf, type Scope } from "../scope.ts"
 import { fail, type Outcome } from "./outcome.ts"
 
-export type Prepared = { ok: true; data: { flow: string; def: RunState["def"]; inputs: Record<string, Json> } } | { ok: false; error: string; message: string }
+export type Prepared = { ok: true; data: { flow: string; def: RunState["def"]; inputs: Record<string, Json>; queue?: RunState["queue"] } } | { ok: false; error: string; message: string }
 
 /** Replaces names from `config.models` in the def a run pins. The source and the loaded flow keep the names. */
 export function namedModels(def: FlowDef, config: FlowsConfig): FlowDef {
@@ -37,7 +37,18 @@ export function prepareFlow(root: string, config: FlowsConfig, name: string, raw
   if (checked.problems.length) return { ok: false, error: "invalid_inputs", message: checked.problems.map((p) => `${p.path}: ${p.message}`).join("; ") }
   const missing = anyRecord ? undefined : missingRecord(root, loaded.def.inputs, checked.inputs)
   if (missing) return { ok: false, error: "unknown_record", message: `inputs.${missing.name}: ${missing.message}` }
-  return { ok: true, data: { flow: name, def: namedModels(loaded.def, config), inputs: checked.inputs } }
+  const one = loaded.def.one_at_a_time
+  let queue: RunState["queue"]
+  if (one) {
+    try {
+      const key = textOf(renderTemplate(one.key, { inputs: checked.inputs })).trim()
+      // Without a value there is nothing two runs could share.
+      if (key) queue = { key, else: one.else }
+    } catch (e) {
+      return { ok: false, error: "invalid_inputs", message: `one_at_a_time: ${(e as Error).message}` }
+    }
+  }
+  return { ok: true, data: { flow: name, def: { ...namedModels(loaded.def, config), ...(config.calendar ? { calendar: config.calendar } : {}) }, inputs: checked.inputs, ...(queue ? { queue } : {}) } }
 }
 
 export function prepareChild(root: string, config: FlowsConfig, node: SubflowNode, scope: Scope, anyRecord = false): Prepared {

@@ -195,7 +195,7 @@ export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind
 
 export type FileAction = "read" | "write" | "append" | "list" | "move"
 /** `pdf` to `image` are read through a converter; `docx`, `pdf` and `html` are written from Markdown. */
-export type FileFormat = "text" | "json" | "yaml" | "csv" | "markdown" | "pdf" | "docx" | "xlsx" | "odt" | "image" | "html"
+export type FileFormat = "text" | "json" | "yaml" | "csv" | "markdown" | "pdf" | "docx" | "xlsx" | "odt" | "image" | "html" | "eml" | "ics"
 export type FileColumn = { name: string; type: "string" | "number" | "boolean" | "date" | "datetime" | "json" }
 /** Reads and changes files under the run's folder: the project, or the worktree named by `worktree_of`. Exactly one of `path` and `glob`. */
 export type FileNode = NodeBase & { type: "file"; action: FileAction; path?: string; glob?: string; /** Left out: guessed from the name. */ format?: FileFormat; content?: Json; /** `move`: the new path, or with a `/` at the end the folder. */ to?: string; columns?: FileColumn[]; /** CSV without a first row of names. */ header?: boolean; delimiter?: string; worktree_of?: string; output?: OutputSchema; /** `write` of a document: a reference .docx, or for html a stylesheet. */ template?: string }
@@ -228,7 +228,9 @@ export type GitTrigger = { type: "git"; branch?: string; paths?: string[]; input
 export type FilesTrigger = { type: "files"; paths: string[]; on: "added" | "changed"; inputs: Record<string, Json> }
 /** Starts on POST /hook/<flow>. `inputs` see `request.{body,query}`. `secret` names an entry of `secrets`. */
 export type WebhookTrigger = { type: "webhook"; secret: string; inputs: Record<string, Json> }
-export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger
+/** Asks a connection what there is, and starts a run for each item not seen before. Exactly one of `tool` (mcp) and `get` (http). */
+export type PollTrigger = { type: "poll"; every_ms: number; connection: string; tool?: string; arguments?: Record<string, Json>; /** With `tool`: the person says it only reads, for a server that does not. */ effect?: "read"; get?: string; query?: Record<string, Json>; items: string; key: string; when?: string; inputs: Record<string, Json>; max: number; backlog?: boolean }
+export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger | PollTrigger
 
 /** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. `day_cost_usd` covers every run of the flow since local midnight. */
 export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number }

@@ -89,6 +89,7 @@ function report(context: Context, id: string, outcome: Outcome, json: boolean): 
   else {
     context.out(`${id} ${status}`)
     for (const line of run ? ending(run) : []) context.out(line)
+    if (run?.waits_for) context.out(`it waits for ${run.waits_for}, which has the same value (one_at_a_time): see openflow status ${run.waits_for}`)
     for (const need of needs) {
       // What an agent said in a conversation was printed as it came.
       if (!need.request.chat) for (const line of [`${need.node}${need.index === undefined || need.request.picking ? "" : `[${need.index}]`} asks:`, ...questionLines(need.request.prompt)]) context.out(line)
@@ -103,6 +104,7 @@ function report(context: Context, id: string, outcome: Outcome, json: boolean): 
     return 1
   }
   if (status === "succeeded") return 0
+  if (status === "queued") return 2
   return status === "failed" || status === "cancelled" ? 1 : 3
 }
 

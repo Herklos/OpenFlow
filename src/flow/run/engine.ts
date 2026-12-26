@@ -17,6 +17,7 @@ import { answerWaiting } from "../rules/answer.ts"
 import { hydrate, Journal, journalPath, nodeDir, spill } from "./journal.ts"
 import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
 import { keep } from "./state/keep.ts"
+import { busyWith, holderOf } from "./state/queue.ts"
 import { listRuns, readRun, runIds } from "./read.ts"
 import { executes, exhaustedUnit, plan, type World } from "./scheduler.ts"
 
@@ -144,6 +145,7 @@ export class Engine {
       create: (id, data) => this.create(id, data),
       lookup: (id) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id),
       start: (live, at, work) => this.start(live, at, work),
+      busy: (flow, queue, parent) => busyWith(this.runs, flow, queue, parent),
       live: (id) => this.runs.get(id),
       reopen: (id) => this.reopen(id),
       children: (id) => [...this.runs.values()].filter((l) => l.fold.run.parent?.run === id),
@@ -278,7 +280,7 @@ export class Engine {
       }
     }
     const child = (id: string) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id)
-    return { now: this.now().getTime(), config: this.options.config(), activeRuns, executing, executingHere, child, holdDue: this.options.holdDue, waits: (node) => this.budgets.waits(live, node) }
+    return { now: this.now().getTime(), config: this.options.config(), activeRuns, executing, executingHere, child, holdDue: this.options.holdDue, holder: () => holderOf(this.runs, live.fold.run), waits: (node) => this.budgets.waits(live, node) }
   }
 
   private step(live: Live): { acted: boolean; wake?: number } {
@@ -368,7 +370,8 @@ export class Engine {
     const live = this.runs.get(id)
     if (!live) return true
     const { fold } = live
-    if (!fold.started || live.blocked) return false
+    if (!fold.started) return !!fold.run.waits_for && this.quiet(fold.run.waits_for)
+    if (live.blocked) return false
     let person = false
     for (const [node, meta] of Object.entries(fold.nodes)) {
       if (!meta.active) continue

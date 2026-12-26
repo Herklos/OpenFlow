@@ -21,7 +21,7 @@ Ids match `[a-z][a-z0-9_-]*`. Unknown keys are errors. Every file starts with `v
 
 ## The flow file
 
-Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers`, `budget` (`cost_usd`, `tokens`, `day_cost_usd`), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
+Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers` (`type`: `schedule`, `flow`, `git`, `files`, `webhook`, or `poll` for new items of a connection), `one_at_a_time` (`"{{ inputs.customer }}"`: runs with the same value go one after another), `budget` (`cost_usd`, `tokens`, `day_cost_usd`), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
 
 Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`. A human field may also be `type: table` with `columns` (rows a person corrects).
 `format`: `multiline markdown code diff date datetime email url` (string), `money percent duration` (number; `unit: EUR` with money), `list` (json). `kind: invoice` makes the value the id of a record.
@@ -59,7 +59,7 @@ A record `fields` value that renders empty changes nothing. `where` sees `record
 
 `{{ expr }}` in strings; `when`, `items`, `where` and `outputs` take a bare expression. Names: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|messages`, `run.id`, `state`, `item`, `index`; on an edge also `output`, `status`, `error`. A missing path is null.
 Operators `|| && ! == != < <= > >= in + - * / %` and `a ? b : c`. Subtraction needs spaces.
-Functions: `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice sum avg min max round abs number pluck where sort_by group_by unique concat range merge values replace slug or difference count money lines cited today now date is_date add_days add_months days_between format_date`.
+Functions: `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice sum avg min max round abs number pluck where sort_by group_by unique concat range merge values replace slug or difference count money lines cited today now date is_date add_days add_months days_between format_date is_workday add_workdays workdays_between`.
 `lines(list, '- {name} {due:date}')` writes one line per item. Values placed in a script's `run` are quoted already: write `{{ x }}` bare.
 
 ## Example project

@@ -113,6 +113,10 @@ function trigger(data: ScreenData, add: Add, value: Record<string, Json>): void 
   } else if (value.type === "git") {
     const paths = texts(value.paths)
     add("trigger", `git ${text(value.branch) ?? "(checked out branch)"}${paths.length ? ` ${paths.join(" ")}` : ""}`, onPath(data.root, "git"))
+  } else if (value.type === "poll") {
+    const name = text(value.connection) ?? ""
+    const found = data.config.connections && Object.hasOwn(data.config.connections, name)
+    add("trigger", `poll ${name} every ${String(value.every ?? `${String(value.every_ms)}ms`)}`, found ? OK : { state: "missing", note: `no connection "${name}"` })
   } else if (value.type === "files") add("trigger", `files ${texts(value.paths).join(" ")}`, OK)
   else if (value.type === "webhook") {
     const secret = text(value.secret) ?? ""

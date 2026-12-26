@@ -1,3 +1,4 @@
+import { CALENDAR } from "../calendar/work.ts"
 import { atTime } from "../def/functions/clock.ts"
 import type { ChatState, Json, NodeState } from "../types.ts"
 import type { Fold } from "./fold.ts"
@@ -16,6 +17,7 @@ export function scopeOf(fold: Fold, node?: string, index?: number, now = (node =
     if (state.chat) (nodes[state.id] as Scope).messages = messagesOf(state, index, fold.run.def.nodes.find((n) => n.id === state.id)!.for_each !== undefined)
   }
   const scope: Scope = atTime({ inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow }, state: fold.state ?? {} }, now)
+  if (run.def.calendar) Object.assign(scope, { [CALENDAR]: run.def.calendar })
   if (node !== undefined && index !== undefined) {
     scope.item = fold.nodes[node]!.items?.[index] ?? null
     scope.index = index

@@ -13,6 +13,7 @@ import { Engine } from "../run/index.ts"
 import type { AgentProvider, FlowsConfig, Gesture, LoadedFlow } from "../types.ts"
 import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
 import { createNotifier } from "./notify.ts"
+import { createPoller } from "./poll/poller.ts"
 import { pruneRuns } from "./prune.ts"
 import { Triggers } from "./triggers.ts"
 import { createWatch } from "./watch.ts"
@@ -153,6 +154,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     await running.open()
 
     const triggers = new Triggers(root, log)
+    const poller = createPoller(root, log, () => config)
     let pruned = 0
     const housekeeping = () => {
       const at = now().getTime()
@@ -180,6 +182,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
               running.apply({ type: "start", flow, inputs, run, trigger: "schedule" as "manual" }))
             // A run started here may end at once and set off the next one.
             if (await watching.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
+            poller.tick(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))
           }
           notifier.tick()
           // A host that only carries one run sends no digest of the project.
@@ -211,6 +214,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
       clearInterval(poll)
       watcher?.close()
       await busy
+      await poller.close()
       await evals.close()
       await running.close()
       await notifier.flush()

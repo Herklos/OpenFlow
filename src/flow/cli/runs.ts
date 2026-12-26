@@ -2,6 +2,7 @@
 import { closeSync, fstatSync, openSync, readdirSync, readFileSync, readSync } from "node:fs"
 import { join } from "node:path"
 import { hostStatus } from "../host/index.ts"
+import { pollProblems } from "../host/poll/problems.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
 import { proposalLines, unitName } from "../run/proposals/words.ts"
 import { runDir } from "../run/journal.ts"
@@ -29,7 +30,7 @@ export const runs: Command = (context, argv) => {
   }
   const found = listRuns(root).filter(wanted)
   if (!found.length) context.out("no runs")
-  for (const r of found) context.out(`${r.id}  ${r.status.padEnd(9)}  ${r.flow}  ${oneLine(r.title ?? "", 80)}`.trimEnd())
+  for (const r of found) context.out(`${r.id}  ${r.status.padEnd(9)}  ${r.flow}  ${oneLine(r.title ?? "", 80)}`.trimEnd() + (r.waits_for ? `  (waits for ${r.waits_for}: one at a time)` : ""))
   return 0
 }
 
@@ -65,7 +66,8 @@ function ways(root: string, run: RunState, needs: NeedItem[]): string[] {
   if (run.status === "failed" || run.status === "cancelled") {
     if (failed) out.push(logOf(run.id, failed, run.nodes[failed]?.failed?.[0]?.index))
     out.push(retry)
-  } else if (run.status === "succeeded" && Object.values(run.nodes).some((n) => n.failed?.length)) {
+  } else if (run.waits_for) out.push(`openflow status ${run.waits_for}`)
+  else if (run.status === "succeeded" && Object.values(run.nodes).some((n) => n.failed?.length)) {
     out.push(`${retry}   # runs the failed items again`)
   } else if (run.pause?.reason === "provider") out.push(`openflow providers resume ${run.pause.providers?.[0]}`)
   else if (run.status === "paused") out.push(`openflow resume ${run.id}`)
@@ -84,6 +86,7 @@ export const status: Command = (context, argv) => {
     return 0
   }
   context.out(`${run.id}  ${run.flow}  ${run.status}${run.title ? `  ${oneLine(run.title)}` : ""}`)
+  if (run.waits_for) context.out(`  queued: waits for ${run.waits_for}, which has the same value "${oneLine(run.queue?.key ?? "", 100)}" (one_at_a_time)`)
   const summaries = createRunIndex(root).list()
   const own = summaries.find((s) => s.id === run.id)
   const total = [took(run.first_started_at ?? run.started_at, run.ended_at), spent([own?.usage_total ?? run.usage])].filter(Boolean).join("  ")
@@ -119,10 +122,11 @@ export const needs: Command = (context, argv) => {
   const root = projectRoot(context.cwd)
   const found = readNeeds(root)
   if (args.flag("json")) {
-    context.out(JSON.stringify({ needs: found, suspended: suspendedProviders(root) }, null, 2))
+    context.out(JSON.stringify({ needs: found, suspended: suspendedProviders(root), polls: pollProblems(root) }, null, 2))
     return 0
   }
   const waiting = suspendedNeeds(root)
+  for (const one of pollProblems(root)) waiting.push(`the poll of ${one.flow} through "${one.connection}" failed ${one.failures} times: ${oneLine(one.message, 300)}\n  > openflow connections tools ${one.connection}`)
   if (!found.length && !waiting.length) context.out("nothing waits for you")
   for (const line of waiting) context.out(line)
   for (const need of found) {

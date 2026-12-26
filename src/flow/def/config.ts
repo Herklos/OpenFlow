@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { parseCalendar } from "../calendar/config.ts"
+import { setCalendar } from "../calendar/work.ts"
 import { parseConnections, parseSecrets } from "../connect/config.ts"
 import { register } from "../connect/mask.ts"
 import { secretStates } from "../connect/secrets.ts"
@@ -68,7 +70,7 @@ export function amount(reader: Reader, key: string): number | undefined {
 
 function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const config = defaults()
-  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge", "converters"])
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge", "converters", "calendar"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
   config.max_runs = top.int("max_runs", 1) ?? config.max_runs
@@ -150,6 +152,8 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   if (converters) config.converters = converters
   const notify = notifyTargets(problems, top.get("notify"))
   if (notify) config.notify = notify
+  const calendar = parseCalendar(problems, top.get("calendar"))
+  if (calendar) config.calendar = calendar
   const quiet = top.string("quiet")
   if (quiet !== undefined) {
     if (parseQuiet(quiet)) config.quiet = quiet
@@ -180,6 +184,7 @@ export function loadConfig(root: string): { config: FlowsConfig; problems: Probl
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") problems.error("", `cannot read .flows/config.yaml: ${(error as Error).message}`)
   }
   const config = readInto(problems, source)
+  setCalendar(config.calendar)
   // Every process reads the config first, so every value is masked before anything can print it.
   secretStates(root, config)
   const kept = knowledgeFiles(root, config.knowledge ?? {})

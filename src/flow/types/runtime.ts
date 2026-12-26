@@ -93,12 +93,16 @@ export type RunState = {
   status: RunStatus
   def: FlowDef
   inputs: Record<string, Json>
+  /** `one_at_a_time` of the flow, with the value of this run. */
+  queue?: { key: string; else: "wait" | "skip" }
+  /** Queued behind this run, which has the same value. */
+  waits_for?: string
   outputs?: Json
   /** On a succeeded run that a condition stopped: the last node that ran and the edges not taken. */
   note?: string
   error?: NodeError & { node?: string }
   parent?: { run: string; node: string; index?: number }
-  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook"
+  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook" | "poll"
   /** The run whose end started this one, and how many such steps led here. */
   cause?: { run: string; depth: number }
   pause?: { reason: "owner" | "budget" | "provider"; message?: string; /** With `provider`: the suspended ones it waits for. */ providers?: string[] }

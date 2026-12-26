@@ -14,7 +14,7 @@ import { clientInfo, headerValue, meta, NEW_ERRORS, OLD_REVISION, paramHeaders, 
 export type McpConnection = Extract<Connection, { type: "mcp" }>
 type Command = Extract<McpConnection, { command: string[] }>
 type Remote = Extract<McpConnection, { url: string }>
-export type Tool = { name: string; description?: string; inputSchema?: Json; readOnly: boolean }
+export type Tool = { name: string; description?: string; inputSchema?: Json; readOnly: boolean; /** The server says it changes something. */ writes?: boolean }
 export type McpClient = {
   revision: string
   tools(): Promise<Tool[]>
@@ -130,6 +130,7 @@ function toTool(value: Json): Tool[] {
   const hints = isObject(value.annotations) ? value.annotations : {}
   return [{
     name: value.name, readOnly: hints.readOnlyHint === true,
+    ...(hints.readOnlyHint === false || hints.destructiveHint === true ? { writes: true } : {}),
     ...(typeof value.description === "string" ? { description: value.description } : {}),
     ...(value.inputSchema === undefined ? {} : { inputSchema: value.inputSchema }),
   }]

@@ -6,6 +6,7 @@ import { evalPlanReply, evalReply, evalsPayload } from "../evals/web.ts"
 import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { hydrateUpTo, nodeDir } from "../run/journal.ts"
+import { pollProblems } from "../host/poll/problems.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
 import { rulesPayload } from "../rules/web.ts"
 import { list as suspendedProviders } from "../run/suspend/index.ts"
@@ -205,7 +206,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "flows") return ok({ flows: summaries(ctx) })
     if (head === "runs") return ok(runsPayload(ctx, query))
     if (head === "domains") return ok(domainsPayload(ctx))
-    if (head === "needs") return ok({ needs: readNeeds(ctx.root), suspended: suspendedProviders(ctx.root) })
+    if (head === "needs") return ok({ needs: readNeeds(ctx.root), suspended: suspendedProviders(ctx.root), polls: pollProblems(ctx.root) })
     if (head === "stats") return ok(statsPayload(ctx, query))
     if (head === "roles") return ok({ roles: roleRows(ctx.root).map((one) => one.row) })
     if (head === "limits") return ok(limits(ctx.root))

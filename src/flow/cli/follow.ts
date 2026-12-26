@@ -169,6 +169,10 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
       const active = listRuns(root).filter((r) => !r.parent && r.status === "running").length
       if ((queued = active >= max_runs)) print(`queued: ${active} of ${max_runs} runs are active`)
     }
+    // Queued behind a run that waits for a person, or is paused: nothing here moves until that one does.
+    const behind = tree.find((r) => r.waits_for && !tree.some((other) => other.id === r.waits_for))?.waits_for
+    const ahead = behind ? readRun(root, behind) : undefined
+    if (run && (ahead?.status === "waiting" || ahead?.status === "paused")) return { run, needs: [] }
     const ids = new Set(tree.map((r) => r.id))
     const needs = readNeeds(root).filter((need) => ids.has(need.run))
     // Twice in a row, so that a journal read in the middle of a step does not count.

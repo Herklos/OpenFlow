@@ -14,6 +14,8 @@ export type RunSummary = { id: string; flow: string; title?: string; status: Run
   /** From the definition the run pinned. `def_hash` is equal for runs of the same pinned definition. */
   flow_title?: string; def_hash: string
   steps: Record<string, NodeStatus>; track: Record<string, EdgeStatus>
+  /** `one_at_a_time`: queued until this run ends. */
+  waits_for?: string
   /** Steps a pause holds: their status is `waiting`. */
   held?: string[] }
 export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary }
@@ -82,7 +84,9 @@ export type { EvalAttempt, EvalCell, EvalCheck, EvalResult, EvalSummary } from "
 export type NeedItem = { run: string; flow: string; title?: string; node: string; node_title?: string; index?: number; request: HumanRequest }
 /** A provider no run uses until a person lifts it, and the runs that need it wait. */
 export type SuspendedProvider = { provider: string; since: string; code: string; message: string }
-export type NeedsPayload = { needs: NeedItem[]; suspended: SuspendedProvider[] }
+/** A poll trigger that has failed three times or more. */
+export type NeedsPayload = { needs: NeedItem[]; suspended: SuspendedProvider[]; polls?: PollProblem[] }
+export type PollProblem = { flow: string; connection: string; failures: number; since: string; message: string }
 
 /** GET /api/flow/providers. `offered` is what opencode has; empty when it cannot be asked. `next` says how to sign in. */
 export type ProvidersPayload = {

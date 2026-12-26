@@ -76,7 +76,7 @@ Defaults: `concurrency: 4`, `retry: {max: 0, delay: 1s, backoff: 2}`, script `sh
 
 A script finds the project in `OPENFLOW_ROOT`, its run and node in `OPENFLOW_RUN` and `OPENFLOW_NODE`, the run inputs as JSON in the file `OPENFLOW_INPUTS`, and the running CLI in `OPENFLOW_CLI` (`node "$OPENFLOW_CLI" validate`).
 
-`budget: { cost_usd, tokens }` on a flow limits what one run of it may spend; see Budgets. An agent node takes `access: read`; see Read-only agents.
+`budget: { cost_usd, tokens }` on a flow limits what one run of it may spend; see Budgets. `one_at_a_time` keeps two runs for the same thing apart; see One at a time. An agent node takes `access: read`; see Read-only agents.
 
 ## How values look
 
@@ -136,6 +136,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `or(a, b, ...)` | the first that is not `null`, empty text or an empty list |
 | `difference(a, b)`, `count(list, key, value)` | the items of `a` that are not in `b`; how many items have that value |
 | `md_table(rows)`, `md_table(rows, columns)` | a list of maps as a Markdown table, for a document |
+| `is_workday(d)`, `add_workdays(d, n)`, `workdays_between(a, b)` | by `calendar:` of the config (else Monday to Friday); `add_workdays` keeps the time of day, and `workdays_between` counts after `a` up to `b`, so it undoes it |
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
 | `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
@@ -164,9 +165,8 @@ A `human` node also takes:
 
 | Key | Meaning |
 | --- | --- |
-| `due` | a duration from the question (`2d`) or a date, as written or from a template (`"{{ item.urgent ? '4h' : '2d' }}"`); a plain date is due when that day is over |
-| `due` | a duration from the question (`2d`), or a date; a plain date is due when that day is over |
-| `remind` | a duration or a date; sends one more `needs` notification with `reminder: true` |
+| `due` | a duration from the question (`2d`, or `2wd` in working days) or a date, as written or from a template (`"{{ item.urgent ? '4h' : '2d' }}"`); a plain date is due when that day is over |
+| `remind` | a duration (`4h`, `1wd`) or a date; sends one more `needs` notification with `reminder: true` |
 | `on_due` | the option taken by itself when `due` passes, with `by: due` and the fields' defaults. Without it the question stays open and is shown as late |
 
 A field's `default` may be a template, rendered when the question is asked, so the person edits a proposed value instead of typing it again: `amount: { type: number, default: "{{ nodes.read.output.amount }}" }`. A value that does not fit the field (wrong type, format or `enum`), is empty or cannot be computed is left out, and the question still opens. `on_due` does not accept a templated default as filling a `required` field.
@@ -174,6 +174,15 @@ A field's `default` may be a template, rendered when the question is asked, so t
 An option may have `when`, an expression read when the question is asked (with `item` and `index` under `for_each`): `{ id: pay, when: nodes.read.output.amount < 1000 }`. One whose `when` is false is not offered, to a person, to `on_due` (the question then stays open and is shown as late) or to a flow test. With none left the node fails with `no_options`.
 
 An option may also have `requires: [field, ...]`, such as `{ id: reject, requires: [reason] }`: choosing it needs those fields filled in (empty text and an empty list do not count), otherwise the answer is refused and nothing is journaled. The option in the question carries `requires`, so a page can show it. An `on_due` option that requires a field needs a default written out for it.
+
+Working days are set once for the project:
+
+```yaml
+# .flows/config.yaml
+calendar: { days: [mon-fri], holidays: [2026-12-25], hours: "09:00-18:00" }
+```
+
+All three are optional. `2wd` after a moment is the same time of day two working days on; a moment outside working days or `hours` counts from the next opening, so what is asked on a Saturday is not late on a Sunday. A run keeps the calendar it started with.
 
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
 
@@ -370,6 +379,10 @@ Agent output: with `output`, the engine appends the contract to the prompt, take
 
 `independent_of` compares model families from `families` in the config; the same family, or a model that is not known, refuses the node with `same_family`. A provider failure moves to the next `fallback_models` entry.
 
+## One at a time
+
+`one_at_a_time: "{{ inputs.customer }}"` on a flow: of its runs with the same value, one goes on and the others stay `queued` until it has ended, also while it waits for a person or is paused. It holds for runs started as subflows, across restarts, and a queued run takes no place of `max_runs`. `runs`, `status` and the page (`waits_for`) say which run it waits for. With `one_at_a_time: { key: "{{ inputs.customer }}", else: skip }` the second is not started: a start is refused, and a `flow` node gives `null`. An empty value holds nothing back. The value is read from `inputs` when the run is made. A run never waits for its own parent.
+
 ## Connections, secrets, `http` and `tool` nodes
 
 ```yaml
@@ -422,8 +435,10 @@ A `file` node reads and changes files, with no model.
 | `list` | `path` (a folder) or `glob` | a list of `{path, name, size, modified}`; empty when the folder is not there |
 | `move` | `path` or `glob`, `to` | `{from, path}`, or a list of them |
 
-`format` is `text`, `json`, `yaml`, `csv` or `markdown`, or a document format (below), guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`; else text). Bytes that are not UTF-8 text fail a text format with `not_text`. Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
+`format` is `text`, `json`, `yaml`, `csv`, `markdown`, `eml` or `ics`, or a document format (below), guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`, `.eml`, `.ics`; else text). Bytes that are not UTF-8 text fail a text format with `not_text`. Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
 
+- **`eml`** reads as `{from, to, cc, subject, date, message_id, in_reply_to, text, html?, attachments}`: `from` is `{name, address}` (or null), `to` and `cc` lists of them, `date` in UTC. Without a plain part `text` is the HTML without its tags. Attachments are kept with the run, listed among the node's artifacts, and given as `{name, type, size, path}`, `path` under the run folder, the name cleaned of folders. More than 20 levels or 500 parts fail. Writing takes `{to, subject, text, html?, from?, cc?, date?, message_id?, in_reply_to?}`, with no attachments, and sends nothing.
+- **`ics`** reads as a list of `{id, title, start, end, all_day, zone?, location?, description?, status?, repeats?}`. A time is UTC (`...Z`), has the offset of its `zone`, or has neither (floating, or a zone this machine does not know). `end` of whole days is the last day. A repeating event is given once, with its rule in `repeats`. Writing takes such a list (`id`, `title`, `start` required); a time with an offset or a `zone` is written as UTC.
 - Paths and globs are relative to the project, or with `worktree_of: <node>` to that node's worktree, which is what a script with `worktree_of` sees. A glob takes `*`, `**`, `?`, `[...]` and `{a,b}`, which may hold folders (`{docs,notes/old}/*.md`). A value inside a glob matches only itself. `write` and `append` create folders and replace the file in one step. `move` with a `to` that ends in `/` (or is a folder, or with `glob`) moves into it, and never replaces a file.
 - Nothing leaves that folder, after links are followed. `.git`, `.flows/secrets.env` and `.flows/{state,runs,inbox}` are refused for reading and writing; `.flows/{config.yaml,rules.yaml,flows,roles,scripts,records,packs.lock}`, `.opencode` and `opencode.json` are not written: a written value must not become a command or a rule that answers. Globs skip `.flows`, `.git` and links.
 - CSV: the first row names the columns (`header: false` with `columns` for a file without one). `,`, `;` and tabs are recognized (`delimiter` sets one), as are quotes, line breaks in cells and a byte order mark. `columns` is a list of names, or a map of name to `string`, `number`, `boolean`, `date`, `datetime` or `json`; only those columns are given. A number is `1234.50`, or `1.234,50` in a file not separated by commas; a date is `YYYY-MM-DD`. A value that does not fit fails the node, naming row and column. An empty cell is `''` for a string and `null` otherwise.
@@ -891,6 +906,25 @@ triggers:
 
 Templates come with no flow or git trigger switched on. `spec-change.yaml` has a commented one that takes over from `incident-triage`.
 
+### Poll
+
+```yaml
+- { type: poll, every: 5m, connection: mail, tool: search, arguments: { folder: inbox },
+    items: result.messages, key: item.id, when: "item.unread", inputs: { id: "{{ item.id }}" } }
+- { type: poll, every: 1h, connection: desk, get: /tickets, query: { status: open }, key: item.id, inputs: { id: "{{ item.id }}" } }
+```
+
+One run per item not seen before. `tool` asks an `mcp` connection, `get` an `http` one (the answer must be JSON). `items` (default `result`) is an expression over the answer that gives the list; `key` tells items apart; `when` and `inputs` see `item`. `arguments` and `query` may use functions such as `{{ today() }}`, and no names. `docs/CONNECT.md` has a worked example.
+
+- The tool must say that it only reads (`readOnlyHint`). For one that says nothing, `effect: read` is your word for it; one that says it writes is always refused.
+- The first poll only notes what is there; `backlog: true` starts runs for it too. At most `max` runs a poll (20), the rest at the next. An item that `when` leaves out is looked at again next time.
+- Keys, the newest 5,000, are kept in `.flows/state/polls.json` with the runs still to be started, saved in one step before anything starts: an item starts one run, also when the host dies in between. A change of `connection`, `tool`, `get`, `arguments`, `query`, `items` or `key` starts over.
+- A failing poll waits twice as long each time, up to a day. From the third failure `openflow needs` (and `polls` of `GET /api/flow/needs`) says so.
+
+### Calendar address
+
+`openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with. An event is a record's title (its id when the title is `personal`) and a date, nothing else.
+
 ## Notifications
 
 ```yaml
@@ -926,6 +960,7 @@ The web page reads and changes `quiet`, the digest entries and `knowledge` throu
 
 | Command | Does |
 | --- | --- |
+| `openflow calendar [key\|off]` | the calendar address: whether it is on, a new key, or off (see Calendar address) |
 | `openflow backup [file]` | `.flows/` into one private file, without `secrets.env` and other `*.env`, caches, the lock and gestures not yet applied; links are not followed. It never overwrites a file |
 | `openflow restore <file> [--force]` | puts it back, after checking every file against its hash. Refused while a host runs, and, without `--force`, where there are runs or records that differ. Files the backup does not have stay |
 | `openflow repair <run>` | cuts a damaged journal after its last good event and keeps the rest beside it (`events.ndjson.cut-<time>`). An unfinished run is left paused: steps whose end was cut run again, and may send their writes twice. Not while a host runs |

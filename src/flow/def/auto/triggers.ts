@@ -9,6 +9,7 @@ import type { NodeContext } from "../nodes.ts"
 import type { RefContext } from "../refs.ts"
 import { segments } from "../template.ts"
 import { formatProblem } from "../value/look.ts"
+import { onPoll, POLL_KEYS } from "./poll.ts"
 
 const KEYS = {
   schedule: ["type", "every", "every_ms", "cron", "inputs"],
@@ -17,23 +18,24 @@ const KEYS = {
   files: ["type", "paths", "on", "inputs"],
   webhook: ["type", "secret", "inputs"],
 }
-type Root = "run" | "git" | "file" | "request"
-const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"] }
+type Root = "run" | "git" | "file" | "request" | "item" | "result" | "inputs"
+const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"], item: [], result: [], inputs: [] }
 const BRANCH = /^(?![-/.])(?!.*(\.\.|\/\/|@\{))[^\s~^:?*[\\]+(?<![/.])$/
 
 /** An expression of an event trigger sees one name only. */
-function checkScoped(ctx: RefContext, path: string, expression: string, root: Root) {
+export function checkScoped(ctx: RefContext, path: string, expression: string, root: Root) {
   let found: string[]
   try { found = references(expression) } catch (e) { return ctx.problems.error(path, (e as Error).message) }
   for (const ref of found) {
     const [head = "", field] = ref.split(".")
     if (head !== root) ctx.problems.error(path, `unknown name "${head}": this trigger sees only \`${root}\``)
-    else if (field !== undefined && !SEES[root].includes(field)) ctx.problems.error(path, `${root} has no "${field}"; use ${SEES[root].join(", ")}`)
+    // An item and a result are whatever the connection gives.
+    else if (field !== undefined && SEES[root].length && !SEES[root].includes(field)) ctx.problems.error(path, `${root} has no "${field}"; use ${SEES[root].join(", ")}`)
   }
 }
 
 /** Inputs given by an event: templates are checked for what they read, literals for their type. */
-function checkEventInputs(ctx: RefContext, path: string, inputs: Record<string, Json>, root: Root) {
+export function checkEventInputs(ctx: RefContext, path: string, inputs: Record<string, Json>, root: Root) {
   const walk = (where: string, value: Json): boolean => {
     if (Array.isArray(value)) return value.map((item, i) => walk(at(where, i), item)).includes(true)
     if (isObject(value)) return Object.entries(value).map(([key, item]) => walk(at(where, key), item)).includes(true)
@@ -135,7 +137,7 @@ function onWebhook(ctx: NodeContext, path: string, reader: Reader): Trigger {
   return { type: "webhook", secret, inputs }
 }
 
-const PARSERS = { schedule, flow: afterFlow, git: onGit, files: onFiles, webhook: onWebhook }
+const PARSERS = { schedule, flow: afterFlow, git: onGit, files: onFiles, webhook: onWebhook, poll: onPoll }
 
 export function parseTriggers(ctx: NodeContext, raw: Json | undefined): Trigger[] {
   const { problems } = ctx
@@ -152,11 +154,11 @@ export function parseTriggers(ctx: NodeContext, raw: Json | undefined): Trigger[
       return []
     }
     const type = item.type
-    if (type !== "schedule" && type !== "flow" && type !== "git" && type !== "files" && type !== "webhook") {
-      problems.error(at(path, "type"), "must be schedule, flow, git, files or webhook")
+    if (type !== "schedule" && type !== "flow" && type !== "git" && type !== "files" && type !== "webhook" && type !== "poll") {
+      problems.error(at(path, "type"), "must be schedule, flow, git, files, webhook or poll")
       return []
     }
-    knownKeys(problems, path, item, KEYS[type])
+    knownKeys(problems, path, item, type === "poll" ? POLL_KEYS : KEYS[type])
     return [PARSERS[type](ctx, path, new Reader(problems, path, item))]
   })
 }

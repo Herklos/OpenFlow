@@ -12,8 +12,9 @@ import { ensureTree } from "../run/exec/worktree.ts"
 import type { Worktree } from "../run/fold.ts"
 import { nodeDir } from "../run/journal.ts"
 import { textOf, type Scope } from "../run/scope.ts"
-import type { FileNode, Json } from "../types.ts"
+import type { Artifact, FileNode, Json } from "../types.ts"
 import { decode, encode, encodeCsv } from "./content.ts"
+import { readMail } from "./mail/save.ts"
 import { formatOf } from "./parse.ts"
 import { FileError, resolveIn } from "./paths.ts"
 
@@ -33,11 +34,16 @@ export function renderFile(node: FileNode, scope: Scope) {
 
 const hash = (data: Buffer | string) => createHash("sha256").update(data).digest("hex")
 
-export function read(path: string, name: string): string {
+function size(path: string, name: string): number {
   let stat: ReturnType<typeof statSync>
   try { stat = statSync(path) } catch { throw new FileError("not_found", `there is no file "${name}"`) }
   if (!stat.isFile()) throw new FileError("not_a_file", `"${name}" is not a file`)
   if (stat.size > FILE_MAX) throw new FileError("too_large", `"${name}" is larger than 10 MB`)
+  return stat.size
+}
+
+export function read(path: string, name: string): string {
+  size(path, name)
   const data = readFileSync(path)
   if (data.includes(0) || !isUtf8(data)) throw new FileError("not_text", `"${name}" is not text: say what it is with \`format:\` (pdf, docx, odt, xlsx, image), save it as UTF-8, or give it to an agent with \`attach:\``)
   return data.toString("utf8")
@@ -71,7 +77,7 @@ function append(job: FileJob, base: string, name: string, content: Json): Json {
   const path = resolveIn(base, name, true)
   const old = existsSync(path) ? read(path, name) : ""
   const format = node.format ?? formatOf(name)
-  if (format === "json" || format === "yaml") throw new FileError("invalid_file", `${format} cannot be appended to`)
+  if (format === "json" || format === "yaml" || format === "eml" || format === "ics") throw new FileError("invalid_file", `${format} cannot be appended to`)
   const done = noted<Appended>(job)
   let before = old
   let after = ""
@@ -151,7 +157,7 @@ function move(job: FileJob, base: string, given: ReturnType<typeof renderFile>):
 
 export const isFolder = (path: string) => existsSync(path) && statSync(path).isDirectory()
 
-function perform(job: FileJob, base: string): Json {
+function perform(job: FileJob, base: string, saved: Artifact[]): Json {
   const { node } = job
   const given = renderFile(node, job.scope)
   const { path, glob, content } = given
@@ -168,6 +174,12 @@ function perform(job: FileJob, base: string): Json {
   if (node.action === "read") {
     let total = 0
     const one = (name: string): Json => {
+      if ((node.format ?? formatOf(name)) === "eml") {
+        const path = resolveIn(base, name, false)
+        total += size(path, name)
+        if (total > TOTAL_MAX) throw new FileError("too_large", `"${glob}" holds more than 25 MB: name fewer files`)
+        return readMail(job, readFileSync(path), name, saved)
+      }
       const text = read(resolveIn(base, name, false), name)
       total += text.length
       if (total > TOTAL_MAX) throw new FileError("too_large", `"${glob}" holds more than 25 MB: name fewer files`)
@@ -193,7 +205,9 @@ export function runFile(job: FileJob): Outcome {
       if (!job.tree) return fail("no_worktree", `"${job.node.worktree_of}" has no worktree yet`, false)
       ensureTree(job.root, job.tree)
     }
-    return { status: "succeeded", output: perform(job, job.tree?.path ?? job.root) }
+    const saved: Artifact[] = []
+    const output = perform(job, job.tree?.path ?? job.root, saved)
+    return { status: "succeeded", output, ...(saved.length ? { artifacts: saved } : {}) }
   } catch (error) {
     // Trying again gives the same answer: the file or the value has to change first.
     if (error instanceof FileError) return fail(error.code, error.message, false)

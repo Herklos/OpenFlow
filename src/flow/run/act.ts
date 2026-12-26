@@ -111,6 +111,7 @@ function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed
 }
 
 export function act(host: Host, live: Live, action: Action) {
+  if (action.t === "hold") return host.emit(live, "run_held", { by: action.by })
   if (action.t === "run_start") {
     const kept = live.fold.state ? {} : readKept(host.options.root, live.fold.run.flow).values
     return host.emit(live, "run_started", Object.keys(kept).length ? { state: kept } : {})
