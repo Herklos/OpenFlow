@@ -73,7 +73,7 @@ export function publishFile(path: string, text: string, replace: boolean): boole
 }
 
 /** After the record, so a crash loses an entry and never a change. A log that cannot be written does not undo it. */
-function logChange(writer: Writer, kind: string, id: string, entry: Pick<LogEntry, "type" | "changes">) {
+function logChange(writer: Writer, kind: string, id: string, entry: Pick<LogEntry, "type" | "changes" | "source">) {
   try { appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, ...entry, ...(writer.gesture ? { gesture: writer.gesture } : {}) }) } catch { /* reading the log says what is wrong with it */ }
 }
 
@@ -176,7 +176,7 @@ function checkBase(root: string, def: KindDef, id: string, base: string | undefi
 }
 
 /** Merges `values` into the record. A field set to null is removed. Nothing is written when nothing differs. */
-export function updateRecord(writer: Writer, kind: string, id: string, values: Values, base?: string): StoredRecord {
+export function updateRecord(writer: Writer, kind: string, id: string, values: Values, base?: string, source?: Source): StoredRecord {
   const def = pickKind(writer.kinds, kind)
   checkBase(writer.root, def, id, base, values)
   const record = read(writer.root, def, id)
@@ -194,7 +194,7 @@ export function updateRecord(writer: Writer, kind: string, id: string, values: V
   publishFile(path, changedFile(current.parts, { ...change, now: writer.now.toISOString(), by: writer.by }, def), true)
   const after = read(writer.root, def, id)
   const changes = changesBetween(record, after)
-  if (Object.keys(changes).length) logChange(writer, kind, id, { type: "changed", changes })
+  if (Object.keys(changes).length) logChange(writer, kind, id, { type: "changed", changes, ...(source ? { source } : {}) })
   return after
 }
 
@@ -211,6 +211,39 @@ export function addNote(writer: Writer, kind: string, id: string, text: Json | u
     type === "note" && s && (source.via ? s.via === source.via : s.run === source.run) && s.node === source.node && s.index === source.index && ((s.visit === source.visit && s.run === source.run) || (s.visit >= since && s.visit <= source.visit && t === note)))
   if (!written) appendLog(writer.root, kind, id, { at: writer.now.toISOString(), by: writer.by, type: "note", text: note, ...(source ? { source } : {}), ...(writer.gesture ? { gesture: writer.gesture } : {}) })
   return record
+}
+
+// `add:` of a record update: amounts put on number fields in one step under the record lock, once for one run, node and item.
+/** Kept by the node before it writes, for a crash between the record and its history. */
+export type AddMark = { id: string; before: string }
+export type AddOnce = { source: Source; since: number; mark?: AddMark; note: (mark: AddMark) => void }
+
+/** 0.1 + 0.2 is 0.3 here. */
+const sum = (a: number, b: number) => Number((a + b).toPrecision(15))
+
+function written(writer: Writer, kind: string, id: string, { source, since }: AddOnce): boolean {
+  return readLog(writer.root, kind, id).entries.some(({ type, source: s }) =>
+    type === "changed" && s && (source.via ? s.via === source.via : s.run === source.run) && s.node === source.node && s.index === source.index && s.visit >= since && s.visit <= source.visit)
+}
+
+export function addToRecord(writer: Writer, kind: string, id: string, add: Record<string, Json>, values: Values, once: AddOnce): StoredRecord {
+  const def = pickKind(writer.kinds, kind)
+  const file = readRecordFile(recordPath(writer.root, def.name, id))
+  // With no file, `updateRecord` says so.
+  if (!file) return updateRecord(writer, kind, id, values)
+  const record = updateRecord(writer, kind, id, {})
+  // Where the record no longer is as it was before the write, it is taken as done: never twice.
+  if (written(writer, kind, id, once) || (once.mark?.id === id && once.mark.before !== file.hash)) return record
+  const fields: Record<string, Json> = { ...values.fields }
+  for (const [name, amount] of Object.entries(add)) {
+    if (amount === null || amount === "") continue
+    const old = record.fields[name] ?? 0
+    if (typeof amount !== "number" || !Number.isFinite(amount)) throw new RecordError("invalid_fields", `\`add.${name}\` needs a number, not ${JSON.stringify(amount)?.slice(0, 60)}`)
+    if (typeof old !== "number") throw new RecordError("invalid_fields", `${id} has ${JSON.stringify(old)?.slice(0, 60)} in "${name}", which is not a number: put it right first`)
+    fields[name] = sum(old, amount)
+  }
+  once.note({ id, before: file.hash })
+  return updateRecord(writer, kind, id, { ...values, fields }, undefined, once.source)
 }
 
 /** False when there was nothing to delete. A record that others link to stays, so that no link is left dangling. */

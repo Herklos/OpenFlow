@@ -4,9 +4,10 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
-import { readLog } from "../../../src/flow/records/log.ts"
+import { loadKinds } from "../../../src/flow/records/kinds.ts"
+import { logPath, readLog } from "../../../src/flow/records/log.ts"
 import { listRecords } from "../../../src/flow/records/store.ts"
-import { addNote } from "../../../src/flow/records/write.ts"
+import { addNote, addToRecord } from "../../../src/flow/records/write.ts"
 import { readEvents, readRun, verifyRun } from "../../../src/flow/run/index.ts"
 import { testFlow, validFlows } from "../../../src/flow/testing/index.ts"
 import { finished, start } from "../run/helpers.ts"
@@ -43,6 +44,34 @@ describe("record nodes", () => {
     assert.deepEqual(run.outputs, { read: "approved", none: null, dropped: true })
     const { records: left } = listRecords(p.root, "invoice")
     assert.deepEqual(left.map((r) => [r.id, r.title, r.fields.amount, r.status, r.updated_by, r.body]), [["INV-2", "B", 50, "approved", id, `From ${id}`]])
+  })
+
+  test("add changes a number once for one run, node and item, also when run again", async () => {
+    const flow = `version: 1
+nodes:
+  make: { type: record, action: create, kind: order, fields: { title: Desk, total: 10 } }
+  take: { type: record, action: update, kind: order, record: "{{ nodes.make.output.id }}", for_each: { items: "[-3, 0.1, 0.2]", max_parallel: 1 }, add: { total: "{{ item }}" } }
+  end: { type: record, action: get, kind: order, record: "{{ nodes.make.output.id }}" }
+edges: [make -> take, take -> end]
+outputs: { total: nodes.end.output.fields.total }
+`
+    const p = records({ f: flow })
+    const engine = await p.engine()
+    const id = await start(engine, "f")
+    const run = await finished(engine, id)
+    assert.equal(run.status, "succeeded", JSON.stringify(run.error))
+    assert.equal(run.outputs!.total, 7.3)
+    const kinds = loadKinds(p.root)
+    const writer = { root: p.root, kinds, by: id, now: new Date() }
+    const again = { source: { run: id, node: "take", index: 0, visit: 1 }, since: 1, note: () => {} }
+    assert.equal(addToRecord(writer, "order", "ORD-1", { total: -3 }, { fields: {} }, again).fields.total, 7.3)
+    // The history was lost in a crash: what the node noted before it wrote says it is done.
+    rmSync(logPath(p.root, "order", "ORD-1"))
+    const mark = JSON.parse(readFileSync(join(p.root, ".flows/runs", id, "nodes/take/1.0/add.json"), "utf8"))
+    assert.equal(addToRecord(writer, "order", "ORD-1", { total: -3 }, { fields: {} }, { ...again, mark }).fields.total, 7.3)
+    assert.equal(addToRecord(writer, "order", "ORD-1", { total: -3 }, { fields: {} }, { ...again, source: { ...again.source, index: 5 } }).fields.total, 4.3)
+    const wrong = records({ f: flow.replace('add: { total:', 'add: { title:') })
+    assert.match(loadFlows(wrong.root, loadConfig(wrong.root).config)[0]!.problems.map((x) => x.message).join(), /`add` takes number fields/)
   })
 
   test("a create that wrote its file before the host died does not make a second record", async () => {

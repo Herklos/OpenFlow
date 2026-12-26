@@ -195,7 +195,7 @@ export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "
 /** Calls one tool of an MCP server. */
 export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; /** Left out: the server's readOnlyHint decides, else it is a write. */ effect?: "read" | "write"; output?: OutputSchema }
 export type RecordAction = "create" | "update" | "get" | "find" | "delete" | "note"
-export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; /** `create`: the field by which a record is already there, and is then updated. */ key?: string; /** The text of a `note`. */ text?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
+export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; /** `update`: amounts added to number fields, once for one run, node and item. */ add?: Record<string, Json>; /** `create`: the field by which a record is already there, and is then updated. */ key?: string; /** The text of a `note`. */ text?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
 
 export type FileAction = "read" | "write" | "append" | "list" | "move"
 /** `pdf` to `image` are read through a converter; `docx`, `pdf` and `html` are written from Markdown. */
