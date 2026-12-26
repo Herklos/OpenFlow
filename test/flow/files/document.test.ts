@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
+import { converterWarnings } from "../../../src/flow/files/convert/node.ts"
 import { converterReport, onPath } from "../../../src/flow/files/convert/programs.ts"
 import { artifactsOf } from "../../../src/flow/run/artifacts/read.ts"
 import { sandboxStatus } from "../../../src/sandbox.ts"
@@ -104,6 +105,62 @@ describe("documents", () => {
     const p = setup(one("{ type: file, action: read, path: x.md }"), "converters: { pdf: [cat], doc: [x] }\n")
     assert.match(loadConfig(p.root).problems.map((x) => x.message).join("; "), /\{file\}.*unknown converter/)
     assert.match(converterReport(loadConfig(p.root).config)[0]!.detail, /^reads text/)
+  })
+
+  // A program that is not there, so that the test does not depend on what this machine has.
+  const NONE = "PATH_HAS_NO_SUCH_PROGRAM"
+
+  test("no converter: a read gives an empty scan that says what to install", async () => {
+    const flow = `version: 1
+nodes:
+  doc: { type: file, action: read, path: in/a.pdf }
+  book: { type: file, action: read, path: in/a.xlsx }
+edges: [doc -> book]
+outputs: { doc: nodes.doc.output, book: nodes.book.output }
+`
+    const p = setup(flow, "")
+    p.write("in/a.xlsx", "x")
+    const path = process.env.PATH
+    process.env.PATH = NONE
+    try {
+      const done = await run(p)
+      assert.equal(done.status, "succeeded", JSON.stringify(done.error))
+      const doc = done.outputs!.doc as { text: string; scanned: boolean; reason: string }
+      assert.deepEqual([doc.text, doc.scanned], ["", true])
+      assert.match(doc.reason, /cannot read "in\/a\.pdf": install pdftotext/)
+      assert.deepEqual((done.outputs!.book as { sheets: unknown[] }).sheets, [])
+      const [warning] = converterWarnings(loadConfig(p.root).config, loadFlows(p.root, loadConfig(p.root).config)[0]!.def!)
+      assert.equal(warning!.severity, "warning")
+      assert.match(warning!.message, /reading pdf gives no text on this machine: install pdftotext/)
+    } finally { process.env.PATH = path }
+  })
+
+  test("required: false gives null for what is not there, and still fails for a real error", async () => {
+    const flow = `version: 1
+inputs: { path: { type: string, default: "" } }
+nodes:
+  none: { type: file, action: read, path: "{{ inputs.path }}", required: false }
+  gone: { type: file, action: read, path: in/missing.md, required: false }
+  moved: { type: file, action: move, path: in/missing.md, to: out/, required: false }
+  unmade: { type: file, action: write, path: out/r.docx, content: hi, required: false }
+  after: { type: set, values: { text: "{{ nodes.gone.output.body }}" } }
+edges: [none -> gone, gone -> moved, moved -> unmade, unmade -> after]
+outputs: { none: nodes.none.output, gone: nodes.gone.output, moved: nodes.moved.output, unmade: nodes.unmade.output, text: nodes.after.output.text }
+`
+    const p = setup(flow, "")
+    const path = process.env.PATH
+    process.env.PATH = NONE
+    try {
+      const done = await run(p)
+      assert.equal(done.status, "succeeded", JSON.stringify(done.error))
+      assert.deepEqual(done.outputs, { none: null, gone: null, moved: null, unmade: null, text: null })
+      assert.match(readFileSync(join(p.root, ".flows/runs", done.id, "nodes/unmade/1/log.txt"), "utf8"), /gives null: cannot write .*install/)
+    } finally { process.env.PATH = path }
+    for (const [node, code] of [["{ type: file, action: read, path: ../out.md, required: false }", "unsafe_path"], ["{ type: file, action: read, path: in/bad.json, required: false }", "invalid_file"]]) {
+      const q = setup(one(node!.replace(/path: ([^,]+),/, `path: "{{ '$1' }}",`)), "")
+      q.write("in/bad.json", "{")
+      assert.equal((await run(q)).error?.code, code)
+    }
   })
 
   const real = ["pandoc", "soffice", "pdftotext"].every((name) => onPath(name))

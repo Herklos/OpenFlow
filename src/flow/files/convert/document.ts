@@ -23,6 +23,9 @@ function sheet(name: string, text: string): Json {
   return { name, columns, rows: rows.slice(1).map((row) => Object.fromEntries(columns.map((column, i) => [column, unguard(row[i] ?? "")]))) }
 }
 
+/** No converter here: like a scan, so one condition covers both. `reason` says what to install. */
+const unread = (format: ReadDoc, reason: string): Json => ({ ...(format === "xlsx" ? { sheets: [] } : {}), text: "", scanned: true, reason })
+
 export async function readDocument(job: ReadJob, format: ReadDoc | "image"): Promise<Json> {
   let size: number
   try {
@@ -41,12 +44,18 @@ export async function readDocument(job: ReadJob, format: ReadDoc | "image"): Pro
     return { path: job.name, name: basename(job.name), size, ...found, text: "", scanned: true }
   }
   const found = stepsFor(job.config, format)
-  if ("missing" in found) throw new FileError("no_converter", `cannot read "${job.name}": ${found.missing}`)
-  const outputs = await withScratch(async (scratch) => {
-    const file = join(scratch, `in.${format}`)
-    copyFileSync(job.path, file)
-    return convertWith(found.steps, { root: job.root, config: job.config, scratch, signal: job.signal }, { file })
-  })
+  if ("missing" in found) return unread(format, `cannot read "${job.name}": ${found.missing}`)
+  let outputs: Awaited<ReturnType<typeof convertWith>>
+  try {
+    outputs = await withScratch(async (scratch) => {
+      const file = join(scratch, `in.${format}`)
+      copyFileSync(job.path, file)
+      return convertWith(found.steps, { root: job.root, config: job.config, scratch, signal: job.signal }, { file })
+    })
+  } catch (error) {
+    if (error instanceof FileError && error.code === "sandbox_unavailable") return unread(format, `cannot read "${job.name}": ${error.message}`)
+    throw error
+  }
   if (format === "xlsx") {
     // soffice names each sheet's file `in-<sheet>.csv`.
     return { sheets: outputs.map((o) => sheet(extname(o.name) ? o.name.replace(/^in-|\.csv$/g, "") : "Sheet1", o.data.toString("utf8"))) }

@@ -2,7 +2,7 @@
 // folder first, so that a node run again after a crash does not do it twice.
 import { isUtf8 } from "node:buffer"
 import { createHash, randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, relative, sep } from "node:path"
 import { evaluate, renderTemplate, validateOutput } from "../def/index.ts"
 import { segments } from "../def/template.ts"
@@ -200,16 +200,38 @@ function perform(job: FileJob, base: string, saved: Artifact[]): Json {
   return { path: path!, bytes: Buffer.byteLength(out.text), ...(out.rows === undefined ? {} : { rows: out.rows }) }
 }
 
+const ABSENT = ["not_found", "no_converter", "sandbox_unavailable"]
+
+/** `required: false`: what is not there gives null, with a line in the node's log saying why. */
+function nothing(job: FileJob, why: string): Outcome {
+  const dir = nodeDir(job.root, job.run, job.node.id, job.visit, job.index)
+  mkdirSync(dir, { recursive: true })
+  appendFileSync(join(dir, "log.txt"), `gives null: ${why}\n`)
+  return { status: "succeeded", output: null }
+}
+
+/** The outcome of an optional node that has nothing to do, or undefined to go on or to fail as usual. */
+export function optional(job: FileJob, error?: unknown): Outcome | undefined {
+  if (job.node.required !== false) return
+  if (error !== undefined) return error instanceof FileError && ABSENT.includes(error.code) ? nothing(job, error.message) : undefined
+  const { path, glob } = renderFile(job.node, job.scope)
+  return (path ?? glob ?? "").trim() ? undefined : nothing(job, `\`${path === undefined ? "glob" : "path"}\` is empty`)
+}
+
 export function runFile(job: FileJob): Outcome {
   try {
     if (job.node.worktree_of !== undefined) {
       if (!job.tree) return fail("no_worktree", `"${job.node.worktree_of}" has no worktree yet`, false)
       ensureTree(job.root, job.tree)
     }
+    const empty = optional(job)
+    if (empty) return empty
     const saved: Artifact[] = []
     const output = perform(job, job.tree?.path ?? job.root, saved)
     return { status: "succeeded", output, ...(saved.length ? { artifacts: saved } : {}) }
   } catch (error) {
+    const absent = optional(job, error)
+    if (absent) return absent
     // Trying again gives the same answer: the file or the value has to change first.
     if (error instanceof FileError) return fail(error.code, error.message, false)
     return fail("file_failed", messageOf(error))

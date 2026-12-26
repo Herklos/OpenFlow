@@ -438,6 +438,8 @@ A `file` node reads and changes files, with no model.
 | `list` | `path` (a folder) or `glob` | a list of `{path, name, size, modified}`; empty when the folder is not there |
 | `move` | `path` or `glob`, `to` | `{from, path}`, or a list of them |
 
+`required: false` makes what is not there no failure: an empty `path`, a missing file, or a write with no converter gives `null`, with a line in the node's log, and the run goes on. A path outside the project or a damaged file still fails.
+
 `format` is `text`, `json`, `yaml`, `csv`, `markdown`, `eml` or `ics`, or a document format (below), guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`, `.eml`, `.ics`; else text). Bytes that are not UTF-8 text fail a text format with `not_text`. Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
 
 - **`eml`** reads as `{from, to, cc, subject, date, message_id, in_reply_to, text, html?, attachments}`: `from` is `{name, address}` (or null), `to` and `cc` lists of them, `date` in UTC. Without a plain part `text` is the HTML without its tags. Attachments are kept with the run, listed among the node's artifacts, and given as `{name, type, size, path}`, `path` under the run folder, the name cleaned of folders. More than 20 levels or 500 parts fail. Writing takes `{to, subject, text, html?, from?, cc?, date?, message_id?, in_reply_to?}`, with no attachments, and sends nothing.
@@ -467,8 +469,9 @@ A `file` node reads and changes files, with no model.
 | `image` | `{path, name, size, type, width, height, text: "", scanned: true}` | none |
 
 - A scan without text gives `{text: "", scanned: true}`: hand the file to an agent with `attach`. Nothing is recognised from pictures here.
+- Where no converter can read the format (a program is missing, or the sandbox is not usable) the read gives the same, with `reason` (and `sheets: []` for `xlsx`), so one condition covers both. `validate` warns and `doctor` lists what to install.
 - `html` is written only with `format: html` (a `.html` path alone takes the content as it is). `template` is a reference document for `docx` and `pdf` and a stylesheet for `html`. Raw HTML and pictures in the Markdown are left out, since the text is often a model's. PDF is made as docx by `pandoc`, then by `soffice`.
-- A converter runs in the sandbox without network, on a copy in a folder of its own, with the project read-only, at most 90 s and 20 MB in and out. One that fails gives `converter_failed` with its name and first error line; a missing one `no_converter` with what to install. Where the sandbox is not usable they fail with `sandbox_unavailable`. `openflow doctor` lists what can be read and written.
+- A converter runs in the sandbox without network, on a copy in a folder of its own, with the project read-only, at most 90 s and 20 MB in and out. One that fails gives `converter_failed` with its name and first error line; a write with a missing one fails with `no_converter` and what to install, or with `sandbox_unavailable` where the sandbox is not usable. `openflow doctor` lists what can be read and written.
 - Other programs are named in `config.yaml`: `converters: { pdf: [pdftotext, -layout, "{file}", "-"] }`, with the keys `pdf`, `docx`, `odt`, `xlsx`, `write_docx`, `write_html`, `write_pdf`. `{file}` is the input, `{out}` the file to write, `{outdir}` a folder for programs that name their own, `{template}` the template (an argument that holds it is left out without one). A read program without `{outdir}` prints its result; for `xlsx` that is one sheet as CSV.
 
 In a flow test a `file` node touches nothing: it gives an empty result of its kind, or `{output}` or `{fail}`; `{run: true}` runs it in a copy of the project.
