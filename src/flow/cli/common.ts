@@ -24,7 +24,7 @@ export const USAGE = {
   validate: "validate [name]",
   list: "list [--json]",
   show: "show <flow> [--mermaid] [--json]",
-  run: "run <flow> [name=value]... [--input k=v]... [--input-file f] [--title t] [--detach] [--json]",
+  run: "run <flow> [name=value]... [-i|--input k=v]... [--input-file f] [--title t] [--detach] [--json]",
   runs: "runs [--flow <name>] [--status <status>] [--json]",
   status: "status <run> [--json]",
   log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",
@@ -72,8 +72,8 @@ export const QUEUED = "queued for the host (not applied yet): no host is running
 
 type Spec = Record<string, "string" | "boolean" | "list">
 
-export function parse(argv: string[], spec: Spec, min: number, max: number, usage: string) {
-  const options = Object.fromEntries(Object.entries(spec).map(([name, kind]) => [name, kind === "list" ? { type: "string" as const, multiple: true } : { type: kind }]))
+export function parse(argv: string[], spec: Spec, min: number, max: number, usage: string, short: Record<string, string> = {}) {
+  const options = Object.fromEntries(Object.entries(spec).map(([name, kind]) => [name, { ...(kind === "list" ? { type: "string" as const, multiple: true } : { type: kind }), ...(short[name] ? { short: short[name] } : {}) }]))
   let parsed
   try { parsed = parseArgs({ args: argv, options, allowPositionals: true }) } catch (e) {
     throw new CliError(`${(e as Error).message}\nusage: openflow ${usage}`)

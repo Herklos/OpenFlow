@@ -9,7 +9,7 @@ import { gunzipSync, gzipSync } from "node:zlib"
 import { readRun, verifyRun } from "../../../src/flow/run/index.ts"
 import { journalPath } from "../../../src/flow/run/journal.ts"
 import { unpack } from "../../../src/flow/ops/archive.ts"
-import { ASK, MAIN, project } from "../cli/helpers.ts"
+import { ASK, MAIN, project, SLOW } from "../cli/helpers.ts"
 
 test("backup, restore into an empty folder, and refusals", (t) => {
   const p = project(t, { ask: ASK })
@@ -75,4 +75,15 @@ test("repair cuts at the last good event, keeps the rest and pauses the run", (t
   assert.equal(readFileSync(join(path, "..", cut), "utf8"), `${changed.slice(3).join("\n")}\n`)
   const on = p.cli(["resume", id!])
   assert.equal(on.code, 3, on.out + on.err)
+})
+
+test("restore does not mix or overwrite flows of a project unasked; -i is --input", (t) => {
+  const p = project(t, { ask: ASK }, [])
+  assert.equal(p.cli(["run", "ask", "-i", "who=you", "--detach"]).code, 2)
+  assert.equal(p.cli(["backup", "own.gz"]).code, 0)
+  const other = project(t, { slow: SLOW }, [])
+  const refused = other.cli(["restore", join(p.root, "own.gz")])
+  assert.equal(refused.code, 1)
+  assert.match(refused.err, /flows of its own \(slow\).*--force/)
+  assert.equal(other.cli(["restore", join(p.root, "own.gz"), "--force"]).code, 0)
 })

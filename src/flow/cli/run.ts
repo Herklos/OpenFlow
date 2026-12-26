@@ -57,7 +57,7 @@ export function flowHelp(context: Context, argv: string[]): boolean {
 }
 
 export const run: Command = async (context, argv) => {
-  const args = parse(argv, { input: "list", "input-file": "string", title: "string", detach: "boolean", json: "boolean" }, 1, Infinity, USAGE.run)
+  const args = parse(argv, { input: "list", "input-file": "string", title: "string", detach: "boolean", json: "boolean" }, 1, Infinity, USAGE.run, { input: "i" })
   const root = projectRoot(context.cwd)
   const config = projectConfig(root)
   const [name, ...assigned] = args.args as [string, ...string[]]

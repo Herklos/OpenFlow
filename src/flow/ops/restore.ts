@@ -1,5 +1,5 @@
-// Puts a backup into a project: never under a running host, and not over runs or records unless forced.
-import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs"
+// Puts a backup into a project: never under a running host, and not over runs, records or flows unless forced.
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { acquireLock, LockHeld } from "../../lock.ts"
 import { readRun, runIds } from "../run/read.ts"
@@ -19,6 +19,16 @@ function plain(root: string, path: string) {
   }
 }
 
+/** Flows the backup does not have, or has otherwise: it would write over them, or leave them mixed with its own. */
+function ownFlows(root: string, archive: Archive): string[] {
+  let names: string[]
+  try { names = readdirSync(join(root, ".flows", "flows")).filter((name) => name.endsWith(".yaml")).sort() } catch { return [] }
+  return names.filter((name) => {
+    const theirs = archive.entries.find((e) => e.path === `.flows/flows/${name}`)
+    return !theirs || !readFileSync(join(root, ".flows", "flows", name)).equals(theirs.data)
+  }).map((name) => name.slice(0, -".yaml".length))
+}
+
 export function restore(root: string, archive: Archive, force: boolean): Restored {
   const flows = join(root, ".flows")
   const fresh = !existsSync(flows)
@@ -31,8 +41,11 @@ export function restore(root: string, archive: Archive, force: boolean): Restore
   try {
     const runs = runIds(root).length
     const records = archive.entries.filter((e) => e.path.startsWith(".flows/records/") && existsSync(join(root, e.path)) && !readFileSync(join(root, e.path)).equals(e.data)).length
-    if (!force && (runs || records)) {
-      const what = [runs ? `${runs} run${runs === 1 ? "" : "s"}` : "", records ? `${records} record${records === 1 ? "" : "s"} that differ from the backup` : ""].filter(Boolean).join(" and ")
+    const flowFiles = ownFlows(root, archive)
+    if (!force && (runs || records || flowFiles.length)) {
+      const named = `${flowFiles.slice(0, 3).join(", ")}${flowFiles.length > 3 ? " and more" : ""}`
+      const what = [runs ? `${runs} run${runs === 1 ? "" : "s"}` : "", records ? `${records} record${records === 1 ? "" : "s"} that differ from the backup` : "",
+        flowFiles.length ? `flows of its own (${named})` : ""].filter(Boolean).join(" and ")
       throw new Error(`nothing restored: this project has ${what}. --force writes the backup over it (files that are not in the backup stay)`)
     }
     for (const entry of archive.entries) plain(root, entry.path)

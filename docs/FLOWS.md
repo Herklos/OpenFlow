@@ -754,7 +754,7 @@ A run is named by its id, by a unique start or end of it, or by `last` (the newe
 
 Every command that only reads takes `--json`: `list`, `show`, `runs`, `status`, `needs`, `files`, `verify`, `roles`, `packs`, `rules`, `doctor`, and `records`, `stats`, `models` and the rest. `log` prints text as it is.
 
-`run <flow> name=value...` takes inputs as arguments (also `--input`, `--input-file`). A missing or unknown input prints the usage line of the flow with the type, default and description of each input.
+`run <flow> name=value...` takes inputs as arguments (also `--input k=v` or `-i k=v`, and `--input-file`). A missing or unknown input prints the usage line of the flow with the type, default and description of each input.
 
 With no host running, `decide`, `resume` and `retry` start one for that run (it fires no schedules), apply the gesture, follow the run from its top to its end or to the next question, and exit with the codes of `run`: 0 succeeded, 1 failed, 3 waiting for a person. A run that only waits for a date more than 5 minutes away is left: they say until when, exit 3, and `openflow up` carries it on (`run` does the same). A run of a flow without `outputs:` prints the output of its last node in short: a record as its id and title, a text as its first line. Like `run`, that host also carries the other unfinished runs and waits for them. `pause` and `cancel` apply and return without starting any node. `--detach` queues the gesture for the next host instead (exit 2). With a host running, gestures go to it as before. A gesture the run cannot take is refused before anything is queued: `retry` of a run that has not ended, `resume` of one that is not paused, `pause` or `cancel` of a finished one. With no host, a subflow run cannot be paused: pause its parent.
 
@@ -976,7 +976,7 @@ The web page reads and changes `quiet`, the digest entries and `knowledge` throu
 | `openflow poll <flow> [--json]` | what a poll trigger would start now, starting nothing (see Poll) |
 | `openflow calendar [key\|off]` | the calendar address: whether it is on, a new key, or off (see Calendar address) |
 | `openflow backup [file]` | `.flows/` into one private file, without `secrets.env` and other `*.env`, caches, the lock and gestures not yet applied; links are not followed. It never overwrites a file |
-| `openflow restore <file> [--force]` | puts it back, after checking every file against its hash. Refused while a host runs, and, without `--force`, where there are runs or records that differ. Files the backup does not have stay |
+| `openflow restore <file> [--force]` | puts it back, after checking every file against its hash. Refused while a host runs, and, without `--force`, where there are runs, records that differ, or flows of its own (not in the backup, or different there). Files the backup does not have stay |
 | `openflow repair <run>` | cuts a damaged journal after its last good event and keeps the rest beside it (`events.ndjson.cut-<time>`). An unfinished run is left paused: steps whose end was cut run again, and may send their writes twice. Not while a host runs |
 
 ## Statistics

@@ -78,7 +78,7 @@ const COMMANDS: Record<string, Entry> = {
   digest: { run: digest, usage: USAGE.digest, summary: "What waits, failed and was spent, as the morning digest says it." },
   service: { run: service, usage: USAGE.service, summary: "Keep openflow up running: a systemd unit or a LaunchAgent." },
   backup: { run: backup, usage: USAGE.backup, summary: "Save .flows/ to one file, without secrets and caches." },
-  restore: { run: restore, usage: USAGE.restore, summary: "Put a backup into a project; --force to write over runs." },
+  restore: { run: restore, usage: USAGE.restore, summary: "Put a backup into a project; --force to write over runs, records and flows." },
   repair: { run: repair, usage: USAGE.repair, summary: "Cut a damaged journal at its last good event, keeping the rest." },
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
   up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
