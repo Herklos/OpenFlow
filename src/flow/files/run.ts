@@ -1,7 +1,7 @@
 // `file` nodes. The host runs them itself, at once. What an append or a move is about to do is noted in the node's
 // folder first, so that a node run again after a crash does not do it twice.
 import { createHash, randomBytes } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, relative, sep } from "node:path"
 import { evaluate, renderTemplate, validateOutput } from "../def/index.ts"
 import { segments } from "../def/template.ts"
@@ -105,11 +105,13 @@ function matches(base: string, glob: string, write: boolean): string[] {
 type Move = { from: string; path: string; hash: string }
 
 function plan(base: string, froms: string[], to: string, folder: boolean): Move[] {
+  // `resolveIn` answers with real paths, so they are compared with the real folder.
+  const root = realpathSync(base)
   const moves = froms.map((from): Move => {
     const source = resolveIn(base, from, true)
     if (!existsSync(source)) throw new FileError("not_found", `there is no file "${from}"`)
     // Moving what a link points at would leave the link behind, and move a file nobody named.
-    if (relative(base, source).split(sep).join("/") !== from.replace(/^(\.\/)+/, "")) throw new FileError("unsafe_path", `"${from}" is or goes through a link: name the file itself`)
+    if (relative(root, source).split(sep).join("/") !== from.replace(/^(\.\/)+/, "")) throw new FileError("unsafe_path", `"${from}" is or goes through a link: name the file itself`)
     if (!statSync(source).isFile()) throw new FileError("not_a_file", `"${from}" is not a file`)
     const path = folder ? `${to.replace(/\/+$/, "")}/${basename(from)}` : to
     return { from, path, hash: hash(readFileSync(source)) }

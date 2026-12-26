@@ -197,3 +197,14 @@ test("a name that a case-folding disk takes for .flows or .git is off limits", (
     assert.ok(pathProblem(path, false), JSON.stringify(path))
   }
 })
+
+test("move works in a project that is opened through a link", () => {
+  const p = setup()
+  const link = join(p.root, "..", "link")
+  symlinkSync(p.root, link)
+  p.write("a.txt", "x")
+  const node = { id: "m", type: "file", action: "move", path: "a.txt", to: "b.txt" } as never
+  const out = runFile({ root: link, node, run: "r-x", visit: 1, scope: {} as never })
+  assert.equal(out.status, "succeeded", JSON.stringify(out))
+  assert.ok(existsSync(join(p.root, "b.txt")))
+})
