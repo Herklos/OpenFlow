@@ -101,17 +101,19 @@ export function traceRuns(root: string, needles: Needle[]): RunHit[] {
       break
     }
   }
-  const going = (id: string | undefined): boolean => {
-    if (!id || !above.has(id)) return false
+  // The outermost run that is going, from this one upwards.
+  const going = (id: string | undefined): string | undefined => {
+    if (!id || !above.has(id)) return
     try {
       const run = readRun(root, id)
-      return (!!run && !TERMINAL.has(run.status)) || going(above.get(id))
-    } catch { return false }
+      return going(above.get(id)) ?? (run && !TERMINAL.has(run.status) ? id : undefined)
+    } catch { return }
   }
   return heads.filter((h) => labels.has(h.id)).map((h): RunHit => {
     const hit = { id: h.id, flow: h.flow, labels: [...labels.get(h.id)!], going: false, sent: false }
     try {
-      return { ...hit, going: going(h.id), sent: readEvents(root, h.id).some((e) => e.type === "write_sent" || (e.type === "tool_called" && e.data.ok === true)) }
+      const cancel = going(h.id)
+      return { ...hit, going: !!cancel, ...(cancel ? { cancel } : {}), sent: readEvents(root, h.id).some((e) => e.type === "write_sent" || (e.type === "tool_called" && e.data.ok === true)) }
     } catch { return { ...hit, damaged: true } }
   })
 }

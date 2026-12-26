@@ -2,7 +2,8 @@
 import { createHash } from "node:crypto"
 import type { Json } from "../types.ts"
 
-export type Needle = { label: string; text: string; re: RegExp }
+/** A `weak` value only says where the person may be mentioned: what holds nothing else is left alone. */
+export type Needle = { label: string; text: string; re: RegExp; weak?: boolean }
 
 export const MIN_CHARS = 3
 const MIN_DIGITS = 6

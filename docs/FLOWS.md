@@ -624,7 +624,11 @@ fields:
 - `records export` marks the columns as `email (personal)`; an import reads past the mark. JSON is not marked.
 - `openflow records due-to-delete` lists what is past `keep_for`, the digest says how many, and `records purge` shows what forgetting each would touch and asks. `runs: { keep: 90d }` in the config (or `keep_days: 90`) says how long finished runs are kept. A run that waits is never removed.
 
-`openflow records forget <id> [--cases]` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished. Then:
+`openflow records forget <id> [--cases] [--cancel]` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished; with `--cancel` (`cancel: true` in the gesture) those runs are cancelled first, and the plan names them (`cancels`).
+
+Some values do not say who is meant, and empty and clean nothing by themselves: a title that is not marked personal and holds no personal value (such as "Refund"), a value under 4 characters, and a value that 3 or more other records of the kind hold too. A run or file found by those alone is listed under "may mention it" (`may`) and left alone; the record id always counts.
+
+Then:
 
 - each such run, with the runs it started, becomes a stub: the same events with only ids, times, choices, models and money, chained anew, so `verify` passes and `stats` and the day's spending do not change. Inputs, outputs, prompts, logs, files and answers are gone, and with them the run's title, its `one_at_a_time` value, saved mail attachments, the conversations of `chat` nodes and the proposals;
 - files of the project that such a run gave to an agent are named as to be looked at, since a scan or a PDF can not be searched; `.eml` files are read decoded;

@@ -138,7 +138,8 @@ export function readGesture(value: unknown): HostGesture {
   const node = /^[a-z][a-z0-9_-]*$/
   if (g.type === "forget") {
     if (g.cases !== undefined && typeof g.cases !== "boolean") throw bad("`cases` must be true or false.")
-    return { type: "forget", id: text("id", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/), ...(g.cases ? { cases: true } : {}) }
+    if (g.cancel !== undefined && typeof g.cancel !== "boolean") throw bad("`cancel` must be true or false.")
+    return { type: "forget", id: text("id", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/), ...(g.cases ? { cases: true } : {}), ...(g.cancel ? { cancel: true } : {}) }
   }
   if (g.type === "record") {
     const action = text("action", /^(create|update|delete|note)$/) as "create" | "update" | "delete" | "note"

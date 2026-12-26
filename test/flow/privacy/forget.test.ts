@@ -76,3 +76,43 @@ test("about finds and exports, retention lists and purges", (t) => {
   assert.equal(p.cli(["records", "purge"]).code, 1)
   assert.match(p.ok("records", "purge", "--yes"), /forgot CAN-1/)
 })
+
+test("a title nobody marked empties nothing by itself", (t) => {
+  const p = hiring(t)
+  p.write(".flows/kinds/ticket.yaml", "version: 1\nname: ticket\nprefix: TIC\nstatuses: [ { id: open } ]\nfields:\n  email: { type: string, personal: true }\n  code: { type: string, personal: true }\n")
+  p.write(".flows/flows/note.yaml", "version: 1\ninputs:\n  about: { type: string }\nnodes:\n  keep: { type: set, values: { v: \"{{ inputs.about }}\" } }\n")
+  p.ok("record", "new", "ticket", "title=Refund", "email=zed@example.org", "code=abc")
+  p.ok("run", "note", "about=How a Refund works for abc")
+  p.ok("run", "note", "about=zed@example.org asked")
+  mkdirSync(join(p.root, "docs"))
+  writeFileSync(join(p.root, "docs/policy.md"), "Refund within 30 days")
+  const out = p.cli(["records", "forget", "TIC-1"]).out
+  assert.match(out, /not enough by itself[^\n]*code "abc"[^\n]*title "Refund"/)
+  assert.match(out, /emptied: 1 run/)
+  assert.match(out, /may mention it, left alone:[\s\S]*\.flows\/runs\/[\s\S]*docs\/policy\.md/)
+  p.ok("records", "forget", "TIC-1", "--yes")
+  assert.deepEqual(holding(p.root, "zed@example.org"), [])
+  assert.ok(holding(p.root, "How a Refund works").length)
+})
+
+test("a value many records share empties nothing by itself", (t) => {
+  const p = hiring(t)
+  for (const name of ["Cy One", "Di Two", "Ed Three"]) p.ok("record", "new", "candidate", `name=${name}`, "email=office@example.org")
+  p.ok("record", "set", "CAN-1", "email=office@example.org")
+  const out = p.cli(["records", "forget", "CAN-2"]).out
+  assert.match(out, /not enough by itself[^\n]*email "office@example\.org"/)
+})
+
+test("--cancel ends the runs that hold the person first, and names them", (t) => {
+  const p = hiring(t)
+  assert.equal(p.cli(["run", "screen", "candidate=CAN-1"]).code, 3)
+  const [run] = runsOf(p.root)
+  assert.match(p.cli(["records", "forget", "CAN-1", "--yes"]).err, /add --cancel to cancel/)
+  const asked = p.cli(["records", "forget", "CAN-1", "--cancel"])
+  assert.match(asked.out, new RegExp(`cancelled first: 1 run\\(s\\) not finished\\n  ${run}  screen`))
+  assert.match(p.ok("status", run!), /waiting/)
+  assert.match(p.ok("records", "forget", "CAN-1", "--cancel", "--yes"), /forgot CAN-1/)
+  assert.match(p.ok("status", run!), /cancelled/)
+  assert.deepEqual(holding(p.root, EMAIL), [])
+  assert.match(p.ok("verify"), new RegExp(run!))
+})
