@@ -27,6 +27,7 @@ providers:
   # give it the tools of a node's `connections:`. result, session_id and total_cost_usd are
   # the fields of its JSON result. The sandbox drops variables it was not told about:
   # add ANTHROPIC_* to sandbox.env_allow if you sign in with an API key.
+  # It can not take `attach:`: claude has no option for a local file.
   # claude:
   #   type: command
   #   command: [claude, -p, --output-format, json, --model, "{model}", --permission-mode, acceptEdits, --mcp-config, "{mcp_config}", --allowedTools, mcp__openflow]
