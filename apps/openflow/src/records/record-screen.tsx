@@ -23,6 +23,7 @@ import { untouched } from "../model/inputs.ts"
 import { errorFields, meanwhile, startDraft, updateGesture, type Draft, type Errors } from "./model/form.ts"
 import { conflictText, fieldTitle, fieldValue, isBlank, kindTitle, orderedStatuses, recordHref, statusTitle } from "./model/records.ts"
 import { Late } from "./late"
+import { ForgetDialog } from "../privacy/forget-dialog"
 import { RecordProblems } from "./record-problems"
 import { RecordForm } from "./record-form"
 import { RecordHistory } from "./record-history"
@@ -129,6 +130,9 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
   const send = useRecordGesture()
   const [editing, setEditing] = useState(false)
   const [asking, setAsking] = useState(false)
+  const [forgetting, setForgetting] = useState(false)
+  // A kind that holds personal data offers to forget, which also reaches runs, logs and indexes.
+  const personal = Boolean(kind.keep_for_days) || Object.values(kind.fields).some((spec) => spec.personal)
   const [busy, setBusy] = useState("")
   const [refused, setRefused] = useState("")
   const [status, setStatus] = useState<{ base: string; value: string }>()
@@ -176,6 +180,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
               ) : null}
               <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => { setRefused(""); setEditing(true) }}>Edit</Button>
               <Button kind="danger" disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setAsking(true)}>Delete</Button>
+              {personal ? <Button kind="danger" disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setForgetting(true)}>Forget</Button> : null}
             </div>
           )}
           {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
@@ -207,12 +212,13 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
         ) : null}
       </div>
       <Dialog open={asking} onClose={() => setAsking(false)} title={`Delete ${record.id}, ${record.title}?`} testID="delete-record">
-        <p>The record is removed from the project. Links to it will show it as missing.</p>
+        <p>The record is removed from the project. Links to it will show it as missing.{personal ? " Runs, logs and its history keep what they hold about the person. Forget takes that too." : ""}</p>
         <div className="of-rec-actions">
           <Button kind="quiet" onPress={() => setAsking(false)}>Cancel</Button>
           <Button kind="danger" busy={busy === "delete"} onPress={() => { void remove() }}>Delete {record.id}</Button>
         </div>
       </Dialog>
+      <ForgetDialog id={forgetting ? record.id : undefined} title={record.title} kind={kind} onClose={() => setForgetting(false)} onDone={() => router.push(list)} />
     </div>
   )
 }

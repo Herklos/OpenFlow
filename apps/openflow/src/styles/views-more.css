@@ -62,6 +62,15 @@ a[dir].of-cal-run { display: flex; align-items: center; gap: 4px; min-width: 0; 
 a[dir].of-cal-run:hover { background: var(--hover); }
 a[dir].of-cal-run.waiting { border-color: var(--waiting); font-weight: 800; }
 a[dir].of-cal-run.plan { border: 1px dashed var(--ink2); color: var(--ink2); }
+/* A stay: a bar over its days. The end that goes on in another week is cut straight. */
+.of-cal .lanes { position: relative; flex: none; }
+.of-cal .lane { position: absolute; left: 0; z-index: 1; min-width: 0; }
+a[dir].of-cal-run.stay { border-color: var(--ink2); background: var(--plate); }
+.of-cal a[dir].of-cal-run.stay.before { border-left: 0; border-radius: 0 4px 4px 0; margin-left: -6px; padding-left: 10px; }
+.of-cal a[dir].of-cal-run.stay.after { border-right: 0; border-radius: 4px 0 0 4px; margin-right: -6px; }
+.of-cal a[dir].of-cal-run.stay.before.after { border-radius: 0; }
+.of-cal-run.stay .when { flex: 1 0 auto; text-align: right; color: var(--ink2); }
+.of-cal .of-cal-run.stay .when { display: none; }
 .of-cal-day { display: flex; flex-direction: column; gap: 4px; }
 .of-cal-day a[dir].of-cal-run { min-height: var(--control); font-size: 13px; }
 .of-agenda { display: flex; flex-direction: column; gap: 16px; flex: none; }

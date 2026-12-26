@@ -16,6 +16,8 @@
 - Web page: a queued run names the run it waits for, and a service that a flow asks for new items and that keeps failing is shown on Overview.
 - Editor: tables to correct and their columns, files given to an agent or a conversation, triggers that ask a service for new items, one run at a time, documents to read and write, and fields about a person.
 - Kinds: how long a record is kept, and which fields are about a person.
+- Web page: a calendar of records with `until` draws each record as a bar from its first day to its last, and the editor of a domain sets it.
+- Web page: Settings, Personal data lists the records past the time they are kept and finds what is held about someone, to save or to forget. Forget, also on a record, first shows everything it takes, what it leaves and what is out of reach.
 
 ### Changed
 - An answer from the page goes only to the question that was read. When the question changed meanwhile, the page says so and shows the new one.

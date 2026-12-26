@@ -1,0 +1,14 @@
+/* What forgetting takes, and what is held about someone. */
+.of-forget { display: flex; flex-direction: column; gap: 16px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.of-forget section { display: flex; flex-direction: column; gap: 6px; }
+.of-forget h3 { font-size: 15px; line-height: 20px; font-weight: 800; }
+.of-forget section > ul { display: flex; flex-direction: column; gap: 4px; }
+.of-forget section > ul > li { padding-left: 12px; border-left: 2px solid var(--groove); }
+.of-forget code, .of-forget-files code { font-family: var(--mono); font-size: 12px; }
+.of-forget-files { display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.of-about { display: flex; flex-direction: column; gap: 12px; }
+.of-about > .of-actions { justify-content: space-between; }
+.of-about-ask { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; margin: 0 0 12px; }
+.of-about-ask .of-field { flex: 1 1 260px; max-width: 480px; }
+.of-about-ask .of-btn { margin-top: 22px; }
+.of-section > .of-note + .of-list { margin-top: 8px; }

@@ -42,11 +42,13 @@ function Header({ run }: { run: RunState }) {
   const stopped = run.pause?.reason === "provider" && flow.suspended.some((s) => run.pause!.providers?.includes(s.provider))
   const actions = runActions(run.status).filter((action) => action !== "resume" || !stopped)
   const [asking, setAsking] = useState(false)
+  // The title that `records forget` leaves.
+  const gone = run.title === "(forgotten)"
   const act = (action: RunAction) => send({ type: action, run: run.id }, ACTIONS[action].done)
   return (
     <div className="of-bar">
       <div className="name">
-        <h1>{run.title ?? run.def.title ?? run.flow}</h1>
+        <h1>{gone ? run.def.title ?? run.flow : run.title ?? run.def.title ?? run.flow}</h1>
         <div className="meta">
           <Status status={run.status} />
           <span>{elapsed(run.first_started_at ?? run.started_at, run.ended_at, now)}</span>
@@ -54,6 +56,7 @@ function Header({ run }: { run: RunState }) {
           <span className="id">{run.id}</span>
         </div>
         {run.error ? <Text size={13} tone="failed">{run.error.node ? `${run.error.node}: ` : ""}{errorText(run.error)}</Text> : null}
+        {gone ? <Text size={13}>What this run read, wrote and answered was removed when a person was forgotten. Its times, choices and costs stay.</Text> : null}
         {run.status === "queued" && run.waits_for ? <Text size={13}>Starts when <TextLink href={`/run?id=${encodeURIComponent(run.waits_for)}`}>the run before it</TextLink> has ended: both are about “{run.queue?.key}”, and this flow does one at a time.</Text> : null}
         {run.status === "paused" && run.pause?.message && run.pause.reason !== "provider" ? <Text size={13}>{run.pause.message}</Text> : null}
         {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}

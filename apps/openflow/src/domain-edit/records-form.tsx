@@ -47,7 +47,8 @@ export function RecordsForm({ editor, path }: { editor: FileEditor; path: Path }
       <SelectField editor={editor} path={at("view")} label="Shown as" options={VIEWS} />
       {kind && view === "board" ? <SelectField editor={editor} path={at("group_by")} label="A column for each" options={option(groups, "Status")} /> : null}
       {kind && view === "tree" ? <SelectField editor={editor} path={at("group_by")} label="Placed under" options={option(links, links.length ? "Its first link to the same kind" : "This kind has no link to itself")} /> : null}
-      {kind && view === "calendar" ? <SelectField editor={editor} path={at("date_field")} label="Day of a record" options={option(dates, "The day it was created")} /> : null}
+      {kind && view === "calendar" ? <SelectField editor={editor} path={at("date_field")} label={textAt(editor, at("until")) ? "First day of a record" : "Day of a record"} options={option(dates, "The day it was created")} /> : null}
+      {kind && view === "calendar" && dates.length ? <SelectField editor={editor} path={at("until")} label="Lasts to" options={option(dates, "One day only")} /> : null}
       {kind ? <CheckList label="Fields shown (none means all)" name="columns" options={fields.map(([name]) => name)} chosen={listOf(valueAt(editor.data, at("columns")))} empty="" problems={problemsAt(editor, at("columns"))} onChange={(next) => write(editor, at("columns"), next)} /> : null}
       <WhereField editor={editor} path={path} kind={kind} label="Only those where" placeholder="record.status != 'paid'" />
     </>
