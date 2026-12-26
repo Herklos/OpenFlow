@@ -1,7 +1,7 @@
 name: hospitality
 version: "1.1.0"
 title: Hospitality
-description: Take booking enquiries, answer special requests, draft replies to reviews write confirmation letters and a daily briefing for the desk. Staff confirm every booking, promise and public answer.
+description: Take booking enquiries, answer special requests, draft replies to reviews, write confirmation letters and a daily briefing for the desk. Staff confirm every booking, promise and public answer.
 field: hospitality
 needs:
   models: [writer]
