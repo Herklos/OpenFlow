@@ -931,6 +931,8 @@ One run per item not seen before. `tool` asks an `mcp` connection, `get` an `htt
 - Keys, the newest 5,000, are kept in `.flows/state/polls.json` with the runs still to be started, saved in one step before anything starts: an item starts one run, also when the host dies in between. A change of `connection`, `tool`, `get`, `arguments`, `query`, `items` or `key` starts over.
 - A failing poll waits twice as long each time, up to a day. From the third failure `openflow needs` (and `polls` of `GET /api/flow/needs`) says so.
 
+`openflow poll <flow>` asks now and shows what the poll triggers of the flow would start, with their inputs, and what would wait for `max`; it starts nothing and remembers nothing (`--json`).
+
 ### Calendar address
 
 `openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with; where the screen has `until`, the event ends there. An event is a record's title (its id when the title is `personal`) and a date, nothing else.
@@ -970,6 +972,7 @@ The web page reads and changes `quiet`, the digest entries and `knowledge` throu
 
 | Command | Does |
 | --- | --- |
+| `openflow poll <flow> [--json]` | what a poll trigger would start now, starting nothing (see Poll) |
 | `openflow calendar [key\|off]` | the calendar address: whether it is on, a new key, or off (see Calendar address) |
 | `openflow backup [file]` | `.flows/` into one private file, without `secrets.env` and other `*.env`, caches, the lock and gestures not yet applied; links are not followed. It never overwrites a file |
 | `openflow restore <file> [--force]` | puts it back, after checking every file against its hash. Refused while a host runs, and, without `--force`, where there are runs or records that differ. Files the backup does not have stay |

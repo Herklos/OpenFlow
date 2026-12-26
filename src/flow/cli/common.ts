@@ -54,6 +54,7 @@ export const USAGE = {
   limits: "limits [--json] | limits set <dollars> | limits off, with [--domain d | --flow f | --provider p]",
   connections: "connections [--json] | connections test [name] | connections tools <name> [--json]",
   call: "call <connection> <tool> [name=value]... [--write]",
+  poll: "poll <flow> [--json]",
   mcp: "mcp",
   doctor: "doctor [--json]",
   backup: "backup [file]",

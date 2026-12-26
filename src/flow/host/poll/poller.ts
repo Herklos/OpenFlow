@@ -50,6 +50,42 @@ function keyed(trigger: PollTrigger, result: Json): Map<string, Json> {
   return out
 }
 
+/** What an answer asks for, given what was seen before: the items to start, and the keys to remember. */
+function choose(trigger: PollTrigger, entry: Pick<Entry, "seen" | "started">, found: Map<string, Json>) {
+  const seen = new Set(entry.seen)
+  // `records forget` leaves a hash in place of a key that held a person.
+  const stored = (key: string) => (seen.has(key) ? key : seen.has(hiddenKey(key)) ? hiddenKey(key) : undefined)
+  const start: { key: string; inputs: Record<string, Json> }[] = []
+  const taken: string[] = []
+  const problems: string[] = []
+  let later = 0
+  if (!entry.started && !trigger.backlog) taken.push(...found.keys())
+  else {
+    for (const [key, item] of found) {
+      if (stored(key)) continue
+      try {
+        if (trigger.when !== undefined && !truthy(evaluate(trigger.when, { item }))) continue
+        if (start.length >= trigger.max) { later++; continue }
+        start.push({ key, inputs: Object.fromEntries(Object.entries(trigger.inputs).map(([name, value]) => [name, renderTemplate(value, { item })])) })
+      } catch (e) {
+        problems.push(`${key.slice(0, 80)}: ${(e as Error).message}`)
+      }
+      taken.push(key)
+    }
+  }
+  return { start, taken, stored, problems, later, noting: !entry.started && !trigger.backlog, seen: [...found.keys()].filter((key) => stored(key)).length }
+}
+
+/** What a poll of a flow would start now. Nothing is started and nothing is remembered. */
+export async function previewPoll(root: string, config: FlowsConfig, flow: LoadedFlow, signal: AbortSignal) {
+  const { polls } = stateFile<State>(root, "polls.json", { polls: {}, pending: {} }).data
+  return Promise.all(watched([flow]).map(async ({ id, trigger }) => {
+    const found = keyed(trigger, await ask(root, config, trigger, signal))
+    const { start, problems, later, noting, seen } = choose(trigger, polls[id] ?? { seen: [] }, found)
+    return { connection: trigger.connection, items: found.size, start, problems, later, noting, seen }
+  }))
+}
+
 export function createPoller(root: string, log: (line: string) => void, config: () => FlowsConfig) {
   const state = stateFile<State>(root, "polls.json", { polls: {}, pending: {} })
   const { polls, pending } = state.data
@@ -72,26 +108,11 @@ export function createPoller(root: string, log: (line: string) => void, config: 
 
   /** The runs the answer asks for go into `pending`, their keys into `seen`, in one save by the caller. */
   function take(id: string, trigger: PollTrigger, entry: Entry, found: Map<string, Json>, now: Date) {
-    const seen = new Set(entry.seen)
-    // `records forget` leaves a hash in place of a key that held a person.
-    const stored = (key: string) => (seen.has(key) ? key : seen.has(hiddenKey(key)) ? hiddenKey(key) : undefined)
-    const taken: string[] = []
-    if (!entry.started && !trigger.backlog) taken.push(...found.keys())
-    else {
-      let count = 0
-      for (const [key, item] of found) {
-        if (stored(key) || count >= trigger.max) continue
-        try {
-          if (trigger.when !== undefined && !truthy(evaluate(trigger.when, { item }))) continue
-          const inputs = Object.fromEntries(Object.entries(trigger.inputs).map(([name, value]) => [name, renderTemplate(value, { item })]))
-          const run = triggeredId(now.toISOString(), id, key)
-          pending[run] = { flow: entry.flow, inputs, run, trigger: "poll" }
-          count++
-        } catch (e) {
-          log(`poll of ${entry.flow}, item ${key.slice(0, 80)}: ${(e as Error).message}`)
-        }
-        taken.push(key)
-      }
+    const { start: due, taken, stored, problems } = choose(trigger, entry, found)
+    for (const problem of problems) log(`poll of ${entry.flow}, item ${problem}`)
+    for (const { key, inputs } of due) {
+      const run = triggeredId(now.toISOString(), id, key)
+      pending[run] = { flow: entry.flow, inputs, run, trigger: "poll" }
     }
     // Keys still in the answer move to the end, so that the oldest dropped are those that are gone.
     const present = [...found.keys()].flatMap((key) => stored(key) ?? [])

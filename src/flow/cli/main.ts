@@ -2,6 +2,7 @@
 import { calendar } from "../calendar/cli.ts"
 import { didYouMean } from "../def/check.ts"
 import { call } from "./connect/call.ts"
+import { poll } from "./connect/poll.ts"
 import { connections } from "./connect/connections.ts"
 import { files } from "./artifacts/files.ts"
 import { evaluate } from "./evals/evals.ts"
@@ -71,6 +72,7 @@ const COMMANDS: Record<string, Entry> = {
   limits: { run: limits, usage: USAGE.limits, summary: "Daily spending caps: what is set, spent and left." },
   connections: { run: connections, usage: USAGE.connections, summary: "The outside services, what they still need, and their tools." },
   call: { run: call, usage: USAGE.call, summary: "Try one tool of an MCP connection; --write for one that may write." },
+  poll: { run: poll, usage: USAGE.poll, summary: "What a poll trigger would start now; it starts nothing." },
   mcp: { run: mcp, usage: USAGE.mcp, summary: "The tools of a running step over stdio; OpenFlow sets what it needs." },
   rules: { run: rules, usage: USAGE.rules, summary: "Rules that answer questions: list, try them, see what they answered." },
   digest: { run: digest, usage: USAGE.digest, summary: "What waits, failed and was spent, as the morning digest says it." },
@@ -92,7 +94,7 @@ const GROUPS: [string, string[]][] = [
   ["answer", ["needs", "decide", "talk", "say", "rules", "digest"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
   ["records", ["records", "record", "search", "kinds", "calendar"]],
-  ["money and models", ["limits", "providers", "models", "connections", "call", "mcp"]],
+  ["money and models", ["limits", "providers", "models", "connections", "call", "poll", "mcp"]],
   ["packs", ["add", "packs"]],
   ["keep it running", ["service", "backup", "restore", "repair"]],
 ]
