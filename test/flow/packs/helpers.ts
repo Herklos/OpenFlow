@@ -1,5 +1,5 @@
 // A temp project and a temp pack folder, with the CLI run as a real process.
-import { spawnSync } from "node:child_process"
+import { execFile, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -39,7 +39,13 @@ export function project(t: TestContext) {
     const r = spawnSync(process.execPath, [MAIN, ...args], { cwd: p.dir, encoding: "utf8", timeout: 120_000, input: "" })
     return { code: r.status, out: r.stdout, err: r.stderr }
   }
-  return { ...p, cli, init: () => p.write(".flows/config.yaml", "version: 1\ndefault_provider: mock\nproviders:\n  mock: { type: mock }\nmodels:\n  writer: xai/grok-4.5\n") }
+  // Leaves the event loop free, so that tests beside each other run at once. The compiled modules are shared.
+  const env = { ...process.env, NODE_COMPILE_CACHE: join(tmpdir(), "openflow-test-compile") }
+  const start = (...args: string[]) => new Promise<{ code: number | null; out: string; err: string }>((done) => {
+    const child = execFile(process.execPath, [MAIN, ...args], { cwd: p.dir, env, encoding: "utf8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 }, (_, out, err) => done({ code: child.exitCode, out, err }))
+    child.stdin!.end()
+  })
+  return { ...p, cli, start, init: () => p.write(".flows/config.yaml", "version: 1\ndefault_provider: mock\nproviders:\n  mock: { type: mock }\nmodels:\n  writer: xai/grok-4.5\n") }
 }
 
 export const pack = (t: TestContext, files: Record<string, string> = {}) => temp(t, { "pack.yaml": MANIFEST, "flows/one.yaml": flow("one"), "flows/two.yaml": flow("two"), ...files })

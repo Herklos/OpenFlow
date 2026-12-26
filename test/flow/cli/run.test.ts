@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { readEvents, readRun } from "../../../src/flow/run/index.ts"
@@ -57,7 +57,12 @@ test("exit codes: success, failure, and bad input", (t) => {
 })
 
 test("two flows run at once under one host, detached runs return at once, and a second host is refused", async (t) => {
-  const p = project(t, { one: SLOW, two: SLOW }, [{ delay_ms: 1500 }, { delay_ms: 1500 }])
+  // Both wait for a file, so that they are seen running together however slow the machine is.
+  const held = `version: 1
+nodes:
+  work: { type: script, run: "while [ ! -f go ]; do sleep 0.05; done", sandbox: false }
+`
+  const p = project(t, { one: held, two: held })
   const host = await p.up()
   const second = p.cli(["up", "--no-web"])
   assert.equal(second.code, 1)
@@ -68,11 +73,9 @@ test("two flows run at once under one host, detached runs return at once, and a 
     assert.equal(sent.code, 0, sent.err)
     return sent.out.trim()
   })
-  assert.ok(ids.every((id) => readRun(p.root, id)!.status !== "succeeded"))
+  await until(() => ids.every((id) => readRun(p.root, id)?.nodes.work?.status === "running"))
+  writeFileSync(join(p.root, "go"), "")
   await until(() => ids.every((id) => readRun(p.root, id)?.status === "succeeded"))
-  const at = (id: string, type: string) => readEvents(p.root, id).find((e) => e.type === type)!.ts
-  assert.ok(at(ids[0]!, "attempt_started") < at(ids[1]!, "attempt_finished"))
-  assert.ok(at(ids[1]!, "attempt_started") < at(ids[0]!, "attempt_finished"))
 
   const followed = p.cli(["run", "one"])
   assert.equal(followed.code, 0, followed.err)
