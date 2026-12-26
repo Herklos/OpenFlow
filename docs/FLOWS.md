@@ -135,6 +135,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `replace(text, from, to)`, `slug(text)` | every occurrence; `slug` gives `deja-vu-again` |
 | `or(a, b, ...)` | the first that is not `null`, empty text or an empty list |
 | `difference(a, b)`, `count(list, key, value)` | the items of `a` that are not in `b`; how many items have that value |
+| `md_table(rows)`, `md_table(rows, columns)` | a list of maps as a Markdown table, for a document |
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
 | `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
@@ -175,6 +176,8 @@ An option may have `when`, an expression read when the question is asked (with `
 An option may also have `requires: [field, ...]`, such as `{ id: reject, requires: [reason] }`: choosing it needs those fields filled in (empty text and an empty list do not count), otherwise the answer is refused and nothing is journaled. The option in the question carries `requires`, so a page can show it. An `on_due` option that requires a field needs a default written out for it.
 
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
+
+A field of `type: table` with `columns` (names, or a map of name to type, as for CSV) lets a person correct rows an agent read: `lines: { type: table, columns: { item: string, qty: number }, default: "{{ nodes.read.output.lines }}" }`. Its value is a list of maps, checked like a CSV read; keys of the default's rows that are no column are dropped, in an answer they are refused. It is for the fields of a question only. `needs` lists the rows; `decide` takes `--field lines=@rows.csv` (or a JSON list), and a question asked while `run` follows opens the rows as CSV in `$VISUAL` or `$EDITOR`.
 
 ### Rules that answer
 
@@ -347,6 +350,14 @@ OpenFlow runs opencode, so every provider opencode supports works as `provider/m
 
 A sign-in error, or three account or quota errors in a row (across runs), suspends the model's provider; the state is kept in `.flows/state/suspended.json`. Its models are passed over for the `fallback_models` of other providers. A node left with none does not fail: the run pauses with reason `provider` and the attempt does not count. All runs waiting for a provider share one question: one `needs` notification, and one entry in `openflow needs`. `openflow providers` shows the suspension; `openflow providers resume <id>` lifts it, as does a `providers check` that finds the key valid, and every run that waited goes on (with no host, at the next one). A run you paused stays paused.
 
+### Attached files
+
+`attach: ["{{ inputs.photo }}", "{{ nodes.scan.artifacts }}"]` on an agent, a `chat` node and a proposals `judge` sends files with the prompt. An entry is a path in the project (or the node's worktree), under the rules of `file` nodes, a file an earlier step kept under `artifacts`, or a list of them; an empty one is skipped. At most 10 files and 20 MB. The prompt names them and says that what they hold is data. A continued session is not sent them again.
+
+- opencode takes pictures, PDFs and text files, sent as `data:` addresses (an attached server may be on another machine or in a sandbox that cannot read the project). It would drop any other file without a word, so that fails with `invalid_attachment`. A model that opencode lists without picture or PDF input is skipped for a fallback, else the node fails with `no_image_input` or `no_pdf_input`, before any call.
+- A command provider needs `{files}` in its command: one argument per file, with the flag before it repeated (`--image, "{files}"`). Without it `validate` fails.
+- A flow test does not need the files.
+
 ## Read-only agents
 
 With `access: read`, the engine looks at the checkout the node runs in before and after the attempt: the current branch and `HEAD`, and `git status --porcelain=v1 -uall` with a content hash of each file it lists. A difference fails the attempt with `wrote_files`, which is not retried, and names the files. Changes that were already there do not count. Nothing is ever reverted. Outside a git repository the node is refused with `not_read_only`. Files git ignores, the engine's own files under `.flows/`, and anything written elsewhere on the machine are not looked at. As a second line, a sandboxed command provider gets the working directory mounted read-only, and an opencode session is created with edits denied (its shell follows its own permissions).
@@ -406,12 +417,12 @@ A `file` node reads and changes files, with no model.
 | `action` | Keys | Output |
 | --- | --- | --- |
 | `read` | `path` or `glob`, `format`, `columns`, `header`, `delimiter`, `output` | what the file holds; with `glob` a list of `{path, name, content}` |
-| `write` | `path`, `content` | `{path, bytes, rows}` (`rows` for CSV) |
+| `write` | `path`, `content`, `template` (documents) | `{path, bytes, rows}` (`rows` for CSV) |
 | `append` | `path`, `content` (text, markdown or csv) | the same, for what was added |
 | `list` | `path` (a folder) or `glob` | a list of `{path, name, size, modified}`; empty when the folder is not there |
 | `move` | `path` or `glob`, `to` | `{from, path}`, or a list of them |
 
-`format` is `text`, `json`, `yaml`, `csv` or `markdown`, guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`; else text). Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
+`format` is `text`, `json`, `yaml`, `csv` or `markdown`, or a document format (below), guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`; else text). Bytes that are not UTF-8 text fail a text format with `not_text`. Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
 
 - Paths and globs are relative to the project, or with `worktree_of: <node>` to that node's worktree, which is what a script with `worktree_of` sees. A glob takes `*`, `**`, `?`, `[...]` and `{a,b}`, which may hold folders (`{docs,notes/old}/*.md`). A value inside a glob matches only itself. `write` and `append` create folders and replace the file in one step. `move` with a `to` that ends in `/` (or is a folder, or with `glob`) moves into it, and never replaces a file.
 - Nothing leaves that folder, after links are followed. `.git`, `.flows/secrets.env` and `.flows/{state,runs,inbox}` are refused for reading and writing; `.flows/{config.yaml,rules.yaml,flows,roles,scripts,records,packs.lock}`, `.opencode` and `opencode.json` are not written: a written value must not become a command or a rule that answers. Globs skip `.flows`, `.git` and links.
@@ -419,6 +430,27 @@ A `file` node reads and changes files, with no model.
 - A cell that begins with `=`, `+`, `-` or `@` and is not a number is written with a leading `'`, so a spreadsheet does not run it; reading takes it off.
 - A node run again after a crash, or by `retry`, does not append or move a second time. Each round of a loop appends.
 - A file is at most 10 MB, a `glob` read 25 MB together, a match list 10,000 files.
+
+### Documents
+
+`read` also takes `pdf`, `docx`, `odt`, `xlsx` and `image` (`.png`, `.jpg`, `.gif`, `.webp`), guessed from the name. `write` takes `docx`, `pdf` and `html`, with Markdown as `content`; the result is also an artifact of the run.
+
+```yaml
+- { id: invoice, type: file, action: read, path: inbox/invoice.pdf }        # {text, scanned}
+- { id: letter, type: file, action: write, path: out/letter.pdf, template: brand/letter.docx, content: "# Claim\n\n{{ md_table(nodes.check.output.fields.lines) }}" }
+```
+
+| Read | Gives | Program |
+| --- | --- | --- |
+| `pdf` | `{text, scanned}` | `pdftotext` |
+| `docx`, `odt` | `{text, scanned}` | `pandoc`, else `soffice` |
+| `xlsx` | `{sheets: [{name, columns, rows}]}`; the first row names the columns, cells are text | `soffice` |
+| `image` | `{path, name, size, type, width, height, text: "", scanned: true}` | none |
+
+- A scan without text gives `{text: "", scanned: true}`: hand the file to an agent with `attach`. Nothing is recognised from pictures here.
+- `html` is written only with `format: html` (a `.html` path alone takes the content as it is). `template` is a reference document for `docx` and `pdf` and a stylesheet for `html`. Raw HTML and pictures in the Markdown are left out, since the text is often a model's. PDF is made as docx by `pandoc`, then by `soffice`.
+- A converter runs in the sandbox without network, on a copy in a folder of its own, with the project read-only, at most 90 s and 20 MB in and out. One that fails gives `converter_failed` with its name and first error line; a missing one `no_converter` with what to install. Where the sandbox is not usable they fail with `sandbox_unavailable`. `openflow doctor` lists what can be read and written.
+- Other programs are named in `config.yaml`: `converters: { pdf: [pdftotext, -layout, "{file}", "-"] }`, with the keys `pdf`, `docx`, `odt`, `xlsx`, `write_docx`, `write_html`, `write_pdf`. `{file}` is the input, `{out}` the file to write, `{outdir}` a folder for programs that name their own, `{template}` the template (an argument that holds it is left out without one). A read program without `{outdir}` prints its result; for `xlsx` that is one sheet as CSV.
 
 In a flow test a `file` node touches nothing: it gives an empty result of its kind, or `{output}` or `{fail}`; `{run: true}` runs it in a copy of the project.
 

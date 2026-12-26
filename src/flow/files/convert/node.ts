@@ -1,0 +1,73 @@
+// The `file` nodes that need a converter. They take a while, so the host does not wait for them.
+import { basename } from "node:path"
+import { validateOutput } from "../../def/index.ts"
+import { literal } from "../../run/artifacts/glob.ts"
+import { withArtifacts } from "../../run/artifacts/collect.ts"
+import { fail, messageOf, type Outcome } from "../../run/exec/outcome.ts"
+import { ensureTree } from "../../run/exec/worktree.ts"
+import { textOf } from "../../run/scope.ts"
+import type { FlowsConfig, Json } from "../../types.ts"
+import { decode } from "../content.ts"
+import { formatOf, isReadDoc, isWriteDoc } from "../parse.ts"
+import { FileError, resolveIn } from "../paths.ts"
+import { isFolder, matches, read, renderFile, replace, TOTAL_MAX, type FileJob } from "../run.ts"
+import { OUTPUT_MAX } from "./exec.ts"
+import { readDocument } from "./document.ts"
+import { writeDocument } from "./write.ts"
+
+/** Whether this node has a document to convert. What cannot be told yet is left to `runFile`, which says why. */
+export function converts(job: FileJob): boolean {
+  const { node } = job
+  if (node.action !== "read" && node.action !== "write") return false
+  try {
+    const { path, glob } = renderFile(node, job.scope)
+    if (node.action === "write") return isWriteDoc(node.format ?? formatOf(path!))
+    const names = glob === undefined ? [path!] : node.format ? [] : matches(job.tree?.path ?? job.root, glob, false)
+    return node.format ? isReadDoc(node.format) : names.some((name) => isReadDoc(formatOf(name)))
+  } catch { return false }
+}
+
+async function perform(job: FileJob, config: FlowsConfig, base: string, signal: AbortSignal): Promise<Outcome> {
+  const { node, root } = job
+  const { path, glob, content, template } = renderFile(node, job.scope)
+  if (node.action === "write") {
+    const format = node.format ?? formatOf(path!)
+    if (!isWriteDoc(format)) throw new FileError("invalid_file", `${format} is not a document that can be written`)
+    const target = resolveIn(base, path!, true)
+    if (isFolder(target)) throw new FileError("not_a_file", `"${path}" is a folder`)
+    const body = content !== null && typeof content === "object" && !Array.isArray(content) && typeof content.body === "string" ? content.body : textOf(content)
+    if (Buffer.byteLength(body) > OUTPUT_MAX) throw new FileError("too_large", "`content` is larger than 20 MB")
+    const data = await writeDocument({ root, config, signal, name: path!, markdown: body, template: template ? resolveIn(base, template, false) : undefined }, format)
+    replace(target, data)
+    const out: Outcome = { status: "succeeded", output: { path: path!, bytes: data.length } }
+    return withArtifacts({ root, run: job.run, node: node.id, visit: job.visit, index: job.index, globs: [literal(path!)], scope: job.scope, base, folder: base }, out)
+  }
+  let total = 0
+  const one = async (name: string): Promise<Json> => {
+    const format = node.format ?? formatOf(name)
+    const real = resolveIn(base, name, false)
+    const value = isReadDoc(format) ? await readDocument({ root, config, signal, path: real, name }, format) : decode(node, format, read(real, name), name)
+    total += JSON.stringify(value).length
+    if (total > TOTAL_MAX) throw new FileError("too_large", `"${glob ?? name}" holds more than 25 MB of text: name fewer files`)
+    const problems = node.output ? validateOutput(node.output, value) : []
+    if (problems.length) throw new FileError("invalid_output", `${name}: ${problems.slice(0, 5).join("; ")}`)
+    return value
+  }
+  if (glob === undefined) return { status: "succeeded", output: await one(path!) }
+  const output: Json[] = []
+  for (const file of matches(base, glob, false)) output.push({ path: file, name: basename(file), content: await one(file) })
+  return { status: "succeeded", output }
+}
+
+export async function convertFile(job: FileJob, config: FlowsConfig, signal: AbortSignal): Promise<Outcome> {
+  try {
+    if (job.node.worktree_of !== undefined) {
+      if (!job.tree) return fail("no_worktree", `"${job.node.worktree_of}" has no worktree yet`, false)
+      ensureTree(job.root, job.tree)
+    }
+    return await perform(job, config, job.tree?.path ?? job.root, signal)
+  } catch (error) {
+    if (error instanceof FileError) return fail(error.code, error.message, false)
+    return fail("file_failed", messageOf(error))
+  }
+}

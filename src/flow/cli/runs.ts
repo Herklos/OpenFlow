@@ -13,6 +13,7 @@ import { askedLine } from "../run/state/due.ts"
 import { createRunIndex } from "../web/runs.ts"
 import { list as suspendedProviders } from "../run/suspend/index.ts"
 import { usd } from "../limits/price.ts"
+import { tableLines } from "../files/table/field.ts"
 import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, findRun, headline, oneLine, questionLines, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
@@ -134,6 +135,7 @@ export const needs: Command = (context, argv) => {
     for (const line of lines) context.out(line)
     for (const [name, spec] of Object.entries(need.request.fields)) {
       context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : neededFor(need, name)].filter(Boolean).join(", ")}`)
+      if (spec.type === "table") for (const line of tableLines(spec.columns!, spec.default)) context.out(`    ${clean(line)}`)
     }
     const run = readRun(root, need.run)
     for (const node of Object.values(run?.nodes ?? {})) for (const line of failedItems(need.run, node)) context.out(`  ${node.id} ${line}`)

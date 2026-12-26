@@ -127,6 +127,7 @@ function stubbed(node: FlowNode, step: Step | undefined, flows: Map<string, Flow
 function testProvider(name: string, look: Look, steps: Case["nodes"], flows: Map<string, FlowDef>): AgentProvider {
   return {
     name,
+    stub: true,
     async run(request: AgentRequest) {
       const { key, node } = look(request.run, request.node)!
       const step = pick(steps[key], request.visit)

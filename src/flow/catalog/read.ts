@@ -30,6 +30,7 @@ function model(raw: any): ModelInfo | undefined {
   const output = number(cost?.output)
   return {
     ref: `${provider}/${id}`, provider, name: text(raw.name) ?? id, tools: raw.capabilities?.tools === true,
+    ...(Array.isArray(raw.capabilities?.input) ? { inputs: raw.capabilities.input.map(String) } : {}),
     context: number(raw.limit?.context), output: number(raw.limit?.output), released: number(raw.time?.released), status: text(raw.status),
     ...(input !== undefined && output !== undefined ? { price: { input, output } } : {}),
   }

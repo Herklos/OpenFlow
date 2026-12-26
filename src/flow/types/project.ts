@@ -85,6 +85,8 @@ export type FlowsConfig = {
   runs: { keep_days: number }
   sandbox: { network: "allow" | "deny"; env_allow: string[]; deny_read: string[]; allow_read: string[] }
   web: { port?: number }
+  /** Programs that read and write documents, over the ones found on the machine. */
+  converters?: Record<string, string[]>
   /** Names usable as an agent node's `model`. The first is the model, the others its fallbacks. */
   models?: Record<string, string[]>
   /** `day_cost_usd` counts every run started or resumed since local midnight. */

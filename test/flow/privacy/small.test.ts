@@ -39,7 +39,7 @@ test("one answer for every item of a node that asks the same", async () => {
   const id = await start(engine, "many")
   await engine.idle(id)
   const old = await engine.apply({ type: "decide", run: id, node: "ask", index: 0, choice: "approve", since: "2020-01-01T00:00:00.000Z" })
-  assert.equal(old.ok ? "" : old.code, "stale")
+  assert.equal(old.ok ? "" : old.reason, "stale")
   const result = await engine.apply({ type: "decide", run: id, node: "ask", choice: "approve", all: true })
   assert.deepEqual(result, { ok: true, run: id, data: { answered: 3 } })
   assert.deepEqual(statuses(await finished(engine, id)), { ask: "succeeded" })

@@ -15,9 +15,16 @@ const OUTPUT_LIMIT = 32 * 1024 * 1024
 const PLACEHOLDER = /\{(model|cwd|session|prompt|mcp_config)\}/g
 
 /** Fill the placeholders. An argument with no value is dropped, together with the separate flag before it. */
-export function fillArgs(args: string[], values: Record<string, string | undefined>): string[] {
+export function fillArgs(args: string[], values: Record<string, string | undefined>, files: string[] = []): string[] {
   const out: { from: string; to: string }[] = []
   for (const arg of args) {
+    // One argument per file, the separate flag before it said again each time.
+    if (arg.includes("{files}")) {
+      const last = out.at(-1)
+      const flag = !arg.startsWith("-") && last?.from.startsWith("-") && !last.from.includes("=") ? out.pop() : undefined
+      for (const file of files) out.push(...(flag ? [flag] : []), { from: arg, to: arg.replace("{files}", () => file) })
+      continue
+    }
     const missing = [...arg.matchAll(PLACEHOLDER)].some((m) => values[m[1]!] === undefined)
     if (!missing) out.push({ from: arg, to: arg.replace(PLACEHOLDER, (_, k: string) => values[k]!) })
     else if (!arg.startsWith("-") && out.at(-1)?.from.startsWith("-") && !out.at(-1)!.from.includes("=")) out.pop()
@@ -110,7 +117,7 @@ export class CommandProvider implements AgentProvider {
     const model = request.model ?? config.model
     const prompt = request.system && !request.session ? `${request.system}\n\n${request.prompt}` : request.prompt
     const template = [...config.command, ...(request.session ? config.resume_args ?? [] : [])]
-    const args = fillArgs(template, { model, cwd: request.cwd, session: request.session, prompt, mcp_config: mcp })
+    const args = fillArgs(template, { model, cwd: request.cwd, session: request.session, prompt, mcp_config: mcp }, request.files?.map((f) => f.path))
     if (config.prompt === "arg" && !template.some((a) => a.includes("{prompt}"))) args.push(prompt)
     if (!args.length) throw new ProviderError("spawn_failed", "command is empty", "provider", false)
     const env: NodeJS.ProcessEnv = { ...this.opts.env, ...config.env, ...request.env }

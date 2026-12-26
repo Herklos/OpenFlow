@@ -1,4 +1,6 @@
 // Agent nodes: prompt assembly, model fallback, the output contract with one repair turn, family independence.
+import { attachNote, refusesFiles, resolveAttachments } from "../../attach/resolve.ts"
+import { FileError } from "../../files/paths.ts"
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ConnectError } from "../../connect/error.ts"
@@ -8,7 +10,7 @@ import { makerOf } from "../../catalog/families.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { knowledgeSection } from "../../knowledge/prompt.ts"
 import { promptSchema } from "../../def/value/look.ts"
-import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type FlowsConfig, type Json, type OutputSchema, type Usage } from "../../types.ts"
+import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type Attachment, type FlowsConfig, type Json, type OutputSchema, type Usage } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import { isSuspended, providerOf, strike, succeeded } from "../suspend/index.ts"
 import { idleGuard } from "./idle.ts"
@@ -125,14 +127,16 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   const dir = nodeDir(job.root, job.run, node.id, job.visit, job.index)
   let built: ReturnType<typeof buildPrompt>
   let env: Record<string, string>
+  let files: Attachment[] = []
   try {
     mkdirSync(dir, { recursive: true })
-    built = buildPrompt(job)
+    if (node.attach && !job.provider.stub) files = resolveAttachments({ root: job.root, cwd: job.cwd, run: job.run, scope: job.scope }, node.attach)
+    built = buildPrompt(files.length ? { ...job, appendix: [job.appendix, attachNote(files)].filter(Boolean).join("\n\n") } : job)
     env = Object.fromEntries(Object.entries(node.env).map(([k, v]) => [k, textOf(renderTemplate(v, job.scope))]))
     built = { ...built, prompt: mask(built.prompt), system: built.system && mask(built.system) }
     writeFileSync(join(dir, "prompt.md"), job.turn ? (job.session ? mask(job.turn.next) : `${built.prompt}\n\n${mask(job.turn.replay)}`) : built.prompt)
   } catch (e) {
-    return fail("prompt_failed", messageOf(e), false)
+    return fail(e instanceof FileError ? e.code : "prompt_failed", messageOf(e), false)
   }
   const log = (line: string) => appendFileSync(join(dir, "log.txt"), `${mask(line)}\n`)
   // A provider streams its reply in pieces: a value cut between two of them is held until it is whole.
@@ -152,10 +156,11 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   let session = job.session
   let usage: Usage | undefined
   let grant: Grant | undefined
-  const call = async (prompt: string, model: string | undefined): Promise<AgentResult> => {
+  // A continued session already holds them.
+  const call = async (prompt: string, model: string | undefined, withFiles = true): Promise<AgentResult> => {
     const result = await job.provider.run({
       run: job.run, node: node.id, visit: job.visit, attempt: job.attempt, title: job.title, cwd: job.cwd, root: job.root,
-      model, agent: node.agent, system: built.system, prompt: mask(prompt), session,
+      model, agent: node.agent, system: built.system, prompt: mask(prompt), session, ...(withFiles && files.length ? { files } : {}),
       env: { ...env, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: job.root },
       options: node.options, isolated: job.isolated, ...(job.turn ? { chat: { said: job.turn.said } } : {}), ...(node.access === "read" ? { readonly: true } : {}),
       ...(grant ? { gateway: { url: grant.url, token: grant.token } } : {}),
@@ -189,12 +194,18 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
         continue
       }
       if (capped) throw new ProviderError("budget", capped, "agent", true)
+      const blind = refusesFiles(job.root, job.config.providers[node.provider]?.type === "opencode", model, files)
+      if (blind && i + 1 < models.length) {
+        log(`[status] ${model} skipped: ${blind.message}`)
+        continue
+      }
+      if (blind) return { ...fail(blind.code, blind.message, false), model, usage }
       const refused = independence(job, model)
       if (refused) return { ...fail("same_family", refused, false), model, usage }
       const whole = job.turn ? `${built.prompt}\n\n${job.turn.replay}` : built.prompt
       try {
         try {
-          result = await call(job.turn && session ? mask(job.turn.next) : whole, model)
+          result = await call(job.turn && session ? mask(job.turn.next) : whole, model, !(job.turn && session))
         } catch (e) {
           // A session the provider lost: the conversation is told again to a new one.
           if (!job.turn || !session || signal.aborted || grant?.wrote || !(e instanceof ProviderError) || e.kind !== "agent") throw e
@@ -224,7 +235,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
     let verdict = judge(result.text)
     if (verdict.problems.length && !signal.aborted) {
       const ask = `Your reply did not match the output contract: ${verdict.problems.join("; ")}. Reply again, ending with one JSON value that matches the schema.`
-      result = await call(session ? ask : `${built.prompt}\n\n## Your previous reply\n\n${result.text}\n\n${ask}`, model)
+      result = await call(session ? ask : `${built.prompt}\n\n## Your previous reply\n\n${result.text}\n\n${ask}`, model, !session)
       verdict = judge(result.text)
     }
     if (verdict.problems.length) return { ...fail("invalid_output", verdict.problems.join("; ")), output: { text: result.text }, session, model: result.model ?? model, usage }

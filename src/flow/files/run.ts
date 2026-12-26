@@ -1,5 +1,6 @@
 // `file` nodes. The host runs them itself, at once. What an append or a move is about to do is noted in the node's
 // folder first, so that a node run again after a crash does not do it twice.
+import { isUtf8 } from "node:buffer"
 import { createHash, randomBytes } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, relative, sep } from "node:path"
@@ -17,7 +18,7 @@ import { formatOf } from "./parse.ts"
 import { FileError, resolveIn } from "./paths.ts"
 
 const FILE_MAX = 10 * 1024 * 1024
-const TOTAL_MAX = 25 * 1024 * 1024
+export const TOTAL_MAX = 25 * 1024 * 1024
 const COUNT_MAX = 10_000
 
 export type FileJob = { root: string; node: FileNode; tree?: Worktree; run: string; visit: number; /** The first visit whose work this one takes over. */ since?: number; index?: number; scope: Scope }
@@ -27,21 +28,23 @@ export function renderFile(node: FileNode, scope: Scope) {
   // A value inside a glob matches only itself.
   const glob = node.glob === undefined ? undefined : segments(node.glob).map((part) => ("expr" in part ? literal(textOf(evaluate(part.expr, scope))) : part.text)).join("")
   const content = node.content === undefined ? null : renderTemplate(node.content, scope)
-  return { path: text(node.path), glob, to: text(node.to), content }
+  return { path: text(node.path), glob, to: text(node.to), template: text(node.template), content }
 }
 
 const hash = (data: Buffer | string) => createHash("sha256").update(data).digest("hex")
 
-function read(path: string, name: string): string {
+export function read(path: string, name: string): string {
   let stat: ReturnType<typeof statSync>
   try { stat = statSync(path) } catch { throw new FileError("not_found", `there is no file "${name}"`) }
   if (!stat.isFile()) throw new FileError("not_a_file", `"${name}" is not a file`)
   if (stat.size > FILE_MAX) throw new FileError("too_large", `"${name}" is larger than 10 MB`)
-  return readFileSync(path, "utf8")
+  const data = readFileSync(path)
+  if (data.includes(0) || !isUtf8(data)) throw new FileError("not_text", `"${name}" is not text: say what it is with \`format:\` (pdf, docx, odt, xlsx, image), save it as UTF-8, or give it to an agent with \`attach:\``)
+  return data.toString("utf8")
 }
 
 /** Written beside the target and renamed over it: a reader never sees half a file. */
-function replace(path: string, text: string) {
+export function replace(path: string, text: string | Buffer) {
   mkdirSync(dirname(path), { recursive: true })
   const temp = join(dirname(path), `.${randomBytes(6).toString("hex")}.tmp`)
   try {
@@ -93,7 +96,7 @@ function append(job: FileJob, base: string, name: string, content: Json): Json {
 }
 
 /** The files a glob names, each checked like a path. */
-function matches(base: string, glob: string, write: boolean): string[] {
+export function matches(base: string, glob: string, write: boolean): string[] {
   const problem = globProblem(glob)
   if (problem) throw new FileError("unsafe_path", `"${glob}" ${problem}`)
   const { files } = findFiles(base, glob)
@@ -146,7 +149,7 @@ function move(job: FileJob, base: string, given: ReturnType<typeof renderFile>):
   return given.glob === undefined ? out[0]! : out
 }
 
-const isFolder = (path: string) => existsSync(path) && statSync(path).isDirectory()
+export const isFolder = (path: string) => existsSync(path) && statSync(path).isDirectory()
 
 function perform(job: FileJob, base: string): Json {
   const { node } = job

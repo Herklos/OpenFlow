@@ -13,7 +13,9 @@ export type Look = { title?: string; format?: Format; unit?: string }
 export type InputSpec = Look & {
   /** With `format: list` (type json): the choices offered. Without it the person types the entries. */
   items?: string[]
-  type: "string" | "number" | "boolean" | "json"
+  /** `table` is for the fields of a question: rows with `columns`, a list of maps. */
+  type: "string" | "number" | "boolean" | "json" | "table"
+  columns?: FileColumn[]
   description?: string
   required?: boolean
   default?: Json
@@ -60,7 +62,7 @@ export type ConnectionGrant = { name: string; tools?: string[]; write: "refuse" 
 /** `standing` is the body of the role, pinned with the run; the role's settings are already on the node. */
 export type RoleUse = { role?: string; standing?: string }
 
-export type Judge = RoleUse & { model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
+export type Judge = RoleUse & { attach?: string[]; model?: string; fallback_models: string[]; system?: string; prompt: string; skills: string[] }
 /** Several attempts at one agent step, of which one is picked. */
 export type Proposals = {
   count: number
@@ -81,6 +83,8 @@ export type AgentNode = NodeBase & RoleUse & {
   /** Calls of those tools in one attempt. Default 100. */
   max_tool_calls?: number
   type: "agent"
+  /** Templates naming files of the project or kept files of an earlier step, sent with the prompt. */
+  attach?: string[]
   /** Name in config.yaml `providers`. */
   provider: string
   model?: string
@@ -151,6 +155,7 @@ export type HumanNode = NodeBase & {
 /** A person and an agent talk until the person ends it with one of `options`. With `output`, the agent then writes it and the person confirms. */
 export type ChatNode = NodeBase & RoleUse & {
   type: "chat"
+  attach?: string[]
   provider: string
   model?: string
   fallback_models: string[]
@@ -189,10 +194,11 @@ export type RecordAction = "create" | "update" | "get" | "find" | "delete" | "no
 export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind: string; /** The id of the record, a template. Not `id`, which names the node. */ record?: string; fields: Record<string, Json>; body?: string; /** `create`: the field by which a record is already there, and is then updated. */ key?: string; /** The text of a `note`. */ text?: string; where?: string; sort?: string; limit?: number; /** `get`: a missing record fails instead of giving null. */ required?: boolean }
 
 export type FileAction = "read" | "write" | "append" | "list" | "move"
-export type FileFormat = "text" | "json" | "yaml" | "csv" | "markdown"
+/** `pdf` to `image` are read through a converter; `docx`, `pdf` and `html` are written from Markdown. */
+export type FileFormat = "text" | "json" | "yaml" | "csv" | "markdown" | "pdf" | "docx" | "xlsx" | "odt" | "image" | "html"
 export type FileColumn = { name: string; type: "string" | "number" | "boolean" | "date" | "datetime" | "json" }
 /** Reads and changes files under the run's folder: the project, or the worktree named by `worktree_of`. Exactly one of `path` and `glob`. */
-export type FileNode = NodeBase & { type: "file"; action: FileAction; path?: string; glob?: string; /** Left out: guessed from the name. */ format?: FileFormat; content?: Json; /** `move`: the new path, or with a `/` at the end the folder. */ to?: string; columns?: FileColumn[]; /** CSV without a first row of names. */ header?: boolean; delimiter?: string; worktree_of?: string; output?: OutputSchema }
+export type FileNode = NodeBase & { type: "file"; action: FileAction; path?: string; glob?: string; /** Left out: guessed from the name. */ format?: FileFormat; content?: Json; /** `move`: the new path, or with a `/` at the end the folder. */ to?: string; columns?: FileColumn[]; /** CSV without a first row of names. */ header?: boolean; delimiter?: string; worktree_of?: string; output?: OutputSchema; /** `write` of a document: a reference .docx, or for html a stylesheet. */ template?: string }
 
 export type FlowNode = AgentNode | ScriptNode | HumanNode | SubflowNode | SetNode | WaitNode | HttpNode | ToolNode | RecordNode | FileNode | SearchNode | ChatNode
 export type NodeType = FlowNode["type"]

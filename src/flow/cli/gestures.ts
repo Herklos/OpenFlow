@@ -8,6 +8,7 @@ import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { failedChats } from "../talk/gesture.ts"
 import { CliError, findRun, pairs, parse, projectConfig, projectRoot, QUEUED, USAGE, whole, type Command, type Context } from "./common.ts"
+import { tableArgument } from "../files/table/terminal.ts"
 import { fieldValue, treeOf } from "./follow.ts"
 import { applyHere, carry, decideCommand, openHost } from "./hosting.ts"
 
@@ -80,7 +81,10 @@ export const decide: Command = (context, argv) => {
   const options = need.request.options.map((o) => o.id)
   if (!options.includes(choice)) throw new CliError(`choose one of: ${options.join(", ")}`)
   const fields = Object.fromEntries(Object.entries(pairs(args.list("field"), "--field"))
-    .map(([name, value]) => [name, fieldValue(need.request.fields[name]?.type ?? "string", value)]))
+    .map(([name, value]) => {
+      const spec = need.request.fields[name]
+      return [name, spec?.type === "table" ? tableArgument(name, spec, value, context.cwd) : fieldValue(spec?.type ?? "string", value)]
+    }))
   const checked = checkFields(need.request.fields, fields, need.request.options.find((o) => o.id === choice))
   if ("problem" in checked) throw new CliError(checked.problem)
   // The visit makes a late answer stale instead of answering a question not yet asked.

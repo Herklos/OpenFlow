@@ -1,3 +1,4 @@
+import { columns } from "../files/table/columns.ts"
 import type { HumanOption, InputSpec, Json, OutputSchema, Retry } from "../types.ts"
 import { at, duration, ID, knownKeys, type Problems, Reader } from "./check.ts"
 import { equal, isObject } from "./expr-eval.ts"
@@ -8,23 +9,31 @@ import { formatProblem, looks } from "./value/look.ts"
 export const isTemplated = (value: Json | undefined): boolean => value !== undefined && JSON.stringify(value).includes("{{")
 
 const TYPES = ["string", "number", "boolean", "json"] as const
+/** A `table` is something a person corrects: only the fields of a question, which are those with templates. */
+const FIELD_TYPES = [...TYPES, "table"] as const
 
 /** `inputs` and human `fields`. With `template`, a default may be a template, which it checks. */
 export function inputSpecs(problems: Problems, path: string, value: Record<string, Json>, template?: (path: string, value: Json) => void): Record<string, InputSpec> {
   return Object.fromEntries(Object.entries(value).map(([name, written]): [string, InputSpec] => {
     // `q: string` is `q: { type: string }`.
-    const raw = TYPES.includes(written as InputSpec["type"]) ? { type: written } : written
+    const types: readonly InputSpec["type"][] = template ? FIELD_TYPES : TYPES
+    const raw = types.includes(written as InputSpec["type"]) ? { type: written } : written
     const where = at(path, name)
     if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(name) || name === "__proto__") problems.error(where, `invalid name "${name}"`)
     if (!isObject(raw)) {
-      problems.error(where, `must be a type (${TYPES.join(", ")}) or a map such as {type: string}`)
+      problems.error(where, `must be a type (${types.join(", ")}) or a map such as {type: string}`)
       return [name, { type: "string" }]
     }
-    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when", "personal"])
+    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when", "personal", "columns"])
     const reader = new Reader(problems, where, raw)
-    const type = reader.oneOf("type", TYPES) ?? "string"
+    const type = reader.oneOf("type", types) ?? "string"
     if (reader.get("type") === undefined) problems.error(at(where, "type"), "is required")
     const spec: InputSpec = { type, ...looks(reader, type, "json") }
+    if (type === "table") {
+      spec.columns = columns(reader, at(where, "columns"))
+      if (reader.get("columns") === undefined) problems.error(at(where, "columns"), "a table needs `columns`: names, or a map of name to type")
+      if (reader.get("enum") !== undefined) problems.error(at(where, "enum"), "a table has no `enum`")
+    } else if (reader.get("columns") !== undefined) problems.error(at(where, "columns"), "only goes with `type: table`")
     const items = reader.strings("items")
     if (items !== undefined) {
       if (spec.format !== "list") problems.error(at(where, "items"), "only goes with `format: list`")

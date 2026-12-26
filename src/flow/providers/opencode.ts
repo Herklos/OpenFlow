@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process"
+import { readFileSync } from "node:fs"
 import { isolatedSessionConfig } from "../../sandbox.ts"
 import { withGatewayPlugin } from "../gateway/inject.ts"
 import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, type AgentResult, type ProviderConfig } from "../types.ts"
@@ -25,6 +26,10 @@ function toolLine(name: string, input: any): string {
     if (typeof input?.[key] === "string") return `${name} ${input[key]}`.slice(0, 200)
   return name
 }
+
+// The bytes go with the request: an attached server may be elsewhere, and a sandboxed one may not read the project.
+const attached = ({ files }: AgentRequest) =>
+  files?.length ? { files: files.map((f) => ({ uri: `data:${f.type};base64,${readFileSync(f.path).toString("base64")}`, name: f.name })) } : {}
 
 const metadata = ({ run, node, gateway }: AgentRequest) => ({ openflow: { run, node, ...(gateway ? { gateway } : {}) } })
 
@@ -112,7 +117,7 @@ export class OpencodeProvider implements AgentProvider {
       events = stream
       if (stop.aborted) throw cancelled()
       const text = request.system && !request.session ? `${request.system}\n\n${request.prompt}` : request.prompt
-      const sent = await call(target, "POST", `/api/session/${enc(session)}/prompt`, { text }, stop)
+      const sent = await call(target, "POST", `/api/session/${enc(session)}/prompt`, { text, ...attached(request) }, stop)
       const messages = await this.settle(target, session, sent.data.id, stop)
       // Events travel on their own stream: let it reach the end of the run before closing it.
       await Promise.race([stream.ended, sleep(2000)])

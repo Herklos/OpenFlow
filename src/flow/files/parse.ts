@@ -7,37 +7,26 @@ import { globProblem } from "../run/artifacts/glob.ts"
 import type { FileAction, FileColumn, FileFormat, FileNode, Json, NodeBase, OutputSchema } from "../types.ts"
 import { DELIMITERS } from "./csv.ts"
 import { pathProblem } from "./paths.ts"
-import { COLUMN_TYPES, type ColumnType } from "./table.ts"
+import { READ_DOCS, WRITE_DOCS } from "./convert/programs.ts"
+import { columns } from "./table/columns.ts"
 
-export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output"]
+export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template"]
 const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move"]
-const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown"]
+// A format read or written by code of its own lives in a subfolder of files/ and is listed here and in EXTENSIONS.
+const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "pdf", "docx", "xlsx", "odt", "image", "html"]
+const BINARY: readonly FileFormat[] = [...READ_DOCS, "image"]
+export const isReadDoc = (format: FileFormat): format is (typeof READ_DOCS)[number] | "image" => BINARY.includes(format)
+export const isWriteDoc = (format: FileFormat): format is (typeof WRITE_DOCS)[number] => (WRITE_DOCS as readonly string[]).includes(format)
 const USED: Record<FileAction, string[]> = {
   read: ["glob", "format", "columns", "header", "delimiter", "output"],
-  write: ["format", "content", "columns", "header", "delimiter"],
+  write: ["format", "content", "columns", "header", "delimiter", "template"],
   append: ["format", "content", "columns", "header", "delimiter"],
   list: ["glob"],
   move: ["glob", "to"],
 }
-const EXTENSIONS: Record<string, FileFormat> = { csv: "csv", tsv: "csv", json: "json", yaml: "yaml", yml: "yaml", md: "markdown", markdown: "markdown" }
+const EXTENSIONS: Record<string, FileFormat> = { csv: "csv", tsv: "csv", json: "json", yaml: "yaml", yml: "yaml", md: "markdown", markdown: "markdown", pdf: "pdf", docx: "docx", xlsx: "xlsx", odt: "odt", png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image" }
 
 export const formatOf = (name: string): FileFormat => EXTENSIONS[/\.([a-z]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ""] ?? "text"
-
-function columns(reader: Reader, path: string): FileColumn[] | undefined {
-  const raw = reader.get("columns")
-  if (raw === undefined) return
-  const usage = `needs a list of names, or a map of name to type (${COLUMN_TYPES.join(", ")})`
-  const pairs: [Json, Json][] = Array.isArray(raw) ? raw.map((name) => [name, "string"]) : isObject(raw) ? Object.entries(raw) : []
-  if (!pairs.length) reader.problems.error(path, usage)
-  return pairs.flatMap(([name, type], i): FileColumn[] => {
-    if (typeof name !== "string" || !name) {
-      reader.problems.error(at(path, i), usage)
-      return []
-    }
-    if (!COLUMN_TYPES.includes(type as ColumnType)) reader.problems.error(at(path, name), usage)
-    return [{ name, type: type as ColumnType }]
-  })
-}
 
 export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, item: boolean, output: OutputSchema | undefined): FileNode {
   const { path, problems } = reader
@@ -55,6 +44,8 @@ export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, 
   const cols = columns(reader, at(path, "columns"))
   if (cols) node.columns = cols
   if (reader.boolean("header") === false) node.header = false
+  const reference = reader.string("template")
+  if (reference !== undefined) node.template = reference
   if (output) node.output = output
 
   if (action) {
@@ -69,17 +60,24 @@ export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, 
   }
 
   const writes = action === "write" || action === "append" || action === "move"
-  for (const key of ["path", "to", "glob"] as const) {
+  for (const key of ["path", "to", "glob", "template"] as const) {
     const text = node[key]
     if (text === undefined) continue
     checkTemplate(ctx, at(path, key), text, { item })
     if (text.includes("{{")) continue
-    const wrong = key === "glob" ? globProblem(text) : pathProblem(text.replace(/\/+$/, "") || ".", writes && (key === "to" || action !== "move" || key === "path"))
+    const wrong = key === "glob" ? globProblem(text) : pathProblem(text.replace(/\/+$/, "") || ".", writes && key !== "template" && (key === "to" || action !== "move" || key === "path"))
     if (wrong) problems.error(at(path, key), wrong)
   }
   if (content !== undefined) checkTemplate(ctx, at(path, "content"), content, { item })
 
   const named = node.format ?? (node.path !== undefined && !/\}\}[^.]*$/.test(node.path) ? formatOf(node.path) : undefined)
+  if (named) {
+    const wrong = action === "read" && named === "html" ? "html is written, not read: read it as text"
+      : action === "write" && BINARY.includes(named) && !isWriteDoc(named) ? `${named} can not be written: use ${WRITE_DOCS.join(", ")}`
+        : action === "append" && (isWriteDoc(named) || BINARY.includes(named)) ? `${named} cannot be appended to: write it whole` : undefined
+    if (wrong) problems.error(at(path, "format"), wrong)
+    if (node.template !== undefined && !isWriteDoc(named)) problems.error(at(path, "template"), `is for ${WRITE_DOCS.join(", ")}, and this is ${named}`)
+  }
   if (named && named !== "csv") {
     for (const key of ["columns", "header", "delimiter"]) if (reader.get(key) !== undefined) problems.error(at(path, key), `is for CSV, and this is ${named}`)
   }
@@ -101,6 +99,9 @@ function contentShape(node: FileNode, format: FileFormat | undefined): Shape {
   }
   if (format === "markdown") return { type: "object", properties: { front: {}, body: { type: "string" } } }
   if (format === "text") return { type: "string" }
+  if (format === "xlsx") return { type: "object", properties: { sheets: { type: "array", items: { type: "object", properties: { name: { type: "string" }, columns: { type: "array" }, rows: { type: "array" } } } } } }
+  if (format === "image") return object("path", "name", "size", "type", "width", "height", "text", "scanned")
+  if (format && BINARY.includes(format)) return { type: "object", properties: { text: { type: "string" }, scanned: { type: "boolean" } } }
   return node.output ?? {}
 }
 
@@ -121,5 +122,7 @@ export function fileDefault(node: FileNode): Json {
   if (node.action === "move") return { from: path, path: node.to ?? "" }
   if (node.action !== "read") return { path, bytes: 0, rows: 0 }
   const format = node.format ?? formatOf(path)
+  if (format === "xlsx") return { sheets: [] }
+  if (isReadDoc(format)) return { text: "", scanned: false }
   return format === "csv" ? [] : format === "markdown" ? { front: {}, body: "" } : format === "text" ? "" : null
 }

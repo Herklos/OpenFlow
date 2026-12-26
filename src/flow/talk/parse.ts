@@ -1,4 +1,5 @@
 // The definition of a `chat` node.
+import { parseAttach } from "../attach/parse.ts"
 import { parseGrants } from "../gateway/spec.ts"
 import { knowledgeUses } from "../knowledge/node.ts"
 import { DURATION } from "../def/auto/timing.ts"
@@ -9,7 +10,7 @@ import { humanOptions, outputSchema } from "../def/spec.ts"
 import { parseWhen } from "../def/functions/dates.ts"
 import type { ChatNode, HumanOption, Json, NodeBase } from "../types.ts"
 
-export const CHAT_KEYS = ["provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "opens", "options", "max_turns", "assignee", "due", "remind", "access", "worktree_of", "env", "idle_timeout", "idle_timeout_ms", "knowledge", "connections", "max_tool_calls", "role"]
+export const CHAT_KEYS = ["provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "opens", "options", "max_turns", "assignee", "due", "remind", "access", "worktree_of", "env", "idle_timeout", "idle_timeout_ms", "knowledge", "connections", "max_tool_calls", "role", "attach"]
 export const CHAT_TURNS = 40
 
 function options(ctx: NodeContext, reader: Reader): HumanOption[] {
@@ -51,6 +52,7 @@ export function parseChat(ctx: NodeContext, reader: Reader, base: NodeBase, item
     return value
   }
   const optional = {
+    attach: parseAttach(ctx, at(path, "attach"), reader.get("attach"), node.provider, item),
     role: reader.string("role"),
     model: reader.string("model"),
     agent: reader.string("agent"),

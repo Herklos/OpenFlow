@@ -86,6 +86,10 @@ families:
 #   notes: { type: mcp, url: "https://notes.example.com/mcp" }
 #   files: { type: mcp, command: [npx, some-mcp-server], sandbox: true }
 
+# Programs that read and write documents (`file` nodes). The ones on PATH are used
+# (pdftotext, pandoc, soffice); `openflow doctor` says what is missing.
+# converters: { pdf: [pdftotext, -layout, "{file}", "-"] }
+
 # Where worktrees go (default: a sibling directory, <project>-flows) and what they
 # start from (default: the current branch).
 # worktrees_dir: ../my-project-flows

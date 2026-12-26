@@ -6,6 +6,7 @@ import { secretStates } from "../connect/secrets.ts"
 import { knowledgeConfig, knowledgeFiles } from "../knowledge/config.ts"
 import { parseQuiet } from "../ops/quiet.ts"
 import type { FlowsConfig, Json, Problem, ProviderConfig } from "../types.ts"
+import { converterConfig } from "../files/convert/programs.ts"
 import { notifyTargets } from "./auto/notify.ts"
 import { at, knownKeys, Problems, Reader, readYaml } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
@@ -67,7 +68,7 @@ export function amount(reader: Reader, key: string): number | undefined {
 
 function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const config = defaults()
-  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge"])
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge", "converters"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
   config.max_runs = top.int("max_runs", 1) ?? config.max_runs
@@ -145,6 +146,8 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   if (connections) config.connections = connections
   const knowledge = knowledgeConfig(problems, top.get("knowledge"))
   if (knowledge) config.knowledge = knowledge
+  const converters = converterConfig(problems, top.object("converters"))
+  if (converters) config.converters = converters
   const notify = notifyTargets(problems, top.get("notify"))
   if (notify) config.notify = notify
   const quiet = top.string("quiet")
