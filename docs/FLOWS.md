@@ -187,7 +187,7 @@ A running host answers a waiting question of a `human` node with the first rule 
 
 A rule whose choice leads, before the next question without its own `on_due`, to anything `on_due` may not reach (see above), to a script outside the sandbox or to a connection with `write: allow`, in this flow or in the flow that called it, answers nothing unless it says `allow_writes: true`; `validate` names these. A rule with an error, or whose `when` fails, answers nothing: `validate` and the host's log say so.
 
-`openflow rules` lists them with today's count, `rules try` shows what each would answer of the waiting questions and answers none, `rules log [--days n] [--json]` lists what they answered. `GET /api/flow/rules?days=` gives `{rules, problems, answers}`, the same as both.
+`openflow rules` lists them with today's count, `rules try` shows what each would answer of the waiting questions and answers none, `rules log [--days n] [--json]` lists what they answered. `GET /api/flow/rules?days=` gives `{base, rules, problems, answers}`, the same as both. `POST /api/flow/rules` `{base, rules}` saves the whole list in order, comments kept: a rule sent with its `at` stays in place, one without is new, one left out goes. A new or changed rule whose choice needs `allow_writes` is refused (`needs_allow_writes`): write it by hand.
 
 ## Conversations: the `chat` node
 
@@ -353,7 +353,7 @@ With `access: read`, the engine looks at the checkout the node runs in before an
 
 The check cannot tell who wrote. In a checkout that is not the node's own worktree, a person editing files, another node or another run's merge or saved document during the attempt also fails it; the message says so. A node with its own or a borrowed worktree (`worktree_of`) avoids this.
 
-After a crash the host replays the journals. A node that was running is `interrupted`: `on_interrupt: rerun` (default for agent, set, wait, flow) starts a new attempt that does not count as a retry; `ask` (default for script, which may have had side effects) waits for a person with the choices `rerun`, `skip` (counts as success with null output) and `fail`; `fail` fails the node. A human node keeps waiting and a wait node keeps its original deadline.
+After a crash the host replays the journals. A node that was running is `interrupted`: `on_interrupt: rerun` (default for agent, set, wait, flow) starts a new attempt that does not count as a retry; `ask` (default for script, which may have had side effects) waits for a person with the choices `rerun`, `skip` (counts as success with null output) and `fail`; `fail` fails the node. A human node keeps waiting and a wait node keeps its original deadline. After a crash each item of a fan-out asks by itself: `openflow decide <run> <node> rerun --all` (the gesture `decide` with `all: true`) gives one answer to every item of the node whose question is of the same kind with the same choices.
 
 Agent output: with `output`, the engine appends the contract to the prompt, takes the last JSON value in the reply (fenced or bare), validates it, and on a mismatch makes one repair turn in the same session before failing with `invalid_output`. Without `output` the node output is `{text}`.
 
@@ -499,6 +499,8 @@ A field is declared like an input, or is a `link`. `id`, `kind`, `title`, `statu
 
 A record is `.flows/records/<kind>/<id>.md`: front matter with `title`, `status`, `created_at`, `updated_at`, `updated_by` and `fields`, then the body in Markdown. Ids are `INV-1`, `INV-2`: the next free number. A change edits only what changed, so key order, comments and the body stay as they were. Links are checked when written, and a record that others link to cannot be deleted. A file edited by hand that no longer fits its kind is listed as a problem with its line and is never repaired in silence; the others are still read. A flow does not get such a record from `get` or `find`. Symbolic links are not followed.
 
+A field may say `personal: true`, and a kind how long its records are kept: see Personal data.
+
 Only the host writes them: through a `record` node, or through the `record` gesture of a command or of the web page. With no host running, a command writes by itself under the same lock. A gesture's `base` is the hash the person saw; when the file differs it is refused with `conflict`, saying what is there now, and nothing is written. `updated_by` is the run id, or `owner`.
 
 ```yaml
@@ -518,7 +520,7 @@ Only the host writes them: through a `record` node, or through the `record` gest
 
 `create` with `key: <field>` (one that `fields` gives, or `title`) looks for a record with the same value, text compared without case or surrounding space. When there is one it is updated as `update` does, with every other field given (a `status` among them too), and `created` is false; the key field stays as written there. Else one is made and `created` is true. An empty key fails the node. When several records have it the oldest is updated and the node's log names the others.
 
-`record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` makes one record per run, node and item: the file's `source` keeps them with the visit. A node that runs again after a crash returns the same record. A node run again by `retry` updates the record it made before with the new values (what the node does not give, such as a status a person set, stays), found by its item index. A loop edge of the flow is different: each round it sends the work back, `create` makes a new record. A subflow that runs again is a new run, and creates new records. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
+`record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` makes one record per run, node and item: the file's `source` keeps them with the visit. A node that runs again after a crash returns the same record. A node run again by `retry` updates the record it made before with the new values (what the node does not give, such as a status a person set, stays), found by its item index. A loop edge of the flow is different: each round it sends the work back, `create` makes a new record. A subflow run again for the same node of its parent (a retry) updates what it made before: the record's `source` keeps the calls that led there as `via`. A loop edge of the parent makes new ones. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
 
 ### Notes and history
 
@@ -545,6 +547,38 @@ A node writes its note once for a run, node and item (the entry keeps them as `s
 - While any row is refused (a value that does not fit, a missing required field or link, a key twice) nothing is written; `--skip-invalid` writes the others. `--dry-run` only shows. At most 5,000 rows. A refused row shows the title that could be read, and messages call a field by its `title`, else its key.
 - Export then import with `--key` changes nothing. Cells that a spreadsheet would run as formulas are written with a leading `'`.
 - The page does it in two steps: `POST /api/flow/records/import` `{kind, format: csv|json, text, map?, key?, skip_invalid?}` answers `{columns, rows, token}`; the same with `confirm: <token>` writes and adds `done`. `409 import_changed` when the plan is no longer the one shown.
+
+## Personal data
+
+`personal: true` on a field of a kind, an input or a field of a question marks what is about a person:
+
+```yaml
+# .flows/kinds/candidate.yaml
+version: 1
+prefix: CAN
+title_field: name              # a title taken from a personal field is personal too
+keep_for: 180d                 # past this a record is listed, never removed by itself
+after: status                  # since it got a status that is done; or updated (default), or a date field
+statuses: [ { id: applied }, { id: rejected, done: true } ]
+fields:
+  name:  { type: string, personal: true }
+  email: { type: string, format: email, personal: true }
+```
+
+- A knowledge source over records leaves personal fields out unless its `fields` names them, and shows the id for a personal title. Notifications and digests replace personal values with `(personal)`, in titles and in the first line of a question; so do knowledge sources over runs.
+- `eval add` (and the gesture `eval_add {run, node, eval?, omit?}`) leaves personal inputs out of the case (a required one gets a made-up value) and replaces personal values elsewhere; `--keep name` leaves one in, `--omit name` leaves out another input or node. The answer names what the case holds. What a model wrote about a person in other words is not found: read the case.
+- `records export` marks the columns as `email (personal)`; an import reads past the mark. JSON is not marked.
+- `openflow records due-to-delete` lists what is past `keep_for`, the digest says how many, and `records purge` shows what forgetting each would touch and asks. `runs: { keep: 90d }` in the config (or `keep_days: 90`) says how long finished runs are kept. A run that waits is never removed.
+
+`openflow records forget <id>` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished. Then:
+
+- each such run, with the runs it started, becomes a stub: the same events with only ids, times, choices, models and money, chained anew, so `verify` passes and `stats` and the day's spending do not change. Inputs, outputs, prompts, logs, files and answers are gone;
+- saved `state` and `once` keys that hold a value are dropped (a later run may take that item again), matching indexes, waiting gestures, evaluation results and lines of the service log are removed, and links to the record are cleared;
+- the record and its history go last, so a forget that was interrupted is run again. `.flows/records/forgotten.jsonl` keeps the id, when and by whom; the id is not given again.
+
+Other records and files of the project that mention the person are listed and left as they are. Out of reach: git history, worktrees, backups, what was sent outside, and what the provider keeps. A running host does the removal; else the command does, under the lock.
+
+`openflow records about <text>` lists the records, runs and files that hold a name or an address; `--out file.json` writes the records with their history and what the runs say, for the person who asks.
 
 ## Packs
 
