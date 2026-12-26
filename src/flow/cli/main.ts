@@ -1,4 +1,5 @@
 // The `openflow` command.
+import { calendar } from "../calendar/cli.ts"
 import { didYouMean } from "../def/check.ts"
 import { call } from "./connect/call.ts"
 import { connections } from "./connect/connections.ts"
@@ -80,6 +81,7 @@ const COMMANDS: Record<string, Entry> = {
   doctor: { run: doctor, usage: USAGE.doctor, summary: "Check the project and the machine." },
   up: { run: up, usage: USAGE.up, summary: "Run the host and the web page." },
   web: { run: web, usage: USAGE.web, summary: "Serve the web page alone." },
+  calendar: { run: calendar, usage: USAGE.calendar, summary: "An address that gives a domain's record dates to a calendar program." },
 }
 
 /** By what a person wants to do, the most used first. */
@@ -89,7 +91,7 @@ const GROUPS: [string, string[]][] = [
   ["run", ["run", "cancel", "pause", "resume", "retry"]],
   ["answer", ["needs", "decide", "talk", "say", "rules", "digest"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
-  ["records", ["records", "record", "search", "kinds"]],
+  ["records", ["records", "record", "search", "kinds", "calendar"]],
   ["money and models", ["limits", "providers", "models", "connections", "call", "mcp"]],
   ["packs", ["add", "packs"]],
   ["keep it running", ["service", "backup", "restore", "repair"]],

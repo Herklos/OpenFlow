@@ -2,6 +2,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { resolve } from "node:path"
+import { sendCalendar } from "../calendar/web.ts"
 import { handleHook } from "../host/triggers/webhook.ts"
 import { loadExpoBundle } from "../../web/expo/assets.ts"
 import { serveExpo } from "../../web/expo/serve.ts"
@@ -125,6 +126,8 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
       if (parts.length !== 3) throw new HttpError(404, "not_found", "Nothing is here.")
       return void sendJson(res, await handleHook(root, req, parts[2]!, url.searchParams, { write, log: options.log }))
     }
+    // A calendar program has no token either: this address has a key of its own.
+    if (parts[1] === "calendar") return sendCalendar(req, res, root, parts, url.searchParams.get("key") ?? "")
     if (TOKEN_PARAMS.some((name) => url.searchParams.has(name))) throw new HttpError(401, "token_in_query", "A token is never accepted in the address.")
     if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
       if (req.method !== "GET" && req.method !== "HEAD") throw new HttpError(405, "method_not_allowed", "Not allowed here.")

@@ -64,6 +64,7 @@ export const USAGE = {
   rules: "rules [--json] | rules try | rules log [--days n] [--json]",
   up: "up [--port n] [--no-web] [--read-only]",
   web: "web [--port n] [--read-only]",
+  calendar: "calendar [key|off]",
 }
 
 export const QUEUED = "queued for the host (not applied yet): no host is running, start `openflow up` to apply it"
