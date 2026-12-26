@@ -1,5 +1,7 @@
 // `records about <text>`: every place that holds a name or an address, for the person who asks.
 import { join, relative } from "node:path"
+import { loadConfig } from "../def/config.ts"
+import { findFiles } from "../run/artifacts/glob.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { readLog } from "../records/log.ts"
 import { listRecords } from "../records/store.ts"
@@ -15,6 +17,12 @@ export type { About }
 
 const SNIPPET = 300
 const SNIPPETS = 40
+
+/** The files that a knowledge source with `paths` reads. */
+function knowledgeSources(root: string): Set<string> {
+  const sources = Object.values(loadConfig(root).config.knowledge ?? {})
+  return new Set(sources.flatMap((source) => ("paths" in source ? source.paths.flatMap((glob) => findFiles(root, glob).files) : [])))
+}
 
 export function about(root: string, text: string): About {
   const one = needle("text", text)
@@ -37,5 +45,9 @@ export function about(root: string, text: string): About {
     const files = walk(dir).filter((path) => relative(dir, path) !== "events.ndjson" && inFile(needles, path, relative(dir, path)).size)
     return { id, flow, says: [...says], files: files.map((path) => relative(root, join(path))) }
   })
-  return { text, records, runs, files: traceFiles(root, needles).map((f) => f.path) }
+    const held = traceFiles(root, needles).map((f) => f.path)
+  const read = knowledgeSources(root)
+  const knowledge = held.filter((path) => path.startsWith(".flows/state/knowledge/") || read.has(path))
+  const evals = held.filter((path) => /^\.flows\/(evals|state\/evals)\//.test(path) && !knowledge.includes(path))
+  return { text, records, runs, knowledge, evals, files: held.filter((path) => !knowledge.includes(path) && !evals.includes(path)) }
 }

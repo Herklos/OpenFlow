@@ -52,6 +52,11 @@ export type About = {
   text: string
   records: { id: string; kind: string; title: string; status: string; fields: Record<string, Json>; body: string; personal: string[]; history: unknown[] }[]
   runs: { id: string; flow: string; says: string[]; files: string[] }[]
+  /** Files a knowledge source reads, and the indexes made of them. */
+  knowledge: string[]
+  /** Evaluation cases, and the results of evaluations. */
+  evals: string[]
+  /** The other files of the project. */
   files: string[]
 }
 

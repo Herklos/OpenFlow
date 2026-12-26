@@ -116,3 +116,12 @@ test("--cancel ends the runs that hold the person first, and names them", (t) =>
   assert.deepEqual(holding(p.root, EMAIL), [])
   assert.match(p.ok("verify"), new RegExp(run!))
 })
+
+test("about names the knowledge files and evaluation results apart", (t) => {
+  const p = hiring(t)
+  p.write(".flows/knowledge/handbook.yaml", "paths: [handbook/*.md]\n")
+  for (const [path, text] of [["handbook/team.md", `Ask ${NAME}.`], [".flows/evals/results/screen/1.json", JSON.stringify({ said: NAME })], ["notes.txt", NAME]]) p.write(path!, text!)
+  const out = p.ok("records", "about", NAME, "--out", "about.json")
+  assert.match(out, /knowledge files: 1\n  handbook\/team\.md\nevaluation cases and results: 1\n  \.flows\/evals\/results\/screen\/1\.json\nother files: 1\n  notes\.txt/)
+  assert.deepEqual(JSON.parse(readFileSync(join(p.root, "about.json"), "utf8")).knowledge, ["handbook/team.md"])
+})

@@ -120,8 +120,10 @@ const find: Command = (context, argv) => {
   for (const line of some(found.records, (r) => `${r.id}  ${r.kind}  ${oneLine(r.title, 60)}`)) context.out(clean(line))
   context.out(`runs: ${found.runs.length}`)
   for (const line of some(found.runs, (r) => `${r.id}  ${r.flow}`)) context.out(line)
-  context.out(`other files: ${found.files.length}`)
-  for (const line of some(found.files, (f) => f)) context.out(clean(line))
+  for (const [what, files] of [["knowledge files", found.knowledge], ["evaluation cases and results", found.evals], ["other files", found.files]] as const) {
+    context.out(`${what}: ${files.length}`)
+    for (const line of some(files, (f) => f)) context.out(clean(line))
+  }
   if (out !== undefined) context.out(`written to ${out}: records with their history, and what the runs say. It holds personal data, send it only to the person who asked`)
   else context.out("--out file.json writes it all to a file for the person who asks")
   return 0
