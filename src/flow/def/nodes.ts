@@ -182,9 +182,8 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       env: template("env", reader.env("env")),
       options: reader.object("options") ?? {},
     }
-    set(node, { role: reader.string("role") })
+    set(node, { role: reader.string("role"), ...parseAttach(ctx, at(path, "attach"), reader.get("attach"), provider, item) })
     set(node, {
-      attach: parseAttach(ctx, at(path, "attach"), reader.get("attach"), provider, item),
       connections: parseGrants(ctx, at(path, "connections"), reader.get("connections"), provider),
       max_tool_calls: reader.int("max_tool_calls", 1),
       model: reader.string("model"),

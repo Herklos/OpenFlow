@@ -29,8 +29,7 @@ function judge(ctx: NodeContext, path: string, raw: Json | undefined, item: bool
   }
   const model = reader.string("model")
   if (model !== undefined) found.model = model
-  const attach = parseAttach(ctx, at(path, "attach"), reader.get("attach"), provider, item)
-  if (attach) found.attach = attach
+  Object.assign(found, parseAttach(ctx, at(path, "attach"), reader.get("attach"), provider, item))
   if (system !== undefined) found.system = system
   if (role) found.role = role.name
   if (role?.body) found.standing = role.body

@@ -1,5 +1,6 @@
 // `attach:` of an agent, a chat and a judge: files sent with the prompt.
-import { at, type Problems } from "../def/check.ts"
+import { at, knownKeys, type Problems } from "../def/check.ts"
+import { isObject } from "../def/expr-eval.ts"
 import type { NodeContext } from "../def/nodes.ts"
 import { checkTemplate } from "../def/refs.ts"
 import type { Json } from "../types.ts"
@@ -9,17 +10,30 @@ const whyNot = (bin: string) => (/(^|\/)claude$/.test(bin)
   ? "the claude command has no option that takes a local file (its --file takes ids of files uploaded before). Read the file with a `file` node and put the text in the prompt, or use an opencode provider for this node"
   : "put {files} in its command, or use an opencode provider")
 
-export function parseAttach(ctx: NodeContext, path: string, raw: Json | undefined, provider: string, item: boolean): string[] | undefined {
-  if (raw === undefined) return
-  const list = typeof raw === "string" ? [raw] : raw
+export type AttachSpec = { attach?: string[]; /** Leave out what can not be sent, instead of failing. */ attach_skip?: true }
+
+export function parseAttach(ctx: NodeContext, path: string, raw: Json | undefined, provider: string, item: boolean): AttachSpec {
+  if (raw === undefined) return {}
   const problems: Problems = ctx.problems
+  let given = raw
+  let where = path
+  let skip = false
+  if (isObject(raw)) {
+    knownKeys(problems, path, raw, ["files", "unsupported"])
+    if (raw.unsupported !== undefined && raw.unsupported !== "skip") problems.error(at(path, "unsupported"), "must be `skip`, or left out to fail instead")
+    skip = raw.unsupported === "skip"
+    given = raw.files ?? null
+    where = at(path, "files")
+  }
+  const list = typeof given === "string" ? [given] : given
   if (!Array.isArray(list) || !list.length || !list.every((entry) => typeof entry === "string" && entry)) {
-    return void problems.error(path, 'needs a list of files, such as ["{{ inputs.photo }}"]')
+    problems.error(where, 'needs a list of files, such as ["{{ inputs.photo }}"]')
+    return {}
   }
-  list.forEach((entry, i) => checkTemplate(ctx, at(path, i), entry, { item }))
+  list.forEach((entry, i) => checkTemplate(ctx, at(where, i), entry, { item }))
   const settings = ctx.config.providers[provider]
-  if (settings?.type === "command" && !settings.command.some((arg) => arg.includes("{files}"))) {
-    problems.error(path, `provider "${provider}" can not take files: ${whyNot(settings.command[0] ?? "")}`)
+  if (!skip && settings?.type === "command" && !settings.command.some((arg) => arg.includes("{files}"))) {
+    problems.error(path, `provider "${provider}" can not take files: ${whyNot(settings.command[0] ?? "")}. \`unsupported: skip\` goes on without them`)
   }
-  return list as string[]
+  return { attach: list as string[], ...(skip ? { attach_skip: true as const } : {}) }
 }
