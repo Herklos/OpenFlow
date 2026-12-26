@@ -88,7 +88,9 @@ http.createServer((req, res) => {
         out = { tool: { name, args: m[2] } }
       } else out = { text: "ok" }
     }
-    fs.appendFileSync(logFile, JSON.stringify({ id, t: Date.now(), model: j.model, tools, lastRole: last.role, script: script.slice(0, 300), out }) + "\n")
+    // What was attached: the kind of each part that is not text, and how its data begins.
+    const media = (Array.isArray(lastUser.content) ? lastUser.content : []).filter((p) => p.type !== "text").map((p) => `${p.type} ${String(p.image_url?.url ?? p.file?.file_data ?? "").slice(0, 40)}`)
+    fs.appendFileSync(logFile, JSON.stringify({ id, t: Date.now(), model: j.model, tools, lastRole: last.role, script: script.slice(0, 300), ...(media.length ? { media } : {}), out }) + "\n")
     if (stall && last.role !== "tool") await new Promise((r) => setTimeout(r, Number(stall[1])))
     const chunk = (delta, finish) => ({ id, object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model: j.model, choices: [{ index: 0, delta, finish_reason: finish }] })
     const usage = { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 }

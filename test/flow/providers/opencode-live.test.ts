@@ -1,8 +1,9 @@
 // Needs a real opencode: OPENFLOW_OPENCODE_BIN=/path/to/opencode node --test <this file>. The model is spikes/lib/mockllm.mjs.
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
+import { tmpdir } from "node:os"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
 import { createProviders } from "../../../src/flow/providers/index.ts"
@@ -13,13 +14,13 @@ const bin = process.env.OPENFLOW_OPENCODE_BIN
 const repo = fileURLToPath(new URL("../../..", import.meta.url))
 const skip = !bin
 
-let root = "", provider: AgentProvider
+let root = "", provider: AgentProvider, log = ""
 const stops: (() => void)[] = []
 const after_: (() => void | Promise<void>)[] = []
 
 before(async () => {
   if (skip) return
-  const mock = spawn(process.execPath, [`${repo}spikes/lib/mockllm.mjs`, "0"], { stdio: ["ignore", "pipe", "ignore"] })
+  const mock = spawn(process.execPath, [`${repo}spikes/lib/mockllm.mjs`, "0", log = `${tmpdir()}/openflow-live-${process.pid}.ndjson`], { stdio: ["ignore", "pipe", "ignore"] })
   stops.push(() => mock.kill())
   const port = await new Promise<number>((resolve) => mock.stdout.on("data", (d) => resolve(Number(/mockllm (\d+)/.exec(String(d))![1]))))
   // A model endpoint that always refuses the key.
@@ -27,6 +28,8 @@ before(async () => {
   await new Promise<void>((r) => denied.listen(0, "127.0.0.1", r))
   stops.push(() => { denied.closeAllConnections(); denied.close() })
   const config = JSON.parse(readFileSync(`${repo}spikes/opencode.fixture.jsonc`, "utf8"))
+  // opencode sends a picture only to a model that says it takes one.
+  config.providers.fakea.models.m1.capabilities = { tools: true, input: ["text", "image"], output: ["text"] }
   config.providers.deny = { ...config.providers.fakea, settings: { baseURL: `http://127.0.0.1:${(denied.address() as { port: number }).port}/v1` } }
   config.permissions = [{ action: "shell", resource: "*", effect: "allow" }, { action: "shell", resource: "rm *", effect: "ask" }]
   root = tempRoot({ after: (fn: () => void) => after_.push(fn) } as never, {
@@ -45,6 +48,7 @@ after(async () => {
   await provider?.close!()
   for (const stop of stops) stop()
   for (const fn of after_) await fn()
+  if (log) rmSync(log, { force: true })
 })
 
 const run = async (over: Parameters<typeof request>[1], signal = never) => {
@@ -107,4 +111,14 @@ test("live: the openflow plugin in a node session starts runs, cannot decide, ca
   assert.match(shell, /Read-only file system|done/)
   assert.match(await call("write", { path: ".flows/forged", content: "x" }), /protected_path/)
   assert.equal(existsSync(`${root}/.flows/forged`), false)
+})
+
+test("live: an attached picture and a text file reach the model", { skip, timeout: 120_000 }, async () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGP4z8AARwzEcQCukw/x0F8jngAAAABJRU5ErkJggg==", "base64")
+  writeFileSync(`${root}/dot.png`, png)
+  writeFileSync(`${root}/notes.txt`, "the word is pelican")
+  const { result } = await run({ prompt: "describe the attached", files: [{ path: `${root}/dot.png`, name: "dot.png", type: "image/png" }, { path: `${root}/notes.txt`, name: "notes.txt", type: "text/plain" }] })
+  assert.equal(result.text, "ok")
+  const sent = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { script: string; media?: string[] }).filter((line) => line.media)
+  assert.ok(sent.some((line) => line.media!.some((part) => part.startsWith("image_url data:image/png;base64,iVBOR"))), JSON.stringify(sent))
 })

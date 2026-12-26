@@ -194,12 +194,12 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
         continue
       }
       if (capped) throw new ProviderError("budget", capped, "agent", true)
-      const blind = refusesFiles(job.root, model, files)
+      const blind = refusesFiles(job.root, job.config.providers[node.provider]?.type === "opencode", model, files)
       if (blind && i + 1 < models.length) {
-        log(`[status] ${model} skipped: ${blind}`)
+        log(`[status] ${model} skipped: ${blind.message}`)
         continue
       }
-      if (blind) return { ...fail("no_image_input", blind, false), model, usage }
+      if (blind) return { ...fail(blind.code, blind.message, false), model, usage }
       const refused = independence(job, model)
       if (refused) return { ...fail("same_family", refused, false), model, usage }
       const whole = job.turn ? `${built.prompt}\n\n${job.turn.replay}` : built.prompt
