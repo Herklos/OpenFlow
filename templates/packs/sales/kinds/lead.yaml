@@ -6,6 +6,7 @@ statuses:
   - { id: nurture, title: Not now }
   - { id: converted, title: Deal opened, done: true }
   - { id: disqualified, done: true }
+personal: [title, body]
 fields:
   company: { type: string }
   contact: { type: string }

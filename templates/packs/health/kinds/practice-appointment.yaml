@@ -1,6 +1,7 @@
 version: 1
 title: Appointments
 prefix: APT
+personal: [title, body]
 keep_for: 3650d   # set the time your own rules require
 statuses:
   - { id: requested, title: To book }

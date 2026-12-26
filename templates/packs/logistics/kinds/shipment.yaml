@@ -1,6 +1,7 @@
 version: 1
 title: Shipments
 prefix: SHIP
+personal: [title]
 keep_for: 1095d   # recipients are people; set the time your contracts and rules require
 statuses:
   - { id: planned }

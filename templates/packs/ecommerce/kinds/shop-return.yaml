@@ -8,6 +8,7 @@ statuses:
   - { id: refunded, done: true }
   - { id: replaced, done: true }
   - { id: declined, done: true }
+personal: [body]
 fields:
   order: { type: string }
   product: { type: string }

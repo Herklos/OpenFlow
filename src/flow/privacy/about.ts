@@ -25,7 +25,8 @@ export function about(root: string, text: string): About {
     const { id, kind, title, status, fields, body } = record
     const history = readLog(root, kind, id).entries
     if (!foundIn(needles, [title, fields, body, history]).size) return []
-    return [{ id, kind, title, status, fields, body, personal: personalNames(kinds.find((k) => k.name === kind)!.def!.fields), history: history.map(({ source, ...entry }) => entry) }]
+    const def = kinds.find((k) => k.name === kind)!.def!
+    return [{ id, kind, title, status, fields, body, personal: [...new Set([...personalNames(def.fields), ...(def.personal ?? [])])], history: history.map(({ source, ...entry }) => entry) }]
   })
   const runs = traceRuns(root, needles).map(({ id, flow }) => {
     const says = new Set<string>()

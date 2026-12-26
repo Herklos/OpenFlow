@@ -5,6 +5,7 @@ statuses:
   - { id: new, title: To answer }
   - { id: answered, done: true }
   - { id: noted, title: No answer needed, done: true }
+personal: [body]
 fields:
   product: { type: string }
   rating: { type: number }

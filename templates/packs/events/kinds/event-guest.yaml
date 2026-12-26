@@ -2,6 +2,7 @@ version: 1
 title: Guests
 prefix: GUE
 title_field: name
+personal: [title, body]
 keep_for: 180d
 statuses:
   - { id: invited }

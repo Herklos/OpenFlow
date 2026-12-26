@@ -1,6 +1,7 @@
 version: 1
 title: Insurance claims
 prefix: ICLM
+personal: [title]
 keep_for: 2190d
 after: status
 statuses:

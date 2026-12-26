@@ -1,5 +1,6 @@
 // The dates of a domain's records as a calendar. Titles and dates only: who reads it holds a key, not the page.
 import { loadConfig, loadFlows } from "../def/index.ts"
+import { titleIsPersonal } from "../privacy/fields.ts"
 import { loadDomains } from "../def/domain/load.ts"
 import { writeIcs } from "../files/calendar/ics.ts"
 import { queryRecords } from "../records/list.ts"
@@ -57,7 +58,7 @@ export function domainCalendar(root: string, name: string, now = new Date()): st
       const value = source.field === "created_at" || source.field === "updated_at" ? record[source.field] : record.fields[source.field]
       if (record.broken || (source.open && done.has(record.status)) || typeof value !== "string" || !value) continue
       const label = (def.fields[source.field] as { title?: string } | undefined)?.title ?? source.field
-      const title = personal(def, def.title_field) || !record.title ? record.id : record.title
+      const title = titleIsPersonal(def) || !record.title ? record.id : record.title
       const last = source.until === undefined || personal(def, source.until) ? undefined : record.fields[source.until]
       const id = `${record.id}-${source.field}@openflow`
       // The same date as a deadline must not take away the end a screen gave.
