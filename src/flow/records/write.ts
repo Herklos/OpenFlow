@@ -54,7 +54,7 @@ function checkFieldValues(writer: Writer, def: KindDef, fields: Record<string, J
 }
 
 /** Written beside the target first, so a reader never sees half a file. */
-function publish(path: string, text: string, replace: boolean): boolean {
+export function publishFile(path: string, text: string, replace: boolean): boolean {
   if (Buffer.byteLength(text) > MAX_RECORD_BYTES) throw bad("the record would be larger than 1 MB")
   mkdirSync(dirname(path), { recursive: true })
   const temp = join(dirname(path), `.${randomBytes(6).toString("hex")}.tmp`)
@@ -123,7 +123,7 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   let number = Math.max(0, ...taken.filter(Number.isSafeInteger))
   for (;;) {
     const id = `${def.prefix}-${++number}`
-    if (!publish(recordPath(writer.root, kind, id), text, false)) continue
+    if (!publishFile(recordPath(writer.root, kind, id), text, false)) continue
     logChange(writer, kind, id, { type: "created" })
     return read(writer.root, def, id)
   }
@@ -185,7 +185,7 @@ export function updateRecord(writer: Writer, kind: string, id: string, values: V
   if (change.title === undefined && change.status === undefined && body === undefined && !Object.keys(fields).length) return record
   const path = recordPath(writer.root, kind, id)
   const current = readRecordFile(path) as { parts: Parameters<typeof changedFile>[0] }
-  publish(path, changedFile(current.parts, { ...change, now: writer.now.toISOString(), by: writer.by }, def), true)
+  publishFile(path, changedFile(current.parts, { ...change, now: writer.now.toISOString(), by: writer.by }, def), true)
   const after = read(writer.root, def, id)
   const changes = changesBetween(record, after)
   if (Object.keys(changes).length) logChange(writer, kind, id, { type: "changed", changes })

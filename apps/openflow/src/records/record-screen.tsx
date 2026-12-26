@@ -23,6 +23,7 @@ import { untouched } from "../model/inputs.ts"
 import { errorFields, meanwhile, startDraft, updateGesture, type Draft, type Errors } from "./model/form.ts"
 import { conflictText, fieldTitle, fieldValue, isBlank, kindTitle, orderedStatuses, recordHref, statusTitle } from "./model/records.ts"
 import { Late } from "./late"
+import { RecordProblems } from "./record-problems"
 import { RecordForm } from "./record-form"
 import { RecordHistory } from "./record-history"
 import { useRecordGesture } from "./use-record-gesture.ts"
@@ -178,6 +179,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
             </div>
           )}
           {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
+          {editing ? null : <RecordProblems kind={kind} problems={payload.problems} one />}
         </header>
         {editing ? <RecordEdit payload={payload} onDone={() => setEditing(false)} /> : (
           <>

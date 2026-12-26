@@ -120,6 +120,14 @@ export type StatsPayload = { days: number; since: string; total: StatsRow; flows
 
 /** GET /api/flow/kinds. A kind with problems has no `def`. With `?counts=1`: how many records, and how many whose status is not `done`. */
 export type KindsPayload = { kinds: (LoadedKind & { count?: number; open?: number })[] }
+/** GET /api/flow/kinds/:name, for its editor. `used`: how many records hold each status and field, also ones the kind does not name. `mentions`: files of flows and domains that name this kind and have the word in them. */
+export type KindPayload = { name: string; source: string; hash: string; problems: Problem[]; used: { total: number; statuses: Record<string, number>; fields: Record<string, number> }; mentions: Record<string, string[]> }
+/** POST /api/flow/kinds/:name/validate, body {source}. Warnings say which flows, domains and kinds it would break. */
+export type ValidateKindPayload = { problems: Problem[] }
+/** PUT /api/flow/kinds/:name. `moves`: what a status or field of the records becomes, as {old: new}. Omit base_hash to create. */
+export type SaveKindBody = SaveFlowBody & { moves?: { statuses?: Record<string, string>; fields?: Record<string, string> } }
+/** `changed`: how many records followed a rename. */
+export type SaveKindPayload = { hash: string; changed: number; problems: Problem[] }
 /** What a link field points at. `missing` when that record is gone. */
 export type RecordRef = { id: string; title?: string; status?: string; missing?: boolean }
 export type RecordProblemItem = Problem & { file: string; kind: string; id?: string }

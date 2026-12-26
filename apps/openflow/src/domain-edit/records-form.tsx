@@ -5,9 +5,9 @@ import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
 import { CheckList } from "../edit/ui/controls"
 import { fieldTitle, isLink, kindTitle } from "../records/model/records.ts"
-import { ExprField, problemsAt, SelectField, textAt, TextField, write, type Where } from "./fields"
+import { ExprField, problemsAt, SelectField, textAt, TextField, write, type Where } from "../edit/file/fields"
 import { listOf, valueAt, type Path } from "./model.ts"
-import type { DomainEditor } from "./use-domain-editor.ts"
+import type { FileEditor } from "../edit/file/use-file-editor.ts"
 
 export function useKind({ editor, path }: Where) {
   const { client } = useFlow()
@@ -33,7 +33,7 @@ export function WhereField({ editor, path, kind, label, placeholder }: Where & {
 
 const VIEWS = [{ value: "", label: "Table" }, { value: "board", label: "Board" }, { value: "calendar", label: "Calendar" }, { value: "tree", label: "Tree" }]
 
-export function RecordsForm({ editor, path }: { editor: DomainEditor; path: Path }) {
+export function RecordsForm({ editor, path }: { editor: FileEditor; path: Path }) {
   const at = (key: string) => [...path, key]
   const { kinds, kind, fields } = useKind({ editor, path })
   const view = textAt(editor, at("view"))

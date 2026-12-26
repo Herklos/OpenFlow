@@ -1,15 +1,15 @@
 // What the domain is: title, description, colour and its flows.
 import { Setting } from "../edit/ui/controls"
 import { Input } from "../ui/field"
-import { Errors, problemsAt, textAt, TextField, write } from "./fields"
+import { Errors, problemsAt, textAt, TextField, write } from "../edit/file/fields"
 import { FlowPicker, type Choice } from "./flow-picker"
 import { listOf, setFlows } from "./model.ts"
-import type { DomainEditor } from "./use-domain-editor.ts"
+import type { FileEditor } from "../edit/file/use-file-editor.ts"
 
 /** Paths that have a place of their own below. */
 const SHOWN = ["title", "description", "color", "flows", "screens"]
 
-export function DomainForm({ editor, flows }: { editor: DomainEditor; flows: Choice[] }) {
+export function DomainForm({ editor, flows }: { editor: FileEditor; flows: Choice[] }) {
   const color = textAt(editor, ["color"])
   const flowProblems = problemsAt(editor, ["flows"])
   return (

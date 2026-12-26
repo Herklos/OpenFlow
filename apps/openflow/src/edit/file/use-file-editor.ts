@@ -1,28 +1,43 @@
-// The domain editor's state: the text and its history, validation, the local draft and saving.
-// It behaves as the flow editor's does (edit/state/use-editor.ts).
+// The state of an editor of one file, a domain's or a kind's: the text and its history, validation, the local draft
+// and saving. It behaves as the flow editor's does (edit/state/use-editor.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type { Problem } from "../../../../src/flow/types.ts"
-import type { DomainPayload, SaveDomainBody, ValidateDomainPayload } from "../../../../src/flow/web/contract.ts"
-import type { ApiError } from "../api/client.ts"
-import { useFlow } from "../api/live.tsx"
-import { parses } from "../edit/model/doc.ts"
-import { dropDraft, findDraft, saveDraft } from "../edit/state/draft.ts"
-import { canRedo, canUndo, push, redo, redoLabel, seal, start, textOf, undo, undoLabel } from "../edit/model/history.ts"
-import { readDomain, type Raw } from "./model.ts"
+import type { Problem } from "../../../../../src/flow/types.ts"
+import type { ApiError, Client } from "../../api/client.ts"
+import { useFlow } from "../../api/live.tsx"
+import { parses, read, type Plain, type Raw } from "../model/doc.ts"
+import type { Path } from "../model/fields.ts"
+import { canRedo, canUndo, push, redo, redoLabel, seal, start, textOf, undo, undoLabel } from "../model/history.ts"
+import { dropDraft, findDraft, saveDraft } from "../state/draft.ts"
+import { setAt } from "./ops.ts"
+
+export type OnDisk = { source: string; hash: string; problems: Problem[] }
+/** How a file of one sort is read, checked and written. */
+export type FileSort = {
+  /** Drafts of all editors share one store: "domain:sales". */
+  key: string
+  /** The error code of a save that lost to another. */
+  changed: string
+  load: (client: Client) => Promise<OnDisk>
+  check: (client: Client, source: string) => Promise<Problem[]>
+  /** Gives what to say when it is saved. `extra` is what the caller of `save` passed along. */
+  put: (client: Client, body: { source: string; base_hash?: string }, extra: unknown) => Promise<string>
+  /** Changes one value of the text. */
+  set?: (source: string, path: Path, value: Plain | undefined) => string
+}
 
 export type Conflict = { source: string; hash?: string }
-export type DomainEditor = ReturnType<typeof useDomainEditor>
+export type FileEditor = ReturnType<typeof useFileEditor>
 
 const store = () => (typeof localStorage === "undefined" ? undefined : localStorage)
 
-export function useDomainEditor(name: string, payload: DomainPayload) {
+export function useFileEditor(name: string, payload: OnDisk, sort: FileSort) {
   const app = useFlow()
-  const path = `/domains/${encodeURIComponent(name)}`
-  // Flow and domain drafts share the store, so a domain's key says so.
-  const key = `domain:${name}`
+  const { key } = sort
+  const how = useRef(sort)
+  how.current = sort
   const [disk, setDisk] = useState(() => ({ source: payload.source, hash: payload.hash }))
   const [history, setHistory] = useState(() => start(payload.source))
-  const [checked, setChecked] = useState<{ text: string; problems: Problem[] }>(() => ({ text: payload.source, problems: payload.domain.problems }))
+  const [checked, setChecked] = useState<{ text: string; problems: Problem[] }>(() => ({ text: payload.source, problems: payload.problems }))
   const [busy, setBusy] = useState(false)
   const [conflict, setConflict] = useState<Conflict | null>(null)
   const [draft, setDraft] = useState(() => findDraft(store(), key, payload.hash, payload.source))
@@ -39,12 +54,12 @@ export function useDomainEditor(name: string, payload: DomainPayload) {
     if (payload.hash === disk.hash || latest.current.dirty) return
     setDisk({ source: payload.source, hash: payload.hash })
     setHistory(start(payload.source))
-    setChecked({ text: payload.source, problems: payload.domain.problems })
+    setChecked({ text: payload.source, problems: payload.problems })
   }, [payload, disk.hash])
 
   const last = useRef<Raw>({})
   const data = useMemo(() => {
-    const next = readDomain(text)
+    const next = read(text)
     if (next) last.current = next
     return { raw: last.current, readable: Boolean(next) }
   }, [text])
@@ -53,13 +68,13 @@ export function useDomainEditor(name: string, payload: DomainPayload) {
     if (checked.text === text) return
     const stop = new AbortController()
     const timer = setTimeout(() => {
-      app.client.post<ValidateDomainPayload>(`${path}/validate`, { source: text }).then(
-        (result) => { if (!stop.signal.aborted) setChecked({ text, problems: result.domain.problems }) },
+      how.current.check(app.client, text).then(
+        (problems) => { if (!stop.signal.aborted) setChecked({ text, problems }) },
         () => { /* the next change, or saving, tries again */ },
       )
     }, 350)
     return () => { clearTimeout(timer); stop.abort() }
-  }, [text, path, app.client, checked.text])
+  }, [text, app.client, checked.text])
 
   const keep = useCallback(() => {
     const now = latest.current
@@ -94,28 +109,28 @@ export function useDomainEditor(name: string, payload: DomainPayload) {
     return true
   }
 
-  const save = async (over?: string): Promise<boolean> => {
+  const save = async (over?: string, extra?: unknown): Promise<boolean> => {
     if (busy || app.blocked) return false
-    const body: SaveDomainBody = { source: latest.current.text }
+    const body: { source: string; base_hash?: string } = { source: latest.current.text }
     const base = over ?? disk.hash
     if (base) body.base_hash = base
     if (!latest.current.dirty && over === undefined) return true
     setBusy(true)
     try {
-      await app.client.put(path, body)
-      const found = await app.client.get<DomainPayload>(path)
+      const said = await how.current.put(app.client, body, extra)
+      const found = await how.current.load(app.client)
       setDisk({ source: body.source, hash: found.hash })
-      setChecked({ text: body.source, problems: found.domain.problems })
+      setChecked({ text: body.source, problems: found.problems })
       setConflict(null)
       latest.current = { ...latest.current, dirty: false }
       dropDraft(store(), key)
-      app.say("Saved.")
+      app.say(said)
       app.refresh()
       return true
     } catch (failure) {
       const error = failure as ApiError
-      if (error.code === "domain_changed") {
-        const found = await app.client.get<DomainPayload>(path).catch(() => null)
+      if (error.code === how.current.changed) {
+        const found = await how.current.load(app.client).catch(() => null)
         setConflict({ source: found?.source ?? "", hash: found?.hash })
       } else {
         app.say(error.message)
@@ -126,7 +141,7 @@ export function useDomainEditor(name: string, payload: DomainPayload) {
   }
 
   return {
-    name, text, dirty, data: data.raw, readable: data.readable, busy, conflict, draft,
+    name, text, dirty, saved: disk.source, set: sort.set ?? setAt, data: data.raw, readable: data.readable, busy, conflict, draft,
     problems: checked.problems,
     errors: checked.text === text ? checked.problems.filter((p) => p.severity === "error").length : 0,
     checking: checked.text !== text,

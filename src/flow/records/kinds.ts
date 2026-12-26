@@ -54,11 +54,13 @@ function field(problems: Problems, name: string, raw: Json): FieldSpec {
     else if (deadline && spec.format !== "date" && spec.format !== "datetime") problems.error(at(where, "deadline"), "only goes with `format: date` or `datetime`")
     return deadline === true ? { ...spec, deadline } : spec
   }
-  knownKeys(problems, where, raw, ["type", "kind", "many", "description", "required"])
+  knownKeys(problems, where, raw, ["type", "kind", "title", "many", "description", "required"])
   const reader = new Reader(problems, where, raw)
   const kind = reader.string("kind")
   if (kind === undefined) problems.error(at(where, "kind"), "is required: the kind the link points to")
   const spec: FieldSpec = { type: "link", kind: kind ?? "" }
+  const title = reader.string("title")
+  if (title !== undefined) spec.title = title
   const many = reader.boolean("many")
   if (many !== undefined) spec.many = many
   const description = reader.string("description")
@@ -104,6 +106,16 @@ export function holdingKinds<T>(read: () => T): T {
   try { return read() } finally { held = undefined }
 }
 
+/** Reads with these kinds in place of the ones on disk, to see what they would do to flows and domains. */
+export function withKinds<T>(root: string, kinds: LoadedKind[], read: () => T): T {
+  const before = held
+  held = new Map([[root, kinds]])
+  try { return read() } finally { held = before }
+}
+
+/** Every kind as it would be with this text for one of them. */
+export const draftKinds = (root: string, draft: { name: string; source: string }): LoadedKind[] => readKinds(root, draft)
+
 /** Unchanged files are not parsed again. */
 let last: { key: string; kinds: LoadedKind[] } | undefined
 
@@ -116,14 +128,14 @@ export function loadKinds(root: string): LoadedKind[] {
   return kinds
 }
 
-function readKinds(root: string): LoadedKind[] {
-  let files: string[]
+function readKinds(root: string, draft?: { name: string; source: string }): LoadedKind[] {
+  let files: string[] = []
   try {
     files = readdirSync(join(root, ".flows", "kinds")).filter((file) => file.endsWith(".yaml")).sort()
-  } catch {
-    return []
-  }
-  const sources = files.map((file) => ({ file, read: readFlowFile(root, "kinds", file) }))
+  } catch { /* no kinds yet */ }
+  const own = draft && `${draft.name}.yaml`
+  if (own && !files.includes(own)) files = [...files, own].sort()
+  const sources = files.map((file) => ({ file, read: file === own ? { text: draft!.source } : readFlowFile(root, "kinds", file) }))
   const key = JSON.stringify([root, sources])
   if (last?.key === key) return last.kinds
   const all = sources.map(({ file, read }) => {
@@ -135,7 +147,8 @@ function readKinds(root: string): LoadedKind[] {
   })
   const names = all.map((one) => one.kind.name)
   const prefixes = new Map<string, string>()
-  for (const { kind, problems, def } of all) {
+  // A draft comes last, so that a prefix taken twice is its own mistake.
+  for (const { kind, problems, def } of draft ? [...all].sort((a, b) => Number(a.kind.name === draft.name) - Number(b.kind.name === draft.name)) : all) {
     if (!def) continue
     for (const [key, spec] of Object.entries(def.fields)) {
       if (spec.type === "link" && spec.kind && !names.includes(spec.kind)) problems.error(`fields.${key}.kind`, `unknown kind "${spec.kind}"${didYouMean(spec.kind, names)}`)
@@ -148,6 +161,7 @@ function readKinds(root: string): LoadedKind[] {
     problems.place()
     if (def && !problems.failed) kind.def = def
   }
-  last = { key, kinds: all.map((one) => one.kind) }
-  return last.kinds
+  const kinds = all.map((one) => one.kind)
+  if (!draft) last = { key, kinds }
+  return kinds
 }

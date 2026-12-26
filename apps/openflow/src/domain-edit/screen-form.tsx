@@ -4,14 +4,14 @@ import { useFlowDefs } from "../api/use-graphs.ts"
 import { CheckList } from "../edit/ui/controls"
 import { Blocks, BoardColumns, ValueColumns } from "./columns"
 import { FiguresForm } from "./figures-form"
-import { CommitField, ExprField, NumberField, problemsAt, Rest, SelectField, textAt, TextField, write } from "./fields"
+import { CommitField, ExprField, NumberField, problemsAt, Rest, SelectField, textAt, TextField, write } from "../edit/file/fields"
 import type { Choice } from "./flow-picker"
 import { COMMON, FORMATS, idOf, KEYS, listOf, renameScreen, screenName, type Raw } from "./model.ts"
 import { RecordsForm } from "./records-form"
 import { screenRefs, steps, subflows } from "./refs.ts"
-import type { DomainEditor } from "./use-domain-editor.ts"
+import type { FileEditor } from "../edit/file/use-file-editor.ts"
 
-export function ScreenForm({ editor, index, screen, flows }: { editor: DomainEditor; index: number; screen: Raw; flows: Choice[] }) {
+export function ScreenForm({ editor, index, screen, flows }: { editor: FileEditor; index: number; screen: Raw; flows: Choice[] }) {
   const path = ["screens", index]
   const type = String(screen.type) as ScreenType
   const members = listOf(editor.data.flows)

@@ -10,6 +10,8 @@ export const RESERVED = ["id", "kind", "title", "status", "body", "created_at", 
 export const RECORD_ID = /^[A-Z][A-Z0-9]{0,9}-[1-9][0-9]{0,11}$/
 
 export const isEmpty = (value: Json | undefined): boolean => value === undefined || value === null
+/** Says nothing, for a field the kind does not list: nobody has to look at it. */
+export const isNothing = (value: Json | undefined): boolean => isEmpty(value) || value === "" || (Array.isArray(value) && !value.length)
 
 const linkProblem = (value: Json): string | undefined =>
   typeof value === "string" && RECORD_ID.test(value) ? undefined : "must be a record id such as INV-1"

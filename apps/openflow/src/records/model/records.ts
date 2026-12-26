@@ -256,17 +256,3 @@ export function recordDays(records: RecordRow[], field: string): { days: Map<str
   }
   return { days, undated }
 }
-
-/** Who wrote a record last, in words. */
-export function kindYaml(): string {
-  return `# .flows/kinds/invoice.yaml
-version: 1
-title: Invoices
-prefix: INV
-statuses: [ { id: received }, { id: approved }, { id: paid, done: true }, { id: refused, done: true } ]
-fields:
-  supplier: { type: string, required: true }
-  amount: { type: number }
-  due: { type: string, format: date }
-`
-}

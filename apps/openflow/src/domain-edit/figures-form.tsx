@@ -2,7 +2,7 @@
 import type { KindDef } from "../../../../src/flow/types.ts"
 import { fieldTitle, isLink } from "../records/model/records.ts"
 import { Button } from "../ui"
-import { Choose, Errors, Item, Order, problemsAt, textAt, TextField, write, type Where } from "./fields"
+import { Choose, Errors, Item, Order, problemsAt, textAt, TextField, write, type Where } from "../edit/file/fields"
 import { dateFields, KindField, useKind, WhereField } from "./records-form"
 import { append, itemsOf, move, remove, valueAt, type Path } from "./model.ts"
 

@@ -129,5 +129,7 @@ export type Gesture =
   | { type: "say"; run: string; node: string; index?: number; text: string }
   /** Rows from a file, made or matched by `key`. `delimiter` is set for CSV, whose values are text. */
   | { type: "import"; kind: string; rows: { row: number; values: Record<string, Json> }[]; key?: string; skip_invalid?: boolean; delimiter?: string }
+  /** The file of a kind of record, as a person saved it. `base` is the hash they opened; without it the kind is new. `moves`: what a status or field of the records becomes. */
+  | { type: "kind"; kind: string; source: string; base?: string; moves?: { statuses?: Record<string, string>; fields?: Record<string, string> } }
   /** A person's change to a record. `base` is the hash they saw; a `note` with `text` needs none. */
   | { type: "record"; action: "create" | "update" | "delete" | "note"; text?: string; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }

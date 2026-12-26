@@ -2,6 +2,7 @@
 import { missingRecord, recordTitle } from "../records/inputs.ts"
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
+import { applyKind } from "../records/change-kind.ts"
 import { applyRecord } from "../records/gesture.ts"
 import { applyImport } from "../records/transfer/apply.ts"
 import { endChat, retryChats, say } from "../talk/gesture.ts"
@@ -34,6 +35,7 @@ export function applyGesture(host: GestureHost, gesture: Gesture): Applied {
   if (gesture.type === "start") return start(host, gesture)
   if (gesture.type === "retry") return retry(host, gesture)
   if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now())
+  if (gesture.type === "kind") return applyKind(host.options.root, gesture, host.now())
   if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now())
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)

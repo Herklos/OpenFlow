@@ -45,10 +45,8 @@ textarea.of-input { height: auto; padding: 8px 10px; line-height: 20px; resize: 
 .of-segmented button[aria-checked="true"] { background: var(--ink); color: var(--on-ink); }
 
 .of-menu { position: relative; display: inline-flex; flex: none; }
-.of-menu-list { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; min-width: 200px; max-height: 50vh; overflow: auto; padding: 4px; border-radius: 10px; background: var(--plate); border: 1px solid var(--groove); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); }
-.of-menu-list.up { top: auto; bottom: calc(100% + 4px); }
-.of-menu-list.right { left: auto; right: 0; }
-.of-menu-list button { display: flex; flex-direction: column; justify-content: center; min-height: var(--control); padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; font-weight: 600; cursor: pointer; }
+.of-menu-list { position: fixed; z-index: 30; display: flex; flex-direction: column; min-width: 200px; overflow: auto; padding: 4px; border-radius: 10px; background: var(--plate); border: 1px solid var(--groove); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); }
+.of-menu-list button { flex: none; display: flex; flex-direction: column; justify-content: center; min-height: var(--control); padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; font-weight: 600; cursor: pointer; }
 .of-menu-list button:hover, .of-menu-list button:focus-visible { background: var(--hover); outline: none; }
 .of-menu-list button.danger { color: var(--failed); }
 .of-menu-list button:disabled { opacity: 0.45; }
