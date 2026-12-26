@@ -1,8 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.18.0 - 2026-12-26
 
 ### Added
+- Documents: `file` reads PDF, Word, OpenDocument, spreadsheet, mail and calendar files and writes PDF, Word, HTML and calendar files, through converters found on the machine or named in the config. With none, a file reads as empty and `scanned`, with the reason.
+- `attach` gives pictures and files to an agent. `unsupported: skip` leaves out what the model can not take, and names it.
+- `table` fields in questions, with typed columns, and `md_table()`.
+- `poll` trigger: a flow starts for each new item of a service, such as a mail. `openflow poll` tries it. `docs/CONNECT.md` has recipes for mail and calendars.
+- `one_at_a_time`, so that two runs for one customer wait for each other.
+- Due dates in working days and hours, with holidays. An address per domain for calendar programs.
+- Personal data: fields, titles and bodies marked `personal`, `keep_for` on a kind, and `openflow records due-to-delete`, `purge`, `about` and `forget`, which shows its plan first.
+- Rules: `eval_add` turns a run into an evaluation case; `decide --all` answers what asks the same.
+- `add` on a record changes a number in one step. `required: false` on `file`. Child runs read the files of the runs that called them.
+- `run -i key=value`, `restore --force`, `day(date, language)`.
+- Packs: health practice, public services, agriculture, logistics, translation, production, construction and insurance, 34 in all. Nine older packs use documents, mail and personal fields.
 - Web page: kinds of records are made and changed under Records. Statuses and fields are put in order, renamed and removed, and before saving the page says what happens to the records there are.
 - Gesture `kind`, and `GET`, `PUT` and `validate` on `/api/flow/kinds/:name`. A link field of a kind takes a `title`.
 - Web page: Settings, You keeps who you are in the browser. Overview then starts with what is in your name, and requests and records have a Mine filter.
@@ -25,6 +36,8 @@
 - Problems of records are told once for all the records that share them, and only errors are red.
 
 ### Fixed
+- Six defects found by a review of 0.17, in how agents use services, file paths and settings.
+- A gesture sent twice by a lost connection is applied once.
 - Menus are no longer cut off by the list they are in.
 - A dialog closes when you go back in the browser.
 - Green and amber words keep their contrast on a row under the pointer.

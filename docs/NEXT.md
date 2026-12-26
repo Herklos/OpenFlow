@@ -1,6 +1,6 @@
-# Step 4 of the roadmap, first half: documents, messages and personal data (0.18)
+# Step 4 of the roadmap, first half: documents, messages and personal data (0.18, built)
 
-The contract for the parts being built. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. The contract of 0.17 is in the history of this file. Trying real models, macOS and OpenFlow building itself (parts A to C of the roadmap) wait for sign-ins and a daily cap; nothing here needs them.
+The contract that 0.18 was built from. The next one is described in `docs/ROADMAP.md` and replaces this file when work on it starts. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. The contract of 0.17 is in the history of this file. Trying real models, macOS and OpenFlow building itself (parts A to C of the roadmap) wait for sign-ins and a daily cap; nothing here needs them.
 
 Every key is optional, a flow without it behaves as before, and a journal of 0.17 still folds. No new dependency. Everything is tested without a paid model and without the network.
 
