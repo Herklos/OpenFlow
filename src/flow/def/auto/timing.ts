@@ -5,7 +5,8 @@ import { parseWhen } from "../functions/dates.ts"
 import { isTemplated } from "../spec.ts"
 import { checkTemplate, type RefContext } from "../refs.ts"
 
-export const DURATION = /^(\d+)(ms|s|m|h|d)$/
+/** `wd` counts working days of `calendar:`. */
+export const DURATION = /^(\d+)(ms|s|m|h|d|wd)$/
 
 /** A literal date, or a template giving one. */
 function dateText(ctx: RefContext, path: string, value: Json, item: boolean, what: string): string | undefined {
@@ -46,7 +47,7 @@ function when(ctx: RefContext, reader: Reader, key: "due" | "remind", item: bool
   const value = reader.get(key)
   if (value === undefined) return
   if (typeof value === "string" && DURATION.test(value.trim())) return value.trim()
-  return dateText(ctx, at(reader.path, key), value, item, 'a duration such as "2d", or a date')
+  return dateText(ctx, at(reader.path, key), value, item, 'a duration such as "2d" or "2wd", or a date')
 }
 
 export type Timing = Pick<HumanNode, "assignee" | "due" | "remind" | "on_due">

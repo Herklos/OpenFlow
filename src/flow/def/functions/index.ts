@@ -1,4 +1,5 @@
 // The functions of expressions beyond the text basics of expr-eval.ts. Each is total or fails naming itself.
+import { addWorkdays, calendarOf, isWorkday, workdaysBetween } from "../../calendar/work.ts"
 import { cited } from "../../knowledge/cite.ts"
 import type { Json } from "../../types.ts"
 import { equal, format, isObject, member } from "../expr-eval.ts"
@@ -153,6 +154,9 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   values: ([x]) => (isObject(x) ? bounded("values", Object.values(x)) : []),
   replace: ([x, from, to]) => replace(format(x!), format(from!), format(to!)),
   slug: ([x]) => slug(format(x!)),
+  is_workday: ([x], scope) => (x === null || x === "" ? null : isWorkday(calendarOf(scope), readWhen("is_workday", x))),
+  add_workdays: ([x, n], scope) => (x === null ? null : addWorkdays(calendarOf(scope), readWhen("add_workdays", x), num("add_workdays", n!))),
+  workdays_between: ([a, b], scope) => (a === null || b === null ? null : workdaysBetween(calendarOf(scope), readWhen("workdays_between", a), readWhen("workdays_between", b))),
   today: (_, scope) => dayText(dayOf(clockOf(scope))),
   now: (_, scope) => timeText(clockOf(scope)),
   date: ([x]) => (x === null || x === "" ? null : dayText(readWhen("date", x).day)),

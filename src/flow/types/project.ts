@@ -1,6 +1,7 @@
 // What a project declares beside its flows: screens, domains, records and the config.
 import type { Budget, FlowEdge, FlowNode, Format, InputSpec, Look, Trigger } from "./nodes.ts"
 import type { Json } from "./json.ts"
+import type { WorkCalendar } from "../calendar/work.ts"
 import type { RunStatus } from "./runtime.ts"
 
 // ---- screens: ways to follow work, on a flow or on a domain (.flows/domains/<name>.yaml) ---------------------
@@ -52,6 +53,8 @@ export type FlowDef = {
   timeout_ms?: number
   budget?: Budget
   triggers: Trigger[]
+  /** Set on the definition a run pins, from the config, so a replay counts the same days. */
+  calendar?: WorkCalendar
   /** Runs with the same value of `key` go on one after another, or with `skip` the later ones are not started. */
   one_at_a_time?: { key: string; else: "wait" | "skip" }
   /** Default: one `graph` screen. */
@@ -94,6 +97,8 @@ export type FlowsConfig = {
   notify?: Notify[]
   /** `22:00-07:00`: notifications wait until it is over. Due dates do not. */
   quiet?: string
+  /** Working days, for `2wd` and the workday functions. Left out: Monday to Friday. */
+  calendar?: WorkCalendar
   connections?: Record<string, Connection>
   knowledge?: Record<string, KnowledgeSource>
   /** A secret comes from the environment or from .flows/secrets.env, which git ignores. It is read as `secret.<name>`. */

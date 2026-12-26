@@ -48,7 +48,7 @@ export function prepareFlow(root: string, config: FlowsConfig, name: string, raw
       return { ok: false, error: "invalid_inputs", message: `one_at_a_time: ${(e as Error).message}` }
     }
   }
-  return { ok: true, data: { flow: name, def: namedModels(loaded.def, config), inputs: checked.inputs, ...(queue ? { queue } : {}) } }
+  return { ok: true, data: { flow: name, def: { ...namedModels(loaded.def, config), ...(config.calendar ? { calendar: config.calendar } : {}) }, inputs: checked.inputs, ...(queue ? { queue } : {}) } }
 }
 
 export function prepareChild(root: string, config: FlowsConfig, node: SubflowNode, scope: Scope, anyRecord = false): Prepared {
