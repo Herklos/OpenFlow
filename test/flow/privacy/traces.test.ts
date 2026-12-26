@@ -43,6 +43,7 @@ test("forget clears every place a run keeps a person, and takes cases out only w
   const [run] = readdirSync(join(p.root, ".flows/runs"))
   assert.equal(p.cli(["say", run!, "talk", `Call ${NAME} back`]).code, 3)
   p.ok("decide", run!, "done")
+  p.write("docs/example.md", "An id looks like CAN-1.")
   p.write(".flows/evals/apply-sort.yaml", CASES)
   p.write(".flows/evals/results/apply-sort-1.json", JSON.stringify({ answer: `Hire ${NAME}` }))
   const polled = (keys: string[]) => JSON.stringify({ polls: { one: { flow: "apply", connection: "mail", seen: keys } }, pending: { r: { flow: "apply", inputs: { who: EMAIL } } } })
@@ -53,6 +54,7 @@ test("forget clears every place a run keeps a person, and takes cases out only w
   assert.match(shown, /evaluation cases[\s\S]*apply-sort\.yaml  theirs\n/)
   assert.match(shown, /inbox\/scan\.pdf  matched: given to an agent in r-/)
   assert.match(shown, /inbox\/application\.eml  matched: .*name/)
+  assert.doesNotMatch(shown, /example\.md/)
 
   const out = p.ok("records", "forget", "CAN-1", "--yes")
   assert.match(out, /still to do by hand: .*apply-sort\.yaml/)

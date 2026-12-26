@@ -99,7 +99,8 @@ function planOf(root: string, t: Target): Plan {
   })
   const runs = traceRuns(root, needles)
   const cases = traceCases(root, needles)
-  const others = files.filter((f) => !stores.includes(f) && !cases.some((c) => c.path === f.path))
+  // A file that only names the record's id, such as a test with a made-up one, says nothing about the person.
+  const others = files.filter((f) => !stores.includes(f) && !cases.some((c) => c.path === f.path) && f.labels.join() !== "record id")
   const given = givenToAgents(root, runs.map((r) => r.id)).filter((f) => !others.some((o) => o.path === f.path))
   return {
     id: record.id, kind: def.name, title: record.title, values: needles.map(({ label, text }) => ({ label, text })), short: t.short,
