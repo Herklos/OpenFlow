@@ -39,6 +39,10 @@ describe("table fields", () => {
     assert.match((checkTable(columns, [{ qty: 1 }]) as { problem: string }).problem, /no column "qty"/)
     assert.deepEqual(tableFromCsv(columns, "item;price\nbrush;3,50\n"), [{ item: "brush", price: 3.5 }])
     assert.equal(tableToCsv(columns, [{ item: "=1+1", price: 2 }]), "item,price\n'=1+1,2\n")
+    const strict = [{ name: "sort", type: "string" as const, enum: ["goods"], required: true }]
+    assert.deepEqual(checkTable(strict, [{ sort: "goods" }]), { rows: [{ sort: "goods" }] })
+    assert.match((checkTable(strict, [{ sort: "" }]) as { problem: string }).problem, /needs a value/)
+    assert.match((checkTable(strict, [{ sort: "travel" }]) as { problem: string }).problem, /must be one of goods/)
     assert.throws(() => tableFromCsv(columns, "item,cost\na,1\n"), /no column "cost"/)
   })
 

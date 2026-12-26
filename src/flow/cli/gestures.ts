@@ -12,7 +12,7 @@ import { tableArgument } from "../files/table/terminal.ts"
 import { fieldValue, treeOf } from "./follow.ts"
 import { applyHere, carry, decideCommand, openHost } from "./hosting.ts"
 
-type Owned = Exclude<Gesture, { type: "start" | "record" | "import" | "forget" | "eval_add" }>
+type Owned = Exclude<Gesture, { type: "start" | "record" | "import" | "kind" | "forget" | "eval_add" }>
 
 async function send(context: Context, root: string, gesture: Owned, done: string): Promise<number> {
   const running = hostStatus(root).running

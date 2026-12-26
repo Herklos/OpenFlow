@@ -3,6 +3,7 @@ import { Link } from "expo-router"
 import { DataTable } from "../../data/table"
 import { valueText } from "../../data/format.ts"
 import { FieldValue } from "../field-value"
+import { sheetRows } from "../model/bulk.ts"
 import { BulkEdit } from "./bulk-edit"
 import { Late } from "../late"
 import { fieldSpec, fieldTitle, fieldValue, isLink, isMoney, linkIds, recordHref, refTitle, statusTitle, totalText } from "../model/records.ts"
@@ -36,11 +37,15 @@ export function RecordTable({ data, limit }: { data: RecordsData; limit?: number
   // A sum of some of the records would be read as the sum of all.
   const whole = data.records.length === data.total && rows.length === data.records.length && rows.length > 1
   const sums = names.map((name) => (whole && isMoney(kind, name) ? totalText(kind, name, data.records) : undefined))
+  const sheet = {
+    head: sheetRows(kind, names, [], refs)[0] as string[],
+    row: (key: string) => sheetRows(kind, names, data.records.filter((record) => record.id === key), refs)[1] ?? [],
+  }
   return (
     <div className="of-view-scroll">
       <div className="of-column wide">
         {limit === undefined ? <BulkEdit data={data} names={names} chosen={chosen} onChosen={setTicked} /> : null}
-        <DataTable label={`${kind.title ?? kind.name} table`} columns={columns} rows={rows} chosen={chosen.map((r) => r.id)} onChosen={limit === undefined ? setTicked : undefined} foot={sums.some(Boolean) ? ["Total", null, ...sums] : undefined} />
+        <DataTable label={`${kind.title ?? kind.name} table`} columns={columns} rows={rows} sheet={limit === undefined && !chosen.length ? sheet : undefined} chosen={chosen.map((r) => r.id)} onChosen={limit === undefined ? setTicked : undefined} foot={sums.some(Boolean) ? ["Total", null, ...sums] : undefined} />
       </div>
     </div>
   )

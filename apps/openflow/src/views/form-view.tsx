@@ -16,6 +16,11 @@ import { runHref } from "./model/screens.ts"
 
 type Form = Extract<ScreenPayload, { type: "form" }>
 
+/** What became of the run that was started here, in words for who does not know what a run is. */
+const STAGE: Partial<Record<Form["recent"][number]["status"], string>> = {
+  succeeded: "It is done.", failed: "It stopped with an error. The people who look after this flow can see it.", cancelled: "It was cancelled.", paused: "It is on hold.",
+}
+
 function Intake({ screen, again }: { screen: Form; again: boolean }) {
   const { blocked } = useFlow()
   const { send, busy, error } = useGesture()
@@ -35,7 +40,7 @@ function Intake({ screen, again }: { screen: Form; again: boolean }) {
     // The form itself moves focus to the first field with an error.
     if (Object.keys(result.errors).length) return
     sending.current = true
-    const answer = await send({ type: "start", flow: screen.flow, inputs: result.inputs, trigger: "manual" }, "Sent.")
+    const answer = await send({ type: "start", flow: screen.flow, inputs: result.inputs, trigger: "manual" }, "")
     sending.current = false
     if (answer) setSent({ run: answer.run, queued: answer.queued })
   }
@@ -45,10 +50,11 @@ function Intake({ screen, again }: { screen: Form; again: boolean }) {
     setRound((n) => n + 1)
   }
   if (sent) {
+    const card = screen.recent.find((one) => one.run === sent.run)
     return (
       <div ref={done} className="of-sent" tabIndex={-1} role="status">
         <h3><Status status={sent.queued ? "queued" : "succeeded"} size={15} label={sent.queued ? "Queued" : "Sent"} /></h3>
-        <p>{sent.queued ? "It starts as soon as a host is running." : "It is being worked on now."}</p>
+        <p>{sent.queued ? "It starts as soon as a host is running." : (card && (card.waiting && card.status !== "paused" ? "It now waits for an answer from a person." : STAGE[card.status])) ?? "It is being worked on now."}</p>
         {sent.run ? <Link href={runHref(sent.run)} className="of-link">Follow its progress</Link> : null}
         <Button onPress={restart}>Start another</Button>
       </div>

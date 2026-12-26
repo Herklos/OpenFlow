@@ -5,6 +5,8 @@ import type { Json, Look, OutputSchema } from "../../../../src/flow/types.ts"
 import { markdown } from "../ui/markdown.ts"
 import { isNumeric, plainName, valueText } from "./format.ts"
 import { alikeObjects, diffLines, isDiff, isHttps, isObj, looksMarkdown, type Obj } from "./shape.ts"
+import { usePrinting } from "../api/use-printing.ts"
+import { cellOf } from "./sheet.ts"
 import { Fold } from "./fold"
 import { DataTable } from "./table"
 import "../styles/data.css"
@@ -19,7 +21,9 @@ const Link = ({ href }: { href: string }) => <a className="of-value-link" href={
 
 /** A long list is drawn in part until asked, so a huge output does not stall the page. */
 function Capped({ total, limit, what, children }: { total: number; limit: number; what: string; children: (shown: number) => ReactNode }) {
-  const [all, setAll] = useState(false)
+  const [wanted, setAll] = useState(false)
+  const printing = usePrinting()
+  const all = wanted || printing
   return (
     <div className="of-capped">
       {children(all ? total : Math.min(limit, total))}
@@ -87,6 +91,7 @@ function table(list: Obj[], schema: OutputSchema | undefined, label: string): Re
         <DataTable
           label={label}
           columns={columns}
+          sheet={list.length > 2 ? { head: columns.map((c) => c.title), row: (key) => names.map((name) => cellOf(list[Number(key)]?.[name])) } : undefined}
           rows={list.slice(0, shown).map((item, i) => ({
             key: String(i),
             cells: names.map((name) => <Value compact value={item[name] ?? null} look={part(name)} schema={part(name)} label={`${name} of row ${i + 1}`} />),

@@ -1,17 +1,19 @@
 import { useRef } from "react"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import type { KindDef } from "../../../../../src/flow/types.ts"
-import { filterables, filterText, readFilters, whereOf, writeFilters, type Filterable, type Filters } from "../model/filters.ts"
+import { useMe } from "../../api/use-local.ts"
+import { namesOf, whoFields } from "../../model/reader/me.ts"
+import { filterables, filterText, MINE, readFilters, startValues, whereOf, writeFilters, type Filterable, type Filters } from "../model/filters.ts"
 import type { RecordRow, Refs } from "../model/records.ts"
 
 /** The address holds the filters, so a link and the back button keep them. */
 export function useAskedFilters() {
   const { filter, only, picked } = useLocalSearchParams<{ filter?: string; only?: string; picked?: string }>()
-  return { filter, only, picked }
+  return { filter, only, picked, me: useMe() }
 }
 
 /** What to ask the server, before it said which kind it is for. */
-export const askedWhere = (kind: KindDef | undefined, asked: { filter?: string; only?: string }) => (kind ? whereOf(kind, readFilters(kind, asked.filter), asked.only) : undefined)
+export const askedWhere = (kind: KindDef | undefined, asked: { filter?: string; only?: string; me?: string }) => (kind ? whereOf(kind, readFilters(kind, asked.filter), asked.only, asked.me) : undefined)
 
 export function useRecordFilters(kind: KindDef, records: RecordRow[], refs: Refs) {
   const router = useRouter()
@@ -28,8 +30,13 @@ export function useRecordFilters(kind: KindDef, records: RecordRow[], refs: Refs
   const order = ["status", ...Object.keys(kind.fields)]
   const fields = [...seen.current.values()].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
   const words = [
-    ...Object.entries(value).map(([name, picked]) => ({ name, text: filterText(fields, name, picked) })),
+    ...Object.entries(value).filter(([name]) => name !== MINE).map(([name, picked]) => ({ name, text: filterText(fields, name, picked) })),
     ...(asked.only ? [{ name: ":only", text: asked.picked || `Only where ${asked.only}`, onRemove: () => router.setParams({ only: undefined, picked: undefined }) }] : []),
   ]
-  return { value, change, fields, words, clear: () => router.setParams({ filter: undefined, only: undefined, picked: undefined }) }
+  // Offered only to who said their name, and only where a field says who a record is for.
+  const mine = namesOf(asked.me).length && whoFields(kind).length ? {
+    on: value[MINE] !== undefined,
+    toggle: () => { const { [MINE]: on, ...rest } = value; change(on === undefined ? { ...value, [MINE]: "1" } : rest) },
+  } : undefined
+  return { value, change, fields, words, mine, start: startValues(kind, value, asked.me), clear: () => router.setParams({ filter: undefined, only: undefined, picked: undefined }) }
 }

@@ -2,11 +2,13 @@ import { useEffect, useRef, type ReactNode } from "react"
 import type { InputSpec, Json } from "../../../../src/flow/types.ts"
 import { plainName } from "../data/format.ts"
 import { coerceForm, enumOptions, isList, listEntries, parseDuration, type FormValues } from "../model/inputs.ts"
+import { isTable } from "./rows.ts"
 import { Field, Switch } from "../ui/field"
 import { Select } from "../ui/select"
 import { Stack } from "../ui/row"
 import { RecordPicker } from "../records/record-picker"
 import { CheckList, Choices, EntryList, GrowingText, TypedInput } from "./controls"
+import { TableInput } from "./table-input"
 import "../styles/data.css"
 
 type Control = { spec: InputSpec; label: string; raw: string | boolean | undefined; set: (value: string | boolean) => void; autoFocus?: boolean; /** The values beside it, for a list of records that depends on them. */ beside: () => Record<string, Json> }
@@ -27,6 +29,7 @@ function control({ spec, label, raw, set, autoFocus, beside }: Control): ReactNo
       ? <Choices value={text} options={options.filter((o) => o.value !== "" || !spec.required)} onChange={set} label={label} />
       : <Select value={text} options={options} onChange={set} label={label} />
   }
+  if (isTable(spec)) return <TableInput spec={spec} raw={raw} label={label} onChange={set} />
   if (spec.type === "boolean") return <Switch checked={raw === true} onChange={set} label={spec.description ?? (raw === true ? "Yes" : "No")} />
   if (isList(spec)) {
     const list = listEntries(raw)
@@ -71,7 +74,10 @@ export function InputsForm({ specs, values, errors, onChange, autoFocus, inputs 
   useEffect(() => {
     const at = Object.keys(specs).findIndex((name) => errors[name])
     if (at < 0) return
-    form.current?.querySelectorAll("[data-field]")[at]?.querySelector<HTMLElement>('input, textarea, select, [role="radio"][tabindex="0"], button')?.focus()
+    const field = form.current?.querySelectorAll("[data-field]")[at]
+    // In a table, the cell that is wrong.
+    const cell = field?.querySelector<HTMLElement>("[data-wrong] :is(input, select)")
+    ;(cell ?? field?.querySelector<HTMLElement>('input, textarea, select, [role="radio"][tabindex="0"], button'))?.focus()
   }, [errors])
   if (!Object.keys(specs).length) return null
   return (

@@ -16,12 +16,13 @@ import type { LoadedFlow } from "../types.ts"
 import type { DomainPayload, DomainsPayload, FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload, ScreenPayload } from "./contract.ts"
 import { roleRows } from "../roles/list.ts"
 import { connectionRows } from "./connections.ts"
+import { handleKinds } from "./kinds.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import { limits, offered } from "./limits.ts"
 import { configPayload } from "./config.ts"
 import { packList, packPlan } from "./packs.ts"
 import { nodeRead } from "./nodes.ts"
-import { handleRecords } from "./records.ts"
+import { handleRecords, kindFlows } from "./records.ts"
 import type { RunIndex } from "./runs.ts"
 
 export const FLOW_NAME = /^[a-z][a-z0-9_-]{0,127}$/
@@ -220,6 +221,8 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
   if (parts.length === 2 && head === "evals") return evalReply(ctx.root, id!)
   if (parts.length === 3 && head === "evals" && tail === "plan") return evalPlanReply(ctx.root, id!, query)
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
+  if (parts.length === 3 && head === "kinds" && parts[2] === "flows") return ok(kindFlows(ctx.root, id!, query))
+  if (parts.length === 2 && head === "kinds") return handleKinds(ctx.root, id!)
   if (parts.length === 2 && head === "domains") return ok(domainPayload(ctx, id!))
   if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!, query))
   if (parts.length === 2 && head === "runs") {

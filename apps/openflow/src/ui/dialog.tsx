@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { Dialog as Base } from "../../../openboard/src/components/ui/dialog"
 import { useViewport } from "../../../openboard/src/theme"
 
@@ -16,6 +16,15 @@ export function Dialog({ open, onClose, title, children, testID, sheet, wide, fo
 }) {
   const { isPhone } = useViewport()
   const asSheet = sheet ?? isPhone
+  // Back in the browser leaves the page the dialog belongs to.
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    if (!open) return
+    const left = () => close.current()
+    window.addEventListener("popstate", left)
+    return () => window.removeEventListener("popstate", left)
+  }, [open])
   return (
     <Base open={open} onClose={onClose} title={title} testID={testID} asSheet={asSheet} focusSelector={focusSelector ?? (isPhone && asSheet ? '[aria-label="Close"]' : undefined)} className={wide ? "dialog wide" : "dialog"}>
       {children}

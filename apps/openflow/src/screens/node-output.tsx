@@ -23,7 +23,9 @@ function Block({ label, text }: { label: string; text: string }) {
   return <div><Text size={12} tone="ink2">{label}</Text>{isDiff(text) ? <Value value={text} look={{ format: "diff" }} label={label} /> : <Code label={label}>{text}</Code>}</div>
 }
 
-function view(node: FlowNode, value: Json, exit: number | undefined, label: string): ReactNode {
+/** What a step gave, in the way of its type. `list`: the outputs of every item of the step at once. */
+export function outputView(node: FlowNode, value: Json, exit: number | undefined, label: string, list = false): ReactNode {
+  if (list && Array.isArray(value)) return value.map((one, i) => (one === null ? null : <div key={i}><Text size={13} weight={600}>Item {i + 1}</Text>{outputView(node, one, undefined, `${label}, item ${i + 1}`)}</div>))
   if (node.type === "human" && isObj(value) && typeof value.choice === "string") {
     const fields = isObj(value.fields) ? value.fields : {}
     // The fields asked for carry their own titles and formats.
@@ -36,6 +38,11 @@ function view(node: FlowNode, value: Json, exit: number | undefined, label: stri
         {Object.keys(fields).length ? <Value value={fields} schema={schema} label="Fields" /> : null}
       </>
     )
+  }
+  // What a record node keeps to notice later changes says nothing to a reader, and the kind is in the step itself.
+  if (node.type === "record") {
+    const plain = (one: Json): Json => { if (!isObj(one) || typeof one.hash !== "string") return one; const { hash: _hash, kind: _kind, ...rest } = one; return rest }
+    return <Value value={Array.isArray(value) ? value.map(plain) : plain(value)} label={label} />
   }
   // The headers of a reply are rarely what is looked for: they stay under Show raw.
   if (node.type === "http" && isObj(value) && "headers" in value && "status" in value) {
@@ -101,7 +108,7 @@ function Items({ run, node, state, at, log }: ItemsProps) {
         <div className="of-item-open">
           <Text size={13} weight={800}>{nameOf(row.index)}</Text>
           {row.error ? <Text size={13} tone="failed">{row.error}</Text> : null}
-          {value === undefined ? (row.error ? null : <Text size={13} tone="ink2">No output yet.</Text>) : view(node, value, undefined, `Output of item ${row.index + 1}`)}
+          {value === undefined ? (row.error ? null : <Text size={13} tone="ink2">No output yet.</Text>) : outputView(node, value, undefined, `Output of item ${row.index + 1}`)}
           {log && row.status !== "pending" && row.status !== "skipped" ? log(row.index) : null}
         </div>
       ) : null}
@@ -121,7 +128,7 @@ export function NodeOutput({ run, node, state, at, log }: ItemsProps) {
       <h3>{each ? "Items" : stale ? "Output of the visit before" : "Output"}</h3>
       {raw && output !== undefined ? <Code label={`Raw output of ${node.id}`}>{pretty(output)}</Code>
         : each ? <Items run={run} node={node} state={state} at={at} log={log} />
-          : view(node, output!, exit, `Output of ${node.id}`)}
+          : outputView(node, output!, exit, `Output of ${node.id}`)}
       {output === undefined ? null : <Button kind="quiet" small pressed={raw} onPress={() => setRaw(!raw)}>Show raw</Button>}
     </section>
   )

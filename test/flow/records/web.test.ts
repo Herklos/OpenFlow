@@ -90,6 +90,12 @@ test("a record gives the flows that can start with it", async () => {
   assert.deepEqual(await flows("INV-1"), [{ name: "chase", input: "bill", title: "Chase it" }])
   assert.deepEqual((await flows("INV-2")).map((f: { name: string }) => f.name), ["big", "chase"])
   assert.deepEqual(await flows("ORD-1"), [])
+  // For several at once, each flow says which it takes.
+  const many = (await call(web, "/api/flow/kinds/invoice/flows?ids=INV-1,INV-2,INV-9")).json
+  assert.deepEqual(many.flows.map((f: { name: string; takes: string[] }) => [f.name, f.takes]), [["big", ["INV-2"]], ["chase", ["INV-1", "INV-2"]]])
+  assert.equal(many.at_once, 4)
+  assert.deepEqual((await call(web, "/api/flow/kinds/invoice/flows")).json.flows, [])
+  assert.equal((await call(web, "/api/flow/kinds/nope/flows")).status, 404)
 })
 
 test("a domain's records screen is checked against the kind", () => {

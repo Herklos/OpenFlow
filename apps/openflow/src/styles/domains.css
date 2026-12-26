@@ -32,7 +32,7 @@ a[dir].of-section-link { font: inherit; }
 .of-colour input[type="color"] { width: 44px; height: var(--control); padding: 2px; border: 1px solid var(--groove); border-radius: 6px; background: var(--plate); }
 
 .of-screen-list { display: flex; flex-direction: column; padding: 8px; gap: 4px; }
-.of-screen-list h2 { font-size: 13px; font-weight: 800; margin: 8px 8px 0; }
+.of-screen-list h2 { font-size: 13px; font-weight: 800; margin: 14px 8px 0; }
 .of-screen-list ol { list-style: none; margin: 0; padding: 0; }
 .of-screen-list li { display: flex; align-items: center; gap: 4px; }
 .of-screen-list li + li { border-top: 1px solid var(--groove); }
@@ -67,6 +67,8 @@ a[dir].of-section-link { font: inherit; }
 .of-wrow .what { display: flex; flex-direction: column; min-width: 0; }
 .of-wrow .step { font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .of-wrow .sub { display: flex; gap: 12px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.of-wrow .sub > span { overflow: hidden; text-overflow: ellipsis; }
+.of-wrow .sub.about > span:first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .of-wrow .drawing { display: flex; min-width: 0; overflow: hidden; }
 .of-wrow .age { text-align: right; font-size: 13px; color: var(--ink2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .of-waiting-group { margin: 8px 0 4px; font-size: 13px; line-height: 18px; font-weight: 800; }
@@ -100,3 +102,7 @@ a[dir].of-section-link { font: inherit; }
 .of-ed-open { display: flex; align-items: flex-start; gap: 8px; border: 0; padding: 4px 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .of-ed-open svg { flex: none; margin-top: 3px; }
 .of-ed-open small { display: block; font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink2); overflow-wrap: anywhere; }
+.of-adder { display: flex; gap: 6px; align-items: center; }
+.of-adder > :first-child { flex: 1; min-width: 0; }
+.of-plan { display: flex; flex-direction: column; gap: 4px; }
+.of-plan li { overflow-wrap: anywhere; }

@@ -89,12 +89,15 @@ Every screen for a new subject is made of these, so a value or a question looks 
 
 - `data/value`: one value of any shape, drawn by its declared look (`title`, `format`, `unit`) or, without one, by what it is. A list of alike objects is a table, an object is named values, text with markdown marks is set as markdown, a diff is coloured lines.
 - `data/table`: the one table. It sorts by a column, keeps its header in view, scrolls in its own frame and turns numbers to the right.
+- `forms/table-input`: a table in a form, for rows that a program read and a person corrects. Cells of a spreadsheet are pasted from any cell on, a first row with the names of the columns says which goes where, and a CSV file adds rows. What is wrong is said in its cell once the form was sent. A sum stands under amounts only while every one of them can be read. On a phone each row is a list of named values.
 - `forms/inputs-form`: the one form. Labels come from `title`, else from the name in plain words. Dates, lists of choices, long text and money each have their control. An input with a `kind` is a record, picked by searching its title; when its `when` reads other inputs, the list follows them.
 - `blocks/split`: a list and what is picked in it, side by side, or one after the other on a phone. Used by Documents and by the waiting list.
 - `blocks/section`: a titled block with an optional link and actions. Used by Overview and by dashboards.
 
 - `blocks/board`: columns of cards of any kind, with drag, a drop hint, narrow empty columns and one column at a time on a phone. Runs and records both use it.
 - `blocks/figures` and `blocks/bars`: headline numbers, and bars across or upright. Metrics and Figures both use them.
+- `blocks/sheet-tools`: Copy and Save as CSV for any table, and Print. A page that prints is laid out by `styles/print.css` in light, without the chrome, with links written out.
+- `edit/file`: the editor of one YAML file, for domains and kinds: a list of parts with order and removal, a form for the part that is picked, the YAML itself, undo, and the choice when the file changed on disk. A new kind of file is a `FileSort` (where it is loaded, checked and saved) and its forms.
 - `blocks/filters`: a choice per field and the filters in use. It knows nothing of records.
 - `forms/talk`: the conversation of a `chat` step, in the step's panel and among what waits. While it is open there it stays in the list, also when the agent is to speak; the count beside Overview leaves it out.
 - `blocks/conversation`: a talk as a log, who and when at the side, with a box to answer. `blocks/compare`: two to five values with a row per field, and a switch for only what differs; without room for columns, on a phone or in a panel, the sides of a field stand under each other. Proposals (`forms/proposals`) and evaluations are made of it. `blocks/tool-call`: what would be sent to a service, before it is.

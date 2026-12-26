@@ -60,7 +60,7 @@ export async function gestureResult(root: string, id: string, timeoutMs: number)
   }
 }
 
-type Kind = "string" | "text" | "run" | "count" | "map" | "trigger" | "flag" | "action" | "body" | "rows" | "names"
+type Kind = "string" | "text" | "run" | "count" | "map" | "trigger" | "flag" | "action" | "body" | "rows" | "names" | "moves"
 const SHAPES: Record<string, { required: Record<string, Kind>; optional: Record<string, Kind> }> = {
   start: { required: { flow: "string", inputs: "map" }, optional: { run: "run", title: "string", trigger: "trigger" } },
   decide: { required: { run: "run", node: "string", choice: "string" }, optional: { index: "count", visit: "count", note: "text", fields: "map", by: "string", since: "string", all: "flag" } },
@@ -72,6 +72,7 @@ const SHAPES: Record<string, { required: Record<string, Kind>; optional: Record<
   resume: { required: { run: "run" }, optional: {} },
   retry: { required: { run: "run" }, optional: { node: "string", all: "flag", resend: "flag" } },
   import: { required: { kind: "string", rows: "rows" }, optional: { key: "string", skip_invalid: "flag", delimiter: "string" } },
+  kind: { required: { kind: "string", source: "body" }, optional: { base: "string", moves: "moves" } },
   record: { required: { action: "action", kind: "string" }, optional: { id: "string", title: "string", status: "string", fields: "map", body: "body", text: "text", base: "string" } },
 }
 
@@ -88,6 +89,7 @@ const CHECKS: Record<Kind, (v: unknown) => boolean> = {
   action: (v) => v === "create" || v === "update" || v === "delete" || v === "note",
   body: (v) => typeof v === "string" && v.length <= 200_000,
   names: (v) => Array.isArray(v) && v.length <= 100 && v.every((name) => typeof name === "string" && name.length <= 100),
+  moves: (v) => isMap(v) && Object.entries(v).every(([key, map]) => (key === "statuses" || key === "fields") && isMap(map) && Object.values(map).every((to) => typeof to === "string" && to.length <= 64)),
   rows: (v) => Array.isArray(v) && v.length <= 5000 && v.every((row) => isMap(row) && Number.isSafeInteger(row.row) && isMap(row.values)),
 }
 

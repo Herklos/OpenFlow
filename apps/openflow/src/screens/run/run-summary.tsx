@@ -1,11 +1,11 @@
 import { useState } from "react"
-import type { Json, OutputSchema, RunState, Usage } from "../../../../src/flow/types.ts"
-import { pretty, usageText } from "../model/format.ts"
-import { Value } from "../data/value"
-import { Button } from "../ui/button"
-import { Code, Text, TextLink } from "../ui/text"
-import { filesOf } from "./model/files.ts"
-import { RunFiles } from "./run-files"
+import type { Json, OutputSchema, RunState, Usage } from "../../../../../src/flow/types.ts"
+import { pretty, usageText } from "../../model/format.ts"
+import { Value } from "../../data/value"
+import { Button } from "../../ui/button"
+import { Code, Text, TextLink } from "../../ui/text"
+import { filesOf } from "../model/files.ts"
+import { RunFiles } from "../run-files"
 
 /** Named values the way every step shows its own, with the raw text a press away. */
 function Values({ title, value, schema }: { title: string; value: Json; schema?: OutputSchema }) {

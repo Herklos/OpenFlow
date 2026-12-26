@@ -1,5 +1,6 @@
 import type { InputSpec, Json } from "../../../../src/flow/types.ts"
 import { choiceText } from "../data/format.ts"
+import { coerceTable, errorText, isTable, startTable } from "../forms/rows.ts"
 
 /** Raw form state. A missing key means the person left the field alone. A list is held as JSON text. */
 export type FormValues = Record<string, string | boolean>
@@ -69,6 +70,7 @@ function zonedMoment(value: string): string {
 }
 
 const show = (spec: InputSpec, value: Json): string => {
+  if (isTable(spec)) return startTable(spec)
   if (spec.enum) return JSON.stringify(value)
   if (spec.type === "json") return JSON.stringify(value, null, isList(spec) ? undefined : 2)
   if (isDuration(spec) && typeof value === "number" && value >= 0) return durationInput(value)
@@ -111,13 +113,17 @@ export function coerceForm(specs: Record<string, InputSpec>, form: FormValues): 
   for (const [name, spec] of Object.entries(specs)) {
     const raw = form[name]
     const missing = raw === undefined || (typeof raw === "string" && raw.trim() === "")
-    if (missing) {
+    if (isTable(spec)) {
+      const { value, errors: wrong } = coerceTable(spec, raw)
+      if (Object.keys(wrong).length) errors[name] = errorText(spec, wrong)
+      else if (value.length) inputs[name] = value
+      else if (spec.required) errors[name] = "Add at least one row"
+      else if (spec.default !== undefined) inputs[name] = []
+    } else if (missing) {
       // A required boolean left off means false: a switch always shows a value.
       if (spec.type === "boolean" && !spec.enum) { if (spec.required) inputs[name] = false }
       else if (spec.required && spec.default === undefined) errors[name] = "Required"
-      continue
-    }
-    if (spec.enum) {
+    } else if (spec.enum) {
       const found = spec.enum.find((item) => JSON.stringify(item) === raw)
       if (found === undefined) errors[name] = "Pick one of the choices"
       else inputs[name] = found

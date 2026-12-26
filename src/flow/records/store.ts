@@ -4,7 +4,7 @@ import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs"
 import { join } from "node:path"
 import { isObject } from "../def/expr-eval.ts"
 import type { FlowRecord, Json, KindDef, LoadedKind, Problem } from "../types.ts"
-import { checkValue, isEmpty, RECORD_ID } from "./fields.ts"
+import { checkValue, isEmpty, isNothing, RECORD_ID } from "./fields.ts"
 import { lineOf, readBody, split, type Broken, type Parts, type Source } from "./format.ts"
 import { KIND_NAME, loadKinds } from "./kinds.ts"
 
@@ -95,6 +95,7 @@ export function fit(def: KindDef, id: string, parts: Parts, hash: string): { rec
   else if (!isEmpty(front.fields)) report("fields", "must be a map")
   for (const [name, value] of Object.entries(fields)) {
     const spec = Object.hasOwn(def.fields, name) ? def.fields[name]! : undefined
+    if (!spec && isNothing(value)) continue
     if (!spec) report(`fields.${name}`, `kind "${def.name}" has no such field`, "warning")
     else if (!isEmpty(value)) {
       const wrong = checkValue(spec, value)

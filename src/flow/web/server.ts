@@ -12,6 +12,7 @@ import { sendFile } from "./files.ts"
 import { installPack } from "./packs.ts"
 import { importRecords } from "../records/transfer/web.ts"
 import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from "./http.ts"
+import { saveKind, validateKind } from "./kinds.ts"
 import { resumeProvider, saveLimit } from "./limits.ts"
 import { saveRules } from "../rules/save.ts"
 import { saveConfig } from "./config.ts"
@@ -81,6 +82,12 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     } else if (method === "POST" && parts.length === 3 && parts[0] === "domains" && parts[2] === "validate") {
       requireWrite(req)
       return validateDomain(context, parts[1]!, await readJson(req, SOURCE_BODY_MAX))
+    } else if (method === "PUT" && parts.length === 2 && parts[0] === "kinds") {
+      writable(req)
+      return saveKind(root, parts[1]!, await readJson(req, SOURCE_BODY_MAX))
+    } else if (method === "POST" && parts.length === 3 && parts[0] === "kinds" && parts[2] === "validate") {
+      requireWrite(req)
+      return validateKind(root, parts[1]!, await readJson(req, SOURCE_BODY_MAX))
     } else if (method === "PUT" && parts.length === 1 && parts[0] === "limits") {
       writable(req)
       return saveLimit(root, await readJson(req, GESTURE_BODY_MAX))

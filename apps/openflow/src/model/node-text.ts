@@ -86,3 +86,9 @@ export function partName(index: number, state?: { proposals?: NodeState["proposa
 
 /** `, item 3` after the name of the step a question is about. Picking a proposal is about the whole step. */
 export const needItem = (need: Pick<NeedItem, "index" | "request">): string => (need.index === undefined || need.request.picking ? "" : `, item ${need.index + 1}`)
+
+/** What a request is about, in its own first words. Rows of the same step are told apart by it, not by a number. */
+export function needAbout(need: Pick<NeedItem, "request">): string {
+  const line = need.request.prompt.split("\n").map((l) => l.replace(/^\s*(#+|[-*>]|\d+\.)\s+/, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*`]+|\b__|__\b/g, "").trim()).find(Boolean) ?? ""
+  return clip(line, 120)
+}

@@ -16,26 +16,14 @@ Found by running the sales, operations, legal, people, events and education pack
 
 | | Package | Needs | Size |
 | --- | --- | --- | --- |
-| W7 | A start page per person | W8 | Print and export | W9 | Notifications in the browser | nothing | S |
+| W11 | A stay on a calendar, from one date to another | an `until` field in the engine | S |
 | W10 | A flow drafted from a description | a model, a spending cap | L |
 
-Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4, without starting a flow for each), the packs page (W5).
+Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18), a flow started for each ticked record (W12).
 
-## W6. Kinds made in the page
+## W11. A stay on a calendar
 
-Creating a kind of record is a YAML file today. An editor like the domain's: title, prefix, statuses that are dragged into order, and fields with type, format, choices and links. It writes the same file and keeps comments. Renaming a status or a field that records use shows how many, and offers to change them; removing one asks. Without this, a person who starts from no pack cannot get a board of their own.
-
-## W7. A start page per person
-
-Requests have an assignee, and records often have an owner. "I am" in Settings, kept in the browser, puts what is for that person first in Overview, and adds "Mine" to the filters. It hides nothing, and is not a sign-in: the page is for one machine.
-
-## W8. Print and export
-
-Documents, a run and figures get a print style, without the chrome and with links written out. Tables copy as text that a spreadsheet takes, and save as CSV; a cell that starts with `=`, `+`, `-` or `@` is written as text.
-
-## W9. Notifications in the browser
-
-Asked for once, from Settings. One notification when something starts to wait for a person and the page is not in front, with several in a row joined into one. A press opens the request.
+A booking, a lease, a leave or a festival lasts from one date to another, and a calendar of records shows its first day only. `until` beside `date_field` names the second date. In `blocks/month` an entry with two dates is a bar across its days, cut at the end of a week and carried on in the next; on a phone the agenda says "until 5 January". Two stays that overlap lie under each other in the same order in every week.
 
 ## W10. A flow drafted from a description
 
@@ -45,12 +33,14 @@ A person says what should happen in their own words. An agent with the flow refe
 
 | Field | Pack | What the page still lacks for it |
 | --- | --- | --- |
-| Support | support | a flow for each ticked ticket |
-| Finance | finance | export (W8) |
-| Legal | legal | print (W8) |
-| Hiring | people | mine (W7) |
-| Teaching, events | education, events | print (W8) |
-| Anything else | none | kinds in the page (W6), a drafted flow (W10) |
+| Support | support | nothing found |
+| Finance, legal, hiring, teaching, events | finance, legal, people, education, events | a stay on a calendar for events and leave (W11) |
+| Front desk | hospitality | a booking from arrival to departure (W11) |
+| Property | property | a lease on a calendar (W11) |
+| Laboratory | laboratory | nothing found; two of its screens have the same title |
+| Grants | grants | nothing found |
+| Household | household | nothing found |
+| Anything else | none | a drafted flow (W10) |
 
 ## Waiting for the engine
 

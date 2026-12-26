@@ -1,6 +1,7 @@
 // Filters of a list of records: which there are, how the address holds them, and the expression the server is asked.
 import type { Json, KindDef } from "../../../../../src/flow/types.ts"
 import { valueText } from "../../data/format.ts"
+import { mineWhere, namesOf, whoFields } from "../../model/reader/me.ts"
 import { fieldSpec, fieldTitle, fieldValue, isBlank, isLink, linkIds, orderedStatuses, refTitle, statusTitle, type RecordRow, type Refs } from "./records.ts"
 
 /** By field: a value as JSON, or one of the words below with a colon before it. */
@@ -8,6 +9,8 @@ export type Filters = Record<string, string>
 export type Choice = { value: string; label: string }
 export type Filterable = { name: string; title: string; choices: Choice[] }
 
+/** Not a field: the records in the name of who reads the page. */
+export const MINE = ":mine"
 const NONE: Choice = { value: ":none", label: "Not set" }
 const DATES: Choice[] = [{ value: ":past", label: "In the past" }, { value: ":week", label: "Next 7 days" }, { value: ":month", label: "Next 30 days" }, { value: ":set", label: "Any date" }, NONE]
 const LATE: Choice = { value: ":late", label: "Late" }
@@ -15,7 +18,7 @@ const LATE: Choice = { value: ":late", label: "Late" }
 const MOST = 30
 
 export function readFilters(kind: KindDef, text: string | undefined): Filters {
-  const known = [...new URLSearchParams(text ?? "")].filter(([name]) => name === "status" || Object.hasOwn(kind.fields, name))
+  const known = [...new URLSearchParams(text ?? "")].filter(([name]) => name === "status" || name === MINE || Object.hasOwn(kind.fields, name))
   return Object.fromEntries(known)
 }
 
@@ -68,14 +71,18 @@ function condition(kind: KindDef, name: string, value: string): string | undefin
 }
 
 /** `only` is an expression given in the address, by a link from a chart. */
-export function whereOf(kind: KindDef, filters: Filters, only?: string): string | undefined {
-  const parts = Object.entries(filters).flatMap(([name, value]) => condition(kind, name, value) ?? [])
+export function whereOf(kind: KindDef, filters: Filters, only?: string, me = ""): string | undefined {
+  const parts = Object.entries(filters).flatMap(([name, value]) => (name === MINE ? mineWhere(kind, me) : condition(kind, name, value)) ?? [])
   return [...(only ? [`(${only})`] : []), ...parts].join(" && ") || undefined
 }
 
 /** Values a new record starts with, so that it shows up in the list it was added from. */
-export function startValues(filters: Filters): Record<string, Json> {
+export function startValues(kind: KindDef, filters: Filters, me = ""): Record<string, Json> {
   return Object.fromEntries(Object.entries(filters).flatMap(([name, value]) => {
+    if (name === MINE) {
+      const [field] = whoFields(kind)
+      return field && namesOf(me).length ? [[field, me.split(",")[0]!.trim()]] : []
+    }
     if (value.startsWith(":")) return []
     try { return [[name, JSON.parse(value) as Json]] } catch { return [] }
   }))

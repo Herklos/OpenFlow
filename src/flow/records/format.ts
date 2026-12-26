@@ -86,3 +86,20 @@ export function changedFile(parts: Parts, change: Change, def: KindDef): string 
   const head = `---\n${yaml}---\n`
   return (parts.eol === "\n" ? head : head.replaceAll("\n", parts.eol)) + (change.body === undefined ? parts.body : storedBody(change.body))
 }
+
+/** The file with its status changed and fields under a new name. The values, their order and the comments stay. */
+export function movedFile(parts: Parts, change: { status?: string; fields: Record<string, string>; now: string; by: string }): string {
+  const document = parseDocument(parts.yaml)
+  if (change.status !== undefined) document.set("status", change.status)
+  document.set("updated_at", change.now)
+  document.set("updated_by", change.by)
+  const map = document.get("fields")
+  if (isMap(map)) {
+    for (const pair of map.items) {
+      const name = String(isScalar(pair.key) ? pair.key.value : pair.key)
+      if (Object.hasOwn(change.fields, name)) pair.key = document.createNode(change.fields[name])
+    }
+  }
+  const head = `---\n${document.toString(YAML_OPTIONS)}---\n`
+  return (parts.eol === "\n" ? head : head.replaceAll("\n", parts.eol)) + parts.body
+}

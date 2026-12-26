@@ -6,13 +6,8 @@
 .of-card .id { font-variant-numeric: tabular-nums; }
 .of-card dd .of-link, .of-card dd .of-value-link { position: relative; z-index: 1; }
 .of-card .move .of-btn { margin-top: 4px; }
-/* A column scrolls by itself and would cut the menu off: it is placed against the window instead. */
-.of-rec-board .of-menu-list { position: fixed; top: auto; bottom: auto; left: auto; right: auto; margin-top: 38px; }
-.of-rec-board .of-menu-list.up { margin-top: 0; transform: translateY(calc(-100% - 4px)); }
 .of-rec-more { padding: 4px 16px 12px; }
 @media (max-width: 599px) {
-  .of-rec-board .of-menu-list { margin-top: 52px; }
-  .of-rec-board .of-menu-list.up { margin-top: 0; }
   /* A tall touch area that takes no room, so the name stays on the line of its label. */
   .of-card dd .of-link::after { content: ""; position: absolute; inset: -13px -8px; }
 }
@@ -20,6 +15,8 @@
 .of-rec-bar .tools { align-items: center; }
 .of-rec-bar .search { width: 200px; }
 .of-rec-problems { padding: 8px 16px; border-bottom: 1px solid var(--groove); font-size: 13px; line-height: 18px; color: var(--failed); font-weight: 600; overflow-wrap: anywhere; }
+.of-rec-problems .warning { color: var(--ink2); font-weight: 400; }
+.of-rec .of-rec-problems { padding: 0; border: 0; }
 @media (max-width: 599px) { .of-rec-bar .search { flex: 1; min-width: 140px; } }
 
 a[dir].of-rec-kind, .of-rec-kind { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; box-sizing: border-box; min-height: 56px; padding: 10px 20px; overflow-wrap: anywhere; }

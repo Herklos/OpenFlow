@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createGesture, meanwhile, startDraft, updateGesture } from "../../../../apps/openflow/src/records/model/form.ts"
 import { applyPending, buildTree, columnId, dayOf, defaultColumns, groupColumns, moveChange, moveGesture, recordDays, selfLink, type TreeNode } from "../../../../apps/openflow/src/records/model/records.ts"
+import { problemLines } from "../../../../apps/openflow/src/records/model/problems.ts"
 import type { FlowRecord, Gesture, KindDef } from "../../../../src/flow/types.ts"
 
 const kind: KindDef = {
@@ -70,4 +71,15 @@ test("a save that meets a newer file tells which fields others changed and which
   const mine = { type: "record", action: "update", kind: "invoice", id: "INV-1", title: "Mine" } as Gesture
   assert.deepEqual(meanwhile(kind, record("A", { amount: 1 }), record("A", { amount: 2 }), mine), { theirs: ["Amount"], both: [] })
   assert.deepEqual(meanwhile(kind, record("A", { amount: 1 }), record("B", { amount: 1 }), mine), { theirs: ["Title"], both: ["Title"] })
+})
+
+test("a problem many records share is told once, errors first", () => {
+  const problem = (id: string, path: string, message: string, severity: "error" | "warning") => ({ id, path, message, severity, kind: "task", file: `${id}.md` })
+  const lines = problemLines(kind, [
+    ...Array.from({ length: 7 }, (_, i) => problem(`T-${i}`, "fields.old_name", 'kind "task" has no such field', "warning")),
+    problem("T-1", "fields.due", "is required and missing", "warning"),
+    problem("T-2", "status", '"lost" is not a status of task', "error"),
+  ])
+  assert.deepEqual(lines.map((l) => l.text), ['1 record has a problem in “Status”: "lost" is not a status of task', "7 records have a value in “Old name”, which is not a field of this kind.", "1 record has no “Due”."])
+  assert.deepEqual([lines[1]!.ids.length, lines[1]!.more], [5, 2])
 })

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Web page: kinds of records are made and changed under Records. Statuses and fields are put in order, renamed and removed, and before saving the page says what happens to the records there are.
+- Gesture `kind`, and `GET`, `PUT` and `validate` on `/api/flow/kinds/:name`. A link field of a kind takes a `title`.
+- Web page: Settings, You keeps who you are in the browser. Overview then starts with what is in your name, and requests and records have a Mine filter.
+- Web page: browser notifications when something starts to wait for you, joined into one when there are several.
+- Web page: documents, runs and figures print without the chrome. Any table can be copied for a spreadsheet or saved as CSV.
+- Web page: a field of `type: table` in a question or a form is a table to correct, with cells pasted from a spreadsheet.
+- Web page: a record says what is wrong with it.
+- Web page: with rows ticked in a table of records, a flow is started for each of them. `GET /api/flow/kinds/:name/flows?ids=` says which flows take which records.
+
+### Changed
+- What waits is listed by what it asks, not by the name of its step.
+- Problems of records are told once for all the records that share them, and only errors are red.
+
+### Fixed
+- Menus are no longer cut off by the list they are in.
+- A dialog closes when you go back in the browser.
+
 ## 0.17.1 - 2026-12-24
 
 ### Added

@@ -1,10 +1,11 @@
 import { Link, type Href } from "expo-router"
 import { AcrossBars, UprightBars } from "../blocks/bars"
+import { PrintButton, SheetTools } from "../blocks/sheet-tools"
 import { Figures } from "../blocks/figures"
 import { Empty } from "../ui/banner"
-import { chartTitle, columns, figureItems, leftOut, rows, type Figures as Screen } from "./model/figures.ts"
+import { chartTitle, columns, figureItems, figureSheet, leftOut, rows, type Figures as Screen } from "./model/figures.ts"
 
-export function FiguresView({ screen }: { screen: Screen }) {
+export function FiguresView({ screen, embedded }: { screen: Screen; embedded?: boolean }) {
   const name = screen.kind.title.toLowerCase()
   const href = `/records?kind=${encodeURIComponent(screen.kind.name)}` as Href
   if (!screen.total) {
@@ -22,8 +23,10 @@ export function FiguresView({ screen }: { screen: Screen }) {
         {periods ? <UprightBars title={chartTitle(screen)} columns={periods.columns} top={periods.top} />
           : screen.by && !screen.by.every && screen.groups?.length ? <AcrossBars title={chartTitle(screen)} names={screen.by.title} values={screen.measure!.title} rows={rows(screen)} />
           : null}
+        {screen.groups?.length && !embedded ? <SheetTools name={screen.title} rows={() => figureSheet(screen)} /> : null}
         {leftOut(screen).map((line) => <p key={line} className="of-note">{line}</p>)}
         <p className="of-note"><Link href={href} className="of-link">Open {name}</Link></p>
+        {embedded ? null : <div><PrintButton small /></div>}
       </div>
     </div>
   )

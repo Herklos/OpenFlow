@@ -3,8 +3,7 @@ import { useState } from "react"
 import { FilterButton, FilterPanel, useFilterPanel } from "../../blocks/filters"
 import { useFlow } from "../../api/live.tsx"
 import { Button } from "../../ui/button"
-import { startValues } from "../model/filters.ts"
-import type { RecordsData } from "../model/records.ts"
+import { kindWord, type RecordsData } from "../model/records.ts"
 import { NewRecord } from "../new-record"
 import { useRecordFilters } from "./use-record-filters.ts"
 import "../../styles/records/records.css"
@@ -18,11 +17,12 @@ export function RecordsTools({ data }: { data: RecordsData }) {
   return (
     <>
       <div className="of-rec-tools">
+        {filters.mine ? <Button pressed={filters.mine.on} onPress={filters.mine.toggle}>Mine</Button> : null}
         <FilterButton open={panel.open} count={filters.words.length} controls={panel.id} onPress={panel.toggle} />
-        <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setAdding(true)}>New {kind.name.replace(/[-_]/g, " ")}</Button>
+        <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setAdding(true)}>New {kindWord(kind.name)}</Button>
       </div>
       <FilterPanel id={panel.id} open={panel.open} fields={filters.fields} value={filters.value} words={filters.words} onChange={filters.change} />
-      <NewRecord kind={kind} start={startValues(filters.value)} open={adding} onClose={() => setAdding(false)} />
+      <NewRecord kind={kind} start={filters.start} open={adding} onClose={() => setAdding(false)} />
     </>
   )
 }

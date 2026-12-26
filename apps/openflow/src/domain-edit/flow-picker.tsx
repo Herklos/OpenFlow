@@ -1,7 +1,7 @@
 // The flows of a domain: a searchable list of checkboxes. The chosen ones come first, in their order.
 import { useState } from "react"
 import { Input } from "../ui/field"
-import { Order } from "./fields"
+import { Order } from "../edit/file/fields"
 
 export type Choice = { name: string; title?: string }
 

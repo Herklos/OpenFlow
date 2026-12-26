@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react"
 import type { Look } from "../../../../src/flow/types.ts"
+import { SheetTools } from "../blocks/sheet-tools"
+import type { Cell } from "./sheet.ts"
 import { nextSorting, sortRows, type Sorting } from "./sort.ts"
 import "../styles/data.css"
 
@@ -21,12 +23,15 @@ function rightAligned(column: Column, rows: TableRow[], at: number): boolean {
 }
 
 /** The one table. The first cell of a row is its header. It scrolls in its own frame, on a phone too. */
-export function DataTable({ label, columns, rows, foot, chosen, onChosen }: { label: string; columns: Column[]; rows: TableRow[]; /** One cell per column, under the rows. */ foot?: ReactNode[]; /** Keys of the ticked rows. With `onChosen` each row has a box. */ chosen?: string[]; onChosen?: (keys: string[]) => void }) {
+export function DataTable({ label, columns, rows, foot, sheet, chosen, onChosen }: { /** The cells as a spreadsheet takes them, by the key of a row. With it the table can be copied and saved. */ sheet?: { head: string[]; row: (key: string) => Cell[] }; label: string; columns: Column[]; rows: TableRow[]; /** One cell per column, under the rows. */ foot?: ReactNode[]; /** Keys of the ticked rows. With `onChosen` each row has a box. */ chosen?: string[]; onChosen?: (keys: string[]) => void }) {
   const [sorting, setSorting] = useState<Sorting>(null)
   const right = columns.map((column, i) => rightAligned(column, rows, i))
   const ticked = new Set(chosen)
   const every = rows.length > 0 && rows.every((row) => ticked.has(row.key))
+  const sorted = sortRows(rows, sorting)
   return (
+    <>
+    {sheet && rows.length ? <SheetTools name={label} rows={() => [sheet.head, ...sorted.map((row) => sheet.row(row.key))]} /> : null}
     <div className="of-data" role="region" aria-label={label} tabIndex={0}>
       <table aria-label={label}>
         <thead>
@@ -48,7 +53,7 @@ export function DataTable({ label, columns, rows, foot, chosen, onChosen }: { la
           </tr>
         </thead>
         <tbody>
-          {sortRows(rows, sorting).map((row) => (
+          {sorted.map((row) => (
             <tr key={row.key} className={ticked.has(row.key) ? "chosen" : undefined}>
               {onChosen ? <td className="tick"><label><input type="checkbox" aria-label={`Select ${row.name ?? row.key}`} checked={ticked.has(row.key)} onChange={(e) => onChosen(e.target.checked ? [...ticked, row.key] : [...ticked].filter((key) => key !== row.key))} /></label></td> : null}
               {row.cells.map((cell, i) => (i === 0
@@ -60,5 +65,6 @@ export function DataTable({ label, columns, rows, foot, chosen, onChosen }: { la
         {foot ? <tfoot><tr>{onChosen ? <td /> : null}{foot.map((cell, i) => (i === 0 ? <th key={i} scope="row">{cell}</th> : <td key={i} className={right[i] ? "num" : undefined}>{cell}</td>))}</tr></tfoot> : null}
       </table>
     </div>
+    </>
   )
 }

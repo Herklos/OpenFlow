@@ -4,14 +4,16 @@ import { Link } from "expo-router"
 import type { RunState } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlowTitles, useRunStates } from "../api/use-graphs.ts"
+import { useMe } from "../api/use-local.ts"
 import { useNow } from "../api/use-now.ts"
 import { DecideForm } from "../forms/decide-form"
 import { Strip } from "../graph/strip"
 import { autoText, dueInfo, sortNeeds } from "./model/due.ts"
 import { ago } from "../model/format.ts"
+import { isMine, mineFirst } from "../model/reader/me.ts"
 import { StatusMark } from "../ui/status"
 import { Split, useSplitWide } from "../blocks/split"
-import { needItem, nodeTitle } from "../model/node-text.ts"
+import { needAbout, needItem, nodeTitle } from "../model/node-text.ts"
 import { TextLink } from "../ui/text"
 import "../styles/domains.css"
 
@@ -20,6 +22,12 @@ const keyOf = (n: NeedItem) => `${n.run}/${n.node}/${n.index ?? ""}/${n.request.
 const hrefOf = (n: NeedItem) => `/run?id=${encodeURIComponent(n.run)}&node=${encodeURIComponent(n.node)}` as const
 const stepName = (n: NeedItem) => `${nodeTitle({ id: n.node, title: n.node_title })}${needItem(n)}`
 const leftText = (count: number) => (count ? `Answered. ${count} left.` : "Answered. Nothing else is waiting.")
+
+/** What is for the reader first, then as `sortNeeds` puts them. */
+function useSorted(asked: NeedItem[]): NeedItem[] {
+  const me = useMe()
+  return mineFirst(sortNeeds(asked, useNow()), (need) => isMine(need.request.assignee, me))
+}
 
 /**
  * More than eight are easier to read under their flow; the oldest still comes first in each. Once a list is grouped
@@ -58,24 +66,26 @@ function walk(e: KeyboardEvent<HTMLElement>) {
   rows[Math.min(rows.length - 1, Math.max(0, rows.indexOf(row) + step))]?.focus()
 }
 
-type RowProps = { need: NeedItem; state?: RunState; flowTitle: string; grouped: boolean; now: number; open: boolean; sent: boolean; expands: boolean; onPress: () => void }
+type RowProps = { need: NeedItem; me: string; state?: RunState; flowTitle: string; grouped: boolean; now: number; open: boolean; sent: boolean; expands: boolean; onPress: () => void }
 
 /** `grouped`: the flow is the heading above, so the row does not repeat it. */
-function Row({ need, state, flowTitle, grouped, now, open, sent, expands, onPress }: RowProps) {
+function Row({ need, me, state, flowTitle, grouped, now, open, sent, expands, onPress }: RowProps) {
   const run = need.title ?? state?.def.title ?? flowTitle
   const due = sent ? undefined : dueInfo(need.request, now)
   const auto = sent ? undefined : autoText(need.request, now)
   const who = need.request.assignee
+  // Items of one step, and runs with no title of their own, would all read the same.
+  const about = need.index !== undefined && !need.request.picking || !need.title ? needAbout(need) : ""
   return (
     <button type="button" className="of-wrow" data-row={keyOf(need)} disabled={sent} aria-expanded={expands ? open : undefined} aria-current={!expands && open ? "true" : undefined} onClick={onPress}>
       {sent ? <StatusMark status="succeeded" size={14} /> : <StatusMark status={need.request.kind === "interrupted" ? "interrupted" : "waiting"} size={14} />}
       <span className="what">
         <span className="step">{run}</span>
-        <span className="sub">{stepName(need)}{grouped || run === flowTitle ? null : <span>{flowTitle}</span>}</span>
+        <span className={about ? "sub about" : "sub"}><span>{about || stepName(need)}</span>{grouped || run === flowTitle ? null : <span>{flowTitle}</span>}</span>
         {who || due || auto ? (
           <span className="of-asked">
             {due ? <span className={due.late ? "late" : undefined} title={due.title}>{due.text}</span> : null}
-            {who ? <span>For {who}</span> : null}
+            {who ? <span>{isMine(who, me) ? "For you" : `For ${who}`}</span> : null}
             {auto ? <span>{auto}</span> : null}
           </span>
         ) : null}
@@ -100,14 +110,15 @@ function Question({ need, onDone, title }: { need: NeedItem; onDone: () => void;
 
 function useRows(needs: NeedItem[]) {
   const now = useNow()
+  const me = useMe()
   const states = useRunStates([...new Set(needs.map((n) => n.run))])
   const titles = useFlowTitles()
-  return { now, states, title: (flow: string) => titles[flow] ?? flow }
+  return { now, me, states, title: (flow: string) => titles[flow] ?? flow }
 }
 
 /** Rows that open in place. With one or two, the first is open already. */
 export function WaitingList({ needs: asked, limit, more }: { needs: NeedItem[]; limit?: number; more?: string }) {
-  const needs = sortNeeds(asked, useNow())
+  const needs = useSorted(asked)
   const shown = limit ? needs.slice(0, limit) : needs
   const groups = useGrouped(shown)
   const order = groups.flatMap(([, list]) => list)
@@ -115,7 +126,7 @@ export function WaitingList({ needs: asked, limit, more }: { needs: NeedItem[]; 
   const [opened, setOpened] = useState<string | null | undefined>(undefined)
   const [told, setTold] = useState("")
   const box = useRef<HTMLDivElement>(null)
-  const { now, states, title } = useRows(shown)
+  const { now, me, states, title } = useRows(shown)
   const wanted = opened === undefined ? (needs.length <= 2 ? keyOf(order[0] ?? needs[0]!) : null) : opened
   const open = wanted && !done.has(wanted) ? wanted : null
   const finish = (key: string) => {
@@ -136,7 +147,7 @@ export function WaitingList({ needs: asked, limit, more }: { needs: NeedItem[]; 
               const key = keyOf(need)
               return (
                 <li key={key}>
-                  <Row need={need} state={states[need.run]} flowTitle={title(need.flow)} grouped={Boolean(flow)} now={now} expands open={open === key} sent={done.has(key)} onPress={() => setOpened(open === key ? null : key)} />
+                  <Row need={need} me={me} state={states[need.run]} flowTitle={title(need.flow)} grouped={Boolean(flow)} now={now} expands open={open === key} sent={done.has(key)} onPress={() => setOpened(open === key ? null : key)} />
                   {open === key ? <Question need={need} onDone={() => finish(key)} /> : null}
                 </li>
               )
@@ -152,7 +163,7 @@ export function WaitingList({ needs: asked, limit, more }: { needs: NeedItem[]; 
 
 /** Rows on the left, the question on the right; an answer moves on to the next. `after` sits under the rows. */
 export function WaitingSplit({ needs: asked, after }: { needs: NeedItem[]; after?: ReactNode }) {
-  const needs = sortNeeds(asked, useNow())
+  const needs = useSorted(asked)
   const groups = useGrouped(needs)
   const order = groups.flatMap(([, list]) => list)
   const { done, pending, answered } = useAnswered(order)
@@ -160,7 +171,7 @@ export function WaitingSplit({ needs: asked, after }: { needs: NeedItem[]; after
   const [picked, setPicked] = useState<string | null>(null)
   const [told, setTold] = useState("")
   const box = useRef<HTMLDivElement>(null)
-  const { now, states, title } = useRows(needs)
+  const { now, me, states, title } = useRows(needs)
   const chosen = pending.find((n) => keyOf(n) === picked)
   // Side by side something is always shown; on a phone only what was picked, or the next after it.
   const current = chosen ?? (wide || picked !== null ? pending[0] : undefined)
@@ -180,7 +191,7 @@ export function WaitingSplit({ needs: asked, after }: { needs: NeedItem[]; after
               const key = keyOf(need)
               return (
                 <li key={key}>
-                  <Row need={need} state={states[need.run]} flowTitle={title(need.flow)} grouped={Boolean(flow)} now={now} expands={false} open={Boolean(current) && keyOf(current!) === key} sent={done.has(key)} onPress={() => setPicked(key)} />
+                  <Row need={need} me={me} state={states[need.run]} flowTitle={title(need.flow)} grouped={Boolean(flow)} now={now} expands={false} open={Boolean(current) && keyOf(current!) === key} sent={done.has(key)} onPress={() => setPicked(key)} />
                 </li>
               )
             })}

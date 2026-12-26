@@ -8,6 +8,7 @@ import { Value } from "../data/value"
 import { Empty, Loading } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Input } from "../ui/field"
+import { PrintButton } from "../blocks/sheet-tools"
 import { Split, useSplitWide } from "../blocks/split"
 import { Status } from "../ui/status"
 import { runHref } from "./model/screens.ts"
@@ -41,7 +42,7 @@ function Page({ doc }: { doc: NonNullable<Documents["open"]> }) {
           <Status status={doc.status} size={12} />
           <Link href={runHref(doc.run)} className="of-link">Open the run</Link>
         </p>
-        <Button small onPress={copy}>Copy text</Button>
+        <div className="of-actions"><Button small onPress={copy}>Copy text</Button><PrintButton small /></div>
       </header>
       <Value value={doc.value} look={doc.look} label={doc.title} />
     </article>

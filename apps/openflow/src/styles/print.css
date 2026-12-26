@@ -1,0 +1,39 @@
+/* Paper: black on white, no chrome, everything unfolded. The page scrolls in inner boxes on screen; here each grows. */
+@media print {
+  :root {
+    --panel: #fff !important; --plate: #fff !important; --groove: #bbb !important; --rail: #888 !important; --ink: #000 !important; --ink2: #444 !important; --on-ink: #fff !important; --hover: #eee !important;
+    --running: #000 !important; --waiting: #000 !important; --waiting-fill: #eee !important; --done: #000 !important; --failed: #000 !important;
+  }
+  @page { margin: 18mm 16mm; }
+  html, body, #root, #root div:not(.of-hidden), main, main section, main article, main aside { height: auto !important; max-height: none !important; min-height: 0 !important; overflow: visible !important; }
+  html, body { background: #fff !important; }
+  #root, #root > div, [data-testid="app-shell"], .of-main, .of-screen, .of-view, .of-view-scroll, .of-page { display: block !important; flex: none !important; }
+  .of-top, .of-tabs, .of-banner, .of-toast-place, .of-bar .tools, .of-bar .tabs, .of-rec-tools, .of-filters, .of-bulk, .of-sheet, .of-filter, .of-docs .search, .of-actions, dialog, .of-view .of-btn, .of-doc > header .of-btn, .of-fold > .of-more, .of-data .tick, .of-chart .readout, .of-block-more, .of-question, .of-screen:has(.of-doc) > .of-bar { display: none !important; }
+  .of-bar, .of-page, .of-column, .of-doc { padding: 0 !important; border: 0 !important; max-width: none !important; background: none !important; }
+  .of-bar { margin-bottom: 8mm; }
+  .of-fold-box.cut { -webkit-mask-image: none !important; mask-image: none !important; }
+  /* Beside an open document its list is only the way to it. */
+  .of-split-view { display: block !important; }
+  .of-split-view:has(.of-doc) > .list { display: none !important; }
+  .of-data { border: 0 !important; }
+  .of-data table { width: 100% !important; }
+  .of-data th, .of-data td { position: static !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .of-data thead th { overflow-wrap: normal; word-break: keep-all; }
+  .of-data .of-compact, .of-data .of-compact * { white-space: normal !important; max-width: none !important; }
+  #root .of-chart .plot { height: 60mm !important; min-height: 60mm !important; }
+  .of-chart .plot .picked { background: none !important; }
+  .of-chart span, .of-bars span, .of-stop, .of-count { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  tr, .of-figures > div, .of-chart, .of-card, .of-list > li, blockquote, pre { break-inside: avoid; }
+  h1, h2, h3, h4 { break-after: avoid; }
+  thead { display: table-header-group; }
+  /* A link on paper is its address. One that shows its address already says it once. */
+  main a[href^="https://"]:not(.of-value-link)::after { content: " (" attr(href) ")"; font-weight: 400; overflow-wrap: anywhere; }
+  .of-screen:has(> .of-report) > :not(.of-report) { display: none !important; }
+}
+.of-report { display: flex; flex-direction: column; gap: 7mm; }
+.of-report > header { padding-bottom: 5mm; border-bottom: 1px solid #000; }
+.of-report section { display: flex; flex-direction: column; gap: 2mm; }
+.of-report h1 { font-size: 24px; line-height: 30px; font-weight: 800; }
+.of-report h2 { font-size: 15px; line-height: 20px; font-weight: 800; }
+.of-report .facts { font-size: 13px; line-height: 18px; color: var(--ink2); }
+.of-sheet { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; margin-bottom: -8px; }

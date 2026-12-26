@@ -196,7 +196,7 @@ export type RecordNode = NodeBase & { type: "record"; action: RecordAction; kind
 export type FileAction = "read" | "write" | "append" | "list" | "move"
 /** `pdf` to `image` are read through a converter; `docx`, `pdf` and `html` are written from Markdown. */
 export type FileFormat = "text" | "json" | "yaml" | "csv" | "markdown" | "pdf" | "docx" | "xlsx" | "odt" | "image" | "html" | "eml" | "ics"
-export type FileColumn = { name: string; type: "string" | "number" | "boolean" | "date" | "datetime" | "json" }
+export type FileColumn = Look & { name: string; type: "string" | "number" | "boolean" | "date" | "datetime" | "json"; /** An empty cell is refused. */ required?: boolean; enum?: string[] }
 /** Reads and changes files under the run's folder: the project, or the worktree named by `worktree_of`. Exactly one of `path` and `glob`. */
 export type FileNode = NodeBase & { type: "file"; action: FileAction; path?: string; glob?: string; /** Left out: guessed from the name. */ format?: FileFormat; content?: Json; /** `move`: the new path, or with a `/` at the end the folder. */ to?: string; columns?: FileColumn[]; /** CSV without a first row of names. */ header?: boolean; delimiter?: string; worktree_of?: string; output?: OutputSchema; /** `write` of a document: a reference .docx, or for html a stylesheet. */ template?: string }
 

@@ -20,7 +20,7 @@ export function checkTable(columns: FileColumn[], value: Json, extra = false): C
     const unknown = extra ? undefined : Object.keys(row).find((key) => !names.includes(key))
     if (unknown !== undefined) return { problem: `${at} has no column "${unknown}": the columns are ${names.join(", ")}` }
     const out: Record<string, Json> = {}
-    for (const { name, type } of columns) {
+    for (const { name, type, required, enum: choices } of columns) {
       const cell = row[name] ?? null
       const read = typeof cell === "string" ? convert(type, cell)
         : cell === null ? { value: type === "string" ? "" : null }
@@ -28,6 +28,9 @@ export function checkTable(columns: FileColumn[], value: Json, extra = false): C
             : type === "string" && (typeof cell === "number" || typeof cell === "boolean") ? { value: String(cell) }
               : { problem: `${JSON.stringify(cell).slice(0, 40)} is not a ${type}` }
       if ("problem" in read) return { problem: `${at}, column "${name}": ${read.problem}` }
+      const empty = read.value === null || read.value === ""
+      if (empty && required) return { problem: `${at}, column "${name}": needs a value` }
+      if (!empty && choices && !choices.includes(String(read.value))) return { problem: `${at}, column "${name}": must be one of ${choices.join(", ")}` }
       out[name] = read.value
     }
     rows.push(out)

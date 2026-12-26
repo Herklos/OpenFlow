@@ -1,9 +1,11 @@
 // The domain file as the editor changes it. Every change edits the YAML text, so comments and unknown keys stay.
-import { isMap, isSeq, stringify, YAMLSeq, type Document } from "yaml"
+import { stringify } from "yaml"
 import type { Format, RunStatus, ScreenType } from "../../../../src/flow/types.ts"
-import { edit, isRaw, read, root, type Plain, type Raw } from "../edit/model/doc.ts"
+import * as ops from "../edit/file/ops.ts"
+import { isRaw, read, type Plain, type Raw } from "../edit/model/doc.ts"
 import { setField, type Path } from "../edit/model/fields.ts"
 
+export { valueAt } from "../edit/file/ops.ts"
 export type { Path, Plain, Raw }
 
 export const SCREENS: { type: ScreenType; name: string; hint: string }[] = [
@@ -50,63 +52,18 @@ export const screensOf = (data: Raw): Raw[] => (data.screens === undefined ? def
 export const itemsOf = raws
 export const idOf = (screen: Raw): string => (typeof screen.id === "string" ? screen.id : typeof screen.type === "string" ? screen.type : "")
 
-export function valueAt(data: Raw, path: Path): Plain | undefined {
-  return path.reduce<Plain | undefined>((value, key) => (Array.isArray(value) ? value[Number(key)] : isRaw(value) ? value[key] : undefined), data)
-}
-
 /** Writes the default screens into a file that has none, so one of them can be changed. */
 function written(source: string): string {
   return read(source)?.screens === undefined ? setField(source, { kind: "flow" }, ["screens"], defaults()) : source
 }
 
-export function set(source: string, path: Path, value: Plain | undefined): string {
-  return setField(path[0] === "screens" ? written(source) : source, { kind: "flow" }, path, value)
-}
+const ready = (source: string, path: Path): string => (path[0] === "screens" ? written(source) : source)
 
-function seqAt(doc: Document, path: Path, make: boolean): YAMLSeq | undefined {
-  let at: unknown = root(doc)
-  for (const [i, key] of path.entries()) {
-    const found: unknown = isMap(at) ? at.get(String(key), true) : isSeq(at) ? at.items[Number(key)] : undefined
-    if (i === path.length - 1) {
-      if (isSeq(found)) {
-        if (!found.items.length) found.flow = false
-        return found
-      }
-      if (!make || !isMap(at)) return undefined
-      const made = new YAMLSeq()
-      made.flow = false
-      at.set(doc.createNode(String(key)), made)
-      return made
-    }
-    at = found
-  }
-  return undefined
-}
+export const set = (source: string, path: Path, value: Plain | undefined): string => ops.setAt(ready(source, path), path, value)
 
-const onSeq = (source: string, path: Path, make: boolean, change: (seq: YAMLSeq, doc: Document) => void): string =>
-  edit(path[0] === "screens" ? written(source) : source, (doc) => {
-    const seq = seqAt(doc, path, make)
-    if (seq) change(seq, doc)
-  })
-
-export function append(source: string, path: Path, value: Plain): string {
-  return onSeq(source, path, true, (seq, doc) => {
-    const node = doc.createNode(value) as { flow?: boolean }
-    node.flow = JSON.stringify(value).length < 90
-    seq.add(node)
-  })
-}
-
-export function remove(source: string, path: Path, index: number): string {
-  return onSeq(source, path, false, (seq) => { seq.items.splice(index, 1) })
-}
-
-export function move(source: string, path: Path, from: number, to: number): string {
-  return onSeq(source, path, false, (seq) => {
-    if (from === to || from < 0 || to < 0 || from >= seq.items.length || to >= seq.items.length) return
-    seq.items.splice(to, 0, ...seq.items.splice(from, 1))
-  })
-}
+export const append = (source: string, path: Path, value: Plain): string => ops.append(ready(source, path), path, value)
+export const remove = (source: string, path: Path, index: number): string => ops.remove(ready(source, path), path, index)
+export const move = (source: string, path: Path, from: number, to: number): string => ops.move(ready(source, path), path, from, to)
 
 export function newScreen(type: ScreenType, data: Raw): Raw {
   const screens = screensOf(data)

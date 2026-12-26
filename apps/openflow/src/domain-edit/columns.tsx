@@ -4,16 +4,16 @@ import type { Ref } from "../edit/model/available.ts"
 import { CheckList } from "../edit/ui/controls"
 import { Button } from "../ui/button"
 import { Select } from "../ui/select"
-import { Errors, ExprField, Item, Order, problemsAt, Rest, SelectField, textAt, TextField, write } from "./fields"
+import { Errors, ExprField, Item, Order, problemsAt, Rest, SelectField, textAt, TextField, write } from "../edit/file/fields"
 import { append, blockChoices, FORMATS, freeName, idOf, itemsOf, listOf, move, remove, screenName, screensOf, STATUSES, valueAt, WIDTHS, type Path, type Plain } from "./model.ts"
-import type { DomainEditor } from "./use-domain-editor.ts"
+import type { FileEditor } from "../edit/file/use-file-editor.ts"
 
 /** Whether something is wrong inside the item, which keeps it open. */
-const under = (editor: DomainEditor, path: Path) => editor.problems.some((p) => p.path.startsWith(`${path.join(".")}.`))
+const under = (editor: FileEditor, path: Path) => editor.problems.some((p) => p.path.startsWith(`${path.join(".")}.`))
 
-type Props = { editor: DomainEditor; path: Path }
+type Props = { editor: FileEditor; path: Path }
 
-function useList(editor: DomainEditor, path: Path, noun: string) {
+function useList(editor: FileEditor, path: Path, noun: string) {
   const items = itemsOf(valueAt(editor.data, path))
   const act = (operation: (text: string) => string, label: string) => { editor.apply(operation, label); editor.seal() }
   return {

@@ -16,10 +16,12 @@ import { Segmented } from "../ui/segmented"
 import { TextLink } from "../ui/text"
 import { isMonth } from "../views/model/calendar.ts"
 import { KindList } from "./kind-list"
+import { CreateKind } from "../kind-edit/create-kind"
+import { KindEditScreen } from "../kind-edit/kind-editor"
+import { RecordProblems } from "./record-problems"
 import { useDebounced } from "./link-picker"
 import { ColumnPicker } from "./list/column-picker"
-import { startValues } from "./model/filters.ts"
-import { dateField, kindTitle, selfLink, tableColumns } from "./model/records.ts"
+import { dateField, kindTitle, kindWord, selfLink, tableColumns } from "./model/records.ts"
 import { NewRecord } from "./new-record"
 import { RecordsView } from "./list/records-view"
 import { askedWhere, useAskedFilters, useRecordFilters } from "./list/use-record-filters.ts"
@@ -50,17 +52,18 @@ function KindScreen({ kind }: { kind: KindDef }) {
   const panel = useFilterPanel()
   const cols = tableColumns(kind, data?.records ?? [], params.cols?.split(","))
   const title = kindTitle(kind)
-  const add = <Button kind="primary" disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setAdding(true)}>New {kind.name}</Button>
+  const add = <Button kind="primary" disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setAdding(true)}>New {kindWord(kind.name)}</Button>
   return (
     <div className="of-screen">
       <div className="of-bar of-rec-bar">
         <div className="name">
           <h1>{title}</h1>
-          <div className="meta"><TextLink href="/records">All records</TextLink>{kind.description ? <span>{kind.description}</span> : null}</div>
+          <div className="meta"><TextLink href="/records">All records</TextLink><TextLink href={`/records?kind=${encodeURIComponent(kind.name)}&edit=1`}>Edit the kind</TextLink>{kind.description ? <span>{kind.description}</span> : null}</div>
         </div>
         <div className="tools">
           <Segmented label="View" value={view} onChange={(next) => router.setParams({ view: next })} options={views.map((v) => ({ value: v, label: VIEW_NAMES[v] }))} />
           <div className="search"><Input label={`Search ${title.toLowerCase()}`} placeholder="Search" value={text} onChange={setText} /></div>
+          {filters.mine ? <Button pressed={filters.mine.on} onPress={filters.mine.toggle}>Mine</Button> : null}
           <FilterButton open={panel.open} count={filters.words.length} controls={panel.id} onPress={panel.toggle} />
           {view === "table" ? <Button onPress={() => setPicking(true)}>Columns</Button> : null}
           <TextLink href={`/import?kind=${encodeURIComponent(kind.name)}`}>Import</TextLink>
@@ -69,11 +72,7 @@ function KindScreen({ kind }: { kind: KindDef }) {
       </div>
       <FilterPanel id={panel.id} open={panel.open} fields={filters.fields} value={filters.value} words={filters.words} onChange={filters.change} />
       {found.error ? <LoadError error={found.error} /> : null}
-      {data?.problems.length ? (
-        <ul className="of-rec-problems" aria-label="Problems">
-          {data.problems.map((p) => <li key={p.file}>Problem in {p.file}: {p.message}</li>)}
-        </ul>
-      ) : null}
+      {data ? <RecordProblems kind={kind} problems={data.problems} /> : null}
       {!data && !found.error ? <div className="of-view-scroll"><div className="of-column"><Loading lines={5} /></div></div> : null}
       {data && !data.records.length ? (
         <div className="of-view-scroll"><div className="of-column">
@@ -90,29 +89,34 @@ function KindScreen({ kind }: { kind: KindDef }) {
         />
       ) : null}
       <ColumnPicker kind={kind} open={picking} all={cols.all} shown={cols.shown} onChange={(next) => router.setParams({ cols: next.join(",") || undefined })} onClose={() => setPicking(false)} />
-      <NewRecord kind={kind} start={startValues(filters.value)} open={adding} onClose={() => setAdding(false)} />
+      <NewRecord kind={kind} start={filters.start} open={adding} onClose={() => setAdding(false)} />
     </div>
   )
 }
 
 export function RecordsScreen() {
   const flow = useFlow()
-  const { kind: wanted = "" } = useLocalSearchParams<{ kind?: string }>()
+  const router = useRouter()
+  const { kind: wanted = "", edit } = useLocalSearchParams<{ kind?: string; edit?: string }>()
+  const [making, setMaking] = useState(false)
   const found = useResource<KindsPayload>(flow.client, "/kinds?counts=1", `${recordsKey(flow.live)}.${flow.live.flows}`)
   const kinds = found.data?.kinds
   const chosen = kinds?.find((k) => k.name === wanted)
+  if (chosen && edit) return <KindEditScreen name={chosen.name} onExit={() => (chosen.def ? router.setParams({ edit: undefined }) : router.replace("/records"))} />
   if (chosen?.def) return <KindScreen key={chosen.name} kind={chosen.def} />
+  const create = <Button disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setMaking(true)}>New kind of record</Button>
   return (
     <div className="of-page">
       <div className="of-column">
         <section aria-labelledby="h-records">
-          <div className="of-section-head"><h1 id="h-records">Records</h1></div>
+          <div className="of-section-head"><h1 id="h-records">Records</h1>{kinds?.length ? create : null}</div>
           {found.error ? <LoadError error={found.error} /> : null}
           {!kinds && !found.error ? <Loading /> : null}
           {kinds && wanted ? <p className="of-note" role="status">There is no kind called {wanted} that can be shown. Pick one below.</p> : null}
-          {kinds ? <KindList kinds={sortByTitle(kinds.map((k) => ({ ...k, title: k.def?.title })))} /> : null}
+          {kinds ? <KindList kinds={sortByTitle(kinds.map((k) => ({ ...k, title: k.def?.title })))} create={create} /> : null}
         </section>
       </div>
+      <CreateKind key={String(making)} open={making} kinds={kinds ?? []} onClose={() => setMaking(false)} />
     </div>
   )
 }

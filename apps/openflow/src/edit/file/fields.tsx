@@ -1,22 +1,22 @@
-// Controls bound to one value of the domain file, with the problems that belong to it.
+// Controls bound to one value of the file, with the problems that belong to it.
 import { useRef, useState, type ReactNode } from "react"
-import type { Problem } from "../../../../src/flow/types.ts"
-import type { Ref } from "../edit/model/available.ts"
-import { at } from "../edit/model/problems.ts"
-import { RefPicker, Setting } from "../edit/ui/controls"
-import { Button, Input, Select, TextArea, type SelectOption } from "../ui"
-import { set, valueAt, type Path, type Plain } from "./model.ts"
-import type { DomainEditor } from "./use-domain-editor.ts"
+import type { Problem } from "../../../../../src/flow/types.ts"
+import type { Ref } from "../model/available.ts"
+import { at } from "../model/problems.ts"
+import { RefPicker, Setting } from "../ui/controls"
+import { Button, Input, Select, TextArea, type SelectOption } from "../../ui"
+import { valueAt, type Path, type Plain } from "./ops.ts"
+import type { FileEditor } from "./use-file-editor.ts"
 
-export type Where = { editor: DomainEditor; path: Path }
+export type Where = { editor: FileEditor; path: Path }
 
-export const textAt = (editor: DomainEditor, path: Path): string => {
+export const textAt = (editor: FileEditor, path: Path): string => {
   const value = valueAt(editor.data, path)
   return value === undefined || value === null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value)
 }
-export const problemsAt = (editor: DomainEditor, path: Path): Problem[] => at(editor.problems, undefined, path.join("."))
-export const write = (editor: DomainEditor, path: Path, value: Plain | undefined, label?: string) =>
-  editor.apply((text) => set(text, path, value), label ?? `Edit ${String(path[path.length - 1])}`, path.join("."))
+export const problemsAt = (editor: FileEditor, path: Path): Problem[] => at(editor.problems, undefined, path.join("."))
+export const write = (editor: FileEditor, path: Path, value: Plain | undefined, label?: string) =>
+  editor.apply((text) => editor.set(text, path, value), label ?? `Edit ${String(path[path.length - 1])}`, path.join("."))
 
 /** The problems of `path` that no field below shows: the map itself, and keys the form does not have. */
 export function Rest({ editor, path, known }: Where & { known: string[] }) {
@@ -85,12 +85,12 @@ export function ExprField({ editor, path, label, hint, placeholder, refs, from }
 }
 
 /** A value that is committed when the field is left, so a half-typed name never renames anything. */
-export function CommitField({ value, label, hint, problems, onCommit }: { value: string; label: string; hint?: string; problems?: Problem[]; onCommit: (next: string) => void }) {
+export function CommitField({ value, label, hint, placeholder, plain, disabled, problems, onCommit }: { placeholder?: string; /** Words, not a name in a file. */ plain?: boolean; disabled?: boolean; value: string; label: string; hint?: string; problems?: Problem[]; onCommit: (next: string) => void }) {
   const [typed, setTyped] = useState<string | null>(null)
   const commit = () => { if (typed !== null && typed !== value) onCommit(typed); setTyped(null) }
   return (
     <Setting label={label} hint={hint} problems={problems} onBlur={commit}>
-      <Input mono value={typed ?? value} onChange={setTyped} onEnter={commit} />
+      <Input mono={!plain} placeholder={placeholder} disabled={disabled} value={typed ?? value} onChange={setTyped} onEnter={commit} />
     </Setting>
   )
 }

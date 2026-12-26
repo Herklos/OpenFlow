@@ -22,7 +22,9 @@ import { Status } from "../ui/status"
 import { Text, TextLink } from "../ui/text"
 import { StoppedProviders } from "../settings/kit/stopped-providers"
 import { NodePanel } from "./node-panel"
-import { RunSummaryPanel } from "./run-summary"
+import { PrintButton } from "../blocks/sheet-tools"
+import { RunReport } from "./run/run-report"
+import { RunSummaryPanel } from "./run/run-summary"
 
 const ACTIONS: Record<RunAction, { label: string; done: string }> = {
   cancel: { label: "Cancel run", done: "Cancelling the run." },
@@ -69,6 +71,7 @@ function Header({ run }: { run: RunState }) {
             {ACTIONS[action].label}
           </Button>
         ))}
+        <PrintButton />
       </div>
       <ResendDialog gesture={gesture} />
       <Dialog open={asking && actions.includes("cancel")} onClose={() => setAsking(false)} title="Cancel this run?" focusSelector="[data-testid=keep-run]">
@@ -104,6 +107,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
   return (
     <div className="of-screen">
       <Header run={run} />
+      <RunReport run={shown} />
       {run.status === "paused" && run.pause?.reason === "provider" ? <div className="of-run-stopped"><StoppedProviders only={run.pause.providers} /></div> : null}
       <div className="of-split">
         <GraphView def={run.def} run={shown} selected={node ? { kind: "node", id: node.id } : null} onSelect={(next) => setPicked(next?.kind === "node" ? next.id : "")} />

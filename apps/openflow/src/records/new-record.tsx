@@ -6,7 +6,7 @@ import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
 import { untouched } from "../model/inputs.ts"
 import { createGesture, errorFields, startWith, type Draft, type Errors } from "./model/form.ts"
-import { recordHref } from "./model/records.ts"
+import { kindWord, recordHref } from "./model/records.ts"
 import { RecordForm } from "./record-form"
 import { useRecordGesture } from "./use-record-gesture.ts"
 
@@ -25,7 +25,7 @@ function NewForm({ kind, start, onClose }: { kind: KindDef; start?: Record<strin
     if (!made.gesture) return
     setBusy(true)
     setRefused("")
-    const sent = await send(made.gesture, `Created the ${kind.name}.`)
+    const sent = await send(made.gesture, `Created the ${kindWord(kind.name)}.`)
     setBusy(false)
     if (!sent.ok) return setRefused(sent.message)
     onClose()
@@ -38,7 +38,7 @@ function NewForm({ kind, start, onClose }: { kind: KindDef; start?: Record<strin
       {blocked ? <p className="of-note">{blocked}</p> : null}
       <div className="of-rec-actions">
         <Button kind="quiet" onPress={onClose}>Cancel</Button>
-        <Button kind="primary" busy={busy} disabled={Boolean(blocked)} onPress={() => { void create() }}>Create {kind.name}</Button>
+        <Button kind="primary" busy={busy} disabled={Boolean(blocked)} onPress={() => { void create() }}>Create {kindWord(kind.name)}</Button>
       </div>
     </div>
   )
@@ -46,7 +46,7 @@ function NewForm({ kind, start, onClose }: { kind: KindDef; start?: Record<strin
 
 export function NewRecord({ kind, start, open, onClose }: { kind: KindDef; /** Values it starts with. */ start?: Record<string, Json>; open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onClose={onClose} title={`New ${kind.name}`} testID="new-record" wide>
+    <Dialog open={open} onClose={onClose} title={`New ${kindWord(kind.name)}`} testID="new-record" wide>
       <NewForm kind={kind} start={start} onClose={onClose} />
     </Dialog>
   )

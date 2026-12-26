@@ -2,6 +2,7 @@
 import type { Look } from "../../../../../src/flow/types.ts"
 import type { ScreenPayload } from "../../../../../src/flow/web/contract.ts"
 import { valueText } from "../../data/format.ts"
+import type { Cell } from "../../data/sheet.ts"
 import type { Column, Row } from "../../blocks/bars.tsx"
 import type { FigureItem } from "../../blocks/figures.tsx"
 
@@ -37,8 +38,13 @@ const records = (n: number) => `${n} ${n === 1 ? "record" : "records"}`
 
 export function chartTitle(screen: Figures): string {
   if (!screen.by || !screen.measure) return ""
-  return `${screen.measure.title} by ${screen.by.every ?? screen.by.title.toLowerCase()}${screen.by.every ? ` of ${screen.by.title.toLowerCase()}` : ""}`
+  // The title of a date field is often a verb, "Arrives" or "Due", which "by month of" does not take.
+  return `${screen.measure.title} by ${screen.by.every ? `${screen.by.every} (${screen.by.title})` : screen.by.title.toLowerCase()}`
 }
+
+/** The groups of the chart as rows, with the values as numbers. */
+export const figureSheet = (screen: Figures): Cell[][] =>
+  [[screen.by?.title ?? "", screen.measure?.title ?? ""], ...(screen.groups ?? []).map((g): Cell[] => [g.title, g.value])]
 
 const counted = (screen: Figures) => screen.measure?.title === "Count"
 const largest = (groups: Group[]) => Math.max(0, ...groups.map((g) => Math.abs(g.value ?? 0)))

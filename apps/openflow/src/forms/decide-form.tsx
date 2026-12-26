@@ -4,7 +4,9 @@ import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useRunStates } from "../api/use-graphs.ts"
+import { useMe } from "../api/use-local.ts"
 import { useNow } from "../api/use-now.ts"
+import { isMine } from "../model/reader/me.ts"
 import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
@@ -21,12 +23,13 @@ import "../styles/data.css"
 
 function RequestFacts({ request }: { request: NeedItem["request"] }) {
   const now = useNow()
+  const me = useMe()
   const due = dueInfo(request, now)
   const auto = autoText(request, now)
   if (!request.assignee && !due && !auto) return null
   return (
     <p className="of-asked">
-      {request.assignee ? <span>For {request.assignee}</span> : null}
+      {request.assignee ? <span>{isMine(request.assignee, me) ? "For you" : `For ${request.assignee}`}</span> : null}
       {due ? <span className={due.late ? "late" : undefined} title={due.title}>{due.text}</span> : null}
       {auto ? <span>{auto}</span> : null}
     </p>
