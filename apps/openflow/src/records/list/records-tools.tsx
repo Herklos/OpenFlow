@@ -3,6 +3,7 @@ import { useState } from "react"
 import { FilterButton, FilterPanel, useFilterPanel } from "../../blocks/filters"
 import { useFlow } from "../../api/live.tsx"
 import { Button } from "../../ui/button"
+import { TextLink } from "../../ui/text"
 import { kindWord, type RecordsData } from "../model/records.ts"
 import { NewRecord } from "../new-record"
 import { useRecordFilters } from "./use-record-filters.ts"
@@ -18,6 +19,7 @@ export function RecordsTools({ data }: { data: RecordsData }) {
     <>
       <div className="of-rec-tools">
         {filters.mine ? <Button pressed={filters.mine.on} onPress={filters.mine.toggle}>Mine</Button> : null}
+        {data.view === "calendar" ? <TextLink href="/settings?section=calendar" label="Subscribe in a calendar program">Subscribe</TextLink> : null}
         <FilterButton open={panel.open} count={filters.words.length} controls={panel.id} onPress={panel.toggle} />
         <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setAdding(true)}>New {kindWord(kind.name)}</Button>
       </div>

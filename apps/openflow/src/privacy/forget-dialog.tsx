@@ -15,14 +15,14 @@ import { Dialog } from "../ui/dialog"
 import { Switch } from "../ui/field"
 import { TextLink } from "../ui/text"
 import { runHref } from "../views/model/screens.ts"
-import { caseCount, foundBy, goes, linksOf, recordOf } from "./model.ts"
+import { caseCount, foundBy, goes, linksOf, recordOf, runOf } from "./model.ts"
 import "../styles/privacy.css"
 
 /** Long lists are folded, so what is asked stays in sight. */
 const SHORT = 4
 
 function Files({ label, paths }: { label: string; paths: string[] }) {
-  const list = <ul className="of-forget-files" aria-label={label}>{paths.map((path) => { const id = recordOf(path); return <li key={path}>{id && !path.endsWith(".jsonl") ? <TextLink href={recordHref(id)}>{id}</TextLink> : <code>{path}</code>}</li> })}</ul>
+  const list = <ul className="of-forget-files" aria-label={label}>{paths.map((path) => { const id = recordOf(path); const run = runOf(path); return <li key={path}>{run ? <TextLink href={runHref(run)}>{run}</TextLink> : id && !path.endsWith(".jsonl") ? <TextLink href={recordHref(id)}>{id}</TextLink> : <code>{path}</code>}</li> })}</ul>
   return paths.length > SHORT ? <Disclosure summary={plural(paths.length, "file")}>{list}</Disclosure> : list
 }
 
@@ -42,8 +42,17 @@ function Plan({ plan, kind, cases, onCases }: { plan: ForgetPlanPayload; kind?: 
   const titleOf = (name: string) => (kind ? fieldTitle(kind, name) : name)
   const { cleared, stuck } = linksOf(plan)
   const held = caseCount(plan)
+  const titles = useFlowTitles()
+  const flowOf = (run: string) => plan.runs.find((r) => r.id === run)?.flow ?? "Run"
   return (
     <div className="of-forget">
+      {plan.cancels.length ? (
+        <section>
+          <h3>Cancelled first</h3>
+          <p>{plan.cancels.length === 1 ? "A run that is not finished holds it, and is" : "Runs that are not finished hold it, and are"} cancelled before anything is removed. To finish the work instead, close this and answer what waits.</p>
+          <ul>{plan.cancels.map((run) => <li key={run}><TextLink href={runHref(run)}>{titles[flowOf(run)] ?? flowOf(run)}</TextLink> <code>{run}</code></li>)}</ul>
+        </section>
+      ) : null}
       <section>
         <h3>Removed for good</h3>
         <ul>{goes(plan).map((line) => <li key={line}>{line}</li>)}</ul>
@@ -57,10 +66,11 @@ function Plan({ plan, kind, cases, onCases }: { plan: ForgetPlanPayload; kind?: 
           <Files label="Files of cases" paths={plan.cases.map((c) => c.path)} />
         </section>
       ) : null}
-      {plan.kept.length || stuck.length ? (
+      {plan.kept.length || stuck.length || plan.may.length ? (
         <section>
           <h3>Left for you to look at</h3>
           {plan.kept.length ? <><p>These mention the person or were given to an agent. They are not changed.</p><Files label="Files left as they are" paths={plan.kept.map((f) => f.path)} /></> : null}
+          {plan.may.length ? <><p>These may mention the person: they hold only words that others share, such as the title. They are not changed.</p><Files label="May mention the person" paths={plan.may.map((f) => f.path)} /></> : null}
           {stuck.length ? <p>{stuck.map((l) => l.id).join(", ")} must have a link, so {stuck.length === 1 ? "it keeps" : "they keep"} the id.</p> : null}
         </section>
       ) : null}
@@ -82,11 +92,13 @@ function Body({ id, kind, onClose, onDone }: { id: string; kind?: KindDef; onClo
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState("")
   const plan = found.data
+  // Runs that are going can be cancelled with it. A damaged journal has to be repaired first.
+  const stuck = plan?.runs.some((r) => r.damaged)
   const forget = async () => {
     setBusy(true)
     setRefused("")
     try {
-      const sent = await flow.client.gesture({ type: "forget", id, plan: plan!.plan, ...(cases ? { cases } : {}) })
+      const sent = await flow.client.gesture({ type: "forget", id, plan: plan!.plan, ...(cases ? { cases } : {}), ...(plan!.cancels.length ? { cancel: true } : {}) })
       flow.say(sent.queued ? "Queued. It applies when a host is running." : `Forgot ${id}.`)
       flow.refresh()
       onDone()
@@ -101,17 +113,17 @@ function Body({ id, kind, onClose, onDone }: { id: string; kind?: KindDef; onClo
     <div className="of-stack" style={{ gap: 16 }}>
       {found.error ? <LoadError error={found.error} /> : null}
       {!plan && !found.error ? <Loading lines={5} /> : null}
-      {plan?.blocked ? (
+      {plan && stuck ? (
         <div className="of-forget">
-          <p role="alert"><b>It can not be forgotten yet.</b> {plan.runs.some((r) => r.going) ? "These runs hold it and are not finished. Answer or cancel them first." : plan.blocked}</p>
-          <Runs plan={{ ...plan, runs: plan.runs.filter((r) => r.going || r.damaged) }} />
+          <p role="alert"><b>It can not be forgotten yet.</b> The journal of a run that holds it is damaged. Repair it with <code>openflow repair</code> and the id of the run.</p>
+          <Runs plan={{ ...plan, runs: plan.runs.filter((r) => r.damaged) }} />
         </div>
       ) : plan ? <Plan plan={plan} kind={kind} cases={cases} onCases={setCases} /> : null}
       {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
       <div className="of-rec-actions">
-        <Button kind="quiet" onPress={onClose}>{plan?.blocked ? "Close" : "Cancel"}</Button>
-        {plan?.blocked ? <Button onPress={() => setLook((n) => n + 1)}>Look again</Button>
-          : <Button kind="danger" busy={busy} disabled={!plan || found.loading || Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void forget() }}>Forget {id}</Button>}
+        <Button kind="quiet" onPress={onClose}>{stuck ? "Close" : "Cancel"}</Button>
+        {stuck ? <Button onPress={() => setLook((n) => n + 1)}>Look again</Button>
+          : <Button kind="danger" busy={busy} disabled={!plan || found.loading || Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void forget() }}>{plan?.cancels.length ? `Cancel ${plural(plan.cancels.length, "run")} and forget ${id}` : `Forget ${id}`}</Button>}
       </div>
     </div>
   )

@@ -38,7 +38,7 @@ export const linksOf = (plan: ForgetPlanPayload) => ({ cleared: plan.links.filte
 
 /** How the person is found: the names of the fields and their number of values, never the values themselves. */
 export function foundBy(plan: ForgetPlanPayload, titleOf: (field: string) => string): string {
-  const names = [...new Set(plan.values.map((v) => (v.label === "record id" ? "its id" : v.label === "title" ? "its title" : titleOf(v.label))))]
+  const names = [...new Set(plan.values.filter((v) => !v.weak).map((v) => (v.label === "record id" ? "its id" : v.label === "title" ? "its title" : titleOf(v.label))))]
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0] ?? ""
 }
 
@@ -55,4 +55,14 @@ export const recordOf = (path: string) => /^\.flows\/records\/[^/]+\/([A-Z][A-Z0
 
 export const caseCount = (plan: ForgetPlanPayload) => plan.cases.reduce((n, c) => n + c.cases.length, 0)
 
-export const nothingAbout = (found: AboutPayload) => !found.records.length && !found.runs.length && !found.files.length
+/** What holds the text beside records and runs, by the kind of place. */
+export const otherPlaces = (found: AboutPayload): { title: string; paths: string[] }[] => [
+  { title: "What agents look things up in", paths: found.knowledge },
+  { title: "Evaluations", paths: found.evals },
+  { title: "Other files", paths: found.files },
+].filter((place) => place.paths.length)
+
+/** A run among files, by its id. */
+export const runOf = (path: string) => /^\.flows\/runs\/(r-[0-9a-f-]+)$/.exec(path)?.[1]
+
+export const nothingAbout = (found: AboutPayload) => !found.records.length && !found.runs.length && !otherPlaces(found).length

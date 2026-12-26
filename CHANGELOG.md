@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Web page: Settings, Calendar sets the working days, the hours and the holidays, and makes the addresses with which a calendar program on the same computer follows the dates of the domains.
+- Web page: Settings, Connections shows the programs named to read and write documents.
+- Web page: Forget cancels the runs that are not finished, names them first, and lists what may mention the person.
+
+### Fixed
+- The server passed on an answer without the time of the question it was read from, so an answer from the page to a question that had changed was taken. It is refused now, as `stale`.
+- Forgetting with `cancel` was refused while a host was running.
+- What is held about someone also lists the knowledge indexes and evaluations that hold the text.
+
 ## 0.18.0 - 2026-12-26
 
 ### Added

@@ -19,7 +19,7 @@ import { Field, Input } from "../ui/field"
 import { TextLink } from "../ui/text"
 import { runHref } from "../views/model/screens.ts"
 import { ForgetDialog } from "./forget-dialog"
-import { nothingAbout, whyDue } from "./model.ts"
+import { nothingAbout, otherPlaces, whyDue } from "./model.ts"
 import "../styles/privacy.css"
 
 type Target = { id: string; title?: string; kind: string }
@@ -56,11 +56,12 @@ function Due({ kinds, onForget }: { kinds: Map<string, KindDef>; onForget: (targ
 
 function Found({ found, kinds, onForget }: { found: AboutPayload; kinds: Map<string, KindDef>; onForget: (target: Target) => void }) {
   const titles = useFlowTitles()
+  const places = otherPlaces(found)
   if (nothingAbout(found)) return <p className="of-note" role="status">Nothing here holds "{found.text}". Other ways to write it are not found: try an email address or a part of the name.</p>
   return (
     <div className="of-about">
       <div className="of-actions">
-        <p role="status">{plural(found.records.length, "record")}, {plural(found.runs.length, "run")} and {plural(found.files.length, "other file")} hold "{found.text}".</p>
+        <p role="status">{plural(found.records.length, "record")}, {plural(found.runs.length, "run")} and {plural(places.reduce((n, p) => n + p.paths.length, 0), "file")} hold "{found.text}".</p>
         <Button small onPress={() => saveText(`about ${found.text}`, "json", JSON.stringify(found, null, 2))}>Save for the person who asks</Button>
       </div>
       {found.records.length ? (
@@ -91,7 +92,7 @@ function Found({ found, kinds, onForget }: { found: AboutPayload; kinds: Map<str
           ))}
         </ul>
       ) : null}
-      {found.files.length ? <Disclosure summary={plural(found.files.length, "other file")}><ul className="of-forget-files">{found.files.map((path) => <li key={path}><code>{path}</code></li>)}</ul></Disclosure> : null}
+      {places.map(({ title, paths }) => <Disclosure key={title} summary={`${title}, ${plural(paths.length, "file")}`}><ul className="of-forget-files">{paths.map((path) => <li key={path}><code>{path}</code></li>)}</ul></Disclosure>)}
     </div>
   )
 }

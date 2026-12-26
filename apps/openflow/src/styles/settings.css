@@ -137,3 +137,10 @@
   .of-conditions .parts { grid-column: 1 / -1; grid-row: 2; grid-template-columns: minmax(0, 1fr); }
   .of-conditions .error { grid-column: 1 / -1; }
 }
+.of-week { display: flex; flex-wrap: wrap; gap: 6px; }
+.of-settings-group h3 { margin-top: 8px; font-size: 13px; line-height: 18px; font-weight: 800; }
+.of-settings-group code { font-family: var(--mono); font-size: 12px; }
+.of-holidays { max-width: 480px; }
+.of-holiday-new { align-items: flex-end; }
+.of-holiday-new .of-field { width: 170px; }
+.of-addresses li { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; min-width: 0; }

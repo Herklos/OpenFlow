@@ -12,6 +12,7 @@ import { CopyLine } from "./kit/copy-line"
 import { Disclosure } from "./kit/disclosure"
 import { FlowLinks } from "./kit/flow-links"
 import { StateWord } from "./kit/state-word"
+import { Converters } from "./project/converters"
 import { useFresh } from "./use-fresh.ts"
 
 function Test({ connection, onTested }: { connection: ConnectionRow; onTested: (row: ConnectionRow) => void }) {
@@ -94,6 +95,7 @@ export function ConnectionsSection() {
           <CopyLine block text={EXAMPLE_YAML} label="the example connection" />
         </>
       )}
+      <Converters />
     </>
   )
 }

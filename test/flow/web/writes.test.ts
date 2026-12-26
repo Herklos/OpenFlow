@@ -118,7 +118,10 @@ test("with a host the engine's answer comes back", async () => {
   assert.match(choice.json.message, /choose one of: approve, reject/)
   assert.equal((await send({ type: "cancel", run: "r-nope" })).status, 404)
 
-  assert.equal((await send({ type: "decide", run, node: "ask", choice: "approve" })).status, 200)
+  const old = await send({ type: "decide", run, node: "ask", choice: "approve", since: "2020-01-01T00:00:00.000Z" })
+  assert.deepEqual([old.status, old.json.error], [409, "stale"], "an answer to another question than the one that waits")
+  const { since } = (await call(web, "/api/flow/needs")).json.needs.find((n: { run: string }) => n.run === run).request
+  assert.equal((await send({ type: "decide", run, node: "ask", choice: "approve", since })).status, 200)
   await host.engine.idle(run)
   const state = (await call(web, `/api/flow/runs/${run}`)).json.run
   assert.equal(state.status, "succeeded")

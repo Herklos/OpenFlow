@@ -1,6 +1,7 @@
 // /settings?section=: what flows may spend, who runs their agents and how well, and which outside services they reach.
 import { useLocalSearchParams, useRouter } from "expo-router"
 import { Segmented } from "../ui/segmented"
+import { CalendarSection } from "./calendar/calendar-section"
 import { ConnectionsSection } from "./connections-section"
 import { EvalsSection } from "./evals/evals-section"
 import { KnowledgeSection } from "./project/knowledge-section"
@@ -21,6 +22,7 @@ const SECTIONS = [
   { value: "knowledge", label: "Knowledge", view: KnowledgeSection },
   { value: "rules", label: "Rules", view: RulesSection },
   { value: "notices", label: "Notices", view: NoticesSection },
+  { value: "calendar", label: "Calendar", view: CalendarSection },
   { value: "privacy", label: "Personal data", view: PrivacySection },
   { value: "connections", label: "Connections", view: ConnectionsSection },
   { value: "you", label: "You", view: YouSection },

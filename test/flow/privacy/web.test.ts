@@ -42,3 +42,21 @@ test("due records with why, the plan of a forget, and a gesture refused when the
   assert.equal(done.status, 200, done.body)
   assert.ok(!existsSync(join(p.root, ".flows/records/candidate/CAN-1.md")))
 })
+
+test("the page cancels the runs that hold the person and forgets, with the host at work", async (t) => {
+  const p = hiring(t)
+  const host = await startHost({ root: p.root, log: () => {} })
+  t.after(() => host.close())
+  const web = await serve(p.root)
+  const send = (gesture: object) => call(web, "/api/flow/gesture", { method: "POST", body: { gesture } })
+  const { run } = (await send({ type: "start", flow: "screen", inputs: { candidate: "CAN-1" } })).json
+  await host.engine.idle(run)
+
+  const shown = (await call(web, "/api/flow/records/CAN-1/forget")).json
+  assert.deepEqual(shown.cancels, [run])
+  assert.equal((await send({ type: "forget", id: "CAN-1", plan: shown.plan })).json.error, "run_going")
+  const done = await send({ type: "forget", id: "CAN-1", plan: shown.plan, cancel: true })
+  assert.equal(done.status, 200, done.body)
+  assert.equal((await call(web, `/api/flow/runs/${run}`)).json.run.status, "cancelled")
+  assert.ok(!existsSync(join(p.root, ".flows/records/candidate/CAN-1.md")))
+})
