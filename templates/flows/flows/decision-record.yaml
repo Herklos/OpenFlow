@@ -41,6 +41,9 @@ nodes:
 
       Draft:
       {{ nodes.draft.output.text }}
+
+      What you asked for in the version before (empty the first time):
+      {{ nodes.critique.output.verdict == 'reject' ? nodes.critique.output.notes : '' }}
     output:
       type: object
       required: [verdict, notes]
