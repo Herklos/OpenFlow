@@ -122,10 +122,12 @@ test("the log is read by byte offset without cutting a character", async () => {
   const text = "ab€😀"
   const bytes = Buffer.from(text)
   writeFileSync(path, bytes.subarray(0, 4))
-  assert.deepEqual(readLog(path, 0), { text: "ab", next: 2, size: 4 })
+  assert.ok(Date.now() - Date.parse(readLog(path, 0).at!) < 60_000, "when it was last written to")
+  const read = (offset: number) => { const { at: _at, ...rest } = readLog(path, offset); return rest }
+  assert.deepEqual(read(0), { text: "ab", next: 2, size: 4 })
   appendFileSync(path, bytes.subarray(4))
-  assert.deepEqual(readLog(path, 2), { text: "€😀", next: bytes.length, size: bytes.length })
-  assert.deepEqual(readLog(path, 999), { text: "", next: bytes.length, size: bytes.length })
+  assert.deepEqual(read(2), { text: "€😀", next: bytes.length, size: bytes.length })
+  assert.deepEqual(read(999), { text: "", next: bytes.length, size: bytes.length })
   for (let end = 0; end <= bytes.length; end++) {
     const part = bytes.subarray(0, end)
     assert.ok(text.startsWith(part.subarray(0, wholeLength(part)).toString()))

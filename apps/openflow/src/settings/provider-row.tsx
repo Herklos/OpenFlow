@@ -1,3 +1,4 @@
+import { useFlow } from "../api/live.tsx"
 import { CopyLine } from "./kit/copy-line"
 import { Disclosure } from "./kit/disclosure"
 import { FlowLinks } from "./kit/flow-links"
@@ -16,7 +17,8 @@ function SignIn({ provider }: { provider: Offer }) {
 }
 
 export function ProviderRow({ provider }: { provider: Offer }) {
-  const state = providerState(provider)
+  const { suspended } = useFlow()
+  const state = providerState(provider, suspended.find((s) => s.provider === provider.id))
   // What a flow needs now is said without opening the row.
   const needed = !provider.signed_in && provider.flows.length > 0
   return (

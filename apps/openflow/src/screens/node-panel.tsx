@@ -8,7 +8,7 @@ import { Proposals } from "../forms/proposals"
 import { Talk } from "../forms/talk"
 import { ResendDialog } from "../forms/resend-dialog"
 import { elapsed, plural, usageText } from "../model/format.ts"
-import { errorText, needItem, nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
+import { needItem, nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
 import { canRetryFrom } from "../model/status.ts"
 import { runKey } from "../model/stream.ts"
 import { Button } from "../ui/button"
@@ -20,6 +20,7 @@ import { PartLogs } from "./part-logs"
 import { filesOf } from "./model/files.ts"
 import { decided, NodeOutput } from "./node-output"
 import { RunFiles } from "./run-files"
+import { Attempts, Trouble } from "./run/attempts"
 import { ToolCalls } from "./tool-calls"
 
 function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: NeedItem[]): NeedItem[] {
@@ -36,7 +37,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
   const flow = useFlow()
   const gesture = useGesture()
   const { send, busy, error } = gesture
-  const clock = useNow(!past && (state.status === "running" || state.status === "waiting"))
+  const clock = useNow(!past && (["running", "waiting", "retrying"].includes(state.status)))
   const now = at ?? clock
   const waiting = state.status === "waiting" || state.status === "interrupted"
   // A conversation is drawn as one, also when the agent is to speak or when it has ended.
@@ -67,7 +68,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
   const eachItem = Boolean(node.for_each && state.items?.total)
   const failed = eachItem ? state.items!.failed : 0
   const log = (index: number | undefined) => (state.visit && (node.type === "agent" || node.type === "script")
-    ? <LogTail run={run.id} node={node.id} visit={state.visit} index={index} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} output={node.for_each || index !== undefined ? undefined : state.output} />
+    ? <LogTail run={run.id} node={node.id} visit={state.visit} index={index} agent={node.type === "agent"} active={!past && state.status === "running"} revision={runKey(flow.live, run.id)} output={node.for_each || index !== undefined ? undefined : state.output} />
     : null)
   return (
     <div className="of-panel-body">
@@ -92,12 +93,9 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
         ))}
       </dl>
       {state.error ? (
-        <section>
-          <h3>Error</h3>
-          <Text size={13} tone="failed">{errorText(state.error)}</Text>
-          <Text size={12} tone="ink2" mono>{state.error.code}</Text>
-        </section>
+        <Trouble error={state.error} flow={run.flow} />
       ) : null}
+      {(state.status as string) === "queued" ? <Text size={13}>It waits to start: other steps are at work, or a daily spending cap has no room for one more beside them.</Text> : null}
       {state.output !== undefined || eachItem ? <NodeOutput key={`${node.id}/${state.visit}`} run={run} node={node} state={state} at={at} log={eachItem ? log : undefined} /> : null}
       {state.children.length ? (
         <section>
@@ -109,19 +107,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
       {files.length ? <RunFiles run={run} files={files} /> : null}
       {proposals.length ? (secret ? null : <PartLogs state={state} log={log} />) : eachItem ? null : log(undefined)}
       {attempts.length && !eachItem && !proposals.length && node.type !== "human" ? (
-        <section>
-          <h3>Attempts</h3>
-          <ul className="of-attempts">
-            {attempts.map((a, i) => (
-              <li key={i}>
-                <span>Attempt {a.n}</span>
-                <Status status={a.status} />
-                <span className="time">{elapsed(a.started_at, a.ended_at, now)}{a.exit_code === undefined ? "" : `, exit ${a.exit_code}`}</span>
-                {a.error ? <span className="why">{a.error.message}</span> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Attempts node={node} state={state} flow={run.flow} now={now} past={past} />
       ) : null}
       {!past && canRetryFrom(run.status) && state.status !== "pending" ? (
         <section>

@@ -108,6 +108,9 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - `records/record-picker`: one record of a kind, held as its id. `records/link-picker` is the same for the link fields of a record, one or many.
 - `forms/resend-dialog`: what a retry would send again, for any button that retries.
 - `settings/kit`: providers that stopped with the button that lets runs use them again (Overview, Needs you, the run and Settings), services that fail when asked for new items (not counted as a question, since nobody has to answer), a meter against a limit, a line to copy, a fold, a state word with its mark, and links to the flows that use something.
+- `blocks/shown-files`: the photos, scans and letters a question is about, between the question and the answer. Pictures and text are drawn, a PDF opens in the browser's viewer, the rest is a download. A file that is missing or changed says so.
+- `screens/run/agent-log`: what an agent said, as text, and the tools it called, as a quiet list with the newest in view. Under it one line says what it used so far, and one line says why nothing moves: a refused call with the time of the next try, or how long it has been quiet.
+- `screens/run/cost-table` and `screens/run/attempts`: what each step cost, and what became of each attempt. An error says what it means first, then what the service said, then where to go.
 - `edit/ui/steps`: one form per step type, made of the settings controls. A new step type is a form here and an entry in `edit/model/steps.ts`.
 
 **Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, runs and actions (Run a flow, Create a flow, switch theme).

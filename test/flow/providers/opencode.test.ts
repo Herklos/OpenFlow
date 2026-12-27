@@ -19,9 +19,12 @@ async function fake(t: TestContext, end: { idle: object; text?: string; hang?: b
     if (path === "/api/event") { stream = res; res.writeHead(200, { "content-type": "text/event-stream" }); res.write(": hi\n\n") }
     else if (path === "/api/session") send(end.status ? { message: "nope" } : { data: { id: "ses_1" } }, end.status ?? 200)
     else if (path.endsWith("/prompt")) {
+      emit("session.retry.scheduled", { attempt: 2, at: 1_767_225_600_000, error: { type: "provider.rate-limit", message: "Too many requests", status: 429 } })
+      emit("session.text.started", {})
       emit("session.tool.input.started", { id: "c1", name: "shell" })
       emit("session.tool.called", { id: "c1", input: { command: "ls" } })
       emit("session.text.ended", { text: "working" })
+      emit("session.usage.updated", { cost: 0.0394, tokens: { input: 200, output: 9, reasoning: 1, cache: { read: 27, write: 3 } } })
       emit("permission.asked", { id: "per_1", action: "shell" })
       emit("session.execution.succeeded", {})
       send({ data: { id: "msg_1" } })
@@ -52,7 +55,8 @@ test("attaches, creates a session, follows events and reads the result", async (
   assert.deepEqual(create.body.location, { directory: root })
   assert.deepEqual(create.body.metadata, { openflow: { run: "r-20260101-000000-abcd", node: "build" } })
   assert.deepEqual(create.body.permissions.at(-1), { action: "read", resource: "*.flows/secrets.env", effect: "deny" })
-  assert.deepEqual(events.filter((e) => e.kind !== "status" && e.kind !== "activity").map((e) => `${e.kind}:${e.text}`), ["tool:shell ls", "text:working"])
+  assert.deepEqual(events.filter((e) => e.kind !== "status" && e.kind !== "activity").map((e) => `${e.kind}:${e.text}`), ["text:working", "tool:shell ls"], "the tool was called after the words that opencode sends last")
+  assert.deepEqual(events.filter((e) => e.kind === "status").map((e) => e.text), ["session", "call refused, try 2 at 2026-01-01T00:00:00.000Z: Too many requests", "usage 230 10 0.0394", "permission refused: shell"])
   assert.deepEqual(seen.find((s) => s.path.endsWith("/per_1/reply"))?.body.decision, "reject")
 })
 

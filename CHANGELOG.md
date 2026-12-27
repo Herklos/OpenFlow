@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Web page: the log of an agent reads as what it said and which tools it called, with what it has used so far, how long it has been quiet, and the raw log a press away.
+- Web page: when a provider refuses calls (a limit, an overload) the step says so, with the time of the next try. An attempt that failed says what that means and where to go.
+- Web page: the cost of a run by step, with every finished attempt counted, its budget, and models without a known price named as such.
+- Web page: photos, text and PDF files that a question names are shown beside the answer.
+
+### Changed
+- Web page: a step that was started and waits for its turn is drawn as queued, not as running.
+- Web page: Settings, Providers says that a sign-in was refused, or a limit reached, instead of "Signed in".
+
+### Fixed
+- opencode: a call that the provider refuses is written to the log with the time of the next try. Before, the step was silent for over a minute.
+- opencode: what an agent said is logged before the tools it then called, not after them.
+
 ## 0.18.1 - 2026-12-26
 
 ### Added

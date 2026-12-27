@@ -44,4 +44,6 @@ A person says what should happen in their own words. An agent with the flow refe
 
 ## Waiting for the engine
 
-- A photo, a scan or a letter beside the question that names it: part D of the roadmap, once a question has `show`.
+- Files beside a question (part D) are drawn from the contract in `docs/NEXT.md` (`blocks/shown-files.tsx`) and wait for the route.
+- Why a step waits to start: the cap, or the steps at work. The page can only say that it waits.
+- The words of a model while it writes them. opencode sends them piece by piece; the log gets each part once it is whole.
