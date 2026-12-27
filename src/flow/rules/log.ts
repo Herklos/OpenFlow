@@ -3,6 +3,7 @@ import { statSync } from "node:fs"
 import { journalPath } from "../run/journal.ts"
 import { readEvents, runIds } from "../run/read.ts"
 import type { Answered } from "./types.ts"
+import { configZone, dayStart } from "../time/zone.ts"
 
 export type { Answered }
 
@@ -32,11 +33,7 @@ export function answeredByRules(root: string, since?: string): Answered[] {
   }).filter((a) => since === undefined || a.at >= since).sort((a, b) => a.at.localeCompare(b.at))
 }
 
-export function midnight(now: Date): string {
-  const day = new Date(now)
-  day.setHours(0, 0, 0, 0)
-  return day.toISOString()
-}
+export const midnight = (now: Date): string => dayStart(now, configZone()).toISOString()
 
 export function countToday(root: string, now: Date): Map<string, number> {
   const counts = new Map<string, number>()

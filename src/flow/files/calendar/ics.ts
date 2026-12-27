@@ -3,6 +3,7 @@
 import { isObject } from "../../def/expr-eval.ts"
 import type { Json } from "../../types.ts"
 import { FileError } from "../paths.ts"
+import { instantOf, isZone, wallOfTime, zoneProblem } from "../../time/zone.ts"
 
 const EVENTS_MAX = 5000
 const bad = (message: string) => new FileError("invalid_file", message)
@@ -158,9 +159,9 @@ function stamp(value: Json, name: string, zone: string | undefined): { day: bool
     return { day: false, text: `${compact(at)}Z`, wall: at }
   }
   if (zone === undefined) return { day: false, text: compact(at), wall: at }
-  const found = inZone(zone, at)
-  if (!found) throw bad(`"${zone.slice(0, 40)}" is not a time zone: use a name such as Europe/Paris`)
-  return { day: false, text: `${compact(found.at)}Z`, wall: found.at }
+  if (!isZone(zone)) throw bad(zoneProblem(zone))
+  const moment = instantOf(wallOfTime(at), zone).getTime()
+  return { day: false, text: `${compact(moment)}Z`, wall: moment }
 }
 
 const EVENT_KEYS = ["id", "title", "start", "end", "all_day", "zone", "location", "description", "status", "repeats"]

@@ -40,7 +40,7 @@ export type LoadedKind = { name: string; file: string; def?: KindDef; problems: 
 export type FlowRecord = { id: string; kind: string; title: string; status: string; fields: Record<string, Json>; body: string; created_at: string; updated_at: string; /** The run, or `owner`, that wrote it last. */ updated_by: string; hash: string }
 
 export type ScreenType = Screen["type"]
-export type DomainDef = { version: 1; name: string; title?: string; description?: string; color?: string; flows: string[]; screens: Screen[]; budget?: { day_cost_usd?: number } }
+export type DomainDef = { version: 1; name: string; title?: string; description?: string; color?: string; flows: string[]; screens: Screen[]; budget?: { day_cost_usd?: number }; timezone?: string }
 export type LoadedDomain = { name: string; file: string; def?: DomainDef; problems: Problem[]; hash: string }
 
 export type FlowDef = {
@@ -55,6 +55,8 @@ export type FlowDef = {
   triggers: Trigger[]
   /** Set on the definition a run pins, from the config, so a replay counts the same days. */
   calendar?: WorkCalendar
+  /** The zone of the flow's domain; on the definition a run pins, the one the run goes by. */
+  timezone?: string
   /** Runs with the same value of `key` go on one after another, or with `skip` the later ones are not started. */
   one_at_a_time?: { key: string; else: "wait" | "skip" }
   /** Default: one `graph` screen. */
@@ -99,6 +101,8 @@ export type FlowsConfig = {
   notify?: Notify[]
   /** `22:00-07:00`: notifications wait until it is over. Due dates do not. */
   quiet?: string
+  /** Such as `Europe/Paris`. Left out: the machine's. */
+  timezone?: string
   /** Working days, for `2wd` and the workday functions. Left out: Monday to Friday. */
   calendar?: WorkCalendar
   connections?: Record<string, Connection>

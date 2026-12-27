@@ -110,7 +110,7 @@ export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; nam
 
 /** GET /api/flow/config. `notify` holds the digest entries; one with `command: true` runs a command, which the page neither sees nor changes. */
 export type DigestEntry = { on: NotifyOn[]; at: string; url?: string; command?: true }
-export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; problems: Problem[] }
+export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; /** `timezone:` of the config, else the machine's. */ timezone: string; problems: Problem[] }
 /** `days` are sun to sat, `holidays` days such as 2026-12-25, `hours` such as "09:00-18:00". */
 export type CalendarSettings = { days: string[]; holidays: string[]; hours: string | null }
 /**
@@ -191,7 +191,7 @@ export type DomainSummary = { name: string; title?: string; description?: string
 /** GET /api/flow/domains */
 export type DomainsPayload = { domains: DomainSummary[] }
 /** GET /api/flow/domains/:name */
-export type DomainPayload = { domain: DomainSummary; source: string; hash: string; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[] }
+export type DomainPayload = { domain: DomainSummary; source: string; hash: string; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[]; /** The zone of the domain, else of the config, else the machine's. */ timezone: string }
 
 /** PUT /api/flow/domains/:name. Same rules as saving a flow; omit base_hash to create. */
 export type SaveDomainBody = SaveFlowBody

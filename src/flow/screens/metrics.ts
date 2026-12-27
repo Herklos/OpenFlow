@@ -1,3 +1,4 @@
+import { currentZone, wallOf } from "../time/zone.ts"
 import type { Screen } from "../types.ts"
 import type { MetricFigures, RunSummary } from "../web/contract.ts"
 import { cardRuns, duration, type ScreenData } from "./data.ts"
@@ -24,16 +25,16 @@ export function figures(data: ScreenData, runs: RunSummary[]): MetricFigures {
   }
 }
 
-/** The local day, `YYYY-MM-DD`. */
+/** The day, `YYYY-MM-DD`, in the zone of what is read. */
 export const dayOf = (time: number) => {
-  const date = new Date(time)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+  const { y, m, d } = wallOf(new Date(time), currentZone())
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`
 }
 
 /** Runs created on the last `days` local days, today included. */
 export function metrics(data: ScreenData, screen: Screen & { type: "metrics" }, scope: ReadonlySet<string>) {
-  const today = new Date(data.now)
-  const days = Array.from({ length: screen.days }, (_, i) => dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - (screen.days - 1 - i), 12).getTime()))
+  const today = Date.parse(`${dayOf(data.now)}T12:00:00Z`)
+  const days = Array.from({ length: screen.days }, (_, i) => new Date(today - (screen.days - 1 - i) * 86_400_000).toISOString().slice(0, 10))
   const wanted = new Set(days)
   const runs = cardRuns(data, scope).filter((run) => wanted.has(dayOf(Date.parse(run.created_at))))
   const per_day = days.map((day) => {

@@ -3,24 +3,23 @@ import { renderTemplate } from "../../def/index.ts"
 import { afterWorkdays, calendarOf } from "../../calendar/work.ts"
 import { DURATION } from "../../def/auto/timing.ts"
 import { parseWhen, timeText } from "../../def/functions/dates.ts"
+import { dayStart, zoneOf } from "../../time/zone.ts"
 import type { HumanNode, HumanRequest, Json, WaitNode } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
 
 const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }
 
 /** A plain date means its start, or with `end` the moment it is over. */
-function instant(what: string, value: Json, end = false): string | undefined {
+function instant(what: string, value: Json, scope: Scope, end = false): string | undefined {
   if (value === null || value === "") return
-  const found = typeof value === "string" ? parseWhen(value) : undefined
+  const found = typeof value === "string" ? parseWhen(value, zoneOf(scope)) : undefined
   if (!found) throw new Error(`${what} is not a date: ${JSON.stringify(value).slice(0, 60)}`)
-  const at = new Date(found.at)
-  if (end && found.dateOnly) at.setDate(at.getDate() + 1)
-  return at.toISOString()
+  return (end && found.dateOnly ? dayStart(found.at, found.zone, 1) : found.at).toISOString()
 }
 
 export function waitUntil(node: WaitNode, scope: Scope, now: number): string {
   if (node.until === undefined) return new Date(now + (node.duration_ms ?? 0)).toISOString()
-  const found = instant("until", renderTemplate(node.until, scope))
+  const found = instant("until", renderTemplate(node.until, scope), scope)
   if (!found) throw new Error(`until gave no date: ${node.until}`)
   return found
 }
@@ -30,9 +29,9 @@ function moment(what: "due" | "remind", text: string, scope: Scope, since: strin
   const value = DURATION.test(text) ? text : renderTemplate(text, scope)
   // A template may give a duration too, such as "{{ item.urgent ? '4h' : '2d' }}".
   const match = typeof value === "string" ? DURATION.exec(value.trim()) : null
-  if (match?.[2] === "wd") return afterWorkdays(calendarOf(scope), new Date(since), Number(match[1])).toISOString()
+  if (match?.[2] === "wd") return afterWorkdays(calendarOf(scope), new Date(since), Number(match[1]), zoneOf(scope)).toISOString()
   if (match) return new Date(Date.parse(since) + Number(match[1]) * UNITS[match[2]!]!).toISOString()
-  return instant(what, value, what === "due")
+  return instant(what, value, scope, what === "due")
 }
 
 export function asked(node: Pick<HumanNode, "assignee" | "due" | "remind" | "on_due">, scope: Scope, since: string): Pick<HumanRequest, "assignee" | "due" | "remind" | "on_due"> {

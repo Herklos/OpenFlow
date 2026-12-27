@@ -4,6 +4,7 @@ import { cited } from "../../knowledge/cite.ts"
 import type { Json } from "../../types.ts"
 import { equal, format, isObject, member } from "../expr-eval.ts"
 import { ExprError } from "../expr-tokens.ts"
+import { isZone, zoneOf, zoneProblem } from "../../time/zone.ts"
 import { clockOf } from "./clock.ts"
 import { lines, mdTable, money } from "./text.ts"
 import { addDays, addMonths, dayFor, dayOf, dayText, daysBetween, formatDate, readWhen, timeText } from "./dates.ts"
@@ -17,6 +18,8 @@ function bounded(fn: string, list: Json[]): Json[] {
   if (list.length > MAX_ITEMS) throw new ExprError(`${fn}() takes at most ${MAX_ITEMS} items, got ${list.length}`)
   return list
 }
+
+const when = (fn: string, value: Json, scope: object) => readWhen(fn, value, zoneOf(scope))
 
 /** A missing list is an empty one. */
 function list(fn: string, value: Json): Json[] {
@@ -155,21 +158,27 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   values: ([x]) => (isObject(x) ? bounded("values", Object.values(x)) : []),
   replace: ([x, from, to]) => replace(format(x!), format(from!), format(to!)),
   slug: ([x]) => slug(format(x!)),
-  is_workday: ([x], scope) => (x === null || x === "" ? null : isWorkday(calendarOf(scope), readWhen("is_workday", x))),
-  add_workdays: ([x, n], scope) => (x === null ? null : addWorkdays(calendarOf(scope), readWhen("add_workdays", x), num("add_workdays", n!))),
-  workdays_between: ([a, b], scope) => (a === null || b === null ? null : workdaysBetween(calendarOf(scope), readWhen("workdays_between", a), readWhen("workdays_between", b))),
-  today: (_, scope) => dayText(dayOf(clockOf(scope))),
-  now: (_, scope) => timeText(clockOf(scope)),
-  date: ([x]) => (x === null || x === "" ? null : dayText(readWhen("date", x).day)),
-  is_date: ([x]) => {
-    if (typeof x !== "string" || x === "") return false
-    try { return !!readWhen("is_date", x) } catch { return false }
+  is_workday: ([x], scope) => (x === null || x === "" ? null : isWorkday(calendarOf(scope), when("is_workday", x, scope))),
+  add_workdays: ([x, n], scope) => (x === null ? null : addWorkdays(calendarOf(scope), when("add_workdays", x, scope), num("add_workdays", n!))),
+  workdays_between: ([a, b], scope) => (a === null || b === null ? null : workdaysBetween(calendarOf(scope), when("workdays_between", a, scope), when("workdays_between", b, scope))),
+  today: (_, scope) => dayText(dayOf(clockOf(scope), zoneOf(scope))),
+  now: (_, scope) => timeText(clockOf(scope), zoneOf(scope)),
+  at_zone: ([x, zone], scope) => {
+    if (x === null || x === "") return null
+    const name = format(zone!)
+    if (!isZone(name)) throw new ExprError(`at_zone(): ${zoneProblem(name)}`)
+    return timeText(when("at_zone", x, scope).at, name)
   },
-  add_days: ([x, n]) => (x === null ? null : addDays(readWhen("add_days", x), num("add_days", n!))),
-  add_months: ([x, n]) => (x === null ? null : addMonths(readWhen("add_months", x), num("add_months", n!))),
-  days_between: ([a, b]) => (a === null || b === null ? null : daysBetween(readWhen("days_between", a), readWhen("days_between", b))),
-  day: ([x, locale]) => (x === null || x === undefined || x === "" ? null : dayFor(readWhen("day", x), locale === undefined || locale === null || locale === "" ? undefined : String(locale))),
-  format_date: ([x, pattern]) => (x === null || x === "" ? null : formatDate(readWhen("format_date", x), format(pattern!))),
+  date: ([x], scope) => (x === null || x === "" ? null : dayText(when("date", x, scope).day)),
+  is_date: ([x], scope) => {
+    if (typeof x !== "string" || x === "") return false
+    try { return !!when("is_date", x, scope) } catch { return false }
+  },
+  add_days: ([x, n], scope) => (x === null ? null : addDays(when("add_days", x, scope), num("add_days", n!))),
+  add_months: ([x, n], scope) => (x === null ? null : addMonths(when("add_months", x, scope), num("add_months", n!))),
+  days_between: ([a, b], scope) => (a === null || b === null ? null : daysBetween(when("days_between", a, scope), when("days_between", b, scope))),
+  day: ([x, locale], scope) => (x === null || x === undefined || x === "" ? null : dayFor(when("day", x, scope), locale === undefined || locale === null || locale === "" ? undefined : String(locale))),
+  format_date: ([x, pattern], scope) => (x === null || x === "" ? null : formatDate(when("format_date", x, scope), format(pattern!))),
 }
 
 export function applyFunction(fn: string, args: Json[], scope: object): Json {

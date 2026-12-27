@@ -1,8 +1,10 @@
 // A month of runs by the day they belong to, and what schedules will start.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { parseWhen } from "../def/functions/dates.ts"
 import { isDateTime, isDay } from "../def/value/look.ts"
 import { nextMatch, parseCron } from "../host/cron.ts"
+import { configZone, currentZone, dayStart } from "../time/zone.ts"
 import type { Json, Screen } from "../types.ts"
 import type { CalendarItem, CalendarPlan, RunSummary } from "../web/contract.ts"
 import { cardRuns, cut, evaluateSafely, runScope, waitingRuns, type Report, type ScreenData } from "./data.ts"
@@ -13,23 +15,24 @@ const PLANNED_MAX = 200
 /** Runs read whole for the `date` expression. */
 const SCAN_MAX = 1000
 
-const noon = (year: number, month: number, day: number) => new Date(year, month, day, 12)
+const utcDay = (time: number) => new Date(time).toISOString().slice(0, 10)
 
 /** The weeks that the month touches, with room for one that starts on a Saturday or a Sunday. */
-function weeks(month: string) {
+export function weeks(month: string): { from: string; to: string } {
   const [year, number] = month.split("-").map(Number) as [number, number]
-  const first = noon(year, number - 1, 1)
-  const last = noon(year, number, 0)
-  const from = noon(year, number - 1, 1 - Math.max(first.getDay(), (first.getDay() + 6) % 7, (first.getDay() + 1) % 7))
-  const to = noon(year, number - 1, last.getDate() + Math.max(6 - last.getDay(), (7 - last.getDay()) % 7, (12 - last.getDay()) % 7))
-  return { from, to }
+  const first = Date.UTC(year, number - 1, 1)
+  const last = Date.UTC(year, number, 0)
+  const weekday = (time: number) => new Date(time).getUTCDay()
+  const before = Math.max(weekday(first), (weekday(first) + 6) % 7, (weekday(first) + 1) % 7)
+  const after = Math.max(6 - weekday(last), (7 - weekday(last)) % 7, (12 - weekday(last)) % 7)
+  return { from: utcDay(first - before * 86_400_000), to: utcDay(last + after * 86_400_000) }
 }
 
 /** A date stays that day; a date and time is the local day it falls on. */
 function dayGiven(value: Json): string | undefined {
   if (typeof value !== "string") return
   if (isDay(value)) return value
-  if (isDateTime(value)) return dayOf(Date.parse(value.replace(" ", "T")))
+  if (isDateTime(value)) return dayOf(parseWhen(value)!.at.getTime())
 }
 
 /** When the host last fired each schedule, for `every`. */
@@ -38,9 +41,9 @@ function fired(root: string): Record<string, { last?: string }> {
 }
 
 /** What schedules of the flows start after now, inside `from`..`to`, soonest first. */
-function planned(data: ScreenData, scope: ReadonlySet<string>, from: Date, to: Date): CalendarPlan[] {
-  const start = Math.max(data.now, new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime() - 1)
-  const end = new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1).getTime() - 1
+function planned(data: ScreenData, scope: ReadonlySet<string>, from: string, to: string): CalendarPlan[] {
+  const start = Math.max(data.now, parseWhen(from)!.at.getTime() - 1)
+  const end = dayStart(parseWhen(to)!.at, currentZone(), 1).getTime() - 1
   const state = fired(data.root)
   const times: { flow: string; at: number }[] = []
   for (const flow of data.flows) {
@@ -58,7 +61,8 @@ function planned(data: ScreenData, scope: ReadonlySet<string>, from: Date, to: D
       }
       let cron: ReturnType<typeof parseCron>
       try { cron = parseCron(trigger.cron!) } catch { continue }
-      for (let at = nextMatch(cron, new Date(start), new Date(end)); at && count < PLANNED_MAX; at = nextMatch(cron, at, new Date(end)), count++) {
+      const zone = flow.def!.timezone ?? configZone()
+      for (let at = nextMatch(cron, new Date(start), new Date(end), zone); at && count < PLANNED_MAX; at = nextMatch(cron, at, new Date(end), zone), count++) {
         times.push({ flow: flow.name, at: at.getTime() })
       }
     }
@@ -68,9 +72,7 @@ function planned(data: ScreenData, scope: ReadonlySet<string>, from: Date, to: D
 
 export function calendar(data: ScreenData, screen: Screen & { type: "calendar" }, scope: ReadonlySet<string>, report: Report, asked?: string) {
   const month = asked ?? dayOf(data.now).slice(0, 7)
-  const range = weeks(month)
-  const from = dayOf(range.from.getTime())
-  const to = dayOf(range.to.getTime())
+  const { from, to } = weeks(month)
   const waiting = waitingRuns(data)
   const items: CalendarItem[] = []
   let undated = 0
@@ -88,5 +90,5 @@ export function calendar(data: ScreenData, screen: Screen & { type: "calendar" }
     }
   }
   if (items.length > ITEMS_MAX) report.add("calendar", `only the newest ${ITEMS_MAX} of ${items.length} runs of this month are shown`)
-  return { type: "calendar" as const, month, from, to, items: items.slice(0, ITEMS_MAX), planned: planned(data, scope, range.from, range.to), undated }
+  return { type: "calendar" as const, month, from, to, items: items.slice(0, ITEMS_MAX), planned: planned(data, scope, from, to), undated }
 }

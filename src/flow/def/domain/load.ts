@@ -5,6 +5,7 @@ import { join } from "node:path"
 import type { DomainDef, Json, LoadedDomain, LoadedFlow, Screen, LoadedKind } from "../../types.ts"
 import { ID, knownKeys, Problems, Reader, readFlowFile, readYaml } from "../check.ts"
 import { amount } from "../config.ts"
+import { isZone, zoneProblem } from "../../time/zone.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { parseScreens } from "./screens.ts"
 
@@ -18,7 +19,7 @@ const defaultScreens = (): Screen[] => [
 ]
 
 function build(problems: Problems, raw: Record<string, Json>, name: string, flows: LoadedFlow[], kinds?: () => LoadedKind[]): DomainDef {
-  knownKeys(problems, "", raw, ["version", "name", "title", "description", "color", "flows", "screens", "budget"])
+  knownKeys(problems, "", raw, ["version", "name", "title", "description", "color", "flows", "screens", "budget", "timezone"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== 1) problems.error("version", 'must be 1: add "version: 1"')
   if (top.get("name") !== undefined && top.get("name") !== name) problems.error("name", `the file name is the domain name, "${name}"`)
@@ -56,6 +57,11 @@ function build(problems: Problems, raw: Record<string, Json>, name: string, flow
     knownKeys(problems, "budget", budget, ["day_cost_usd"])
     const cap = amount(new Reader(problems, "budget", budget), "day_cost_usd")
     if (cap !== undefined) def.budget = { day_cost_usd: cap }
+  }
+  const timezone = top.string("timezone")
+  if (timezone !== undefined) {
+    if (isZone(timezone)) def.timezone = timezone
+    else problems.error("timezone", zoneProblem(timezone))
   }
   const color = top.string("color")
   if (color !== undefined) {

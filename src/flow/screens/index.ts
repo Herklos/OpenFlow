@@ -1,4 +1,5 @@
 // A screen of a flow or of a domain, resolved to the plain data a page or a terminal draws.
+import { inZone, machineZone } from "../time/zone.ts"
 import { createHash } from "node:crypto"
 import { readFlowFile } from "../def/check.ts"
 import { screenTitle } from "../def/index.ts"
@@ -53,7 +54,14 @@ function dashboard(data: ScreenData, owner: Owner, screen: Screen & { type: "das
 const narrowed = <T extends { where?: string }>(screen: T, where?: string): T =>
   (where ? { ...screen, where: screen.where ? `(${screen.where}) && (${where})` : where } : screen)
 
-export function resolveScreen(data: ScreenData, owner: Owner, screen: Screen, members: string[], query: ScreenQuery = {}): ScreenPayload {
+/** The zone a domain or a flow goes by; undefined is the machine's. */
+const zoneOfOwner = (data: ScreenData, owner: Owner): string | undefined =>
+  (owner.kind === "flow" ? data.flows.find((f) => f.name === owner.name) : data.domains.find((d) => d.name === owner.name))?.def?.timezone ?? data.config.timezone
+
+export const resolveScreen = (data: ScreenData, owner: Owner, screen: Screen, members: string[], query: ScreenQuery = {}): ScreenPayload =>
+  inZone(zoneOfOwner(data, owner), () => payload(data, owner, screen, members, query))
+
+function payload(data: ScreenData, owner: Owner, screen: Screen, members: string[], query: ScreenQuery): ScreenPayload {
   const names = screen.flows ?? members
   const scope = new Set(names)
   const report = problemList()
@@ -100,5 +108,5 @@ export function domainDetail(data: ScreenData, domain: LoadedDomain): DomainPayl
   const read = readFlowFile(data.root, "domains", `${domain.name}.yaml`)
   const source = "text" in read ? read.text : ""
   const hash = "text" in read ? createHash("sha256").update(source).digest("hex") : ""
-  return { domain: domainSummary(data, domain), source, hash, flows }
+  return { domain: domainSummary(data, domain), source, hash, flows, timezone: domain.def?.timezone ?? data.config.timezone ?? machineZone() }
 }

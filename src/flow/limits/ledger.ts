@@ -3,6 +3,7 @@ import { statSync } from "node:fs"
 import { hydrate, journalPath } from "../run/journal.ts"
 import { readEvents, runIds } from "../run/read.ts"
 import type { FlowDef, FlowEvent, Usage } from "../types.ts"
+import { configZone, dayStart } from "../time/zone.ts"
 import { spentSince } from "./spent.ts"
 
 export type Entry = { flows: string[]; node: string; adapter: string; model?: string; cost?: number }
@@ -10,17 +11,9 @@ type Meta = { flows: string[]; adapters: Map<string, string> }
 type RunDay = Meta & { models: Map<string, string | undefined>; entries: Entry[] }
 export type Day = { since: string; runs: Map<string, RunDay>; /** Models already tried or let through today. */ seen: Set<string> }
 
-export function midnight(now: Date): string {
-  const day = new Date(now)
-  day.setHours(0, 0, 0, 0)
-  return day.toISOString()
-}
+export const midnight = (now: Date): string => dayStart(now, configZone()).toISOString()
 
-export function nextMidnight(now: Date): number {
-  const day = new Date(now)
-  day.setHours(24, 0, 0, 0)
-  return day.getTime()
-}
+export const nextMidnight = (now: Date): number => dayStart(now, configZone(), 1).getTime()
 
 /** The name a model without one is remembered by. */
 export const modelKey = (adapter: string, model: string | undefined) => model ?? `the default model of ${adapter}`

@@ -1,5 +1,6 @@
 import { CALENDAR } from "../calendar/work.ts"
 import { atTime } from "../def/functions/clock.ts"
+import { ZONE } from "../time/zone.ts"
 import type { ChatState, Json, NodeState } from "../types.ts"
 import type { Fold } from "./fold.ts"
 import { unitKey } from "./fold.ts"
@@ -18,6 +19,7 @@ export function scopeOf(fold: Fold, node?: string, index?: number, now = (node =
   }
   const scope: Scope = atTime({ inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow }, state: fold.state ?? {} }, now)
   if (run.def.calendar) Object.assign(scope, { [CALENDAR]: run.def.calendar })
+  if (run.def.timezone) Object.assign(scope, { [ZONE]: run.def.timezone })
   if (node !== undefined && index !== undefined) {
     scope.item = fold.nodes[node]!.items?.[index] ?? null
     scope.index = index

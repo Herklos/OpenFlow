@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { holdingKinds } from "../records/kinds.ts"
+import { zoneFlows } from "../time/domains.ts"
 import type { FlowsConfig, LoadedFlow, SubflowNode } from "../types.ts"
 import { dueProblems } from "./auto/due.ts"
 import { findCycle } from "./graph.ts"
@@ -63,7 +64,9 @@ function readFlows(root: string, config: FlowsConfig, draft?: { name: string; so
     }
   }))
   crossCheck(root, all)
-  return [...all.values()].map((parsed) => parsed.flow)
+  const flows = [...all.values()].map((parsed) => parsed.flow)
+  zoneFlows(root, flows)
+  return flows
 }
 
 export const loadFlow = (root: string, config: FlowsConfig, name: string): LoadedFlow | undefined => loadFlows(root, config).find((flow) => flow.name === name)
