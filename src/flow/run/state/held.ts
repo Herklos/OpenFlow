@@ -11,9 +11,10 @@ export function foldHeld(meta: NodeMeta, data: { why: HeldWhy; for?: string }, t
 }
 
 export function heldWords({ why, for: of }: Pick<Held, "why" | "for">): string {
-  if (why === "slots") return `waits for a place: ${of} scripts and agents run at once (max_executions)`
-  if (why === "flow_slots") return `waits for a place: ${of} steps of this run at once (concurrency of the flow)`
-  if (why === "runs") return `waits for a place: ${of} runs are at work at once (max_runs)`
+  const many = (one: string, more: string) => (of === "1" ? `1 ${one}` : `${of} ${more}`)
+  if (why === "slots") return `waits for a place: ${many("script or agent runs", "scripts and agents run")} at once (max_executions)`
+  if (why === "flow_slots") return `waits for a place: this run does ${many("step", "steps")} at a time (concurrency of the flow)`
+  if (why === "runs") return `waits for a place: ${many("run is", "runs are")} at work at once (max_runs)`
   if (why === "provider") return `waits: provider ${of} is suspended`
   if (why === "paused") return "held: the run is paused"
   // Said here, not by `limits`: the page builds from this file and can not read what reads disks.
