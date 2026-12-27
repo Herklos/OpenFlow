@@ -154,6 +154,8 @@ export type HumanNode = NodeBase & {
   fields: Record<string, InputSpec>
   /** Templates giving files to look at while deciding. */
   show?: string[]
+  /** Names of `fields` to check first, or templates giving one or a list. */
+  uncertain?: string[]
   /** Who is asked: a name shown and sent in notifications. OpenFlow has one owner and does not check it. */
   assignee?: string
   /** A duration such as `2d`, or a template giving a date. */

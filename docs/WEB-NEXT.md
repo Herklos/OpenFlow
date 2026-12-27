@@ -40,5 +40,5 @@ A person says what should happen in their own words. An agent with the flow refe
 ## Waiting for the engine
 
 - Needs inside a domain screen do not carry the files of a question; the page of the run does.
-- The names of the 0.20 contract that the page already reads: `waits` on a step and a run, `uncertain` on a question, `on_over` and `max_cost_usd` in a flow, `/records/like`. "Not the same" for a possible duplicate, and `on_over` for the whole project in Settings, need a way to save.
+- Nothing for these two, only their screens: "Not the same" for a possible duplicate is the gesture `{type: distinct, a, b}`, and `PUT /api/flow/limits` takes `{on_over, base}` for the whole project.
 - The words of a model while it writes them. opencode sends them piece by piece; the log gets each part once it is whole.

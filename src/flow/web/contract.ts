@@ -1,7 +1,7 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
 import type { KnowledgeSource, NotifyOn } from "../types.ts"
-import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, Repeat, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, OnOver, Period, Problem, RecordStatus, RecordView, Repeat, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 import type { EvalCheck, EvalGesture, EvalProgress, EvalResult, EvalSummary } from "../evals/types.ts"
 import type { Answered, Rule } from "../rules/types.ts"
 export type { AboutPayload, Due, ForgetPlanPayload, PrivacyPayload } from "../privacy/types.ts"
@@ -110,8 +110,8 @@ export type ProvidersPayload = {
 /** GET /api/flow/limits. `level` is `all`, `provider`, `domain` or `flow`; `left` is null without a cap; `unknown` counts attempts whose cost is not in `spent`. */
 export type LimitRow = { level: "all" | "provider" | "domain" | "flow"; name: string; title?: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string }
 /** `resets_at` is when the day ends; `uncovered` are the paid providers that flows use with no cap at any level. */
-export type LimitsPayload = { since: string; resets_at: string; unpriced: "ask" | "allow"; uncovered: string[]; rows: LimitRow[] }
-/** PUT /api/flow/limits (write mode): null removes the cap. Answers with the new LimitsPayload; 409 `limits_changed` when `base` is stale. */
+export type LimitsPayload = { since: string; resets_at: string; unpriced: "ask" | "allow"; /** For the project; the budget of a flow may say otherwise. */ on_over: OnOver; uncovered: string[]; rows: LimitRow[] }
+/** PUT /api/flow/limits (write mode): null removes the cap. `{on_over, base}`, with the `base` of the row `all`, sets `on_over` instead. Answers with the new LimitsPayload; 409 `limits_changed` when `base` is stale. */
 export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; name: string; day_cost_usd: number | null; base: string }
 
 /** GET /api/flow/config. `notify` holds the digest entries; one with `command: true` runs a command, which the page neither sees nor changes. */

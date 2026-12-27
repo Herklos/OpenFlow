@@ -1,13 +1,14 @@
 // Records that are about the same person as what is typed: offered to be linked, or named before a second one is made.
 import { useRef } from "react"
 import { query } from "../api/client.ts"
+import type { LikePayload } from "../../../../src/flow/records/merge/types.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
 import { Button } from "../ui/button"
 import { TextLink } from "../ui/text"
 import { useDebounced } from "./link-picker"
 import { sameText } from "./merge/model.ts"
-import { known, type LikePayload, type Who } from "./model/like.ts"
+import { known, type Who } from "./model/like.ts"
 import { kindWord, recordHref } from "./model/records.ts"
 import "../styles/records/like.css"
 
@@ -18,7 +19,7 @@ export function LikeOffer({ kind, who, onPick }: { kind: string; who: Who; onPic
   const { client } = useFlow()
   const asked = useDebounced(known(who) ? query({ kind, ...who }) : "", 400)
   // Nothing found and a failed look-up are the same to the person: the form works without it.
-  const found = useResource<LikePayload>(client, asked ? `/records/like${asked}` : null, "").data?.found ?? []
+  const found = useResource<LikePayload>(client, asked ? `/records/like${asked}` : null, "").data?.matches ?? []
   const word = kindWord(kind)
   const root = useRef<HTMLDivElement>(null)
   const use = (id: string, title: string) => {

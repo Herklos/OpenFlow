@@ -3,8 +3,6 @@ import type { FieldSpec, Json } from "../../../../../src/flow/types.ts"
 import type { FormValues } from "../../model/inputs.ts"
 
 export type Like = { id: string; title: string; same: ("email" | "phone" | "name")[] }
-/** GET /api/flow/records/like */
-export type LikePayload = { found: Like[] }
 export type Who = { email?: string; phone?: string; name?: string }
 
 const EMAIL = /^\S+@\S+\.\S+$/

@@ -65,6 +65,21 @@ describe("files beside a question", () => {
     assert.deepEqual([byPath(shown, "big.bin").size, byPath(shown, "big.bin").sha256], [26 * 1024 * 1024, undefined])
   })
 
+  test("fields that were read with doubt are named, and what is no field is left out", async () => {
+    const flow = (uncertain: string) => `version: 1
+nodes:
+  read: { type: set, values: { doubt: [total, vendor, total, 3] } }
+  ask: { type: human, prompt: ok, uncertain: ${uncertain}, fields: { total: { type: number }, due: { type: string } } }
+edges: [read -> ask]
+`
+    const { need } = await asked(project({ f: flow('"{{ nodes.read.output.doubt }}"') }) as ReturnType<typeof setup>, {})
+    assert.deepEqual(need.request.uncertain, ["total"])
+    const both = await asked(project({ f: flow('[due, "{{ nodes.read.output.doubt }}", "{{ nodes.read.output.none }}"]') }) as ReturnType<typeof setup>, {})
+    assert.deepEqual(both.need.request.uncertain, ["due", "total"])
+    const wrong = project({ f: flow("[totl]") })
+    assert.match(loadFlows(wrong.root, loadConfig(wrong.root).config)[0]!.problems[0]!.message, /no field "totl".*total/)
+  })
+
   test("a pipe is not waited on", { skip: spawnSync("mkfifo", ["--version"]).status !== 0 }, async () => {
     const p = project({ f: "version: 1\nnodes:\n  ask: { type: human, prompt: ok, show: [pipe] }\n" })
     execFileSync("mkfifo", [join(p.root, "pipe")])

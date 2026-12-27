@@ -132,6 +132,20 @@ test("one run for each date, before it, never twice, also after a restart", asyn
   assert.equal(ran().length, 2)
 })
 
+test("a record made after its run was due starts at once while its date is ahead, and once", async (t) => {
+  const p = setup(t)
+  p.write(".flows/flows/remind.yaml", FLOW.replace("before: 3d", "before: 60d"))
+  p.add({ starts: "2026-03-10", every: "year" })
+  const { startHost } = await import("../../../src/flow/host/index.ts")
+  // The last is more than 40 days after the run was due, when what was answered long ago is let go.
+  for (const at of ["2026-02-20T12:00:00Z", "2026-02-20T13:00:00Z", "2026-03-09T12:00:00Z"]) {
+    const host = await startHost({ root: p.root, now: () => new Date(at) })
+    await host.engine.idle()
+    await host.close()
+  }
+  assert.equal(p.runs("remind").length, 1)
+})
+
 test("a host killed before the run was made starts it once at the next start", async (t) => {
   const p = setup(t)
   p.add({ starts: "2026-02-01", every: "month" })

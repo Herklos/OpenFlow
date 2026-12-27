@@ -7,7 +7,7 @@ Automate flows, processes and procedures with graphs of agents, scripts and peop
 - **A flow is a YAML file.** Its nodes run an agent, a script, a question for a person, a call to a service or another flow. Its edges choose what comes next, with conditions, failure paths and bounded loops.
 - **Every step is configurable.** Each agent node has its own provider, model, fallbacks, role, prompt, skills, tools, output schema, worktree, retries and budget.
 - **People decide where it matters.** A run stops at a question and goes on when you answer, on the web page or in the terminal.
-- **It fits any field.** 34 ready-made packs cover software, support, finance, sales, legal, research, education, property and more.
+- **It fits any field.** 35 ready-made packs cover software, support, finance, sales, legal, research, education, property and more.
 - **It is yours.** It runs on your machine. There is no database and no hosted service: definitions and records are in git, and each run keeps a journal that survives a crash.
 
 **Contents:** [Setup](#setup) · [Your first flow](#your-first-flow) · [How a flow works](#how-a-flow-works) · [Examples](#examples) · [Ready-made flows and packs](#ready-made-flows-and-packs) · [Everyday use](#everyday-use) · [Configuration](#configuration) · [Records, domains and screens](#records-domains-and-screens) · [Testing](#testing) · [Running unattended](#running-unattended) · [Safety](#safety) · [Status](#status) · [Development](#development)
@@ -365,7 +365,7 @@ openflow packs update support        # keeps the files you changed
 
 | Field | Packs |
 | --- | --- |
-| Customers and sales | `support`, `sales`, `marketing`, `ecommerce`, `hospitality`, `community`, `events` |
+| Customers and sales | `contacts`, `support`, `sales`, `marketing`, `ecommerce`, `hospitality`, `community`, `events` |
 | Office and money | `finance`, `procurement`, `legal`, `compliance`, `insurance`, `grants`, `people` |
 | Product and operations | `product`, `operations`, `quality`, `logistics`, `data` |
 | Writing and knowledge | `content`, `journalism`, `translation`, `research`, `education`, `laboratory` |
@@ -438,7 +438,7 @@ openflow limits set 5                        # everything
 openflow limits set 2 --domain support       # also --flow and --provider
 ```
 
-When a cap is reached, the run pauses and says which one. `openflow resume <run>` allows as much again. A cap stops the next call to a model, not the one at work, so a single long step can go past it: give such steps a `timeout`. A model without a known price asks before its first use of the day.
+When a cap is reached, the run pauses and says which one. `openflow resume <run>` allows as much again. A call at work is stopped after the step that takes it past the cap, and goes on from there when you resume. `limits.on_over: finish` lets it end instead, and `max_cost_usd` on a node caps one attempt. A model without a known price asks before its first use of the day.
 
 ### Tools for agents
 

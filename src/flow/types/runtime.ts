@@ -29,7 +29,7 @@ export type ShownFile = {
   /** Set by readers: the file is no longer the one hashed. */
   changed?: boolean
 }
-export type HumanRequest = { shown?: ShownFile[]; /** Files `show` named beyond those listed. */ shown_more?: number; prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json>; writes?: boolean; description?: string }; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn; /** The person picks one of the proposals: the options are their ids. */ picking?: boolean }
+export type HumanRequest = { shown?: ShownFile[]; /** Files `show` named beyond those listed. */ shown_more?: number; prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; /** Names of `fields` that may have been read wrong. */ uncertain?: string[]; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json>; writes?: boolean; description?: string }; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn; /** The person picks one of the proposals: the options are their ids. */ picking?: boolean }
 /** Set on the question of a `chat` node: it is the person's turn. `prompt` is what to read. */
 export type ChatTurn = {
   /** Replies of the agent so far. */
@@ -162,6 +162,8 @@ export type Gesture =
   | { type: "forget"; id: string; /** The hash of the plan that was shown. */ plan?: string; /** Remove evaluation cases that hold the person. */ cases?: boolean; /** Cancel the runs going that hold it, first. */ cancel?: boolean; /** Forget the records that link to it too. */ linked?: boolean }
   /** `records merge`: `gone` goes into `keep`. `plan` is the hash of the plan that was shown. */
   | { type: "merge"; keep: string; gone: string; plan: string }
+  /** `records duplicates --ignore`: the two are not the same. Asked about again when either changes. */
+  | { type: "distinct"; a: string; b: string }
   /** A real run kept as an evaluation case. `omit` names inputs and nodes to leave out. */
   | { type: "eval_add"; run: string; node: string; eval?: string; omit?: string[] }
   /** The file of a kind of record, as a person saved it. `base` is the hash they opened; without it the kind is new. `moves`: what a status or field of the records becomes. */

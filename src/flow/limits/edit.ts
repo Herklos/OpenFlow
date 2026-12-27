@@ -7,6 +7,7 @@ import { edit, ensureMap, root as top } from "../../../apps/openflow/src/edit/mo
 import { didYouMean } from "../def/check.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
 import { parseDomain } from "../def/domain/load.ts"
+import type { OnOver } from "../types.ts"
 import type { LevelKind } from "./levels.ts"
 import { fileOf, hashOf } from "./table.ts"
 
@@ -27,7 +28,7 @@ function mapAt(map: YAMLMap, path: string[]): YAMLMap | undefined {
   return isMap(at) ? at : undefined
 }
 
-function changed(source: string, path: string[], key: string, value: number | null): string {
+function changed(source: string, path: string[], key: string, value: number | string | null): string {
   return edit(source, (doc) => {
     if (value !== null) {
       let map = top(doc)
@@ -68,12 +69,21 @@ function errors(root: string, level: LevelKind, name: string, source: string): s
   return []
 }
 
+/** What becomes of a call at work when a cap is passed, for the whole project. Returns the file written. */
+export function setOnOver(root: string, value: OnOver, base?: string): string {
+  return write(root, "all", "", "on_over", value, base)
+}
+
 /** Returns the file written. */
 export function setLimit(root: string, { level, name, day_cost_usd: value, base }: Change): string {
   if (value !== null && !(typeof value === "number" && Number.isFinite(value) && value > 0)) {
     throw new LimitError("invalid", "a cap is a number of dollars above zero; remove it to have none")
   }
   checkName(root, level, name)
+  return write(root, level, name, level === "provider" ? name : "day_cost_usd", value, base)
+}
+
+function write(root: string, level: LevelKind, name: string, key: string, value: number | string | null, base?: string): string {
   const file = fileOf(level, name)
   const path = join(root, file)
   if (base !== undefined && base !== hashOf(path)) throw new LimitError("conflict", `${file} changed since you looked at it: load the limits again, then save`)
@@ -83,7 +93,7 @@ export function setLimit(root: string, { level, name, day_cost_usd: value, base 
   }
   const where = level === "all" ? ["limits"] : level === "provider" ? ["limits", "day_cost_by_provider"] : ["budget"]
   let next: string
-  try { next = changed(source, where, level === "provider" ? name : "day_cost_usd", value) } catch (e) {
+  try { next = changed(source, where, key, value) } catch (e) {
     throw new LimitError("invalid", `${file}: ${(e as Error).message} Fix it first.`)
   }
   if (next === source) return file

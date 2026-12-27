@@ -12,7 +12,7 @@ statuses:
 fields:
   unit: { type: link, kind: rental-unit }
   tenant: { type: string, personal: true }
-  person: { type: link, kind: contact, title: Contact record }
+  person: { type: link, kind: contact, title: Contact record, like: true }
   email: { type: string, personal: true }
   rent: { type: number }
   starts: { type: string, format: date }

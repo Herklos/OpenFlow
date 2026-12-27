@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { cachedCatalog } from "../catalog/cache.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
-import type { FlowsConfig, LoadedFlow } from "../types.ts"
+import type { FlowsConfig, LoadedFlow, OnOver } from "../types.ts"
 import { namedBy } from "../talk/node.ts"
 import { readCaps } from "./caps.ts"
 import { Ledger } from "./ledger.ts"
@@ -14,7 +14,7 @@ import { totalOf } from "./totals.ts"
 
 /** `base` is the hash of the file that holds the cap: a change is refused when it is stale. */
 export type LimitRow = { level: LevelKind; name: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string }
-export type LimitTable = { since: string; unpriced: "ask" | "allow"; rows: LimitRow[] }
+export type LimitTable = { since: string; unpriced: "ask" | "allow"; on_over: OnOver; rows: LimitRow[] }
 
 /** The file that holds the cap of a level, from the project root. */
 export const fileOf = (level: LevelKind, name: string): string =>
@@ -59,6 +59,7 @@ export function limitTable(root: string, now: () => Date = () => new Date()): Li
   return {
     since,
     unpriced: caps.unpriced,
+    on_over: config.limits?.on_over ?? "stop",
     rows: [
       row("all", "", caps.day),
       ...providers.map((id) => row("provider", id, caps.providers[id])),

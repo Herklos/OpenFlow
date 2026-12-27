@@ -143,6 +143,7 @@ export function readGesture(value: unknown): HostGesture {
     return { type: "forget", ...(g.linked ? { linked: true } : {}), id: text("id", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/), ...(g.cases ? { cases: true } : {}), ...(g.cancel ? { cancel: true } : {}) }
   }
   if (g.type === "merge") return { type: "merge", keep: text("keep", RECORD_ID), gone: text("gone", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/) }
+  if (g.type === "distinct") return { type: "distinct", a: text("a", RECORD_ID), b: text("b", RECORD_ID) }
   if (g.type === "record") {
     const action = text("action", /^(create|update|delete|note)$/) as "create" | "update" | "delete" | "note"
     // An empty body is a change too, so it is not read as an absent one.

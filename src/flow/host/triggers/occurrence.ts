@@ -14,7 +14,7 @@ import { renderInputs, triggeredId } from "../flow-trigger.ts"
 import { stateFile } from "../state.ts"
 
 const DAY_MS = 86_400_000
-/** A date whose time passed longer ago than this, with no host running, starts nothing. */
+/** A date that passed longer ago than this, with no host running, starts nothing. */
 const MISSED_MS = 7 * DAY_MS
 /** Answered dates are remembered longer, so that a clock set back starts nothing again. */
 const KEEP_MS = 40 * DAY_MS
@@ -72,11 +72,13 @@ export function createOccurrences(root: string, log: (line: string) => void) {
         const entry = `${record.id} ${day}`
         if (seen.done[entry] !== undefined) continue
         const moment = momentOf(date, trigger.before)
-        if (moment > now || now.getTime() - moment.getTime() > MISSED_MS) continue
+        // A date still ahead counts however long ago its run was due: the record may be new, or nothing ran since.
+        const last = Math.max(moment.getTime(), parseWhen(date)!.at.getTime())
+        if (moment > now || now.getTime() - last > MISSED_MS) continue
         // Days that were over when the trigger was first seen are not its business.
         if (dayStart(parseWhen(day)!.at, zone, 1).toISOString() <= seen.since) continue
         if (left-- === 0) return changed
-        seen.done[entry] = moment.toISOString()
+        seen.done[entry] = new Date(last).toISOString()
         changed = true
         const run = triggeredId(moment.toISOString(), key, record.id, day)
         try {

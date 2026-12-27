@@ -24,6 +24,7 @@ nodes:
   confirm:
     type: human
     show: ["{{ inputs.proof }}"]
+    uncertain: "{{ 'date' in or(nodes.read.output.uncertain, []) ? 'delivered_on' : '' }}"
     prompt: |
       {{ inputs.shipment }} {{ nodes.get.output.title }}. Look at {{ inputs.proof }} yourself.
       {{ nodes.doc.output.ocr ? 'The text of this file was read by a machine (OCR), which misses handwriting: trust your own eyes.' : '' }}

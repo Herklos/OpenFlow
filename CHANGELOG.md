@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Added
+- `max_cost_usd` on agent and chat nodes: the most one attempt may cost.
+- A step or a run that is due and has not started says why (`held`): no place, a daily cap, a provider that is suspended, the limit of runs. `openflow show` and `status` print it.
+- `uncertain:` on a question names the fields that may have been read wrong, and the page marks them. Finance, insurance and logistics use it.
+- `openflow records duplicates --ignore <a> <b>` remembers that two are not the same person.
+- `like: true` on a link offers who is on record already, with the same email, phone or name. `matches()` finds them in a flow, and `record` nodes list, join or set apart doubles.
+- Pack `contacts`: a monthly check for the same person twice, asked about pair by pair.
+- Packs: bills, chores, rent, inspections, farm jobs, asset reviews, classes and research looks come back on fixed dates, with one record or note for each. `household-repeats`, `ops-repeats` and `research-repeats` turn old records over, after asking.
 - Web page: Keep as a test case, on a step that asked a model, shows what the case would hold and what was left out as personal, lets the person leave out more, and adds it to an evaluation. `GET /api/flow/runs/:run/case/:node` gives the same draft.
 - Web page: a step that is due says why it has not started: the places for steps, the flow's own limit, a daily cap or a provider that stopped working. A run that waits for its place says so too.
 - Web page: an agent stopped at a spending cap reads as stopped at a cap, not as a failure, and the run says what resuming does. The flow editor sets the most a run and an attempt may spend.
@@ -10,7 +17,14 @@
 - Web page: while a new record or a request is typed, someone with the same email, phone or name who is on record already is offered.
 
 ### Changed
+- A cap stops the call that takes a run past it, instead of only the next one. `limits.on_over: finish`, or `on_over` in the `budget` of a flow, keeps the old behaviour.
+- `support`, `sales` and `property` offer the contact a request is probably about.
+- The README is about OpenFlow only. The guide of OpenBoard is docs/OPENBOARD.md.
 - Web page: opening a picture of a question shows it at its own size.
+
+### Fixed
+- An `occurrence` trigger with a long `before` starts for a record made late, as long as its date is ahead.
+- A node run again after its record was merged writes to the record that stayed, and makes no second one.
 
 ## 0.19.0 - 2026-12-27
 

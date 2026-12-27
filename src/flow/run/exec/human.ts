@@ -24,6 +24,15 @@ function prefill(specs: Record<string, InputSpec>, scope: Scope): Record<string,
   }))
 }
 
+/** `uncertain` as names of fields. An agent may name what the question does not ask for: that is left out. */
+function doubted(node: HumanNode, scope: Scope): { uncertain?: string[] } {
+  const named = (node.uncertain ?? []).flatMap((entry) => {
+    try { return renderTemplate(entry, scope) as Json | Json[] } catch { return [] }
+  })
+  const uncertain = [...new Set(named)].filter((name): name is string => typeof name === "string" && Object.hasOwn(node.fields, name))
+  return uncertain.length ? { uncertain } : {}
+}
+
 /** The fields as a check without a run sees them: a templated default counts as filled in. */
 export function unrendered(specs: Record<string, InputSpec>): Record<string, InputSpec> {
   return Object.fromEntries(Object.entries(specs).map(([name, { default: value, ...rest }]) =>
@@ -41,7 +50,7 @@ export function offered(options: HumanOption[], scope: Scope): HumanOption[] {
 
 export function humanRequest(node: HumanNode, scope: Scope, since: string, where: { root: string; run: string }): HumanRequest {
   const options = offered(node.options.length ? node.options : DEFAULTS, scope)
-  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options, fields: prefill(node.fields, scope), since, kind: "human", ...shownFiles({ ...where, cwd: where.root, scope }, node.show ?? []) }
+  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options, fields: prefill(node.fields, scope), since, kind: "human", ...doubted(node, scope), ...shownFiles({ ...where, cwd: where.root, scope }, node.show ?? []) }
   const { on_due, ...dates } = asked(node, scope, since)
   // A due date can not take an option that is not offered: the question then stays open and is shown as late.
   return { ...request, ...dates, ...(on_due && options.some((o) => o.id === on_due) ? { on_due } : {}) }

@@ -25,6 +25,7 @@ nodes:
   check:
     type: human
     show: ["{{ inputs.path }}"]
+    uncertain: "{{ nodes.describe.output.uncertain }}"
     prompt: |
       {{ inputs.path }} for {{ inputs.claim }}: {{ nodes.describe.output.kind }}
       {{ nodes.read.output.ocr ? 'The text of this file was read by a machine (OCR): compare it with the picture.' : '' }}

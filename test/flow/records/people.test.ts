@@ -6,7 +6,7 @@ import { loadKinds } from "../../../src/flow/records/kinds.ts"
 import { duplicates, ignoredPairs } from "../../../src/flow/records/merge/duplicates.ts"
 import { mergeRecords } from "../../../src/flow/records/merge/apply.ts"
 import { matchRecords, offers } from "../../../src/flow/records/merge/match.ts"
-import { joinPair, keepApart } from "../../../src/flow/records/merge/people.ts"
+import { applyDistinct, joinPair, keepApart } from "../../../src/flow/records/merge/people.ts"
 import { handleMerge } from "../../../src/flow/records/merge/web.ts"
 import { getRecord, listRecords, pickKind } from "../../../src/flow/records/store.ts"
 import { createRecord, updateRecord, upsertRecord } from "../../../src/flow/records/write.ts"
@@ -81,7 +81,7 @@ describe("two that are not the same", () => {
     const p = setup(t)
     assert.deepEqual(p.open(), ["CON-1 CON-2", "CON-1 CON-3", "CON-2 CON-3"])
     assert.equal(keepApart(p.root, "CON-2", "CON-1", NOW, "owner").ignored, true)
-    keepApart(p.root, "CON-1", "CON-2", NOW, "owner")
+    assert.deepEqual(applyDistinct(p.root, "CON-1", "CON-2", NOW), { ok: true, data: { keep: "CON-1", gone: "CON-2", ignored: true } })
     assert.deepEqual(p.open(), ["CON-1 CON-3", "CON-2 CON-3"])
     assert.deepEqual(ignoredPairs(p.root, loadKinds(p.root)).map((d) => [d.keep.id, d.gone.id, d.same.join()]), [["CON-1", "CON-2", "name"]])
     updateRecord(p.writer(), "contact", "CON-2", { fields: { email: "ana@example.org" } })
@@ -95,6 +95,7 @@ describe("two that are not the same", () => {
     assert.deepEqual(joinPair(p.writer(), "CON-1", "CON-2"), { keep: "CON-1", gone: "CON-2", merged: false })
     assert.equal(keepApart(p.root, "CON-1", "CON-2", NOW, "owner").ignored, false)
     assert.throws(() => keepApart(p.root, "CON-1", "CON-1", NOW, "owner"), /one record/)
+    assert.equal((applyDistinct(p.root, "CON-1", "CON-99", NOW) as { error: string }).error, "unknown_record")
   })
 })
 

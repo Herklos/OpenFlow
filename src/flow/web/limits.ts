@@ -2,7 +2,7 @@
 import { cachedCatalog, catalogOf } from "../catalog/cache.ts"
 import { nextStep } from "../catalog/check.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
-import { LimitError, setLimit, type Change } from "../limits/edit.ts"
+import { LimitError, setLimit, setOnOver, type Change } from "../limits/edit.ts"
 import { openProviders } from "../limits/cover.ts"
 import { limitTable, providersUsed } from "../limits/table.ts"
 import type { LimitsPayload, ProvidersPayload } from "./contract.ts"
@@ -14,11 +14,20 @@ const STATUS = { invalid: 422, unknown: 404, conflict: 409 }
 const LEVELS = ["all", "provider", "domain", "flow"]
 
 export function saveLimit(root: string, body: Record<string, unknown>): Reply {
+  if (body.on_over !== undefined) {
+    const { on_over: value, base, ...rest } = body
+    if ((value !== "stop" && value !== "finish") || typeof base !== "string" || Object.keys(rest).length) throw new HttpError(400, "invalid_body", "Send {on_over: \"stop\" or \"finish\", base}, with the base of the row `all`.")
+    return saved(root, () => setOnOver(root, value, base))
+  }
   const { level, name = "", day_cost_usd: value, base } = body
   if (typeof level !== "string" || !LEVELS.includes(level) || typeof name !== "string" || typeof base !== "string" || (value !== null && typeof value !== "number")) {
     throw new HttpError(400, "invalid_body", "Send {level, name, day_cost_usd: number or null, base}, as GET /api/flow/limits gives them.")
   }
-  try { setLimit(root, { level, name, day_cost_usd: value, base } as Change) } catch (e) {
+  return saved(root, () => setLimit(root, { level, name, day_cost_usd: value, base } as Change))
+}
+
+function saved(root: string, write: () => string): Reply {
+  try { write() } catch (e) {
     if (e instanceof LimitError) throw new HttpError(STATUS[e.code], e.code === "conflict" ? "limits_changed" : `${e.code}_limit`, e.message)
     throw e
   }

@@ -1,17 +1,15 @@
 // Why a step or a run that is due has not started, and what a spending cap did to it. Pure.
-import type { NodeState, RunState } from "../../../../../src/flow/types.ts"
+import type { Held, NodeState, RunState } from "../../../../../src/flow/types.ts"
 
-/** The reason the engine gives. `for` names what is full: a level of the caps, or a provider. */
-export type Wait = { why: string; for?: string; since: string }
-
-export const waitOf = (state: NodeState | RunState): Wait | undefined => (state as { waits?: Wait }).waits
+/** Why it has not started. One that a paused run holds is drawn as paused, and waits for nothing else. */
+export const waitOf = (state: NodeState | RunState): Held | undefined => (state.held?.why === "paused" ? undefined : state.held)
 
 const SPENDING = { href: "/settings?section=spending", link: "See the spending" }
 
 export type WaitText = { say: string; href?: string; link?: string }
 
 /** One sentence for a person, and where to go when there is something to do. An engine that gives no reason gets the general sentence. */
-export function waitText(wait: Wait | undefined, what: "step" | "run" = "step"): WaitText {
+export function waitText(wait: Held | undefined, what: "step" | "run" = "step"): WaitText {
   const name = wait?.for
   switch (wait?.why) {
     case "slots": return { say: `It starts when another step ends: all the places for steps${name ? ` (${name})` : ""} are taken, by this run and others.` }

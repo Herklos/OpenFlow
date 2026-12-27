@@ -205,6 +205,8 @@ A field of `type: table` with `columns` (names, or a map of name to type, as for
 
 `show: ["{{ inputs.path }}", "{{ nodes.draft.artifacts }}", offers/terms.pdf]` on a `human` node names what to look at while deciding, at most 12 entries. An entry gives a file or a list of them, found as for `attach`: a file of the project, or one that this run or a run that called it keeps; an empty one gives nothing. The question carries `shown: [{name, path, type, size, sha256}]`, with `kept: true` for a kept file. A file that is missing, or is off limits, gives `{name, path, missing: true}` (with `why` for the latter) and the question is asked all the same. At most 50 files are listed (`shown_more` counts the rest), and one over 25 MB has no hash. The terminal prompt, `needs` and `openflow show <run> <node> [--index n]` list them with where they are and their size, and say which changed since the question.
 
+`uncertain` names the `fields` that may have been read wrong: a list of names, or a template giving one name or a list, such as `"{{ nodes.read.output.uncertain }}"` when the agent that read a scan gives them. The question carries `uncertain: [name]` and the page marks them. A name that a template gives and no field has is left out; one written in the file is an error. It does not change what is asked for: use `requires` on an option for a value it cannot do without.
+
 On the page, `GET /api/flow/runs/:run/shown/:node/:n?index=` serves `shown[n]` of the question that waits, or of the last one; a file is named by its number only. PNG, JPEG, GIF, WebP, PDF and plain text are given inline; everything else, SVG and HTML among it, as a download. The answer is `nosniff`, `sandbox; default-src 'none'` and not cached, 25 MB at most. When the bytes are not those of the hash it has `X-Changed: 1`, and `shown[n].changed` is true in `needs`. Notifications carry the number of files only, as `files`: a path made from a `personal` input goes nowhere else.
 
 ### Rules that answer
@@ -375,7 +377,7 @@ The lowest cap that is reached stops the run.
 - Over a cap, the run pauses with reason `budget` and names the cap. `resume` grants that level as much again, to that run only. After midnight a run paused by a daily cap goes on by itself (while a host runs); one you paused stays paused.
 - A model with no known price (a command provider, or a model the catalog has no price for) is counted as `unknown`, and is said so beside totals; a cost the provider does report is added. Under a cap, `limits.unpriced: ask` (the default) pauses before its first attempt of the day and `resume` lets the model run until midnight; `allow` does not ask. A fallback model that a cap rules out is skipped.
 - `openflow limits` shows every level with what was spent today and what is left. `limits set 5 [--domain d | --flow f | --provider p]` and `limits off [...]` edit the file that holds the cap and keep its comments. `doctor` and `up` warn about a paid provider that no cap covers. `openflow test` ignores daily caps.
-- Web: `GET /api/flow/limits` gives the same table, each row with the hash of its file as `base`; `PUT /api/flow/limits` takes `{level, name, day_cost_usd|null, base}` and refuses a stale `base` with 409.
+- Web: `GET /api/flow/limits` gives the same table, each row with the hash of its file as `base`; `PUT /api/flow/limits` takes `{level, name, day_cost_usd|null, base}` and refuses a stale `base` with 409. The table has `on_over` too; `{on_over: stop|finish, base}`, with the `base` of the row `all`, sets it for the project.
 
 ## Providers and models
 
@@ -713,7 +715,7 @@ A person can be one record that others link to. `contact` is a kind that packs b
 
 `openflow records duplicates [kind]` lists pairs with the same email, phone number or name (accents, case, punctuation and word order aside). Without a kind it looks through the kinds that have a `name` field. It changes nothing. A pair is an offer: a family shares a phone, a company an address, two people a name.
 
-`records duplicates --ignore <a> <b>` says that two are not the same. `.flows/records/ignored.jsonl` keeps their ids and the hashes of their two files, no value of either; the pair is not listed again until one of the two records changes. A record is then paired with the next oldest that has the value. The page finds these pairs as `ignored` beside `pairs`.
+`records duplicates --ignore <a> <b>` says that two are not the same. `.flows/records/ignored.jsonl` keeps their ids and the hashes of their two files, no value of either; the pair is not listed again until one of the two records changes. A record is then paired with the next oldest that has the value. The page finds these pairs as `ignored` beside `pairs`, and says it with the gesture `{type: distinct, a, b}`.
 
 A flow does the same with a `record` node: `duplicates` (with `limit`) gives `[{keep, gone, same}]`; `merge` with `record` (kept) and `with` joins them, `ignore` says they are two. Both follow ids that were merged meanwhile, so a pair already joined answers `merged: false` or `ignored: false`. A `merge` counts as a deletion for `on_due`. The `contacts` pack asks about each pair once a month: join, not the same, later.
 
@@ -1016,7 +1018,7 @@ Templates come with no flow or git trigger switched on. `spec-change.yaml` has a
 - { type: occurrence, kind: rent, before: 3d, inputs: { id: "{{ record.id }}", on: "{{ occurrence }}" } }
 ```
 
-One run for each date of each record of a kind with `repeat:`, `before` it (`3d`, `2wd`, `12h`; default none), counted from the start of the day or the datetime. `inputs` see `record` and `occurrence` (the date, `2026-03-01`). Records with a `done` status start nothing. A date is answered once, also after a restart; a date edited afterwards is a new one. Dates that came due while nothing ran start once, unless that is more than 7 days ago, and a day already over when the trigger is first seen starts nothing. `.flows/state/occurrences.json` holds what was answered.
+One run for each date of each record of a kind with `repeat:`, `before` it (`3d`, `2wd`, `12h`; default none), counted from the start of the day or the datetime. `inputs` see `record` and `occurrence` (the date, `2026-03-01`). Records with a `done` status start nothing. A date is answered once, also after a restart; a date edited afterwards is a new one. Dates that came due while nothing ran start once, unless the date itself passed more than 7 days ago: a record made ten days before its date, with `before: 30d`, starts at once, and a day already over when the trigger is first seen starts nothing. `.flows/state/occurrences.json` holds what was answered.
 
 ### Poll
 

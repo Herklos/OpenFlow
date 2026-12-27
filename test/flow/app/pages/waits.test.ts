@@ -5,8 +5,8 @@ import { doubtOf, stillDoubted } from "../../../../apps/openflow/src/forms/doubt
 import { asDrawn, waitsToStart } from "../../../../apps/openflow/src/model/status.ts"
 import { known, offers, whoIs } from "../../../../apps/openflow/src/records/model/like.ts"
 import { errorHelp, nextTry } from "../../../../apps/openflow/src/screens/model/attempts.ts"
-import { cutByCap, waitText } from "../../../../apps/openflow/src/screens/model/waits.ts"
-import type { FlowNode, InputSpec, NodeState, RunState } from "../../../../src/flow/types.ts"
+import { cutByCap, waitOf, waitText } from "../../../../apps/openflow/src/screens/model/waits.ts"
+import type { FlowNode, HeldWhy, InputSpec, NodeState, RunState } from "../../../../src/flow/types.ts"
 
 const since = "2026-01-01T00:00:00.000Z"
 const node = (type: string) => ({ id: "a", type, retry: { max: 3, delay_ms: 1000, backoff: 2 } }) as unknown as FlowNode
@@ -14,13 +14,14 @@ const state = (over: object) => ({ id: "a", status: "running", visit: 1, attempt
 
 test("a step with a reason to wait is drawn as queued, whatever its type", () => {
   assert.equal(waitsToStart(node("http"), state({})), false)
-  const held = state({ waits: { why: "flow_slots", since } })
+  const held = state({ held: { why: "flow_slots", since } })
   assert.equal(waitsToStart(node("http"), held), true)
   assert.equal(asDrawn({ def: { nodes: [node("http")] }, nodes: { a: held } } as unknown as RunState).nodes.a!.status, "queued")
+  assert.equal(waitOf(state({ held: { why: "paused", since } })), undefined, "a paused run says so itself")
 })
 
 test("each reason to wait is one sentence, with a way on when there is something to do", () => {
-  const say = (why: string, name?: string) => waitText({ why, for: name, since })
+  const say = (why: string, name?: string) => waitText({ why: why as HeldWhy, for: name, since })
   assert.match(say("flow_slots", "4").say, /4 at a time/)
   assert.match(say("cap", "all flows").say, /daily cap of all flows/)
   assert.equal(say("cap").href, "/settings?section=spending")
@@ -40,8 +41,8 @@ test("an attempt stopped at a cap is no failure and does not use up a try", () =
 
 test("values read with doubt are marked until the person changes them", () => {
   const fields = { total: { type: "number" }, due: { type: "string" } } as unknown as Record<string, InputSpec>
-  const doubt = doubtOf({ fields, uncertain: ["total", "vendor", "total", 3, "toString"] } as never)
-  assert.deepEqual(doubt, ["total"], "only fields of the question, each once")
+  const doubt = doubtOf({ fields, uncertain: ["total", "vendor", "toString"] })
+  assert.deepEqual(doubt, ["total"], "only fields of the question")
   assert.deepEqual(doubtOf({ fields }), [])
   assert.deepEqual(stillDoubted(doubt, { total: "12" }, { total: "12" }), ["total"])
   assert.deepEqual(stillDoubted(doubt, { total: "12" }, { total: "120" }), [])

@@ -1,4 +1,5 @@
 // What a `record` node and the commands do with a pair: join the two, or remember that they are two.
+import type { Applied } from "../../run/gestures.ts"
 import { loadKinds } from "../kinds.ts"
 import { getRecord, kindOfId, RecordError, type StoredRecord } from "../store.ts"
 import type { Writer } from "../write.ts"
@@ -35,4 +36,12 @@ export function keepApart(root: string, a: string, b: string, at: Date, by: stri
   if (x.id === y.id) throw new RecordError("same_record", `${x.id} is one record: give two ids`)
   noteTwo(root, x, y, at, by)
   return { keep: x.id, gone: y.id, ignored: true }
+}
+
+export function applyDistinct(root: string, a: string, b: string, now: Date): Applied {
+  try {
+    return { ok: true, data: keepApart(root, a, b, now, "owner") }
+  } catch (error) {
+    return { ok: false, error: error instanceof RecordError ? error.code : "record_failed", message: (error as Error).message }
+  }
 }
