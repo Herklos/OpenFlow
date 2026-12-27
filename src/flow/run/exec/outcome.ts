@@ -14,10 +14,19 @@ export type Outcome = {
   artifacts?: Artifact[]
   /** The attempt ran out of providers: it waits for one and does not count as a failure. */
   suspended?: boolean
+  /** With `over_budget`: the last thing the agent did. */
+  doing?: string
 }
 
 export function fail(code: string, message: string, retryable = true): Outcome {
   return { status: "failed", error: { code, message, retryable } }
+}
+
+/** How an attempt ends that a cap stopped. One that ended well first keeps what it made: it is paid for. */
+export function overBudget(outcome: Outcome, { why, doing }: { why: string; doing?: string }): Outcome {
+  if (outcome.status === "succeeded") return outcome
+  const { usage, model, session } = outcome
+  return { ...fail("over_budget", why, false), usage, model, session, doing }
 }
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))

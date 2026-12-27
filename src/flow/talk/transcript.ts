@@ -99,17 +99,21 @@ export function foldChat(fold: Fold, event: FlowEvent, state: NodeState, meta: N
     goOn(unit)
   } else if (event.type === "node_decided") {
     // While the agent replies, what was decided is a write it asked about.
-    if (!chat.replying) chat.done = true
+    // A yes to making a stopped or interrupted reply again ends nothing.
+    if (!chat.replying && unit.state !== "approved") chat.done = true
   } else if (event.type === "node_reminded") {
     chat.reminded = true
   } else if (event.type === "node_interrupted") {
     chat.replying = false
   } else if (event.type === "attempt_finished") {
     chat.replying = false
-    if (d.status !== "succeeded") {
+    // A stopped reply is taken up again in its session: nothing to tell the person.
+    if (d.error?.code === "over_budget") chat.session = d.session ?? chat.session
+    else if (d.status !== "succeeded") {
       chat.error = d.error
       return
     }
+    if (d.status !== "succeeded") return
     chat.session = d.session
     if (d.draft !== undefined && chat.ending) chat.draft = d.draft
     unit.failures = 0

@@ -11,7 +11,7 @@ export type Grant = { day: string; cost?: number; at?: Record<string, number>; a
 export type DayPause = { since: string; level: string; model?: string }
 
 export type World = Priced & { caps: Caps; day: Day; entries: Entry[]; running: Attempt[]; grant?: Grant }
-export type Verdict = { go: true } | { go: false; wait: true } | { go: false; wait?: false; pause: DayPause; why: string }
+export type Verdict = { go: true } | { go: false; wait: true; level: string } | { go: false; wait?: false; pause: DayPause; why: string }
 
 export const money = (n: number) => usd(n)
 
@@ -53,7 +53,7 @@ export function judge(world: World, attempt: Attempt): Verdict {
     return { go: false, pause: { since: day.since, level: "unpriced", model: key }, why: `${key} has no known price, so what it costs cannot be held under ${describe(levels[0]!)}; resume to let it run today (or set limits.unpriced: allow)` }
   }
 
-  let wait = false
+  let wait: string | undefined
   for (const level of levels) {
     const spent = totalOf(caps, level, world.entries, world).spent - (grant.at[level.key] ?? 0)
     // A cent of a cent, so that sums of fractions reach the cap.
@@ -63,7 +63,7 @@ export function judge(world: World, attempt: Attempt): Verdict {
     const running = world.running.filter((r) => levelsOf(caps, counted(world, r)).some((l) => l.key === level.key))
     if (!running.length) continue
     const coming = running.reduce((sum, r) => sum + estimate(world, r), estimate(world, attempt))
-    if (spent + coming > level.cap + 1e-9) wait = true
+    if (spent + coming > level.cap + 1e-9) wait ??= level.key
   }
-  return wait ? { go: false, wait: true } : { go: true }
+  return wait ? { go: false, wait: true, level: wait } : { go: true }
 }

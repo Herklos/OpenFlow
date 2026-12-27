@@ -11,6 +11,7 @@ import { shownLines } from "./artifacts/shown.ts"
 import { clean, oneLine, projectRoot, type Context } from "./common.ts"
 import { chatAnswer } from "../talk/answer.ts"
 import { askedLine } from "../run/state/due.ts"
+import { heldWords } from "../run/state/held.ts"
 
 export type Follow = {
   root: string
@@ -60,6 +61,7 @@ function describe(type: string, data: any): string | undefined {
     const more = error || draft !== undefined || full ? `\n${clean(data.request.prompt).replace(/^/gm, "    ")}` : ""
     return `${[`${at} is your turn`, askedLine(data.request)].filter(Boolean).join(", ")}${more}`
   }
+  if (type === "node_held") return `${at} ${heldWords(data)}`
   if (type === "node_started") return `${data.node} started${data.visit > 1 ? ` (visit ${data.visit})` : ""}${data.left_out ? `, ${data.left_out} done in earlier runs left out` : ""}`
   if (type === "node_finished") return `${data.node} ${data.status}${why}`
   if (type === "node_skipped") return `${data.node} skipped`
@@ -182,7 +184,9 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
     const stamp = tree.map((r) => r.seq).join(",")
     const date = run?.status === "waiting" && !needs.length ? nextDate(root, tree, Date.now()) : undefined
     const far = date !== undefined && Date.parse(date) - Date.now() > FAR_MS
-    steady = run && (run.status === "paused" || (run.status === "waiting" && (needs.length || far))) && stamp === settled ? steady + 1 : 0
+    // A pause lets attempts at work end: leaving now would cut them off.
+    const still = run?.status === "paused" && !tree.some((r) => Object.values(r.nodes).some((n) => n.status === "running"))
+    steady = run && (still || (run.status === "waiting" && (needs.length || far))) && stamp === settled ? steady + 1 : 0
     settled = stamp
     if (steady >= 2) {
       if (far) return { run, needs, until: date }

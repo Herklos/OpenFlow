@@ -19,6 +19,7 @@ import { idleGuard } from "./idle.ts"
 import { changes, snapshot, type Snapshot } from "./access.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { lastJson } from "./last-json.ts"
+import { againText, goOnText, type Resume } from "./resume.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
 
 export type AgentJob = {
@@ -49,6 +50,10 @@ export type AgentJob = {
   /** What the tools of `connections:` need from the run: its journal and its questions. */
   journal?: GrantJournal
   hold?: () => () => void
+  /** Called when what the attempt has used has changed: a cap may be passed. */
+  used?: () => void
+  /** The attempt before this one was stopped by a cap. */
+  resume?: Resume
 }
 
 export function skillFile(root: string, name: string): string | undefined {
@@ -126,8 +131,13 @@ async function checked(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
 
 const masked = ({ prompt, system }: ReturnType<typeof buildPrompt>) => ({ prompt: mask(prompt), system: system && mask(system) })
 
+/** The prompt of a new session, and what a continued one is sent instead. */
+const fresh = (job: AgentJob, built: ReturnType<typeof buildPrompt>) =>
+  [built.prompt, job.turn ? mask(job.turn.replay) : "", job.resume ? mask(againText(job.resume)) : ""].filter(Boolean).join("\n\n")
+const next = (job: AgentJob) => (job.resume ? mask([goOnText(job.resume, job.turn ? { ...job.node, output: undefined } : job.node, outputContract), job.turn?.next].filter(Boolean).join("\n\n")) : job.turn && mask(job.turn.next))
+
 function writePrompt(job: AgentJob, dir: string, built: ReturnType<typeof buildPrompt>) {
-  writeFileSync(join(dir, "prompt.md"), job.turn ? (job.session ? mask(job.turn.next) : `${built.prompt}\n\n${mask(job.turn.replay)}`) : built.prompt)
+  writeFileSync(join(dir, "prompt.md"), (job.session && next(job)) || fresh(job, built))
 }
 
 async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
@@ -164,6 +174,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   const models = all.filter((model) => !isSuspended(job.root, idOf(model)))
   if (!models.length) return { ...fail("provider_suspended", `provider ${idOf(all[0])} is suspended`), suspended: true }
   let session = job.session
+  let doing = job.resume?.doing
   let usage: Usage | undefined
   let grant: Grant | undefined
   // A continued session already holds them.
@@ -177,12 +188,14 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
       ...(grant ? { gateway: { url: grant.url, token: grant.token } } : {}),
     }, (event) => {
       job.touch?.()
+      session = event.session ?? session
+      if ((event.kind === "tool" || event.kind === "text") && event.text.trim()) doing = mask(event.text).replace(/\s+/g, " ").trim().slice(0, 120)
       if (event.usage) {
         sofar = event.usage
-        writeUsed(job.root, job.run, { node: node.id, visit: job.visit, index: job.index, attempt: job.attempt }, { usage: sum(usage, sofar)!, model })
+        writeUsed(job.root, job.run, { node: node.id, visit: job.visit, index: job.index, attempt: job.attempt }, { usage: sum(usage, sofar)!, model, session, doing })
+        job.used?.()
       }
       if (signal.aborted || event.kind === "activity") return
-      session = event.session ?? session
       if (event.kind !== kind) release()
       kind = event.kind
       const text = stream.push(event.text)
@@ -231,14 +244,15 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
       if (blind) return { ...fail(blind.code, blind.message, false), model, usage }
       const refused = independence(job, model)
       if (refused) return { ...fail("same_family", refused, false), model, usage }
-      const whole = job.turn ? `${built.prompt}\n\n${job.turn.replay}` : built.prompt
+      const whole = fresh(job, built)
+      const short = session ? next(job) : undefined
       try {
         try {
-          result = await call(job.turn && session ? mask(job.turn.next) : whole, model, !(job.turn && session))
+          result = await call(short || whole, model, !short)
         } catch (e) {
-          // A session the provider lost: the conversation is told again to a new one.
-          if (!job.turn || !session || signal.aborted || grant?.wrote || !(e instanceof ProviderError) || e.kind !== "agent") throw e
-          log(`[status] the session could not be continued (${messageOf(e)}): replaying the conversation`)
+          // A session the provider lost: it is all told again to a new one.
+          if (!short || !session || signal.aborted || grant?.wrote || !(e instanceof ProviderError) || e.kind !== "agent") throw e
+          log(`[status] the session could not be continued (${messageOf(e)}): ${job.turn ? "replaying the conversation" : "starting again"}`)
           session = undefined
           result = await call(whole, model)
         }

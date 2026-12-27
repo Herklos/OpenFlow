@@ -49,7 +49,7 @@ export function waitsToStart(node: FlowNode, state: NodeState): boolean {
  */
 export function asDrawn(run: RunState): RunState {
   const drawn = (n: NodeState) => {
-    if (n.held) return "paused"
+    if (n.held?.why === "paused") return "paused"
     const node = n.status === "running" ? run.def.nodes.find((d) => d.id === n.id) : undefined
     return node && waitsToStart(node, n) ? "queued" : undefined
   }

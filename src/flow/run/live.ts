@@ -7,7 +7,7 @@ import type { Fold } from "./fold.ts"
 import type { Journal } from "./journal.ts"
 import type { Scope } from "./scope.ts"
 
-export type Job = { controller: AbortController; done: Promise<void> }
+export type Job = { controller: AbortController; done: Promise<void>; /** A cap was passed: how the attempt ends when it has stopped. */ stop?: { why: string; doing?: string } }
 
 export type Live = {
   id: string
@@ -52,6 +52,8 @@ export type Host = {
   hold(live: Live, node: Talker): boolean
   /** Why a daily cap keeps this node from a fallback model. */
   refusal(live: Live, node: Talker, model: string): string | undefined
+  /** An attempt has used more: a cap may be passed. */
+  used(): void
   start(live: Live, at: Position, work: (signal: AbortSignal) => Promise<Outcome>): void
   /** Schedules again: something changed outside a job, such as a question an attempt asked. */
   poke(): void

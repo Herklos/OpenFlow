@@ -31,6 +31,12 @@ export function finishAttempt(host: Host, live: Live, at: Position, outcome: Out
   host.emit(live, "attempt_finished", { ...at, ...outcome })
 }
 
+/** A command that is not told which session to go on with would start a new one. */
+export function resumes(config: FlowsConfig, provider: string): boolean {
+  const settings = config.providers[provider]
+  return settings?.type !== "command" || [...settings.command, ...(settings.resume_args ?? [])].some((arg) => arg.includes("{session}"))
+}
+
 /** Creates the child run of a flow unit. Also used after a crash between `child_started` and the child's journal. */
 export function createChild(host: Host, live: Live, node: SubflowNode, at: Position, id: string) {
   const config = host.options.config()
@@ -151,11 +157,13 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
   }
   const provider = providers.get(node.provider)
   if (!provider) return finishAttempt(host, live, at, fail("unknown_provider", `no provider "${node.provider}"`, false))
+  const stopped = live.fold.nodes[node.id]!.units[unitKey(at.index)]?.stopped
   const job = {
     root, config, node, ...where, attempt: at.attempt, provider, skillText,
+    used: () => host.used(), resume: stopped && { doing: stopped.doing },
     appendix, refusal: (model: string) => host.refusal(live, node, model),
     title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree,
-    session: node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
+    session: stopped ? (resumes(config, node.provider) ? stopped.session : undefined) : node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
     others: Object.fromEntries(node.independent_of.map((id) => [id, run.nodes[id]?.model])),
   }
   start((signal) => runAgent({ ...job, journal: journalHooks(host, live, at, signal) }, signal))

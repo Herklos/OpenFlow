@@ -47,9 +47,9 @@ export function humanRequest(node: HumanNode, scope: Scope, since: string, where
   return { ...request, ...dates, ...(on_due && options.some((o) => o.id === on_due) ? { on_due } : {}) }
 }
 
-export function interruptedRequest(node: string, since: string): HumanRequest {
+export function interruptedRequest(node: string, since: string, by?: "budget"): HumanRequest {
   return {
-    prompt: `"${node}" was running when the host stopped. It may already have had effects. What now?`,
+    prompt: `"${node}" was ${by ? "stopped by a cap after it had sent a write" : "running when the host stopped"}. It may already have had effects. What now?`,
     options: [{ id: "rerun", label: "Run it again" }, { id: "skip", label: "Count it as done" }, { id: "fail", label: "Fail it" }],
     fields: {}, since, kind: "interrupted",
   }

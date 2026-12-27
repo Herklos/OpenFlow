@@ -48,7 +48,7 @@ test("a cancelled call and one that timed out are paid for", async () => {
 })
 
 test("what an attempt had used when the host stopped is read at the next start, once", async () => {
-  const p = spending(flow(), 2, "limits: { day_cost_usd: 3 }\n")
+  const p = spending(flow(), 2, "limits: { day_cost_usd: 3, on_over: finish }\n")
   p.fake.script = () => "hang"
   const e = await p.engine()
   const id = await start(e, "x")

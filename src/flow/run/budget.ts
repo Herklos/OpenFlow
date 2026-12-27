@@ -4,13 +4,15 @@ import { readCaps } from "../limits/caps.ts"
 import { judge, money, grantOf, type Attempt, type DayPause, type Verdict, type World } from "../limits/gate.ts"
 import { Ledger, midnight, nextMidnight } from "../limits/ledger.ts"
 import { totalOf } from "../limits/totals.ts"
+import { levelsOf } from "../limits/levels.ts"
 import type { LevelKind } from "../limits/levels.ts"
 import type { FlowEvent, FlowsConfig, Usage } from "../types.ts"
 import { asksModel, type Talker } from "../talk/node.ts"
 import { foldAll, TERMINAL, type Fold } from "./fold.ts"
 import type { Live } from "./live.ts"
 import { readEvents } from "./read.ts"
-import { readUsed } from "./state/usage.ts"
+import { counted } from "./state/stop.ts"
+import { chainOf, working } from "./state/working.ts"
 
 export type BudgetHost = {
   root: string
@@ -66,6 +68,17 @@ export class Budgets {
     return total
   }
 
+  /** What the run and its children have used since the last resume, attempts at work left out. */
+  since(live: Live): Spent {
+    const all = this.tree(live.fold)
+    const from = spentOf(live.fold.baseline)
+    return { cost: all.cost - from.cost, tokens: all.tokens - from.tokens }
+  }
+
+  today() {
+    return { day: midnight(this.host.now()), entries: this.ledger.entries() }
+  }
+
   /** Called for every event the engine appends, so the day total needs no second read. */
   note(id: string, event: FlowEvent) {
     this.ledger.note(id, event)
@@ -78,20 +91,7 @@ export class Budgets {
   }
 
   private running(): Attempt[] {
-    const out: Attempt[] = []
-    for (const live of this.host.lives()) {
-      for (const node of live.fold.run.def.nodes) {
-        const meta = live.fold.nodes[node.id]!
-        if (!asksModel(node) || !meta.active) continue
-        const chain = this.chain(live)
-        for (const unit of Object.values(meta.units)) {
-          if (unit.state !== "running" || unit.request) continue
-          const used = readUsed(this.host.root, live.id, { node: node.id, visit: live.fold.run.nodes[node.id]!.visit, index: unit.index, attempt: unit.attempts })
-          out.push({ ...this.attempt(chain, node, unit.attempt?.model), spent: used?.usage.cost_usd })
-        }
-      }
-    }
-    return out
+    return working(this.host).filter((w) => !w.unit.request).map((w) => ({ ...this.attempt(w.chain, w.node, w.unit.attempt?.model), spent: w.used?.usage.cost_usd }))
   }
 
   private world(chain: Live[]): World {
@@ -104,14 +104,14 @@ export class Budgets {
 
   private judge(live: Live, node: Talker, model?: string): Verdict {
     if (this.host.testing) return { go: true }
-    const chain = this.chain(live)
+    const chain = chainOf(this.host, live)
     return judge(this.world(chain), this.attempt(chain, node, model))
   }
 
-  /** The attempt would go over a cap together with those running: it is asked about again when one ends. */
-  waits(live: Live, node: Talker): boolean {
+  /** The level of the cap the attempt would go over together with those running: it is asked about again when one ends. */
+  waits(live: Live, node: Talker): string | undefined {
     const verdict = this.judge(live, node)
-    return !verdict.go && !!verdict.wait
+    return !verdict.go && verdict.wait ? verdict.level : undefined
   }
 
   /** Why a fallback model may not be used, if it may not. */
@@ -136,17 +136,6 @@ export class Budgets {
   // ---- checks ------------------------------------------------------------------------------------------------
 
   /** The run and its parents, the top one last. */
-  private chain(live: Live): Live[] {
-    const out = [live]
-    for (let parent = live.fold.run.parent; parent; ) {
-      const next = this.host.live(parent.run)
-      if (!next) break
-      out.push(next)
-      parent = next.fold.run.parent
-    }
-    return out
-  }
-
   private over(chain: Live[]): string | undefined {
     const limits = this.host.config().limits
     for (const [i, { fold }] of chain.entries()) {
@@ -156,10 +145,7 @@ export class Budgets {
         { what: "the run limit", cost: isTop ? limits?.run_cost_usd : undefined, tokens: isTop ? limits?.run_tokens : undefined },
       ].filter((b) => b.cost !== undefined || b.tokens !== undefined)
       if (!budgets.length) continue
-      const all = this.tree(fold)
-      const from = spentOf(fold.baseline)
-      const cost = all.cost - from.cost
-      const tokens = all.tokens - from.tokens
+      const { cost, tokens } = this.since(chain[i]!)
       for (const budget of budgets) {
         if (budget.cost !== undefined && cost >= budget.cost) return `spent ${money(cost)}, ${budget.what} is ${money(budget.cost)}`
         if (budget.tokens !== undefined && tokens >= budget.tokens) return `used ${tokens} tokens, ${budget.what} is ${budget.tokens}`
@@ -169,7 +155,7 @@ export class Budgets {
 
   /** True when the attempt must not start: the top run and its children are then paused. */
   hold(live: Live, node: Talker): boolean {
-    const chain = this.chain(live)
+    const chain = chainOf(this.host, live)
     const why = this.over(chain)
     if (why !== undefined) {
       this.pause(chain.at(-1)!, `${why}; resume to allow as much again`)
@@ -186,9 +172,11 @@ export class Budgets {
     for (const child of this.host.children(live.id)) this.pause(child, message, day)
   }
 
-  /** What `run_resumed` records, so that the next checks count from here. */
+  /** What `run_resumed` records, so that the next checks count from here: attempts still at work included. */
   allowance(live: Live): Record<string, unknown> {
-    const spent = usageOf(this.tree(live.fold))
+    const at_work = working(this.host)
+    const mine = at_work.filter((w) => w.chain.some((l) => l.id === live.id))
+    const spent = usageOf(mine.reduce((sum, w) => plus(sum, { cost: w.cost, tokens: w.tokens }), this.tree(live.fold)))
     const pause = live.fold.dayPause
     const since = midnight(this.host.now())
     if (!pause) return { spent }
@@ -199,7 +187,9 @@ export class Budgets {
     // Only the level that stopped the run is granted again.
     const [kind, ...name] = pause.level.split(":")
     const config = this.host.config()
-    const total = totalOf(readCaps(this.host.root, config), { kind: kind as LevelKind, name: name.join(":") }, this.ledger.entries(), { config, catalog: cachedCatalog(this.host.root) })
-    return { spent, day: { day: since, at: { ...at, [pause.level]: total.spent }, allow } }
+    const caps = readCaps(this.host.root, config)
+    const total = totalOf(caps, { kind: kind as LevelKind, name: name.join(":") }, this.ledger.entries(), { config, catalog: cachedCatalog(this.host.root) })
+    const running = at_work.filter((w) => levelsOf(caps, counted(this.host, w)).some((l) => l.key === pause.level)).reduce((sum, w) => sum + w.cost, 0)
+    return { spent, day: { day: since, at: { ...at, [pause.level]: total.spent + running }, allow } }
   }
 }

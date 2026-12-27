@@ -6,7 +6,7 @@ import type { Outcome } from "../exec/outcome.ts"
 import { nodeDir } from "../journal.ts"
 import type { Position } from "../live.ts"
 
-export type Used = { usage: Usage; model?: string }
+export type Used = { usage: Usage; model?: string; /** The provider's session, and the last thing the agent did: what a stop has to go on. */ session?: string; doing?: string }
 
 const file = (root: string, run: string, at: Position) => join(nodeDir(root, run, at.node, at.visit, at.index), "usage.json")
 
@@ -21,8 +21,8 @@ export function writeUsed(root: string, run: string, at: Position, used: Used): 
 
 export function readUsed(root: string, run: string, at: Position): Used | undefined {
   try {
-    const { attempt, usage, model } = JSON.parse(readFileSync(file(root, run, at), "utf8")) as Used & { attempt: number }
-    return attempt === at.attempt && usage ? { usage, ...(model ? { model } : {}) } : undefined
+    const { attempt, usage, model, session, doing } = JSON.parse(readFileSync(file(root, run, at), "utf8")) as Used & { attempt: number }
+    return attempt === at.attempt && usage ? { usage, ...(model ? { model } : {}), ...(session ? { session } : {}), ...(doing ? { doing } : {}) } : undefined
   } catch { return undefined }
 }
 

@@ -9,6 +9,7 @@ import { FILE_KEYS, parseFileNode } from "../files/parse.ts"
 import { knowledgeUses, parseSearchNode, SEARCH_KEYS } from "../knowledge/node.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
 import { saved, timing, waiting } from "./auto/timing.ts"
+import { amount } from "./config.ts"
 import { at, didYouMean, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
@@ -24,7 +25,7 @@ const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", 
 /** Keys of the nodes that run something: agent and script. */
 const WORK = ["artifacts", "idle_timeout", "idle_timeout_ms"]
 export const NODE_KEYS: Record<NodeType, string[]> = {
-  agent: [...BASE, ...WORK, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls", "role", "proposals", "attach"],
+  agent: [...BASE, ...WORK, "provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls", "role", "proposals", "attach", "max_cost_usd"],
   script: [...BASE, ...WORK, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
   human: [...BASE, "prompt", "prompt_file", "options", "fields", "show", "assignee", "due", "remind", "on_due"],
   flow: [...BASE, "flow", "inputs"],
@@ -186,6 +187,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
     set(node, {
       connections: parseGrants(ctx, at(path, "connections"), reader.get("connections"), provider),
       max_tool_calls: reader.int("max_tool_calls", 1),
+      max_cost_usd: amount(reader, "max_cost_usd"),
       model: reader.string("model"),
       agent: reader.string("agent"),
       system: template("system", inline(ctx, reader, "system")),

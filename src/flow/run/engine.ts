@@ -6,7 +6,7 @@ import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { act, finishRun } from "./act.ts"
 import { Budgets } from "./budget.ts"
-import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
+import { fail, messageOf, overBudget, type Outcome } from "./exec/outcome.ts"
 import { chatOf } from "../talk/transcript.ts"
 import { applyEvent, foldAll, TERMINAL, unitKey } from "./fold.ts"
 import { copyKeptFiles } from "./items/kept.ts"
@@ -15,13 +15,15 @@ import { holdSuspended, releaseSuspended, type GateHost } from "./suspend/gate.t
 import { applyGesture, type Applied, type GestureHost } from "./gestures.ts"
 import { answerWaiting } from "../rules/answer.ts"
 import { hydrate, Journal, journalPath, nodeDir, spill } from "./journal.ts"
-import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
+import { jobKey, type EngineOptions, type Job, type Live, type Position } from "./live.ts"
 import { keep } from "./state/keep.ts"
 import { busyWith, holderOf } from "./state/queue.ts"
 import { lateUsed, readUsed } from "./state/usage.ts"
 import { listRuns, readRun, runIds } from "./read.ts"
 import { cancelAndForget } from "../privacy/cancel.ts"
-import { executes, exhaustedUnit, plan, type World } from "./scheduler.ts"
+import { exhaustedUnit, plan, type World } from "./scheduler.ts"
+import { stopOver, type StopHost } from "./state/stop.ts"
+import { needsOf, slotsOf } from "./state/world.ts"
 
 export class Engine {
   readonly options: EngineOptions
@@ -33,20 +35,21 @@ export class Engine {
   private timer: unknown
   private pumping = false
   private closed = false
+  private checking = false
   private budgets: Budgets
+  private seen: StopHost
 
   constructor(options: EngineOptions) {
     this.options = options
-    this.budgets = new Budgets({
+    this.seen = {
       root: options.root,
       config: () => options.config(),
-      now: () => this.now(),
       live: (id) => this.runs.get(id),
       lives: () => this.runs.values(),
-      testing: !!options.stub,
       children: (id) => this.host().children(id),
       emit: (live, type, data) => this.emit(live, type, data),
-    })
+    }
+    this.budgets = new Budgets({ ...this.seen, now: () => this.now(), testing: !!options.stub })
   }
 
   async open(): Promise<void> {
@@ -58,8 +61,15 @@ export class Engine {
         console.error(`openflow: run ${id} cannot be opened: ${messageOf(e)}`)
       }
     }
+    // Before the interrupts: an attempt that died over a cap ends as one that was stopped.
+    this.stopOver()
     for (const live of this.runs.values()) this.interrupt(live)
     this.release()
+  }
+
+  /** Stops the attempts whose usage passes a cap. `openflow test` spends nothing. */
+  private stopOver(): boolean {
+    return !this.closed && !this.options.stub && stopOver(this.seen, this.budgets)
   }
 
   /** Lets the runs go on whose provider is no longer suspended. The host asks now and then. */
@@ -100,17 +110,7 @@ export class Engine {
   }
 
   needs(): NeedItem[] {
-    const out: NeedItem[] = []
-    for (const { id, fold } of this.runs.values()) {
-      if (TERMINAL.has(fold.run.status)) continue
-      for (const node of fold.run.def.nodes) {
-        for (const unit of Object.values(fold.nodes[node.id]!.units)) {
-          if (!unit.request) continue
-          out.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.request.picking ? undefined : unit.index, request: structuredClone(unit.request) })
-        }
-      }
-    }
-    return out.sort((a, b) => a.request.since.localeCompare(b.request.since))
+    return needsOf(this.runs.values())
   }
 
   idle(run?: string): Promise<void> {
@@ -133,6 +133,16 @@ export class Engine {
     for (const waiter of this.waiters.splice(0)) waiter.resolve()
   }
 
+  /** One check for what is told in the same moment: a second would take the first stop for new spending. */
+  private used() {
+    if (this.checking) return
+    this.checking = true
+    queueMicrotask(() => {
+      this.checking = false
+      if (this.stopOver()) this.pump()
+    })
+  }
+
   private now(): Date {
     return this.options.now?.() ?? new Date()
   }
@@ -151,6 +161,7 @@ export class Engine {
       children: (id) => [...this.runs.values()].filter((l) => l.fold.run.parent?.run === id),
       hold: (live, node) => this.budgets.hold(live, node) || (!this.options.stub && holdSuspended(this.gate(), live, node)),
       refusal: (live, node, model) => this.budgets.refusal(live, node, model),
+      used: () => this.used(),
       allowance: (live) => this.budgets.allowance(live),
       poke: () => this.pump(),
     }
@@ -220,17 +231,20 @@ export class Engine {
       .then((outcome) => {
         this.unwinding.set(live.id, this.unwinding.get(live.id)! - 1)
         this.jobs.delete(done)
-        if (this.closed) return
-        if (live.jobs.get(key)?.controller === controller) {
+        // A stopped attempt is journaled while the host closes too: its journal is still open.
+        const { stop } = job
+        if (this.closed && !(stop && this.runs.has(live.id))) return
+        if (live.jobs.get(key) === job) {
           live.jobs.delete(key)
-          const { reply, ...ended } = outcome
+          const { reply, ...ended } = stop ? overBudget(outcome, stop) : outcome
           if (reply !== undefined) this.emit(live, "chat_message", { ...at, by: "agent", text: reply, usage: ended.usage, model: ended.model })
           this.emit(live, "attempt_finished", { ...at, ...ended })
         } else if (lateUsed(outcome)) this.emit(live, "attempt_spent", { ...at, ...lateUsed(outcome) })
         this.pump()
       })
       .catch((e) => console.error(`openflow: run ${live.id}: ${messageOf(e)}`))
-    live.jobs.set(key, { controller, done })
+    const job: Job = { controller, done }
+    live.jobs.set(key, job)
     this.jobs.add(done)
   }
 
@@ -264,23 +278,8 @@ export class Engine {
   }
 
   private world(live: Live): World {
-    let activeRuns = 0
-    let executing = 0
-    let executingHere = 0
-    for (const other of this.runs.values()) {
-      const { fold } = other
-      // A run that only waits, or is paused, holds no slot. One that moves again may go over max_runs for a while.
-      if (!fold.run.parent && fold.run.status === "running") activeRuns++
-      for (const node of fold.run.def.nodes) {
-        const meta = fold.nodes[node.id]!
-        if (!meta.active || !executes(node)) continue
-        const n = Object.values(meta.units).filter((u) => u.state === "running" && !u.request).length
-        executing += n
-        if (other === live) executingHere += n
-      }
-    }
     const child = (id: string) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id)
-    return { now: this.now().getTime(), config: this.options.config(), activeRuns, executing, executingHere, child, holdDue: this.options.holdDue, holder: () => holderOf(this.runs, live.fold.run), waits: (node) => this.budgets.waits(live, node) }
+    return { now: this.now().getTime(), config: this.options.config(), ...slotsOf(this.runs.values(), live), child, holdDue: this.options.holdDue, holder: () => holderOf(this.runs, live.fold.run), waits: (node) => this.budgets.waits(live, node) }
   }
 
   private step(live: Live): { acted: boolean; wake?: number } {

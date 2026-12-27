@@ -4,13 +4,14 @@ import { parseGrants } from "../gateway/spec.ts"
 import { knowledgeUses } from "../knowledge/node.ts"
 import { DURATION } from "../def/auto/timing.ts"
 import { at, duration, type Reader } from "../def/check.ts"
+import { amount } from "../def/config.ts"
 import { inline, providerName, skillNames, type NodeContext } from "../def/nodes.ts"
 import { checkTemplate } from "../def/refs.ts"
 import { humanOptions, outputSchema } from "../def/spec.ts"
 import { parseWhen } from "../def/functions/dates.ts"
 import type { ChatNode, HumanOption, Json, NodeBase } from "../types.ts"
 
-export const CHAT_KEYS = ["provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "opens", "options", "max_turns", "assignee", "due", "remind", "access", "worktree_of", "env", "idle_timeout", "idle_timeout_ms", "knowledge", "connections", "max_tool_calls", "role", "attach"]
+export const CHAT_KEYS = ["provider", "model", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "output", "opens", "options", "max_turns", "assignee", "due", "remind", "access", "worktree_of", "env", "idle_timeout", "idle_timeout_ms", "knowledge", "connections", "max_tool_calls", "role", "attach", "max_cost_usd"]
 export const CHAT_TURNS = 40
 
 function options(ctx: NodeContext, reader: Reader): HumanOption[] {
@@ -61,6 +62,7 @@ export function parseChat(ctx: NodeContext, reader: Reader, base: NodeBase, item
     knowledge: knowledgeUses(ctx, at(path, "knowledge"), reader.get("knowledge"), item),
     connections: parseGrants(ctx, at(path, "connections"), reader.get("connections"), node.provider),
     max_tool_calls: reader.int("max_tool_calls", 1),
+    max_cost_usd: amount(reader, "max_cost_usd"),
     access: reader.oneOf("access", ["write", "read"] as const),
     worktree_of: reader.string("worktree_of"),
     assignee: template("assignee", reader.string("assignee")),

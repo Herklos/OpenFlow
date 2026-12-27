@@ -86,6 +86,8 @@ export type AgentNode = NodeBase & RoleUse & {
   /** Calls of those tools in one attempt. Default 100. */
   max_tool_calls?: number
   type: "agent"
+  /** The most one attempt may cost. */
+  max_cost_usd?: number
   /** Templates naming files of the project or kept files of an earlier step, sent with the prompt. */
   attach?: string[]
   /** `attach: { unsupported: skip }`. */
@@ -162,6 +164,8 @@ export type HumanNode = NodeBase & {
 /** A person and an agent talk until the person ends it with one of `options`. With `output`, the agent then writes it and the person confirms. */
 export type ChatNode = NodeBase & RoleUse & {
   type: "chat"
+  /** The most one attempt may cost. */
+  max_cost_usd?: number
   attach?: string[]
   /** `attach: { unsupported: skip }`. */
   attach_skip?: boolean
@@ -244,4 +248,5 @@ export type OccurrenceTrigger = { type: "occurrence"; kind: string; before?: str
 export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger | PollTrigger | OccurrenceTrigger
 
 /** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. `day_cost_usd` covers every run of the flow since local midnight. */
-export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number }
+export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number; /** What becomes of a call at work when a cap is passed. Default `stop`. */ on_over?: OnOver }
+export type OnOver = "stop" | "finish"

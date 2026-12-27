@@ -21,7 +21,7 @@ Ids match `[a-z][a-z0-9_-]*`. Unknown keys are errors. Every file starts with `v
 
 ## The flow file
 
-Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers` (`type`: `schedule`, `flow`, `git`, `files`, `webhook`, or `poll` for new items of a connection), `one_at_a_time` (`"{{ inputs.customer }}"`: runs with the same value go one after another), `budget` (`cost_usd`, `tokens`, `day_cost_usd`), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
+Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers` (`type`: `schedule`, `flow`, `git`, `files`, `webhook`, or `poll` for new items of a connection), `one_at_a_time` (`"{{ inputs.customer }}"`: runs with the same value go one after another), `budget` (`cost_usd`, `tokens`, `day_cost_usd`, `on_over: finish` to let a call at work end), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
 
 Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`. A human field may also be `type: table` with `columns` (rows a person corrects).
 `format`: `multiline markdown code diff date datetime email url` (string), `money percent duration` (number; `unit: EUR` with money), `list` (json). `kind: invoice` makes the value the id of a record.
@@ -36,10 +36,10 @@ Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `descrip
 
 | type | its keys | output |
 | --- | --- | --- |
-| `agent` | `prompt` or `prompt_file`, `system` or `system_file`, `model` (a name under `models:`), `fallback_models`, `provider`, `agent`, `skills`, `knowledge`, `output`, `isolation: worktree`, `worktree_of`, `access: read`, `independent_of`, `session: new|continue`, `env`, `options`, `connections`, `max_tool_calls`, `role` (a file in `roles/`), `proposals` (`count`, `models`, `pick: judge|person|first_valid`), `artifacts`, `idle_timeout` / `idle_timeout_ms`, `attach` (files or kept files sent with the prompt; `{ files, unsupported: skip }` leaves out what can not be sent) | the `output` schema, else `{text}` |
+| `agent` | `prompt` or `prompt_file`, `system` or `system_file`, `model` (a name under `models:`), `fallback_models`, `provider`, `agent`, `skills`, `knowledge`, `output`, `isolation: worktree`, `worktree_of`, `access: read`, `independent_of`, `session: new|continue`, `env`, `options`, `connections`, `max_tool_calls`, `max_cost_usd` (the most one attempt may cost), `role` (a file in `roles/`), `proposals` (`count`, `models`, `pick: judge|person|first_valid`), `artifacts`, `idle_timeout` / `idle_timeout_ms`, `attach` (files or kept files sent with the prompt; `{ files, unsupported: skip }` leaves out what can not be sent) | the `output` schema, else `{text}` |
 | `script` | `run` or `file` (under scripts/), `args`, `shell`, `cwd`, `worktree_of`, `env`, `stdin`, `output_as: text|json`, `output`, `ok_codes`, `sandbox`, `artifacts`, `idle_timeout` | `{stdout, stderr, exit_code}`, or the JSON |
 | `human` | `prompt` or `prompt_file`, `options`, `fields`, `show` (files to look at, such as `["{{ inputs.path }}"]`), `assignee`, `due`, `remind`, `on_due` | `{choice, note, fields, by}` |
-| `chat` | `prompt` or `prompt_file`, `opens: agent|person`, `output`, `options`, `max_turns`, `assignee`, `due`, `remind`, and of an agent: `role provider model fallback_models agent system system_file skills knowledge connections max_tool_calls access worktree_of env idle_timeout idle_timeout_ms attach` | `{choice, turns, ...output}` |
+| `chat` | `prompt` or `prompt_file`, `opens: agent|person`, `output`, `options`, `max_turns`, `assignee`, `due`, `remind`, and of an agent: `role provider model fallback_models agent system system_file skills knowledge connections max_tool_calls max_cost_usd access worktree_of env idle_timeout idle_timeout_ms attach` | `{choice, turns, ...output}` |
 | `flow` | `flow`, `inputs` (templates) | the child's `outputs` |
 | `set` | `values`, `save` (keys kept for later runs, read as `state.<key>`) | the values |
 | `wait` | `duration` / `duration_ms` (`30s 5m 2h 1d`) or `until` (a date) | |

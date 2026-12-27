@@ -2,7 +2,10 @@
 import { pickProposal, proposalsOf } from "./proposals/fold.ts"
 import { foldChat, restartChats, stopReplies } from "../talk/transcript.ts"
 import { remember, restore, type Previous } from "./items/remember.ts"
-import type { Artifact, Attempt, FlowDef, FlowEvent, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
+import { derive } from "./state/derive.ts"
+import { foldHeld } from "./state/held.ts"
+import { foldStopped } from "./state/stopped.ts"
+import type { Artifact, Attempt, FlowDef, FlowEvent, Held, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
 
 export type Worktree = { path: string; branch: string; base: string }
 
@@ -29,6 +32,8 @@ export type Unit = {
   artifacts?: Artifact[]
   /** The reminder of its question went out. */
   reminded?: boolean
+  /** A cap stopped the last attempt: the next one goes on in its session. */
+  stopped?: { session?: string; doing?: string }
 }
 
 export type NodeMeta = {
@@ -55,6 +60,9 @@ export type NodeMeta = {
   order?: number[]
   /** The worktree of the proposal the last visit picked: the next visit starts from its branch. */
   picked?: Worktree
+  /** The last `node_held` since an attempt started, and every reason this visit has given. */
+  held?: Held
+  told?: string[]
 }
 
 export type Fold = {
@@ -73,6 +81,7 @@ export type Fold = {
   baseline: Usage
   /** What daily caps had counted when a person resumed, per level, and the models let through. */
   day?: { day: string; cost?: number; at?: Record<string, number>; allow?: string[] }
+  pausedAt?: string
   /** Set while a daily cap holds the run. */
   dayPause?: { since: string; level: string; model?: string }
   /** The time of the last event. */
@@ -174,14 +183,20 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   const current = !!node && node.visit === d.visit && !!meta?.active
   run.seq = event.seq
   fold.at = ts
-  if (event.type === "run_held") run.waits_for = d.by
-  else if (event.type === "run_started" || event.type === "run_finished" || event.type === "run_retried") delete run.waits_for
+  if (event.type === "run_held") {
+    if (d.by) run.waits_for = d.by
+    else run.held = { why: d.why, for: d.for, since: ts }
+  } else if (event.type === "run_started" || event.type === "run_finished" || event.type === "run_retried") {
+    delete run.waits_for
+    delete run.held
+  }
   if (event.type === "run_started") {
     fold.state ??= d.state ?? {}
     fold.started = true
     run.started_at = ts
   } else if (event.type === "run_paused") {
     fold.paused = true
+    fold.pausedAt = ts
     fold.dayPause = d.day
     // Journals before 0.15 give no reason: their state keeps no `pause`.
     if (d.reason) run.pause = { reason: d.reason, ...(d.message ? { message: d.message } : {}), ...(d.providers ? { providers: d.providers } : {}) }
@@ -248,6 +263,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     meta.now = d.now ?? ts // not in journals before 0.16
     meta.once = d.once
     meta.order = d.order
+    delete meta.held
+    delete meta.told
     delete node.proposals
     node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0, ...(meta.off ? { skipped: meta.off.length } : {}) } : undefined
     delete node.failed
@@ -261,12 +278,15 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     const attempt: Attempt = { n: d.attempt, started_at: ts, status: "running", model: d.model }
     Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false, sent: false, waited: 0 })
     meta.units[unitKey(d.index)] = next
+    delete meta.held
     node.attempts.push(attempt)
     if (d.model) node.model = d.model
     if (d.worktree) {
       node.worktree = d.worktree
       meta.worktrees[unitKey(d.index)] = d.worktree
     }
+  } else if (event.type === "node_held" && meta && current) {
+    foldHeld(meta, d, ts)
   } else if (event.type === "attempt_finished" && node && meta && current && unit) {
     addUsage(run.usage, d.usage)
     if (unit.attempt) Object.assign(unit.attempt, { session: d.session, model: d.model ?? unit.attempt.model, usage: d.usage, exit_code: d.exit_code })
@@ -282,6 +302,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       unit.failures--
       unit.state = "approved"
     }
+    foldStopped(unit, d)
   } else if (event.type === "node_waiting" && node && meta && current && (unit || d.request?.picking)) {
     // A person picking a proposal is a unit of its own, with no attempt.
     unit ??= meta.units[unitKey(d.index)] = { index: d.index, state: "running", attempts: 0, failures: 0 }
@@ -357,44 +378,4 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   }
   if (node && meta && (current || event.type === "chat_message")) foldChat(fold, event, node, meta, unitKey(d.index))
   derive(fold, node?.id)
-}
-
-function derive(fold: Fold, touched?: string) {
-  const run = fold.run
-  // A pause or a resume names no node and changes how every node at work reads.
-  for (const id of touched ? [touched] : Object.keys(fold.nodes)) deriveNode(run.nodes[id]!, fold.nodes[id]!, fold.paused)
-  if (TERMINAL.has(run.status) && run.ended_at) return
-  if (!fold.started) run.status = "queued"
-  else if (fold.paused) run.status = "paused"
-  else {
-    const active = Object.entries(fold.nodes).filter(([, m]) => m.active).map(([id]) => run.nodes[id]!.status)
-    run.status = active.length && active.every((s) => s === "waiting") ? "waiting" : "running"
-  }
-}
-
-const waits = (u: Unit) => !!u.request || (u.state === "running" && (!!u.until || !!u.childWaiting))
-
-function deriveNode(node: NodeState, meta: NodeMeta, paused: boolean) {
-  delete node.held
-  const units = Object.values(meta.units)
-  if (node.items) {
-    node.items.done = units.filter((u) => u.state === "done").length
-    node.items.failed = units.filter((u) => u.state === "failed").length
-  }
-  const artifacts = units.flatMap((u) => u.artifacts ?? []).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-  if (artifacts.length) node.artifacts = artifacts
-  if (!meta.active) return
-  if (meta.order) proposalsOf(node, meta)
-  node.request = units.find((u) => u.request)?.request
-  if (units.some((u) => u.state === "running" && !waits(u))) node.status = "running"
-  else if (units.some(waits)) node.status = "waiting"
-  else if (units.some((u) => u.state === "failed") && !node.items) node.status = "retrying"
-  else if (units.some((u) => u.state === "interrupted")) node.status = "interrupted"
-  else node.status = "running"
-  // Under a pause nothing new starts: a node with no attempt of its own at work is held, not running.
-  const busy = units.some((u) => u.state === "running" && !waits(u) && !u.child)
-  if (paused && !busy && (node.status === "running" || node.status === "retrying")) {
-    node.status = "waiting"
-    node.held = true
-  }
 }
