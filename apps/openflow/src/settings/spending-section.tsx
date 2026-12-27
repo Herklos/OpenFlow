@@ -7,6 +7,7 @@ import { flowsKey } from "../model/stream.ts"
 import { Banner, Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Input } from "../ui/field"
+import { AtCap } from "./at-cap"
 import { CapEditor } from "./cap-editor"
 import { SpendingTable } from "./spending-table"
 import { flowRows, idleFlow, LEVELS, parseCap, rowKey, rowTitle, todayText, uncoveredText } from "./spending.ts"
@@ -95,6 +96,7 @@ export function SpendingSection() {
           </section>
         )
       })}
+      {everything ? <AtCap data={data} base={everything.base} onSaved={setData} /> : null}
     </>
   )
 }

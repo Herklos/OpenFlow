@@ -6,7 +6,8 @@ import { asDrawn, waitsToStart } from "../../../../apps/openflow/src/model/statu
 import { known, offers, whoIs } from "../../../../apps/openflow/src/records/model/like.ts"
 import { errorHelp, nextTry } from "../../../../apps/openflow/src/screens/model/attempts.ts"
 import { cutByCap, waitOf, waitText } from "../../../../apps/openflow/src/screens/model/waits.ts"
-import type { FlowNode, HeldWhy, InputSpec, NodeState, RunState } from "../../../../src/flow/types.ts"
+import { sentence } from "../../../../apps/openflow/src/replay/model/words.ts"
+import type { FlowEvent, FlowNode, HeldWhy, InputSpec, NodeState, RunState } from "../../../../src/flow/types.ts"
 
 const since = "2026-01-01T00:00:00.000Z"
 const node = (type: string) => ({ id: "a", type, retry: { max: 3, delay_ms: 1000, backoff: 2 } }) as unknown as FlowNode
@@ -17,13 +18,16 @@ test("a step with a reason to wait is drawn as queued, whatever its type", () =>
   const held = state({ held: { why: "flow_slots", since } })
   assert.equal(waitsToStart(node("http"), held), true)
   assert.equal(asDrawn({ def: { nodes: [node("http")] }, nodes: { a: held } } as unknown as RunState).nodes.a!.status, "queued")
+  const oneAtWork = state({ held: { why: "slots", since }, attempts: [{ n: 1, index: 0, started_at: since, status: "running" }] })
+  assert.equal(waitsToStart(node("agent"), oneAtWork), false, "another item of it is at work")
   assert.equal(waitOf(state({ held: { why: "paused", since } })), undefined, "a paused run says so itself")
 })
 
 test("each reason to wait is one sentence, with a way on when there is something to do", () => {
   const say = (why: string, name?: string) => waitText({ why: why as HeldWhy, for: name, since })
   assert.match(say("flow_slots", "4").say, /4 at a time/)
-  assert.match(say("cap", "all flows").say, /daily cap of all flows/)
+  assert.match(say("cap", "all").say, /daily cap of everything/)
+  assert.match(say("cap", "flow:build").say, /daily cap of the flow build\./)
   assert.equal(say("cap").href, "/settings?section=spending")
   assert.match(say("provider", "xai").say, /^It waits for xai/)
   assert.equal(say("slots").href, undefined)
@@ -57,4 +61,12 @@ test("who a form is about is looked for once it is typed out", () => {
   assert.equal(offers({ type: "link", kind: "contact", like: true }), true)
   assert.equal(offers({ type: "link", kind: "contact", like: true, many: true }), false)
   assert.equal(offers({ type: "link", kind: "contact" }), false)
+})
+
+test("the replay tells a stop at a cap and a wait in words", () => {
+  const say = (type: string, data: object) => sentence({ seq: 1, ts: since, type, data, prev: "", hash: "" } as unknown as FlowEvent, () => "Write")
+  assert.equal(say("attempt_finished", { node: "a", attempt: 1, status: "failed", error: { code: "over_budget" } }), "Write was stopped at a spending cap")
+  assert.equal(say("attempt_finished", { node: "a", attempt: 1, status: "failed", error: { code: "auth" } }), "Write failed attempt 1")
+  assert.equal(say("node_held", { node: "a", why: "slots" }), "Write waits to start")
+  assert.equal(say("run_held", { why: "runs", for: "4" }), "the run waits for its turn")
 })

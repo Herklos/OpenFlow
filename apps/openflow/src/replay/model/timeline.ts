@@ -1,4 +1,5 @@
 // The journal of a run as lanes, bars and markers. The engine's own fold says what happened; this only reads it.
+import { cutByCap } from "../../screens/model/waits.ts"
 import { applyEvent, createFold, unitKey, type Unit } from "../../../../../src/flow/run/fold.ts"
 import type { Attempt, FlowEvent } from "../../../../../src/flow/types.ts"
 
@@ -81,7 +82,7 @@ export function buildTimeline(events: FlowEvent[], now = Date.now()): Timeline |
     }
 
     if (event.type === "node_decided" && node) markers.push({ kind: "decision", at: clock, node: id, event: i })
-    if (event.type === "attempt_finished" && d.status === "failed" && node) markers.push({ kind: "failure", at: clock, node: id, event: i })
+    if (event.type === "attempt_finished" && d.status === "failed" && !cutByCap(d.error?.code) && node) markers.push({ kind: "failure", at: clock, node: id, event: i })
     if (event.type === "node_interrupted" && node) markers.push({ kind: "failure", at: clock, node: id, event: i })
     if (event.type === "node_finished" && d.status === "failed" && node && !markers.some((m) => m.kind === "failure" && m.node === id && m.at >= (lane?.bars.at(-1)?.start ?? clock))) {
       markers.push({ kind: "failure", at: clock, node: id, event: i })

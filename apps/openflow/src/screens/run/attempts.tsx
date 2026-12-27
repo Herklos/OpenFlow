@@ -34,7 +34,8 @@ export function Attempts({ node, state, flow, now, past }: { node: FlowNode; sta
           const tokens = tokensOf(a.usage)
           const facts = [elapsed(a.started_at, a.ended_at, now), a.exit_code === undefined ? "" : `exit ${a.exit_code}`, tokens ? `${shortCount(tokens)} tokens` : "", tokens && !isUnpriced(a.usage) ? spentText(a.usage!.cost_usd ?? 0) : ""]
           // The error of the last one is told above the list.
-          const told = a.error && !(state.error && i === state.attempts.length - 1)
+          const last = i === state.attempts.length - 1
+          const told = a.error && !(state.error && last) && (last || !cutByCap(a.error.code))
           return (
             <li key={i}>
               <span>Attempt {a.n}</span>

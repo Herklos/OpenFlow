@@ -62,7 +62,7 @@ function Header({ run, total }: { run: RunState; total: Usage }) {
         {gone ? <Text size={13}>What this run read, wrote and answered was removed when a person was forgotten. Its times, choices and costs stay.</Text> : null}
         {run.status === "queued" && run.waits_for ? <Text size={13}>Starts when <TextLink href={`/run?id=${encodeURIComponent(run.waits_for)}`}>the run before it</TextLink> has ended: both are about “{run.queue?.key}”, and this flow does one at a time.</Text> : null}
         {run.status === "queued" && !run.waits_for && waitOf(run) ? <Waits wait={waitOf(run)} now={now} what="run" /> : null}
-        {run.status === "paused" && run.pause?.message && run.pause.reason !== "provider" ? <Text size={13}>{run.pause.message}</Text> : null}
+        {run.status === "paused" && run.pause?.message && run.pause.reason !== "provider" ? <Text size={13}>{run.pause.message.replace(/^[a-z]/, (c) => c.toUpperCase())}</Text> : null}
         {run.status === "paused" && run.pause?.reason === "budget" ? <Text size={13}><TextLink href="/settings?section=spending">See the spending</TextLink></Text> : null}
         {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
       </div>

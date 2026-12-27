@@ -41,7 +41,8 @@ const asksModel = (node: FlowNode) => node.type === "agent" || node.type === "ch
 /** The step was started and none of its work has begun: other steps are at work, or the daily cap has no room beside them. */
 export function waitsToStart(node: FlowNode, state: NodeState): boolean {
   if (state.status !== "running") return false
-  if (waitOf(state)) return true
+  // Some items may be at work while the next one waits.
+  if (waitOf(state)) return !state.attempts.some((a) => a.status === "running" && (!state.started_at || a.started_at >= state.started_at))
   if (!(asksModel(node) || node.type === "script")) return false
   return !state.attempts.some((a) => !state.started_at || a.started_at >= state.started_at)
 }
