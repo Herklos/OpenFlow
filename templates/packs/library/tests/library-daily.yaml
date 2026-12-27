@@ -9,7 +9,7 @@ cases:
     nodes:
       remind: { choice: sent, fields: { message: Please bring it back. } }
     expect:
-      path: [due, mark, people, books, queue, remind, reminded]
+      path: [due, mark, people, books, queue, draft, remind, reminded]
       outputs: { reminders: 1, uncollected: 0, offered: 0 }
       records: { library-loan: [ { id: LOAN-1, status: out, reminded_on: "2027-03-10" } ] }
   - name: a loan is renewed

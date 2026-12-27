@@ -14,6 +14,7 @@ nodes:
   people: { type: record, action: find, kind: contact, for_each: { items: nodes.due.output, max_parallel: 1 }, where: "record.id == item.fields.borrower" }
   books: { type: record, action: find, kind: library-title, for_each: { items: nodes.due.output, max_parallel: 1 }, where: "record.id == item.fields.book" }
   queue: { type: record, action: find, kind: library-loan, for_each: { items: nodes.due.output, max_parallel: 1 }, where: "record.status == 'waiting' && record.book == item.fields.book" }
+  draft: { type: set, for_each: { items: nodes.due.output, max_parallel: 1 }, values: { text: "Dear {{ or(nodes.people.output[index][0].title, 'reader') }},\n\n\"{{ nodes.books.output[index][0].title }}\" {{ item.fields.due_on < today() ? 'was' : 'is' }} due back on {{ day(item.fields.due_on) }}." } }
   remind:
     type: human
     for_each: { items: nodes.due.output, max_parallel: 20 }
@@ -22,8 +23,11 @@ nodes:
       {{ or(nodes.people.output[index][0].fields.email, nodes.people.output[index][0].fields.phone, 'NO email or phone on the contact') }}
       {{ len(nodes.queue.output[index]) > 0 ? 'Someone is waiting for this title.' : '' }}
       If it is back already, leave this and run "A copy comes back".
+
+      Draft, not sent:
+      {{ nodes.draft.output[index].text }}
     fields:
-      message: { type: string, title: Message as you sent it, format: multiline, personal: true, default: "Dear {{ or(nodes.people.output[index][0].title, 'reader') }},\n\n\"{{ nodes.books.output[index][0].title }}\" {{ item.fields.due_on < today() ? 'was' : 'is' }} due back on {{ day(item.fields.due_on) }}." }
+      message: { type: string, title: Message as you sent it, format: multiline, personal: true, default: "{{ nodes.draft.output[index].text }}" }
       new_due: { type: string, title: New due date, format: date }
     options:
       - { id: sent, label: I sent it, requires: [message] }
@@ -83,7 +87,7 @@ nodes:
     for_each: { items: nodes.free.output, max_parallel: 20, allow_failed: true }
     inputs: { book: "{{ item.id }}" }
 edges:
-  - due -> mark -> people -> books -> queue -> remind -> reminded
+  - due -> mark -> people -> books -> queue -> draft -> remind -> reminded
   - lapsed -> seen -> held -> decided -> shelve -> waiting -> free -> offer
 outputs:
   reminders: len(nodes.due.output)

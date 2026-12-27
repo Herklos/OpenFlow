@@ -10,7 +10,7 @@ cases:
     nodes:
       tell: { choice: told, fields: { message: It is here. } }
     expect:
-      path: [start, loan, close, shelve, which, title, waiting, person, take, hold, tell, told]
+      path: [start, loan, close, shelve, which, title, waiting, person, take, hold, draft, tell, told]
       outputs: { returned: LOAN-1, offered: LOAN-2 }
       records: { library-loan: [ { id: LOAN-1, status: returned }, { id: LOAN-2, status: held, hold_until: "2027-03-08" } ], library-title: [ { id: TTL-1, on_shelf: 0 } ] }
   - name: nobody is waiting, so it goes back on the shelf
@@ -25,7 +25,7 @@ cases:
     nodes:
       tell: { choice: cancel }
     expect:
-      path: [which, waiting, take, hold, tell, cancel, back]
+      path: [which, waiting, take, hold, draft, tell, cancel, back]
       skipped: [loan, close]
       records: { library-loan: [ { id: LOAN-1, status: cancelled } ], library-title: [ { id: TTL-1, on_shelf: 1 } ] }
   - name: a loan already returned is not counted twice

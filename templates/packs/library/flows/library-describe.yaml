@@ -37,6 +37,8 @@ nodes:
       Title: {{ or(nodes.read.output.title, '-') }}
       Made by: {{ or(nodes.read.output.creator, '-') }}
       Date: {{ or(nodes.read.output.dated, '-') }}
+      Kind: {{ or(nodes.read.output.form, '-') }}
+      Extent: {{ or(nodes.read.output.extent, '-') }}
       {{ nodes.read.output.description }}
     fields:
       title: { type: string, default: "{{ 'title' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.title }}" }
