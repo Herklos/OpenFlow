@@ -55,7 +55,7 @@ function Plan({ plan, kind, refs }: { plan: MergePlanPayload; kind: KindDef; ref
   )
 }
 
-function Body({ first, second, kind, onClose, onDone }: { first: string; second?: string; kind: KindDef; onClose: () => void; onDone: (keep: string) => void }) {
+function Body({ first, second, kind, onClose, onDone, onDistinct }: { onDistinct?: () => void; first: string; second?: string; kind: KindDef; onClose: () => void; onDone: (keep: string) => void }) {
   const flow = useFlow()
   const [pair, setPair] = useState({ keep: first, gone: second ?? "" })
   const { keep, gone } = pair
@@ -116,16 +116,17 @@ function Body({ first, second, kind, onClose, onDone }: { first: string; second?
       {flow.blocked ? <p className="of-note">{flow.blocked}</p> : null}
       <div className="of-rec-actions">
         <Button kind="quiet" onPress={onClose}>Cancel</Button>
+        {onDistinct ? <Button disabled={busy || Boolean(flow.blocked)} onPress={onDistinct}>Not the same</Button> : null}
         {gone ? <Button kind="danger" busy={busy} disabled={!plan || found.loading || Boolean(flow.blocked)} onPress={() => { void merge() }}>Merge {gone} into {keep}</Button> : null}
       </div>
     </div>
   )
 }
 
-export function MergeDialog({ id, other, kind, onClose, onDone }: { /** Nothing is open without one. */ id?: string; /** Known already, such as a possible duplicate. */ other?: string; kind: KindDef; onClose: () => void; onDone: (keep: string) => void }) {
+export function MergeDialog({ id, other, kind, onClose, onDone, onDistinct }: { /** Says that the two are not one, where that was asked. */ onDistinct?: () => void; /** Nothing is open without one. */ id?: string; /** Known already, such as a possible duplicate. */ other?: string; kind: KindDef; onClose: () => void; onDone: (keep: string) => void }) {
   return (
     <Dialog open={Boolean(id)} onClose={onClose} title={`Merge two ${(kind.title ?? kindWord(kind.name)).toLowerCase()}`} testID="merge" wide>
-      {id ? <Body key={`${id} ${other}`} first={id} second={other} kind={kind} onClose={onClose} onDone={onDone} /> : null}
+      {id ? <Body key={`${id} ${other}`} first={id} second={other} kind={kind} onClose={onClose} onDone={onDone} onDistinct={onDistinct} /> : null}
     </Dialog>
   )
 }

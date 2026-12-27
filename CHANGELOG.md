@@ -19,6 +19,10 @@
 - Web page: an agent stopped at a spending cap reads as stopped at a cap, not as a failure, and the run says what resuming does. The flow editor sets the most a run and an attempt may spend.
 - Web page: Check side by side, on a question with a picture or text and fields to fill in, keeps the file in view beside the form. Values that were read with doubt are marked until they are changed.
 - Web page: while a new record or a request is typed, someone with the same email, phone or name who is on record already is offered.
+- Web page: Not the same, on a possible duplicate or while comparing the two, takes the pair off the list. The pairs set apart stay listed below it.
+- Web page: Settings, Spending says what happens to an agent at work when a cap is reached.
+- Web page: the editor of an agent sets what it may do in the project (`access`) and how long its model may think (`effort`).
+- Web page: the replay tells a wait, a stop at a cap, a tool call and a message in words.
 
 ### Changed
 - A cap stops the call that takes a run past it, instead of only the next one. `limits.on_over: finish`, or `on_over` in the `budget` of a flow, keeps the old behaviour.

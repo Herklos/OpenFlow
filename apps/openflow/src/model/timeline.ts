@@ -17,7 +17,8 @@ export function describeEvent(event: FlowEvent): TimelineItem {
   const texts: Record<string, () => string> = {
     run_created: () => `Run created for ${str(d.flow)}`,
     run_started: () => "Run started",
-    run_held: () => `Run waits behind run ${str(d.by)}`,
+    run_held: () => (d.why === "runs" ? "Run waits for its turn" : `Run waits behind run ${str(d.by)}`),
+    node_held: () => `${who} waits to start`,
     run_paused: () => "Run paused",
     run_resumed: () => "Run resumed",
     run_finished: () => `Run ${lower(d.status)}${why}`,

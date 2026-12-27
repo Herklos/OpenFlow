@@ -7,6 +7,9 @@ export const LEVELS: { level: LimitRow["level"]; title: string }[] = [
   { level: "domain", title: "Domains" }, { level: "flow", title: "Flows" },
 ]
 
+/** What becomes of an agent at work: `on_over` of the project and of a flow. */
+export const ON_OVER = [{ value: "stop", label: "Is stopped" }, { value: "finish", label: "Ends its work first" }]
+
 /** Two decimals, as money is read; an amount under a cent keeps what makes it more than nothing. */
 export const dollars = (usd: number): string => `$${usd.toFixed(usd > 0 && usd < 0.01 ? 3 : 2)}`
 

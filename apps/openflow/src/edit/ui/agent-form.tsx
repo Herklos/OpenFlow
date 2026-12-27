@@ -62,6 +62,18 @@ const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(Str
 /** Files that go with the prompt. */
 const AttachSetting = ({ bound }: { bound: Bound }) => <ListSetting bound={bound} path={["attach"]} label="Files it is given" placeholder="{{ inputs.photo }}" hint="Pictures, PDFs and text: paths in the project, or files of an earlier step such as {{ nodes.scan.artifacts }}. Separate with commas." />
 
+/** What it may do in the project. Less is cheaper, and keeps what other runs wrote out of its answer. */
+function Reach({ bound }: { bound: Bound }) {
+  const role = asText(bound.get(["role"]))
+  const change = { value: "write", label: "Look at files and change them" }
+  const options = [
+    ...(role ? [{ value: "", label: `As the role ${role} says` }, change] : [{ ...change, value: "" }]),
+    { value: "read", label: "Look at files, and change none" },
+    { value: "none", label: "Nothing: it only has its instructions" },
+  ]
+  return <ChoiceSetting bound={bound} path={["access"]} label="In the project it may" options={!role && bound.get(["access"]) === "write" ? [change, ...options.slice(1)] : options} hint={bound.get(["access"]) === "none" ? "It gets no tools. Its instructions and files must hold all it needs." : undefined} />
+}
+
 /** Who does the work and what it may reach: the same for a step and for a conversation. */
 function Worker({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
   const chosen = bound.get(["provider"])
@@ -81,6 +93,7 @@ function Worker({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
       <CheckList label="Skills" name="skills" options={lookups.skills} chosen={list(bound.get(["skills"]))} problems={bound.problems("skills")} empty="This project has no skills under .flows/skills/." onChange={(next) => bound.set(["skills"], next, "Change skills")} />
       <KnowledgeSetting bound={bound} sources={lookups.knowledge} />
       <GrantsSetting bound={bound} />
+      <Reach bound={bound} />
     </>
   )
 }
@@ -117,6 +130,7 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
       <More>
         <Fallbacks bound={bound} />
         <MoneySetting bound={bound} path={["max_cost_usd"]} label="Most to spend in one attempt (USD)" hint="Reaching it stops the agent and pauses the run." />
+        <TextSetting bound={bound} path={["effort"]} label="How long it may think" placeholder="medium" hint="A level its model has, often low, medium or high. Empty: the provider decides. More takes longer and costs more." />
         <ChoiceSetting bound={bound} path={["session"]} label="Later visits" fallback="new" options={[{ value: "new", label: "Start a new session" }, { value: "continue", label: "Continue the first session" }]} />
         <CommonSettings bound={bound} refs={refs} />
         <OutputFiles bound={bound} />

@@ -1,5 +1,6 @@
 // What happened, in words. Names and notes come from the record and are only ever shown as text.
 import type { FlowEvent } from "../../../../../src/flow/types.ts"
+import { cutByCap } from "../../screens/model/waits.ts"
 
 export function span(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000))
@@ -27,14 +28,22 @@ export function sentence(event: FlowEvent, titleOf: (node: string) => string, ch
   switch (event.type) {
     case "run_created": return "the run was created"
     case "run_started": return "the run started"
-    case "run_held": return "the run waits for the one before it"
+    case "run_held": return d.why === "runs" ? "the run waits for its turn" : "the run waits for the one before it"
     case "run_paused": return "the run was paused"
     case "run_resumed": return "the run resumed"
     case "run_finished": return RUN_END[str(d.status)] ?? "the run ended"
     case "run_retried": return d.node ? `the run was retried from ${titleOf(str(d.node))}` : "the run was retried"
     case "node_started": return Number(d.visit) > 1 ? `${who} started again, visit ${Number(d.visit)}` : `${who} started`
     case "attempt_started": return Number(d.attempt) > 1 ? `${item} began attempt ${Number(d.attempt)}` : Number(d.visit) > 1 ? `${item} started again, visit ${Number(d.visit)}` : `${item} started`
-    case "attempt_finished": return d.status === "succeeded" ? `${item} finished attempt ${Number(d.attempt)}` : `${item} failed attempt ${Number(d.attempt)}`
+    case "attempt_finished": return d.status === "succeeded" ? `${item} finished attempt ${Number(d.attempt)}` : cutByCap(d.error?.code) ? `${item} was stopped at a spending cap` : `${item} failed attempt ${Number(d.attempt)}`
+    case "attempt_spent": return `the last cost of ${item.replace(/,$/, "")} arrived`
+    case "node_held": return `${item} waits to start`
+    case "node_reminded": return `a person was reminded of ${who}`
+    case "tool_called": return `${item} used a tool`
+    case "write_sent": return `${item} sent its request`
+    case "chat_message": return d.by === "person" ? `a person wrote to ${who}` : `${who} answered`
+    case "chat_ending": return `${who} writes down what was agreed`
+    case "chat_retried": return `${who} tries to answer again`
     case "node_waiting": return d.request ? `${item} is waiting for a person` : d.until ? `${item} is waiting on a timer` : d.child === false ? `${item} went on` : `${item} is waiting for its child run`
     case "node_decided": return `${who}: ${choiceOf(str(d.node), str(d.choice)) ?? str(d.choice)}`
     case "child_started": return `${item} started a child run`
