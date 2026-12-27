@@ -61,7 +61,8 @@ models:
   reviewer: openai/gpt-6.2-sol
   writer: xai/grok-4.5
 
-# A run pauses before the next agent attempt when it is over one of these;
+# A run pauses when it goes over one of these, and an agent at work is stopped
+# (`on_over: finish` lets it end);
 # `openflow resume` allows as much again. A flow can also set `budget:`.
 # Daily caps are easier to set with `openflow limits set 20` (--provider, --domain, --flow).
 # limits: { run_cost_usd: 5, run_tokens: 2000000, day_cost_usd: 20, day_cost_by_provider: { xai: 10 }, unpriced: ask }

@@ -717,7 +717,7 @@ A person can be one record that others link to. `contact` is a kind that packs b
 
 `records duplicates --ignore <a> <b>` says that two are not the same. `.flows/records/ignored.jsonl` keeps their ids and the hashes of their two files, no value of either; the pair is not listed again until one of the two records changes. A record is then paired with the next oldest that has the value. The page finds these pairs as `ignored` beside `pairs`, and says it with the gesture `{type: distinct, a, b}`.
 
-A flow does the same with a `record` node: `duplicates` (with `limit`) gives `[{keep, gone, same}]`; `merge` with `record` (kept) and `with` joins them, `ignore` says they are two. Both follow ids that were merged meanwhile, so a pair already joined answers `merged: false` or `ignored: false`. A `merge` counts as a deletion for `on_due`. The `contacts` pack asks about each pair once a month: join, not the same, later.
+A flow does the same with a `record` node: `duplicates` (with `limit`) gives `[{keep, gone, same}]`; `merge` with `record` (kept) and `with` joins them, `ignore` says they are two. Both follow ids that were merged meanwhile, so a pair already joined answers `merged: false` or `ignored: false`. When one of the two was joined with a third since the question, `merge` joins nothing and answers `merged: false, changed: true`: nobody saw that pair. A `merge` counts as a deletion for `on_due`. The `contacts` pack asks about each pair once a month: join, not the same, later.
 
 #### Who a new record is about
 

@@ -14,7 +14,7 @@
 .of-merge-pair .id, .of-doubles .id { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
 .of-merge-after { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 20px; }
 .of-merge-after > li { padding-left: 12px; border-left: 2px solid var(--groove); }
-.of-doubles > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; }
+.of-doubles > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 16px; }
 .of-doubles > li > div { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 599px) {
   .of-merge thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

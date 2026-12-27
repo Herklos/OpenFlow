@@ -70,7 +70,7 @@ function describe(type: string, data: any): string | undefined {
   if (type === "node_reminded") return `${at} reminder sent`
   if (type === "node_waiting" && data.until) return `${at} waits until ${data.until}`
   if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}${data.by === "due" ? " (the due date passed)" : data.rule ? ` (by rule ${oneLine(data.rule)})` : ""}`
-  if (type === "attempt_finished" && data.status === "failed") return `${at} attempt ${data.attempt} failed${why}`
+  if (type === "attempt_finished" && data.status === "failed") return (data.error as { code?: string } | undefined)?.code === "over_budget" ? `${at} attempt ${data.attempt} stopped by a cap${why}` : `${at} attempt ${data.attempt} failed${why}`
   if (type === "run_paused") return `run paused${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
   if (type === "run_resumed") return "run resumed"
   if (type === "run_finished") return `run ${data.status}${why}${data.note ? `: ${oneLine(data.note, 500)}` : ""}`

@@ -6,7 +6,7 @@ import type { Writer } from "../write.ts"
 import { mergeRecords } from "./apply.ts"
 import { noteTwo } from "./ignored.ts"
 
-export type Joined = { keep: string; gone: string; merged: boolean; left?: string[] }
+export type Joined = { keep: string; gone: string; merged: boolean; /** One of the two was joined with another record since the question: this pair was never looked at. */ changed?: true; left?: string[] }
 export type Told = { keep: string; gone: string; ignored: boolean }
 
 /** Both ids as they are now: a pair answered late may have been joined meanwhile. */
@@ -26,6 +26,7 @@ export function joinPair(writer: Writer, keepId: string, goneId: string): Joined
   // Its file is gone and `keep` is where it leads: done by an earlier answer, or before a crash.
   const [keep, gone] = both(writer.root, keepId, goneId)
   if (keep.id === gone.id) return { keep: keep.id, gone: goneId, merged: false }
+  if (keep.id !== keepId || gone.id !== goneId) return { keep: keep.id, gone: gone.id, merged: false, changed: true }
   const { left } = mergeRecords(writer, keep.id, gone.id)
   return { keep: keep.id, gone: gone.id, merged: true, left }
 }

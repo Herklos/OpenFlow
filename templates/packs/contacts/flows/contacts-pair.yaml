@@ -40,3 +40,5 @@ edges:
   - { from: ask, to: apart, when: "output.choice == 'apart'" }
 outputs:
   answer: nodes.ask.output.choice
+  # False after a yes: one of the two was joined with another meanwhile. The pair as it is now comes next month.
+  joined: "nodes.join.output.merged"

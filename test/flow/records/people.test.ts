@@ -94,6 +94,9 @@ describe("two that are not the same", () => {
     assert.equal(joinPair(p.writer(), "CON-1", "CON-2").merged, true)
     assert.deepEqual(joinPair(p.writer(), "CON-1", "CON-2"), { keep: "CON-1", gone: "CON-2", merged: false })
     assert.equal(keepApart(p.root, "CON-1", "CON-2", NOW, "owner").ignored, false)
+    // Nobody was asked about CON-1 and CON-3.
+    assert.deepEqual(joinPair(p.writer(), "CON-2", "CON-3"), { keep: "CON-1", gone: "CON-3", merged: false, changed: true })
+    assert.ok(getRecord(p.root, pickKind(loadKinds(p.root), "contact"), "CON-3"))
     assert.throws(() => keepApart(p.root, "CON-1", "CON-1", NOW, "owner"), /one record/)
     assert.equal((applyDistinct(p.root, "CON-1", "CON-99", NOW) as { error: string }).error, "unknown_record")
   })
