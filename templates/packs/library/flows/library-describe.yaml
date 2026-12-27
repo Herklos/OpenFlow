@@ -1,0 +1,75 @@
+version: 1
+title: Describe an archive item
+description: Read a scan of an item (put it in inbox/archive/) and draft its description, with what was hard to read marked. It is filed only as you corrected it.
+inputs:
+  path: { type: string, title: Scan file, required: true, description: "A file of the project, such as inbox/archive/letter.jpg" }
+  reference: { type: string, title: Reference or shelfmark, default: "" }
+triggers:
+  - { type: files, paths: ["inbox/archive/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  scan: { type: file, action: read, path: "{{ inputs.path }}" }
+  have: { type: record, action: find, kind: library-item, where: "record.scan == inputs.path" }
+  read:
+    type: agent
+    model: writer
+    prompt_file: library-describe.md
+    attach: { files: ["{{ nodes.scan.output.scanned ? inputs.path : '' }}", "{{ nodes.scan.artifacts }}"] }
+    output:
+      type: object
+      required: [title, description]
+      properties:
+        title: { type: string }
+        creator: { type: string }
+        dated: { type: string }
+        form: { type: string }
+        extent: { type: string }
+        description: { type: string, format: multiline }
+        uncertain: { type: array, items: { type: string, enum: [title, creator, dated, form, extent, description] } }
+  check:
+    type: human
+    show: ["{{ inputs.path }}"]
+    uncertain: "{{ nodes.read.output.uncertain }}"
+    prompt: |
+      {{ inputs.path }}: a draft description. Check every line against the item.
+      {{ nodes.scan.output.ocr ? 'The text of this file was read by a machine (OCR): compare it with the picture.' : '' }}
+      {{ len(nodes.read.output.uncertain) ? 'NOT SURE OF: ' + join(nodes.read.output.uncertain, ', ') + '. Read these off the item yourself; they are left empty.' : '' }}
+
+      Title: {{ or(nodes.read.output.title, '-') }}
+      Made by: {{ or(nodes.read.output.creator, '-') }}
+      Date: {{ or(nodes.read.output.dated, '-') }}
+      Kind: {{ or(nodes.read.output.form, '-') }}
+      Extent: {{ or(nodes.read.output.extent, '-') }}
+      {{ nodes.read.output.description }}
+    fields:
+      title: { type: string, default: "{{ 'title' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.title }}" }
+      creator: { type: string, title: Made by, personal: true, default: "{{ 'creator' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.creator }}" }
+      dated: { type: string, title: Date as written, default: "{{ 'dated' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.dated }}" }
+      form: { type: string, title: Kind of item, default: "{{ 'form' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.form }}" }
+      extent: { type: string, default: "{{ 'extent' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.extent }}" }
+      description: { type: string, format: multiline, personal: true, default: "{{ 'description' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.description }}" }
+    options:
+      - { id: file, label: File it, requires: [title, description] }
+      - { id: again, label: File it to check again, requires: [title] }
+      - { id: no, label: Do not file, recommended: true }
+  filed:
+    type: record
+    action: create
+    kind: library-item
+    fields:
+      title: "{{ or(nodes.check.output.fields.title, inputs.path) }}"
+      status: "{{ nodes.check.output.choice == 'file' ? 'described' : 'check' }}"
+      reference: "{{ inputs.reference }}"
+      creator: "{{ nodes.check.output.fields.creator }}"
+      dated: "{{ nodes.check.output.fields.dated }}"
+      form: "{{ nodes.check.output.fields.form }}"
+      extent: "{{ nodes.check.output.fields.extent }}"
+      description: "{{ nodes.check.output.fields.description }}"
+      doubtful: "{{ join(or(nodes.read.output.uncertain, []), ', ') }}"
+      scan: "{{ inputs.path }}"
+edges:
+  - scan -> have
+  - { from: have, to: read, when: "len(output) == 0" }
+  - read -> check
+  - { from: check, to: filed, when: "output.choice != 'no'" }
+outputs:
+  item: "{{ or(nodes.filed.output.id, nodes.have.output[0].id) }}"

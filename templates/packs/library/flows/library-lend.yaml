@@ -1,0 +1,66 @@
+version: 1
+title: Lend a title
+description: Lend a copy to a contact, with its due date. A held reservation of theirs is used first. With no copy on the shelf you are asked whether to reserve it.
+inputs:
+  book: { type: string, title: Title, kind: library-title, when: "record.status == 'held'", required: true }
+  borrower: { type: string, title: Borrower, kind: contact, like: true, required: true }
+  due: { type: string, title: "Due back (empty: the usual time)", format: date, default: "" }
+# Two loans of the same title are made one after the other.
+one_at_a_time: "{{ inputs.book }}"
+nodes:
+  book: { type: record, action: get, kind: library-title, record: "{{ inputs.book }}", required: true }
+  person: { type: record, action: get, kind: contact, record: "{{ inputs.borrower }}", required: true }
+  held: { type: record, action: find, kind: library-loan, where: "record.book == inputs.book && record.borrower == inputs.borrower && record.status == 'held'", limit: 1 }
+  until: { type: set, values: { day: "{{ or(inputs.due, add_days(today(), or(nodes.book.output.fields.loan_days, 21))) }}" } }
+  collect:
+    type: record
+    action: update
+    kind: library-loan
+    record: "{{ nodes.held.output[0].id }}"
+    fields: { status: out, lent_on: "{{ today() }}", due_on: "{{ nodes.until.output.day }}" }
+  # A title entered without "on the shelf" starts with all its copies there.
+  count: { type: record, action: update, kind: library-title, record: "{{ inputs.book }}", fields: { on_shelf: "{{ or(nodes.book.output.fields.copies, 0) }}" } }
+  take: { type: record, action: update, kind: library-title, record: "{{ inputs.book }}", join: any, add: { on_shelf: -1 } }
+  lend:
+    type: record
+    action: create
+    kind: library-loan
+    fields:
+      title: "{{ nodes.book.output.title }}, {{ nodes.person.output.title }}"
+      status: out
+      book: "{{ inputs.book }}"
+      borrower: "{{ inputs.borrower }}"
+      lent_on: "{{ today() }}"
+      due_on: "{{ nodes.until.output.day }}"
+  line: { type: record, action: find, kind: library-loan, where: "record.book == inputs.book && record.status == 'waiting'" }
+  none:
+    type: human
+    prompt: |
+      No copy of "{{ nodes.book.output.title }}" is on the shelf. {{ len(nodes.line.output) == 0 ? 'Nobody is waiting for it.' : 'Waiting for it already: ' + len(nodes.line.output) + '.' }}
+      {{ len(where(nodes.line.output, 'fields.borrower', inputs.borrower)) > 0 ? nodes.person.output.title + ' is already in that line.' : '' }}
+      Reserve it for {{ nodes.person.output.title }}?
+    options:
+      - { id: reserve, label: Reserve it, when: "len(where(nodes.line.output, 'fields.borrower', inputs.borrower)) == 0" }
+      - { id: no, label: No, recommended: true }
+  reserve:
+    type: record
+    action: create
+    kind: library-loan
+    fields:
+      title: "{{ nodes.book.output.title }}, {{ nodes.person.output.title }}"
+      status: waiting
+      book: "{{ inputs.book }}"
+      borrower: "{{ inputs.borrower }}"
+edges:
+  - book -> person -> held -> until
+  - { from: until, to: collect, when: "len(nodes.held.output) > 0" }
+  - { from: until, to: count, when: "len(nodes.held.output) == 0 && nodes.book.output.fields.on_shelf == null" }
+  - { from: until, to: take, when: "len(nodes.held.output) == 0 && nodes.book.output.fields.on_shelf != null" }
+  - count -> take
+  - take -> lend
+  - { from: take, to: line, on: failure }
+  - line -> none
+  - { from: none, to: reserve, when: "output.choice == 'reserve'" }
+outputs:
+  loan: "{{ or(nodes.collect.output.id, nodes.lend.output.id, nodes.reserve.output.id) }}"
+  due: "{{ nodes.collect.output.id || nodes.lend.output.id ? nodes.until.output.day : null }}"

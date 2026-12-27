@@ -1,0 +1,32 @@
+version: 1
+cases:
+  - name: a description is filed as a person corrected it
+    inputs: { path: inbox/archive/a.jpg, reference: A/1 }
+    records: { library-item: [] }
+    nodes:
+      scan: { output: { text: "", scanned: true } }
+      read: { output: { title: Letter, description: A letter., creator: E. Smith, dated: "1920?", uncertain: [dated] } }
+      check: { choice: file, fields: { title: Letter to a friend, description: A letter., creator: E. Smith, dated: c. 1920 } }
+    expect:
+      path: [scan, have, read, check, filed]
+      records: { library-item: [ { id: ARCH-1, status: described, dated: c. 1920, doubtful: dated, reference: A/1 } ] }
+  - name: what cannot be read is filed to check again
+    inputs: { path: inbox/archive/b.jpg }
+    records: { library-item: [] }
+    nodes:
+      read: { output: { title: Map, description: mock, uncertain: [description] } }
+      check: { choice: again, fields: { title: Map } }
+    expect:
+      records: { library-item: [ { id: ARCH-1, status: check } ] }
+  - name: not filed by default
+    inputs: { path: inbox/archive/a.jpg }
+    records: { library-item: [] }
+    expect:
+      skipped: [filed]
+      records: { library-item: [] }
+  - name: a scan already described is not read again
+    inputs: { path: inbox/archive/a.jpg }
+    records: { library-item: [ { title: Letter, scan: inbox/archive/a.jpg } ] }
+    expect:
+      skipped: [read, check]
+      outputs: { item: ARCH-1 }

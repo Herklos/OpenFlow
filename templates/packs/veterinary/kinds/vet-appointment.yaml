@@ -1,0 +1,19 @@
+# The visit note is what the vet wrote or confirmed, and nothing else.
+version: 1
+title: Appointments and visits
+prefix: VAPT
+personal: [body]
+keep_for: 3650d   # set the time your own rules require
+statuses:
+  - { id: requested, title: To book }
+  - { id: booked }
+  - { id: attended, done: true }
+  - { id: missed, done: true }
+  - { id: cancelled, done: true }
+fields:
+  patient: { type: link, kind: vet-patient, title: Animal }
+  starts: { type: string, format: datetime }
+  seen_by: { type: string, title: With }
+  reason: { type: string, title: What the owner said, format: multiline, personal: true }
+  note: { type: string, title: Visit note, format: multiline, personal: true }
+  note_by: { type: string, title: Note confirmed by, personal: true }

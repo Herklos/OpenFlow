@@ -1,0 +1,29 @@
+version: 1
+cases:
+  - name: a low item is ordered
+    now: 2027-03-01T08:00
+    records: { vet-stock: [ { title: Tablets, quantity: 2, lowest: 5 }, { title: Plenty, quantity: 50, lowest: 5 } ] }
+    nodes:
+      ask: { choice: ordered }
+    expect:
+      path: [due, mark, ask, update, log]
+      outputs: { asked: 1 }
+      records: { vet-stock: [ { id: VMED-1, status: ordered, quantity: 2 } ] }
+  - name: expired stock is taken off the shelf
+    now: 2027-03-01T08:00
+    records: { vet-stock: [ { title: Drops, quantity: 3, expires_on: "2027-02-01", batch: B1 } ] }
+    nodes:
+      ask: { choice: removed, fields: { count: 0 } }
+    expect:
+      records: { vet-stock: [ { id: VMED-1, quantity: 0 } ] }
+  - name: restocked
+    now: 2027-03-01T08:00
+    records: { vet-stock: [ { title: Tablets, status: ordered, quantity: 1, lowest: 5, expires_on: "2027-04-01" } ] }
+    nodes:
+      ask: { choice: counted, fields: { count: 40, expires_on: "2028-04-01" } }
+    expect:
+      records: { vet-stock: [ { id: VMED-1, status: stocked, quantity: 40, expires_on: "2028-04-01" } ] }
+  - name: a full shelf asks nobody
+    records: { vet-stock: [ { title: Plenty, quantity: 50, lowest: 5 } ] }
+    expect:
+      outputs: { asked: 0 }

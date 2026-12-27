@@ -1,0 +1,44 @@
+version: 1
+cases:
+  - name: ordered, arrived and added as a new title
+    inputs: { wanted: Persuasion, author: J. Austen }
+    records: { library-title: [], library-purchase: [] }
+    nodes:
+      decide: { choice: order, fields: { price: 12 } }
+      arrive: { choice: arrived, fields: { copies: 2 } }
+    expect:
+      path: [start, keep, it, have, decide, ordered, arrive, got, new]
+      records: { library-purchase: [ { id: BUY-1, status: arrived, price: 12 } ], library-title: [ { id: TTL-1, title: Persuasion, copies: 2, on_shelf: 2 } ] }
+  - name: more copies of a title already held
+    inputs: { wanted: emma }
+    records: { library-title: [ { title: Emma, copies: 1, on_shelf: 0 } ], library-purchase: [] }
+    nodes:
+      decide: { choice: order }
+      arrive: { choice: arrived, fields: { copies: 1 } }
+    expect:
+      path: [decide, ordered, arrive, got, more]
+      records: { library-title: [ { id: TTL-1, copies: 2, on_shelf: 1 } ] }
+  - name: refused with a reason
+    inputs: { wanted: Persuasion }
+    records: { library-purchase: [] }
+    nodes:
+      decide: { choice: decline, fields: { why_not: Too costly } }
+    expect:
+      path: [decide, declined]
+      records: { library-purchase: [ { id: BUY-1, status: declined } ] }
+  - name: an old suggestion is taken up again and the order falls through
+    inputs: { purchase: BUY-1 }
+    records: { library-purchase: [ { title: Persuasion, wanted: Persuasion } ] }
+    nodes:
+      decide: { choice: order }
+      arrive: { choice: cancelled }
+    expect:
+      path: [start, old, it, decide, ordered, arrive, dropped]
+      skipped: [keep]
+      records: { library-purchase: [ { id: BUY-1, status: declined } ] }
+  - name: left as a suggestion
+    inputs: { wanted: Persuasion }
+    records: { library-purchase: [] }
+    expect:
+      skipped: [ordered, declined]
+      records: { library-purchase: [ { id: BUY-1, status: suggested } ] }

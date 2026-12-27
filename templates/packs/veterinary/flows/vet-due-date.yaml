@@ -1,0 +1,28 @@
+version: 1
+title: One date of a vaccination or check
+description: Make the record of one date of something that comes round, thirty days ahead. vet-reminders drafts the message.
+inputs:
+  due: { type: string, title: Comes round, kind: vet-due, when: "record.first_on", required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: vet-due, before: 30d, inputs: { due: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: vet-due, record: "{{ inputs.due }}", required: true }
+  pet: { type: record, action: find, kind: vet-patient, where: "record.id == nodes.get.output.fields.patient" }
+  have: { type: record, action: find, kind: vet-due, where: "record.date_of == inputs.due + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: vet-due
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      patient: "{{ nodes.get.output.fields.patient }}"
+      what: "{{ or(nodes.get.output.fields.what, nodes.get.output.title) }}"
+      due_on: "{{ inputs.on }}"
+      series: "{{ inputs.due }}"
+      date_of: "{{ inputs.due }} {{ inputs.on }}"
+edges:
+  - get -> pet -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.first_on && nodes.get.output.status == 'due' && nodes.pet.output[0].status != 'gone'" }
+outputs:
+  made: nodes.make.output.id

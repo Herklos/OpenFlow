@@ -1,0 +1,18 @@
+# An item of the archive, as a person described it. Dates are written as they stand on the item ("c. 1920").
+# `doubtful` keeps what was not certain when it was described.
+version: 1
+title: Archive items
+prefix: ARCH
+personal: [body]
+statuses:
+  - { id: check, title: To check again }
+  - { id: described, done: true }
+fields:
+  reference: { type: string }
+  creator: { type: string, title: Made by, personal: true }
+  dated: { type: string, title: Date as written }
+  form: { type: string, title: Kind of item }
+  extent: { type: string }
+  description: { type: string, format: multiline, personal: true }
+  doubtful: { type: string, title: Doubtful }
+  scan: { type: string, title: Scan file }

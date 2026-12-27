@@ -1,0 +1,16 @@
+version: 1
+title: Purchase suggestions
+prefix: BUY
+personal: [body]
+keep_for: 1095d   # set your own period
+statuses:
+  - { id: suggested }
+  - { id: ordered }
+  - { id: arrived, done: true }
+  - { id: declined, done: true }
+fields:
+  wanted: { type: string, title: Title wanted }
+  author: { type: string }
+  suggested_by: { type: link, kind: contact, like: true }
+  price: { type: number, min: 0 }
+  why_not: { type: string, title: Why not }

@@ -1,0 +1,16 @@
+# An animal. Its owner is a contact.
+# `openflow record new vet-patient title=Biscuit species=dog owner=CON-1`
+version: 1
+title: Animals
+prefix: PET
+personal: [body]
+keep_for: 3650d   # set the time your own rules require
+statuses:
+  - { id: active }
+  - { id: gone, title: No longer a patient, done: true }
+fields:
+  owner: { type: link, kind: contact, like: true }
+  species: { type: string }
+  breed: { type: string }
+  born: { type: string, title: Born, format: date }
+  chip: { type: string, title: Chip number, personal: true }

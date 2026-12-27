@@ -1,0 +1,35 @@
+version: 1
+cases:
+  - name: a reminder a person sent is marked
+    now: 2027-03-01T08:00
+    records:
+      contact: [ { name: Sam Owner, email: sam@example.org } ]
+      vet-patient: [ { title: Biscuit, owner: CON-1 } ]
+      vet-due: [ { title: Booster, patient: PET-1, what: Booster, due_on: "2027-03-10" } ]
+    nodes:
+      remind: { choice: sent, fields: { message: Please book. } }
+    expect:
+      path: [due, mark, pets, owners, draft, remind, update, log]
+      outputs: { asked: 1 }
+      records: { vet-due: [ { id: DUE-1, status: due, reminded_on: "2027-03-01" } ] }
+  - name: already done elsewhere
+    now: 2027-03-01T08:00
+    records: { vet-due: [ { title: Check, due_on: "2027-02-01" } ] }
+    nodes:
+      remind: { choice: done, fields: { done_on: "2027-02-03" } }
+    expect:
+      records: { vet-due: [ { id: DUE-1, status: done, done_on: "2027-02-03" } ] }
+  - name: not sent by default
+    now: 2027-03-01T08:00
+    records: { vet-due: [ { title: Check, due_on: "2027-03-01" } ] }
+    expect:
+      records: { vet-due: [ { id: DUE-1, status: due } ] }
+  - name: an animal no longer a patient is not reminded
+    now: 2027-03-01T08:00
+    records: { vet-patient: [ { title: Biscuit, status: gone } ], vet-due: [ { title: Check, patient: PET-1, due_on: "2027-03-01" } ] }
+    expect:
+      records: { vet-due: [ { id: DUE-1, status: due } ] }
+  - name: nothing due asks nobody
+    records: { vet-due: [] }
+    expect:
+      outputs: { asked: 0 }

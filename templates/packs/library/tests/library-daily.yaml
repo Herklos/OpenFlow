@@ -1,0 +1,38 @@
+version: 1
+cases:
+  - name: a late loan gets a reminder a person sent
+    now: 2027-03-10T08:00
+    records:
+      library-title: [ { title: Emma, on_shelf: 0 } ]
+      contact: [ { name: Ada Reader, email: ada@example.org } ]
+      library-loan: [ { title: a, status: out, book: TTL-1, borrower: CON-1, due_on: "2027-03-01" } ]
+    nodes:
+      remind: { choice: sent, fields: { message: Please bring it back. } }
+    expect:
+      path: [due, mark, people, books, queue, draft, remind, reminded]
+      outputs: { reminders: 1, uncollected: 0, offered: 0 }
+      records: { library-loan: [ { id: LOAN-1, status: out, reminded_on: "2027-03-10" } ] }
+  - name: a loan is renewed
+    now: 2027-03-10T08:00
+    records: { library-title: [ { title: Emma } ], library-loan: [ { title: a, status: out, book: TTL-1, due_on: "2027-03-11" } ] }
+    nodes:
+      remind: { choice: renewed, fields: { new_due: "2027-03-31" } }
+    expect:
+      records: { library-loan: [ { id: LOAN-1, due_on: "2027-03-31" } ] }
+  - name: an uncollected copy is given up and offered to the next
+    now: 2027-03-10T08:00
+    records:
+      library-title: [ { title: Emma, on_shelf: 0 } ]
+      contact: [ { name: Ada Reader }, { name: Ben Reader } ]
+      library-loan: [ { title: a, status: held, book: TTL-1, borrower: CON-1, hold_until: "2027-03-05" }, { title: b, status: waiting, book: TTL-1, borrower: CON-2 } ]
+    nodes:
+      held: { choice: release }
+      offer: { output: { offered: LOAN-2 } }
+    expect:
+      path: [lapsed, seen, held, decided, shelve, waiting, free, offer]
+      outputs: { uncollected: 1, offered: 1 }
+      records: { library-loan: [ { id: LOAN-1, status: cancelled } ], library-title: [ { id: TTL-1, on_shelf: 1 } ] }
+  - name: a quiet day asks nothing
+    records: { library-loan: [] }
+    expect:
+      outputs: { reminders: 0, uncollected: 0, offered: 0 }

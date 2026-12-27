@@ -1,0 +1,18 @@
+version: 1
+title: Veterinary practice
+description: Appointments, visits, reminders and the medicine shelf. A person decides, writes and sends.
+color: "#0f766e"
+flows: [vet-book, vet-visit, vet-reminders, vet-due-date, vet-shelf]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: diary, width: half }, { screen: due-now }, { screen: shelf } ] }
+  - { id: diary, type: records, title: Appointments, kind: vet-appointment, view: calendar, date_field: starts }
+  - { id: visits, type: records, title: To book and booked, kind: vet-appointment, view: board }
+  - { id: coming, type: records, title: Vaccinations and checks, kind: vet-due, view: calendar, date_field: due_on, where: "record.status == 'due' && !record.first_on" }
+  - { id: rounds, type: records, title: What comes round, kind: vet-due, view: calendar, date_field: first_on, where: "record.status == 'due' && record.first_on" }
+  - { id: animals, type: records, title: Animals, kind: vet-patient, view: table, columns: [status, species, owner, born] }
+  - { id: stock, type: records, title: Medicine, kind: vet-stock, view: table, columns: [status, quantity, unit, lowest, expires_on, batch] }
+  - { id: due-now, type: figures, title: Vaccinations and checks to come, kind: vet-due, where: "record.status == 'due' && !record.first_on", figures: [ { title: Due }, { title: Past their date, where: "record.due_on < today()" }, { title: Reminded, where: "record.reminded_on" } ], by: { field: due_on, every: month } }
+  - { id: shelf, type: figures, title: Medicine shelf, kind: vet-stock, where: "record.status != 'dropped'", figures: [ { title: At or below lowest, where: "record.lowest != null && record.quantity <= record.lowest" }, { title: Expired, where: "record.expires_on && record.expires_on < today()" }, { title: First to expire, of: expires_on, as: min, where: "record.quantity > 0" } ] }
+  - { id: add, type: form, title: New appointment request, flow: vet-book, submit: Take it in }
+  - { id: visit, type: form, title: Write up a visit, flow: vet-visit, submit: Write it up }
+  - { id: needs, type: needs }

@@ -1,0 +1,15 @@
+# One title, with how many copies you own and how many stand on the shelf now. The flows change `on_shelf`.
+# `openflow record new library-title title="Emma" author="J. Austen" copies=2`
+version: 1
+title: Titles
+prefix: TTL
+statuses:
+  - { id: held, title: In the collection }
+  - { id: withdrawn, done: true }
+fields:
+  author: { type: string }
+  isbn: { type: string, title: ISBN }
+  shelfmark: { type: string }
+  copies: { type: number, title: Copies owned, min: 0 }
+  on_shelf: { type: number, title: Copies on the shelf, min: 0 }
+  loan_days: { type: number, title: "Lent for (days, 21 when empty)", min: 1 }
