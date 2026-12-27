@@ -1,5 +1,5 @@
 // The steps of one conversion, in a scratch folder of their own: the programs see a copy, never the project's file.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { FileError } from "../paths.ts"
@@ -15,14 +15,18 @@ export async function withScratch<T>(work: (scratch: string) => Promise<T>): Pro
 
 /** An argument whose placeholder has no value is left out. */
 function fill(command: string[], values: Record<string, string | undefined>): string[] {
-  return command.flatMap((arg) => {
+  const out: string[] = []
+  for (const arg of command) {
     let gone = false
-    const out = arg.replace(/\{(file|scratch|outdir|out|template|title)\}/g, (all, key: string) => {
+    const filled = arg.replace(/\{(file|scratch|outdir|out|template|title|lang|pages)\}/g, (all, key: string) => {
       if (values[key] === undefined) gone = true
       return values[key] ?? all
     })
-    return gone ? [] : [out]
-  })
+    if (!gone) out.push(filled)
+    // Without a language its flag goes too, else it would take the next argument.
+    else if (arg === "{lang}" && /^(-l|--lang)$/.test(out.at(-1) ?? "")) out.pop()
+  }
+  return out
 }
 
 function take(path: string, program: string): Buffer {
@@ -32,19 +36,20 @@ function take(path: string, program: string): Buffer {
 }
 
 /** What the last step gave: what it printed, or the files it wrote. */
-export async function convertWith(steps: Step[], box: Box, values: { file: string; template?: string; title?: string }): Promise<Output[]> {
+export async function convertWith(steps: Step[], box: Box, values: { file: string; template?: string; title?: string; lang?: string; pages?: string }, most = Infinity): Promise<Output[]> {
   let printed: Buffer = Buffer.alloc(0)
   const outdir = join(box.scratch, "out")
   for (const step of steps) {
     const named = step.out && !step.out.includes("*") ? join(box.scratch, step.out) : undefined
     const inDir = step.command.some((a) => a.includes("{outdir}"))
+    if (inDir) mkdirSync(outdir, { recursive: true })
     printed = await runProgram(fill(step.command, { ...values, scratch: box.scratch, outdir, out: named }), box)
     const program = step.command[0]!.split("/").at(-1)!
     if (!step.out) continue
     if (step.out.includes("*")) {
-      const files = existsSync(outdir) ? readdirSync(outdir).sort() : []
+      const files = existsSync(outdir) ? readdirSync(outdir).sort((a, b) => a.localeCompare(b, "en", { numeric: true })) : []
       if (!files.length) throw new FileError("converter_failed", `${program} wrote nothing`)
-      return files.map((name) => ({ name, data: take(join(outdir, name), program) }))
+      return files.slice(0, most).map((name) => ({ name, data: take(join(outdir, name), program) }))
     }
     const path = inDir ? join(outdir, step.out) : named!
     const data = take(path, program)

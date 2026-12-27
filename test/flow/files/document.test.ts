@@ -24,7 +24,7 @@ const FLOW = `version: 1
 nodes:
   scan: { type: file, action: read, path: in/empty.pdf }
   text: { type: file, action: read, path: in/a.pdf }
-  photo: { type: file, action: read, path: in/dot.png }
+  photo: { type: file, action: read, path: in/dot.png, ocr: off }
   all: { type: file, action: read, glob: "in/*.pdf" }
   out: { type: file, action: write, path: out/r.pdf, content: "# {{ nodes.text.output.text }}\\n\\n{{ md_table(parse_json('[{\\"a\\":\\"x|y\\"}]')) }}" }
 edges: [scan -> text, text -> photo, photo -> all, all -> out]

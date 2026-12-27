@@ -1,11 +1,12 @@
 // The `file` nodes that need a converter. They take a while, so the host does not wait for them.
-import { basename } from "node:path"
-import { validateOutput } from "../../def/index.ts"
+import { basename, join } from "node:path"
+import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { literal } from "../../run/artifacts/glob.ts"
 import { withArtifacts } from "../../run/artifacts/collect.ts"
 import { readable } from "../../run/artifacts/read.ts"
 import { fail, messageOf, type Outcome } from "../../run/exec/outcome.ts"
 import { ensureTree } from "../../run/exec/worktree.ts"
+import { nodeDir } from "../../run/journal.ts"
 import { textOf } from "../../run/scope.ts"
 import type { FlowDef, FlowsConfig, Json, Problem } from "../../types.ts"
 import { decode } from "../content.ts"
@@ -45,10 +46,13 @@ async function perform(job: FileJob, config: FlowsConfig, base: string, signal: 
     return withArtifacts({ root, run: job.run, node: node.id, visit: job.visit, index: job.index, globs: [literal(path!)], scope: job.scope, base, folder: base }, out)
   }
   let total = 0
+  let scans = 0
+  const lang = node.lang === undefined ? undefined : textOf(renderTemplate(node.lang, job.scope)).trim() || undefined
+  const pages = () => join(nodeDir(root, job.run, node.id, job.visit, job.index), "pages", String(scans++))
   const one = async (name: string): Promise<Json> => {
     const format = node.format ?? formatOf(name)
     const real = readable(job, base, name)
-    const value = isReadDoc(format) ? await readDocument({ root, config, signal, path: real, name }, format) : decode(node, format, read(real, name), name)
+    const value = isReadDoc(format) ? await readDocument({ root, config, signal, path: real, name, ...(node.ocr === "off" ? {} : { ocr: { lang, pages: pages() } }) }, format) : decode(node, format, read(real, name), name)
     total += JSON.stringify(value).length
     if (total > TOTAL_MAX) throw new FileError("too_large", `"${glob ?? name}" holds more than 25 MB of text: name fewer files`)
     const problems = node.output ? validateOutput(node.output, value) : []
