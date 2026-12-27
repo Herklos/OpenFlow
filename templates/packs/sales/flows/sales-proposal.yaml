@@ -21,6 +21,7 @@ nodes:
         gaps: { type: string }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: sales-check.md
     output:

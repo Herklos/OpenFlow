@@ -13,6 +13,7 @@ nodes:
       found: "{{ nodes.get.output.fields.person ? [] : matches('contact', nodes.get.output.fields.email, '', nodes.get.output.fields.customer) }}"
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: support-reply.md
     knowledge: [{ source: support-solved, query: "{{ nodes.get.output.title }} {{ nodes.get.output.fields.summary }} {{ nodes.get.output.body }}", limit: 4 }]
@@ -24,6 +25,7 @@ nodes:
         unsure: { type: string }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: support-check.md
     knowledge: [{ source: support-solved, query: "{{ nodes.get.output.title }} {{ nodes.get.output.fields.summary }} {{ nodes.get.output.body }}", limit: 4 }]

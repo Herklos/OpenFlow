@@ -1,4 +1,5 @@
 // `openflow run`: with its own host when none is running, else through the inbox.
+import { familyWarnings } from "../catalog/check.ts"
 import { limitNote } from "../records/limits/limits.ts"
 import { missingRecord } from "../records/inputs.ts"
 import { readFileSync } from "node:fs"
@@ -7,7 +8,7 @@ import { problemsOf } from "../def/auto/warnings.ts"
 import { checkInputs, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, newId, sendGesture } from "../host/inbox.ts"
-import type { FlowDef, Gesture, InputSpec, Json } from "../types.ts"
+import type { FlowDef, Gesture, InputSpec, Json, LoadedFlow } from "../types.ts"
 import { CliError, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, USAGE, type Command, type Context } from "./common.ts"
 import { carry, openHost } from "./hosting.ts"
 
@@ -57,12 +58,22 @@ export function flowHelp(context: Context, argv: string[]): boolean {
   return true
 }
 
+function withSubflows(flows: LoadedFlow[], first: LoadedFlow): LoadedFlow[] {
+  const found = new Set([first])
+  for (const flow of found) for (const node of flow.def?.nodes ?? []) {
+    const below = node.type === "flow" ? flows.find((f) => f.name === node.flow) : undefined
+    if (below) found.add(below)
+  }
+  return [...found]
+}
+
 export const run: Command = async (context, argv) => {
   const args = parse(argv, { input: "list", "input-file": "string", title: "string", detach: "boolean", json: "boolean" }, 1, Infinity, USAGE.run, { input: "i" })
   const root = projectRoot(context.cwd)
   const config = projectConfig(root)
   const [name, ...assigned] = args.args as [string, ...string[]]
-  const flow = pickFlow(loadFlows(root, config), name)
+  const flows = loadFlows(root, config)
+  const flow = pickFlow(flows, name)
   const errors = problemsOf(root, flow).filter((p) => p.severity === "error")
   if (!flow.def || errors.length) throw new CliError(errors.map((p) => formatProblem(flow.file, p)).join("\n"))
   const raw = { ...inputsOf(context, args.text("input-file"), args.list("input")), ...pairs(assigned, "an input") }
@@ -71,6 +82,9 @@ export const run: Command = async (context, argv) => {
 
   const missing = missingRecord(root, flow.def.inputs, checked.inputs)
   if (missing) throw new CliError(`inputs.${missing.name}: ${missing.message}\nopenflow records ${flow.def.inputs[missing.name]!.kind} lists them`)
+
+  // Said before anything is spent: the run would end at that step.
+  for (const each of withSubflows(flows, flow)) for (const p of familyWarnings(root, config, each)) context.err(formatProblem(each.file, p))
 
   const id = newId()
   const title = args.text("title")

@@ -10,6 +10,7 @@ inputs:
 nodes:
   assess:
     type: agent
+    access: none
     model: writer
     prompt_file: operations-incident.md
     output:
@@ -75,6 +76,7 @@ nodes:
       resolved: "{{ nodes.resolve.output.fields.resolved }}"
   review:
     type: agent
+    access: none
     model: writer
     prompt_file: operations-review.md
   keep:

@@ -6,6 +6,7 @@ import { pollProblems } from "../host/poll/problems.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
 import { proposalLines, unitName } from "../run/proposals/words.ts"
 import { runDir } from "../run/journal.ts"
+import { readUsed } from "../run/state/usage.ts"
 import { runIds } from "../run/read.ts"
 import { itemLabel } from "../run/items/label.ts"
 import type { NodeState, RunState, Usage } from "../types.ts"
@@ -43,6 +44,13 @@ function spent(usage: Usage[]): string {
   const tokens = sum("input_tokens") + sum("output_tokens")
   const cost = sum("cost_usd")
   return [tokens ? `${tokens} tokens` : "", cost ? usd(cost, 4) : ""].filter(Boolean).join("  ")
+}
+
+/** What the attempt at work has used so far: the journal knows it only once the attempt ends. */
+function soFar(root: string, run: string, node: NodeState): Usage[] {
+  const last = node.attempts.at(-1)
+  const used = last?.status === "running" && !last.usage ? readUsed(root, run, { node: node.id, visit: node.visit, attempt: last.n }) : undefined
+  return used ? [used.usage] : []
 }
 
 /** Duration, model, tokens and cost, over all attempts of the node. `below`: what the subflows of a flow node used. */
@@ -92,13 +100,13 @@ export const status: Command = (context, argv) => {
   if (run.waits_for) context.out(`  queued: waits for ${run.waits_for}, which has the same value "${oneLine(run.queue?.key ?? "", 100)}" (one_at_a_time)`)
   const summaries = createRunIndex(root).list()
   const own = summaries.find((s) => s.id === run.id)
-  const total = [took(run.first_started_at ?? run.started_at, run.ended_at), spent([own?.usage_total ?? run.usage])].filter(Boolean).join("  ")
+  const total = [took(run.first_started_at ?? run.started_at, run.ended_at), spent([own?.usage_total ?? run.usage, ...Object.values(run.nodes).flatMap((n) => soFar(root, run.id, n))])].filter(Boolean).join("  ")
   if (total) context.out(`  took ${total}`)
   for (const node of Object.values(run.nodes)) {
     const items = node.items ? `  ${node.items.done}/${node.items.total} items${node.items.skipped ? `, ${node.items.skipped} skipped` : ""}` : ""
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
-    const detail = figures(node, summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total))
+    const detail = figures(node, [...summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total), ...soFar(root, run.id, node)])
     context.out(`  ${node.id.padEnd(16)} ${node.held?.why === "paused" ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}${node.held && node.held.why !== "paused" ? `  (${heldWords(node.held)})` : ""}`)
     for (const line of [...failedItems(run.id, node), ...proposalLines(node)]) context.out(`      ${line}`)
   }

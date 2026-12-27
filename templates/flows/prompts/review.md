@@ -13,4 +13,7 @@ git does not ignore, rely on the script's run and say so.
 What the builder says (a claim, not proof):
 {{ nodes.build.output.text }}
 
+What you asked for in your last review of this work, or empty:
+{{ nodes.review.output.verdict == 'reject' ? nodes.review.output.notes : '' }}
+
 Verdict `accept`, `reject` (put the failing clause and what a fix must show in `notes`) or `blocked` (the check cannot run here).

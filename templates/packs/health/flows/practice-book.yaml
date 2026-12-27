@@ -7,6 +7,7 @@ inputs:
 nodes:
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: health-book.md
     output:

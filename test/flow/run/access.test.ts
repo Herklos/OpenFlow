@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
+import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
 import type { AgentRequest } from "../../../src/flow/types.ts"
 import { agent, finished, project, start } from "./helpers.ts"
 
@@ -71,4 +72,20 @@ test("outside git, access: read is refused before the agent runs", async () => {
   assert.equal(run.error!.code, "not_read_only")
   assert.match(run.error!.message, /needs a git repository/)
   assert.equal(p.fake.calls.length, 0)
+})
+
+test("access: none asks for an agent without tools, tells it so, and needs no git", async () => {
+  const p = project({ f: `version: 1\nnodes: { look: ${agent("access: none")} }\n` })
+  p.fake.script = () => "ok"
+  const e = await p.engine()
+  assert.equal((await finished(e, await start(e, "f"))).status, "succeeded")
+  assert.equal(p.fake.calls[0]!.toolless, true)
+  assert.equal(p.fake.calls[0]!.readonly, true)
+  assert.match(p.fake.calls[0]!.prompt, /You have no tools here/)
+})
+
+test("access: none is refused beside what only tools can use", () => {
+  const p = project({ f: `version: 1\nnodes: { look: ${agent("access: none, isolation: worktree")} }\n` })
+  const [flow] = loadFlows(p.root, loadConfig(p.root).config)
+  assert.deepEqual(flow!.problems.filter((x) => x.severity === "error").map((x) => x.path), ["nodes.look.access"])
 })

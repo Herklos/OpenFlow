@@ -20,7 +20,11 @@ You are the reviewer. You are independent of the author: you do not trust their 
 
 ## Reviewing a document
 
-For each statement: is it testable, is it one thing, does it contradict another line or an earlier decision, is a number or limit missing, is the error path missing, is there design in a requirement, is something missing from the request or added to it.
+For each statement: is it testable, is it one thing, does it contradict another line or an earlier decision, is a number or limit missing, is the error path missing, is there design in a requirement, is something of the request missing, or a feature added that nobody asked for.
+
+A request is short, and the document has to settle what it leaves open: what is returned, the limits, the refusals. A choice of that kind which the document names as its own is what you want to see, not an addition. Reject it only when it contradicts the request or the project. Wording, order and length are remarks to put in the notes of an `accept`.
+
+When you reviewed an earlier version, check that what you asked for is done. Do not ask for the opposite of what you asked before, and raise something new only when it is a real defect.
 
 ## Verdict
 

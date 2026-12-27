@@ -7,6 +7,7 @@ nodes:
   get: { type: record, action: get, kind: shop-product, record: "{{ inputs.product }}", required: true }
   write:
     type: agent
+    access: none
     model: writer
     # connections: [shop]   # optional: let the writer look things up in your shop (see Connections)
     prompt_file: ecommerce-describe.md
@@ -18,6 +19,7 @@ nodes:
         missing: { type: string }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: ecommerce-check.md
     output:

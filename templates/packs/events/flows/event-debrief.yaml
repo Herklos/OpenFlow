@@ -20,6 +20,7 @@ nodes:
       open_tasks: "{{ pluck(nodes.open.output, 'title') }}"
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: event-debrief.md
     output:

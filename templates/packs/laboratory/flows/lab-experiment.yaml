@@ -13,6 +13,7 @@ nodes:
     values: { reason: "{{ inputs.protocol }} is not approved. Approve it, or choose an approved protocol." }
   plan:
     type: agent
+    access: none
     model: writer
     prompt_file: laboratory-plan.md
     output:

@@ -9,6 +9,7 @@ nodes:
   control: { type: record, action: get, kind: control, record: "{{ inputs.control }}", required: true }
   assess:
     type: agent
+    access: none
     model: writer
     prompt_file: compliance-exception.md
     output:

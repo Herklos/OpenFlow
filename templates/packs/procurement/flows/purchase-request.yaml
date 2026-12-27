@@ -10,6 +10,7 @@ inputs:
 nodes:
   clarify:
     type: agent
+    access: none
     model: writer
     prompt_file: procurement-clarify.md
     output:

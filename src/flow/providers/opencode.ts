@@ -117,7 +117,7 @@ export class OpencodeProvider implements AgentProvider {
         // Without what it used before, its total would be counted a second time.
         const known = await this.used(target, session)
         used = known && new Meter(session, known)
-        if (model) await call(target, "POST", `/api/session/${enc(session)}/model`, { model: modelRef(model) }, stop)
+        if (model) await call(target, "POST", `/api/session/${enc(session)}/model`, { model: { ...modelRef(model), ...(request.effort ? { variant: request.effort } : {}) } }, stop)
         // A continued session has the token of an attempt that is over.
         if (request.gateway) await call(target, "PATCH", `/api/session/${enc(session)}`, { metadata: metadata(request) }, stop)
       } else session = await this.create(target, request, model, stop)
@@ -173,11 +173,13 @@ export class OpencodeProvider implements AgentProvider {
     const denied = request.readonly ? [{ action: "edit", resource: "*", effect: "deny" as const }] : []
     // Last, so that no allow above gives it back. It covers the read tool, sandbox or not.
     const secrets = { action: "read", resource: "*.flows/secrets.env", effect: "deny" as const }
-    const permissions = [...(isolated?.permissions ?? []), ...denied, secrets]
+    // With every action denied opencode leaves the tools out of the call, which also makes it cheaper.
+    const none = request.toolless ? [{ action: "*", resource: "*", effect: "deny" as const }] : []
+    const permissions = [...(isolated?.permissions ?? []), ...denied, secrets, ...none]
     const made = await call(target, "POST", "/api/session", {
       title: request.title,
       ...(agent ? { agent } : {}),
-      ...(model ? { model: modelRef(model) } : {}),
+      ...(model ? { model: { ...modelRef(model), ...(request.effort ? { variant: request.effort } : {}) } } : {}),
       location: { directory: request.cwd },
       permissions,
       // The openflow plugin reads this: a node's session cannot decide human nodes.

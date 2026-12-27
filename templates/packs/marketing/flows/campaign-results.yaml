@@ -30,6 +30,7 @@ nodes:
       ids: "{{ join(difference(unique(pluck(nodes.rows.output, 'campaign')), pluck(nodes.campaigns.output, 'id')), ', ') }}"
   report:
     type: agent
+    access: none
     model: writer
     prompt_file: marketing-results.md
   read:

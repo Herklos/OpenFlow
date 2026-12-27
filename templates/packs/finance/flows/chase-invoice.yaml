@@ -7,6 +7,7 @@ nodes:
   get: { type: record, action: get, kind: invoice, record: "{{ inputs.invoice }}", required: true }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: finance-remind.md
     output:

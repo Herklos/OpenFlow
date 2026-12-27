@@ -118,3 +118,18 @@ test("providers check asks the provider on loopback and never prints the key", a
   assert.match((await check("anthropic")).out, /opencode holds this sign-in \(oauth\)/)
   assert.match((await check("xai")).out, /not signed in: opencode auth login xai/)
 })
+
+test("a review that independent_of can only refuse is said by validate and before a run", async (t) => {
+  const review = (model: string) => `version: 1
+nodes:
+  write: { type: agent, provider: opencode, model: xai/grok-4.7, prompt: go }
+  check: { type: agent, provider: opencode, model: ${model}, independent_of: write, prompt: go }
+edges: [write -> check]
+`
+  const p = setup(t, { same: review("xai/grok-4.3"), apart: review("openai/gpt-6"), outer: "version: 1\nnodes: { in: { type: flow, flow: same } }\n" })
+  const said = await p.cli(["validate"])
+  assert.match(said.out, /same\.yaml:4:\d+: warning: .*"check" and "write" only have models of xai/)
+  assert.doesNotMatch(said.out, /apart\.yaml.*only have models/)
+  const ran = await p.cli(["run", "outer", "--detach"])
+  assert.match(ran.err, /same\.yaml:4:\d+: warning: .*will be refused/)
+})

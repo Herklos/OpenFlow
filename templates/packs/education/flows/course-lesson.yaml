@@ -9,6 +9,7 @@ nodes:
   course: { type: record, action: find, kind: course, where: "record.id == nodes.get.output.fields.course" }
   write:
     type: agent
+    access: none
     model: writer
     prompt_file: course-lesson.md
     output:

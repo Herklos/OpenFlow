@@ -14,6 +14,7 @@ nodes:
     fields: { name: "{{ inputs.name }}", title: "{{ inputs.name }}", email: "{{ inputs.email }}", interests: "{{ inputs.intro }}", joined: "{{ today() }}" }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: community-welcome.md
     output:

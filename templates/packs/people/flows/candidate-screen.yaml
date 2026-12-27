@@ -19,6 +19,7 @@ nodes:
   doc: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: people-screen.md
     attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }

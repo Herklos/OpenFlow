@@ -8,6 +8,7 @@ nodes:
   have: { type: record, action: find, kind: campaign-asset, where: "record.campaign == inputs.campaign && record.status != 'dropped'" }
   plan:
     type: agent
+    access: none
     model: writer
     prompt_file: marketing-assets.md
     output:

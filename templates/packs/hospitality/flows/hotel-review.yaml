@@ -8,6 +8,7 @@ inputs:
 nodes:
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: hospitality-review.md
     output:

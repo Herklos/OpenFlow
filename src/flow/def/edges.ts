@@ -104,6 +104,11 @@ export function checkStructure(problems: Problems, nodes: FlowNode[], edges: Flo
       else if (!isolated(node.worktree_of, new Set([node.id]))) problems.error(path, `"${node.worktree_of}" has no worktree`)
       if (node.type === "agent" && node.isolation === "worktree") problems.error(path, "cannot be combined with isolation: worktree")
     }
+    if ("access" in node && node.access === "none") {
+      const path = `nodes.${node.id}.access`
+      if (node.connections?.length) problems.error(path, "none leaves the agent without tools, and `connections` are tools")
+      if (("isolation" in node && node.isolation === "worktree") || node.worktree_of !== undefined) problems.error(path, "none leaves the agent without tools, so it can do nothing with a worktree")
+    }
     if (node.type !== "agent") continue
     for (const other of node.independent_of) {
       const path = `nodes.${node.id}.independent_of`

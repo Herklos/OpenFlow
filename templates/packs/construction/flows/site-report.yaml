@@ -10,6 +10,7 @@ inputs:
 nodes:
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: construction-report.md
     attach: ["{{ inputs.photos }}"]

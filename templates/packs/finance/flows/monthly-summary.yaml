@@ -32,6 +32,7 @@ nodes:
     limit: 10000
   write:
     type: agent
+    access: none
     model: writer
     prompt_file: finance-summary.md
 edges:

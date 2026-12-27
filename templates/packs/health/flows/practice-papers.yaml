@@ -19,6 +19,7 @@ nodes:
       - { id: later, label: Check later, recommended: true }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: health-papers.md
     output:

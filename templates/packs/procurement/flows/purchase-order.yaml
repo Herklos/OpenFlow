@@ -8,6 +8,7 @@ nodes:
   quotes: { type: record, action: find, kind: supplier-quote, where: "record.request == inputs.request && record.status == 'received'", sort: total }
   compare:
     type: agent
+    access: none
     model: writer
     prompt_file: procurement-compare.md
   choose:

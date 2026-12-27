@@ -28,6 +28,10 @@ export type AgentRequest = {
   gateway?: { url: string; token: string }
   /** `access: read`: the provider passes what it can to keep the agent from writing. */
   readonly?: boolean
+  /** How long the model may think. */
+  effort?: string
+  /** `access: none`: all the agent needs is in its prompt, and it gets no tool. */
+  toolless?: boolean
   /** A turn of a `chat` node: what the person said since the last reply. */
   chat?: { said: string[] }
 }

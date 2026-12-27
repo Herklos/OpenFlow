@@ -10,6 +10,10 @@
 - `like: true` on a link offers who is on record already, with the same email, phone or name. `matches()` finds them in a flow, and `record` nodes list, join or set apart doubles.
 - Pack `contacts`: a monthly check for the same person twice, asked about pair by pair.
 - Packs: bills, chores, rent, inspections, farm jobs, asset reviews, classes and research looks come back on fixed dates, with one record or note for each. `household-repeats`, `ops-repeats` and `research-repeats` turn old records over, after asking.
+- `access: none` on an agent whose prompt holds all it needs: it gets no tools, which makes it much cheaper and keeps it away from other records. 107 steps of the packs use it, and so does the judge of an evaluation.
+- `effort` on an agent sets how long its model may think.
+- `validate` and `openflow run` say beforehand that a review will be refused because both models are of one maker.
+- `openflow status` shows what an agent at work has used so far.
 - Web page: Keep as a test case, on a step that asked a model, shows what the case would hold and what was left out as personal, lets the person leave out more, and adds it to an evaluation. `GET /api/flow/runs/:run/case/:node` gives the same draft.
 - Web page: a step that is due says why it has not started: the places for steps, the flow's own limit, a daily cap or a provider that stopped working. A run that waits for its place says so too.
 - Web page: an agent stopped at a spending cap reads as stopped at a cap, not as a failure, and the run says what resuming does. The flow editor sets the most a run and an attempt may spend.
@@ -25,6 +29,8 @@
 ### Fixed
 - An `occurrence` trigger with a long `before` starts for a record made late, as long as its date is ahead.
 - A node run again after its record was merged writes to the record that stayed, and makes no second one.
+- Finance: the due date is counted from terms such as "payment due within 30 days".
+- Support: the summary of a ticket says only what the message says.
 
 ## 0.19.0 - 2026-12-27
 

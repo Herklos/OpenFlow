@@ -20,6 +20,7 @@ nodes:
     where: "record.status == 'approved'"
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: product-plan.md
     output:

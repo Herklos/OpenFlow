@@ -76,7 +76,7 @@ Defaults: `concurrency: 4`, `retry: {max: 0, delay: 1s, backoff: 2}`, script `sh
 
 A script finds the project in `OPENFLOW_ROOT`, its run and node in `OPENFLOW_RUN` and `OPENFLOW_NODE`, the run inputs as JSON in the file `OPENFLOW_INPUTS`, and the running CLI in `OPENFLOW_CLI` (`node "$OPENFLOW_CLI" validate`).
 
-`budget: { cost_usd, tokens }` on a flow limits what one run of it may spend, and `max_cost_usd` on an agent or chat node what one attempt may; see Budgets. `one_at_a_time` keeps two runs for the same thing apart; see One at a time. An agent node takes `access: read`; see Read-only agents.
+`budget: { cost_usd, tokens }` on a flow limits what one run of it may spend, and `max_cost_usd` on an agent or chat node what one attempt may; see Budgets. `one_at_a_time` keeps two runs for the same thing apart; see One at a time. An agent node takes `access: read` or `access: none`; see Read-only agents and Agents without tools. `effort` sets how long its model may think.
 
 ## How values look
 
@@ -403,6 +403,14 @@ A sign-in error, or three account or quota errors in a row (across runs), suspen
 - A command provider needs `{files}` in its command: one argument per file, with the flag before it repeated (`--image, "{files}"`). Without it `validate` fails. The `claude` command has no option for a local file (checked with 2.1: `--file` takes ids of files uploaded before), so the provider `init` writes has no `{files}`, and `validate` says so.
 - A flow test does not need the files.
 
+### Thinking effort
+
+`effort: low` on an agent node says how long its model may think. The levels are the ones opencode lists for the model (for Grok 4.7 `low`, `medium`, `high`, `xhigh`); a level that the model does not have fails the node before any call. Without it the provider decides, and for some models that is `high`: one call of a document draft was seen to think for five minutes. Fallback models get the same level, so name one that all of them have. Command providers ignore it.
+
+## Agents without tools
+
+`access: none` is for an agent whose prompt holds all it needs: a mail to sort, an invoice read by a `file` node, a reply to draft. opencode is told to refuse every action, so the model is sent no tools at all, and the prompt says so. Without it an agent may look around the project first, which costs several calls (with a real model, twelve times as much for one support reply) and can show it the records and runs of other people. It cannot be combined with `connections`, a worktree or `worktree_of`. Attached files are sent as usual. A command provider keeps its own tools, with the working directory mounted read-only.
+
 ## Read-only agents
 
 With `access: read`, the engine looks at the checkout the node runs in before and after the attempt: the current branch and `HEAD`, and `git status --porcelain=v1 -uall` with a content hash of each file it lists. A difference fails the attempt with `wrote_files`, which is not retried, and names the files. Changes that were already there do not count. Nothing is ever reverted. Outside a git repository the node is refused with `not_read_only`. Files git ignores, the engine's own files under `.flows/`, and anything written elsewhere on the machine are not looked at. As a second line, a sandboxed command provider gets the working directory mounted read-only, and an opencode session is created with edits denied (its shell follows its own permissions).
@@ -415,7 +423,7 @@ After a crash the host replays the journals. A node that was running is `interru
 
 Agent output: with `output`, the engine appends the contract to the prompt, takes the last JSON value in the reply (fenced or bare), validates it, and on a mismatch makes one repair turn in the same session before failing with `invalid_output`. Without `output` the node output is `{text}`.
 
-`independent_of` compares model families from `families` in the config; the same family, or a model that is not known, refuses the node with `same_family`. A provider failure moves to the next `fallback_models` entry.
+`independent_of` compares model families from `families` in the config; the same family, or a model that is not known, refuses the node with `same_family`. When the models named for both nodes can only be of one family, `validate` and `openflow run` say so before anything is spent. A provider failure moves to the next `fallback_models` entry.
 
 ## One at a time
 

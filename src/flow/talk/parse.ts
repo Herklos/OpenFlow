@@ -63,7 +63,7 @@ export function parseChat(ctx: NodeContext, reader: Reader, base: NodeBase, item
     connections: parseGrants(ctx, at(path, "connections"), reader.get("connections"), node.provider),
     max_tool_calls: reader.int("max_tool_calls", 1),
     max_cost_usd: amount(reader, "max_cost_usd"),
-    access: reader.oneOf("access", ["write", "read"] as const),
+    access: reader.oneOf("access", ["write", "read", "none"] as const),
     worktree_of: reader.string("worktree_of"),
     assignee: template("assignee", reader.string("assignee")),
     due: when("due"),

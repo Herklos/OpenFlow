@@ -12,6 +12,7 @@ nodes:
   policy_text: { type: file, action: read, path: "{{ inputs.policy }}", required: false }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: insurance-open.md
     output:

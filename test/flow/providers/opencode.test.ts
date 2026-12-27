@@ -94,3 +94,15 @@ test("a read-only request denies edits in the new session", async (t) => {
   const rules = seen.find((s) => s.path === "/api/session")!.body.permissions
   assert.deepEqual(rules.slice(-2), [{ action: "edit", resource: "*", effect: "deny" }, { action: "read", resource: "*.flows/secrets.env", effect: "deny" }])
 })
+
+test("a request without tools denies every action, after every other rule", async (t) => {
+  const { root, provider, seen } = await fake(t, { idle: { outcome: "succeeded" } })
+  await provider.run(request(root, { toolless: true, isolated: true }), () => {}, never)
+  assert.deepEqual(seen.find((s) => s.path === "/api/session")!.body.permissions.at(-1), { action: "*", resource: "*", effect: "deny" })
+})
+
+test("effort is sent as the variant of the model", async (t) => {
+  const { root, provider, seen } = await fake(t, { idle: { outcome: "succeeded" } })
+  await provider.run(request(root, { model: "p/m", effort: "low" }), () => {}, never)
+  assert.deepEqual(seen.find((s) => s.path === "/api/session")!.body.model, { providerID: "p", id: "m", variant: "low" })
+})

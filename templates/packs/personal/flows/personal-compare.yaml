@@ -10,6 +10,7 @@ inputs:
 nodes:
   compare:
     type: agent
+    access: none
     model: writer
     prompt_file: personal-compare.md
     output:

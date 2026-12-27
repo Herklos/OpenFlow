@@ -26,6 +26,7 @@ nodes:
     fields: { next_check: "{{ add_days(today(), default(item.fields.every_days, 30)) }}" }
   digest:
     type: agent
+    access: none
     model: writer
     prompt_file: research-digest.md
   tell:

@@ -11,6 +11,7 @@ nodes:
   get: { type: record, action: get, kind: event, record: "{{ inputs.event }}", required: true }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: event-invite.md
     output:

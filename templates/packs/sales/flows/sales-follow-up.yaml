@@ -7,6 +7,7 @@ nodes:
   get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}", required: true }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: sales-follow-up.md
     output:

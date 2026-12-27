@@ -87,6 +87,7 @@ nodes:
     fields: { status: rejected }
   letter:
     type: agent
+    access: none
     model: writer
     prompt_file: legal-changes.md
     output:

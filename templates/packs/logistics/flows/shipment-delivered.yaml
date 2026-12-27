@@ -9,6 +9,7 @@ nodes:
   doc: { type: file, action: read, path: "{{ inputs.proof }}" }
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: logistics-proof.md
     attach: { files: ["{{ nodes.doc.output.scanned ? inputs.proof : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }

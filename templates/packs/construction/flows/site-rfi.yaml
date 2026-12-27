@@ -9,6 +9,7 @@ inputs:
 nodes:
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: construction-rfi.md
     output:

@@ -14,6 +14,7 @@ nodes:
     where: "inputs.question && record.question == inputs.question && record.status == 'included'"
   compare:
     type: agent
+    access: none
     model: writer
     prompt_file: research-compare.md
     output:

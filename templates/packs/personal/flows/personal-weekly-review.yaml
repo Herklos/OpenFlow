@@ -24,6 +24,7 @@ nodes:
     sort: due
   reflect:
     type: agent
+    access: none
     model: writer
     prompt_file: personal-review.md
   # Dated before the questions, so that next week's run does not repeat one you have not answered yet.

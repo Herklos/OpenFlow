@@ -10,6 +10,7 @@ nodes:
   open: { type: record, action: find, kind: nonconformity, where: "record.status != 'closed' && record.status != 'void'", limit: 50 }
   prepare:
     type: agent
+    access: none
     model: writer
     prompt_file: quality-checklist.md
   save:
@@ -39,6 +40,7 @@ nodes:
       - { id: later, label: Not done yet, recommended: true }
   split:
     type: agent
+    access: none
     model: writer
     prompt_file: quality-findings.md
     output:

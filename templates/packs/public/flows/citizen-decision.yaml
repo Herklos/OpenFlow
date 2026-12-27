@@ -8,6 +8,7 @@ nodes:
   service: { type: record, action: get, kind: public-service, record: "{{ nodes.get.output.fields.service }}", required: true }
   prepare:
     type: agent
+    access: none
     model: writer
     prompt_file: public-file.md
     output:
@@ -33,6 +34,7 @@ nodes:
       - { id: later, label: Not yet, recommended: true }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: public-decision.md
     output:

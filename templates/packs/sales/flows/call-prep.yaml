@@ -8,6 +8,7 @@ nodes:
   lead: { type: record, action: find, kind: lead, where: "record.id == nodes.get.output.fields.lead" }
   prepare:
     type: agent
+    access: none
     model: writer
     prompt_file: sales-call.md
     output:

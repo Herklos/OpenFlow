@@ -60,7 +60,7 @@ function sound(root: string, config: FlowsConfig, front: Record<string, Json>, p
       return found
     })
   }
-  for (const [key, options] of [["access", ["write", "read"]], ["isolation", ["none", "worktree"]]] as const) {
+  for (const [key, options] of [["access", ["write", "read", "none"]], ["isolation", ["none", "worktree"]]] as const) {
     const value = reader.oneOf(key, options as readonly string[])
     if (value !== undefined) out[key] = value
   }

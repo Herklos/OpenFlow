@@ -16,6 +16,7 @@ nodes:
       - { id: not_yet, label: Not yet, recommended: true }
   plan:
     type: agent
+    access: none
     model: writer
     prompt_file: people-onboard.md
     output:
