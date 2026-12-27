@@ -33,9 +33,11 @@ export type RecordView = "board" | "table" | "calendar" | "tree"
 
 // ---- records: .flows/kinds/<kind>.yaml describes them, .flows/records/<kind>/<id>.md holds one each -----------
 /** `deadline`: a date field whose day an open record should not pass. A record past it is shown as late. */
-export type FieldSpec = (InputSpec & { deadline?: boolean }) | { type: "link"; kind: string; title?: string; many?: boolean; description?: string; required?: boolean; personal?: boolean }
+export type FieldSpec = (InputSpec & { deadline?: boolean; /** Named by `repeat.every`. */ rhythm?: true }) | { type: "link"; kind: string; title?: string; many?: boolean; description?: string; required?: boolean; personal?: boolean }
+/** `repeat:` of a kind: the fields with the first date, the rhythm and an optional last day. */
+export type Repeat = { from: string; every: string; until?: string }
 export type RecordStatus = { id: string; title?: string; done?: boolean }
-export type KindDef = { version: 1; name: string; title?: string; description?: string; prefix: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec>; title_field: string; /** The title and body of every record are about a person. */ personal?: ("title" | "body")[]; /** How long a record is kept, counted from `after`: `updated`, `status` (since it was done) or a date field. */ keep_for_days?: number; after?: string }
+export type KindDef = { version: 1; name: string; title?: string; description?: string; prefix: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec>; title_field: string; /** The title and body of every record are about a person. */ personal?: ("title" | "body")[]; /** How long a record is kept, counted from `after`: `updated`, `status` (since it was done) or a date field. */ keep_for_days?: number; after?: string; repeat?: Repeat }
 export type LoadedKind = { name: string; file: string; def?: KindDef; problems: Problem[]; hash: string }
 export type FlowRecord = { id: string; kind: string; title: string; status: string; fields: Record<string, Json>; body: string; created_at: string; updated_at: string; /** The run, or `owner`, that wrote it last. */ updated_by: string; hash: string }
 
@@ -57,6 +59,8 @@ export type FlowDef = {
   calendar?: WorkCalendar
   /** The zone of the flow's domain; on the definition a run pins, the one the run goes by. */
   timezone?: string
+  /** The kinds that repeat, on the definition a run pins. */
+  repeats?: Record<string, Repeat>
   /** Runs with the same value of `key` go on one after another, or with `skip` the later ones are not started. */
   one_at_a_time?: { key: string; else: "wait" | "skip" }
   /** Default: one `graph` screen. */

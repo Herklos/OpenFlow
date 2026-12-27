@@ -3,6 +3,7 @@ import { checkInputs, loadFlow, renderTemplate } from "../../def/index.ts"
 import type { FlowDef, FlowsConfig, Json, RunState, SubflowNode } from "../../types.ts"
 import { missingRecord } from "../../records/inputs.ts"
 import { textOf, type Scope } from "../scope.ts"
+import { loadKinds, repeatsOf } from "../../records/kinds.ts"
 import { zoneOf } from "../../time/zone.ts"
 import { fail, type Outcome } from "./outcome.ts"
 
@@ -51,7 +52,8 @@ export function prepareFlow(root: string, config: FlowsConfig, name: string, raw
   }
   // A called flow with no domain of its own keeps the zone of the run that calls it.
   const timezone = loaded.def.timezone ?? calledFrom ?? config.timezone
-  return { ok: true, data: { flow: name, def: { ...namedModels(loaded.def, config), ...(config.calendar ? { calendar: config.calendar } : {}), ...(timezone ? { timezone } : {}) }, inputs: checked.inputs, ...(queue ? { queue } : {}) } }
+  const repeats = repeatsOf(loadKinds(root))
+  return { ok: true, data: { flow: name, def: { ...namedModels(loaded.def, config), ...(config.calendar ? { calendar: config.calendar } : {}), ...(timezone ? { timezone } : {}), ...(Object.keys(repeats).length ? { repeats } : {}) }, inputs: checked.inputs, ...(queue ? { queue } : {}) } }
 }
 
 export function prepareChild(root: string, config: FlowsConfig, node: SubflowNode, scope: Scope, anyRecord = false): Prepared {

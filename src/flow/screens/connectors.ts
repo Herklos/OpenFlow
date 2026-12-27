@@ -1,5 +1,6 @@
 // What each flow touches, read from its file so a flow that does not load still shows what it is missing.
 // Nothing is run and nothing is asked over the network: files and PATH only.
+import { loadKinds } from "../records/kinds.ts"
 import { accessSync, constants, realpathSync, statSync } from "node:fs"
 import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { connectionList } from "../connect/status.ts"
@@ -117,6 +118,9 @@ function trigger(data: ScreenData, add: Add, value: Record<string, Json>): void 
     const name = text(value.connection) ?? ""
     const found = data.config.connections && Object.hasOwn(data.config.connections, name)
     add("trigger", `poll ${name} every ${String(value.every ?? `${String(value.every_ms)}ms`)}`, found ? OK : { state: "missing", note: `no connection "${name}"` })
+  } else if (value.type === "occurrence") {
+    const kind = text(value.kind) ?? ""
+    add("trigger", `${text(value.before) ? `${text(value.before)} before ` : ""}each date of ${kind}`, loadKinds(data.root).some((k) => k.name === kind && k.def?.repeat) ? OK : { state: "missing", note: `no kind "${cut(kind)}" with repeat:` })
   } else if (value.type === "files") add("trigger", `files ${texts(value.paths).join(" ")}`, OK)
   else if (value.type === "webhook") {
     const secret = text(value.secret) ?? ""

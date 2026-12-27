@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { writeFileSync } from "node:fs"
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
@@ -42,4 +42,12 @@ test("an unknown zone is an error that names the nearest, and two zones for one 
   const [flow] = loadFlows(p.root, config.config)
   assert.equal(flow!.def!.timezone, "Asia/Tokyo")
   assert.match(flow!.problems[0]!.message, /"one" \(Asia\/Tokyo\) and "two" \(Europe\/Paris\)/)
+})
+
+test("a domain file that is a link out of the project gives no zone", (t) => {
+  const p = project(t, { a: SAY })
+  p.write("../outside.yaml", "version: 1\nflows: [a]\ntimezone: Asia/Tokyo\n")
+  mkdirSync(join(p.root, ".flows/domains"), { recursive: true })
+  symlinkSync(join(p.root, "../outside.yaml"), join(p.root, ".flows/domains/away.yaml"))
+  assert.equal(loadFlows(p.root, loadConfig(p.root).config)[0]!.def!.timezone, undefined)
 })

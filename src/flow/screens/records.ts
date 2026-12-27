@@ -1,10 +1,15 @@
 // The records screen: the rows of one kind, placed for a board, a table, a calendar or a tree.
+import { dayPart, occurrences, OCCURRENCES_MAX } from "../calendar/repeat.ts"
+import { addDays, daysBetween, parseWhen } from "../def/functions/dates.ts"
+import { currentZone } from "../time/zone.ts"
+import { weeks } from "./calendar.ts"
+import { dayOf } from "./metrics.ts"
 import { queryRecords } from "../records/list.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { refsOf } from "../records/links.ts"
 import { treeFields } from "../records/screen.ts"
 import { problemText, type StoredRecord } from "../records/store.ts"
-import type { Json, KindDef, Screen } from "../types.ts"
+import type { Json, KindDef, Repeat, Screen } from "../types.ts"
 import type { RecordGroup, RecordRow } from "../web/contract.ts"
 import { cut, type Report, type ScreenData } from "./data.ts"
 
@@ -40,7 +45,27 @@ function groupsOf(def: KindDef, by: string, records: StoredRecord[]): RecordGrou
   return [...groups.values()]
 }
 
-export function records(data: ScreenData, screen: RecordsScreen, report: Report) {
+/** One row for each date of a repeating record inside the weeks shown. A span keeps its length. */
+function repeated(rows: RecordRow[], row: RecordRow, record: StoredRecord, repeat: Repeat, until: string | undefined, range: { from: string; to: string }, budget: { left: number }, report: Report): void {
+  let dates: string[]
+  try {
+    dates = occurrences(repeat, record.fields, range.from, range.to, currentZone(), budget.left + 1)
+  } catch (error) {
+    report.add(record.id, (error as Error).message)
+    rows.push(row)
+    return
+  }
+  if (dates.length > budget.left) report.add("date_field", `only the first ${OCCURRENCES_MAX} dates of repeating records are shown`)
+  // `repeat.until` ends the series, not one date of it.
+  const length = until === repeat.until || !row.until ? undefined : daysBetween(parseWhen(dayPart(row.date!))!, parseWhen(dayPart(row.until))!)
+  for (const date of dates.slice(0, budget.left)) {
+    const { until: _, ...one } = row
+    rows.push({ ...one, date, occurrence: dayPart(date), ...(length === undefined ? {} : { until: addDays(parseWhen(dayPart(date))!, length) }) })
+  }
+  budget.left -= Math.min(dates.length, budget.left)
+}
+
+export function records(data: ScreenData, screen: RecordsScreen, report: Report, month?: string) {
   const kinds = loadKinds(data.root)
   const def = kinds.find((k) => k.name === screen.kind)?.def
   const empty = { type: "records" as const, view: screen.view, columns: [], total: 0, rows: [] as RecordRow[], refs: {} }
@@ -69,6 +94,8 @@ export function records(data: ScreenData, screen: RecordsScreen, report: Report)
   const ids = new Set(found.records.map((r) => r.id))
   const taken = new Map<string, number>()
   const rows: RecordRow[] = []
+  let range: { from: string; to: string } | undefined
+  const budget = { left: OCCURRENCES_MAX }
   for (const record of found.records) {
     if (rows.length >= ROWS_MAX) break
     const row: RecordRow = {
@@ -93,7 +120,8 @@ export function records(data: ScreenData, screen: RecordsScreen, report: Report)
       const parent = valueOf(record, groupBy!)
       if (typeof parent === "string" && ids.has(parent) && parent !== record.id) row.parent = parent
     }
-    rows.push(row)
+    if (def.repeat && dateField === def.repeat.from && row.date) repeated(rows, row, record, def.repeat, screen.until, range ??= weeks(month ?? dayOf(data.now).slice(0, 7)), budget, report)
+    else rows.push(row)
   }
   return {
     ...empty, kind, total: found.total, rows, refs: refsOf(data.root, kinds, found.records.slice(0, ROWS_MAX)),

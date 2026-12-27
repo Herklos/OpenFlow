@@ -5,8 +5,10 @@ import { join } from "node:path"
 import { at, didYouMean, ID, knownKeys, Problems, Reader, readFlowFile, readYaml } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { inputSpecs } from "../def/spec.ts"
-import type { FieldSpec, Json, KindDef, LoadedKind, RecordStatus } from "../types.ts"
+import type { FieldSpec, Json, KindDef, LoadedKind, RecordStatus, Repeat } from "../types.ts"
 import { RESERVED } from "./fields.ts"
+import { repeatOfKind } from "../calendar/repeat-kind.ts"
+import { setRepeats } from "../calendar/repeat.ts"
 
 export const KIND_NAME = /^[a-z][a-z0-9_-]{0,63}$/
 const PREFIX = /^[A-Z][A-Z0-9]{0,9}$/
@@ -96,7 +98,7 @@ function retention(problems: Problems, top: Reader, def: KindDef) {
 }
 
 function build(problems: Problems, raw: Record<string, Json>, name: string): KindDef {
-  knownKeys(problems, "", raw, ["version", "name", "title", "description", "prefix", "statuses", "fields", "title_field", "personal", "keep_for", "after"])
+  knownKeys(problems, "", raw, ["version", "name", "title", "description", "prefix", "statuses", "fields", "title_field", "personal", "keep_for", "after", "repeat"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== 1) problems.error("version", 'must be 1: add "version: 1"')
   if (top.get("name") !== undefined && top.get("name") !== name) problems.error("name", `the file name is the kind name, "${name}"`)
@@ -113,6 +115,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string): Kin
   if (description !== undefined) def.description = description
   personalParts(problems, top, def)
   retention(problems, top, def)
+  repeatOfKind(problems, top.get("repeat"), def)
   return def
 }
 
@@ -146,11 +149,15 @@ export const draftKinds = (root: string, draft: { name: string; source: string }
 /** Unchanged files are not parsed again. */
 let last: { key: string; kinds: LoadedKind[] } | undefined
 
+export const repeatsOf = (kinds: LoadedKind[]): Record<string, Repeat> =>
+  Object.fromEntries(kinds.flatMap((kind) => (kind.def?.repeat ? [[kind.name, kind.def.repeat]] : [])))
+
 /** Every kind file, the broken ones with their problems and no `def`. */
 export function loadKinds(root: string): LoadedKind[] {
   const known = held?.get(root)
   if (known) return known
   const kinds = readKinds(root)
+  setRepeats(repeatsOf(kinds))
   held?.set(root, kinds)
   return kinds
 }

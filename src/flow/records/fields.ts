@@ -1,5 +1,6 @@
 // The one place a record value is checked against its field, and read from text typed by a person.
 import { equal } from "../def/expr-eval.ts"
+import { RHYTHMS, rhythm } from "../calendar/repeat.ts"
 import { matchesType } from "../def/output.ts"
 import { formatProblem } from "../def/value/look.ts"
 import type { FieldSpec, Json } from "../types.ts"
@@ -24,6 +25,7 @@ export function checkValue(spec: FieldSpec, value: Json): string | undefined {
   }
   if (!matchesType(spec.type, value)) return `must be ${spec.type === "json" ? "JSON" : `a ${spec.type}`}, not ${JSON.stringify(value)?.slice(0, 60)}`
   if (spec.enum && !spec.enum.some((option) => equal(option, value))) return `must be one of ${spec.enum.map((option) => JSON.stringify(option)).join(", ")}`
+  if (spec.rhythm && value !== "" && !rhythm(value)) return `must be ${RHYTHMS}, not ${JSON.stringify(value)?.slice(0, 60)}`
   return formatProblem(spec, value)
 }
 

@@ -69,6 +69,7 @@ export const validate: Command = async (context, argv) => {
 function triggerText(trigger: Trigger): string {
   if (trigger.type === "schedule") return trigger.cron === undefined ? `every ${interval(trigger.every_ms!)}` : cronWords(trigger.cron)
   if (trigger.type === "flow") return `after ${trigger.flows.join("|")} ${trigger.on}`
+  if (trigger.type === "occurrence") return `${trigger.before ? `${trigger.before} before ` : ""}each date of ${trigger.kind}`
   if (trigger.type === "git") return `git ${trigger.branch ?? "HEAD"}`
   if (trigger.type === "poll") return `poll ${trigger.connection} every ${interval(trigger.every_ms)}`
   return trigger.type === "files" ? `files ${trigger.paths.join(" ")}` : "webhook"

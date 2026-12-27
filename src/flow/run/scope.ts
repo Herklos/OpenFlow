@@ -1,3 +1,4 @@
+import { REPEATS } from "../calendar/repeat.ts"
 import { CALENDAR } from "../calendar/work.ts"
 import { atTime } from "../def/functions/clock.ts"
 import { ZONE } from "../time/zone.ts"
@@ -20,6 +21,7 @@ export function scopeOf(fold: Fold, node?: string, index?: number, now = (node =
   const scope: Scope = atTime({ inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow }, state: fold.state ?? {} }, now)
   if (run.def.calendar) Object.assign(scope, { [CALENDAR]: run.def.calendar })
   if (run.def.timezone) Object.assign(scope, { [ZONE]: run.def.timezone })
+  if (run.def.repeats) Object.assign(scope, { [REPEATS]: run.def.repeats })
   if (node !== undefined && index !== undefined) {
     scope.item = fold.nodes[node]!.items?.[index] ?? null
     scope.index = index

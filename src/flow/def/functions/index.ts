@@ -1,5 +1,6 @@
 // The functions of expressions beyond the text basics of expr-eval.ts. Each is total or fails naming itself.
 import { addWorkdays, calendarOf, isWorkday, workdaysBetween } from "../../calendar/work.ts"
+import { nextOccurrence, occurrences, repeatOf } from "../../calendar/repeat.ts"
 import { cited } from "../../knowledge/cite.ts"
 import type { Json } from "../../types.ts"
 import { equal, format, isObject, member } from "../expr-eval.ts"
@@ -163,6 +164,16 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   workdays_between: ([a, b], scope) => (a === null || b === null ? null : workdaysBetween(calendarOf(scope), when("workdays_between", a, scope), when("workdays_between", b, scope))),
   today: (_, scope) => dayText(dayOf(clockOf(scope), zoneOf(scope))),
   now: (_, scope) => timeText(clockOf(scope), zoneOf(scope)),
+  occurrences: ([record, from, to], scope) => {
+    if (record === null || from === null || to === null) return []
+    const { repeat, fields } = repeatOf("occurrences", record!, scope)
+    return occurrences(repeat, fields, dayText(when("occurrences", from!, scope).day), dayText(when("occurrences", to!, scope).day), zoneOf(scope))
+  },
+  next_occurrence: ([record, after], scope) => {
+    if (record === null || after === null || after === "") return null
+    const { repeat, fields } = repeatOf("next_occurrence", record!, scope)
+    return nextOccurrence(repeat, fields, dayText(when("next_occurrence", after!, scope).day), zoneOf(scope))
+  },
   at_zone: ([x, zone], scope) => {
     if (x === null || x === "") return null
     const name = format(zone!)
