@@ -20,4 +20,8 @@ export type MergePlanPayload = MergePlan & { plan: string }
 export type Duplicate = { kind: string; keep: { id: string; title: string }; gone: { id: string; title: string }; same: ("email" | "phone" | "name")[] }
 
 /** GET /api/flow/records/duplicates */
-export type DuplicatesPayload = { pairs: Duplicate[] }
+/** `ignored`: pairs said to be two, not asked about while neither changes. */
+export type DuplicatesPayload = { pairs: Duplicate[]; ignored: Duplicate[] }
+
+/** GET /api/flow/records/like?kind=&email=&phone=&name= : who of `kind` this may be about, best first. */
+export type LikePayload = { matches: { id: string; title: string; same: Duplicate["same"]; label: string }[] }

@@ -3,7 +3,10 @@ import { appendFileSync, lstatSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { RECORD_ID } from "../fields.ts"
 
-export type MergedLine = { from: string; into: string; at: string; by: string }
+import type { Source } from "../format.ts"
+
+/** `source`: what made the one that went, so that the same node run again finds where it is now. */
+export type MergedLine = { from: string; into: string; at: string; by: string; source?: Source }
 
 export const mergedFile = (root: string) => join(root, ".flows", "records", "merged.jsonl")
 

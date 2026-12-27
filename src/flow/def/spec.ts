@@ -25,7 +25,7 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       problems.error(where, `must be a type (${types.join(", ")}) or a map such as {type: string}`)
       return [name, { type: "string" }]
     }
-    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when", "personal", "columns", "min", "max"])
+    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "like", "when", "personal", "columns", "min", "max"])
     const reader = new Reader(problems, where, raw)
     const type = reader.oneOf("type", types) ?? "string"
     if (reader.get("type") === undefined) problems.error(at(where, "type"), "is required")
@@ -45,6 +45,10 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
     if (kind !== undefined) {
       if (type !== "string" || spec.format || reader.get("enum") !== undefined) problems.error(at(where, "kind"), "goes with `type: string` alone: the value is the id of a record")
       spec.kind = kind
+    }
+    if (reader.boolean("like")) {
+      if (kind === undefined) problems.error(at(where, "like"), "only goes with `kind`")
+      spec.like = true
     }
     const when = reader.string("when")
     if (when !== undefined) {

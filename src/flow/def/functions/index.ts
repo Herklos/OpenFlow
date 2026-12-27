@@ -7,6 +7,7 @@ import { equal, format, isObject, member } from "../expr-eval.ts"
 import { ExprError } from "../expr-tokens.ts"
 import { isZone, zoneOf, zoneProblem } from "../../time/zone.ts"
 import { clockOf } from "./clock.ts"
+import { matches } from "./matches.ts"
 import { lines, mdTable, money } from "./text.ts"
 import { addDays, addMonths, dayFor, dayOf, dayText, daysBetween, formatDate, readWhen, timeText } from "./dates.ts"
 
@@ -162,6 +163,7 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   is_workday: ([x], scope) => (x === null || x === "" ? null : isWorkday(calendarOf(scope), when("is_workday", x, scope))),
   add_workdays: ([x, n], scope) => (x === null ? null : addWorkdays(calendarOf(scope), when("add_workdays", x, scope), num("add_workdays", n!))),
   workdays_between: ([a, b], scope) => (a === null || b === null ? null : workdaysBetween(calendarOf(scope), when("workdays_between", a, scope), when("workdays_between", b, scope))),
+  matches: (args) => matches(args),
   today: (_, scope) => dayText(dayOf(clockOf(scope), zoneOf(scope))),
   now: (_, scope) => timeText(clockOf(scope), zoneOf(scope)),
   occurrences: ([record, from, to], scope) => {

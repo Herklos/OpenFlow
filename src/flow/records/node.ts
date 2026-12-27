@@ -9,9 +9,9 @@ import { limitProblem } from "./limits/limits.ts"
 import { MAX_NOTE } from "./log.ts"
 import { sortProblem, unknownFields } from "./query.ts"
 
-export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "key", "text", "where", "sort", "limit", "required", "add"]
-const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete", "note"]
-const USED: Record<RecordAction, string[]> = { create: ["fields", "body", "key"], update: ["record", "fields", "body", "add"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"] }
+export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "key", "text", "where", "sort", "limit", "required", "add", "with"]
+const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete", "note", "duplicates", "merge", "ignore"]
+const USED: Record<RecordAction, string[]> = { create: ["fields", "body", "key"], update: ["record", "fields", "body", "add"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"], duplicates: ["limit"], merge: ["record", "with"], ignore: ["record", "with"] }
 
 const literal = (value: Json) => !JSON.stringify(value).includes("{{")
 
@@ -59,6 +59,8 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   }
   const text = reader.string("text")
   if (text !== undefined) node.text = text
+  const other = reader.string("with")
+  if (other !== undefined) node.with = other
   const where = reader.string("where")
   if (where !== undefined) node.where = where
   const sort = reader.string("sort")
@@ -68,9 +70,10 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
   if (reader.boolean("required")) node.required = true
 
   if (action) {
-    for (const key of ["record", "fields", "body", "key", "text", "where", "sort", "limit", "required", "add"]) {
+    for (const key of ["record", "fields", "body", "key", "text", "where", "sort", "limit", "required", "add", "with"]) {
       if (reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
     }
+    if (USED[action].includes("with") && reader.get("with") === undefined) problems.error(at(path, "with"), `\`${action}\` needs \`with\`, the id of the other record`)
     if (USED[action].includes("record") && reader.get("record") === undefined) problems.error(at(path, "record"), `\`${action}\` needs \`record\`, the id of the record such as INV-1`)
     if (action === "note") {
       if (reader.get("text") === undefined) problems.error(at(path, "text"), "`note` needs `text`, what the note says")
@@ -78,7 +81,7 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
       else if (text !== undefined && literal(text) && text.length > MAX_NOTE) problems.error(at(path, "text"), `a note is at most ${MAX_NOTE} characters`)
     }
   }
-  for (const [key, value] of [["record", record], ["body", body], ["text", text], ["fields", node.fields], ["add", node.add]] as const) {
+  for (const [key, value] of [["record", record], ["body", body], ["text", text], ["with", other], ["fields", node.fields], ["add", node.add]] as const) {
     if (value !== undefined) checkTemplate(ctx, at(path, key), value, { item })
   }
   if (where !== undefined) checkExpression(ctx, at(path, "where"), where, { item, record: true })

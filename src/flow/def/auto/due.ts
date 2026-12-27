@@ -22,7 +22,7 @@ function possible(when: string | undefined, output: Json, unknown: boolean): boo
 export function risk(root: string, flows: Map<string, FlowDef>, node: FlowNode, seen: Set<string>): string | undefined {
   if (node.type === "http" && node.method !== "GET" && node.method !== "HEAD") return `writes (${node.method})`
   if (node.type === "tool" && node.effect !== "read") return `writes (tool ${node.tool})`
-  if (node.type === "record" && node.action === "delete") return "deletes a record"
+  if (node.type === "record" && (node.action === "delete" || node.action === "merge")) return "deletes a record"
   if (node.type === "script" && movesBranch(root, node)) return "commits, merges or pushes"
   if (node.type !== "flow" || seen.has(node.flow)) return
   seen.add(node.flow)

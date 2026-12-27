@@ -3,6 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { renderTemplate } from "../../def/index.ts"
 import { loadKinds } from "../../records/kinds.ts"
+import { duplicates } from "../../records/merge/duplicates.ts"
+import { joinPair, keepApart } from "../../records/merge/people.ts"
 import { select } from "../../records/query.ts"
 import { getRecord, listRecords, pickKind, problemText, RecordError, relativeFile, type StoredRecord } from "../../records/store.ts"
 import { addNote, addToRecord, createRecord, deleteRecord, updateRecord, upsertRecord, type AddMark, type Writer } from "../../records/write.ts"
@@ -64,7 +66,17 @@ function perform(job: RecordJob): Json {
     const found = select(records.filter((r) => !r.broken), { where: node.where, sort: node.sort, limit: node.limit ?? FIND_LIMIT, scope }, [def])
     return found.map(output)
   }
+  if (node.action === "duplicates") return duplicates(root, writer.kinds, node.kind).slice(0, node.limit ?? FIND_LIMIT).map(({ keep, gone, same }) => ({ keep: keep.id, gone: gone.id, same }))
   const { id, values, text, add } = renderValues(node, scope)
+  if (node.action === "merge" || node.action === "ignore") {
+    const other = textOf(renderTemplate(node.with!, scope)).trim()
+    if (!id || !other) throw new RecordError("unknown_record", `node "${node.id}" needs two ids: \`record\` and \`with\``)
+    for (const one of [id, other]) if (!one.startsWith(`${def.prefix}-`)) throw new RecordError("unknown_record", `node "${node.id}" works on ${node.kind}, whose ids start with ${def.prefix}-`)
+    if (node.action === "ignore") return keepApart(root, id, other, job.now, job.run)
+    const joined = joinPair(writer, id, other)
+    note(job, (joined.left ?? []).map((line) => `still to do by hand: ${line}`))
+    return joined
+  }
   const source = { run: job.run, node: node.id, index: job.index, visit: job.visit, ...(job.via ? { via: job.via } : {}) }
   if (node.action === "create" && node.key !== undefined) {
     const { record, created, others } = upsertRecord(writer, node.kind, node.key, values, source, job.since ?? 1)

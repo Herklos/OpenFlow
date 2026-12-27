@@ -154,7 +154,7 @@ export type SaveKindBody = SaveFlowBody & { moves?: { statuses?: Record<string, 
 export type SaveKindPayload = { hash: string; changed: number; problems: Problem[] }
 /** GET /api/flow/records/:keep/merge?with=:gone. Send `plan` back in the `merge` gesture {keep, gone, plan}. */
 /** GET /api/flow/records/duplicates?kind= gives DuplicatesPayload. */
-export type { DuplicatesPayload, MergePlanPayload } from "../records/merge/types.ts"
+export type { DuplicatesPayload, LikePayload, MergePlanPayload } from "../records/merge/types.ts"
 /** What a link field points at. `missing` when that record is gone. */
 export type RecordRef = { id: string; title?: string; status?: string; missing?: boolean }
 export type RecordProblemItem = Problem & { file: string; kind: string; id?: string }
