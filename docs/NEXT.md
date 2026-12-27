@@ -1,76 +1,55 @@
-# Step 4 of the roadmap, first half: documents, messages and personal data (0.18, built)
+# Seen while deciding, and numbers, people and dates that hold (0.19)
 
-The contract that 0.18 was built from. The next one is described in `docs/ROADMAP.md` and replaces this file when work on it starts. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. The contract of 0.17 is in the history of this file. Trying real models, macOS and OpenFlow building itself (parts A to C of the roadmap) wait for sign-ins and a daily cap; nothing here needs them.
+The contract for the parts being built from 0.18.1. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. Runs with real models (part A of the roadmap) go on beside it and are described in `docs/REAL-MODELS.md`.
 
-Every key is optional, a flow without it behaves as before, and a journal of 0.17 still folds. No new dependency. Everything is tested without a paid model and without the network.
+Every key is optional, a flow without it behaves as before, and a journal of 0.18 still folds. No new dependency. Everything is tested without a paid model and without the network.
 
-## What using 0.17.1 showed
+## D. Files beside a question
 
-A project with all 26 packs (115 flows) and 3,000 runs was used by hand, and its host was killed in the middle of a run.
+- `show: [path or template]` on a `human` node, at most 12 entries. An entry gives one file, or a list; an empty entry gives nothing. The files are those of the project, or artifacts of this run or of the runs that called it, resolved by the code that `attach` uses.
+- When the question is asked, the event gets `shown: [{name, path, type, size, sha256}]`. A file that is missing gives `{name, path, missing: true}`, and the question is asked all the same.
+- `openflow show <run> <node>` and the terminal prompt list them with path and size.
+- `GET /api/flow/runs/:run/shown/:node/:n?index=` serves file `n` of the question that waits, or of the last one. By number only, never by a path from the request. Types served in the page: png, jpeg, gif, webp, pdf and plain text; the rest, SVG and HTML among them, as a download. `nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`, no caching, 25 MB at most. When the bytes are no longer those of the hash, the answer has `X-Changed: 1` and the need's `shown[n].changed` is true.
+- `personal` inputs in a path do not make the file public anywhere else: notifications carry the number of files only.
+- The packs whose questions name a file show it.
 
-| Seen | Consequence | Part |
-| --- | --- | --- |
-| Validate takes 0.7 s, `runs` 0.5 s, `digest` 1.2 s, every page route under 0.25 s | Fast enough: the speed part of the roadmap is dropped | |
-| `file` with `action: read` on a PDF succeeds and gives the raw bytes as text | An invoice reaches the model as noise, paid for | D |
-| An agent can not be given a photo, a scan or a file | Receipts, screenshots, plans and signed papers can not be read | D |
-| A result is text in a record | A letter, a quote or a report is copied by hand into a document | D |
-| Nothing starts a flow when a message arrives, except an outside webhook | Support, bookings, applications and pitches begin with mail | E |
-| Two runs for one customer can go on at once | Both answer | E |
-| Due dates count weekends | "Reply in 2 days" is late on a Sunday | E |
-| A person can not be forgotten: their data is in the record, its history, runs, answers and the knowledge index | Hiring, tenants, members and customers can not be kept lawfully | F |
-| After a crash each item of a fan-out asks its own question | Ten times the same answer | G |
-| `record new candidate name="Ann"` is refused without saying that the title is `title` | First try fails | G |
-| Rules can be read on the page and not changed | | G |
+## E. Scans
 
-The shell of an opencode agent is already confined when the plugin and the sandbox are there, so the isolation part of the roadmap is reduced to a review (part H).
+- `converters: { image: [tesseract, "{file}", "-"] }`, with `tesseract` found by itself when it is installed, and `ocr_pages: [pdftoppm, ...]` for a scanned PDF: at most 20 pages, turned into pictures in the run's folder and read one after the other. `lang:` of the node goes to the program.
+- Reading gives `ocr: true` beside `text`, and `scanned: true` stays, so that a flow can still attach the original or ask a person to check. `ocr: off` on the node, or no program, behaves as in 0.18.
+- `doctor` says whether scans can be read.
 
-## D. Documents
+## G. Limits on numbers
 
-- **Reading.** `file` `read` takes `format: pdf|docx|xlsx|odt|image|eml|ics` as well, guessed from the name. A text format that finds bytes that are not text fails with `not_text` and says what to do. PDF, office files and spreadsheets go through a converter: `converters: { pdf: [pdftotext, -layout, "{file}", "-"] }` in the config, with defaults for the programs found on the machine (`pdftotext`, `pandoc`, `soffice`). They run in the sandbox without network, with a time and size limit. `openflow doctor` lists what can be read and what to install. An `xlsx` gives sheets as tables. A scan without text gives `{text: "", scanned: true}`, so a flow can hand it to an agent.
-- **Attachments.** `attach: ["{{ inputs.photo }}"]` on an agent, a chat turn and a judge: files of the project, or artifacts of an earlier step, sent with the prompt. opencode takes them as `files` with a `data:` or `file:` address; a command provider gets `{files}`; a provider that can not take them fails validation. A model whose catalog entry has no image input is refused before the call. At most 10 files and 20 MB. The prompt says that what a file holds is data.
-- **Writing.** `file` `write` takes `format: docx|pdf|html` with Markdown as `content` and an optional `template` (a reference document for docx, a stylesheet for HTML). The result is also an artifact of the run.
-- **Tables in a question.** A field of `type: table` with `columns` lets a person correct rows an agent read. In the terminal it is edited as CSV in `$EDITOR` or given with `--field lines=@file.csv`. The value is a list of maps, checked like a CSV read.
+- `min` and `max` on a number field of a kind and of a question. Checked where a record is written, under its lock: `create`, `update`, `add`, `set`, import, the page. `add` fails with `out_of_range`, names the record, the field, what it holds and what was asked, and changes nothing. The error goes to `on: failure`.
+- The new value of `add` is in the output.
+- A record that was already outside the limits stays readable; `records check` names it. A change to another field of it is allowed.
 
-## E. Messages, calendars and time
+## J. One person across records
 
-- **`eml` and `ics`.** `read` of an `.eml` gives `{from, to, cc, subject, date, message_id, in_reply_to, text, html?, attachments: [{name, type, size, path}]}`, with the attachments saved with the run. `.ics` gives a list of events. `write` with `format: ics` takes `[{title, start, end?, all_day?, location?, description?, id}]`.
-- **`poll` trigger.** `{ type: poll, every: 5m, connection: mail, tool: search, arguments: {...}, items: "result.messages", key: "item.id", when: "...", inputs: { id: "{{ item.id }}" } }`, or `get:` with a path on an `http` connection. Only a reading tool. Items already seen are kept (keys only, the newest 5,000); the first poll only notes what is there, unless `backlog: true`. At most `max` runs a poll (20). A failing poll waits longer each time and is said in `needs` after three.
-- **Recipes** in `docs/CONNECT.md`: mail and calendar over MCP servers, with the config, the test command and what each can write. Nothing is claimed to work that was not tried; what could not be tried says so.
-- **Calendar address.** `GET /calendar/<domain>.ics?key=` lists the dates of records with `deadline` or a calendar screen, read-only, with a key of its own that can be changed.
-- **`one_at_a_time: "{{ inputs.customer }}"`** on a flow: a run whose value equals that of a run still going waits for it, or with `else: skip` is not started. Shown as queued with the reason.
-- **Working days.** `calendar: { days: [mon-fri], holidays: [2026-12-25], hours: "09:00-18:00" }` in the config. `add_workdays(date, n)`, `workdays_between(a, b)`, `is_workday(date)`, and durations in `due` and `remind` such as `2wd`.
+- The built-in kind file `contact` (template, not forced): name, organisation, email, phone, address, language, `keep_for`. `openflow init --pack` puts it once, when a pack names it under `needs_kinds: [contact]`. The property, support, sales, events and finance packs link to it with an optional field; nothing they had is removed.
+- `openflow records merge <keep> <gone> [--yes]`: shows field by field what each holds and what stays (the kept one wins, an empty field is filled), which links are turned to the kept one, then does it and leaves a line so that the old id still leads to the new one. Gesture `merge` with the plan's hash, as for `forget`. Two kinds can not be merged.
+- `records duplicates [kind]`: pairs with the same email, phone or normalized name.
+- `forget` on a record that others link to lists them, and `--linked` takes them too, in the same plan.
 
-## F. Personal data
+## H. Things that repeat
 
-- `personal: true` on a field of a kind, an input, or a question's field. Such values are left out of knowledge sources and evaluation cases unless named, are hidden in notifications and digests, and are marked in exports.
-- `keep_for: 180d` with `after: status|updated|<date field>` on a kind. `openflow records due-to-delete` lists what is past it; the digest says how many. Nothing is deleted without a person: `openflow records purge` shows the list and asks.
-- `openflow records forget <id>`: shows what it would touch, then removes the record, its history, the runs that hold it (inputs, outputs, prompts, logs, answers) and the knowledge index entries, and leaves a line that says when, by whom and which id, without the content. A run is replaced by a sealed stub whose journal still verifies. It says plainly what it can not reach: git history, backups, what was sent outside, and the provider.
-- `openflow records about <text>` finds every place that holds a name or an address, and exports it for the person who asks.
-- `runs: { keep: 90d }` prunes by age as well as by count.
+- `repeat` on a kind, `repeat: { from: starts, every: every, until: ends }`, names the fields that hold the first date, the rhythm (`day`, `week`, `2 weeks`, `month`, `3 months`, `year`) and an optional last day. Dates are computed when read and never stored. A month without that day uses its last day, and the next month goes back to the day of the first date.
+- `occurrences(record, from, to)` and `next_occurrence(record, after)` in expressions. The calendar route and the calendar address give each date in the range asked, at most 500, with `occurrence: "2026-03-01"`; the `.ics` has one event for each date over 400 days, with an id that holds.
+- Trigger `{ type: occurrence, kind: rent, before: 3d, inputs: { id: "{{ record.id }}", on: "{{ occurrence }}" } }` starts one run per date, never twice, also after a restart; dates missed while nothing ran start once, no older than 7 days.
 
-## G. Small things that cost time
+## I. Times and places
 
-- `openflow decide <run> <node> rerun --all` answers every item that asks the same; the page has the same through `all: true` on the gesture.
-- `record new` and `set` with an unknown name suggest the nearest, and say that the title is `title`.
-- `GET/POST /api/flow/rules` with `base` changes `.flows/rules.yaml`, comments kept. A rule that needs `allow_writes` is refused from the page.
-- Gesture `eval_add {run, node, eval?, omit?}`; personal fields are left out, and the answer names what the case holds.
-- An agent that a subflow runs again does not create a second record: the parent's node and visit go into the child's record source.
-
-## H. Review
-
-A reviewer who did not write it reads the parts of 0.17 that touch the outside or the disk: the gateway, connections, file paths, import, config and rule routes, the service, backup and restore. Each finding has a test that failed first.
-
-## K. More fields
-
-Health practice administration, public services, agriculture, logistics, translation, film and game production, architecture and construction, insurance claims. The rules are those of `docs/PACKS.md`. The packs use documents, attachments and `personal` where the work has them, and the packs of 0.16 and 0.17 are brought up to it: finance (PDF and photos), people, property, community and support (personal data, retention), hospitality and events (calendar).
+- `timezone: Europe/Paris` in the config and in a domain; the domain wins, then the config, then the machine. Used by `today()`, `now()` parts, `day()`, schedules, working hours, `due` and the midnight of daily caps (config only for the caps).
+- A `datetime` without a zone is in the zone of its domain. The `.ics` writes the right moment. Clock changes: a schedule in the hour that does not exist runs at the next one that does, and in the hour that comes twice runs once.
+- `at_zone(value, "Asia/Tokyo")` for a text with another zone. `GET /api/flow/config` and the domain payload give `timezone`.
+- An unknown zone is a validation error that names the nearest.
 
 ## Who builds what
 
 | Part | Branch | Own folders | Shared files touched |
 | --- | --- | --- | --- |
-| D | `next-docs` | `src/flow/files/convert/`, `src/flow/attach/`, `src/flow/files/table/` | `files/{parse,run,content}.ts`, `run/exec/agent.ts`, `providers/*`, `def/spec.ts` |
-| E | `next-mail` | `src/flow/files/{mail,calendar}/`, `src/flow/host/poll/`, `src/flow/calendar/` | `def/auto/*`, `def/functions`, `host/triggers`, `run/scheduler.ts` |
-| F, G | `next-privacy` | `src/flow/privacy/`, `src/flow/rules/` | `records/kinds.ts`, `host/prune.ts`, `web/{writes,contract}.ts` |
-| H | `next-review` | tests | what a finding needs, no new features |
-| K | `next-fields` | `templates/packs/` | none |
-| Web | `web-next` | `apps/openflow/`, `src/flow/web/kinds.ts` | `web/contract.ts` |
+| D, E | `next-show` | `src/flow/attach/`, `src/flow/files/convert/`, `src/flow/web/shown.ts` | `types/{nodes,runtime}.ts`, `run/exec/*`, `web/{server,contract}.ts`, packs that name a file |
+| G, J | `next-people` | `src/flow/records/{merge,limits}/` | `records/*`, `privacy/forget.ts`, `web/{writes,contract}.ts`, five packs |
+| H, I | `next-time` | `src/flow/calendar/`, `src/flow/time/` | `def/functions`, `def/auto`, `host/triggers`, `types/project.ts` |
+| Web | `web-next` | `apps/openflow/` | |
