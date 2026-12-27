@@ -38,7 +38,7 @@ export type RunPayload = { run: RunState; usage_total: Usage }
 /** GET /api/flow/runs/:id/events?after=<seq> */
 export type EventsPayload = { events: FlowEvent[] }
 /** GET /api/flow/runs/:id/log?node=&visit=&index=&offset= : bytes from offset, at most 256 KB. */
-export type LogPayload = { text: string; next: number; size: number }
+export type LogPayload = { text: string; next: number; size: number; /** When something was last written to it. */ at?: string }
 
 /**
  * `chat` nodes. `run.nodes[id].chat` (one `ChatState`, or one per item) has the messages, `replying` while the agent is at

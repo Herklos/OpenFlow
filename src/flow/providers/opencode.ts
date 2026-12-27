@@ -27,6 +27,14 @@ function toolLine(name: string, input: any): string {
   return name
 }
 
+/** opencode asks again by itself, and longer apart each time: without this line the step looks idle. */
+const refusedLine = ({ attempt, at, error }: any): string =>
+  `call refused, try ${attempt ?? "?"} at ${new Date(typeof at === "number" ? at : Date.now()).toISOString()}: ${clean(String(error?.message ?? "no reason given"))}`
+
+/** What the session has used so far: known after each step of the agent, long before the attempt ends. */
+const usageLine = ({ cost, tokens: t }: any): string =>
+  `usage ${(t?.input ?? 0) + (t?.cache?.read ?? 0) + (t?.cache?.write ?? 0)} ${(t?.output ?? 0) + (t?.reasoning ?? 0)} ${cost ?? 0}`
+
 // The bytes go with the request: an attached server may be elsewhere, and a sandboxed one may not read the project.
 const attached = ({ files }: AgentRequest) =>
   files?.length ? { files: files.map((f) => ({ uri: `data:${f.type};base64,${readFileSync(f.path).toString("base64")}`, name: f.name })) } : {}
@@ -174,16 +182,29 @@ export class OpencodeProvider implements AgentProvider {
     const ended = new Promise<void>((resolve) => { finish = resolve })
     const mine = new Set([session])
     const names = new Map<string, string>()
+    // opencode ends a text after the tools that follow it have been called: they are told in the order they were said.
+    let writing = false
+    const after: AgentEvent[] = []
+    const catchUp = () => { writing = false; for (const e of after.splice(0)) onEvent(e) }
     const refuse = (path: string, method: string, body?: unknown) => void call(target, method, path, body).catch(() => {})
     const stream = await subscribe(target, "/api/event", ({ type, data }) => {
       if (type === "session.created" && mine.has(data?.parentID)) mine.add(data.sessionID)
       const sid = data?.sessionID ?? data?.form?.sessionID
       if (!mine.has(sid)) return
       onEvent({ kind: "activity", text: "" })
-      if (sid === session && /^session\.execution\.(succeeded|failed|interrupted)$/.test(type)) finish()
-      else if (type === "session.text.ended" && data.text) onEvent({ kind: "text", text: data.text, session })
+      if (sid === session && /^session\.execution\.(succeeded|failed|interrupted)$/.test(type)) { catchUp(); finish() }
+      else if (type === "session.text.started") writing = sid === session
+      else if (type === "session.text.ended") {
+        if (data.text) onEvent({ kind: "text", text: data.text, session })
+        if (sid === session) catchUp()
+      } else if (type === "session.retry.scheduled") onEvent({ kind: "status", text: refusedLine(data), session })
+      else if (type === "session.usage.updated" && sid === session) onEvent({ kind: "status", text: usageLine(data), session })
       else if (type === "session.tool.input.started") names.set(data.id, data.name)
-      else if (type === "session.tool.called") onEvent({ kind: "tool", text: toolLine(names.get(data.id) ?? "tool", data.input), session })
+      else if (type === "session.tool.called") {
+        const tool: AgentEvent = { kind: "tool", text: toolLine(names.get(data.id) ?? "tool", data.input), session }
+        if (writing && sid === session) after.push(tool)
+        else onEvent(tool)
+      }
       else if (type === "permission.asked") {
         onEvent({ kind: "status", text: `permission refused: ${data.action ?? ""}`, session })
         refuse(`/api/session/${enc(sid)}/permission/${enc(data.id)}/reply`, "POST", { decision: "reject", message: "no one can approve in an unattended flow node" })

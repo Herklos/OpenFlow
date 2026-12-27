@@ -12,6 +12,7 @@ import { coerceForm, initialForm, untouched, type FormValues } from "../model/in
 import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
 import { Field, TextArea } from "../ui/field"
+import { ShownFiles } from "../blocks/shown-files"
 import { ToolCall } from "../blocks/tool-call"
 import { AlikeChoice } from "./alike"
 import { ProposalsRequest } from "./proposals"
@@ -101,6 +102,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
     <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
       {listed ? null : <RequestFacts request={need.request} />}
       {need.request.call ? <ToolCall call={need.request.call} /> : <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>}
+      <ShownFiles need={need} />
       <InputsForm inputs={asks ? run?.inputs ?? {} : undefined} specs={marked(need.request)} values={values} errors={errors} onChange={change} />
       {noting ? (
         <Field label="Note (optional)">

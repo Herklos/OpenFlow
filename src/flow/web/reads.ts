@@ -112,7 +112,7 @@ export function readLog(path: string, offset: number): LogPayload {
     const buffer = Buffer.alloc(Math.min(LOG_CHUNK, stat.size - from))
     const read = readSync(fd, buffer, 0, buffer.length, from)
     const length = wholeLength(buffer.subarray(0, read))
-    return { text: buffer.toString("utf8", 0, length), next: from + length, size: stat.size }
+    return { text: buffer.toString("utf8", 0, length), next: from + length, size: stat.size, at: stat.mtime.toISOString() }
   } finally { closeSync(fd) }
 }
 

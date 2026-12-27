@@ -1,11 +1,13 @@
 // What the providers list works out before it draws. Pure, so it is tested without a page.
-import type { ProvidersPayload } from "../../../../src/flow/web/contract.ts"
+import type { ProvidersPayload, SuspendedProvider } from "../../../../src/flow/web/contract.ts"
 import { plural } from "../model/format.ts"
 
 export type Offer = ProvidersPayload["offered"][number]
 export type OfferedModel = Offer["models"][number]
 
-export function providerState(p: Offer): { word: string; mark: string } {
+/** A key that is set may still be refused: what the last call met counts for more than being signed in. */
+export function providerState(p: Offer, stopped?: Pick<SuspendedProvider, "code">): { word: string; mark: string } {
+  if (stopped) return { word: stopped.code === "auth" ? "Sign-in refused" : stopped.code === "quota" ? "Limit reached" : "Stopped", mark: "failed" }
   return p.signed_in ? { word: "Signed in", mark: "succeeded" } : { word: "Not signed in", mark: "pending" }
 }
 

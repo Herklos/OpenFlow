@@ -30,7 +30,7 @@ export function usageText(usage: Usage | undefined): string {
   const parts: string[] = []
   if (usage.input_tokens !== undefined) parts.push(`${usage.input_tokens.toLocaleString("en-US")} tokens in`)
   if (usage.output_tokens !== undefined) parts.push(`${usage.output_tokens.toLocaleString("en-US")} out`)
-  if (usage.cost_usd !== undefined) parts.push(`$${usage.cost_usd.toFixed(usage.cost_usd < 1 ? 3 : 2)}`)
+  if (usage.cost_usd !== undefined) parts.push(!usage.cost_usd && (usage.input_tokens || usage.output_tokens) ? "no price known" : `$${usage.cost_usd.toFixed(usage.cost_usd < 1 ? 3 : 2)}`)
   return parts.join(", ")
 }
 

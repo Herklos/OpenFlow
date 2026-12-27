@@ -101,6 +101,20 @@ export function parseNumber(text: string): number | undefined {
   return Number.isFinite(n) ? n : undefined
 }
 
+const amount = (n: number, spec: InputSpec): string => {
+  if (isDuration(spec)) return durationInput(n)
+  return `${n}${spec.format === "percent" ? "%" : spec.unit ? ` ${spec.unit}` : ""}`
+}
+
+/** "From 0 to 10 kg", as a hint before anything is wrong and as the error after it. Empty without limits. */
+export function limitText(spec: InputSpec): string {
+  const { min, max } = spec
+  if (min !== undefined && max !== undefined) return `From ${amount(min, spec)} to ${amount(max, spec)}`
+  return min !== undefined ? `${amount(min, spec)} or more` : max !== undefined ? `${amount(max, spec)} or less` : ""
+}
+
+const outside = (n: number, { min, max }: InputSpec): boolean => (min !== undefined && n < min) || (max !== undefined && n > max)
+
 /** The errors of the fields that were not touched since: typing in a field takes its error away. */
 export function untouched(errors: Record<string, string>, before: Record<string, unknown>, after: Record<string, unknown>): Record<string, string> {
   const left = Object.entries(errors).filter(([name]) => before[name] === after[name])
@@ -131,11 +145,13 @@ export function coerceForm(specs: Record<string, InputSpec>, form: FormValues): 
     else if (isDuration(spec)) {
       const seconds = parseDuration(String(raw))
       if (seconds === undefined) errors[name] = "Enter a time such as 1h 30m, 45s or 2d"
+      else if (outside(seconds, spec)) errors[name] = `Must be: ${limitText(spec).replace(/^From/, "from")}`
       else inputs[name] = seconds
     } else if (spec.type === "number") {
       const n = parseNumber(String(raw))
-      if (n !== undefined) inputs[name] = n
-      else errors[name] = "Enter a number such as 1250 or 12.5"
+      if (n === undefined) errors[name] = "Enter a number such as 1250 or 12.5"
+      else if (outside(n, spec)) errors[name] = `Must be: ${limitText(spec).replace(/^From/, "from")}`
+      else inputs[name] = n
     } else if (isList(spec)) {
       const entries = listEntries(raw).map((item) => item.trim()).filter(Boolean)
       if (entries.length) inputs[name] = entries

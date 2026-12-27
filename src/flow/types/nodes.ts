@@ -25,6 +25,9 @@ export type InputSpec = Look & {
   /** The value is the id of a record of this kind. `when`, over `record`, says which records are offered. */
   kind?: string
   when?: string
+  /** Of a number: the least and the most it may be. */
+  min?: number
+  max?: number
 }
 
 export type Retry = { max: number; delay_ms: number; backoff: number }

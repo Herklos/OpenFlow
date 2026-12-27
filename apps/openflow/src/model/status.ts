@@ -1,4 +1,4 @@
-import type { NodeStatus, RunState, RunStatus } from "../../../../src/flow/types.ts"
+import type { FlowNode, NodeState, NodeStatus, RunState, RunStatus } from "../../../../src/flow/types.ts"
 
 export type Tone = "accent" | "ok" | "warn" | "danger" | "info" | "neutral"
 export type StatusLook = { label: string; mark: string; tone: Tone }
@@ -35,11 +35,26 @@ export function runActions(status: RunStatus): RunAction[] {
   return []
 }
 
-/** The engine calls a step that a paused run holds `waiting`. No person is asked about it, so it is drawn as paused. */
+const asksModel = (node: FlowNode) => node.type === "agent" || node.type === "chat"
+
+/** The step was started and none of its work has begun: other steps are at work, or the daily cap has no room beside them. */
+export function waitsToStart(node: FlowNode, state: NodeState): boolean {
+  if (state.status !== "running" || !(asksModel(node) || node.type === "script")) return false
+  return !state.attempts.some((a) => !state.started_at || a.started_at >= state.started_at)
+}
+
+/**
+ * Two states of the engine that a person would misread. A step that a paused run holds is `waiting`, and no person is
+ * asked about it: drawn as paused. A step whose work has not begun is `running`: drawn as queued.
+ */
 export function asDrawn(run: RunState): RunState {
-  const held = Object.values(run.nodes).filter((n) => n.held)
-  if (!held.length) return run
-  return { ...run, nodes: { ...run.nodes, ...Object.fromEntries(held.map((n) => [n.id, { ...n, status: "paused" as NodeStatus }])) } }
+  const drawn = (n: NodeState) => {
+    if (n.held) return "paused"
+    const node = n.status === "running" ? run.def.nodes.find((d) => d.id === n.id) : undefined
+    return node && waitsToStart(node, n) ? "queued" : undefined
+  }
+  const other = Object.values(run.nodes).flatMap((n) => { const status = drawn(n); return status ? [[n.id, { ...n, status: status as NodeStatus }] as const] : [] })
+  return other.length ? { ...run, nodes: { ...run.nodes, ...Object.fromEntries(other) } } : run
 }
 
 export const canRetryFrom = (status: RunStatus): boolean => status === "failed" || status === "cancelled" || status === "succeeded"

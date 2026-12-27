@@ -1,0 +1,20 @@
+.of-agent-box { max-height: 420px; overflow-y: auto; border: 1px solid var(--groove); border-radius: 8px; padding: 4px 12px; background: var(--panel); }
+.of-agent-log, .of-agent-log ul { list-style: none; margin: 0; padding: 0; }
+.of-agent-log > li { padding: 8px 0; font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
+.of-agent-log > li.tools { padding: 2px 0 2px 12px; border-left: 2px solid var(--groove); }
+.of-agent-log .tools b { flex: none; }
+.of-agent-log .tools li { display: flex; gap: 6px; line-height: 20px; }
+.of-agent-log .tools code { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--ink2); }
+.of-agent-log .status p { margin: 0; color: var(--ink2); }
+.of-agent-quiet { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink2); }
+.of-cost { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 18px; }
+.of-cost th, .of-cost td { padding: 6px 0; text-align: left; font-weight: 400; vertical-align: top; }
+.of-cost tr + tr > *, .of-cost tfoot tr > * { border-top: 1px solid var(--groove); }
+.of-cost .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; }
+.of-cost .sub { display: block; font-size: 12px; color: var(--ink2); }
+.of-cost tfoot th, .of-cost tfoot td { font-weight: 600; }
+.of-agent-quiet.strong { color: var(--ink); }
+.of-cost thead th { color: var(--ink2); padding-top: 0; }
+.of-cost + .of-meter { width: 100%; max-width: none; }
+.of-item-open > section > .of-btn { align-self: flex-start; }
+.of-item-open > section > .of-btn.quiet { margin-left: -10px; }

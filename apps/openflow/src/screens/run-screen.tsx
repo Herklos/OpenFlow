@@ -24,6 +24,7 @@ import { StoppedProviders } from "../settings/kit/stopped-providers"
 import { NodePanel } from "./node-panel"
 import { PrintButton } from "../blocks/sheet-tools"
 import { RunReport } from "./run/run-report"
+import { spentText } from "./model/spent.ts"
 import { RunSummaryPanel } from "./run/run-summary"
 
 const ACTIONS: Record<RunAction, { label: string; done: string }> = {
@@ -33,7 +34,7 @@ const ACTIONS: Record<RunAction, { label: string; done: string }> = {
   retry: { label: "Retry run", done: "Retrying the run." },
 }
 
-function Header({ run }: { run: RunState }) {
+function Header({ run, total }: { run: RunState; total: Usage }) {
   const flow = useFlow()
   const gesture = useGesture()
   const { send, busy, error } = gesture
@@ -51,6 +52,7 @@ function Header({ run }: { run: RunState }) {
         <div className="meta">
           <Status status={run.status} />
           <span>{elapsed(run.first_started_at ?? run.started_at, run.ended_at, now)}</span>
+          {total.cost_usd ? <span title="Cost so far">{spentText(total.cost_usd)}</span> : null}
           <TextLink href={`/flow?name=${encodeURIComponent(run.flow)}`}>{run.flow}</TextLink>
           <span className="id">{run.id}</span>
         </div>
@@ -91,7 +93,7 @@ function Header({ run }: { run: RunState }) {
 const needsLook = (run: RunState): string =>
   Object.values(run.nodes).find((n) => n.status === "waiting" && (n.request || n.children.length))?.id
   ?? Object.values(run.nodes).find((n) => n.status === "interrupted" || n.status === "failed")?.id
-  ?? Object.values(run.nodes).find((n) => n.status === "running" || n.status === "retrying" || (n.status as string) === "paused")?.id
+  ?? Object.values(run.nodes).find((n) => n.status === "running" || n.status === "retrying" || ["paused", "queued"].includes(n.status))?.id
   ?? ""
 
 function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?: string }) {
@@ -109,7 +111,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
   const panel = node && state ? <NodePanel key={`${run.id}/${node.id}`} run={shown} node={node} state={state} at={at} events={events} /> : null
   return (
     <div className="of-screen">
-      <Header run={run} />
+      <Header run={run} total={total} />
       <RunReport run={shown} />
       {run.status === "paused" && run.pause?.reason === "provider" ? <div className="of-run-stopped"><StoppedProviders only={run.pause.providers} /></div> : null}
       <div className="of-split">
@@ -124,7 +126,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
                 </div>
                 {panel}
               </>
-            ) : <RunSummaryPanel run={shown} total={folded === run ? total : shown.usage} />}
+            ) : <RunSummaryPanel run={shown} total={folded === run ? total : shown.usage} events={events} at={at} />}
           </aside>
         ) : null}
       </div>

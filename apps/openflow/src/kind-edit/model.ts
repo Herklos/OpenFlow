@@ -47,7 +47,7 @@ export function shapeOf(spec: Raw): ShapeId | undefined {
 export const shapeName = (spec: Raw): string => SHAPES.find((s) => s.id === shapeOf(spec))?.name ?? [spec.type, spec.format].filter(Boolean).join(", ")
 
 /** What says how a value looks. It goes when the field comes to hold something else; the title and the rest stay. */
-const LOOK = ["type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "when"]
+const LOOK = ["type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "when", "min", "max"]
 
 export function setShape(source: string, name: string, before: Raw, id: ShapeId): string {
   if (shapeOf(before) === id) return source

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import type { InputSpec, Json } from "../../../../src/flow/types.ts"
 import { plainName } from "../data/format.ts"
-import { coerceForm, enumOptions, isList, listEntries, parseDuration, type FormValues } from "../model/inputs.ts"
+import { coerceForm, enumOptions, isList, limitText, listEntries, parseDuration, type FormValues } from "../model/inputs.ts"
 import { isTable } from "./rows.ts"
 import { Field, Switch } from "../ui/field"
 import { Select } from "../ui/select"
@@ -47,7 +47,13 @@ function control({ spec, label, raw, set, autoFocus, beside }: Control): ReactNo
         </>
       )
     }
-    return <TypedInput {...shared} inputMode="decimal" unit={spec.format === "percent" ? "%" : spec.unit} />
+    const limits = limitText(spec)
+    return (
+      <>
+        <TypedInput {...shared} inputMode="decimal" unit={spec.format === "percent" ? "%" : spec.unit} />
+        {limits ? <span className="hint">{limits}</span> : null}
+      </>
+    )
   }
   const format = spec.format
   if (format === "multiline" || format === "markdown" || format === "code" || format === "diff") return <GrowingText {...shared} mono={format === "code" || format === "diff"} />

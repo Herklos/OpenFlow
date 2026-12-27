@@ -8,7 +8,7 @@ import { Button } from "../../ui/button"
 import { StateWord } from "./state-word"
 import "../../styles/settings.css"
 
-const REASONS: Record<string, string> = { auth: "Sign in to it again, then let runs use it.", quota: "Check your account with it, then let runs use it." }
+const REASONS: Record<string, string> = { auth: "Sign in to it again, then let runs use it. If its key is set in the environment of openflow, correct it there and start openflow again first.", quota: "Check your account with it, then let runs use it." }
 
 function Stopped({ stopped }: { stopped: SuspendedProvider }) {
   const flow = useFlow()

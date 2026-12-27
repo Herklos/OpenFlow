@@ -1,10 +1,11 @@
 // The forms of the kind editor: the kind itself, one status, one field.
 import type { KindPayload, KindsPayload } from "../../../../src/flow/web/contract.ts"
 import { useState } from "react"
-import { Choose, CommitField, Errors, NumberField, problemsAt, Rest, textAt, TextField, write } from "../edit/file/fields"
+import { Choose, CommitField, Errors, problemsAt, Rest, textAt, TextField, write } from "../edit/file/fields"
 import type { FileEditor } from "../edit/file/use-file-editor.ts"
 import { asText, Setting } from "../edit/ui/controls"
 import { plural } from "../model/format.ts"
+import { parseNumber } from "../model/inputs.ts"
 import { TextArea } from "../ui/field"
 import { Switch } from "../ui/field"
 import { fieldNameProblem, fieldsOf, renameField, setShape, setStatus, shapeOf, SHAPES, statusesOf, titleOf, type Field, type ShapeId, type Status } from "./model.ts"
@@ -13,7 +14,7 @@ type Common = { editor: FileEditor; payload: KindPayload; onRename: (from: strin
 
 const Used = ({ count, what }: { count: number; what: string }) => (count ? <p className="of-ed-hint">{plural(count, "record")} {count === 1 ? "has" : "have"} {what}.</p> : null)
 
-const KNOWN = ["title", "description", "prefix", "title_field", "statuses", "fields", "keep_for", "after"]
+const KNOWN = ["title", "description", "prefix", "title_field", "statuses", "fields", "keep_for", "after", "repeat"]
 
 export function KindForm({ editor, payload }: Omit<Common, "onRename">) {
   const { total } = payload.used
@@ -32,6 +33,7 @@ export function KindForm({ editor, payload }: Omit<Common, "onRename">) {
         options={[{ value: "", label: "A title of their own" }, ...texts.map((f) => ({ value: f.name, label: titleOf(f) }))]}
         onChange={(next) => { write(editor, ["title_field"], next || undefined); editor.seal() }} />
       <Keeping editor={editor} />
+      <Repeating editor={editor} />
     </div>
   )
 }
@@ -39,7 +41,7 @@ export function KindForm({ editor, payload }: Omit<Common, "onRename">) {
 /** How long a record is kept. Past it a record is listed, and a person removes it. */
 function Keeping({ editor }: { editor: FileEditor }) {
   const time = textAt(editor, ["keep_for"])
-  const dates = fieldsOf(editor.data).filter((f) => f.spec.type === "string" && (f.spec.format === "date" || f.spec.format === "datetime"))
+  const dates = fieldsOf(editor.data).filter(isDate)
   return (
     <>
       <CommitField label="Keep a record for (optional)" hint="Such as 180d. Past that it is listed as due to go. Nothing is removed by itself." placeholder="180d" value={time} problems={problemsAt(editor, ["keep_for"])}
@@ -47,6 +49,48 @@ function Keeping({ editor }: { editor: FileEditor }) {
       {time ? <Choose label="Counted from" value={textAt(editor, ["after"]) || "updated"} problems={problemsAt(editor, ["after"])}
         options={[{ value: "updated", label: "The last change" }, { value: "status", label: "The day it was finished" }, ...dates.map((f) => ({ value: f.name, label: titleOf(f) }))]}
         onChange={(next) => { write(editor, ["after"], next === "updated" ? undefined : next); editor.seal() }} /> : null}
+    </>
+  )
+}
+
+const isDate = (f: Field) => f.spec.type === "string" && (f.spec.format === "date" || f.spec.format === "datetime")
+
+const RHYTHMS = ["day", "week", "2 weeks", "month", "3 months", "year"] as const
+/** A field whose choices are all lengths of time. */
+const isRhythm = (f: Field) => Array.isArray(f.spec.enum) && f.spec.enum.length > 0 && f.spec.enum.every((v) => /^(\d+ )?(day|week|month|year)s?$/.test(asText(v)))
+
+/** Rent, visits or maintenance are entered once. The dates that follow are worked out, so a calendar shows every one. */
+function Repeating({ editor }: { editor: FileEditor }) {
+  const fields = fieldsOf(editor.data)
+  const dates = fields.filter(isDate)
+  const words = fields.filter(isRhythm)
+  const on = Object.hasOwn(editor.data as object, "repeat")
+  const from = textAt(editor, ["repeat", "from"])
+  const pick = (key: string) => (next: string) => { write(editor, ["repeat", key], next || undefined); editor.seal() }
+  const can = dates.length > 0
+  // How often is a choice of each record. A kind that has no such field gets one.
+  const start = () => {
+    const name = words[0]?.name ?? ["every", "repeats", "how_often"].find((n) => !fields.some((f) => f.name === n)) ?? "repeat_every"
+    editor.apply((text) => {
+      const ready = words[0] ? text : editor.set(text, ["fields", name], { type: "string", title: "How often", enum: [...RHYTHMS] })
+      return editor.set(ready, ["repeat"], { from: dates[0]!.name, every: name })
+    }, "Let its date come back")
+  }
+  const offer = (list: Field[]) => list.map((f) => ({ value: f.name, label: titleOf(f) }))
+  return (
+    <>
+      <div className="of-ed-setting">
+        <Switch label="Its date comes back" checked={on} disabled={!on && !can} onChange={(next) => { if (next) start(); else write(editor, ["repeat"], undefined); editor.seal() }} />
+        <p className="of-ed-hint">{on || can ? "For rent, visits or maintenance: the record is entered once, and the calendar shows each date." : "Add a date field first."}</p>
+      </div>
+      {on ? (
+        <>
+          <Errors problems={editor.problems.filter((p) => p.path === "repeat")} />
+          <Choose label="First date" value={from} problems={problemsAt(editor, ["repeat", "from"])} options={offer(dates)} onChange={pick("from")} />
+          <Choose label="How often is said by" hint="A choice such as week, month or 3 months, picked in each record" value={textAt(editor, ["repeat", "every"])} problems={problemsAt(editor, ["repeat", "every"])} options={offer(words)} onChange={pick("every")} />
+          <Choose label="Last date" value={textAt(editor, ["repeat", "until"])} problems={problemsAt(editor, ["repeat", "until"])} options={[{ value: "", label: "It has no end" }, ...offer(dates.filter((f) => f.name !== from))]} onChange={pick("until")} />
+        </>
+      ) : null}
     </>
   )
 }
@@ -93,7 +137,19 @@ function Choices({ editor, path, label, value }: { editor: FileEditor; path: str
   return <Setting label={label} hint="One on each line" problems={problemsAt(editor, path)} onBlur={commit}><TextArea value={typed ?? written} rows={Math.min(12, Math.max(3, (typed ?? written).split("\n").length + 1))} onChange={setTyped} /></Setting>
 }
 
-const FIELD_KEYS = ["title", "description", "type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "required", "personal"]
+/** A number of any size: a limit can be below zero, and an amount has cents. */
+function AmountField({ editor, path, label, placeholder, hint }: { editor: FileEditor; path: string[]; label: string; placeholder?: string; hint?: string }) {
+  const [wrong, setWrong] = useState("")
+  const commit = (next: string) => {
+    const n = parseNumber(next)
+    const bad = next.trim() !== "" && n === undefined
+    setWrong(bad ? "Enter a number such as 1250 or 12.5" : "")
+    if (!bad) { write(editor, path, n); editor.seal() }
+  }
+  return <CommitField plain label={label} hint={hint} placeholder={placeholder} value={textAt(editor, path)} problems={wrong ? [{ path: "", message: wrong, severity: "error" }] : problemsAt(editor, path)} onCommit={commit} />
+}
+
+const FIELD_KEYS = ["title", "description", "type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "required", "personal", "min", "max"]
 
 export function FieldForm({ editor, payload, field, kinds, onRename }: Common & { field: Field; kinds: KindsPayload["kinds"] }) {
   const { name, spec } = field
@@ -137,7 +193,13 @@ export function FieldForm({ editor, payload, field, kinds, onRename }: Common & 
       ) : null}
       {shape === "choice" ? <Choose label="A new record has" value={asText(spec.default)} problems={problemsAt(editor, [...at, "default"])} options={[{ value: "", label: "Nothing until somebody picks" }, ...(Array.isArray(spec.enum) ? spec.enum : []).map((v) => ({ value: asText(v), label: asText(v) }))]} onChange={(next) => { write(editor, [...at, "default"], next || undefined); editor.seal() }} /> : null}
       {shape === "text" ? <TextField editor={editor} path={[...at, "default"]} label="A new record has" placeholder="Nothing until somebody types it" /> : null}
-      {shape === "number" || shape === "money" || shape === "percent" ? <NumberField editor={editor} path={[...at, "default"]} label="A new record has" placeholder="Nothing until somebody types it" /> : null}
+      {shape === "number" || shape === "money" || shape === "percent" ? <AmountField editor={editor} path={[...at, "default"]} label="A new record has" placeholder="Nothing until somebody types it" /> : null}
+      {shape === "number" || shape === "money" || shape === "percent" ? (
+        <>
+          <AmountField editor={editor} path={[...at, "min"]} label="At least" placeholder="No limit" />
+          <AmountField editor={editor} path={[...at, "max"]} label="At most" placeholder="No limit" hint="A flow or a person that goes past a limit is refused, and nothing is changed." />
+        </>
+      ) : null}
       <Switch label="A record cannot be made without it" checked={spec.required === true} onChange={(next) => flag("required", next)} />
       <div className="of-ed-setting">
         <Switch label="It is about a person" checked={spec.personal === true} onChange={(next) => flag("personal", next)} />
