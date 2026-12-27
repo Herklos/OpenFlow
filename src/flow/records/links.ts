@@ -2,6 +2,7 @@
 import type { RecordRef } from "../web/contract.ts"
 import type { LoadedKind } from "../types.ts"
 import { linksOf, RECORD_ID } from "./fields.ts"
+import { followed } from "./merge/merged.ts"
 import { getRecord, kindDir, listRecords, readRecordFile, recordPath, relativeFile, type RecordProblem, type StoredRecord } from "./store.ts"
 
 /** Why `id` cannot be a link to a record of `kind`, or nothing. */
@@ -10,7 +11,8 @@ export function linkProblem(root: string, kinds: LoadedKind[], kind: string, id:
   if (!def) return `the linked kind "${kind}" is missing or invalid`
   if (!RECORD_ID.test(id) || !id.startsWith(`${def.prefix}-`)) return `${JSON.stringify(id.slice(0, 80))} is not a record of kind "${kind}" (${def.prefix}-<number>)`
   kindDir(root, kind)
-  if (!readRecordFile(recordPath(root, kind, id))) return `there is no record ${id}`
+  const at = followed(root, id, (one) => !!readRecordFile(recordPath(root, kind, one)))
+  if (!readRecordFile(recordPath(root, kind, at))) return `there is no record ${id}`
 }
 
 export type Backlink = { id: string; kind: string; title: string; status: string; field: string }

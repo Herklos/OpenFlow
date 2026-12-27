@@ -8,6 +8,7 @@ import { checkValue, isEmpty, isNothing, RECORD_ID } from "./fields.ts"
 import { limitProblem } from "./limits/limits.ts"
 import { lineOf, readBody, split, type Broken, type Parts, type Source } from "./format.ts"
 import { KIND_NAME, loadKinds } from "./kinds.ts"
+import { followed } from "./merge/merged.ts"
 
 export const MAX_RECORD_BYTES = 1024 * 1024
 
@@ -198,6 +199,8 @@ export function listRecords(root: string, kind?: string, kinds = loadKinds(root)
 /** Undefined when there is no such record. A file that cannot be read is an error. */
 export function getRecord(root: string, def: KindDef, id: string): { record: StoredRecord; problems: RecordProblem[] } | undefined {
   if (!id.startsWith(`${def.prefix}-`)) throw new RecordError("unknown_record", `${JSON.stringify(id.slice(0, 80))} is not an id of kind "${def.name}": those start with ${def.prefix}-`)
+  // An id that was merged away gives the record it went into.
+  id = followed(root, id, (one) => !!readRecordFile(recordPath(root, def.name, one)))
   const read = readRecordFile(recordPath(root, def.name, id))
   if (!read) return
   if ("broken" in read) {

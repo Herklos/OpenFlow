@@ -13,7 +13,7 @@ type Forget = Extract<Gesture, { type: "forget" }>
 export async function cancelAndForget(host: GestureHost, gesture: Forget, settle: () => void): Promise<Applied> {
   const { root, killGraceMs } = host.options
   let targets: string[]
-  try { targets = toCancel(root, gesture.id, gesture.plan) } catch (error) { return refusedForget(error) }
+  try { targets = toCancel(root, gesture.id, gesture.plan, gesture.linked) } catch (error) { return refusedForget(error) }
   const open = runIds(root).flatMap((id) => {
     try {
       const run = readRun(root, id)
@@ -34,5 +34,5 @@ export async function cancelAndForget(host: GestureHost, gesture: Forget, settle
   let limit: NodeJS.Timeout | undefined
   await Promise.race([Promise.allSettled(stopping), new Promise((r) => { limit = setTimeout(r, (killGraceMs ?? 2000) + 3000) })])
   clearTimeout(limit)
-  return applyForget(root, gesture.id, host.now(), { cases: gesture.cases })
+  return applyForget(root, gesture.id, host.now(), { cases: gesture.cases, linked: gesture.linked })
 }

@@ -11,7 +11,7 @@ const MAX_VALUE = 200
 const MAX_WARNINGS = 20
 
 export type Changes = Record<string, [Json, Json]>
-export type HistoryEntry = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Changes; text?: string }
+export type HistoryEntry = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Changes; text?: string; /** The record it was on, before a merge. */ from?: string }
 /** `source` is the node that wrote a note, so that running it again does not write it twice. */
 export type LogEntry = HistoryEntry & { source?: Source; /** The gesture that wrote it, so that it is not applied twice. */ gesture?: string }
 

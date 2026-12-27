@@ -5,11 +5,12 @@ import { dirname, join } from "node:path"
 import { didYouMean } from "../def/check.ts"
 import { equal } from "../def/expr-eval.ts"
 import type { Json, KindDef, LoadedKind } from "../types.ts"
-import { checkValue, isEmpty, linksOf } from "./fields.ts"
+import { checkValue, isEmpty, linksOf, RECORD_ID } from "./fields.ts"
 import { forgottenIds } from "./forgotten.ts"
 import { changedFile, newFile, readBody, storedBody, type Source } from "./format.ts"
 import { addProblem, limitProblem } from "./limits/limits.ts"
 import { backlinks, linkProblem } from "./links.ts"
+import { followed, mergedLines } from "./merge/merged.ts"
 import { appendLog, changesBetween, logPath, MAX_NOTE, readLog, type LogEntry } from "./log.ts"
 import { fileNames, fit, getRecord, idNumber, kindDir, listRecords, MAX_RECORD_BYTES, pickKind, readRecordFile, recordPath, RecordError, relativeFile, type StoredRecord } from "./store.ts"
 
@@ -55,6 +56,22 @@ function checkFieldValues(writer: Writer, def: KindDef, fields: Record<string, J
       if (problem) throw new RecordError("missing_link", `field "${name}": ${problem}`)
     }
   }
+}
+
+/** The id itself, or the one it was merged into. */
+function current(root: string, kind: string, id: string): string {
+  return followed(root, id, (one) => !!readRecordFile(recordPath(root, kind, one)))
+}
+
+/** A link given with an id that was merged away is written as the record it went into. */
+function followLinks(writer: Writer, def: KindDef, values: Values): Values {
+  const turn = (fields: Record<string, Json>) => Object.fromEntries(Object.entries(fields).map(([name, value]) => {
+    const spec = Object.hasOwn(def.fields, name) ? def.fields[name]! : undefined
+    if (spec?.type !== "link" || !writer.kinds.some((k) => k.name === spec.kind && k.def)) return [name, value]
+    const one = (id: Json) => (typeof id === "string" && RECORD_ID.test(id) ? current(writer.root, spec.kind, id) : id)
+    return [name, Array.isArray(value) ? [...new Set(value.map(one))] : one(value)]
+  }))
+  return values.fields ? { ...values, fields: turn(values.fields) } : values
 }
 
 /** Written beside the target first, so a reader never sees half a file. */
@@ -106,6 +123,7 @@ function read(root: string, def: KindDef, id: string): StoredRecord {
  */
 export function createRecord(writer: Writer, kind: string, values: Values, source?: Source, since = source?.visit ?? 1): StoredRecord {
   const def = pickKind(writer.kinds, kind)
+  values = followLinks(writer, def, values)
   if (source) {
     const made = madeBefore(listRecords(writer.root, kind, writer.kinds).records, source, since)
     if (made) return made.source!.visit === source.visit && made.source!.run === source.run ? made : retake(writer, def, made, values)
@@ -128,7 +146,7 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   // A history left without its record keeps its id, so that no record takes over another's past.
   const taken = fileNames(writer.root, kind, true).filter((name) => name.startsWith(`${def.prefix}-`)).map((name) => idNumber(name.split(".")[0]!))
   // A forgotten id is not given again: old runs and links would point at someone else.
-  const gone = forgottenIds(writer.root).filter((f) => f.id.startsWith(`${def.prefix}-`)).map((f) => idNumber(f.id))
+  const gone = [...forgottenIds(writer.root).map((f) => f.id), ...mergedLines(writer.root).map((m) => m.from)].filter((id) => id.startsWith(`${def.prefix}-`)).map(idNumber)
   let number = Math.max(0, ...taken.filter(Number.isSafeInteger), ...gone)
   for (;;) {
     const id = `${def.prefix}-${++number}`
@@ -181,6 +199,8 @@ function checkBase(root: string, def: KindDef, id: string, base: string | undefi
 /** Merges `values` into the record. A field set to null is removed. Nothing is written when nothing differs. */
 export function updateRecord(writer: Writer, kind: string, id: string, values: Values, base?: string, source?: Source): StoredRecord {
   const def = pickKind(writer.kinds, kind)
+  if (id.startsWith(`${def.prefix}-`)) id = current(writer.root, kind, id)
+  values = followLinks(writer, def, values)
   checkBase(writer.root, def, id, base, values)
   const record = read(writer.root, def, id)
   const given = separate(values)
@@ -193,8 +213,8 @@ export function updateRecord(writer: Writer, kind: string, id: string, values: V
   const change = { title: title === record.title ? undefined : title, status: status === record.status ? undefined : status, fields, body }
   if (change.title === undefined && change.status === undefined && body === undefined && !Object.keys(fields).length) return record
   const path = recordPath(writer.root, kind, id)
-  const current = readRecordFile(path) as { parts: Parameters<typeof changedFile>[0] }
-  publishFile(path, changedFile(current.parts, { ...change, now: writer.now.toISOString(), by: writer.by }, def), true)
+  const onDisk = readRecordFile(path) as { parts: Parameters<typeof changedFile>[0] }
+  publishFile(path, changedFile(onDisk.parts, { ...change, now: writer.now.toISOString(), by: writer.by }, def), true)
   const after = read(writer.root, def, id)
   const changes = changesBetween(record, after)
   if (Object.keys(changes).length) logChange(writer, kind, id, { type: "changed", changes, ...(source ? { source } : {}) })
@@ -207,6 +227,7 @@ export function updateRecord(writer: Writer, kind: string, id: string, values: V
  */
 export function addNote(writer: Writer, kind: string, id: string, text: Json | undefined, source?: Source, since = source?.visit ?? 1): StoredRecord {
   const record = read(writer.root, pickKind(writer.kinds, kind), id)
+  id = record.id
   const note = typeof text === "string" ? text.replace(/^\s*\n/, "").trimEnd() : ""
   if (!note.trim()) throw bad("a note needs text")
   if (note.length > MAX_NOTE) throw bad(`a note is at most ${MAX_NOTE} characters, this one has ${note.length}`)
@@ -231,6 +252,7 @@ function written(writer: Writer, kind: string, id: string, { source, since }: Ad
 
 export function addToRecord(writer: Writer, kind: string, id: string, add: Record<string, Json>, values: Values, once: AddOnce): StoredRecord {
   const def = pickKind(writer.kinds, kind)
+  if (id.startsWith(`${def.prefix}-`)) id = current(writer.root, kind, id)
   const file = readRecordFile(recordPath(writer.root, def.name, id))
   // With no file, `updateRecord` says so.
   if (!file) return updateRecord(writer, kind, id, values)
@@ -256,7 +278,12 @@ export function deleteRecord(writer: Writer, kind: string, id: string, base?: st
   const def = pickKind(writer.kinds, kind)
   if (!id.startsWith(`${def.prefix}-`)) throw new RecordError("unknown_record", `${JSON.stringify(id.slice(0, 80))} is not an id of kind "${kind}"`)
   const path = recordPath(writer.root, kind, id)
-  if (!readRecordFile(path)) return false
+  if (!readRecordFile(path)) {
+    const into = current(writer.root, kind, id)
+    // Never followed: deleting the old id must not take the record it went into.
+    if (into !== id) throw new RecordError("merged", `${id} was merged into ${into}: delete ${into} if you mean that record`)
+    return false
+  }
   checkBase(writer.root, def, id, base, {})
   const from = backlinks(writer.root, writer.kinds, kind, id).filter((link) => link.id !== id)
   if (from.length) throw new RecordError("linked", `${id} is linked from ${from.slice(0, 5).map((l) => `${l.id} (${l.field})`).join(", ")}${from.length > 5 ? ` and ${from.length - 5} more` : ""}: change or delete those first`)

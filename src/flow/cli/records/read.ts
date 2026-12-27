@@ -1,4 +1,5 @@
 // `kinds`, `records` and `search`.
+import { merging } from "./merge.ts"
 import { limitNote } from "../../records/limits/limits.ts"
 import { brokenLinks } from "../../records/links.ts"
 import { queryRecords } from "../../records/list.ts"
@@ -43,6 +44,7 @@ const joinSort = (argv: string[]) => argv.flatMap((arg, i) => (argv[i - 1] === "
 export const records: Command = (context, argv) => {
   if (argv[0] && Object.hasOwn(transfer, argv[0])) return transfer[argv[0]]!(context, argv.slice(1))
   if (argv[0] && Object.hasOwn(personal, argv[0])) return personal[argv[0]]!(context, argv.slice(1))
+  if (argv[0] && Object.hasOwn(merging, argv[0])) return merging[argv[0]]!(context, argv.slice(1))
   const args = parse(joinSort(argv), { where: "string", sort: "string", limit: "string", json: "boolean" }, 0, 2, USAGE.records)
   const root = projectRoot(context.cwd)
   const [first, second] = args.args

@@ -33,6 +33,8 @@ export type Plan = {
   /** Fields whose value is too short to search for. */
   short: string[]
   history: number
+  /** With `--linked`: the records that link to it and are forgotten with it. */
+  also?: { id: string; kind: string; title: string }[]
   runs: RunHit[]
   /** Removed or emptied: state of flows, indexes, logs, waiting gestures, evaluation results. */
   stores: FileHit[]

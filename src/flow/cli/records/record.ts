@@ -17,7 +17,8 @@ function show(context: Context, root: string, id: string, json: boolean): number
   const found = getRecord(root, def, id)
   if (!found) throw new CliError(`no record ${id}`)
   const { record, problems } = found
-  const links = backlinks(root, all, def.name, id)
+  if (record.id !== id && !json) context.out(`${id} was merged into ${record.id}:`)
+  const links = backlinks(root, all, def.name, record.id)
   if (json) {
     context.out(JSON.stringify({ record: plain(record), links, problems }, null, 2))
     return 0
@@ -26,7 +27,7 @@ function show(context: Context, root: string, id: string, json: boolean): number
   context.out(`  kind: ${def.name}   status: ${record.status}   hash: ${record.hash.slice(0, 12)}`)
   const dates = [record.created_at && `created ${record.created_at}`, record.updated_at && `updated ${record.updated_at}`, record.updated_by && `by ${record.updated_by}`].filter(Boolean)
   if (dates.length) context.out(`  ${dates.join("  ")}`)
-  context.out(`  file: ${relativeFile(def.name, id)}`)
+  context.out(`  file: ${relativeFile(def.name, record.id)}`)
   for (const [name, value] of Object.entries(record.fields)) context.out(`  ${name}: ${clean(valueText(value))}`)
   for (const link of links) context.out(`  linked from ${link.id} (${link.field}): ${oneLine(link.title, 80)}`)
   if (record.body) context.out(`\n${clean(record.body)}`)
@@ -40,16 +41,16 @@ function change(name: string, [was, is]: [Json, Json]): string {
   return `${name} from ${said(was)} to ${said(is)}`
 }
 
-function entryLines({ at, by, type, changes, text }: HistoryEntry): string[] {
+function entryLines({ at, by, type, changes, text, from }: HistoryEntry): string[] {
   const what = type === "note" ? "note" : changes ? Object.entries(changes).map(([name, pair]) => change(name, pair)).join(", ") : type
-  return [[at, oneLine(by, 40), clean(what)].filter(Boolean).join("  "), ...(text === undefined ? [] : clean(text).split("\n").map((line) => `    ${line}`))]
+  return [[at, oneLine(by, 40), from && `(on ${oneLine(from, 20)})`, clean(what)].filter(Boolean).join("  "), ...(text === undefined ? [] : clean(text).split("\n").map((line) => `    ${line}`))]
 }
 
 function history(context: Context, root: string, id: string, json: boolean): number {
   const def = kindOfId(kindsOf(context, root), id)
   const found = getRecord(root, def, id)
   if (!found) throw new CliError(`no record ${id}`)
-  const { entries, problems } = readLog(root, def.name, id)
+  const { entries, problems } = readLog(root, def.name, found.record.id)
   const all = historyOf(found.record, entries)
   if (json) context.out(JSON.stringify({ history: all, problems }, null, 2))
   else {
@@ -111,7 +112,9 @@ export const record: Command = async (context, argv) => {
   }
   const id = typed(second)
   const def = kindOfId(all, id)
-  const common = { type: "record" as const, kind: def.name, id, ...(base === undefined ? {} : { base }) }
+  // Said and written as the record it went into; a delete is left to refuse.
+  const now = first === "delete" ? id : getRecord(root, def, id)?.record.id ?? id
+  const common = { type: "record" as const, kind: def.name, id: now, ...(base === undefined ? {} : { base }) }
   if (first === "note") return apply(context, root, { ...common, action: "note", text: rest[0] })
   if (first === "delete") {
     if (rest.length || body !== undefined || status !== undefined) throw new CliError(`usage: openflow ${USAGE.record}`)
