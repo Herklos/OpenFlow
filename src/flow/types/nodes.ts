@@ -107,7 +107,9 @@ export type AgentNode = NodeBase & RoleUse & {
   isolation: "none" | "worktree"
   worktree_of?: string
   /** `read`: the node must not change files. The engine compares the tree before and after and fails with `wrote_files`. */
-  access?: "write" | "read"
+  /** How long the model may think, in the words of its provider: low, high, ... Only opencode takes it. */
+  effort?: string
+  access?: "write" | "read" | "none"
   /** Node ids whose model family must differ from this one. */
   independent_of: string[]
   /** `new` starts a session per visit; `continue` sends later visits into the first session. */
@@ -186,7 +188,7 @@ export type ChatNode = NodeBase & RoleUse & {
   knowledge?: KnowledgeUse[]
   connections?: ConnectionGrant[]
   max_tool_calls?: number
-  access?: "write" | "read"
+  access?: "write" | "read" | "none"
   worktree_of?: string
   env: Record<string, string>
 }

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `access: none` on an agent whose prompt holds all it needs: it gets no tools, which makes it much cheaper and keeps it away from other records. 107 steps of the packs use it, and so does the judge of an evaluation.
+- `effort` on an agent sets how long its model may think.
+- `validate` and `openflow run` say beforehand that a review will be refused because both models are of one maker.
+- `openflow status` shows what an agent at work has used so far.
+
+### Fixed
+- Finance: the due date is counted from terms such as "payment due within 30 days".
+- Support: the summary of a ticket says only what the message says.
+
 ## 0.19.0 - 2026-12-27
 
 ### Added

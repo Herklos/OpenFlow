@@ -21,7 +21,7 @@ export const judgePrompt = (ask: string, inputs: Json, output: Json, role?: stri
 export async function askJudge(provider: AgentProvider, root: string, model: string | undefined, ask: string, inputs: Json, output: Json, role?: string): Promise<Omit<CheckResult, "check">> {
   const reply = await provider.run({
     run: "eval", node: "eval-judge", visit: 1, attempt: 1, title: "Judge an answer", cwd: root, root, model,
-    prompt: judgePrompt(ask, inputs, output, role), env: {}, options: {}, isolated: false, readonly: true,
+    prompt: judgePrompt(ask, inputs, output, role), env: {}, options: {}, isolated: false, readonly: true, toolless: true,
   }, () => {}, AbortSignal.timeout(600_000))
   const found = lastJson(reply.text, VERDICT)
   if (!found || validateOutput(VERDICT, found.value).length) throw new Error("the judge gave no verdict")
