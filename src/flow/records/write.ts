@@ -98,9 +98,16 @@ function logChange(writer: Writer, kind: string, id: string, entry: Pick<LogEntr
 }
 
 /** What an earlier visit of this node, item and run made: the latest one from `since` on. */
-function madeBefore(records: StoredRecord[], at: Source, since: number): StoredRecord | undefined {
+function madeBefore<T extends { source?: Source }>(records: T[], at: Source, since: number): T | undefined {
   const same = records.filter(({ source: s }) => s && (at.via ? s.via === at.via : s.run === at.run) && s.node === at.node && s.index === at.index && s.visit >= since && s.visit <= at.visit)
   return same.sort((a, b) => b.source!.visit - a.source!.visit)[0]
+}
+
+/** What an earlier visit made and a person then merged away: the record it went into, with the source of the one that went. */
+function mergedAway(writer: Writer, def: KindDef, at: Source, since: number): StoredRecord | undefined {
+  const made = madeBefore(mergedLines(writer.root).filter((line) => line.from.startsWith(`${def.prefix}-`)), at, since)
+  const into = made && getRecord(writer.root, def, made.from)?.record
+  return into && { ...into, source: made.source }
 }
 
 /** A record made again takes the new values. A title that came from `title_field` follows it. */
@@ -125,7 +132,7 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   const def = pickKind(writer.kinds, kind)
   values = followLinks(writer, def, values)
   if (source) {
-    const made = madeBefore(listRecords(writer.root, kind, writer.kinds).records, source, since)
+    const made = madeBefore(listRecords(writer.root, kind, writer.kinds).records, source, since) ?? mergedAway(writer, def, source, since)
     if (made) return made.source!.visit === source.visit && made.source!.run === source.run ? made : retake(writer, def, made, values)
   }
   const given = separate(values)
@@ -169,7 +176,7 @@ export function upsertRecord(writer: Writer, kind: string, key: string, values: 
   const value = values.fields?.[key] ?? null
   if (isEmpty(value) || comparable(value) === "") throw bad(`key "${key}" is empty here, so no record can be found by it: give it a value, or leave \`key\` out`)
   const records = listRecords(writer.root, kind, writer.kinds).records
-  const made = madeBefore(records, source, since)
+  const made = madeBefore(records, source, since) ?? mergedAway(writer, def, source, since)
   if (made) return { record: createRecord(writer, kind, values, source, since), created: true, others: [] }
   const [first, ...rest] = records.filter((r) => equal(comparable((key === "title" ? r.title : r.fields[key]) ?? null), comparable(value)))
   if (!first) return { record: createRecord(writer, kind, values, source, since), created: true, others: [] }

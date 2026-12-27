@@ -1,5 +1,6 @@
-// `records merge` and `records duplicates`.
-import { duplicates } from "../../records/merge/duplicates.ts"
+// `records merge`, `records duplicates` and `records duplicates --ignore`.
+import { duplicates, ignoredPairs } from "../../records/merge/duplicates.ts"
+import { keepApart } from "../../records/merge/people.ts"
 import { differs, planMerge, type MergePlanPayload, type MergeRow } from "../../records/merge/plan.ts"
 import type { Merged } from "../../records/merge/apply.ts"
 import { clean, CliError, oneLine, parse, projectRoot, USAGE, type Command, type Context } from "../common.ts"
@@ -45,15 +46,25 @@ const merge: Command = async (context, argv) => {
 }
 
 const find: Command = (context, argv) => {
-  const args = parse(argv, { json: "boolean" }, 0, 1, USAGE.records)
+  const args = parse(argv, { json: "boolean", ignore: "boolean" }, 0, 2, USAGE.records)
   const root = projectRoot(context.cwd)
+  if (args.flag("ignore")) {
+    if (args.args.length !== 2) throw new CliError("say which two are not the same: openflow records duplicates --ignore CON-1 CON-4")
+    const [a, b] = args.args.map((id) => id.toUpperCase()) as [string, string]
+    const told = keepApart(root, a, b, new Date(), "owner")
+    context.out(told.ignored ? `${told.keep} and ${told.gone} are not the same: they are not listed again unless one of them changes` : `${a} and ${b} are one record already (${told.keep})`)
+    return 0
+  }
+  if (args.args.length > 1) throw new CliError(`usage: openflow ${USAGE.records}`)
   const found = duplicates(root, kindsOf(context, root), args.args[0])
   if (args.flag("json")) context.out(JSON.stringify(found, null, 2))
   else if (!found.length) context.out(args.args[0] ? "no two records have the same email, phone or name" : "no two records of a kind with a `name` field have the same email, phone or name (give a kind to search another)")
   else {
     for (const one of found) context.out(clean(`${one.keep.id}  ${oneLine(one.keep.title, 40)}  =  ${one.gone.id}  ${oneLine(one.gone.title, 40)}  (same ${one.same.join(", ")})`))
-    context.out("look at each pair, then: openflow records merge <keep> <gone>")
+    context.out("look at each pair, then: openflow records merge <keep> <gone>, or openflow records duplicates --ignore <a> <b> when they are two")
   }
+  const apart = args.flag("json") ? 0 : ignoredPairs(root, kindsOf(context, root), args.args[0]).length
+  if (apart) context.out(`${apart} pair${apart === 1 ? "" : "s"} said to be two ${apart === 1 ? "is" : "are"} left out`)
   return 0
 }
 

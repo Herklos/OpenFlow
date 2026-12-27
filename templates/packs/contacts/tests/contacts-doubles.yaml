@@ -1,0 +1,20 @@
+version: 1
+cases:
+  - name: each pair is asked about
+    records:
+      contact:
+        - { name: Ana Silva, email: info@acme.example }
+        - { name: Rui Silva, email: info@acme.example }
+    nodes:
+      each: { output: { answer: later } }
+    expect:
+      path: [find, each]
+      outputs: { pairs: 1 }
+  - name: nothing to ask
+    records:
+      contact:
+        - { name: Ana Silva }
+        - { name: Rui Silva }
+    expect:
+      path: [find]
+      outputs: { pairs: 0 }

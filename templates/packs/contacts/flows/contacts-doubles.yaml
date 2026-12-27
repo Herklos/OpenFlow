@@ -1,0 +1,18 @@
+version: 1
+title: Look for double contacts
+description: Once a month, list the contacts that share an email, a phone number or a name, and ask about each pair. A shared value does not make them one person, so nothing is joined without a yes.
+triggers:
+  - { type: schedule, cron: "0 9 1 * *" }
+# A look that still has questions open is not asked a second time.
+one_at_a_time: doubles
+nodes:
+  find: { type: record, action: duplicates, kind: contact, limit: 20 }
+  each:
+    type: flow
+    flow: contacts-pair
+    for_each: { items: nodes.find.output, max_parallel: 20, allow_failed: true }
+    inputs: { keep: "{{ item.keep }}", other: "{{ item.gone }}", same: "{{ join(item.same, ', ') }}" }
+edges:
+  - find -> each
+outputs:
+  pairs: len(nodes.find.output)

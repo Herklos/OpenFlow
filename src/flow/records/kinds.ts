@@ -2,11 +2,13 @@
 import { createHash } from "node:crypto"
 import { readdirSync } from "node:fs"
 import { join } from "node:path"
+import { setMatcher } from "../def/functions/matches.ts"
 import { at, didYouMean, ID, knownKeys, Problems, Reader, readFlowFile, readYaml } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { inputSpecs } from "../def/spec.ts"
 import type { FieldSpec, Json, KindDef, LoadedKind, RecordStatus, Repeat } from "../types.ts"
 import { RESERVED } from "./fields.ts"
+import { matchRecords } from "./merge/match.ts"
 import { repeatOfKind } from "../calendar/repeat-kind.ts"
 import { setRepeats } from "../calendar/repeat.ts"
 
@@ -56,7 +58,7 @@ function field(problems: Problems, name: string, raw: Json): FieldSpec {
     else if (deadline && spec.format !== "date" && spec.format !== "datetime") problems.error(at(where, "deadline"), "only goes with `format: date` or `datetime`")
     return deadline === true ? { ...spec, deadline } : spec
   }
-  knownKeys(problems, where, raw, ["type", "kind", "title", "many", "description", "required", "personal"])
+  knownKeys(problems, where, raw, ["type", "kind", "title", "many", "description", "required", "personal", "like"])
   const reader = new Reader(problems, where, raw)
   const kind = reader.string("kind")
   if (kind === undefined) problems.error(at(where, "kind"), "is required: the kind the link points to")
@@ -70,6 +72,7 @@ function field(problems: Problems, name: string, raw: Json): FieldSpec {
   const required = reader.boolean("required")
   if (required !== undefined) spec.required = required
   if (reader.boolean("personal")) spec.personal = true
+  if (reader.boolean("like")) spec.like = true
   return spec
 }
 
@@ -154,6 +157,7 @@ export const repeatsOf = (kinds: LoadedKind[]): Record<string, Repeat> =>
 
 /** Every kind file, the broken ones with their problems and no `def`. */
 export function loadKinds(root: string): LoadedKind[] {
+  setMatcher((kind, given) => matchRecords(root, loadKinds(root), kind, given))
   const known = held?.get(root)
   if (known) return known
   const kinds = readKinds(root)

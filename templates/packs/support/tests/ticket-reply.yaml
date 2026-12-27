@@ -29,3 +29,15 @@ cases:
     expect:
       visits: { draft: 4, escalate: 1 }
       skipped: [answered]
+  - name: who it may be is shown, and linked only when a person names one
+    inputs: { ticket: TCK-1 }
+    records:
+      contact: [ { name: Ana Silva, email: ana@example.test } ]
+      ticket: [ { title: Charged twice, email: ana@example.test } ]
+    nodes:
+      draft: { output: { reply: Sorry about that. } }
+      check: { output: { verdict: ok, notes: "" } }
+      approve: { choice: sent, fields: { reply: Sorry about that., person: CON-1 } }
+    expect:
+      path: [who, approve, link]
+      records: { ticket: [ { id: TCK-1, person: CON-1 } ] }

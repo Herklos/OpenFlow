@@ -70,7 +70,7 @@ export function mergeRecords(writer: Writer, keepId: string, goneId: string, exp
   updateRecord(writer, def.name, keepId, { fields, ...(body === undefined ? {} : { body }) })
   moveHistory(writer, both, plan)
   const left = turnLinks(writer, both, plan)
-  noteMerged(writer.root, { from: goneId, into: keepId, at: writer.now.toISOString(), by: writer.by })
+  noteMerged(writer.root, { from: goneId, into: keepId, at: writer.now.toISOString(), by: writer.by, ...(both.gone.source ? { source: both.gone.source } : {}) })
   addNote(writer, def.name, keepId, `${goneId} was merged into this record.`, { run: `merge-${goneId}`, node: "merged", visit: 1 })
   rmSync(logPath(writer.root, def.name, goneId), { force: true })
   rmSync(recordPath(writer.root, def.name, goneId), { force: true })

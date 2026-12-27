@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: joined on a yes
+    inputs: { keep: CON-1, other: CON-2 }
+    records: { contact: [ { name: Ana Silva }, { name: Silva Ana, phone: "+351 21 000 0000" } ] }
+    nodes:
+      ask: { choice: join }
+    expect:
+      path: [first, second, ask, join]
+      skipped: [apart]
+      records: { contact: [ { id: CON-1, phone: "+351 21 000 0000" } ] }
+  - name: said to be two
+    inputs: { keep: CON-1, other: CON-2 }
+    records: { contact: [ { name: Ana Silva }, { name: Silva Ana } ] }
+    nodes:
+      ask: { choice: apart }
+    expect:
+      path: [ask, apart]
+      skipped: [join]
+  - name: by default nothing changes
+    inputs: { keep: CON-1, other: CON-2 }
+    records: { contact: [ { name: Ana Silva }, { name: Silva Ana } ] }
+    expect:
+      path: [ask]
+      skipped: [join, apart]

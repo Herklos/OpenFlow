@@ -1,0 +1,11 @@
+version: 1
+title: Contacts
+description: People and their records. Open one to see what links to it, its history and what it may be joined with.
+color: "#0e7490"
+flows: [contacts-doubles, contacts-pair]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: runs, width: half }, { screen: people } ] }
+  - { id: people, type: records, title: People, kind: contact, view: table, columns: [name, organisation, email, phone, status] }
+  - { id: check, type: form, title: Look for doubles, flow: contacts-doubles, submit: Look now }
+  - { id: needs, type: needs }
+  - { id: runs, type: calendar }

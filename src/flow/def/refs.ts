@@ -64,6 +64,8 @@ type Shape = { type?: string; properties?: Record<string, Shape>; required?: str
 const fields = (names: string[]): Record<string, Shape> => Object.fromEntries(names.map((name) => [name, {}]))
 
 function recordShape(action: RecordNode["action"]): Shape {
+  if (action === "merge" || action === "ignore") return { type: "object", properties: fields(["keep", "gone", action === "merge" ? "merged" : "ignored", "left"]) }
+  if (action === "duplicates") return { type: "array", items: { type: "object", properties: fields(["keep", "gone", "same"]) } }
   if (action === "delete") return { type: "object", properties: fields(["id", "deleted"]) }
   const record: Shape = { type: "object", properties: fields(["id", "kind", "title", "status", "fields", "body", "created_at", "updated_at", "updated_by", "hash"]) }
   return action === "find" ? { type: "array", items: record } : record
