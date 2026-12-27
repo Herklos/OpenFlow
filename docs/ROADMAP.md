@@ -2,16 +2,16 @@
 
 ## Where it stands
 
-OpenFlow 0.18 covers work in any field, and agents that work as a team. New in 0.18: it reads and writes documents, gives pictures and scans to agents, starts work when mail arrives, puts dates in a calendar, and keeps, finds and forgets personal data. There are 34 packs. It works with opencode 2.6.7 and a scripted model. It has still never run with a real model, nor on macOS: that is the first thing to do once a daily cap is set and a provider is signed in.
+OpenFlow 0.19 covers work in any field, and agents that work as a team. New in 0.19: the files a question is about are beside it, scans are read as text, numbers keep to their limits, one person is one contact across records, things that repeat are entered once, and every date has a time zone. What a call to a model costs is counted however it ends. There are 34 packs. It works with opencode 2.6.7 and a scripted model. It has not yet run with a real model, nor on macOS: runs with xAI start as soon as its key is saved.
 
 The work goes in seven steps.
 
 1. **Usable and flexible core (0.15, built).**
 2. **Any field (0.16, built).**
 3. **Teams, knowledge and quality (0.17, built).**
-4. **Proven on real work (0.18):** documents, messages and personal data are built. Real models, macOS, and OpenFlow building its own features through its own flows wait for a cap and sign-ins (A, B and C below).
-5. **Away from the desk (0.19):** phone, pairing, push, a safe entry from outside.
-6. **More than one person (0.20):** sign-in, who may answer what, comments.
+4. **Proven on real work (0.18 and 0.19):** documents, messages, personal data, files beside a question, limits, contacts, repeats and time zones are built. Real models, macOS, and OpenFlow building its own features through its own flows wait for sign-ins (A, B and C below).
+5. **Away from the desk (0.21):** phone, pairing, push, a safe entry from outside.
+6. **More than one person (0.22):** sign-in, who may answer what, comments.
 7. **Stable (1.0):** migration from `.board`, a fixed format, a public list of packs.
 
 ## The next step in detail
@@ -23,23 +23,21 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | A. Real models | The built-in evaluations and one run of each main flow, with Claude, xAI, OpenAI and Mistral | `openflow eval` with `--max-cost`, a small evaluation for the first agent step of each pack, prompts corrected from the results | a daily cap and sign-ins |
 | B. OpenFlow builds OpenFlow | One feature from idea to merge by its own flows, author and reviewer of two families | the software templates, `independent_of`, `proposals` for the design step | A |
 | C. macOS | Sandbox, service, file watching, opencode sessions, converters | the flow tests on a Mac, a LaunchAgent that is really loaded, `pdftotext` and `pandoc` found where Homebrew puts them | a Mac session |
-| D. See what is decided | A question that names a photo, a scan or a letter shows it beside the answer | `show: [path]` on a `human` node; the page serves only files that the run read or made, by run and index, never by path; pictures and PDF in the page, others as a download | |
-| E. Scans | A scan is read without a model that sees pictures | a converter for pictures (`converters: { image: [tesseract, "{file}", "-"] }`), and scanned PDF pages turned into pictures first; what was read this way is marked, so that a flow can ask a person to check | |
 | F. Files to Claude directly | A PDF or a picture reaches the Claude provider that does not go through opencode | its input as a stream of messages instead of text; until then `attach` works through opencode, and `unsupported: skip` names what was left out | A to check it |
-| G. Limits on numbers | Stock that goes below zero, a budget that is passed | `min` and `max` on a number field, checked by `add`, `set` and import; a refused change names the record and goes to `on: failure` | |
-| H. Things that repeat | Rent, visits, spraying, maintenance and classes are entered once | `repeat: monthly` with an end on a kind, computed when read and never stored; the calendar page and the calendar address show each date; a schedule can start a run per date | |
-| I. Times and places | Shifts, viewings and deliveries go wrong across time zones | `timezone` per domain, times shown with their zone when it is not the reader's, opening hours used by `due` | |
-| J. A person across records | One customer is typed again in a ticket, a lease and an invoice | a `contact` kind shared by packs, link fields to it, `records merge <id> <id>` for doubles with the plan shown first, forget by contact | |
-| K. Phone | A question is answered from a phone (0.19) | pairing with a code shown on the desk, one key per device that can be taken back, push without content, reachable only through a tunnel that the user chooses; a safety review before it is on by default | the threat model |
+| K. Phone | A question is answered from a phone (0.21) | pairing with a code shown on the desk, one key per device that can be taken back, push without content, reachable only through a tunnel that the user chooses; a safety review before it is on by default | the threat model |
 | L. Fields | Restaurants, clubs and associations, schools' administration, energy and buildings, vehicles and garages, libraries and archives, veterinary practices, religious and cultural places | packs as before, each with records, flows, screens and tests | |
 
-Order: A first as soon as it can, because it decides which prompts and packs need work. D, E, G, H, I and J do not depend on each other: three agents take D with E, G with J, and H with I. L comes after them, so that new packs use what they add. K is a step of its own.
+Built in 0.19: D (files beside a question), E (scans), G (limits), H (repeats), I (time zones) and J (contacts).
 
-### How D, G and J would be built
+| New part (0.20) | What | How | Needs |
+| --- | --- | --- | --- |
+| M. A cap that stops in time | A cap stops the next call to a model, not the one at work, so one long agent can go past it | what a call has used is known after each of its steps: `budget.on_over: stop` ends the attempt, and `ask` pauses it with a question; the default follows what real runs show | A to choose the default |
+| N. Say why a step waits | A step that waits for a place or for room under a cap only says that it waits | an event `node_held` with the reason, once per change, and the same on the page and in `status` | |
+| O. Repeats in the packs | Rents, visits, upkeep and classes still work with a "next date" that a flow moves on | `repeat` and the `occurrence` trigger in the household, property, agriculture, operations and education packs, with a step in `packs update` that keeps what a record had | |
+| P. Joining people | Doubles are found when someone looks | a flow that lists them each month and asks about each pair; a new record that looks like a contact is offered as a link | |
+| Q. Check what was read | A scan read as text can be wrong in one digit | a question that shows the scan beside the fields read from it, with what is uncertain marked; the finance and insurance packs first | tesseract on the machine |
 
-- **D.** The engine resolves `show` when the question is asked and writes the list in the event with the hash of each file, so the page can say that a file changed since. Route `GET /api/flow/runs/:id/shown/:node/:n`, with a fixed type list, `nosniff` and no script. Test: a path outside the project, a link that leaves it, a file replaced after the question.
-- **G.** The check is where the record is written, under its lock, so that two runs at once can not both pass. `add` gives the new number as output. Test: two runs that each take 3 from 5.
-- **J.** Fields copied from a contact stay in old records as they were: an invoice keeps the address it was sent to. `forget` on a contact follows the links and lists what it takes, with the plan that 0.18 already shows.
+Order: A first, because it decides which prompts and packs need work and what M does by default. N, O and P do not depend on it and go to three agents, each in its own worktree: N in `src/flow/run/` and `src/flow/web/`, O in `templates/packs/`, P in `src/flow/records/` and the `contact` packs. Q follows O, because both change packs. L comes last, so that new packs use what the others add. K is a step of its own.
 
 ## What using it showed
 
@@ -78,7 +76,7 @@ Then it was used outside software, for invoices and for customer support. These 
 | Files a flow makes are left in the folder | Nobody knows which run made what | `artifacts` (I) |
 | Money can only be capped for the whole instance | One field can spend what another needs | Caps per domain, flow and provider (P) |
 
-A third time in 0.18, with real files: an invoice as PDF in a mail, a repair with a photo, a customer who asks to be forgotten. Fixed in 0.18, except the last.
+A third time in 0.18, with real files: an invoice as PDF in a mail, a repair with a photo, a customer who asks to be forgotten. Fixed in 0.18, the last in 0.19.
 
 | Problem | Effect | Fix |
 | --- | --- | --- |
@@ -86,7 +84,7 @@ A third time in 0.18, with real files: an invoice as PDF in a mail, a repair wit
 | A file the model can not take fails the whole run | One Word file in a mail stops an intake | `unsupported: skip` names it and goes on |
 | A record whose title is a common word matches everything | Forgetting one person would empty unrelated runs | Weak matches are only listed |
 | Forget refuses while runs are unfinished | The runs are looked up and cancelled by hand | `--cancel`, with the runs named first |
-| A question names a photo and does not show it | The person looks for the file | Part D above |
+| A question names a photo and does not show it | The person looks for the file | `show:` |
 
 ## The plan by area
 

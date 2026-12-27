@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 - 2026-12-27
 
 ### Added
 - `show:` on a question puts files beside it: photos, scans, letters. The page serves them by number, and says when a file changed since.

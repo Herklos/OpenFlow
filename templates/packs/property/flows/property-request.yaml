@@ -37,6 +37,7 @@ nodes:
     body: "{{ inputs.message }}"
   handle:
     type: human
+    show: ["{{ inputs.photo }}"]
     due: "{{ add_days(today(), nodes.sort.output.urgency == 'emergency' ? 0 : nodes.sort.output.urgency == 'urgent' ? 1 : 5) }}"
     prompt: |
       {{ nodes.sort.output.urgency == 'emergency' ? 'EMERGENCY. Call the tenant now; if anyone is in danger, the emergency services come first.' : '' }}
@@ -44,7 +45,6 @@ nodes:
       {{ nodes.sort.output.danger }}
 
       {{ inputs.message }}
-      {{ inputs.photo ? 'Photo: ' + inputs.photo : '' }}
 
       Still to ask: {{ or(nodes.sort.output.ask, 'nothing') }}
     fields:

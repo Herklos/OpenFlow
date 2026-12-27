@@ -32,6 +32,7 @@ nodes:
         questions: { type: string }
   check:
     type: human
+    show: ["{{ inputs.photos }}"]
     due: 1wd
     prompt: |
       Site report for {{ inputs.project }}. A safety defect is dealt with on site first.

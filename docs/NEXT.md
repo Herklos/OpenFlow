@@ -1,6 +1,6 @@
-# Seen while deciding, and numbers, people and dates that hold (0.19)
+# Seen while deciding, and numbers, people and dates that hold (0.19, built)
 
-The contract for the parts being built from 0.18.1. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. Runs with real models (part A of the roadmap) go on beside it and are described in `docs/REAL-MODELS.md`.
+The contract that 0.19 was built from. The next one is described in `docs/ROADMAP.md` and replaces this file when work on it starts. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. Runs with real models (part A of the roadmap) will be described in `docs/REAL-MODELS.md`.
 
 Every key is optional, a flow without it behaves as before, and a journal of 0.18 still folds. No new dependency. Everything is tested without a paid model and without the network.
 

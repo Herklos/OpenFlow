@@ -22,6 +22,7 @@ nodes:
         carrier: { type: string, format: multiline }
   act:
     type: human
+    show: ["{{ inputs.photo }}"]
     due: 1d
     prompt: |
       {{ inputs.shipment }} {{ nodes.get.output.title }} ({{ nodes.sort.output.kind }}): {{ nodes.sort.output.summary }}

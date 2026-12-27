@@ -22,6 +22,7 @@ nodes:
         remarks: { type: string }
   confirm:
     type: human
+    show: ["{{ inputs.proof }}"]
     prompt: |
       {{ inputs.shipment }} {{ nodes.get.output.title }}. Look at {{ inputs.proof }} yourself.
       Signature: {{ nodes.read.output.signature }}. Written remarks: {{ or(nodes.read.output.remarks, 'none seen') }}
