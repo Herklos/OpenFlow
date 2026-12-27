@@ -1,0 +1,81 @@
+version: 1
+title: Record a meter reading
+description: Keep a reading and work out the use since the one before. A reading that goes down, or a use per day far from the last one, is asked about before it is kept.
+inputs:
+  meter: { type: string, title: Meter, kind: building-equipment, when: "record.type == 'meter' && record.status != 'removed'", required: true }
+  value: { type: number, title: Reading, min: 0, required: true }
+  "on": { type: string, title: Read on, format: date, description: Today when left empty }
+  photo: { type: string, title: Photo of the meter, default: "" }
+one_at_a_time: "{{ inputs.meter }}"
+nodes:
+  get: { type: record, action: get, kind: building-equipment, record: "{{ inputs.meter }}", required: true }
+  date: { type: set, values: { "on": "{{ inputs.on ? inputs.on : today() }}" } }
+  history: { type: record, action: find, kind: meter-reading, where: "record.meter == inputs.meter", sort: "-on", limit: 1000 }
+  compare:
+    type: set
+    values:
+      # The newest earlier reading; history is newest first.
+      before: "{{ first(where(nodes.history.output, 'fields.on', nodes.date.output.on)) }}"
+      last: "{{ first(nodes.history.output) }}"
+  check:
+    type: set
+    values:
+      duplicate: "{{ nodes.compare.output.before != null }}"
+      older: "{{ nodes.compare.output.last != null && nodes.compare.output.last.fields.on > nodes.date.output.on }}"
+      used: "{{ nodes.compare.output.last != null ? round(inputs.value - nodes.compare.output.last.fields.value, 3) : null }}"
+      days: "{{ nodes.compare.output.last != null ? days_between(nodes.compare.output.last.fields.on, nodes.date.output.on) : null }}"
+  rate:
+    type: set
+    values:
+      per_day: "{{ nodes.check.output.days > 0 ? round(nodes.check.output.used / nodes.check.output.days, 3) : null }}"
+      previous: "{{ nodes.compare.output.last.fields.per_day }}"
+      percent: "{{ or(nodes.get.output.fields.alert_percent, 30) }}"
+  refuse:
+    type: set
+    values:
+      text: "Not kept: {{ inputs.meter }} already has a reading on {{ day(nodes.date.output.on) }}, or a later one. Readings go in date order; correct one with `openflow record set`."
+  unusual:
+    type: set
+    values:
+      yes: "{{ nodes.check.output.used != null && (nodes.check.output.used < 0 || (nodes.rate.output.previous != null && abs(nodes.rate.output.per_day - nodes.rate.output.previous) > nodes.rate.output.previous * nodes.rate.output.percent / 100)) }}"
+  ask:
+    type: human
+    show: ["{{ inputs.photo }}"]
+    prompt: |
+      {{ nodes.get.output.title }}: {{ inputs.value }} {{ nodes.get.output.fields.unit }} on {{ day(nodes.date.output.on) }}.
+      Before: {{ nodes.compare.output.last.fields.value }} {{ nodes.get.output.fields.unit }} on {{ day(nodes.compare.output.last.fields.on) }}.
+      {{ nodes.check.output.used < 0 ? 'THE READING WENT DOWN. A new or reset meter, or a misread?' : '' }}
+      {{ nodes.check.output.used >= 0 ? 'UNUSUAL: ' + nodes.rate.output.per_day + ' ' + nodes.get.output.fields.unit + ' per day, against ' + nodes.rate.output.previous + ' before.' : '' }}
+      Look at the meter again before you keep it.
+    fields:
+      why: { type: string, title: What explains it, format: multiline }
+    options:
+      - { id: keep, label: It is right, requires: [why] }
+      - { id: wrong, label: "Misread, do not keep", recommended: true }
+  save:
+    type: record
+    action: create
+    kind: meter-reading
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(nodes.date.output.on) }}"
+      meter: "{{ inputs.meter }}"
+      "on": "{{ nodes.date.output.on }}"
+      value: "{{ inputs.value }}"
+      # A meter that went down starts again: no use is worked out for it.
+      used: "{{ nodes.check.output.used >= 0 ? nodes.check.output.used : null }}"
+      days: "{{ nodes.check.output.days }}"
+      per_day: "{{ nodes.check.output.used >= 0 ? nodes.rate.output.per_day : null }}"
+      photo: "{{ inputs.photo }}"
+      note: "{{ nodes.ask.output.fields.why }}"
+edges:
+  - get -> date -> history -> compare -> check
+  - { from: check, to: refuse, when: "output.duplicate || output.older" }
+  - { from: check, to: rate, when: "!output.duplicate && !output.older" }
+  - rate -> unusual
+  - { from: unusual, to: ask, when: "output.yes" }
+  - { from: unusual, to: save, when: "!output.yes" }
+  - { from: ask, to: save, when: "output.choice == 'keep'" }
+outputs:
+  reading: nodes.save.output.id
+  used: nodes.save.output.fields.used
+  problem: nodes.refuse.output.text

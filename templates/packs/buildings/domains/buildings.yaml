@@ -1,0 +1,18 @@
+version: 1
+title: Buildings
+description: Checks and their reports, meter readings, faults and approved quotes.
+color: "#0f766e"
+flows: [buildings-fault, buildings-quote, buildings-reading, buildings-checks, buildings-check-date]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: checks, width: half }, { screen: consumption }, { screen: spend, width: half }, { screen: state, width: half }, { screen: works } ] }
+  - { id: works, type: records, title: Faults and works, kind: building-work, view: board }
+  - { id: checks, type: records, title: Checks due, kind: building-check, view: calendar, date_field: due_on, where: "record.status == 'due'" }
+  - { id: plan, type: records, title: Check plan, kind: building-equipment, view: calendar, date_field: check_from, where: "record.status == 'active'" }
+  - { id: history, type: records, title: Checks done, kind: building-check, view: table, columns: [status, equipment, due_on, done_on, report], where: "record.status != 'due'" }
+  - { id: equipment, type: records, title: Equipment and meters, kind: building-equipment, view: table, columns: [status, type, building, location, contractor, check_every] }
+  - { id: readings, type: records, title: Readings, kind: meter-reading, view: table, columns: [meter, "on", value, used, per_day, note] }
+  - { id: consumption, type: figures, title: Use by meter, kind: meter-reading, figures: [ { title: Readings }, { title: With an explanation, where: "record.note" } ], by: meter, measure: { of: used } }
+  - { id: spend, type: figures, title: Approved quotes by month, kind: building-work, where: "record.approved_on", figures: [ { title: Approved, of: approved_amount }, { title: Works } ], by: { field: approved_on, every: month }, measure: { of: approved_amount } }
+  - { id: state, type: figures, title: Works not finished, kind: building-work, where: "record.status != 'done' && record.status != 'declined'", figures: [ { title: Open }, { title: Quotes to approve, where: "record.status == 'to-approve'" }, { title: Urgent, where: "record.urgency == 'urgent'" } ], by: status }
+  - { id: new, type: form, title: Report a fault, flow: buildings-fault, submit: Record it }
+  - { id: needs, type: needs }

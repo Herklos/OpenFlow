@@ -1,0 +1,77 @@
+version: 1
+title: Approve a contractor's quote
+description: Read a quote file, check the figures against it and approve or refuse it. Watches inbox/buildings/quotes, where a file is named after its work, such as BWRK-2.pdf. Nothing is sent to the contractor.
+inputs:
+  work: { type: string, title: Fault or work, kind: building-work, when: "record.status != 'done' && record.status != 'declined'", required: true }
+  path: { type: string, title: Quote file, required: true, description: "Such as inbox/buildings/quotes/BWRK-2.pdf" }
+triggers:
+  - { type: files, paths: ["inbox/buildings/quotes/**"], inputs: { work: "{{ first(split(file.name, '.')) }}", path: "{{ file.path }}" } }
+one_at_a_time: "{{ inputs.work }}"
+nodes:
+  get: { type: record, action: get, kind: building-work, record: "{{ inputs.work }}", required: true }
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    model: writer
+    prompt_file: buildings-quote.md
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
+    output:
+      type: object
+      required: [contractor, amount]
+      properties:
+        contractor: { type: string }
+        amount: { type: number }
+        work: { type: string, format: multiline }
+        valid_until: { type: string }
+        concerns: { type: string }
+        uncertain: { type: array, items: { type: string } }
+  approve:
+    type: human
+    show: ["{{ inputs.path }}"]
+    uncertain: "{{ nodes.read.output.uncertain }}"
+    prompt: |
+      {{ inputs.work }} {{ nodes.get.output.title }}
+      {{ nodes.read.output.contractor }} quotes {{ nodes.read.output.amount ? money(nodes.read.output.amount, 'EUR') : 'no amount that could be read: take it from the file' }}{{ nodes.read.output.valid_until ? ', valid until ' + nodes.read.output.valid_until : '' }}.
+      {{ nodes.read.output.work }}
+      {{ nodes.doc.output.ocr ? 'The text of this file was read by a machine (OCR): compare every figure with the picture.' : '' }}
+      {{ len(nodes.read.output.uncertain) ? 'NOT SURE OF: ' + join(nodes.read.output.uncertain, ', ') + '. Read these off the file yourself.' : '' }}
+      {{ nodes.read.output.concerns }}
+      {{ nodes.get.output.fields.approved_amount != null ? 'ALREADY APPROVED: ' + money(nodes.get.output.fields.approved_amount, 'EUR') + '.' : '' }}
+    fields:
+      contractor: { type: string, title: Contractor, default: "{{ 'contractor' in or(nodes.read.output.uncertain, []) ? nodes.get.output.fields.contractor : nodes.read.output.contractor }}" }
+      amount: { type: number, title: Amount, format: money, unit: EUR, min: 0, default: "{{ 'amount' in or(nodes.read.output.uncertain, []) || !nodes.read.output.amount ? null : nodes.read.output.amount }}" }
+      why: { type: string, title: Why not, format: multiline }
+    options:
+      - { id: approve, label: Approve the quote, requires: [contractor, amount] }
+      - { id: refuse, label: Refuse it, requires: [why] }
+      - { id: wait, label: Decide later, recommended: true }
+  approved:
+    type: record
+    action: update
+    kind: building-work
+    record: "{{ inputs.work }}"
+    fields:
+      status: ordered
+      contractor: "{{ nodes.approve.output.fields.contractor }}"
+      quote_amount: "{{ nodes.approve.output.fields.amount }}"
+      approved_amount: "{{ nodes.approve.output.fields.amount }}"
+      approved_on: "{{ today() }}"
+      quote_file: "{{ inputs.path }}"
+  refused: { type: record, action: note, kind: building-work, record: "{{ inputs.work }}", text: "Quote {{ inputs.path }} refused: {{ nodes.approve.output.fields.why }}" }
+  waiting:
+    type: record
+    action: update
+    kind: building-work
+    record: "{{ inputs.work }}"
+    fields:
+      status: "{{ nodes.get.output.fields.approved_amount == null ? 'to-approve' : null }}"
+      quote_amount: "{{ nodes.read.output.amount ? nodes.read.output.amount : null }}"
+      quote_file: "{{ inputs.path }}"
+  # To tell the contractor from here, add an `http` (or `tool`) node after `approved`.
+edges:
+  - get -> doc -> read -> approve
+  - { from: approve, to: approved, when: "output.choice == 'approve'" }
+  - { from: approve, to: refused, when: "output.choice == 'refuse'" }
+  - { from: approve, to: waiting, when: "output.choice == 'wait'" }
+outputs:
+  choice: nodes.approve.output.choice
