@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
 import { loadDomains } from "../../../src/flow/def/domain/load.ts"
+import { configZone } from "../../../src/flow/time/zone.ts"
 import { project, run } from "../host/helpers.ts"
 
 const CONFIG = "version: 1\nproviders: { m: { type: mock } }\ntimezone: Europe/Paris\n"
@@ -50,4 +51,12 @@ test("a domain file that is a link out of the project gives no zone", (t) => {
   mkdirSync(join(p.root, ".flows/domains"), { recursive: true })
   symlinkSync(join(p.root, "../outside.yaml"), join(p.root, ".flows/domains/away.yaml"))
   assert.equal(loadFlows(p.root, loadConfig(p.root).config)[0]!.def!.timezone, undefined)
+})
+
+test("a config broken for a moment leaves the zone as it was", (t) => {
+  const p = project(t, {}, CONFIG)
+  loadConfig(p.root)
+  p.write(".flows/config.yaml", "timezone: [")
+  assert.ok(loadConfig(p.root).problems.length)
+  assert.equal(configZone(), "Europe/Paris")
 })

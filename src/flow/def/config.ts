@@ -191,7 +191,8 @@ export function loadConfig(root: string): { config: FlowsConfig; problems: Probl
   }
   const config = readInto(problems, source)
   setCalendar(config.calendar)
-  setZone(config.timezone)
+  // A file that cannot be read for a moment must not move running schedules to the machine's zone.
+  if (!problems.failed) setZone(config.timezone)
   // Every process reads the config first, so every value is masked before anything can print it.
   secretStates(root, config)
   const kept = knowledgeFiles(root, config.knowledge ?? {})
