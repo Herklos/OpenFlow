@@ -7,12 +7,15 @@
 - Web page: when a provider refuses calls (a limit, an overload) the step says so, with the time of the next try. An attempt that failed says what that means and where to go.
 - Web page: the cost of a run by step, with every finished attempt counted, its budget, and models without a known price named as such.
 - Web page: photos, text and PDF files that a question names are shown beside the answer.
+- Web page: a number field says its limits, and a form refuses an amount past them before it is sent.
+- Web page: the editor of a kind of record sets the limits of a number, and lets a date come back every week, month or year.
 
 ### Changed
 - Web page: a step that was started and waits for its turn is drawn as queued, not as running.
 - Web page: Settings, Providers says that a sign-in was refused, or a limit reached, instead of "Signed in".
 
 ### Fixed
+- Web page: the editor of a kind of record takes a default amount with decimals, or below zero.
 - opencode: a call that the provider refuses is written to the log with the time of the next try. Before, the step was silent for over a minute.
 - opencode: what an agent said is logged before the tools it then called, not after them.
 
