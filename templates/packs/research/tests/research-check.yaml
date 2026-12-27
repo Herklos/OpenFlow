@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: new sources are summed up and the look is noted
+    inputs: { question: RQ-1, "on": "2027-03-01" }
+    records:
+      question: [ { title: Desks, status: watching, check_from: "2027-02-01", every: month } ]
+    nodes:
+      new: { output: [ { id: SRC-1 } ] }
+      tell: { choice: looked }
+    expect:
+      path: [due, new, digest, tell, log]
+      outputs: { choice: looked }
+  - name: nothing added, not run this time
+    inputs: { question: RQ-1, "on": "2027-03-01" }
+    records:
+      question: [ { title: Desks, status: watching, check_from: "2027-02-01", every: month } ]
+    expect:
+      path: [due, new, tell, log]
+      skipped: [digest]
+  - name: a question no longer watched asks nothing
+    inputs: { question: RQ-1, "on": "2027-03-01" }
+    records:
+      question: [ { title: Desks, status: open, check_from: "2027-02-01", every: month } ]
+    expect:
+      skipped: [new, tell, log]

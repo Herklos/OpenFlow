@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a yes turns the moved date into fixed ones
+    records: { question: [ { title: Desks, status: watching, every_days: 14, next_check: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: turn }
+    expect:
+      path: [old, seen, ask, turn, said, changed]
+      records: { question: [ { id: RQ-1, check_from: "2027-03-01", every: 14 days, next_check: "" } ] }
+  - name: left as they are by default
+    records: { question: [ { title: Desks, status: watching, next_check: "2027-03-01" } ] }
+    expect:
+      skipped: [turn]
+  - name: nothing old asks nothing
+    expect:
+      skipped: [ask]

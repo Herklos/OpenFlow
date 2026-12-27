@@ -12,6 +12,7 @@ cases:
       path: [get, sources, unscreened, write, cited, check, approve, answered]
       skipped: [nothing, open]
       outputs: { choice: watch }
+      records: { question: [ { id: RQ-1, status: watching, every: 30 days, next_check: "" } ] }
   - name: without a source there is no review
     inputs: { question: RQ-1 }
     expect:

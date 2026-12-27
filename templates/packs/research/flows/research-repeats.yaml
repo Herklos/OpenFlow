@@ -1,0 +1,51 @@
+version: 1
+title: Turn watched questions over to fixed dates
+description: For questions watched before 1.1, whose next look a flow moved on. It asks once; with your yes, each is looked at on fixed dates, and each look is kept as a note. It ends quietly when there is none.
+inputs:
+  all: { type: boolean, title: Ask again about those you left as they were, default: false }
+triggers:
+  - { type: schedule, every: 1d }
+nodes:
+  old:
+    type: record
+    action: find
+    kind: question
+    where: "record.status == 'watching' && record.next_check && !record.check_from && (inputs.all || !record.repeat_asked_on)"
+  seen: { type: record, action: update, kind: question, record: "{{ item.id }}", for_each: { items: nodes.old.output, max_parallel: 1 }, fields: { repeat_asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      Until now each look set the next date. Turned over, the dates are fixed from the one below.
+      {{ lines(nodes.old.output, '- {id} {title}: every {fields.every_days} days, from {fields.next_check:date}') }}
+    options:
+      - { id: turn, label: Turn them over }
+      - { id: keep, label: Leave them as they are, recommended: true }
+  turn:
+    type: record
+    action: update
+    kind: question
+    record: "{{ item.id }}"
+    for_each: { items: nodes.old.output, max_parallel: 1 }
+    fields:
+      check_from: "{{ item.fields.next_check }}"
+      every: "{{ default(item.fields.every_days, 30) }} days"
+      next_check: ""
+  said:
+    type: record
+    action: note
+    kind: question
+    record: "{{ item.id }}"
+    for_each: { items: nodes.old.output, max_parallel: 1 }
+    text: "Turned over: the next look was {{ item.fields.next_check }}. Now every {{ default(item.fields.every_days, 30) }} days from that day."
+  changed:
+    type: set
+    values:
+      text: |
+        {{ lines(nodes.old.output, '- {id} {title}: looks now fixed from {fields.next_check:date}') }}
+edges:
+  - old -> seen
+  - { from: seen, to: ask, when: "len(nodes.old.output) > 0" }
+  - { from: ask, to: turn, when: "output.choice == 'turn'" }
+  - turn -> said -> changed
+outputs:
+  changed: nodes.changed.output.text
