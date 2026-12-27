@@ -72,7 +72,7 @@ nodes:
     fields:
       status: "{{ nodes.visit.output[index].choice }}"
       booked_on: "{{ nodes.visit.output[index].fields.booked_on }}"
-  # A two year inspection has no rhythm to repeat by: its next date is written here.
+  # A date that repeats comes by itself. For one entered once, the next is written here.
   next:
     type: record
     action: create

@@ -11,6 +11,7 @@ nodes:
   have: { type: record, action: find, kind: library-item, where: "record.scan == inputs.path" }
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: library-describe.md
     attach: { files: ["{{ nodes.scan.output.scanned ? inputs.path : '' }}", "{{ nodes.scan.artifacts }}"] }

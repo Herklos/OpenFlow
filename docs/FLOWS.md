@@ -356,6 +356,7 @@ opencode says what a call has used after each step of the agent. When that takes
 - `resume` grants as much again and starts an attempt that goes on in the same session, told that it was interrupted and where. A provider that can not continue a session (a command without `{session}`) starts the step again, and the pause says so before you answer.
 - An attempt that let a write leave is stopped too, and `resume` asks (`rerun`, `skip`, `fail`) before anything is made again.
 - With several attempts at work under one cap the sum of what they used counts, and the latest started are stopped first, only as many as it takes. One that goes on is checked again at its next step.
+- A request that is stopped before its provider says what it used counts at a guess, from its input, its time and the price of the model. `usage.estimated_usd` is the part of `cost_usd` that is a guess.
 - `max_cost_usd` on an `agent` or `chat` node is the same for one attempt of it.
 - `limits.on_over: finish` in `config.yaml`, or `on_over: finish` in the `budget` of a flow (which wins for its runs and their subflows), lets a call at work end; the next one is still held. The default is `stop`.
 - A provider that tells its usage only at the end (a command) can not be stopped on the way. After a host that died, the next one stops what was over before it died.

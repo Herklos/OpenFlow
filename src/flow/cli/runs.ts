@@ -18,7 +18,7 @@ import { usd } from "../limits/price.ts"
 import { tableLines } from "../files/table/field.ts"
 import { shownLines } from "./artifacts/shown.ts"
 import { suspendedNeeds } from "./providers/suspended.ts"
-import { clean, CliError, findRun, headline, oneLine, questionLines, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
+import { clean, CliError, filled, findRun, headline, oneLine, questionLines, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
 import { heldWords } from "../run/state/held.ts"
@@ -150,7 +150,7 @@ export const needs: Command = (context, argv) => {
     for (const line of lines) context.out(line)
     for (const line of shownLines(root, need.run, need.request)) context.out(`  ${line}`)
     for (const [name, spec] of Object.entries(need.request.fields)) {
-      context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : neededFor(need, name)].filter(Boolean).join(", ")}`)
+      context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : neededFor(need, name), ...filled(need, name)].filter(Boolean).join(", ")}`)
       if (spec.type === "table") for (const line of tableLines(spec.columns!, spec.default)) context.out(`    ${clean(line)}`)
     }
     const run = readRun(root, need.run)

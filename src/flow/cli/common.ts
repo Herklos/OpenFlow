@@ -8,7 +8,7 @@ import { didYouMean } from "../def/check.ts"
 import { loadConfig } from "../def/index.ts"
 import { listRuns, readRun } from "../run/index.ts"
 import { runIds } from "../run/read.ts"
-import type { FlowsConfig, LoadedFlow, Problem, RunState } from "../types.ts"
+import type { HumanRequest, FlowsConfig, LoadedFlow, Problem, RunState } from "../types.ts"
 
 export type Context = { cwd: string; out: (line: string) => void; err: (line: string) => void }
 export type Command = (context: Context, argv: string[]) => number | Promise<number>
@@ -209,3 +209,10 @@ declare const OPENFLOW_VERSION: string | undefined
 export const version = (): string => typeof OPENFLOW_VERSION === "string"
   ? OPENFLOW_VERSION
   : (JSON.parse(readFileSync(join(packageRoot(), "package.json"), "utf8")) as { version: string }).version
+
+/** What the question proposes, so that an answer without the field is no surprise. */
+export function filled({ request }: { request: HumanRequest }, name: string): string[] {
+  const { default: value, type } = request.fields[name]!
+  const proposed = value === undefined || value === null || value === "" || type === "table" ? [] : [`now: ${oneLine(typeof value === "string" ? value : JSON.stringify(value), 120)}`]
+  return [...proposed, ...(request.uncertain?.includes(name) ? ["may have been read wrong"] : [])]
+}

@@ -15,7 +15,7 @@ fields:
   contractor: { type: string }
   check_what: { type: string, title: What each check covers, format: multiline }
   check_from: { type: string, title: First check date, format: date }
-  check_every: { type: string, title: Checked every, enum: [day, week, "2 weeks", month, "3 months", year] }
+  check_every: { type: string, title: Checked every, enum: [day, week, "2 weeks", month, "3 months", "6 months", year, "2 years"] }
   unit: { type: string, title: Meter unit (kWh or m3) }
   alert_percent: { type: number, title: Ask when use per day changes by more than (percent), min: 1 }
 repeat: { from: check_from, every: check_every }

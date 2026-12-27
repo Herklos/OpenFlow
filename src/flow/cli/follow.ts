@@ -8,7 +8,7 @@ import type { Gesture, InputSpec, Json, RunState } from "../types.ts"
 import { editorOf, editTable, tableArgument } from "../files/table/terminal.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { shownLines } from "./artifacts/shown.ts"
-import { clean, oneLine, projectRoot, type Context } from "./common.ts"
+import { clean, filled, oneLine, projectRoot, type Context } from "./common.ts"
 import { chatAnswer } from "../talk/answer.ts"
 import { askedLine } from "../run/state/due.ts"
 import { heldWords } from "../run/state/held.ts"
@@ -102,7 +102,7 @@ async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promi
         if (rows !== undefined) values.push([name, rows])
         continue
       }
-      const answer = await question(`${spec.title ? `${oneLine(spec.title)} [${name}]` : name} (${spec.format ?? spec.type}${limitNote(spec)}${spec.required ? ", required" : ""}): `)
+      const answer = await question(`${spec.title ? `${oneLine(spec.title)} [${name}]` : name} (${spec.format ?? spec.type}${limitNote(spec)}${spec.required ? ", required" : ""}${filled(need, name).map((s) => `, ${s}`).join("")}): `)
       if (answer !== "") values.push([name, fieldValue(spec.type, answer)])
     }
     const note = await question("note: ")

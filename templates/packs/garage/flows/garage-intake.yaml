@@ -59,6 +59,7 @@ nodes:
       photos: "{{ inputs.photos }}"
   look:
     type: agent
+    access: none
     model: writer
     prompt_file: garage-photos.md
     attach: ["{{ inputs.photos }}"]

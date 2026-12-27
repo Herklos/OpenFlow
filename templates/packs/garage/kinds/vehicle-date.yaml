@@ -15,7 +15,7 @@ fields:
   due_on: { type: string, title: Due, format: date, deadline: true }
   booked_on: { type: string, title: Booked for, format: date }
   first_on: { type: string, title: First date of a repeating one, format: date }
-  every: { type: string, title: Every, enum: [month, "3 months", year] }
+  every: { type: string, title: Every, enum: [month, "3 months", "6 months", year, "2 years"] }
   until: { type: string, title: Last date, format: date }
   series: { type: link, kind: vehicle-date, title: Comes round from }
   date_of: { type: string, title: Date of }

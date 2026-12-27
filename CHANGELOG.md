@@ -14,6 +14,9 @@
 - `effort` on an agent sets how long its model may think.
 - `validate` and `openflow run` say beforehand that a review will be refused because both models are of one maker.
 - `openflow status` shows what an agent at work has used so far.
+- A request to a model that is stopped before it says what it used counts at an estimate, named as such. A run stopped again at the same cap suggests a higher one.
+- Packs `restaurant`, `association`, `garage`, `buildings`, `library` and `veterinary`.
+- `openflow needs` and the terminal prompt show the value a field already holds, and whether it may have been read wrong.
 - Web page: Keep as a test case, on a step that asked a model, shows what the case would hold and what was left out as personal, lets the person leave out more, and adds it to an evaluation. `GET /api/flow/runs/:run/case/:node` gives the same draft.
 - Web page: a step that is due says why it has not started: the places for steps, the flow's own limit, a daily cap or a provider that stopped working. A run that waits for its place says so too.
 - Web page: an agent stopped at a spending cap reads as stopped at a cap, not as a failure, and the run says what resuming does. The flow editor sets the most a run and an attempt may spend.

@@ -7,9 +7,12 @@ inputs:
 one_at_a_time: "{{ inputs.meeting }}"
 nodes:
   get: { type: record, action: get, kind: association-meeting, record: "{{ inputs.meeting }}", required: true }
+  doc: { type: file, action: read, path: "{{ inputs.notes }}" }
   draft:
     type: agent
+    access: none
     model: writer
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.notes : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     prompt_file: association-minutes.md
     output:
       type: object
@@ -31,6 +34,7 @@ nodes:
     show: ["{{ inputs.notes }}"]
     prompt: |
       {{ inputs.meeting }} {{ nodes.get.output.title }}, {{ day(nodes.get.output.fields.on) }}. A machine read the notes: check against them.
+      {{ nodes.doc.output.ocr ? 'They were read off a picture (OCR), which misses handwriting.' : '' }}
       {{ nodes.draft.output.unclear ? 'Could not read or understand: ' + nodes.draft.output.unclear : '' }}
       {{ nodes.get.output.fields.minutes ? 'This meeting already has minutes; keeping these replaces them.' : '' }}
 
@@ -72,7 +76,7 @@ nodes:
       "on": "{{ nodes.jobs.output[index].fields.by }}"
       meeting: "{{ inputs.meeting }}"
 edges:
-  - get -> draft -> keep
+  - get -> doc -> draft -> keep
   - { from: keep, to: save, when: "output.choice == 'keep'" }
   - { from: save, to: jobs, when: "len(nodes.draft.output.actions) > 0" }
   - jobs -> make

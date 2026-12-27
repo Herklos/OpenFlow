@@ -11,6 +11,7 @@ nodes:
   pet: { type: record, action: find, kind: vet-patient, where: "record.id == nodes.get.output.fields.patient" }
   tidy:
     type: agent
+    access: none
     model: writer
     prompt_file: veterinary-note.md
     output:

@@ -7,7 +7,7 @@ Automate flows, processes and procedures with graphs of agents, scripts and peop
 - **A flow is a YAML file.** Its nodes run an agent, a script, a question for a person, a call to a service or another flow. Its edges choose what comes next, with conditions, failure paths and bounded loops.
 - **Every step is configurable.** Each agent node has its own provider, model, fallbacks, role, prompt, skills, tools, output schema, worktree, retries and budget.
 - **People decide where it matters.** A run stops at a question and goes on when you answer, on the web page or in the terminal.
-- **It fits any field.** 35 ready-made packs cover software, support, finance, sales, legal, research, education, property and more.
+- **It fits any field.** 41 ready-made packs cover software, support, finance, sales, legal, research, education, property and more.
 - **It is yours.** It runs on your machine. There is no database and no hosted service: definitions and records are in git, and each run keeps a journal that survives a crash.
 
 **Contents:** [Setup](#setup) · [Your first flow](#your-first-flow) · [How a flow works](#how-a-flow-works) · [Examples](#examples) · [Ready-made flows and packs](#ready-made-flows-and-packs) · [Everyday use](#everyday-use) · [Configuration](#configuration) · [Records, domains and screens](#records-domains-and-screens) · [Testing](#testing) · [Running unattended](#running-unattended) · [Safety](#safety) · [Status](#status) · [Development](#development)
@@ -365,11 +365,11 @@ openflow packs update support        # keeps the files you changed
 
 | Field | Packs |
 | --- | --- |
-| Customers and sales | `contacts`, `support`, `sales`, `marketing`, `ecommerce`, `hospitality`, `community`, `events` |
+| Customers and sales | `contacts`, `support`, `sales`, `marketing`, `ecommerce`, `hospitality`, `restaurant`, `community`, `association`, `events` |
 | Office and money | `finance`, `procurement`, `legal`, `compliance`, `insurance`, `grants`, `people` |
 | Product and operations | `product`, `operations`, `quality`, `logistics`, `data` |
-| Writing and knowledge | `content`, `journalism`, `translation`, `research`, `education`, `laboratory` |
-| Places and trades | `property`, `construction`, `agriculture`, `production`, `health`, `public` |
+| Writing and knowledge | `content`, `journalism`, `translation`, `research`, `education`, `library`, `laboratory` |
+| Places and trades | `property`, `buildings`, `construction`, `garage`, `agriculture`, `production`, `health`, `veterinary`, `public` |
 | Yourself | `personal`, `household` |
 | Making flows | `flow-maker`: say what you want done, and get a tested flow for it |
 
@@ -535,7 +535,7 @@ The limits of each protection are in [docs/FLOWS.md](docs/FLOWS.md).
 
 ## Status
 
-OpenFlow is young, and its format can still change before 1.0. The engine, the page, the built-in flows and the packs are tested on Linux with stand-in models. First runs with real xAI models worked too: simple flows, support mail, a PDF invoice and a photo. Models of other makers, and use on macOS, have not been confirmed yet. There is no published package or installer: install from a checkout, as above.
+OpenFlow is young, and its format can still change before 1.0. The engine, the page, the built-in flows and the packs are tested on Linux with stand-in models. With real xAI models (Grok 4.7 and 4.3) it read invoices and scans, answered support mail, wrote a specification and built, reviewed and merged a small change; [docs/REAL-MODELS.md](docs/REAL-MODELS.md) says what each cost. Models of other makers, and use on macOS, have not been confirmed yet. There is no published package or installer: install from a checkout, as above.
 
 One instance serves one person on one machine. Phone access and several users are planned in [docs/ROADMAP.md](docs/ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md) says what each version brought.
 
