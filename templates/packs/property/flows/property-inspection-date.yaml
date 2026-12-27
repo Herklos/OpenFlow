@@ -1,0 +1,25 @@
+version: 1
+title: One inspection date
+description: Make the record of one inspection of a unit, two weeks ahead, so that the visit can be arranged. property-inspections asks about it on the day.
+inputs:
+  unit: { type: string, title: Unit, kind: rental-unit, when: "record.fields.inspect_from", required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: rental-unit, before: 14d, inputs: { unit: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: rental-unit, record: "{{ inputs.unit }}", required: true }
+  have: { type: record, action: find, kind: inspection, where: "record.date_of == inputs.unit + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: inspection
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      unit: "{{ inputs.unit }}"
+      "on": "{{ inputs.on }}"
+      date_of: "{{ inputs.unit }} {{ inputs.on }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.inspect_from && nodes.get.output.status != 'withdrawn'" }
+outputs:
+  made: nodes.make.output.id

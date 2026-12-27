@@ -1,0 +1,47 @@
+version: 1
+title: Rent not yet marked as paid
+description: Each day, ask about rent whose date has come, and again after three days while it is not all in. You look at your bank; nothing is sent to a tenant.
+triggers:
+  - { type: schedule, cron: "0 9 * * *" }
+nodes:
+  due:
+    type: record
+    action: find
+    kind: rent-payment
+    where: "record.status == 'due' && record.due_on && record.due_on <= today() && (!record.asked_on || record.asked_on <= add_days(today(), -3))"
+    sort: due_on
+  mark: { type: record, action: update, kind: rent-payment, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    for_each: { items: nodes.due.output, max_parallel: 20 }
+    prompt: |
+      {{ item.id }} {{ item.title }}: {{ or(item.fields.amount, 'no rent recorded') }}, due {{ day(item.fields.due_on) }}{{ item.fields.due_on < today() ? ', ' + days_between(item.fields.due_on, today()) + ' days ago' : '' }}.
+      {{ item.fields.received ? 'Received so far: ' + item.fields.received + '.' : '' }}
+    fields:
+      paid_on: { type: string, title: Paid in full on, format: date, default: "{{ today() }}" }
+      received: { type: number, title: Received so far, default: "{{ item.fields.received }}" }
+    options:
+      - { id: paid, label: Paid in full, requires: [paid_on] }
+      - { id: part, label: Part of it, requires: [received] }
+      - { id: later, label: Not yet, recommended: true }
+  update:
+    type: record
+    action: update
+    kind: rent-payment
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1 }
+    fields:
+      status: "{{ nodes.ask.output[index].choice == 'paid' ? 'paid' : null }}"
+      paid_on: "{{ nodes.ask.output[index].choice == 'paid' ? nodes.ask.output[index].fields.paid_on : null }}"
+      received: "{{ nodes.ask.output[index].choice == 'part' ? nodes.ask.output[index].fields.received : nodes.ask.output[index].choice == 'paid' ? item.fields.amount : null }}"
+  log:
+    type: record
+    action: note
+    kind: rent-payment
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1 }
+    text: "{{ nodes.ask.output[index].choice == 'paid' ? 'Paid in full on ' + nodes.ask.output[index].fields.paid_on : nodes.ask.output[index].choice == 'part' ? 'Part received: ' + nodes.ask.output[index].fields.received + ' by ' + today() : 'Not yet on ' + today() }}."
+edges:
+  - due -> mark -> ask -> update -> log
+outputs:
+  asked: len(nodes.due.output)

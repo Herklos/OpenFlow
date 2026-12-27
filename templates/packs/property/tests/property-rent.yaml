@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a late rent marked with the day it came
+    now: 2027-03-09T09:00
+    records: { rent-payment: [ { title: March, amount: 900, due_on: "2027-03-01" }, { title: April, amount: 900, due_on: "2027-04-01" } ] }
+    nodes:
+      ask: { choice: paid, fields: { paid_on: "2027-03-08" } }
+    expect:
+      path: [due, mark, ask, update, log]
+      outputs: { asked: 1 }
+      records: { rent-payment: [ { id: RENT-1, status: paid, paid_on: "2027-03-08", received: 900 }, { id: RENT-2, status: due } ] }
+  - name: part of it stays due
+    now: 2027-03-09T09:00
+    records: { rent-payment: [ { title: March, amount: 900, due_on: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: part, fields: { received: 400 } }
+    expect:
+      records: { rent-payment: [ { id: RENT-1, status: due, received: 400 } ] }
+  - name: not yet by default
+    now: 2027-03-09T09:00
+    records: { rent-payment: [ { title: March, amount: 900, due_on: "2027-03-01" } ] }
+    expect:
+      records: { rent-payment: [ { id: RENT-1, status: due } ] }

@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: an inspection date gets its record
+    inputs: { unit: UNIT-1, "on": "2027-03-15" }
+    records: { rental-unit: [ { title: Flat 2, inspect_from: "2027-03-15", inspect_every: 3 months } ] }
+    expect:
+      path: [get, have, make]
+      records: { inspection: [ { id: INSP-1, unit: UNIT-1, "on": "2027-03-15", status: planned } ] }
+  - name: not made twice
+    inputs: { unit: UNIT-1, "on": "2027-03-15" }
+    records: { rental-unit: [ { title: Flat 2, inspect_from: "2027-03-15", inspect_every: year } ], inspection: [ { title: x, date_of: "UNIT-1 2027-03-15" } ] }
+    expect:
+      skipped: [make]
