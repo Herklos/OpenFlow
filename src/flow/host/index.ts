@@ -8,6 +8,7 @@ import { createDigests } from "../ops/digest-send.ts"
 import { anyCap, readCaps } from "../limits/caps.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { createProviders, skillText } from "../providers/index.ts"
+import { stopLeftovers } from "../providers/leftover.ts"
 import { answerer } from "../rules/judge.ts"
 import { Engine } from "../run/index.ts"
 import type { AgentProvider, FlowsConfig, Gesture, LoadedFlow } from "../types.ts"
@@ -114,6 +115,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     throw e
   }
 
+  stopLeftovers(root, log)
   let engine: Engine | undefined
   const providers = providerSet(root, log)
   try {

@@ -13,6 +13,7 @@ import { knowledgeSection } from "../../knowledge/prompt.ts"
 import { promptSchema } from "../../def/value/look.ts"
 import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type Attachment, type FlowsConfig, type Json, type OutputSchema, type Usage } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
+import { writeUsed } from "../state/usage.ts"
 import { isSuspended, providerOf, strike, succeeded } from "../suspend/index.ts"
 import { idleGuard } from "./idle.ts"
 import { changes, snapshot, type Snapshot } from "./access.ts"
@@ -167,6 +168,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   let grant: Grant | undefined
   // A continued session already holds them.
   const call = async (prompt: string, model: string | undefined, withFiles = true): Promise<AgentResult> => {
+    let sofar: Usage | undefined
     const result = await job.provider.run({
       run: job.run, node: node.id, visit: job.visit, attempt: job.attempt, title: job.title, cwd: job.cwd, root: job.root,
       model, agent: node.agent, system: built.system, prompt: mask(prompt), session, ...(withFiles && files.length ? { files } : {}),
@@ -175,13 +177,21 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
       ...(grant ? { gateway: { url: grant.url, token: grant.token } } : {}),
     }, (event) => {
       job.touch?.()
+      if (event.usage) {
+        sofar = event.usage
+        writeUsed(job.root, job.run, { node: node.id, visit: job.visit, index: job.index, attempt: job.attempt }, { usage: sum(usage, sofar)!, model })
+      }
       if (signal.aborted || event.kind === "activity") return
       session = event.session ?? session
       if (event.kind !== kind) release()
       kind = event.kind
       const text = stream.push(event.text)
       if (text || !event.text) log(`[${kind}] ${text}`)
-    }, signal).finally(release)
+    }, signal).catch((e) => {
+      // A call that failed or was stopped is paid for too.
+      usage = sum(usage, sofar)
+      throw e
+    }).finally(release)
     succeeded(job.root, idOf(model))
     session = result.session ?? session
     usage = sum(usage, result.usage)

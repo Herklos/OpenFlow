@@ -15,6 +15,13 @@ export function providerOf(config: FlowsConfig, adapter: string, model: string |
   return at > 0 ? model!.slice(0, at) : adapter
 }
 
+/** Dollars per million tokens, when the catalog knows them. */
+export function priceAt(config: FlowsConfig, adapter: string, model: string | undefined, catalog: Catalog | undefined): { input: number; output: number } | undefined {
+  if (config.providers[adapter]?.type === "command") return
+  const ref = model ?? catalog?.default
+  return catalog?.models.find((m) => m.ref === ref)?.price
+}
+
 /** A command provider has no price list: what it costs is only known when it says so afterwards. */
 export function kindOf(config: FlowsConfig, adapter: string, model: string | undefined, catalog: Catalog | undefined): Price {
   const type = config.providers[adapter]?.type

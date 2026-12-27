@@ -18,6 +18,7 @@ import { hydrate, Journal, journalPath, nodeDir, spill } from "./journal.ts"
 import { jobKey, type EngineOptions, type Live, type Position } from "./live.ts"
 import { keep } from "./state/keep.ts"
 import { busyWith, holderOf } from "./state/queue.ts"
+import { lateUsed, readUsed } from "./state/usage.ts"
 import { listRuns, readRun, runIds } from "./read.ts"
 import { cancelAndForget } from "../privacy/cancel.ts"
 import { executes, exhaustedUnit, plan, type World } from "./scheduler.ts"
@@ -75,7 +76,7 @@ export class Engine {
       for (const unit of Object.values(meta.units)) {
         if (unit.state !== "running" || (unit.request && unit.request.kind !== "tool") || unit.until || unit.child) continue
         if (chatOf(live.fold.run.nodes[node]!, unit.index)?.replying === false) continue
-        this.emit(live, "node_interrupted", { node, visit: live.fold.run.nodes[node]!.visit, index: unit.index, attempt: unit.attempts })
+        this.emit(live, "node_interrupted", { node, visit: live.fold.run.nodes[node]!.visit, index: unit.index, attempt: unit.attempts, ...readUsed(this.options.root, live.id, { node, visit: live.fold.run.nodes[node]!.visit, index: unit.index, attempt: unit.attempts }) })
       }
     }
   }
@@ -225,7 +226,7 @@ export class Engine {
           const { reply, ...ended } = outcome
           if (reply !== undefined) this.emit(live, "chat_message", { ...at, by: "agent", text: reply, usage: ended.usage, model: ended.model })
           this.emit(live, "attempt_finished", { ...at, ...ended })
-        }
+        } else if (lateUsed(outcome)) this.emit(live, "attempt_spent", { ...at, ...lateUsed(outcome) })
         this.pump()
       })
       .catch((e) => console.error(`openflow: run ${live.id}: ${messageOf(e)}`))
@@ -347,9 +348,8 @@ export class Engine {
   }
 
   private announce() {
-    const changed = [...this.dirty]
-    this.dirty.clear()
-    for (const id of changed) {
+    for (const id of [...this.dirty]) {
+      this.dirty.delete(id)
       const run = this.get(id)
       if (run) this.options.onChange?.(run)
     }
@@ -357,7 +357,8 @@ export class Engine {
 
   private retire() {
     for (const [id, live] of this.runs) {
-      if (!TERMINAL.has(live.fold.run.status)) continue
+      // An attempt that is still stopping has yet to say what it spent.
+      if (!TERMINAL.has(live.fold.run.status) || this.unwinding.get(id)) continue
       live.journal.close()
       this.runs.delete(id)
     }

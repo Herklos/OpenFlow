@@ -114,9 +114,9 @@ export function foldAll(events: FlowEvent[], id = ""): Fold | undefined {
 }
 
 export function foldRun(events: FlowEvent[]): RunState {
-  const fold = foldAll(events)
-  if (!fold) throw new Error("a journal starts with run_created")
-  return fold.run
+  const { run } = foldAll(events) ?? {}
+  if (!run) throw new Error("a journal starts with run_created")
+  return run
 }
 
 export function addUsage(total: Usage, add?: Usage) {
@@ -245,8 +245,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     meta.items = Array.isArray(d.items) ? d.items : undefined
     meta.needs = d.needs
     meta.off = d.off
-    // Journals before 0.16 have no `now`: the event says when.
-    meta.now = d.now ?? ts
+    meta.now = d.now ?? ts // not in journals before 0.16
     meta.once = d.once
     meta.order = d.order
     delete node.proposals
@@ -314,8 +313,14 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     const mine = node.sent.find((s) => s.index === d.index)
     if (mine) mine.ok = false
     else node.sent.push({ ...(d.index === undefined ? {} : { index: d.index as number }), ok: false })
+  } else if (event.type === "attempt_spent" && node) {
+    // It was cancelled or timed out before: only what it used is new.
+    addUsage(run.usage, d.usage)
+    if (d.index === undefined) Object.assign(node.attempts.findLast((a) => a.n === d.attempt) ?? {}, { usage: d.usage })
   } else if (event.type === "node_interrupted" && node && current && unit) {
+    addUsage(run.usage, d.usage)
     endAttempt(unit, "interrupted", ts)
+    if (unit.attempt && d.usage) unit.attempt.usage = d.usage
     unit.request = undefined
     unit.state = "interrupted"
   } else if (event.type === "node_finished" && node && meta) {

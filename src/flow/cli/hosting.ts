@@ -4,6 +4,7 @@ import { acquireLock, LockHeld, type Lock } from "../../lock.ts"
 import { HostRunning, hostStatus, startHost, type Host } from "../host/index.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { gestureResult, sendGesture } from "../host/inbox.ts"
+import { stopLeftovers } from "../providers/leftover.ts"
 import { Engine, type Applied } from "../run/index.ts"
 import type { FlowsConfig, Gesture, Json, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
@@ -28,9 +29,14 @@ export async function applyHere(root: string, config: FlowsConfig, gesture: Extr
     if (e instanceof LockHeld) return
     throw e
   }
+  if (gesture.type === "cancel") stopLeftovers(root, () => {})
   const engine = new Engine({ root, config: () => config, providers: new Map() })
   try {
-    for (const run of treeOf(root, gesture.run)) if (!["succeeded", "failed", "cancelled"].includes(run.status)) engine["reopen"](run.id)
+    for (const run of treeOf(root, gesture.run)) if (!["succeeded", "failed", "cancelled"].includes(run.status)) {
+      const live = engine["reopen"](run.id)
+      // What it had used when its host died is written down before it ends.
+      if (live && gesture.type === "cancel") engine["interrupt"](live)
+    }
     return await engine.apply(gesture)
   } finally {
     await engine.close()

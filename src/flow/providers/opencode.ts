@@ -6,6 +6,7 @@ import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, 
 import { cancelled, clean, fromValue, nodeSecrets } from "./errors.ts"
 import { call, HttpError, subscribe, type Target } from "./http.ts"
 import { serve, type Served } from "./serve.ts"
+import { Meter, totalOf, usageLine } from "./usage.ts"
 
 type Config = Extract<ProviderConfig, { type: "opencode" }>
 type Options = { env: NodeJS.ProcessEnv; root: string; log: (line: string) => void }
@@ -30,10 +31,6 @@ function toolLine(name: string, input: any): string {
 /** opencode asks again by itself, and longer apart each time: without this line the step looks idle. */
 const refusedLine = ({ attempt, at, error }: any): string =>
   `call refused, try ${attempt ?? "?"} at ${new Date(typeof at === "number" ? at : Date.now()).toISOString()}: ${clean(String(error?.message ?? "no reason given"))}`
-
-/** What the session has used so far: known after each step of the agent, long before the attempt ends. */
-const usageLine = ({ cost, tokens: t }: any): string =>
-  `usage ${(t?.input ?? 0) + (t?.cache?.read ?? 0) + (t?.cache?.write ?? 0)} ${(t?.output ?? 0) + (t?.reasoning ?? 0)} ${cost ?? 0}`
 
 // The bytes go with the request: an attached server may be elsewhere, and a sandboxed one may not read the project.
 const attached = ({ files }: AgentRequest) =>
@@ -104,6 +101,7 @@ export class OpencodeProvider implements AgentProvider {
     let session = request.session
     let target: (Target & { env?: NodeJS.ProcessEnv }) | undefined
     let events: { close(): void } | undefined
+    let used: Meter | undefined
     const interrupt = async () => {
       if (target && session) await call(target, "POST", `/api/session/${enc(session)}/interrupt`, undefined, AbortSignal.timeout(5000)).catch(() => {})
     }
@@ -114,14 +112,18 @@ export class OpencodeProvider implements AgentProvider {
       target = await this.target()
       if (stop.aborted) throw cancelled()
       const model = request.model ?? this.config.model
+      used = new Meter()
       if (session) {
+        // Without what it used before, its total would be counted a second time.
+        const known = await this.used(target, session)
+        used = known && new Meter(session, known)
         if (model) await call(target, "POST", `/api/session/${enc(session)}/model`, { model: modelRef(model) }, stop)
         // A continued session has the token of an attempt that is over.
         if (request.gateway) await call(target, "PATCH", `/api/session/${enc(session)}`, { metadata: metadata(request) }, stop)
       } else session = await this.create(target, request, model, stop)
       if (Object.keys(request.env).length) await this.environment(target, session, request.env, stop)
       onEvent({ kind: "status", text: "session", session })
-      const stream = await this.follow(target, session, onEvent)
+      const stream = await this.follow(target, session, onEvent, used)
       events = stream
       if (stop.aborted) throw cancelled()
       const text = request.system && !request.session ? `${request.system}\n\n${request.prompt}` : request.prompt
@@ -129,12 +131,18 @@ export class OpencodeProvider implements AgentProvider {
       const messages = await this.settle(target, session, sent.data.id, stop)
       // Events travel on their own stream: let it reach the end of the run before closing it.
       await Promise.race([stream.ended, sleep(2000)])
-      return this.result(session, messages, secrets)
+      const result = this.result(session, messages, secrets)
+      const all = await this.settled(target, session, used)
+      return all && all.cost_usd >= result.usage!.cost_usd! && all.input_tokens >= result.usage!.input_tokens! ? { ...result, usage: all } : result
     } catch (e) {
       if (stop.aborted) {
         // The abort may have fired before the prompt was admitted: interrupt again now that nothing more is sent.
         await interrupted
         await interrupt()
+      }
+      const all = target && session ? await this.settled(target, session, used) : undefined
+      if (all && Object.values(all).some(Boolean)) onEvent({ kind: "activity", text: "", session, usage: all })
+      if (stop.aborted) {
         throw cancelled()
       }
       if (e instanceof ProviderError) throw e
@@ -145,6 +153,17 @@ export class OpencodeProvider implements AgentProvider {
       stop.removeEventListener("abort", onAbort)
       events?.close()
     }
+  }
+
+  private async used(target: Target, session: string) {
+    return call(target, "GET", `/api/session/${enc(session)}`, undefined, AbortSignal.timeout(5000)).then((r) => r?.data?.tokens && totalOf(r.data), () => undefined)
+  }
+
+  /** The last word on what the call used: an event can come after its end. */
+  private async settled(target: Target, session: string, meter: Meter | undefined) {
+    if (!meter) return
+    const last = await this.used(target, session)
+    return last ? meter.set(session, last) : meter.now()
   }
 
   private async create(target: Target, request: AgentRequest, model: string | undefined, signal: AbortSignal): Promise<string> {
@@ -177,7 +196,7 @@ export class OpencodeProvider implements AgentProvider {
   }
 
   /** Live events of the session and its subagents. Nobody watches: permission requests and forms are refused. */
-  private async follow(target: Target, session: string, onEvent: (event: AgentEvent) => void) {
+  private async follow(target: Target, session: string, onEvent: (event: AgentEvent) => void, meter?: Meter) {
     let finish = () => {}
     const ended = new Promise<void>((resolve) => { finish = resolve })
     const mine = new Set([session])
@@ -198,7 +217,10 @@ export class OpencodeProvider implements AgentProvider {
         if (data.text) onEvent({ kind: "text", text: data.text, session })
         if (sid === session) catchUp()
       } else if (type === "session.retry.scheduled") onEvent({ kind: "status", text: refusedLine(data), session })
-      else if (type === "session.usage.updated" && sid === session) onEvent({ kind: "status", text: usageLine(data), session })
+      else if (type === "session.usage.updated" && meter) {
+        const usage = meter.set(sid, totalOf(data))
+        onEvent({ kind: "status", text: usageLine(usage), session, usage })
+      }
       else if (type === "session.tool.input.started") names.set(data.id, data.name)
       else if (type === "session.tool.called") {
         const tool: AgentEvent = { kind: "tool", text: toolLine(names.get(data.id) ?? "tool", data.input), session }

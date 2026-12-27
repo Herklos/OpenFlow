@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { createServer } from "node:net"
+import { noteServer, stopLeftovers } from "./leftover.ts"
 import { killGroup, stopGroup } from "./process.ts"
 import { call, type Target } from "./http.ts"
 import { clean } from "./errors.ts"
@@ -24,6 +25,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** One `opencode serve` child on a free loopback port with its own password. */
 export async function serve(opts: { bin: string; root: string; env: NodeJS.ProcessEnv; log: (line: string) => void; timeoutMs?: number }): Promise<Served> {
+  stopLeftovers(opts.root, opts.log)
   const port = await freePort()
   const password = randomBytes(18).toString("hex")
   const env: NodeJS.ProcessEnv = { ...opts.env, OPENCODE_SERVER_PASSWORD: password }
@@ -31,15 +33,16 @@ export async function serve(opts: { bin: string; root: string; env: NodeJS.Proce
   const child = spawn(opts.bin, ["serve", "--hostname", "127.0.0.1", "--port", String(port)], {
     cwd: opts.root, env, detached: true, stdio: ["ignore", "pipe", "pipe"],
   })
+  const forget = noteServer(opts.root, child.pid, port)
   let tail = "", failed: string | undefined
   const keep = (chunk: Buffer) => { tail = (tail + chunk.toString("utf8")).slice(-2000) }
   child.stdout!.on("data", keep)
   child.stderr!.on("data", keep)
   child.once("error", (e) => { failed = e.message })
   child.once("exit", (code, sig) => { failed ??= `exited with ${sig ?? code}` })
-  const onExit = () => killGroup(child, "SIGKILL")
+  const onExit = () => { killGroup(child, "SIGKILL"); forget() }
   process.once("exit", onExit)
-  const stop = async () => { process.removeListener("exit", onExit); await stopGroup(child) }
+  const stop = async () => { process.removeListener("exit", onExit); await stopGroup(child); forget() }
   const target = { url: `http://127.0.0.1:${port}`, password }
   const end = Date.now() + (opts.timeoutMs ?? 120_000)
   while (!failed && Date.now() < end) {

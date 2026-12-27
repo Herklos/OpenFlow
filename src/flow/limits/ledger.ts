@@ -78,7 +78,7 @@ export class Ledger {
   /** Called for every event the engine appends, so the day needs no second read. */
   note(id: string, event: FlowEvent): void {
     const day = this.today
-    if (!day || !["attempt_started", "attempt_finished", "run_resumed"].includes(event.type)) return
+    if (!day || !["attempt_started", "attempt_finished", "attempt_spent", "node_interrupted", "run_resumed"].includes(event.type)) return
     const run = day.runs.get(id)
     if (run) add(day, run, event)
     else this.load(day, id)
@@ -100,7 +100,7 @@ function add(day: Day, run: RunDay, event: FlowEvent): void {
   } else if (event.ts < day.since) return
   else if (event.type === "run_resumed") {
     for (const model of d.day?.allow ?? []) day.seen.add(model)
-  } else if (event.type === "attempt_finished" && adapter !== undefined) {
+  } else if (["attempt_finished", "attempt_spent", "node_interrupted"].includes(event.type) && adapter !== undefined) {
     // An attempt that failed before any call reports nothing and spent nothing.
     if (d.status !== "succeeded" && !d.usage) return
     run.entries.push({ flows: run.flows, node: d.node!, adapter, model: d.model ?? run.models.get(unit(event.data)), cost: d.usage?.cost_usd })

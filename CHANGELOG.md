@@ -15,6 +15,10 @@
 - Web page: Settings, Providers says that a sign-in was refused, or a limit reached, instead of "Signed in".
 
 ### Fixed
+- What a call to a model cost is counted when the call fails, times out, is cancelled or dies with the host. Daily caps and budgets did not see it. Subagents are counted too.
+- One slow first call no longer holds back every other agent under a daily cap.
+- A key that a provider quotes in an error is masked before it reaches a run or a log.
+- An opencode server left at work by a killed host is stopped at the next start or cancel.
 - Web page: the editor of a kind of record takes a default amount with decimals, or below zero.
 - opencode: a call that the provider refuses is written to the log with the time of the next try. Before, the step was silent for over a minute.
 - opencode: what an agent said is logged before the tools it then called, not after them.

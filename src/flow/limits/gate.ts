@@ -2,10 +2,10 @@
 import type { Caps } from "./caps.ts"
 import { modelKey, type Day, type Entry } from "./ledger.ts"
 import { describe, levelsOf, type Counted, type Level } from "./levels.ts"
-import { kindOf, providerOf, usd } from "./price.ts"
+import { kindOf, priceAt, providerOf, usd } from "./price.ts"
 import { totalOf, type Priced } from "./totals.ts"
 
-export type Attempt = { flows: string[]; node: string; adapter: string; model?: string }
+export type Attempt = { flows: string[]; node: string; adapter: string; model?: string; /** What it has cost so far, while it runs. */ spent?: number }
 /** What a run was granted by hand: spent already counted per level, and models let through. */
 export type Grant = { day: string; cost?: number; at?: Record<string, number>; allow?: string[] }
 export type DayPause = { since: string; level: string; model?: string }
@@ -23,7 +23,10 @@ export function grantOf(grant: Grant | undefined, since: string): Required<Pick<
   return { at: grant.at ?? (grant.cost === undefined ? {} : { all: grant.cost }), allow: grant.allow ?? [] }
 }
 
-/** What an attempt is likely to cost: its node's average today, else its model's. Infinity: paid, and no figure yet. */
+/** Tokens in and out of a middling attempt, for a priced model that has not ended one today. */
+const FIRST = { input: 200_000, output: 8_000 }
+
+/** What an attempt is likely to cost: its node's average today, else its model's, else a guess from the price. Infinity: paid, at an unknown price. */
 function estimate(world: World, attempt: Attempt): number {
   const average = (of: Entry[]) => {
     const known = of.filter((e) => e.cost !== undefined)
@@ -31,9 +34,11 @@ function estimate(world: World, attempt: Attempt): number {
   }
   const own = average(world.entries.filter((e) => e.node === attempt.node && e.flows[0] === attempt.flows[0] && e.model === attempt.model))
   const model = own ?? average(world.entries.filter((e) => e.model === attempt.model && e.adapter === attempt.adapter))
-  if (model !== undefined) return model
+  if (model !== undefined) return Math.max(model, attempt.spent ?? 0)
   const paid = world.entries.some((e) => e.model === attempt.model && e.cost) || kindOf(world.config, attempt.adapter, attempt.model, world.catalog) === "priced"
-  return paid ? Infinity : 0
+  if (!paid) return 0
+  const price = priceAt(world.config, attempt.adapter, attempt.model, world.catalog)
+  return price === undefined ? Infinity : Math.max(price.input * FIRST.input / 1e6 + price.output * FIRST.output / 1e6, attempt.spent ?? 0)
 }
 
 export function judge(world: World, attempt: Attempt): Verdict {

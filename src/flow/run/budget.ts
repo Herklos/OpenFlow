@@ -10,6 +10,7 @@ import { asksModel, type Talker } from "../talk/node.ts"
 import { foldAll, TERMINAL, type Fold } from "./fold.ts"
 import type { Live } from "./live.ts"
 import { readEvents } from "./read.ts"
+import { readUsed } from "./state/usage.ts"
 
 export type BudgetHost = {
   root: string
@@ -83,7 +84,11 @@ export class Budgets {
         const meta = live.fold.nodes[node.id]!
         if (!asksModel(node) || !meta.active) continue
         const chain = this.chain(live)
-        for (const unit of Object.values(meta.units)) if (unit.state === "running" && !unit.request) out.push(this.attempt(chain, node, unit.attempt?.model))
+        for (const unit of Object.values(meta.units)) {
+          if (unit.state !== "running" || unit.request) continue
+          const used = readUsed(this.host.root, live.id, { node: node.id, visit: live.fold.run.nodes[node.id]!.visit, index: unit.index, attempt: unit.attempts })
+          out.push({ ...this.attempt(chain, node, unit.attempt?.model), spent: used?.usage.cost_usd })
+        }
       }
     }
     return out

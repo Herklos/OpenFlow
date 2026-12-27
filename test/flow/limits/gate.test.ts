@@ -55,23 +55,23 @@ test("domain and flow caps count subflows once, and a flow in two domains counts
 
 test("an attempt that would go over together with a running one waits for it", async () => {
   const fan = `version: 1\nnodes:\n  a: ${agent("model: xai/grok")}\n  b: ${agent("model: xai/grok")}\n`
-  const p = project({ fan }, "limits: { day_cost_usd: 1 }\n")
+  const p = project({ fan }, "limits: { day_cost_usd: 0.4 }\n")
   priced(p, ["xai/grok"])
-  paid(p.fake, 0.99)
+  paid(p.fake, 0.15)
   p.fake.script = () => "hang"
   const e = await p.engine()
   const id = await start(e, "fan")
   await tick()
-  assert.equal(p.fake.calls.length, 1, "no figure yet for a paid model: one at a time")
+  assert.equal(p.fake.calls.length, 1, "two guesses from the price do not fit: one at a time")
   p.fake.release("a")
   await until(() => p.fake.calls.length === 2)
   p.fake.release("b")
   assert.equal((await finished(e, id)).status, "succeeded")
 
   // The last cent: a second run does not start next to the first one.
-  const q = project({ x: one() }, "limits: { day_cost_usd: 1 }\n")
+  const q = project({ x: one() }, "limits: { day_cost_usd: 0.4 }\n")
   priced(q, ["xai/grok"])
-  paid(q.fake, 0.99)
+  paid(q.fake, 0.39)
   q.fake.script = () => "hang"
   const f = await q.engine()
   const first = await start(f, "x")
