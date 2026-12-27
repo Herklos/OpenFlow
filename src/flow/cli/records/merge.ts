@@ -3,7 +3,7 @@ import { duplicates } from "../../records/merge/duplicates.ts"
 import { differs, planMerge, type MergePlanPayload, type MergeRow } from "../../records/merge/plan.ts"
 import type { Merged } from "../../records/merge/apply.ts"
 import { clean, CliError, oneLine, parse, projectRoot, USAGE, type Command, type Context } from "../common.ts"
-import { confirm, hasTerminal } from "../packs/show.ts"
+import { confirm } from "../packs/show.ts"
 import { kindsOf, valueText } from "./common.ts"
 import { writeRecord } from "./write.ts"
 
@@ -12,7 +12,9 @@ const said = (value: MergeRow["stays"]) => (value === null || value === "" ? "-"
 function show(context: Context, plan: MergePlanPayload) {
   const lines = [`merge ${plan.gone.id} "${oneLine(plan.gone.title, 60)}" into ${plan.keep.id} "${oneLine(plan.keep.title, 60)}"  (${plan.kind})`, ""]
   lines.push(`field: ${plan.keep.id} | ${plan.gone.id} -> what stays`)
-  for (const row of plan.fields) {
+  // A title taken from a field would be said twice.
+  const twice = (row: MergeRow) => row.name === "title" && plan.fields.some((o) => o !== row && said(o.keep) === said(row.keep) && said(o.gone) === said(row.gone))
+  for (const row of plan.fields.filter((r) => !twice(r))) {
     const note = row.from === "gone" ? `  (filled from ${plan.gone.id})` : differs(row) ? `  (the one of ${plan.gone.id} is not kept)` : ""
     lines.push(`  ${row.name}: ${said(row.keep)} | ${said(row.gone)} -> ${said(row.stays)}${note}`)
   }
@@ -29,7 +31,6 @@ const merge: Command = async (context, argv) => {
   const [keep, gone] = args.args.map((id) => id.toUpperCase()) as [string, string]
   const plan = planMerge(root, keep, gone)
   show(context, plan)
-  if (!args.flag("yes") && !hasTerminal()) context.out("nothing was merged: there is no terminal to ask on. Repeat with --yes")
   if (!(await confirm(context, `Merge ${gone} into ${keep}? This cannot be undone.`, args.flag("yes"), "nothing was merged"))) return 1
   const result = await writeRecord(root, { type: "merge", keep, gone, plan: plan.plan })
   if (!result) {

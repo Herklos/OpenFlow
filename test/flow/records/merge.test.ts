@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { appendFileSync, existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { basename, join } from "node:path"
 import { describe, test } from "node:test"
 import { loadKinds } from "../../../src/flow/records/kinds.ts"
 import { historyOf, logPath, readLog } from "../../../src/flow/records/log.ts"
@@ -116,6 +116,22 @@ describe("records merge", () => {
     assert.equal(p.get("CON-2")!.id, "CON-1")
     assert.equal(readLog(p.root, "contact", "CON-1").entries.length, entries)
     assert.equal(listRecords(p.root, "contact").records.length, 1)
+  })
+
+  test("a file of merged ids, or a record, that leads out of the project stops the merge before it writes", (t) => {
+    const p = people(t)
+    const outside = join(p.root, "..", `${basename(p.root)}-outside`)
+    writeFileSync(outside, "")
+    t.after(() => rmSync(outside, { force: true }))
+    symlinkSync(outside, mergedFile(p.root))
+    const before = readFileSync(recordPath(p.root, "contact", "CON-1"), "utf8")
+    assert.throws(() => mergeRecords(p.writer(), "CON-1", "CON-2"), { code: "unsafe_path" })
+    assert.equal(readFileSync(outside, "utf8"), "")
+    rmSync(mergedFile(p.root))
+    rmSync(recordPath(p.root, "contact", "CON-2"))
+    symlinkSync(outside, recordPath(p.root, "contact", "CON-2"))
+    assert.throws(() => mergeRecords(p.writer(), "CON-1", "CON-2"), { code: "invalid_record" })
+    assert.equal(readFileSync(recordPath(p.root, "contact", "CON-1"), "utf8"), before)
   })
 
   test("forgetting the kept one searches for what the other held, its id included", (t) => {

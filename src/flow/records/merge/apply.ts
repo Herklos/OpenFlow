@@ -8,7 +8,7 @@ import { loadKinds } from "../kinds.ts"
 import { appendLog, changesBetween, logPath, MAX_LOG_BYTES, MAX_NOTE, readLog, type LogEntry } from "../log.ts"
 import { getRecord, kindOfId, readRecordFile, recordPath, RecordError } from "../store.ts"
 import { addNote, updateRecord, type Writer } from "../write.ts"
-import { followed, noteMerged } from "./merged.ts"
+import { followed, mergedUnwritable, noteMerged } from "./merged.ts"
 import { pair, planOf, type MergePlanPayload, type Pair } from "./plan.ts"
 
 export type Merged = { keep: string; gone: string; links: number; left: string[] }
@@ -59,6 +59,8 @@ export function mergeRecords(writer: Writer, keepId: string, goneId: string, exp
   const plan = planOf(writer.root, both)
   if (expected !== undefined && plan.plan !== expected) throw new RecordError("plan_changed", `what merging ${goneId} into ${keepId} does has changed since it was shown: look at the plan again, then confirm`)
   const { def } = both
+  const unwritable = mergedUnwritable(writer.root)
+  if (unwritable) throw new RecordError("unsafe_path", unwritable)
   if (size(logPath(writer.root, def.name, keepId)) + size(logPath(writer.root, def.name, goneId)) > MAX_LOG_BYTES - 1024 * 1024) {
     throw new RecordError("history_full", `the two histories do not fit in one: nothing was merged`)
   }

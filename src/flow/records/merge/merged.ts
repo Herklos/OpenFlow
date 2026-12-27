@@ -1,5 +1,5 @@
 // .flows/records/merged.jsonl: which id went into which, so that the old one still leads to the record.
-import { appendFileSync, readFileSync } from "node:fs"
+import { appendFileSync, lstatSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { RECORD_ID } from "../fields.ts"
 
@@ -46,6 +46,13 @@ export function mergedInto(root: string, id: string): string[] {
   }
   out.delete(id)
   return [...out]
+}
+
+/** Why the line cannot be written, so that a merge is refused before it changes anything. */
+export function mergedUnwritable(root: string): string | undefined {
+  let stat: ReturnType<typeof lstatSync>
+  try { stat = lstatSync(mergedFile(root)) } catch { return }
+  if (!stat.isFile()) return ".flows/records/merged.jsonl is a link or not a regular file, so nothing can be merged: remove it or put the file there"
 }
 
 export function noteMerged(root: string, line: MergedLine): void {
