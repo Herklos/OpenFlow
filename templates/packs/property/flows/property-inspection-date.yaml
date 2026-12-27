@@ -1,11 +1,11 @@
 version: 1
 title: One inspection date
-description: Make the record of one inspection of a unit, two weeks ahead, so that the visit can be arranged. property-inspections asks about it on the day.
+description: Make the record of one inspection of a unit, six days ahead, so that the visit can be arranged. property-inspections asks about it on the day.
 inputs:
   unit: { type: string, title: Unit, kind: rental-unit, when: "record.fields.inspect_from", required: true }
   "on": { type: string, title: Date, format: date, required: true }
 triggers:
-  - { type: occurrence, kind: rental-unit, before: 14d, inputs: { unit: "{{ record.id }}", "on": "{{ occurrence }}" } }
+  - { type: occurrence, kind: rental-unit, before: 6d, inputs: { unit: "{{ record.id }}", "on": "{{ occurrence }}" } }
 nodes:
   get: { type: record, action: get, kind: rental-unit, record: "{{ inputs.unit }}", required: true }
   have: { type: record, action: find, kind: inspection, where: "record.date_of == inputs.unit + ' ' + inputs.on" }
