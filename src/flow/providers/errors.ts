@@ -1,10 +1,20 @@
 import { extractCause, sanitizeProviderText } from "../../cause.ts"
+import { mask, register } from "../connect/mask.ts"
 import { ProviderError } from "../types.ts"
+
+const KEY_NAME = /(API_?KEY|ACCESS_KEY|TOKEN|SECRET|PASSWORD)$/i
+// A key signed in through opencode is not known here, only its shape.
+const KEY_SHAPE = /\b(?:(?:sk|xai|gsk|grok|pplx|key|tok|ghp|glpat|hf)[-_]|AIza)(?=[\w-]*\d)[\w-]{20,}/g
+
+/** A provider can quote the key it refuses, and an agent can print it: neither may reach a journal or a log. A short value is left: a word such as `postgres` would be masked everywhere. */
+export function registerKeys(env: NodeJS.ProcessEnv): void {
+  for (const [name, value] of Object.entries(env)) if (value && value.trim().length >= 16 && KEY_NAME.test(name)) register(value.trim())
+}
 
 export const clean = (text: string, secrets: string[] = []): string => {
   let out = text
   for (const s of secrets) if (s.length >= 6) out = out.split(s).join("[redacted]")
-  return sanitizeProviderText(out, 600)
+  return sanitizeProviderText(mask(out).replace(KEY_SHAPE, "[redacted]"), 600)
 }
 
 /** Values a node set: redacted from error text. The engine's own OPENFLOW_* names are not secrets. */
