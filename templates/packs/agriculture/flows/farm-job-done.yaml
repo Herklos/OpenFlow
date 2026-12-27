@@ -2,7 +2,7 @@ version: 1
 title: Record a job as done
 description: Write what was really done, with what and in which weather, and take the product out of stock. Only what the person enters goes on the record.
 inputs:
-  job: { type: string, title: Job, kind: farm-job, when: "record.status == 'planned'", required: true }
+  job: { type: string, title: Job, kind: farm-job, when: "record.status == 'planned' && !record.first_on", required: true }
 nodes:
   get: { type: record, action: get, kind: farm-job, record: "{{ inputs.job }}", required: true }
   stock: { type: record, action: find, kind: farm-stock, where: "nodes.get.output.fields.product && lower(record.title) == lower(nodes.get.output.fields.product)" }

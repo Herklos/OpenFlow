@@ -1,0 +1,26 @@
+version: 1
+title: One rent date
+description: Make the record of the rent of one date of a lease. property-rent asks about it from that day.
+inputs:
+  lease: { type: string, title: Lease, kind: lease, when: "record.rent_from", required: true }
+  "on": { type: string, title: Due date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: lease, before: 5d, inputs: { lease: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: lease, record: "{{ inputs.lease }}", required: true }
+  have: { type: record, action: find, kind: rent-payment, where: "record.date_of == inputs.lease + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: rent-payment
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      lease: "{{ inputs.lease }}"
+      amount: "{{ nodes.get.output.fields.rent }}"
+      due_on: "{{ inputs.on }}"
+      date_of: "{{ inputs.lease }} {{ inputs.on }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.rent_from && nodes.get.output.status != 'ended'" }
+outputs:
+  made: nodes.make.output.id

@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: a yes turns moved dates into fixed ones
+    now: 2027-03-01T09:00
+    records: { it-asset: [ { title: DB, criticality: high, reviewed_on: "2027-01-01", review_due: "2027-04-01" } ] }
+    nodes:
+      ask: { choice: turn }
+    expect:
+      path: [old, seen, ask, turn, date, said, changed]
+      records: { it-asset: [ { id: AST-1, review_from: "2027-04-01", every: 3 months, review_due: "" } ] }
+  - name: left as they are by default
+    now: 2027-03-01T09:00
+    records: { it-asset: [ { title: DB, reviewed_on: "2027-01-01", review_due: "2027-04-01" } ] }
+    expect:
+      skipped: [turn]
+  - name: a single review date is left alone
+    records: { it-asset: [ { title: DB, review_due: "2027-04-01" } ] }
+    expect:
+      skipped: [ask]

@@ -1,6 +1,6 @@
 version: 1
 title: Bills coming due
-description: Each day, ask about bills due within five days. A repeating bill moves to its next date once you say it is paid. It asks again after three days, and ends quietly when nothing is due.
+description: Each day, ask about bills due within five days, and again every three days while one is late. Nothing is paid for you. It asks again after three days, and ends quietly when nothing is due.
 triggers:
   - { type: schedule, every: 1d }
 nodes:
@@ -8,7 +8,7 @@ nodes:
     type: record
     action: find
     kind: household-bill
-    where: "record.status == 'to-pay' && record.due_on && record.due_on <= add_days(today(), 5) && (!record.asked_on || record.asked_on <= add_days(today(), -3))"
+    where: "record.status == 'to-pay' && record.due_on && !record.first_on && record.due_on <= add_days(today(), 5) && (!record.asked_on || record.asked_on <= add_days(today(), -3))"
     sort: due_on
   mark:
     type: record
@@ -21,9 +21,10 @@ nodes:
     type: human
     for_each: { items: nodes.due.output, max_parallel: 20 }
     prompt: |
-      {{ item.id }} {{ item.title }}: {{ money(item.fields.amount, 'EUR') }} due {{ day(item.fields.due_on) }}. Pay it in your bank, then answer.
+      {{ item.id }} {{ item.title }}: {{ money(item.fields.amount, 'EUR') }} due {{ day(item.fields.due_on) }}{{ item.fields.due_on < today() ? ', ' + days_between(item.fields.due_on, today()) + ' days late' : '' }}. Pay it in your bank, then answer.
     fields:
       next_due: { type: string, title: Next due date (if it repeats), format: date, default: "{{ item.fields.repeats == 'monthly' ? add_months(item.fields.due_on, 1) : item.fields.repeats == 'quarterly' ? add_months(item.fields.due_on, 3) : item.fields.repeats == 'yearly' ? add_months(item.fields.due_on, 12) : '' }}" }
+      paid_on: { type: string, title: Paid on, format: date, default: "{{ today() }}" }
       why: { type: string, title: What is wrong }
     options:
       - { id: paid, label: Paid }
@@ -36,6 +37,7 @@ nodes:
     record: "{{ item.id }}"
     for_each: { items: nodes.due.output, max_parallel: 1 }
     fields:
+      paid_on: "{{ nodes.ask.output[index].choice == 'paid' ? or(nodes.ask.output[index].fields.paid_on, today()) : null }}"
       status: "{{ nodes.ask.output[index].choice == 'disputed' ? 'disputed' : nodes.ask.output[index].choice == 'paid' && (item.fields.repeats == 'never' || !nodes.ask.output[index].fields.next_due) ? 'paid' : null }}"
       due_on: "{{ nodes.ask.output[index].choice == 'paid' && item.fields.repeats != 'never' ? nodes.ask.output[index].fields.next_due : null }}"
       asked_on: "{{ nodes.ask.output[index].choice == 'paid' && item.fields.repeats != 'never' ? add_days(today(), -3) : null }}"
@@ -45,7 +47,7 @@ nodes:
     kind: household-bill
     record: "{{ item.id }}"
     for_each: { items: nodes.due.output, max_parallel: 1 }
-    text: "{{ nodes.ask.output[index].choice }} on {{ today() }} (due {{ item.fields.due_on }}, {{ money(item.fields.amount, 'EUR') }}). {{ nodes.ask.output[index].fields.why }}"
+    text: "{{ nodes.ask.output[index].choice }} on {{ nodes.ask.output[index].choice == 'paid' ? or(nodes.ask.output[index].fields.paid_on, today()) : today() }} (due {{ item.fields.due_on }}, {{ money(item.fields.amount, 'EUR') }}). {{ nodes.ask.output[index].fields.why }}"
 edges:
   - due -> mark -> ask -> update -> log
 outputs:

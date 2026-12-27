@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: the date of a standing bill gets its own record
+    inputs: { bill: BILL-1, "on": "2027-03-01" }
+    records: { household-bill: [ { title: Rent, amount: 500, first_on: "2027-01-01", every: month } ] }
+    expect:
+      path: [get, have, make]
+      records: { household-bill: [ { id: BILL-1, status: to-pay }, { id: BILL-2, series: BILL-1, amount: 500, due_on: "2027-03-01" } ] }
+  - name: a date already recorded is not made twice
+    inputs: { bill: BILL-1, "on": "2027-03-01" }
+    records: { household-bill: [ { title: Rent, first_on: "2027-01-01", every: month }, { title: "Rent, March", series: BILL-1, date_of: "BILL-1 2027-03-01", due_on: "2027-03-01", status: paid } ] }
+    expect:
+      skipped: [make]
+      records: { household-bill: [ { id: BILL-1 }, { id: BILL-2, status: paid } ] }

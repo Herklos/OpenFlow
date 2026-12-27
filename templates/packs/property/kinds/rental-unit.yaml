@@ -9,3 +9,6 @@ fields:
   address: { type: string }
   rent: { type: number, title: Asking rent }
   keys: { type: string, title: Access notes, personal: true }
+  inspect_from: { type: string, title: First inspection, format: date }
+  inspect_every: { type: string, title: "Inspect every (month, 3 months, year)" }
+repeat: { from: inspect_from, every: inspect_every }

@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: the date goes to whose turn it is and the turn passes on
+    inputs: { task: HTSK-1, "on": "2027-03-01" }
+    records: { household-task: [ { title: Bins, first_on: "2027-01-04", every: week, who: Ada, turns: "Bo, Cy" } ] }
+    expect:
+      path: [get, have, make, turn]
+      records: { household-task: [ { id: HTSK-1, who: Bo, turns: "Cy, Ada" }, { id: HTSK-2, who: Ada, next_on: "2027-03-01", series: HTSK-1 } ] }
+  - name: a chore without turns only gets its date
+    inputs: { task: HTSK-1, "on": "2027-03-01" }
+    records: { household-task: [ { title: Filter, type: maintenance, first_on: "2027-03-01", every: 3 months } ] }
+    expect:
+      skipped: [turn]
+      records: { household-task: [ { id: HTSK-1 }, { id: HTSK-2, type: maintenance } ] }

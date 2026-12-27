@@ -1,0 +1,16 @@
+version: 1
+title: Inspections
+prefix: INSP
+personal: [body]
+keep_for: 1095d   # set your own period
+statuses:
+  - { id: planned }
+  - { id: done, done: true }
+  - { id: cancelled, done: true }
+fields:
+  unit: { type: link, kind: rental-unit }
+  "on": { type: string, title: Date, format: date, deadline: true }
+  done_on: { type: string, title: Done on, format: date }
+  findings: { type: string, format: multiline, personal: true }
+  date_of: { type: string, title: Date of }
+  asked_on: { type: string, title: Last asked, format: date }

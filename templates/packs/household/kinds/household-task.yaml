@@ -1,4 +1,7 @@
-# Add your chores and upkeep with `openflow record new household-task title="Bins" next_on=2027-01-08 every_days=7`.
+# A chore that comes round: `openflow record new household-task title="Bins" first_on=2027-01-08 every=week`.
+# Each of its dates gets a record of its own, linked by `series`, which keeps who did it. With `who` and `turns`,
+# each date goes to the next name. A one-off takes `next_on` alone.
+# `every_days` is from before 1.2: the flow household-repeats turns such a chore over.
 version: 1
 title: Chores and upkeep
 prefix: HTSK
@@ -13,4 +16,11 @@ fields:
   next_on: { type: string, title: Next, format: date, deadline: true }
   every_days: { type: number, title: Every (days) }
   last_done: { type: string, title: Last done, format: date }
+  first_on: { type: string, title: First date of a repeating chore, format: date }
+  every: { type: string, title: "Every (day, week, 2 weeks, month, 3 months, year)" }
+  until: { type: string, title: Last date, format: date }
+  series: { type: link, kind: household-task, title: Repeating chore }
+  date_of: { type: string, title: Date of }
   asked_on: { type: string, title: Last asked, format: date }
+  repeat_asked_on: { type: string, title: Asked about repeating, format: date }
+repeat: { from: first_on, every: every, until: until }

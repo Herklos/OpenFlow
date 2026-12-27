@@ -30,7 +30,7 @@ nodes:
     fields:
       amount: { type: number, format: money, unit: EUR, default: "{{ nodes.read.output.amount }}" }
       due_on: { type: string, title: Due, format: date, default: "{{ nodes.read.output.due_on }}" }
-      repeats: { type: string, enum: [never, monthly, quarterly, yearly], default: never }
+      every: { type: string, title: Repeats every, enum: [once, week, month, "3 months", year], default: once }
     options:
       - { id: add, label: Add it, requires: [amount, due_on] }
       - { id: ignore, label: Do not add, recommended: true }
@@ -43,10 +43,26 @@ nodes:
       payee: "{{ nodes.read.output.payee }}"
       amount: "{{ nodes.confirm.output.fields.amount }}"
       due_on: "{{ nodes.confirm.output.fields.due_on }}"
-      repeats: "{{ nodes.confirm.output.fields.repeats }}"
     body: "File: {{ inputs.path }}"
+  standing:
+    type: record
+    action: create
+    kind: household-bill
+    fields:
+      title: "{{ or(nodes.read.output.payee, inputs.path) }}"
+      payee: "{{ nodes.read.output.payee }}"
+      amount: "{{ nodes.confirm.output.fields.amount }}"
+      first_on: "{{ nodes.confirm.output.fields.due_on }}"
+      every: "{{ nodes.confirm.output.fields.every }}"
+    body: "File: {{ inputs.path }}"
+  first:
+    type: flow
+    flow: household-bill-date
+    inputs: { bill: "{{ nodes.standing.output.id }}", on: "{{ nodes.confirm.output.fields.due_on }}" }
 edges:
   - read -> same -> confirm
-  - { from: confirm, to: save, when: "output.choice == 'add'" }
+  - { from: confirm, to: save, when: "output.choice == 'add' && output.fields.every == 'once'" }
+  - { from: confirm, to: standing, when: "output.choice == 'add' && output.fields.every != 'once'" }
+  - standing -> first
 outputs:
-  bill: nodes.save.output.id
+  bill: "{{ or(nodes.save.output.id, nodes.standing.output.id) }}"

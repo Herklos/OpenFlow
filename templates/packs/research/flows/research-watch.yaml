@@ -1,6 +1,6 @@
 version: 1
 title: Watch a subject
-description: Each Monday, for every watched question that is due, say what was added since and remind a person to run its searches again. The answer changes only when a person writes a new review.
+description: For questions not yet turned over to fixed dates (research-repeats). Each Monday, for every one that is due, say what was added since and remind a person to run its searches again. The answer changes only when a person writes a new review.
 triggers:
   - { type: schedule, cron: "0 8 * * 1" }
 nodes:
@@ -8,7 +8,7 @@ nodes:
     type: record
     action: find
     kind: question
-    where: "record.status == 'watching' && (!record.next_check || record.next_check <= today())"
+    where: "record.status == 'watching' && !record.check_from && (!record.next_check || record.next_check <= today())"
   # To search by itself, add a `tool` (or `http`) node here that queries your search service with each
   # question's `searches` and saves new results into research/sources/<question id>/.
   new:

@@ -72,7 +72,9 @@ nodes:
     fields:
       status: "{{ nodes.approve.output.choice == 'watch' ? 'watching' : 'answered' }}"
       confidence: "{{ nodes.approve.output.fields.confidence }}"
-      next_check: "{{ nodes.approve.output.choice == 'watch' ? add_days(today(), default(nodes.get.output.fields.every_days, 30)) : '' }}"
+      next_check: ""
+      check_from: "{{ nodes.approve.output.choice == 'watch' ? add_days(today(), default(nodes.get.output.fields.every_days, 30)) : '' }}"
+      every: "{{ nodes.approve.output.choice == 'watch' ? default(nodes.get.output.fields.every_days, 30) + ' days' : '' }}"
     body: "{{ nodes.write.output.answer }}"
   open: { type: set, values: { accepted: false } }
 edges:

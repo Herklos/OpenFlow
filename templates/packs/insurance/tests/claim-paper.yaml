@@ -12,3 +12,12 @@ cases:
     records: { insurance-claim: [ { title: Pipe } ] }
     expect:
       skipped: [note]
+  - name: an unreadable amount on a scan is read off by the person
+    inputs: { claim: ICLM-1, path: inbox/insurance/receipt.jpg }
+    records: { insurance-claim: [ { title: Pipe } ] }
+    nodes:
+      read: { output: { text: "Pump ###", scanned: true, ocr: true } }
+      describe: { output: { kind: receipt, description: Receipt for a pump, uncertain: [amount] } }
+      check: { choice: keep, fields: { description: Receipt for a pump, amount: 80 } }
+    expect:
+      path: [claim, read, describe, check, note]

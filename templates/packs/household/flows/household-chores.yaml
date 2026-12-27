@@ -1,6 +1,6 @@
 version: 1
 title: Chores and upkeep that are due
-description: Each day, ask who did the chores and upkeep that are due, and set the next date. With names in "then in turn", it passes to the next one. It ends quietly when nothing is due.
+description: Each day, ask who did the chores and upkeep that are due. A repeating chore is asked about two days ahead, so it can be done early. It ends quietly when nothing is due.
 triggers:
   - { type: schedule, every: 1d }
 nodes:
@@ -8,7 +8,7 @@ nodes:
     type: record
     action: find
     kind: household-task
-    where: "record.status == 'active' && record.next_on && record.next_on <= today() && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
+    where: "record.status == 'active' && record.next_on && !record.first_on && record.next_on <= add_days(today(), record.series ? 2 : 0) && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
     sort: next_on
   mark:
     type: record

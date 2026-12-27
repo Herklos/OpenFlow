@@ -1,14 +1,17 @@
 version: 1
 title: Property
-description: Units, leases and repairs. A person decides on each.
+description: Units, leases, rent, inspections and repairs. A person decides on each.
 color: "#a16207"
-flows: [property-request, property-overdue, property-renewals, property-renewal, property-repair-done]
+flows: [property-request, property-overdue, property-renewals, property-renewal, property-repair-done, property-rent-date, property-rent, property-inspection-date, property-inspections]
 screens:
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: ends, width: half }, { screen: repairs } ] }
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: ends, width: half }, { screen: rent }, { screen: repairs } ] }
   - { id: repairs, type: records, title: Repairs, kind: repair-request, view: board }
   - { id: ends, type: records, title: Lease ends, kind: lease, view: calendar, date_field: ends }
   - { id: tenancies, type: records, title: Tenancies, kind: lease, view: calendar, date_field: starts, until: ends }
   - { id: leases, type: records, title: Leases, kind: lease, view: table, columns: [unit, tenant, rent, ends, notice_by] }
+  - { id: rent, type: records, title: Rent by date, kind: rent-payment, view: calendar, date_field: due_on }
+  - { id: payments, type: records, title: Rent received or owed, kind: rent-payment, view: table, columns: [status, lease, amount, due_on, received, paid_on] }
+  - { id: inspections, type: records, title: Inspections, kind: inspection, view: table, columns: [status, unit, on, done_on] }
   - { id: units, type: records, title: Units, kind: rental-unit, view: table, columns: [address, rent] }
   - { id: add, type: form, title: New repair request, flow: property-request, submit: Sort it }
   - { id: needs, type: needs }

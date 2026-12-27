@@ -1,0 +1,25 @@
+version: 1
+title: One class date
+description: Make the record of one class of a course, six days ahead, so that it can be cancelled or moved.
+inputs:
+  course: { type: string, title: Course, kind: course, when: "record.first_class", required: true }
+  "on": { type: string, title: Class date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: course, before: 6d, inputs: { course: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: course, record: "{{ inputs.course }}", required: true }
+  have: { type: record, action: find, kind: course-session, where: "record.date_of == inputs.course + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: course-session
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      course: "{{ inputs.course }}"
+      "on": "{{ inputs.on }}"
+      date_of: "{{ inputs.course }} {{ inputs.on }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.first_class && nodes.get.output.status != 'finished'" }
+outputs:
+  made: nodes.make.output.id

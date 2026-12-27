@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: a rent date gets its own record
+    inputs: { lease: LSE-1, "on": "2027-03-01" }
+    records: { lease: [ { title: Flat 2, rent: 900, rent_from: "2027-01-01", rent_every: month } ] }
+    expect:
+      path: [get, have, make]
+      records: { rent-payment: [ { id: RENT-1, lease: LSE-1, amount: 900, due_on: "2027-03-01", status: due } ] }
+  - name: not made twice
+    inputs: { lease: LSE-1, "on": "2027-03-01" }
+    records: { lease: [ { title: Flat 2, rent_from: "2027-01-01", rent_every: month } ], rent-payment: [ { title: March, date_of: "LSE-1 2027-03-01", status: paid } ] }
+    expect:
+      skipped: [make]

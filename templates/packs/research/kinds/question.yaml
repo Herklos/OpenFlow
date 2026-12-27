@@ -15,3 +15,8 @@ fields:
   decision: { type: string, title: Option chosen }
   every_days: { type: number, title: Look again every (days), default: 30 }
   next_check: { type: string, title: Look again on, format: date, deadline: true }
+  check_from: { type: string, title: First look again, format: date }
+  every: { type: string, title: "Look again every (week, month, 30 days)" }
+  repeat_asked_on: { type: string, title: Asked about repeating, format: date }
+# `every_days` is what a new watch starts from; `next_check` is from before 1.1 (see the flow research-repeats).
+repeat: { from: check_from, every: every }

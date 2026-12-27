@@ -1,0 +1,86 @@
+version: 1
+title: Turn old repeating bills and chores over
+description: For bills with "repeats" and chores with "every (days)" from before 1.2. It asks once; with your yes, each gets a first date and a rhythm, and a record for each date. It ends quietly when there is none.
+inputs:
+  all: { type: boolean, title: Ask again about those you left as they were, default: false }
+triggers:
+  - { type: schedule, every: 1d }
+nodes:
+  bills:
+    type: record
+    action: find
+    kind: household-bill
+    where: "record.status == 'to-pay' && record.repeats && record.repeats != 'never' && record.due_on && !record.first_on && !record.series && (inputs.all || !record.repeat_asked_on)"
+  tasks:
+    type: record
+    action: find
+    kind: household-task
+    where: "record.status == 'active' && record.every_days && record.next_on && !record.first_on && !record.series && (inputs.all || !record.repeat_asked_on)"
+  seen_bills: { type: record, action: update, kind: household-bill, record: "{{ item.id }}", for_each: { items: nodes.bills.output, max_parallel: 1 }, fields: { repeat_asked_on: "{{ today() }}" } }
+  seen_tasks: { type: record, action: update, kind: household-task, record: "{{ item.id }}", for_each: { items: nodes.tasks.output, max_parallel: 1 }, fields: { repeat_asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      These repeat the old way: the next date is set when you answer. Turned over, each has fixed dates from the one below, and each date keeps its own record. Doing something late then no longer moves the later dates.
+      {{ lines(nodes.bills.output, '- {id} {title}: {fields.repeats}, from {fields.due_on:date}') }}
+      {{ lines(nodes.tasks.output, '- {id} {title}: every {fields.every_days} days, from {fields.next_on:date}') }}
+    options:
+      - { id: turn, label: Turn them over }
+      - { id: keep, label: Leave them as they are, recommended: true }
+  bill:
+    type: record
+    action: update
+    kind: household-bill
+    record: "{{ item.id }}"
+    for_each: { items: nodes.bills.output, max_parallel: 1 }
+    fields:
+      first_on: "{{ item.fields.due_on }}"
+      every: "{{ item.fields.repeats == 'monthly' ? 'month' : item.fields.repeats == 'quarterly' ? '3 months' : 'year' }}"
+      due_on: ""
+  bill_date:
+    type: flow
+    flow: household-bill-date
+    for_each: { items: nodes.bills.output, max_parallel: 1 }
+    inputs: { bill: "{{ item.id }}", "on": "{{ item.fields.due_on }}" }
+  bill_said:
+    type: record
+    action: note
+    kind: household-bill
+    record: "{{ item.id }}"
+    for_each: { items: nodes.bills.output, max_parallel: 1 }
+    text: "Turned over: was \"repeats {{ item.fields.repeats }}\", due {{ item.fields.due_on }}. Now comes round from that date; {{ nodes.bill_date.output[index].made }} is the record of it."
+  task:
+    type: record
+    action: update
+    kind: household-task
+    record: "{{ item.id }}"
+    for_each: { items: nodes.tasks.output, max_parallel: 1 }
+    fields:
+      first_on: "{{ item.fields.next_on }}"
+      every: "{{ item.fields.every_days == 7 ? 'week' : item.fields.every_days + ' days' }}"
+      next_on: ""
+  task_date:
+    type: flow
+    flow: household-task-date
+    for_each: { items: nodes.tasks.output, max_parallel: 1 }
+    inputs: { task: "{{ item.id }}", "on": "{{ item.fields.next_on }}" }
+  task_said:
+    type: record
+    action: note
+    kind: household-task
+    record: "{{ item.id }}"
+    for_each: { items: nodes.tasks.output, max_parallel: 1 }
+    text: "Turned over: was every {{ item.fields.every_days }} days, next {{ item.fields.next_on }}. Now fixed dates from that day; {{ nodes.task_date.output[index].made }} is the record of it."
+  changed:
+    type: set
+    values:
+      text: |
+        {{ lines(nodes.bills.output, '- {id} {title}: now comes round from {fields.due_on:date}') }}
+        {{ lines(nodes.tasks.output, '- {id} {title}: now comes round from {fields.next_on:date}') }}
+edges:
+  - bills -> tasks -> seen_bills -> seen_tasks
+  - { from: seen_tasks, to: ask, when: "len(nodes.bills.output) + len(nodes.tasks.output) > 0" }
+  - { from: ask, to: bill, when: "output.choice == 'turn'" }
+  - bill -> bill_date -> bill_said -> task -> task_date -> task_said -> changed
+outputs:
+  changed: nodes.changed.output.text

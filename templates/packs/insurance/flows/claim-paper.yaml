@@ -21,18 +21,23 @@ nodes:
         amount: { type: number }
         date: { type: string, format: date }
         unclear: { type: string }
+        uncertain: { type: array, items: { type: string } }
   check:
     type: human
     show: ["{{ inputs.path }}"]
     prompt: |
-      {{ inputs.path }} for {{ inputs.claim }}: {{ nodes.describe.output.kind }}{{ nodes.describe.output.amount ? ', amount ' + nodes.describe.output.amount : '' }}
+      {{ inputs.path }} for {{ inputs.claim }}: {{ nodes.describe.output.kind }}
+      {{ nodes.read.output.ocr ? 'The text of this file was read by a machine (OCR): compare it with the picture.' : '' }}
+      {{ len(nodes.describe.output.uncertain) ? 'NOT SURE OF: ' + join(nodes.describe.output.uncertain, ', ') + '. Read these off the file yourself.' : '' }}
       {{ nodes.describe.output.unclear }}
     fields:
+      amount: { type: number, title: Amount shown, default: "{{ 'amount' in or(nodes.describe.output.uncertain, []) ? null : nodes.describe.output.amount }}" }
+      date: { type: string, title: Date shown, format: date, default: "{{ 'date' in or(nodes.describe.output.uncertain, []) ? null : nodes.describe.output.date }}" }
       description: { type: string, title: What it shows, format: multiline, default: "{{ nodes.describe.output.description }}", personal: true }
     options:
       - { id: keep, label: Keep on the claim, requires: [description] }
       - { id: skip, label: Do not keep, recommended: true }
-  note: { type: record, action: note, kind: insurance-claim, record: "{{ inputs.claim }}", text: "Paper: {{ inputs.path }} ({{ nodes.describe.output.kind }}). {{ nodes.check.output.fields.description }}" }
+  note: { type: record, action: note, kind: insurance-claim, record: "{{ inputs.claim }}", text: "Paper: {{ inputs.path }} ({{ nodes.describe.output.kind }}){{ nodes.check.output.fields.date ? ', dated ' + nodes.check.output.fields.date : '' }}{{ nodes.check.output.fields.amount ? ', amount ' + nodes.check.output.fields.amount : '' }}. {{ nodes.check.output.fields.description }}" }
 edges:
   - claim -> read -> describe -> check
   - { from: check, to: note, when: "output.choice == 'keep'" }

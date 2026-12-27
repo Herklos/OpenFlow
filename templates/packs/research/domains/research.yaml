@@ -2,7 +2,7 @@ version: 1
 title: Research
 description: Questions, the sources behind them, and what a person concluded.
 color: "#1d4ed8"
-flows: [research-plan, research-source, research-review, research-compare, research-watch]
+flows: [research-plan, research-source, research-review, research-compare, research-watch, research-check, research-repeats]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: checks, width: half }, { screen: questions } ] }
   - { id: questions, type: records, title: Questions, kind: question, view: board }
@@ -13,4 +13,4 @@ screens:
   - { id: compare, type: form, title: Compare options, flow: research-compare, submit: Compare }
   - { id: needs, type: needs }
   - { id: reviews, type: documents, title: Reviews, flows: [research-review], value: nodes.write.output.answer, name: nodes.get.output.title, format: markdown }
-  - { id: checks, type: records, title: Next checks, kind: question, view: calendar, date_field: next_check, where: "record.status == 'watching'" }
+  - { id: checks, type: records, title: Next checks, kind: question, view: calendar, date_field: check_from, where: "record.status == 'watching'" }

@@ -1,0 +1,16 @@
+# The review of one date. Its status says whether that review was done, and `result` what was found.
+version: 1
+title: Reviews by date
+prefix: ASRV
+statuses:
+  - { id: open }
+  - { id: done, done: true }
+  - { id: skipped, done: true }
+fields:
+  asset: { type: link, kind: it-asset }
+  due: { type: string, format: date, deadline: true }
+  done_on: { type: string, title: Done on, format: date }
+  result: { type: string }
+  actions: { type: string, format: multiline }
+  date_of: { type: string, title: Date of }
+  asked_on: { type: string, title: Last asked, format: date }

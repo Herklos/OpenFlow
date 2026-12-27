@@ -1,0 +1,29 @@
+version: 1
+title: One date of a repeating job
+description: Make the job of one date of a repeating job, six days ahead. It shows in the morning plan; you move it for the weather and record it as done or not.
+inputs:
+  job: { type: string, title: Repeating job, kind: farm-job, when: "record.first_on", required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: farm-job, before: 6d, inputs: { job: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: farm-job, record: "{{ inputs.job }}", required: true }
+  have: { type: record, action: find, kind: farm-job, where: "record.date_of == inputs.job + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: farm-job
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      plot: "{{ nodes.get.output.fields.plot }}"
+      type: "{{ nodes.get.output.fields.type }}"
+      product: "{{ nodes.get.output.fields.product }}"
+      needs_weather: "{{ nodes.get.output.fields.needs_weather }}"
+      planned_for: "{{ inputs.on }}"
+      series: "{{ inputs.job }}"
+      date_of: "{{ inputs.job }} {{ inputs.on }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.first_on && nodes.get.output.status == 'planned'" }
+outputs:
+  made: nodes.make.output.id

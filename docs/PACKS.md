@@ -64,6 +64,8 @@ The mock answers with `mock` for each required text, `0` for a number, the first
 ## Patterns
 
 - One question per item: a parent flow with `find` and then a `flow` node with `for_each` over a child flow that takes a record id. `chase-late` and `chase-invoice`.
+- Something that comes round: give the standing record `repeat:` and an `occurrence` trigger whose flow makes one dated record (`series` or a link, and `date_of: "<id> <date>"` so it is made once). Questions, reminders and "was March done" all use that record. Never move a "next date" on. Keep `before` under `7d`: a date whose moment passed more than a week ago starts nothing. Old records are turned over by a flow that asks once (`household-repeats`).
+- A scan: show the file, take `uncertain: [field]` from the agent, name those in the question, leave an unsure value empty for the person, and say when `ocr` is set that a machine read the text.
 - A schedule that asks a person must not ask again tomorrow: write a mark on the record before the question (`chased_on`), and put `once` on the `for_each`. `once` counts an item only after it finished, so it does not cover a question still open.
 - Do something once per record: `for_each: { items: nodes.solved.output, once: item.id }`.
 - "Again, with this remark": a loop edge from the question back to the agent, which reads `nodes.<ask>.output.note`, and `on: exhausted`. `ticket-reply`.

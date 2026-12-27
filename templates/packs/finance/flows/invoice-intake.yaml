@@ -23,6 +23,7 @@ nodes:
         date: { type: string, format: date }
         due: { type: string, format: date }
         concerns: { type: string }
+        uncertain: { type: array, items: { type: string } }
         lines:
           type: array
           items:
@@ -63,15 +64,17 @@ nodes:
     prompt: |
       {{ nodes.save.output.id }}: {{ nodes.read.output.supplier }} asks {{ money(nodes.read.output.amount, nodes.read.output.currency) }}, invoice {{ nodes.read.output.number }}, due {{ is_date(nodes.read.output.due) ? day(nodes.read.output.due) : or(nodes.read.output.due, 'not stated') }}.
       File: {{ inputs.path }}
+      {{ nodes.doc.output.ocr ? 'The text of this file was read by a machine (OCR): compare every figure with the picture.' : '' }}
+      {{ len(nodes.read.output.uncertain) ? 'NOT SURE OF: ' + join(nodes.read.output.uncertain, ', ') + '. Read these off the file yourself.' : '' }}
       {{ len(nodes.suppliers.output) == 0 ? 'NEW SUPPLIER: check who they are and their bank details.' : '' }}
       {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE of ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
       {{ nodes.read.output.concerns }}
       Check the total and the lines against the file. Approve it for payment?
     fields:
-      amount: { type: number, title: Total, default: "{{ nodes.read.output.amount }}" }
+      amount: { type: number, title: Total, default: "{{ 'amount' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.amount }}" }
       lines: { type: table, title: Lines, columns: { item: string, qty: number, amount: number }, default: "{{ nodes.read.output.lines }}" }
     options:
-      - { id: approve, label: Approve for payment }
+      - { id: approve, label: Approve for payment, requires: [amount] }
       - { id: refuse, label: Refuse, recommended: true }
     due: 3d
   approved:

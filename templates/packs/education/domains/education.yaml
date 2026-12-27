@@ -2,12 +2,14 @@ version: 1
 title: Teaching
 description: Courses, lessons and marked work. The teacher decides.
 color: "#b45309"
-flows: [course-plan, course-lesson, course-exercises, course-mark, course-prepare]
+flows: [course-plan, course-lesson, course-exercises, course-mark, course-prepare, course-session-date, course-sessions]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: lessons } ] }
   - { id: courses, type: records, title: Courses, kind: course, view: board }
   - { id: lessons, type: records, title: Lessons, kind: lesson, view: board }
   - { id: dates, type: records, title: Lesson dates, kind: lesson, view: calendar, date_field: date }
+  - { id: classes, type: records, title: Classes, kind: course-session, view: calendar, date_field: "on" }
+  - { id: attendance, type: records, title: Classes held and cancelled, kind: course-session, view: table, columns: [status, course, "on", reason] }
   - { id: marks, type: records, title: Marks, kind: submission, view: table, columns: [course, student, assessment, mark, status] }
   - { id: new, type: form, title: Plan a course, flow: course-plan, submit: Draft the plan }
   - { id: lesson, type: form, title: Write a lesson, flow: course-lesson, submit: Write it }

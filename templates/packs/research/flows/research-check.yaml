@@ -1,0 +1,42 @@
+version: 1
+title: Look at a watched question again
+description: On each date of a watched question, say what was added since and remind a person to run its searches. A note on the question keeps whether it was done. The answer changes only when a person writes a new review.
+inputs:
+  question: { type: string, title: Question, kind: question, when: "record.check_from", required: true }
+  "on": { type: string, title: Date of the look, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: question, inputs: { question: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  due: { type: record, action: find, kind: question, where: "record.id == inputs.question && record.status == 'watching'" }
+  # To search by itself, add a `tool` (or `http`) node here, as in research-watch.
+  new:
+    type: record
+    action: find
+    kind: source
+    where: "record.question == inputs.question && days_between(date(record.created_at), today()) <= 35"
+  digest:
+    type: agent
+    model: writer
+    prompt_file: research-digest.md
+  tell:
+    type: human
+    prompt: |
+      {{ inputs.question }} {{ nodes.due.output[0].title }}: due for another look on {{ day(inputs.on) }}. Run its searches.
+      {{ len(nodes.new.output) == 0 ? 'No source was added in the last 35 days.' : '' }}
+      {{ nodes.digest.output.text }}
+    options:
+      - { id: looked, label: Searches run }
+      - { id: skipped, label: Not this time, recommended: true }
+  log:
+    type: record
+    action: note
+    kind: question
+    record: "{{ inputs.question }}"
+    text: "Look of {{ inputs.on }}: {{ nodes.tell.output.choice == 'looked' ? 'searches run on ' + today() : 'not run' }}."
+edges:
+  - { from: due, to: new, when: "len(output) > 0" }
+  - { from: new, to: digest, when: "len(output) > 0" }
+  - { from: new, to: tell, when: "len(output) == 0" }
+  - digest -> tell -> log
+outputs:
+  choice: nodes.tell.output.choice

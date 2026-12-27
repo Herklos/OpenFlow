@@ -1,3 +1,5 @@
+# A job that comes round (a weekly check, a yearly soil test) is one record with `first_on` and `every`; each of
+# its dates gets a job of its own, linked by `series`, which is planned, moved and recorded like any other.
 # The done jobs are the treatment and harvest record: check which fields your rules and buyers ask for.
 version: 1
 title: Field jobs
@@ -20,3 +22,9 @@ fields:
   harvest_from: { type: string, title: No harvest before, format: date, description: "From the product label" }
   operator: { type: string, personal: true }
   conditions: { type: string, title: Weather at the time }
+  first_on: { type: string, title: First date of a repeating job, format: date }
+  every: { type: string, title: "Every (week, 2 weeks, month, 3 months, year)" }
+  until: { type: string, title: Last date, format: date }
+  series: { type: link, kind: farm-job, title: Repeating job }
+  date_of: { type: string, title: Date of }
+repeat: { from: first_on, every: every, until: until }

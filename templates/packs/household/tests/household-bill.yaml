@@ -5,13 +5,22 @@ cases:
     records: { household-bill: [] }
     nodes:
       read: { output: { payee: Water Co, amount: 30, due_on: "2027-02-01" } }
-      confirm: { choice: add, fields: { amount: 30, due_on: "2027-02-01", repeats: quarterly } }
+      confirm: { choice: add, fields: { amount: 30, due_on: "2027-02-01", every: once } }
     expect:
       path: [read, same, confirm, save]
-      records: { household-bill: [ { id: BILL-1, payee: Water Co, repeats: quarterly, status: to-pay } ] }
+      records: { household-bill: [ { id: BILL-1, payee: Water Co, status: to-pay } ] }
   - name: not added by default
     inputs: { path: inbox/bills/a.pdf }
     records: { household-bill: [] }
     expect:
       skipped: [save]
       records: { household-bill: [] }
+  - name: a repeating bill keeps its standing record and the first date
+    inputs: { path: inbox/bills/a.pdf }
+    records: { household-bill: [] }
+    nodes:
+      read: { output: { payee: Water Co, amount: 30, due_on: "2027-02-01" } }
+      confirm: { choice: add, fields: { amount: 30, due_on: "2027-02-01", every: 3 months } }
+    expect:
+      path: [read, same, confirm, standing, first]
+      records: { household-bill: [ { id: BILL-1, first_on: "2027-02-01", every: 3 months } ] }

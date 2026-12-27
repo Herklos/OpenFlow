@@ -1,0 +1,56 @@
+version: 1
+title: Turn review dates into repeating ones
+description: For assets from before 1.1, whose next review date a flow moved on. It asks once; with your yes, each keeps fixed review dates and a record for each. It ends quietly when there is none.
+inputs:
+  all: { type: boolean, title: Ask again about those you left as they were, default: false }
+triggers:
+  - { type: schedule, every: 1d }
+nodes:
+  old:
+    type: record
+    action: find
+    kind: it-asset
+    where: "record.status != 'retired' && record.reviewed_on && record.review_due && !record.review_from && (inputs.all || !record.repeat_asked_on)"
+  seen: { type: record, action: update, kind: it-asset, record: "{{ item.id }}", for_each: { items: nodes.old.output, max_parallel: 1 }, fields: { repeat_asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      Until now each review set the next date. Turned over, the dates are fixed from the one below, every 3 months for a high criticality and every 6 months otherwise, and each date keeps its own record.
+      {{ lines(nodes.old.output, '- {id} {title} ({fields.criticality}): from {fields.review_due:date}') }}
+    options:
+      - { id: turn, label: Turn them over }
+      - { id: keep, label: Leave them as they are, recommended: true }
+  turn:
+    type: record
+    action: update
+    kind: it-asset
+    record: "{{ item.id }}"
+    for_each: { items: nodes.old.output, max_parallel: 1 }
+    fields:
+      review_from: "{{ item.fields.review_due }}"
+      every: "{{ item.fields.criticality == 'high' ? '3 months' : '6 months' }}"
+      review_due: ""
+  date:
+    type: flow
+    flow: ops-review-date
+    for_each: { items: nodes.old.output, max_parallel: 1 }
+    inputs: { asset: "{{ item.id }}", "on": "{{ item.fields.review_due }}" }
+  said:
+    type: record
+    action: note
+    kind: it-asset
+    record: "{{ item.id }}"
+    for_each: { items: nodes.old.output, max_parallel: 1 }
+    text: "Turned over: the next review was {{ item.fields.review_due }}. Now {{ item.fields.criticality == 'high' ? 'every 3 months' : 'every 6 months' }} from that day; {{ nodes.date.output[index].made }} is the record of it."
+  changed:
+    type: set
+    values:
+      text: |
+        {{ lines(nodes.old.output, '- {id} {title}: review dates now fixed from {fields.review_due:date}') }}
+edges:
+  - old -> seen
+  - { from: seen, to: ask, when: "len(nodes.old.output) > 0" }
+  - { from: ask, to: turn, when: "output.choice == 'turn'" }
+  - turn -> date -> said -> changed
+outputs:
+  changed: nodes.changed.output.text

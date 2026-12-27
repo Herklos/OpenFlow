@@ -1,0 +1,36 @@
+version: 1
+title: One date of a repeating chore
+description: Make the record of one date of a repeating chore, and pass the turn to the next name. household-chores asks about it.
+inputs:
+  task: { type: string, title: Repeating chore, kind: household-task, when: "record.first_on", required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: household-task, before: 2d, inputs: { task: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: household-task, record: "{{ inputs.task }}", required: true }
+  have: { type: record, action: find, kind: household-task, where: "record.date_of == inputs.task + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: household-task
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      type: "{{ nodes.get.output.fields.type }}"
+      who: "{{ nodes.get.output.fields.who }}"
+      next_on: "{{ inputs.on }}"
+      series: "{{ inputs.task }}"
+      date_of: "{{ inputs.task }} {{ inputs.on }}"
+  turn:
+    type: record
+    action: update
+    kind: household-task
+    record: "{{ inputs.task }}"
+    fields:
+      who: "{{ first(split(replace(nodes.get.output.fields.turns, ', ', ','), ',')) }}"
+      turns: "{{ join(concat(slice(split(replace(nodes.get.output.fields.turns, ', ', ','), ','), 1), [nodes.get.output.fields.who]), ', ') }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.first_on && nodes.get.output.status == 'active'" }
+  - { from: make, to: turn, when: "nodes.get.output.fields.who && nodes.get.output.fields.turns" }
+outputs:
+  made: nodes.make.output.id

@@ -1,0 +1,18 @@
+# The rent of one date. "Was the rent of March paid" is the status of that record.
+version: 1
+title: Rent dates
+prefix: RENT
+personal: [title, body]
+keep_for: 2190d   # set what your law asks you to keep
+statuses:
+  - { id: due }
+  - { id: paid, done: true }
+  - { id: waived, title: Not to be paid, done: true }
+fields:
+  lease: { type: link, kind: lease }
+  amount: { type: number }
+  due_on: { type: string, title: Due, format: date, deadline: true }
+  received: { type: number, title: Received so far }
+  paid_on: { type: string, title: Paid in full on, format: date }
+  date_of: { type: string, title: Date of }
+  asked_on: { type: string, title: Last asked, format: date }

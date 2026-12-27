@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: done with findings
+    now: 2027-03-15T09:00
+    records: { inspection: [ { title: Flat 2, "on": "2027-03-15" } ] }
+    nodes:
+      ask: { choice: done, fields: { findings: Tap drips } }
+    expect:
+      path: [due, mark, ask, update, log]
+      records: { inspection: [ { id: INSP-1, status: done, findings: Tap drips, done_on: "2027-03-15" } ] }
+  - name: moved to another day
+    now: 2027-03-15T09:00
+    records: { inspection: [ { title: Flat 2, "on": "2027-03-15" } ] }
+    nodes:
+      ask: { choice: moved, fields: { move_to: "2027-03-22" } }
+    expect:
+      records: { inspection: [ { id: INSP-1, status: planned, "on": "2027-03-22" } ] }
+  - name: cancelled with the reason
+    now: 2027-03-15T09:00
+    records: { inspection: [ { title: Flat 2, "on": "2027-03-15" } ] }
+    nodes:
+      ask: { choice: cancelled, fields: { findings: Tenant ill } }
+    expect:
+      records: { inspection: [ { id: INSP-1, status: cancelled } ] }

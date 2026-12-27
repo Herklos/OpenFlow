@@ -2,11 +2,12 @@ version: 1
 title: Farm
 description: Plots, jobs, records and stock. The farmer decides.
 color: "#4d7c0f"
-flows: [farm-plan-job, farm-day, farm-job-done, farm-harvest, farm-delivery]
+flows: [farm-plan-job, farm-day, farm-job-done, farm-harvest, farm-delivery, farm-job-date]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: calendar, width: half }, { screen: jobs } ] }
   - { id: jobs, type: records, title: Jobs, kind: farm-job, view: board }
   - { id: calendar, type: records, title: Planned jobs, kind: farm-job, view: calendar, date_field: planned_for, where: "record.status == 'planned'" }
+  - { id: repeating, type: records, title: Repeating jobs by date, kind: farm-job, view: calendar, date_field: first_on, where: "record.status == 'planned' && record.first_on" }
   - { id: register, type: records, title: Field record, kind: farm-job, view: table, columns: [done_on, plot, type, product, dose, quantity, unit, harvest_from, conditions], where: "record.status == 'done'" }
   - { id: plots, type: records, title: Plots, kind: farm-plot, view: table, columns: [title, crop, hectares, sown_on] }
   - { id: stock, type: records, title: Stock, kind: farm-stock, view: table, columns: [title, quantity, unit, reorder_at] }
