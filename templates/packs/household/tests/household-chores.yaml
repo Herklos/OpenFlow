@@ -21,3 +21,11 @@ cases:
     records: { household-task: [ { title: Bins, next_on: "2027-03-01", every_days: 7 } ] }
     expect:
       records: { household-task: [ { id: HTSK-1, next_on: "2027-03-01" } ] }
+  - name: a date of a repeating chore can be done early
+    now: 2027-03-06T09:00
+    records: { household-task: [ { title: Bins, first_on: "2027-03-01", every: week }, { title: "Bins, 8 March", next_on: "2027-03-08", series: HTSK-1 } ] }
+    nodes:
+      ask: { choice: done }
+    expect:
+      outputs: { asked: 1 }
+      records: { household-task: [ { id: HTSK-1, status: active }, { id: HTSK-2, status: finished, last_done: "2027-03-06" } ] }

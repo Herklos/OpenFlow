@@ -21,3 +21,11 @@ cases:
     records: { household-bill: [ { title: Later, amount: 1, due_on: "2027-06-01" } ] }
     expect:
       outputs: { asked: 0 }
+  - name: a late rent is asked about and marked with the day it was paid
+    now: 2027-03-09T09:00
+    records: { household-bill: [ { title: Rent, amount: 500, first_on: "2027-03-01", every: month }, { title: "Rent, 1 March 2027", amount: 500, due_on: "2027-03-01", series: BILL-1 } ] }
+    nodes:
+      ask: { choice: paid, fields: { paid_on: "2027-03-08" } }
+    expect:
+      outputs: { asked: 1 }
+      records: { household-bill: [ { id: BILL-1, status: to-pay }, { id: BILL-2, status: paid, paid_on: "2027-03-08" } ] }

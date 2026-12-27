@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: a yes turns old bills and chores over and says so
+    now: 2027-03-01T09:00
+    records:
+      household-bill: [ { title: Rent, amount: 500, due_on: "2027-03-02", repeats: monthly }, { title: Repair, amount: 80, due_on: "2027-03-03" } ]
+      household-task: [ { title: Bins, next_on: "2027-03-01", every_days: 7 } ]
+    nodes:
+      ask: { choice: turn }
+    expect:
+      path: [bills, tasks, seen_bills, seen_tasks, ask, bill, bill_date, bill_said, task, task_date, task_said, changed]
+      records:
+        household-bill: [ { id: BILL-1, first_on: "2027-03-02", every: month, due_on: "" }, { id: BILL-2, due_on: "2027-03-03" } ]
+        household-task: [ { id: HTSK-1, first_on: "2027-03-01", every: week, next_on: "" } ]
+  - name: left as they are by default and not asked again
+    now: 2027-03-01T09:00
+    records: { household-bill: [ { title: Rent, amount: 500, due_on: "2027-03-02", repeats: monthly } ] }
+    expect:
+      skipped: [bill]
+      records: { household-bill: [ { id: BILL-1, due_on: "2027-03-02", repeat_asked_on: "2027-03-01" } ] }
+  - name: nothing old asks nothing
+    now: 2027-03-01T09:00
+    records: { household-bill: [ { title: Repair, amount: 80, due_on: "2027-03-03" } ] }
+    expect:
+      skipped: [ask, bill]

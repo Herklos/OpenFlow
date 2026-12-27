@@ -1,0 +1,27 @@
+version: 1
+title: One date of a repeating bill
+description: Make the record of one date of a repeating bill, so that it can be paid and looked up. household-due asks about it.
+inputs:
+  bill: { type: string, title: Repeating bill, kind: household-bill, when: "record.first_on", required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: household-bill, before: 5d, inputs: { bill: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: household-bill, record: "{{ inputs.bill }}", required: true }
+  have: { type: record, action: find, kind: household-bill, where: "record.date_of == inputs.bill + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: household-bill
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      payee: "{{ nodes.get.output.fields.payee }}"
+      amount: "{{ nodes.get.output.fields.amount }}"
+      due_on: "{{ inputs.on }}"
+      series: "{{ inputs.bill }}"
+      date_of: "{{ inputs.bill }} {{ inputs.on }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.first_on && nodes.get.output.status == 'to-pay'" }
+outputs:
+  made: nodes.make.output.id

@@ -1,4 +1,7 @@
-# Change `unit` to your currency. A bill that repeats stays on the list with its next date.
+# Change `unit` to your currency.
+# A bill that comes round (rent, a subscription) is one record with `first_on` and `every`. Each of its dates
+# then gets a record of its own, linked by `series`, so that "was March paid" has an answer. Set its status to
+# stopped to end it. `repeats` is from before 1.2: the flow household-repeats turns such a bill over.
 version: 1
 title: Bills
 prefix: BILL
@@ -6,9 +9,18 @@ statuses:
   - { id: to-pay, title: To pay }
   - { id: disputed }
   - { id: paid, done: true }
+  - { id: stopped, title: No longer comes, done: true }
 fields:
   payee: { type: string }
   amount: { type: number, format: money, unit: EUR }
   due_on: { type: string, title: Due, format: date, deadline: true }
   repeats: { type: string, enum: [never, monthly, quarterly, yearly], default: never }
+  paid_on: { type: string, title: Paid on, format: date }
+  first_on: { type: string, title: First date of a repeating bill, format: date }
+  every: { type: string, title: "Every (week, month, 3 months, year)" }
+  until: { type: string, title: Last date, format: date }
+  series: { type: link, kind: household-bill, title: Repeating bill }
+  date_of: { type: string, title: Date of }
   asked_on: { type: string, title: Last asked, format: date }
+  repeat_asked_on: { type: string, title: Asked about repeating, format: date }
+repeat: { from: first_on, every: every, until: until }
