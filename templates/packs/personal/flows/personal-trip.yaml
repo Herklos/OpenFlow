@@ -13,6 +13,7 @@ nodes:
   # To look up prices or timetables, add an `http` (or `tool`) node before `plan` and give it its output.
   plan:
     type: agent
+    access: none
     model: writer
     prompt_file: personal-trip.md
     output:

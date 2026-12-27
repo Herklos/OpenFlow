@@ -8,6 +8,7 @@ nodes:
   get: { type: record, action: get, kind: shipment, record: "{{ inputs.shipment }}", required: true }
   lines:
     type: agent
+    access: none
     model: writer
     prompt_file: logistics-claim-lines.md
     output:
@@ -37,6 +38,7 @@ nodes:
       - { id: none, label: No claim, recommended: true }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: logistics-claim.md
     output:

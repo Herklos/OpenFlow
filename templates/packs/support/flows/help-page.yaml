@@ -7,6 +7,7 @@ nodes:
   get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}", required: true }
   write:
     type: agent
+    access: none
     model: writer
     prompt_file: support-help.md
     output:

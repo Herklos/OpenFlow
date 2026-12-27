@@ -10,6 +10,7 @@ inputs:
 nodes:
   describe:
     type: agent
+    access: none
     model: writer
     prompt_file: quality-describe.md
     output:

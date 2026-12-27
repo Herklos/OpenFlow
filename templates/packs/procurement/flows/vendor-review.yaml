@@ -9,6 +9,7 @@ nodes:
   orders: { type: record, action: find, kind: purchase-request, where: "record.vendor == nodes.get.output.title" }
   summary:
     type: agent
+    access: none
     model: writer
     prompt_file: procurement-review.md
   verdict:

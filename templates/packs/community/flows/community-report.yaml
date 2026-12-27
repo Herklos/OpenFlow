@@ -10,6 +10,7 @@ nodes:
   history: { type: record, action: find, kind: moderation-case, where: "inputs.member && record.member == inputs.member && record.status != 'dismissed' && record.status != 'overturned'" }
   assess:
     type: agent
+    access: none
     model: reviewer
     prompt_file: community-report.md
     output:

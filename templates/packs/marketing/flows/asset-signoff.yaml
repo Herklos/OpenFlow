@@ -8,6 +8,7 @@ nodes:
   campaign: { type: record, action: find, kind: campaign, where: "record.id == nodes.get.output.fields.campaign" }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: marketing-check.md
     output:

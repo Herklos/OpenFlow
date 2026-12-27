@@ -7,6 +7,7 @@ nodes:
   get: { type: record, action: get, kind: claim, record: "{{ inputs.claim }}", required: true }
   how:
     type: agent
+    access: none
     model: reviewer
     prompt_file: journalism-check.md
   verdict:

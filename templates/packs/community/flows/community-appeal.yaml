@@ -9,6 +9,7 @@ nodes:
   rules: { type: file, action: read, glob: "community/rules*.md" }
   assess:
     type: agent
+    access: none
     model: writer
     prompt_file: community-appeal.md
     output:

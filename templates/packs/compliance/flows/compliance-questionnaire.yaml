@@ -10,6 +10,7 @@ nodes:
   exceptions: { type: record, action: find, kind: control-exception, where: "record.status == 'approved'" }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: compliance-answer.md
     knowledge:
@@ -23,6 +24,7 @@ nodes:
         unanswered: { type: string, format: markdown }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: compliance-check.md
     knowledge:

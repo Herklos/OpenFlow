@@ -8,6 +8,7 @@ nodes:
   read: { type: file, action: read, path: "{{ inputs.path }}" }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: production-breakdown.md
     attach: ["{{ nodes.read.output.scanned ? inputs.path : '' }}"]

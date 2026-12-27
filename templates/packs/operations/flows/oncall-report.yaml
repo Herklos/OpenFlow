@@ -31,6 +31,7 @@ nodes:
       waiting_for_approval: "{{ count(nodes.changes.output, 'status', 'proposed') }}"
   write:
     type: agent
+    access: none
     model: writer
     prompt_file: operations-oncall.md
 edges:

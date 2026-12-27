@@ -9,6 +9,7 @@ nodes:
   claim: { type: record, action: get, kind: insurance-claim, record: "{{ nodes.query.output.fields.claim }}", required: true }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: insurance-answer.md
     output:

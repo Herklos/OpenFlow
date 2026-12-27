@@ -13,6 +13,7 @@ nodes:
     values: { count: "{{ len(nodes.arrivals.output) + len(nodes.departures.output) + len(nodes.requests.output) + len(nodes.reviews.output) }}" }
   write:
     type: agent
+    access: none
     model: writer
     prompt_file: hospitality-briefing.md
 edges:

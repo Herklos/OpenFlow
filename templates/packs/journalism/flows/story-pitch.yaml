@@ -7,6 +7,7 @@ inputs:
 nodes:
   weigh:
     type: agent
+    access: none
     model: writer
     prompt_file: journalism-pitch.md
     output:

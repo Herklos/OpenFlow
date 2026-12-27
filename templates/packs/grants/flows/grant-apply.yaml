@@ -10,6 +10,7 @@ nodes:
   projects: { type: file, action: read, glob: "grants/projects/*.md" }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: grants-draft.md
     output:
@@ -20,6 +21,7 @@ nodes:
         missing: { type: string, format: markdown }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: grants-check.md
     output:

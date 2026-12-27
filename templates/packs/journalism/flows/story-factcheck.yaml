@@ -10,6 +10,7 @@ nodes:
   have: { type: record, action: find, kind: claim, where: "record.story == inputs.story", limit: 500 }
   list:
     type: agent
+    access: none
     model: writer
     prompt_file: journalism-claims.md
     output:

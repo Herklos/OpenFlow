@@ -7,6 +7,7 @@ nodes:
   get: { type: record, action: get, kind: candidate, record: "{{ inputs.candidate }}", required: true }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: people-decline.md
     output:

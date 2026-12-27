@@ -9,6 +9,7 @@ nodes:
   read: { type: file, action: read, path: "{{ inputs.path }}" }
   describe:
     type: agent
+    access: none
     model: writer
     prompt_file: insurance-paper.md
     attach: ["{{ nodes.read.output.scanned ? inputs.path : '' }}"]

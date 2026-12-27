@@ -9,6 +9,7 @@ nodes:
   letter: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: construction-permit.md
     attach: ["{{ nodes.letter.output.scanned ? inputs.path : '' }}"]

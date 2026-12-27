@@ -9,6 +9,7 @@ nodes:
   source: { type: file, action: read, path: "{{ nodes.job.output.fields.file }}" }
   translate:
     type: agent
+    access: none
     model: writer
     prompt_file: translation-draft.md
     attach: ["{{ nodes.source.output.scanned ? nodes.job.output.fields.file : '' }}"]
@@ -36,6 +37,7 @@ nodes:
               translation: { type: string }
   review:
     type: agent
+    access: none
     model: reviewer
     prompt_file: translation-review.md
     output:

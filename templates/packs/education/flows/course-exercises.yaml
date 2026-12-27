@@ -8,6 +8,7 @@ nodes:
   get: { type: record, action: get, kind: lesson, record: "{{ inputs.lesson }}", required: true }
   write:
     type: agent
+    access: none
     model: writer
     prompt_file: course-exercises.md
     output:
@@ -19,10 +20,12 @@ nodes:
   # Sees the questions only, so that a wrong key cannot lead it.
   solve:
     type: agent
+    access: none
     model: reviewer
     prompt_file: course-solve.md
   compare:
     type: agent
+    access: none
     model: reviewer
     prompt_file: course-compare.md
     output:

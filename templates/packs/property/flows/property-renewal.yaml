@@ -9,6 +9,7 @@ nodes:
   mark: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { reviewed_on: "{{ today() }}" } }
   prepare:
     type: agent
+    access: none
     model: writer
     prompt_file: property-renewal.md
     output:

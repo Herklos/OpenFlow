@@ -22,6 +22,7 @@ nodes:
     where: "record.status == 'approved' && record.window && inputs.window && slice(record.window, 0, 10) == slice(inputs.window, 0, 10)"
   assess:
     type: agent
+    access: none
     model: writer
     prompt_file: operations-change.md
     output:

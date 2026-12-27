@@ -8,6 +8,7 @@ nodes:
   joined: { type: record, action: find, kind: community-member, where: "record.status == 'active' && record.joined && days_between(record.joined, today()) <= 31" }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: community-newsletter.md
     output:

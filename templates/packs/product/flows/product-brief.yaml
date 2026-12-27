@@ -21,6 +21,7 @@ nodes:
       - { id: stop, label: Gather evidence first, recommended: true }
   draft:
     type: agent
+    access: none
     model: writer
     join: any
     prompt_file: product-brief.md

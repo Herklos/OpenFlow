@@ -30,6 +30,7 @@ nodes:
       datasets_with_problem: "{{ len(nodes.problems.output) }}"
   write:
     type: agent
+    access: none
     model: writer
     prompt_file: data-report.md
 edges:

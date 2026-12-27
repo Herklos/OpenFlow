@@ -19,6 +19,7 @@ nodes:
     values: { codes: "{{ join(difference(unique(pluck(nodes.rows.output, 'sample')), pluck(nodes.known.output, 'fields.code')), ', ') }}" }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: laboratory-results.md
     output:

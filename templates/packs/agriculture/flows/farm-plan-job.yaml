@@ -8,6 +8,7 @@ nodes:
   plot: { type: record, action: get, kind: farm-plot, record: "{{ inputs.plot }}", required: true }
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: agriculture-job.md
     output:

@@ -10,6 +10,7 @@ inputs:
 nodes:
   outline:
     type: agent
+    access: none
     model: writer
     prompt_file: content-outline.md
     output:
@@ -65,6 +66,7 @@ nodes:
       alt_text: "{{ item.alt_text }}"
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: content-draft.md
     output:
@@ -75,6 +77,7 @@ nodes:
         to_check: { type: string }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: content-check.md
     output:

@@ -16,6 +16,7 @@ nodes:
     limit: 200
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: product-triage.md
     output:

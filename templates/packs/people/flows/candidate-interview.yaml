@@ -8,6 +8,7 @@ nodes:
   role: { type: record, action: get, kind: role, record: "{{ nodes.get.output.fields.role }}" }
   plan:
     type: agent
+    access: none
     model: writer
     prompt_file: people-interview.md
     output:

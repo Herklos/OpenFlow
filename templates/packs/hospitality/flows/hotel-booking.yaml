@@ -9,6 +9,7 @@ inputs:
 nodes:
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: hospitality-booking.md
     output:

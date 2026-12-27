@@ -8,6 +8,7 @@ nodes:
   requests: { type: record, action: find, kind: guest-request, where: "record.booking == inputs.booking && record.status == 'agreed'" }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: hospitality-letter.md
     output:

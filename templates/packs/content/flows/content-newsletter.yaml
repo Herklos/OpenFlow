@@ -13,6 +13,7 @@ nodes:
     limit: 8
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: content-newsletter.md
     output:

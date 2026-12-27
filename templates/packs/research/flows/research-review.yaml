@@ -21,6 +21,7 @@ nodes:
     values: { message: "No included source for {{ inputs.question }}. Add files to research/sources/{{ inputs.question }}/ and include them." }
   write:
     type: agent
+    access: none
     model: writer
     prompt_file: research-review.md
     output:
@@ -35,6 +36,7 @@ nodes:
     values: { unknown: "{{ difference(nodes.write.output.cited, pluck(nodes.sources.output, 'id')) }}" }
   check:
     type: agent
+    access: none
     model: reviewer
     prompt_file: research-check-review.md
     output:

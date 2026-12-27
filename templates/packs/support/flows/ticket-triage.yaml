@@ -12,6 +12,7 @@ one_at_a_time: "{{ lower(or(inputs.email, inputs.customer, '')) }}"
 nodes:
   sort:
     type: agent
+    access: none
     model: writer
     prompt_file: support-triage.md
     output:

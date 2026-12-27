@@ -10,6 +10,7 @@ nodes:
   mark: { type: record, action: update, kind: grant-report, record: "{{ inputs.report }}", fields: { asked_on: "{{ today() }}" } }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: grants-report.md
     output:

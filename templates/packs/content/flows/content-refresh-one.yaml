@@ -7,6 +7,7 @@ nodes:
   get: { type: record, action: get, kind: article, record: "{{ inputs.article }}", required: true }
   audit:
     type: agent
+    access: none
     model: reviewer
     prompt_file: content-audit.md
     output:

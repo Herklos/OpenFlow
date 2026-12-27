@@ -9,6 +9,7 @@ nodes:
   get: { type: record, action: get, kind: shipment, record: "{{ inputs.shipment }}", required: true }
   sort:
     type: agent
+    access: none
     model: writer
     prompt_file: logistics-problem.md
     attach: ["{{ inputs.photo }}"]

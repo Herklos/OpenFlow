@@ -9,6 +9,7 @@ inputs:
 nodes:
   sort:
     type: agent
+    access: none
     model: writer
     prompt_file: property-sort.md
     attach: ["{{ inputs.photo }}"]

@@ -25,6 +25,7 @@ nodes:
       - { id: absent, label: I did not interview them }
   together:
     type: agent
+    access: none
     model: writer
     prompt_file: people-feedback.md
     output:
