@@ -3,6 +3,12 @@
 ## Unreleased
 
 ### Added
+- `show:` on a question puts files beside it: photos, scans, letters. The page serves them by number, and says when a file changed since.
+- Scanned pictures and PDF pages are read as text with `tesseract`, when it is installed. What was read this way is marked `ocr`.
+- `min` and `max` on number fields, held where a record is written, so that two runs cannot both take the last of a stock.
+- A `contact` kind that five packs link to. `openflow records duplicates` finds the same person twice, `records merge` joins two records with its plan shown first, and `forget --linked` takes what links to a record.
+- Kinds with `repeat:`: rent, visits and upkeep are entered once. Each date is in the calendar and its address, `occurrences()` and `next_occurrence()` give them, and the `occurrence` trigger starts one run per date.
+- `timezone:` for the project and for a domain, and `at_zone()`. Schedules hold when the clock changes.
 - Web page: the log of an agent reads as what it said and which tools it called, with what it has used so far, how long it has been quiet, and the raw log a press away.
 - Web page: when a provider refuses calls (a limit, an overload) the step says so, with the time of the next try. An attempt that failed says what that means and where to go.
 - Web page: the cost of a run by step, with every finished attempt counted, its budget, and models without a known price named as such.
@@ -15,6 +21,8 @@
 - Web page: Settings, Providers says that a sign-in was refused, or a limit reached, instead of "Signed in".
 
 ### Fixed
+- `record new` takes `title=` for a kind whose title is one of its fields, such as a contact.
+- Renaming a step in the editor also renames it in `attach`.
 - What a call to a model cost is counted when the call fails, times out, is cancelled or dies with the host. Daily caps and budgets did not see it. Subagents are counted too.
 - One slow first call no longer holds back every other agent under a daily cap.
 - A key that a provider quotes in an error is masked before it reaches a run or a log.

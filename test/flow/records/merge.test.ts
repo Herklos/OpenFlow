@@ -224,3 +224,9 @@ describe("merge in the page", () => {
     assert.throws(() => readGesture({ type: "merge", keep: "CON-1", gone: "CON-2" }), /plan/)
   })
 })
+
+test("title= fills the field that holds the title, and does not replace it", (t) => {
+  const { writer } = people(t)
+  assert.equal(createRecord(writer(), "contact", { title: "Ada Moss", fields: {} }).fields.name, "Ada Moss")
+  assert.equal(createRecord(writer(), "contact", { title: "Doctor", fields: { name: "Ada Moss" } }).fields.name, "Ada Moss")
+})

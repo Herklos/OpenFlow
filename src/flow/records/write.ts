@@ -129,6 +129,8 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
     if (made) return made.source!.visit === source.visit && made.source!.run === source.run ? made : retake(writer, def, made, values)
   }
   const given = separate(values)
+  // `title=` works for every kind, also where the title is kept in a field such as a name.
+  if (def.title_field !== "title" && !isEmpty(given.title) && isEmpty(given.fields[def.title_field])) given.fields = { ...given.fields, [def.title_field]: given.title! }
   // Said before what is missing: a misspelt name is often why something is.
   const unknown = Object.keys(given.fields).filter((name) => !Object.hasOwn(def.fields, name))
   if (unknown.length) checkFieldValues(writer, def, Object.fromEntries(unknown.map((name) => [name, given.fields[name]!])))
