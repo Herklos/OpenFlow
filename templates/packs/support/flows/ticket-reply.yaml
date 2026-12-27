@@ -6,6 +6,11 @@ inputs:
 nodes:
   get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}", required: true }
   pages: { type: record, action: find, kind: help-page, where: "record.status == 'published'", limit: 30 }
+  # Who the ticket may be from, for a person to say: an address or a name is shared more often than it seems.
+  who:
+    type: set
+    values:
+      found: "{{ nodes.get.output.fields.person ? [] : matches('contact', nodes.get.output.fields.email, '', nodes.get.output.fields.customer) }}"
   draft:
     type: agent
     model: writer
@@ -35,12 +40,14 @@ nodes:
 
       {{ nodes.draft.output.reply }}
 
+      {{ len(nodes.who.output.found) > 0 ? 'MAY BE: ' + join(pluck(nodes.who.output.found, 'label'), '; ') + '. Enter one under Contact to link it; nothing is linked by itself.' : '' }}
       Check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
       {{ nodes.draft.output.unsure }}
       {{ nodes.get.output.fields.category == 'refund' ? 'REFUND asked: decide on it yourself. This flow refunds nothing.' : '' }}
       Send it yourself, then say what you did, with the reply as you sent it.
     fields:
       reply: { type: string, title: The reply as sent, format: multiline, default: "{{ nodes.draft.output.reply }}" }
+      person: { type: string, title: Contact, kind: contact, default: "{{ nodes.get.output.fields.person }}" }
     options:
       - { id: sent, label: I sent it, requires: [reply] }
       - { id: redo, label: Draft it again }
@@ -52,6 +59,12 @@ nodes:
     kind: ticket
     record: "{{ inputs.ticket }}"
     fields: { status: waiting, reply: "{{ nodes.approve.output.fields.reply }}" }
+  link:
+    type: record
+    action: update
+    kind: ticket
+    record: "{{ inputs.ticket }}"
+    fields: { person: "{{ nodes.approve.output.fields.person }}" }
   escalate:
     type: record
     action: update
@@ -59,7 +72,8 @@ nodes:
     record: "{{ inputs.ticket }}"
     fields: { status: escalated }
 edges:
-  - get -> pages -> draft -> check -> approve
+  - get -> pages -> who -> draft -> check -> approve
+  - { from: approve, to: link, when: "output.choice != 'redo' && output.fields.person" }
   - { from: approve, to: answered, when: "output.choice == 'sent'" }
   - { from: approve, to: escalate, when: "output.choice == 'escalate'" }
   - { from: approve, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }

@@ -27,3 +27,12 @@ cases:
     expect:
       path: [decide]
       skipped: [deal, nurture, disqualify]
+  - name: a contact that may be them is linked only when a person names it
+    inputs: { message: Call me, contact: Ana Silva, email: ana@example.test }
+    records: { contact: [ { name: Ana Silva, email: ana@example.test } ] }
+    nodes:
+      assess: { output: { fit: good, need: Reporting, budget: unknown, authority: unknown, timeline: June, questions: [] } }
+      decide: { choice: later, fields: { person: CON-1 } }
+    expect:
+      path: [who, decide, link]
+      records: { lead: [ { id: LEAD-1, person: CON-1 } ] }

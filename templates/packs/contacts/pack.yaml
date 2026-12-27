@@ -1,0 +1,6 @@
+name: contacts
+version: "1.0.0"
+title: Contacts
+description: The people your records link to, and a monthly look for two records of one person. Nothing is joined without a yes.
+field: contacts
+needs_kinds: [contact]

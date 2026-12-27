@@ -10,7 +10,7 @@ personal: [title, body]
 fields:
   company: { type: string }
   contact: { type: string }
-  person: { type: link, kind: contact, title: Contact record }
+  person: { type: link, kind: contact, title: Contact record, like: true }
   email: { type: string }
   source: { type: string }
   fit: { type: string, enum: [unclear, good, poor], default: unclear }

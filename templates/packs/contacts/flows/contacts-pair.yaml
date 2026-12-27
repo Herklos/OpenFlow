@@ -1,0 +1,42 @@
+version: 1
+title: Are these two one person?
+description: Show two contacts side by side. Join them, say they are two, or leave it for next month.
+inputs:
+  keep: { type: string, title: Contact, kind: contact, required: true }
+  other: { type: string, title: The other contact, kind: contact, required: true }
+  same: { type: string, title: What they share, default: "" }
+nodes:
+  first: { type: record, action: get, kind: contact, record: "{{ inputs.keep }}" }
+  second: { type: record, action: get, kind: contact, record: "{{ inputs.other }}" }
+  ask:
+    type: human
+    prompt: |
+      Are these one person? They have the same {{ or(inputs.same, 'details') }}. A family shares a phone, a company an address, and two people a name.
+
+      {{ nodes.first.output.id }}: {{ nodes.first.output.title }}
+      organisation: {{ or(nodes.first.output.fields.organisation, '-') }}
+      email: {{ or(nodes.first.output.fields.email, '-') }}
+      phone: {{ or(nodes.first.output.fields.phone, '-') }}
+      address: {{ or(nodes.first.output.fields.address, '-') }}
+
+      {{ nodes.second.output.id }}: {{ nodes.second.output.title }}
+      organisation: {{ or(nodes.second.output.fields.organisation, '-') }}
+      email: {{ or(nodes.second.output.fields.email, '-') }}
+      phone: {{ or(nodes.second.output.fields.phone, '-') }}
+      address: {{ or(nodes.second.output.fields.address, '-') }}
+
+      Joining keeps {{ nodes.first.output.id }}, fills what it lacks from {{ nodes.second.output.id }} and turns the links to it. It cannot be undone.
+    options:
+      - { id: join, label: "Yes, join them" }
+      - { id: apart, label: "No, they are two" }
+      - { id: later, label: Ask me later, recommended: true }
+  join: { type: record, action: merge, kind: contact, record: "{{ nodes.first.output.id }}", with: "{{ nodes.second.output.id }}" }
+  apart: { type: record, action: ignore, kind: contact, record: "{{ nodes.first.output.id }}", with: "{{ nodes.second.output.id }}" }
+edges:
+  - first -> second
+  # Not asked when one is gone, or an earlier answer already joined the two.
+  - { from: second, to: ask, when: "nodes.first.output && output && output.id != nodes.first.output.id" }
+  - { from: ask, to: join, when: "output.choice == 'join'" }
+  - { from: ask, to: apart, when: "output.choice == 'apart'" }
+outputs:
+  answer: nodes.ask.output.choice

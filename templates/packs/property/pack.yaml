@@ -1,5 +1,5 @@
 name: property
-version: "1.2.0"
+version: "1.3.0"
 title: Property
 description: Units, leases, repair requests and renewals. A person decides on every repair order, rent, renewal and message to a tenant. Not legal advice; notice periods and rent rules differ by place.
 field: property

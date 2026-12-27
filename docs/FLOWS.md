@@ -140,6 +140,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
 | `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
+| `matches(kind, {email, phone, name})` | the records that may be about that person, see One person in two records |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
 | `day(d)`, `day(d, 'fr')` | a day for people: `30 November 2026`, or in that language; `null` for a missing date |
 | `at_zone(d, 'Asia/Tokyo')` | the same moment as the clock shows it there, with its offset: `2026-03-05T17:00:00+09:00`. `format_date` and `day` read it back in the flow's zone, so print Tokyo's clock with `slice(at_zone(d, 'Asia/Tokyo'), 11, 16)` |
@@ -590,6 +591,7 @@ Only the host writes them: through a `record` node, or through the `record` gest
 | `find` | `where`, `sort`, `limit` (100) | a list |
 | `delete` | `record` | `{id, deleted}` |
 | `note` | `record`, `text` | the record; the text is added to its history |
+| `duplicates`, `merge`, `ignore` | `limit`; `record`, `with` | see One person in two records |
 
 `add: { quantity: -3 }` puts an amount on number fields in one step under the record lock, so two lines or two runs that change the same record both count. An empty field counts as 0 and an empty amount changes nothing. One run, node and item adds once: not again after a crash or a retry.
 
@@ -695,9 +697,19 @@ A person can be one record that others link to. `contact` is a kind that packs b
 
 ### One person in two records
 
-`openflow records duplicates [kind]` lists pairs with the same email, phone number or name (accents, case, punctuation and word order aside). Without a kind it looks through the kinds that have a `name` field. It changes nothing.
+`openflow records duplicates [kind]` lists pairs with the same email, phone number or name (accents, case, punctuation and word order aside). Without a kind it looks through the kinds that have a `name` field. It changes nothing. A pair is an offer: a family shares a phone, a company an address, two people a name.
 
-`openflow records merge <keep> <gone> [--yes]` shows, field by field, what each holds and what stays: the kept record wins and an empty field of it is filled. It also lists the records whose links are turned to the kept one. Then it asks. The history of `<gone>` moves to `<keep>`, with what is not kept in it (a text that is dropped becomes a note), and `.flows/records/merged.jsonl` keeps the two ids: the old one still leads to the record, in `record <id>`, in a `record` node, and in a link written with it (which is stored as the new id). The old id cannot be deleted or forgotten, and is not given again. Records of two kinds are not merged. A plan that changed since it was shown is refused; a merge that was stopped halfway is run again. The page reads `GET /api/flow/records/duplicates?kind=` and `GET /api/flow/records/<keep>/merge?with=<gone>`, and sends the `merge` gesture `{keep, gone, plan}`.
+`records duplicates --ignore <a> <b>` says that two are not the same. `.flows/records/ignored.jsonl` keeps their ids and the hashes of their two files, no value of either; the pair is not listed again until one of the two records changes. A record is then paired with the next oldest that has the value. The page finds these pairs as `ignored` beside `pairs`.
+
+A flow does the same with a `record` node: `duplicates` (with `limit`) gives `[{keep, gone, same}]`; `merge` with `record` (kept) and `with` joins them, `ignore` says they are two. Both follow ids that were merged meanwhile, so a pair already joined answers `merged: false` or `ignored: false`. A `merge` counts as a deletion for `on_due`. The `contacts` pack asks about each pair once a month: join, not the same, later.
+
+#### Who a new record is about
+
+`like: true` on a link field of a kind, or on an input with `kind`, offers the records that match what is being written. `record new` lists them after writing and prints the command that links one; nothing is linked without it. The page asks `GET /api/flow/records/like?kind=contact&email=&phone=&name=`, which answers `{matches: [{id, title, same, label}]}`. The values of a new record are its `email` (or `format: email`) field, its `phone`, and the first of `name`, `contact`, `customer`, `tenant`, `reported_by`.
+
+`matches(kind, {email, phone, name})` in an expression gives the same list, at most 10, best first: an email counts more than a phone, a phone more than a name, and records whose status is done come after the others. The three may also be given one after another: `matches('contact', inputs.email, '', inputs.name)`. It reads the records as they are when the node runs; keep what it found in a `set` node. The mail and message intakes of `support`, `sales` and `property` show who was found in their question, and link the one a person enters there.
+
+`openflow records merge <keep> <gone> [--yes]` shows, field by field, what each holds and what stays: the kept record wins and an empty field of it is filled. It also lists the records whose links are turned to the kept one. Then it asks. The history of `<gone>` moves to `<keep>`, with what is not kept in it (a text that is dropped becomes a note), and `.flows/records/merged.jsonl` keeps the two ids: the old one still leads to the record, in `record <id>`, in a `record` node, and in a link written with it (which is stored as the new id). The old id cannot be deleted or forgotten, and is not given again. A node run again after its record was merged away writes to the record it went into, and makes no new one. Records of two kinds are not merged. A plan that changed since it was shown is refused; a merge that was stopped halfway is run again. The page reads `GET /api/flow/records/duplicates?kind=` and `GET /api/flow/records/<keep>/merge?with=<gone>`, and sends the `merge` gesture `{keep, gone, plan}`.
 
 ## Packs
 
@@ -718,6 +730,8 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 `translation`, `production` (film, video, games), `construction` and `insurance` (claims made) work the same way: the model drafts, a person corrects the rows and sends.
 
 `compliance` (evidence for controls, exceptions, questionnaire answers), `grants` (calls, applications, reports due), `property` (repairs, lease renewals) and `community` (welcome, moderation, appeals, newsletter): in each a person decides and sends.
+
+`contacts` (the `contact` kind, a page of people, and the monthly look for doubles).
 
 `health` (practice mail, appointments, missing papers, recalls), `public` (requests of residents, deadlines in working days, decisions an official makes), `agriculture` (plots, field jobs, harvest record, stock) and `logistics` (shipments, proof of delivery, carrier claims).
 

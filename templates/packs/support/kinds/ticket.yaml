@@ -12,7 +12,7 @@ statuses:
   - { id: closed, title: "Closed, no help page", done: true }
 fields:
   customer: { type: string, personal: true }
-  person: { type: link, kind: contact, title: Contact record }
+  person: { type: link, kind: contact, title: Contact record, like: true }
   email: { type: string, personal: true }
   category: { type: string, enum: [question, bug, refund, billing, other], default: other }
   priority: { type: string, enum: [low, normal, high, urgent], default: normal }

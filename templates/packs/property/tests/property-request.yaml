@@ -26,3 +26,11 @@ cases:
     inputs: { message: Tap drips }
     expect:
       skipped: [ordered, asked, declined]
+  - name: the tenant is linked to a contact only when a person names it
+    inputs: { message: Tap drips, from: Ana Silva }
+    records: { contact: [ { name: Ana Silva } ] }
+    nodes:
+      handle: { choice: later, fields: { person: CON-1 } }
+    expect:
+      path: [who, handle, link]
+      records: { repair-request: [ { id: MNT-1, person: CON-1 } ] }

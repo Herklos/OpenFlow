@@ -20,6 +20,10 @@ nodes:
     action: find
     kind: lead
     where: "(inputs.company != '' && lower(record.company) == lower(inputs.company)) || (inputs.email != '' && lower(record.email) == lower(inputs.email))"
+  who:
+    type: set
+    values:
+      found: "{{ matches('contact', inputs.email, '', inputs.contact) }}"
   assess:
     type: agent
     model: writer
@@ -61,9 +65,11 @@ nodes:
       Timing: {{ nodes.assess.output.timeline }}
       To ask: {{ join(nodes.assess.output.questions, '; ') }}
       {{ nodes.assess.output.concerns }}
+      {{ len(nodes.who.output.found) > 0 ? 'MAY BE: ' + join(pluck(nodes.who.output.found, 'label'), '; ') + '. Enter one under Contact to link it; nothing is linked by itself.' : '' }}
       {{ len(nodes.seen.output) > 0 ? 'ALREADY A LEAD: ' + join(pluck(nodes.seen.output, 'id'), ', ') + '.' : '' }}
       {{ len(nodes.known.output) > 0 ? 'ALREADY HAS A DEAL: ' + join(pluck(nodes.known.output, 'id'), ', ') + '. Talk to its owner first.' : '' }}
     fields:
+      person: { type: string, title: Contact, kind: contact }
       next_step: { type: string, title: Next step, default: Discovery call }
       next_step_on: { type: string, title: On, format: date }
       reason: { type: string, title: "Reason, if not pursued" }
@@ -82,8 +88,15 @@ nodes:
       contact: "{{ inputs.contact }}"
       email: "{{ inputs.email }}"
       lead: "{{ nodes.save.output.id }}"
+      person: "{{ nodes.decide.output.fields.person ? nodes.decide.output.fields.person : null }}"
       next_step: "{{ nodes.decide.output.fields.next_step }}"
       next_step_on: "{{ or(nodes.decide.output.fields.next_step_on, add_days(today(), 2)) }}"
+  link:
+    type: record
+    action: update
+    kind: lead
+    record: "{{ nodes.save.output.id }}"
+    fields: { person: "{{ nodes.decide.output.fields.person }}" }
   converted:
     type: record
     action: update
@@ -106,7 +119,8 @@ nodes:
     record: "{{ nodes.save.output.id }}"
     fields: { status: disqualified, reason: "{{ nodes.decide.output.fields.reason }}" }
 edges:
-  - known -> seen -> assess -> save -> decide
+  - known -> seen -> who -> assess -> save -> decide
+  - { from: decide, to: link, when: "output.fields.person" }
   - { from: decide, to: deal, when: "output.choice == 'open'" }
   - deal -> converted
   - { from: decide, to: nurture, when: "output.choice == 'nurture'" }
