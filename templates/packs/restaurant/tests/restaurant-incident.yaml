@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: sorted
+    now: 2027-03-01T20:00
+    inputs: { what: A glass broke near the pass, where: Pass }
+    records: { kitchen-log: [] }
+    nodes:
+      act: { choice: closed, fields: { action: Swept and food thrown away, told: The chef } }
+    expect:
+      path: [save, act, close]
+      records: { kitchen-log: [ { id: KLOG-1, status: done, type: incident } ] }
+  - name: stays open by default
+    inputs: { what: A cut finger }
+    records: { kitchen-log: [] }
+    expect:
+      records: { kitchen-log: [ { id: KLOG-1, status: open } ] }

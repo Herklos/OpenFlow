@@ -1,0 +1,43 @@
+version: 1
+cases:
+  - name: a reading in range closes the date
+    now: 2027-03-01T08:00
+    inputs: { check: KLOG-1, "on": "2027-03-01" }
+    records: { kitchen-log: [ { title: Fridge, first_on: "2027-03-01", every: day, lowest: 0, highest: 5 } ] }
+    nodes:
+      ask: { choice: read, fields: { reading: 3, by: A cook } }
+    expect:
+      path: [get, have, make, ask, save, result]
+      skipped: [incident]
+      records: { kitchen-log: [ { id: KLOG-2, status: done, reading: 3 } ] }
+  - name: out of range opens an incident
+    now: 2027-03-01T08:00
+    inputs: { check: KLOG-1, "on": "2027-03-01" }
+    records: { kitchen-log: [ { title: Fridge, first_on: "2027-03-01", every: day, lowest: 0, highest: 5 } ] }
+    nodes:
+      ask: { choice: read, fields: { reading: 9, by: A cook } }
+      act: { choice: closed, fields: { action: Moved the food and called the repairer } }
+    expect:
+      path: [ask, save, result, incident, act, close]
+      records: { kitchen-log: [ { id: KLOG-3, type: incident, status: done } ] }
+  - name: something wrong with a cleaning check stays open
+    now: 2027-03-01T08:00
+    inputs: { check: KLOG-1, "on": "2027-03-01" }
+    records: { kitchen-log: [ { title: Clean the hood, first_on: "2027-03-01", every: week } ] }
+    nodes:
+      ask: { choice: problem, fields: { by: A cook } }
+    expect:
+      records: { kitchen-log: [ { id: KLOG-3, type: incident, status: open } ] }
+  - name: not done stays open
+    now: 2027-03-01T08:00
+    inputs: { check: KLOG-1, "on": "2027-03-01" }
+    records: { kitchen-log: [ { title: Clean the hood, first_on: "2027-03-01", every: week } ] }
+    expect:
+      skipped: [save]
+      records: { kitchen-log: [ { id: KLOG-2, status: open } ] }
+  - name: a date already made is not asked twice
+    now: 2027-03-01T08:00
+    inputs: { check: KLOG-1, "on": "2027-03-01" }
+    records: { kitchen-log: [ { title: Hood, first_on: "2027-03-01", every: week }, { title: "Hood, 1 March", status: open, series: KLOG-1, date_of: "KLOG-1 2027-03-01" } ] }
+    expect:
+      skipped: [make, ask]

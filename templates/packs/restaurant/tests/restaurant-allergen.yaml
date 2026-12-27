@@ -1,0 +1,35 @@
+version: 1
+cases:
+  - name: what is written is shown and told
+    now: 2027-03-01T12:00
+    inputs: { dish: tart, asked: nuts }
+    records: { dish: [ { title: Lemon tart, contains: "egg, wheat, milk", checked_on: "2027-02-01", checked_by: A cook } ] }
+    nodes:
+      answer: { choice: told }
+    expect:
+      path: [found, answer]
+      outputs: { matches: 1 }
+      skipped: [unknown]
+      records: { dish: [ { id: DISH-1, checked_on: "2027-02-01" } ] }
+  - name: the chef checks a dish that was not checked
+    now: 2027-03-01T12:00
+    inputs: { dish: Lemon }
+    records: { dish: [ { title: Lemon tart } ] }
+    nodes:
+      answer: { choice: checked, fields: { contains: "egg, wheat", may_contain: none, checked_by: A cook } }
+    expect:
+      path: [found, answer, update]
+      records: { dish: [ { id: DISH-1, contains: "egg, wheat", checked_on: "2027-03-01" } ] }
+  - name: no dish on record
+    inputs: { dish: soup }
+    records: { dish: [] }
+    expect:
+      path: [found, unknown]
+      skipped: [answer]
+      outputs: { matches: 0 }
+  - name: passed to the chef by default
+    inputs: { dish: tart }
+    records: { dish: [ { title: Lemon tart } ] }
+    expect:
+      records: { dish: [ { id: DISH-1 } ] }
+      skipped: [unknown]

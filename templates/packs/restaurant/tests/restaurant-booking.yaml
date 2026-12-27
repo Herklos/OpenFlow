@@ -1,0 +1,47 @@
+version: 1
+cases:
+  - name: first booking opens the service
+    now: 2027-03-01T10:00
+    inputs: { day: "2027-03-05", service: dinner, party: 4, guest: A guest }
+    records: { table-booking: [] }
+    nodes:
+      open: { choice: open, fields: { places: 20 } }
+    expect:
+      path: [sitting, last, open, make, taken, room, save]
+      outputs: { result: booked TBK-2, places_left: 16 }
+      records: { table-booking: [ { id: TBK-1, type: sitting, places: 20 }, { id: TBK-2, status: booked, party: 4 } ] }
+  - name: full service goes to the waiting list, cancelled bookings free their places
+    now: 2027-03-01T10:00
+    inputs: { day: "2027-03-05", service: dinner, party: 4, guest: A guest }
+    records: { table-booking: [ { title: Fri, type: sitting, day: "2027-03-05", service: dinner, places: 10 }, { title: One, day: "2027-03-05", service: dinner, party: 8 }, { title: Gone, day: "2027-03-05", service: dinner, party: 2, status: cancelled } ] }
+    nodes:
+      full: { choice: waiting }
+    expect:
+      path: [sitting, last, taken, room, full, waiting]
+      skipped: [open, save]
+      outputs: { places_left: 2 }
+      records: { table-booking: [ { id: TBK-4, status: waiting } ] }
+  - name: not booked when there is no room and nobody answers otherwise
+    now: 2027-03-01T10:00
+    inputs: { day: "2027-03-05", party: 3, guest: A guest }
+    records: { table-booking: [ { title: Fri, type: sitting, day: "2027-03-05", service: dinner, places: 2 } ] }
+    nodes:
+      full: { due: true }
+    expect:
+      outputs: { result: not booked }
+      skipped: [save, waiting]
+  - name: a service that takes no bookings
+    now: 2027-03-01T10:00
+    inputs: { day: "2027-03-07", service: lunch, party: 2, guest: A guest }
+    records: { table-booking: [] }
+    expect:
+      outputs: { result: not booked }
+      skipped: [make, save]
+      records: { table-booking: [] }
+  - name: a past day is refused
+    now: 2027-03-10T10:00
+    inputs: { day: "2027-03-05", party: 2, guest: A guest }
+    records: { table-booking: [] }
+    expect:
+      outputs: { result: "not booked: that day has passed" }
+      skipped: [last, save]

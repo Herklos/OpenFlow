@@ -1,0 +1,46 @@
+version: 1
+title: Record an incident
+description: Keep what happened, with a photo if there is one, and what was done. Who must be told is for you to decide.
+inputs:
+  what: { type: string, title: What happened, format: multiline, required: true, personal: true }
+  where: { type: string, title: Where, default: "" }
+  photo: { type: string, title: Photo (a file of the project), default: "", personal: true }
+nodes:
+  save:
+    type: record
+    action: create
+    kind: kitchen-log
+    fields:
+      title: "Incident {{ day(today()) }}{{ inputs.where ? ', ' + inputs.where : '' }}"
+      type: incident
+      status: open
+      "on": "{{ today() }}"
+      where: "{{ inputs.where }}"
+      photo: "{{ inputs.photo }}"
+    body: "{{ inputs.what }}"
+  act:
+    type: human
+    show: ["{{ inputs.photo }}"]
+    prompt: |
+      {{ nodes.save.output.id }} {{ nodes.save.output.title }}
+      {{ inputs.what }}
+      What was done, and does anyone have to be told?
+    fields:
+      action: { type: string, title: What was done, format: multiline }
+      told: { type: string, title: Who was told }
+    options:
+      - { id: closed, label: Sorted, requires: [action] }
+      - { id: open, label: Still open, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: kitchen-log
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: "{{ nodes.act.output.choice == 'closed' ? 'done' : null }}"
+      action: "{{ nodes.act.output.fields.action }}"
+      told: "{{ nodes.act.output.fields.told }}"
+edges:
+  - save -> act -> close
+outputs:
+  incident: nodes.save.output.id

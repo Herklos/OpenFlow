@@ -1,0 +1,31 @@
+# A check that comes round is one record with `first_on` and `every`; each of its dates gets a record of its own
+# (restaurant-check), so that "was the fridge read on Tuesday" has an answer. Set it to stopped to end it.
+# `lowest` and `highest` are the range you must keep, as you or your inspector wrote it: OpenFlow knows none.
+# openflow record new kitchen-log title="Walk-in fridge" first_on=2027-01-04 every=day lowest=0 highest=5
+version: 1
+title: Checks and incidents
+prefix: KLOG
+personal: [body]
+keep_for: 1095d   # set what your law asks you to keep
+statuses:
+  - { id: active, title: Comes round }
+  - { id: open, title: Open }
+  - { id: done, done: true }
+  - { id: stopped, done: true }
+fields:
+  type: { type: string, enum: [check, incident], default: check }
+  first_on: { type: string, title: First date, format: date }
+  every: { type: string, title: "Every (day, week, 2 weeks, month)" }
+  until: { type: string, title: Last date, format: date }
+  series: { type: link, kind: kitchen-log, title: Check }
+  date_of: { type: string, title: Date of }
+  "on": { type: string, title: Date, format: date }
+  lowest: { type: number, title: Lowest reading allowed }
+  highest: { type: number, title: Highest reading allowed }
+  reading: { type: number }
+  by: { type: string, title: Done by, personal: true }
+  where: { type: string }
+  action: { type: string, title: What was done about it, format: multiline, personal: true }
+  told: { type: string, title: Who was told, personal: true }
+  photo: { type: string, personal: true }
+repeat: { from: first_on, every: every, until: until }

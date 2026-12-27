@@ -1,0 +1,14 @@
+# The only source of an allergen answer. Write what is in the dish and who checked it against the labels, and
+# check it again when a recipe or a supplier changes (clear `checked_on` until then).
+version: 1
+title: Dishes
+prefix: DISH
+statuses:
+  - { id: served, title: On the menu }
+  - { id: "off", title: Off the menu, done: true }
+fields:
+  contains: { type: string, title: Allergens it contains, format: multiline }
+  may_contain: { type: string, title: May contain, format: multiline }
+  ingredients: { type: string, format: multiline }
+  checked_on: { type: string, title: Allergens checked on, format: date }
+  checked_by: { type: string, title: Checked by }

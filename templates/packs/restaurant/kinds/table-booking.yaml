@@ -1,0 +1,25 @@
+# Two sorts of record: a `sitting` is one service of one day and how many places it has; a `booking` takes some of
+# them. A booking set to cancelled or no-show gives its places back. Make and change bookings with
+# restaurant-booking or here; only the flow looks at how many places are left.
+version: 1
+title: Tables
+prefix: TBK
+personal: [title, body]
+keep_for: 180d   # set your own period
+after: day
+statuses:
+  - { id: booked }
+  - { id: waiting, title: Waiting list }
+  - { id: seated, title: Came, done: true }
+  - { id: no-show, title: Did not come, done: true }
+  - { id: cancelled, done: true }
+fields:
+  type: { type: string, enum: [booking, sitting], default: booking }
+  day: { type: string, format: date }
+  service: { type: string, enum: [lunch, dinner] }
+  places: { type: number, title: Places in the service, min: 0 }
+  party: { type: number, title: Guests, min: 1 }
+  guest: { type: string, personal: true }
+  phone: { type: string, personal: true }
+  person: { type: link, kind: contact, title: Contact record, like: true }
+  wishes: { type: string, format: multiline, personal: true }

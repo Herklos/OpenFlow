@@ -1,0 +1,20 @@
+# What the kitchen keeps. Count it with `openflow record set KSTK-1 quantity=4`. At or below `lowest`,
+# restaurant-order asks you about an order.
+version: 1
+title: Kitchen stock
+prefix: KSTK
+statuses:
+  - { id: stocked, title: In stock }
+  - { id: on-order, title: On order }
+  - { id: dropped, title: No longer kept, done: true }
+fields:
+  quantity: { type: number, min: 0 }
+  unit: { type: string, title: "Unit (kg, litres, boxes)" }
+  lowest: { type: number, title: Order at or below, min: 0 }
+  order_quantity: { type: number, title: Usual order, min: 0 }
+  supplier: { type: string }
+  person: { type: link, kind: contact, title: Supplier contact, like: true }
+  ordered: { type: number, title: Ordered, min: 0 }
+  ordered_on: { type: string, title: Ordered on, format: date }
+  asked_on: { type: string, title: Order last raised, format: date }
+  chased_on: { type: string, title: Delivery last asked, format: date }

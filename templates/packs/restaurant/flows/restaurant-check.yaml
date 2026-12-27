@@ -1,0 +1,93 @@
+version: 1
+title: A check that is due
+description: On each date of a check, ask for the reading or whether it was done. A reading outside the range written on the check, or a problem, opens an incident.
+inputs:
+  check: { type: string, title: Check, kind: kitchen-log, when: "record.every", required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: kitchen-log, inputs: { check: "{{ record.id }}", "on": "{{ occurrence }}" } }
+one_at_a_time: "{{ inputs.check }} {{ inputs.on }}"
+nodes:
+  get: { type: record, action: get, kind: kitchen-log, record: "{{ inputs.check }}", required: true }
+  have: { type: record, action: find, kind: kitchen-log, where: "record.date_of == inputs.check + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: kitchen-log
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      status: open
+      series: "{{ inputs.check }}"
+      date_of: "{{ inputs.check }} {{ inputs.on }}"
+      "on": "{{ inputs.on }}"
+      lowest: "{{ nodes.get.output.fields.lowest }}"
+      highest: "{{ nodes.get.output.fields.highest }}"
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.make.output.title }}
+      {{ nodes.get.output.body }}
+      {{ nodes.get.output.fields.lowest != null ? 'Lowest allowed, as written on the check: ' + nodes.get.output.fields.lowest : '' }}
+      {{ nodes.get.output.fields.highest != null ? 'Highest allowed, as written on the check: ' + nodes.get.output.fields.highest : '' }}
+    fields:
+      reading: { type: number }
+      by: { type: string, title: Your name }
+    options:
+      - { id: read, label: Read, requires: [reading, by], when: "nodes.get.output.fields.lowest != null || nodes.get.output.fields.highest != null" }
+      - { id: done, label: Done, requires: [by], when: "nodes.get.output.fields.lowest == null && nodes.get.output.fields.highest == null" }
+      - { id: problem, label: Something is wrong, requires: [by] }
+      - { id: later, label: Not done, recommended: true }
+    due: "{{ inputs.on }}"
+  save:
+    type: record
+    action: update
+    kind: kitchen-log
+    record: "{{ nodes.make.output.id }}"
+    fields:
+      status: done
+      reading: "{{ nodes.ask.output.fields.reading }}"
+      by: "{{ nodes.ask.output.fields.by }}"
+  result:
+    type: set
+    values:
+      wrong: "{{ nodes.ask.output.choice == 'problem' || (nodes.ask.output.fields.reading != null && ((nodes.get.output.fields.lowest != null && nodes.ask.output.fields.reading < nodes.get.output.fields.lowest) || (nodes.get.output.fields.highest != null && nodes.ask.output.fields.reading > nodes.get.output.fields.highest))) }}"
+  incident:
+    type: record
+    action: create
+    kind: kitchen-log
+    fields:
+      title: "{{ nodes.make.output.title }}: {{ nodes.ask.output.choice == 'problem' ? 'problem' : 'reading ' + nodes.ask.output.fields.reading + ' out of range' }}"
+      type: incident
+      status: open
+      series: "{{ inputs.check }}"
+      "on": "{{ today() }}"
+      reading: "{{ nodes.ask.output.fields.reading }}"
+      by: "{{ nodes.ask.output.fields.by }}"
+  act:
+    type: human
+    prompt: |
+      {{ nodes.incident.output.id }} {{ nodes.incident.output.title }}. What did you do about it?
+    fields:
+      action: { type: string, title: What was done, format: multiline }
+    options:
+      - { id: closed, label: Sorted, requires: [action] }
+      - { id: open, label: Still open, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: kitchen-log
+    record: "{{ nodes.incident.output.id }}"
+    fields:
+      status: "{{ nodes.act.output.choice == 'closed' ? 'done' : 'open' }}"
+      action: "{{ nodes.act.output.fields.action }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.status == 'active'" }
+  - make -> ask
+  - { from: ask, to: save, when: "output.choice != 'later'" }
+  - save -> result
+  - { from: result, to: incident, when: "output.wrong" }
+  - incident -> act -> close
+outputs:
+  record: nodes.make.output.id
+  incident: nodes.incident.output.id

@@ -1,0 +1,84 @@
+version: 1
+title: Book a table
+description: Book a party into one service of one day, never past the places it has. The first booking of a service asks how many places it takes; a full service offers the waiting list. Nothing is sent to the guest.
+inputs:
+  day: { type: string, title: Day, format: date, required: true }
+  service: { type: string, enum: [lunch, dinner], default: dinner }
+  party: { type: number, title: Guests, min: 1, required: true }
+  guest: { type: string, title: Name, required: true, personal: true }
+  phone: { type: string, title: Phone or email, default: "", personal: true }
+  wishes: { type: string, title: Wishes, default: "", format: multiline, personal: true }
+one_at_a_time: "{{ inputs.day }} {{ inputs.service }}"
+nodes:
+  sitting: { type: record, action: find, kind: table-booking, where: "record.type == 'sitting' && record.day == inputs.day && record.service == inputs.service" }
+  last: { type: record, action: find, kind: table-booking, where: "record.type == 'sitting' && record.service == inputs.service && record.status != 'cancelled'", sort: -day, limit: 1 }
+  open:
+    type: human
+    prompt: "First booking for {{ inputs.service }} on {{ day(inputs.day) }}. How many places does that service take?"
+    fields:
+      places: { type: number, title: Places, min: 0, default: "{{ nodes.last.output[0].fields.places }}" }
+    options:
+      - { id: open, label: Open the service, requires: [places] }
+      - { id: closed, label: Do not take bookings, recommended: true }
+  make:
+    type: record
+    action: create
+    kind: table-booking
+    fields:
+      title: "{{ day(inputs.day) }} {{ inputs.service }}"
+      type: sitting
+      day: "{{ inputs.day }}"
+      service: "{{ inputs.service }}"
+      places: "{{ nodes.open.output.fields.places }}"
+  taken: { type: record, action: find, kind: table-booking, where: "record.type == 'booking' && record.day == inputs.day && record.service == inputs.service && (record.status == 'booked' || record.status == 'seated')", limit: 500 }
+  room:
+    type: set
+    values:
+      left: "{{ or(nodes.make.output.fields.places, nodes.sitting.output[0].fields.places, 0) - sum(pluck(nodes.taken.output, 'fields.party')) }}"
+  save:
+    type: record
+    action: create
+    kind: table-booking
+    fields:
+      title: "{{ inputs.guest }}, {{ inputs.party }} on {{ day(inputs.day) }}"
+      day: "{{ inputs.day }}"
+      service: "{{ inputs.service }}"
+      party: "{{ inputs.party }}"
+      guest: "{{ inputs.guest }}"
+      phone: "{{ inputs.phone }}"
+      wishes: "{{ inputs.wishes }}"
+  full:
+    type: human
+    prompt: |
+      {{ nodes.room.output.left > 0 ? 'Only ' + nodes.room.output.left + ' places left' : 'Full' }} for {{ inputs.service }} on {{ day(inputs.day) }}: {{ inputs.guest }} asks for {{ inputs.party }}. Tell them before you choose.
+    options:
+      - { id: waiting, label: Put on the waiting list }
+      - { id: refused, label: Not booked, recommended: true }
+    due: 1h
+    on_due: refused
+  waiting:
+    type: record
+    action: create
+    kind: table-booking
+    fields:
+      title: "{{ inputs.guest }}, {{ inputs.party }} on {{ day(inputs.day) }}"
+      status: waiting
+      day: "{{ inputs.day }}"
+      service: "{{ inputs.service }}"
+      party: "{{ inputs.party }}"
+      guest: "{{ inputs.guest }}"
+      phone: "{{ inputs.phone }}"
+      wishes: "{{ inputs.wishes }}"
+edges:
+  - { from: sitting, to: last, when: "inputs.day >= today()" }
+  - { from: last, to: open, when: "len(nodes.sitting.output) == 0" }
+  - { from: open, to: make, when: "output.choice == 'open'" }
+  - { from: last, to: taken, when: "len(nodes.sitting.output) > 0 && nodes.sitting.output[0].status != 'cancelled'" }
+  - make -> taken
+  - taken -> room
+  - { from: room, to: save, when: "output.left >= inputs.party" }
+  - { from: room, to: full, when: "output.left < inputs.party" }
+  - { from: full, to: waiting, when: "output.choice == 'waiting'" }
+outputs:
+  result: "{{ nodes.save.output.id ? 'booked ' + nodes.save.output.id : nodes.waiting.output.id ? 'on the waiting list ' + nodes.waiting.output.id : inputs.day < today() ? 'not booked: that day has passed' : 'not booked' }}"
+  places_left: "{{ nodes.save.output.id ? nodes.room.output.left - inputs.party : nodes.room.output.left }}"
