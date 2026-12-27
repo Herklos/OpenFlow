@@ -46,7 +46,7 @@ test("README first board: owner files, planner drafts, reviewer accepts, owner a
 })
 
 test("README hand gestures are the CLI and queue when no server is writing", () => {
-  const readme = readFileSync(join(ROOT, "README.md"), "utf8")
+  const readme = readFileSync(join(ROOT, "docs/OPENBOARD.md"), "utf8")
   assert.match(readme, /openboard approve S-1 --yes/)
   assert.match(readme, /openboard file --kind spec_row/)
   assert.match(readme, /No server/)

@@ -30,7 +30,7 @@ test("init records the new commands, and the docs list every verified opencode",
   const files = JSON.parse(readFileSync(join(p.dir, ".board/install.json"), "utf8")).files
   assert.equal(typeof files[".opencode/commands/board.md"], "string")
   assert.equal(typeof files[".opencode/commands/runner.md"], "string")
-  const readme = readFileSync(join(ROOT, "README.md"), "utf8")
+  const readme = readFileSync(join(ROOT, "docs/OPENBOARD.md"), "utf8")
   const plan = readFileSync(join(ROOT, "docs/PLAN-STATUS.md"), "utf8")
   for (const version of VERIFIED_OPENCODE) {
     assert.ok(readme.includes(version), version)

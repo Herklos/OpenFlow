@@ -226,11 +226,11 @@ test("the size guard fails when a file is over its budget", () => {
   assert.doesNotThrow(() => assertBytes(STILL.maxBytes, STILL.maxBytes, "ok.png"))
 })
 
-test("README images stay on the allow-list", () => {
-  const readme = readFileSync(join(ROOT, "README.md"), "utf8")
-  const used = [...readme.matchAll(/docs\/img\/[A-Za-z0-9._-]+/g)].map((match) => match[0])
+test("OPENBOARD images stay on the allow-list", () => {
+  const readme = readFileSync(join(ROOT, "docs/OPENBOARD.md"), "utf8")
+  const used = [...readme.matchAll(/img\/[A-Za-z0-9._-]+/g)].map((match) => `docs/${match[0]}`)
   assert.ok(used.length >= OUTPUTS.length)
-  for (const path of used) assert.ok(OUTPUTS.includes(path) || path === "docs/img/flow-run.png", path)
+  for (const path of used) assert.ok(OUTPUTS.includes(path), path)
   for (const path of OUTPUTS) assert.ok(used.includes(path), path)
   assert.match(readme, /<picture>/)
   assert.match(readme, /alt="/)

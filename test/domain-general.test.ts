@@ -96,8 +96,8 @@ test("openboard up installs a missing general domain once and says so", async ()
   assert.equal(second.out().split("\n").filter((line) => /installed general/.test(line)).length, 0)
 })
 
-test("README and --help say general is always installed", () => {
-  const readme = readFileSync(join(ROOT, "README.md"), "utf8")
+test("OPENBOARD and --help say general is always installed", () => {
+  const readme = readFileSync(join(ROOT, "docs/OPENBOARD.md"), "utf8")
   const domains = readme.split("## Domains")[1]?.split("\n## ")[0] ?? ""
   assert.match(domains, /general is always installed/)
   const help = tmpProject().cli(["--help"]).out

@@ -6,7 +6,7 @@ import { ROOT, tmpProject } from "./helpers.ts"
 
 const { startWeb } = await import("../src/web/server.ts")
 const help = readFileSync(new URL("../src/cli.ts", import.meta.url), "utf8")
-const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8")
+const readme = readFileSync(new URL("../docs/OPENBOARD.md", import.meta.url), "utf8")
 const operating = readFileSync(new URL("../docs/OPERATING.md", import.meta.url), "utf8")
 
 test("openboard web --open is documented and accepted", () => {
