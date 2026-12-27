@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { cachedCatalog } from "../../catalog/cache.ts"
-import { modelWarnings } from "../../catalog/check.ts"
+import { familyWarnings, modelWarnings } from "../../catalog/check.ts"
 import { parseCron } from "../../host/cron.ts"
 import type { LoadedFlow, Problem, ScriptNode } from "../../types.ts"
 import { locate } from "../check.ts"
@@ -18,8 +18,9 @@ export function problemsOf(root: string, flow: LoadedFlow, source?: string): Pro
     }
     return []
   })
-  const models = modelWarnings(root, loadConfig(root).config, flow, cachedCatalog(root), source)
-  return [...flow.problems, ...cron, ...models]
+  const config = loadConfig(root).config
+  const models = modelWarnings(root, config, flow, cachedCatalog(root), source)
+  return [...flow.problems, ...cron, ...models, ...familyWarnings(root, config, flow, source)]
 }
 
 const COMMITS = /\bgit\b[^\n]*?\s(commit|merge|push|rebase|cherry-pick)(\s|$)/

@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { PROVIDER_ENV } from "../../credentials.ts"
 import { didYouMean, locate } from "../def/check.ts"
 import type { FlowsConfig, LoadedFlow, Problem } from "../types.ts"
+import { makerOf } from "./families.ts"
 import type { Catalog, ProviderOffer } from "./types.ts"
 
 /** The exact next step when a sign-in is missing. */
@@ -66,6 +67,25 @@ export function modelWarnings(root: string, config: FlowsConfig, flow: LoadedFlo
     }
   }
   return out
+}
+
+/** A review that `independent_of` will refuse whichever of its models is used: said before the author's work is paid for. */
+export function familyWarnings(root: string, config: FlowsConfig, flow: LoadedFlow, source?: string): Problem[] {
+  const nodes = flow.def?.nodes ?? []
+  const makers = (node: Talker) => modelsOf(node, config).map(({ model }) => makerOf(model, config))
+  return nodes.flatMap((node): Problem[] => {
+    if (node.type !== "agent") return []
+    return node.independent_of.flatMap((id): Problem[] => {
+      const other = nodes.find((n) => n.id === id)
+      if (other?.type !== "agent") return []
+      const all = [...makers(node), ...makers(other)]
+      if (makers(node).length === 0 || makers(other).length === 0 || !all[0] || all.some((m) => m !== all[0])) return []
+      const path = `nodes.${node.id}.independent_of`
+      let where = {}
+      try { where = locate(source ?? readText(root, flow.file))(path) } catch { /* no position */ }
+      return [{ path, message: `"${node.id}" and "${id}" only have models of ${all[0]}, so "${node.id}" will be refused (same_family) after "${id}" has been paid for: give one a model of another maker, or name two of them apart under families: in config.yaml`, severity: "warning", ...where }]
+    })
+  })
 }
 
 const readText = (root: string, file: string) => readFileSync(join(root, file), "utf8")
