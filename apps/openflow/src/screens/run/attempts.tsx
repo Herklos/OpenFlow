@@ -5,15 +5,17 @@ import { errorText } from "../../model/node-text.ts"
 import { Status } from "../../ui/status"
 import { Text, TextLink } from "../../ui/text"
 import { errorHelp, nextTry } from "../model/attempts.ts"
+import { cutByCap } from "../model/waits.ts"
 import { isUnpriced, shortCount, spentText, tokensOf } from "../model/spent.ts"
 
 /** The error of a step. What it means comes first, and what the service said comes under it. */
 export function Trouble({ error, flow }: { error: NodeError; flow: string }) {
   const help = errorHelp(error, flow)
+  const cut = cutByCap(error.code)
   return (
     <section>
-      <h3>Error</h3>
-      {help ? <Text size={13} tone="failed">{help.say}</Text> : null}
+      <h3>{cut ? "Stopped at a cap" : "Error"}</h3>
+      {help ? <Text size={13} tone={cut ? undefined : "failed"}>{help.say}</Text> : null}
       <Text size={13} tone={help ? "ink2" : "failed"}>{errorText(error)}</Text>
       {help?.href ? <Text size={13}><TextLink href={help.href}>{help.link}</TextLink></Text> : null}
       <Text size={12} tone="ink2" mono>{error.code}</Text>
@@ -36,7 +38,7 @@ export function Attempts({ node, state, flow, now, past }: { node: FlowNode; sta
           return (
             <li key={i}>
               <span>Attempt {a.n}</span>
-              <Status status={a.status} />
+              {cutByCap(a.error?.code) ? <Status status="paused" label="Stopped at a cap" /> : <Status status={a.status} />}
               <span className="time">{facts.filter(Boolean).join(", ")}</span>
               {models.size > 1 && a.model ? <span className="why">{a.model}</span> : null}
               {told ? <span className="why">{errorHelp(a.error!, flow)?.say ?? a.error!.message}</span> : null}

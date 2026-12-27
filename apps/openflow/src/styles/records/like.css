@@ -1,0 +1,7 @@
+.of-like { margin-top: 6px; padding: 8px 12px; border-left: 3px solid var(--ink2); background: var(--hover); font-size: 13px; line-height: 18px; }
+.of-like li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 0; }
+.of-like li > span { min-width: 0; overflow-wrap: anywhere; }
+.of-like .same { color: var(--ink2); }
+
+/* A value a machine was not sure of: a rule beside the field until the person has changed it. */
+.of-doubt { padding-left: 10px; border-left: 3px solid var(--ink); }

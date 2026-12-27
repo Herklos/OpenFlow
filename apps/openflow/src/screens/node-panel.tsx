@@ -18,10 +18,12 @@ import { Text, TextLink } from "../ui/text"
 import { LogTail } from "./log-tail"
 import { PartLogs } from "./part-logs"
 import { filesOf } from "./model/files.ts"
+import { waitOf } from "./model/waits.ts"
 import { decided, NodeOutput } from "./node-output"
 import { RunFiles } from "./run-files"
 import { Attempts, Trouble } from "./run/attempts"
 import { KeepCase } from "./run/keep-case"
+import { Waits } from "./run/waits"
 import { ToolCalls } from "./tool-calls"
 
 function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: NeedItem[]): NeedItem[] {
@@ -38,7 +40,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
   const flow = useFlow()
   const gesture = useGesture()
   const { send, busy, error } = gesture
-  const clock = useNow(!past && (["running", "waiting", "retrying"].includes(state.status)))
+  const clock = useNow(!past && (["running", "waiting", "retrying", "queued"].includes(state.status)))
   const now = at ?? clock
   const waiting = state.status === "waiting" || state.status === "interrupted"
   // A conversation is drawn as one, also when the agent is to speak or when it has ended.
@@ -96,7 +98,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
       {state.error ? (
         <Trouble error={state.error} flow={run.flow} />
       ) : null}
-      {(state.status as string) === "queued" ? <Text size={13}>It waits to start: other steps are at work, or a daily spending cap has no room for one more beside them.</Text> : null}
+      {(state.status as string) === "queued" ? <Waits wait={waitOf(state)} now={now} /> : null}
       {state.output !== undefined || eachItem ? <NodeOutput key={`${node.id}/${state.visit}`} run={run} node={node} state={state} at={at} log={eachItem ? log : undefined} /> : null}
       {state.children.length ? (
         <section>

@@ -1,4 +1,5 @@
 import type { FlowNode, NodeState, NodeStatus, RunState, RunStatus } from "../../../../src/flow/types.ts"
+import { waitOf } from "../screens/model/waits.ts"
 
 export type Tone = "accent" | "ok" | "warn" | "danger" | "info" | "neutral"
 export type StatusLook = { label: string; mark: string; tone: Tone }
@@ -39,7 +40,9 @@ const asksModel = (node: FlowNode) => node.type === "agent" || node.type === "ch
 
 /** The step was started and none of its work has begun: other steps are at work, or the daily cap has no room beside them. */
 export function waitsToStart(node: FlowNode, state: NodeState): boolean {
-  if (state.status !== "running" || !(asksModel(node) || node.type === "script")) return false
+  if (state.status !== "running") return false
+  if (waitOf(state)) return true
+  if (!(asksModel(node) || node.type === "script")) return false
   return !state.attempts.some((a) => !state.started_at || a.started_at >= state.started_at)
 }
 
