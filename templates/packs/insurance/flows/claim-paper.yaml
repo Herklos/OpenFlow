@@ -23,6 +23,7 @@ nodes:
         unclear: { type: string }
   check:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ inputs.path }} for {{ inputs.claim }}: {{ nodes.describe.output.kind }}{{ nodes.describe.output.amount ? ', amount ' + nodes.describe.output.amount : '' }}
       {{ nodes.describe.output.unclear }}

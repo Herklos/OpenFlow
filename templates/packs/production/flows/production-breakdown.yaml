@@ -39,6 +39,7 @@ nodes:
         questions: { type: string }
   check:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ inputs.project }}, from {{ inputs.path }}. Read the rows against the source; scenes the model missed are yours to add.
 

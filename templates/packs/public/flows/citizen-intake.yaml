@@ -46,6 +46,7 @@ nodes:
       file: "{{ inputs.path }}"
   check:
     type: human
+    show: ["{{ inputs.path }}"]
     due: "{{ add_workdays(today(), 2) }}"
     prompt: |
       {{ nodes.keep.output.id }} for {{ nodes.service.output.title }}, decide by {{ or(nodes.keep.output.fields.decide_by, 'no time limit recorded') }}.

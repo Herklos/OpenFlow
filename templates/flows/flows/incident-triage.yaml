@@ -14,6 +14,7 @@ nodes:
       request: "{{ inputs.incident }}"
   follow:
     type: human
+    show: ["{{ nodes.report.output.path }}"]
     prompt: |
       The report is saved in {{ nodes.report.output.path }}. Start a fix now?
     options:

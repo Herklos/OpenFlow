@@ -29,6 +29,7 @@ nodes:
       due: "{{ inputs.due ? inputs.due : null }}"
   accept:
     type: human
+    show: ["{{ inputs.path }}"]
     due: 1wd
     prompt: |
       {{ nodes.keep.output.id }}: {{ inputs.path }}, {{ inputs.source_lang }} to {{ inputs.target_lang }}.

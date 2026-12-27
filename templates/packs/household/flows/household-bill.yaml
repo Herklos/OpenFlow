@@ -21,6 +21,7 @@ nodes:
   same: { type: record, action: find, kind: household-bill, where: "record.status != 'paid' && lower(record.payee) == lower(nodes.read.output.payee)" }
   confirm:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ inputs.path }}: {{ nodes.read.output.payee }} asks {{ money(nodes.read.output.amount, 'EUR') }}, due {{ is_date(nodes.read.output.due_on) ? day(nodes.read.output.due_on) : or(nodes.read.output.due_on, 'no date') }}.
       {{ len(nodes.same.output) > 0 ? 'Already open for this payee: ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}

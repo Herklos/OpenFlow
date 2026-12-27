@@ -36,6 +36,7 @@ nodes:
       file: "{{ inputs.path }}"
   handle:
     type: human
+    show: ["{{ inputs.path }}"]
     due: "{{ add_workdays(today(), 2) }}"
     prompt: |
       {{ nodes.keep.output.id }} ({{ nodes.read.output.type }}), file {{ inputs.path }}. Read the letter itself.

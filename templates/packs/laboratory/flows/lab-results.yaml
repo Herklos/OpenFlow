@@ -38,6 +38,7 @@ nodes:
   measured: { type: record, action: update, kind: lab-experiment, record: "{{ inputs.experiment }}", fields: { status: measured } }
   judge:
     type: human
+    show: ["{{ inputs.file }}"]
     prompt: |
       {{ inputs.experiment }} {{ nodes.get.output.title }}, protocol {{ nodes.protocol.output.id }}, {{ len(nodes.rows.output) }} rows from {{ inputs.file }}
       {{ nodes.strangers.output.codes ? 'Sample codes not on record: ' + nodes.strangers.output.codes : '' }}
