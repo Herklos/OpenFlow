@@ -7,10 +7,10 @@ import { globProblem } from "../run/artifacts/glob.ts"
 import type { FileAction, FileColumn, FileFormat, FileNode, Json, NodeBase, OutputSchema } from "../types.ts"
 import { DELIMITERS } from "./csv.ts"
 import { pathProblem } from "./paths.ts"
-import { READ_DOCS, WRITE_DOCS } from "./convert/programs.ts"
+import { LANG, LANG_HINT, READ_DOCS, WRITE_DOCS } from "./convert/programs.ts"
 import { columns } from "./table/columns.ts"
 
-export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template", "required"]
+export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template", "required", "lang", "ocr"]
 const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move"]
 // A format read or written by code of its own lives in a subfolder of files/ and is listed here and in EXTENSIONS.
 const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "pdf", "docx", "xlsx", "odt", "image", "html", "eml", "ics"]
@@ -18,7 +18,7 @@ const BINARY: readonly FileFormat[] = [...READ_DOCS, "image"]
 export const isReadDoc = (format: FileFormat): format is (typeof READ_DOCS)[number] | "image" => BINARY.includes(format)
 export const isWriteDoc = (format: FileFormat): format is (typeof WRITE_DOCS)[number] => (WRITE_DOCS as readonly string[]).includes(format)
 const USED: Record<FileAction, string[]> = {
-  read: ["glob", "format", "columns", "header", "delimiter", "output"],
+  read: ["glob", "format", "columns", "header", "delimiter", "output", "lang", "ocr"],
   write: ["format", "content", "columns", "header", "delimiter", "template"],
   append: ["format", "content", "columns", "header", "delimiter"],
   list: ["glob"],
@@ -39,6 +39,15 @@ export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, 
   }
   const format = reader.oneOf("format", FORMATS)
   if (format) node.format = format
+  const ocr = reader.get("ocr")
+  if (ocr === "off" || ocr === false) node.ocr = "off"
+  else if (ocr !== undefined && ocr !== "on" && ocr !== true) problems.error(at(path, "ocr"), "is `off`, or left out to read scans where a program can")
+  const lang = reader.string("lang")
+  if (lang !== undefined) {
+    node.lang = lang
+    if (lang.includes("{{")) checkTemplate(ctx, at(path, "lang"), lang, { item })
+    else if (!LANG.test(lang)) problems.error(at(path, "lang"), LANG_HINT)
+  }
   const content = reader.get("content")
   if (content !== undefined) node.content = content
   const cols = columns(reader, at(path, "columns"))
@@ -102,8 +111,8 @@ function contentShape(node: FileNode, format: FileFormat | undefined): Shape {
   if (format === "markdown") return { type: "object", properties: { front: {}, body: { type: "string" } } }
   if (format === "text") return { type: "string" }
   if (format === "xlsx") return { type: "object", properties: { sheets: { type: "array", items: { type: "object", properties: { name: { type: "string" }, columns: { type: "array" }, rows: { type: "array" } } } }, text: { type: "string" }, scanned: { type: "boolean" }, reason: { type: "string" } } }
-  if (format === "image") return object("path", "name", "size", "type", "width", "height", "text", "scanned")
-  if (format && BINARY.includes(format)) return { type: "object", properties: { text: { type: "string" }, scanned: { type: "boolean" }, reason: { type: "string" } } }
+  if (format === "image") return object("path", "name", "size", "type", "width", "height", "text", "scanned", "ocr", "reason")
+  if (format && BINARY.includes(format)) return { type: "object", properties: { text: { type: "string" }, scanned: { type: "boolean" }, ocr: { type: "boolean" }, reason: { type: "string" } } }
   if (format === "eml") return object("from", "to", "cc", "subject", "date", "message_id", "in_reply_to", "text", "html", "attachments")
   if (format === "ics") return { type: "array", items: object("id", "title", "start", "end", "all_day", "zone", "location", "description", "status", "repeats") }
   return node.output ?? {}

@@ -31,6 +31,7 @@ nodes:
       dated: "{{ is_date(nodes.assess.output.dated) ? nodes.assess.output.dated : null }}"
   decide:
     type: human
+    show: ["{{ inputs.path }}"]
     assignee: "{{ nodes.control.output.fields.owner }}"
     due: 5d
     prompt: |

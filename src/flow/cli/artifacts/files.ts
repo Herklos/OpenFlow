@@ -5,7 +5,7 @@ import { artifactFile, artifactsOf } from "../../run/artifacts/read.ts"
 import { CliError, clean, findRun, parse, projectRoot, USAGE, type Command } from "../common.ts"
 import { treeOf } from "../follow.ts"
 
-const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
+export const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)
 
 export const files: Command = (context, argv) => {
   const args = parse(argv, { copy: "string", json: "boolean" }, 1, 1, USAGE.files)

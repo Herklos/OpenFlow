@@ -27,6 +27,7 @@ nodes:
               reply_by: { type: string, format: date }
   check:
     type: human
+    show: ["{{ inputs.path }}"]
     due: 1wd
     prompt: |
       {{ inputs.claim }}: {{ inputs.path }}. Read the letter yourself; a date it states is the one that counts.

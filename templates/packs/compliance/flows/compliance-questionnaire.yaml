@@ -36,6 +36,7 @@ nodes:
         notes: { type: string, format: markdown }
   release:
     type: human
+    show: ["{{ inputs.path }}"]
     due: 5d
     prompt: |
       Answers for {{ or(inputs.asker, inputs.path) }}. A wrong answer is a promise you may have to keep.

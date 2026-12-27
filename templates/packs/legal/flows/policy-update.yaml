@@ -20,6 +20,7 @@ nodes:
         open_questions: { type: string }
   approve:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       New version of {{ inputs.path }}, in force from {{ inputs.effective }}.
 
@@ -36,6 +37,7 @@ nodes:
       - { id: reject, label: Drop it, recommended: true }
   publish:
     type: human
+    show: ["{{ inputs.path }}"]
     due: "{{ inputs.effective }}"
     prompt: |
       Publish the approved version of {{ inputs.path }} and tell those it affects ({{ nodes.draft.output.affected }}). It is in force from {{ inputs.effective }}. The flow changes no file.
@@ -44,6 +46,7 @@ nodes:
       - { id: no, label: Not published, recommended: true }
   stuck:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: Three drafts of {{ inputs.path }} were sent back. Write it with the people concerned, then run policy-update again.
     options:
       - { id: seen, label: Seen }

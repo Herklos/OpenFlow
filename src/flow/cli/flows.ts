@@ -16,7 +16,8 @@ import { cronWords } from "../host/cron-words.ts"
 import { summaries } from "../web/reads.ts"
 import { createRunIndex } from "../web/runs.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
-import { checkedRoot, CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, type Command, type Context } from "./common.ts"
+import { checkedRoot, CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, whole, type Command, type Context } from "./common.ts"
+import { showFiles } from "./artifacts/shown.ts"
 
 export const validate: Command = async (context, argv) => {
   const args = parse(argv, {}, 0, 1, USAGE.validate)
@@ -130,8 +131,11 @@ function detail(node: FlowNode): string {
 }
 
 export const show: Command = (context, argv) => {
-  const args = parse(argv, { mermaid: "boolean", json: "boolean" }, 1, 1, USAGE.show)
+  const args = parse(argv, { mermaid: "boolean", json: "boolean", index: "string" }, 1, 2, USAGE.show)
   const root = projectRoot(context.cwd)
+  const [ref, node] = args.args as [string, string | undefined]
+  if (node !== undefined) return showFiles(context, root, ref, node, whole(args.text("index"), "--index"), args.flag("json"))
+  if (args.text("index") !== undefined) throw new CliError("--index goes with a run and a node: openflow show <run> <node> --index n")
   const flow = pickFlow(loadFlows(root, projectConfig(root)), args.args[0]!)
   if (!flow.def) throw new CliError(`${flow.name} is invalid: openflow validate ${flow.name}`)
   const def = flow.def

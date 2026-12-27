@@ -31,6 +31,7 @@ nodes:
   save: { type: file, action: write, path: "grants/applications/{{ inputs.call }}.md", content: "{{ nodes.draft.output.draft }}" }
   decide:
     type: human
+    show: ["grants/applications/{{ inputs.call }}.md"]
     due: "{{ nodes.call.output.fields.deadline ? add_days(nodes.call.output.fields.deadline, -3) : add_days(today(), 7) }}"
     prompt: |
       Application for {{ inputs.call }} ({{ nodes.call.output.title }}), asking {{ inputs.amount }}. Deadline {{ or(day(nodes.call.output.fields.deadline), 'unknown') }}.

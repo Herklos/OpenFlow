@@ -20,6 +20,7 @@ nodes:
     where: "record.id == nodes.which.output.course && record.rubric"
   ask_rubric:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ inputs.path }} was not marked: no course "{{ nodes.which.output.course }}" with a rubric. Add one, then run course-mark again.
     options:
@@ -37,6 +38,7 @@ nodes:
         concerns: { type: string }
   decide:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ nodes.which.output.student }}, {{ nodes.course.output[0].title }}. {{ inputs.assessment }}
       The work: {{ inputs.path }}. Read it yourself; what follows is a draft, not a mark.

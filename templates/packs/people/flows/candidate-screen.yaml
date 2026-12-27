@@ -10,6 +10,7 @@ nodes:
   role: { type: record, action: get, kind: role, record: "{{ inputs.role }}" }
   no_criteria:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ inputs.path }} was not read: {{ inputs.role }} is not a role with criteria.
       Write the criteria first (openflow record set {{ inputs.role }} criteria="..."), then run candidate-screen again.
@@ -43,6 +44,7 @@ nodes:
     body: "{{ nodes.read.output.evidence }}"
   decide:
     type: human
+    show: ["{{ inputs.path }}"]
     assignee: "{{ nodes.role.output.fields.hiring_manager }}"
     due: 5d
     prompt: |

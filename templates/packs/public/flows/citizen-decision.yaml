@@ -17,6 +17,7 @@ nodes:
         review: { type: string, format: markdown }
   decide:
     type: human
+    show: ["{{ nodes.get.output.fields.file }}"]
     due: "{{ or(nodes.get.output.fields.decide_by, add_workdays(today(), 5)) }}"
     prompt: |
       {{ inputs.request }} ({{ nodes.service.output.title }}), decide by {{ or(nodes.get.output.fields.decide_by, 'no time limit recorded') }}. File: {{ or(nodes.get.output.fields.file, 'none') }}

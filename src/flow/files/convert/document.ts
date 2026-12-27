@@ -6,10 +6,11 @@ import { parseCsv, unguard } from "../csv.ts"
 import { FileError } from "../paths.ts"
 import { OUTPUT_MAX } from "./exec.ts"
 import { sniffImage } from "./image.ts"
+import { readScan } from "./ocr.ts"
 import { convertWith, withScratch } from "./pipeline.ts"
 import { stepsFor, type ReadDoc } from "./programs.ts"
 
-export type ReadJob = { root: string; config: FlowsConfig; signal: AbortSignal; path: string; name: string }
+export type ReadJob = { root: string; config: FlowsConfig; signal: AbortSignal; path: string; name: string; /** Read the text of a scan. `pages` is where the pages of a PDF are kept. */ ocr?: { lang?: string; pages: string } }
 
 /** The first row names the columns; a name that is missing or given twice gets the number of its column. */
 function sheet(name: string, text: string): Json {
@@ -40,8 +41,8 @@ export async function readDocument(job: ReadJob, format: ReadDoc | "image"): Pro
   if (format === "image") {
     const found = sniffImage(readFileSync(job.path))
     if (!found) throw new FileError("invalid_file", `"${job.name}" is not a PNG, JPEG, GIF or WebP picture`)
-    // Like a scan: there is no text, so a flow hands it to an agent.
-    return { path: job.name, name: basename(job.name), size, ...found, text: "", scanned: true }
+    // Without a program to read it there is no text, so a flow hands it to an agent.
+    return { path: job.name, name: basename(job.name), size, ...found, text: "", scanned: true, ...await readScan(job, "image", found.type) }
   }
   const found = stepsFor(job.config, format)
   if ("missing" in found) return unread(format, `cannot read "${job.name}": ${found.missing}`)
@@ -61,5 +62,6 @@ export async function readDocument(job: ReadJob, format: ReadDoc | "image"): Pro
     return { sheets: outputs.map((o) => sheet(extname(o.name) ? o.name.replace(/^in-|\.csv$/g, "") : "Sheet1", o.data.toString("utf8"))) }
   }
   const text = outputs[0]!.data.toString("utf8").replace(/\f/g, "\n").trim()
-  return { text, scanned: text === "" }
+  if (text !== "" || format !== "pdf") return { text, scanned: text === "" }
+  return { text, scanned: true, ...await readScan(job, "pdf", "application/pdf") }
 }

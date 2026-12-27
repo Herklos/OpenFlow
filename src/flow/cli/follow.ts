@@ -6,7 +6,8 @@ import { tableToCsv } from "../files/table/field.ts"
 import type { Gesture, InputSpec, Json, RunState } from "../types.ts"
 import { editorOf, editTable, tableArgument } from "../files/table/terminal.ts"
 import type { NeedItem } from "../web/contract.ts"
-import { clean, oneLine, type Context } from "./common.ts"
+import { shownLines } from "./artifacts/shown.ts"
+import { clean, oneLine, projectRoot, type Context } from "./common.ts"
 import { chatAnswer } from "../talk/answer.ts"
 import { askedLine } from "../run/state/due.ts"
 
@@ -83,6 +84,7 @@ async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promi
     const { options, fields, prompt } = need.request
     context.out(`\n${need.node}: ${clean(prompt)}`)
     if (askedLine(need.request)) context.out(`  ${oneLine(askedLine(need.request))}`)
+    for (const line of shownLines(projectRoot(context.cwd), need.run, need.request)) context.out(`  ${line}`)
     options.forEach((o, i) => context.out(`  ${i + 1}) ${o.id}  ${oneLine(o.label)}`))
     let choice: string | undefined
     while (!choice) {

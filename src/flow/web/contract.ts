@@ -81,7 +81,13 @@ export type SaveRulesBody = { base: string; rules: { at?: number; name?: string;
 export type { EvalGesture, EvalProgress, Rule }
 export type { EvalAttempt, EvalCell, EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 
-/** GET /api/flow/needs : human nodes and interrupted nodes, oldest first. */
+/**
+ * GET /api/flow/needs : human nodes and interrupted nodes, oldest first. A question with `show` has
+ * `request.shown`, each with `changed` when the file is no longer the one that was asked about.
+ * GET /api/flow/runs/:run/shown/:node/:n?index= : the bytes of `shown[n]` of the question that waits, else of the
+ * last one. Inline for png, jpeg, gif, webp, pdf and plain text, anything else as a download; `X-Changed: 1` when
+ * the bytes changed; 404 `unknown_file`, 413 over 25 MB. Read it with the token and show it from a blob.
+ */
 export type NeedItem = { run: string; flow: string; title?: string; node: string; node_title?: string; index?: number; request: HumanRequest }
 /** A provider no run uses until a person lifts it, and the runs that need it wait. */
 export type SuspendedProvider = { provider: string; since: string; code: string; message: string }

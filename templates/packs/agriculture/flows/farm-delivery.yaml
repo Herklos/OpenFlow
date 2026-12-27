@@ -29,6 +29,7 @@ nodes:
               unit: { type: string }
   check:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       Lines of {{ inputs.path }}. Compare with the goods. `stock` is the id to add to; empty means a new product. Units must match the stock's.
       {{ lines(nodes.stock.output, '- {id} {title}: {fields.quantity} {fields.unit}') }}

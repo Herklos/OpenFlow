@@ -26,6 +26,7 @@ nodes:
         losses: { type: string }
   approve:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ inputs.path }}
 
@@ -64,6 +65,7 @@ nodes:
         notes: { type: string }
   accept:
     type: human
+    show: ["{{ nodes.target.output.file }}"]
     prompt: |
       {{ nodes.target.output.file }}: {{ nodes.apply.output.rows_in }} rows in, {{ nodes.apply.output.rows_out }} out.
       {{ nodes.apply.output.log }}
@@ -75,6 +77,7 @@ nodes:
       - { id: discard, label: Do not use it, recommended: true }
   gave_up:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: Three proposals for {{ inputs.path }} were sent back. Write the rules on the dataset record, then run data-clean again.
     options:
       - { id: seen, label: Seen }

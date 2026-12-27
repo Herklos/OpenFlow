@@ -29,6 +29,7 @@ nodes:
               covers: { type: string }
   confirm:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ inputs.application }} ({{ nodes.application.output.title }}). The letter reads: {{ nodes.read.output.outcome }}. Read it yourself: {{ inputs.path }}
 

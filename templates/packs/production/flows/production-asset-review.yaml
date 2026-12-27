@@ -9,6 +9,7 @@ nodes:
   sent: { type: record, action: update, kind: production-asset, record: "{{ inputs.asset }}", fields: { status: review, file: "{{ inputs.file ? inputs.file : nodes.asset.output.fields.file }}" } }
   decide:
     type: human
+    show: ["{{ or(inputs.file, nodes.asset.output.fields.file) }}"]
     due: 2wd
     prompt: |
       {{ inputs.asset }} {{ nodes.asset.output.title }} ({{ nodes.asset.output.fields.type }})

@@ -13,9 +13,23 @@ export type NodeError = { code: string; message: string; retryable?: boolean; /*
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number }
 
 export type Attempt = { n: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; usage?: Usage; exit_code?: number }
-export type HumanRequest = { prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json>; writes?: boolean; description?: string }; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn; /** The person picks one of the proposals: the options are their ids. */ picking?: boolean; /** The files that `show` named, as they were when it was asked. Fetched by their place in this list. */ shown?: ShownFile[] }
-/** `changed`: the bytes are no longer those of the hash. Only the server says it, when it is asked. */
-export type ShownFile = { name: string; path: string; type?: string; size?: number; sha256?: string; missing?: true; changed?: true }
+/** A file named by `show`, as it was when the question was asked. */
+export type ShownFile = {
+  name: string
+  /** In the project, or the path of a kept file (`kept`). */
+  path: string
+  type?: string
+  size?: number
+  /** Left out for a file too large to be served. */
+  sha256?: string
+  kept?: true
+  missing?: true
+  /** Why a missing file could not be looked at. */
+  why?: string
+  /** Set by readers: the file is no longer the one hashed. */
+  changed?: boolean
+}
+export type HumanRequest = { shown?: ShownFile[]; /** Files `show` named beyond those listed. */ shown_more?: number; prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json>; writes?: boolean; description?: string }; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn; /** The person picks one of the proposals: the options are their ids. */ picking?: boolean }
 /** Set on the question of a `chat` node: it is the person's turn. `prompt` is what to read. */
 export type ChatTurn = {
   /** Replies of the agent so far. */

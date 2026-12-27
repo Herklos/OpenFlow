@@ -16,7 +16,7 @@ function shownAs(type: string): string | undefined {
   if (type === "application/pdf" || (type.startsWith("image/") && type !== "image/svg+xml")) return type
 }
 
-const encoded = (name: string) => encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+export const encoded = (name: string) => encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 
 export function sendFile(res: ServerResponse, root: string, id: string, node: string, rest: string, query: URLSearchParams): void {
   const run = RUN_ID.test(id) ? readRun(root, id) : undefined

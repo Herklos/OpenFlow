@@ -1,4 +1,5 @@
 // Carrying one run without `openflow up`: a host for as long as it moves, or a single gesture applied here.
+import { shownLines } from "./artifacts/shown.ts"
 import { join } from "node:path"
 import { acquireLock, LockHeld, type Lock } from "../../lock.ts"
 import { HostRunning, hostStatus, startHost, type Host } from "../host/index.ts"
@@ -8,7 +9,7 @@ import { stopLeftovers } from "../providers/leftover.ts"
 import { Engine, type Applied } from "../run/index.ts"
 import type { FlowsConfig, Gesture, Json, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
-import { CliError, oneLine, questionLines, type Context } from "./common.ts"
+import { CliError, oneLine, questionLines, type Context, projectRoot } from "./common.ts"
 import { follow, treeOf, type Outcome } from "./follow.ts"
 
 /** Undefined when another host holds the lock. It fires no schedules. */
@@ -99,6 +100,7 @@ function report(context: Context, id: string, outcome: Outcome, json: boolean): 
     for (const need of needs) {
       // What an agent said in a conversation was printed as it came.
       if (!need.request.chat) for (const line of [`${need.node}${need.index === undefined || need.request.picking ? "" : `[${need.index}]`} asks:`, ...questionLines(need.request.prompt)]) context.out(line)
+      for (const line of shownLines(projectRoot(context.cwd), need.run, need.request)) context.out(`  ${line}`)
       context.out(`${need.request.chat ? "go on" : "decide"} with: ${decideCommand(need)}`)
     }
     if (until) context.out(`it waits until ${new Date(until).toLocaleString("sv-SE").slice(0, 16)}: \`openflow up\` carries it on`)

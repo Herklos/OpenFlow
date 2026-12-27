@@ -3,7 +3,7 @@ import { isMap, isScalar, isSeq, visit, YAMLMap, type Document } from "yaml"
 import { nodeRefs, root } from "./doc.ts"
 import { renameInExpression, renameInTemplate } from "./refs.ts"
 
-const TEMPLATED = ["prompt", "system", "run", "args", "cwd", "stdin", "env", "inputs", "values", "url", "query", "headers", "body", "text", "arguments", "record", "fields", "assignee", "due", "remind", "until"]
+const TEMPLATED = ["prompt", "system", "run", "args", "cwd", "stdin", "env", "inputs", "values", "url", "query", "headers", "body", "text", "arguments", "record", "fields", "assignee", "due", "remind", "until", "show", "attach", "lang"]
 
 type Change = (text: string) => string
 

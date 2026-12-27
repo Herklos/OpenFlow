@@ -53,6 +53,7 @@ nodes:
     body: "{{ nodes.read.output.report }}"
   decide:
     type: human
+    show: ["{{ inputs.path }}"]
     assignee: "{{ inputs.owner }}"
     due: 5d
     prompt: |

@@ -10,6 +10,7 @@ import { serveExpo } from "../../web/expo/serve.ts"
 import { isLocalRequest } from "../../web/remote/host.ts"
 import { testConnection } from "./connections.ts"
 import { sendFile } from "./files.ts"
+import { sendShown } from "../attach/web.ts"
 import { installPack } from "./packs.ts"
 import { importRecords } from "../records/transfer/web.ts"
 import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from "./http.ts"
@@ -160,6 +161,9 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     if (req.method === "GET" && rest.length === 1 && rest[0] === "stream") return stream.add(req, res)
     if ((req.method === "GET" || req.method === "HEAD") && rest.length > 4 && rest[0] === "runs" && rest[2] === "files") {
       return sendFile(res, root, rest[1]!, rest[3]!, rest.slice(4).join("/"), url.searchParams)
+    }
+    if ((req.method === "GET" || req.method === "HEAD") && rest.length === 5 && rest[0] === "runs" && rest[2] === "shown") {
+      return sendShown(res, root, rest[1]!, rest[3]!, rest[4]!, url.searchParams)
     }
     sendJson(res, await api(req, rest, url.searchParams))
   }

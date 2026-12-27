@@ -23,6 +23,7 @@ nodes:
         conditions: { type: string, format: multiline }
   confirm:
     type: human
+    show: ["{{ inputs.path }}"]
     prompt: |
       {{ inputs.permit }} {{ nodes.get.output.title }}. The letter reads: {{ nodes.read.output.outcome }}. Read it yourself: {{ inputs.path }}
     fields:

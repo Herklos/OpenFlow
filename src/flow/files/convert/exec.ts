@@ -21,7 +21,7 @@ export async function runProgram(argv: string[], box: Box): Promise<Buffer> {
   const sb = box.config.sandbox
   const status = sandboxStatus({ network: "deny" })
   if (status === "unavailable") throw new FileError("sandbox_unavailable", `converters run in the sandbox, which is not usable here: ${sandboxAdvice()}`)
-  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: box.scratch, TMPDIR: box.scratch, LANG: "C.UTF-8" }
+  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: box.scratch, TMPDIR: box.scratch, LANG: "C.UTF-8", ...(process.env.TESSDATA_PREFIX ? { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX } : {}) }
   // A file larger than the limit (512-byte blocks) stops the program that writes it.
   let script = `ulimit -f ${OUTPUT_MAX / 512}; exec ${argv.map(q).join(" ")}`
   if (status === "on") {

@@ -45,6 +45,7 @@ nodes:
         findings: { type: string, format: markdown }
   check:
     type: human
+    show: ["{{ nodes.job.output.fields.file }}"]
     prompt: |
       {{ inputs.job }}: {{ nodes.job.output.title }}. Compare every segment with the source file, {{ nodes.job.output.fields.file }}.
 
