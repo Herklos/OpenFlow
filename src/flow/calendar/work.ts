@@ -1,6 +1,7 @@
 // Counting working days. No file is read here: the web editor bundles the expression functions.
 import { ExprError } from "../def/expr-tokens.ts"
-import { addDays, dayOf, dayText, parseWhen, type When } from "../def/functions/dates.ts"
+import { addDays, dayOf, dayText, type When } from "../def/functions/dates.ts"
+import { currentZone, instantOf, wallOf } from "../time/zone.ts"
 
 /** `days`: 0 is Sunday. `hours`: minutes after midnight, from and to. */
 export type WorkCalendar = { days: number[]; holidays: string[]; hours?: [number, number] }
@@ -64,17 +65,16 @@ export function workdaysBetween(calendar: WorkCalendar, a: When, b: When): numbe
  * `2wd` after a moment: the same time of day, that many working days on. A moment outside working
  * time counts from the next opening, so a question asked on Saturday is not late on Sunday.
  */
-export function afterWorkdays(calendar: WorkCalendar, since: Date, n: number): Date {
+export function afterWorkdays(calendar: WorkCalendar, since: Date, n: number, zone = currentZone()): Date {
   const [open, close] = calendar.hours ?? [0, 1440]
-  let day = dayText(dayOf(since))
-  let minute = since.getHours() * 60 + since.getMinutes() + since.getSeconds() / 60
+  let day = dayText(dayOf(since, zone))
+  const clock = wallOf(since, zone)
+  let minute = clock.h * 60 + clock.min + clock.s / 60
   if (!works(calendar, day) || minute >= close) {
     day = shift(day, distance(calendar, day, 1))
     minute = open
   } else minute = Math.max(minute, open)
-  day = shift(day, distance(calendar, day, n))
-  const found = parseWhen(day)!.at
-  found.setHours(0, 0, 0, 0)
-  found.setMinutes(Math.floor(minute), Math.round((minute % 1) * 60))
-  return found
+  const [y, m, d] = shift(day, distance(calendar, day, n)).split("-").map(Number) as [number, number, number]
+  const whole = Math.floor(minute)
+  return instantOf({ y, m, d, h: Math.floor(whole / 60), min: whole % 60, s: Math.round((minute % 1) * 60), ms: 0 }, zone)
 }

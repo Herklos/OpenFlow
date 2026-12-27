@@ -15,6 +15,7 @@ import type { AgentProvider, FlowsConfig, Gesture, LoadedFlow } from "../types.t
 import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
 import { createNotifier } from "./notify.ts"
 import { createPoller } from "./poll/poller.ts"
+import { createOccurrences } from "./triggers/occurrence.ts"
 import { pruneRuns } from "./prune.ts"
 import { Triggers } from "./triggers.ts"
 import { createWatch } from "./watch.ts"
@@ -65,7 +66,7 @@ function signature(root: string): string {
     } catch { /* missing */ }
   }
   add(join(root, ".flows", "config.yaml"))
-  for (const dir of ["flows", "kinds", "prompts", "skills", "knowledge"]) {
+  for (const dir of ["flows", "kinds", "domains", "prompts", "skills", "knowledge"]) {
     try {
       for (const name of readdirSync(join(root, ".flows", dir), { recursive: true })) add(join(root, ".flows", dir, String(name)))
     } catch { /* missing */ }
@@ -157,6 +158,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
 
     const triggers = new Triggers(root, log)
     const poller = createPoller(root, log, () => config)
+    const dated = createOccurrences(root, log)
     let pruned = 0
     const housekeeping = () => {
       const at = now().getTime()
@@ -184,6 +186,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
               running.apply({ type: "start", flow, inputs, run, trigger: "schedule" as "manual" }))
             // A run started here may end at once and set off the next one.
             if (await watching.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
+            if (await dated.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
             poller.tick(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))
           }
           notifier.tick()

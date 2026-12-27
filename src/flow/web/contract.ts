@@ -116,7 +116,7 @@ export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; nam
 
 /** GET /api/flow/config. `notify` holds the digest entries; one with `command: true` runs a command, which the page neither sees nor changes. */
 export type DigestEntry = { on: NotifyOn[]; at: string; url?: string; command?: true }
-export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; problems: Problem[] }
+export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; /** `timezone:` of the config, else the machine's. */ timezone: string; problems: Problem[] }
 /** `days` are sun to sat, `holidays` days such as 2026-12-25, `hours` such as "09:00-18:00". */
 export type CalendarSettings = { days: string[]; holidays: string[]; hours: string | null }
 /**
@@ -186,7 +186,7 @@ export type RecordPayload = {
 /** A column of a board. Moving a card there is the `record` gesture setting `group_by` to `value`, with the row's `hash` as `base`. */
 export type RecordGroup = { id: string; title: string; value: Json; done?: boolean; count: number }
 /** `values` has the screen's columns. `group` on a board, `date` on a calendar, `parent` in a tree. */
-export type RecordRow = { id: string; title: string; status: string; updated_at: string; updated_by: string; hash: string; values: Record<string, Json>; broken?: boolean; group?: string; date?: string; /** A calendar with `until`: the last day or moment the record lasts to. */ until?: string; parent?: string }
+export type RecordRow = { id: string; title: string; status: string; updated_at: string; updated_by: string; hash: string; values: Record<string, Json>; broken?: boolean; /** A calendar of a kind that repeats: one row for each date of the month asked, with that date here and as `date`. */ occurrence?: string; group?: string; date?: string; /** A calendar with `until`: the last day or moment the record lasts to. */ until?: string; parent?: string }
 
 /** POST /api/flow/gesture (write mode). `run` is set for `start`. `queued` means no host is running yet. */
 export type GestureBody = { gesture: Gesture | EvalGesture; click_id?: string }
@@ -200,7 +200,7 @@ export type DomainSummary = { name: string; title?: string; description?: string
 /** GET /api/flow/domains */
 export type DomainsPayload = { domains: DomainSummary[] }
 /** GET /api/flow/domains/:name */
-export type DomainPayload = { domain: DomainSummary; source: string; hash: string; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[] }
+export type DomainPayload = { domain: DomainSummary; source: string; hash: string; flows: { name: string; title?: string; valid: boolean; screens: ScreenRef[]; runs: RunCounts }[]; /** The zone of the domain, else of the config, else the machine's. */ timezone: string }
 
 /** PUT /api/flow/domains/:name. Same rules as saving a flow; omit base_hash to create. */
 export type SaveDomainBody = SaveFlowBody

@@ -242,7 +242,9 @@ export type FilesTrigger = { type: "files"; paths: string[]; on: "added" | "chan
 export type WebhookTrigger = { type: "webhook"; secret: string; inputs: Record<string, Json> }
 /** Asks a connection what there is, and starts a run for each item not seen before. Exactly one of `tool` (mcp) and `get` (http). */
 export type PollTrigger = { type: "poll"; every_ms: number; connection: string; tool?: string; arguments?: Record<string, Json>; /** With `tool`: the person says it only reads, for a server that does not. */ effect?: "read"; get?: string; query?: Record<string, Json>; items: string; key: string; when?: string; inputs: Record<string, Json>; max: number; backlog?: boolean }
-export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger | PollTrigger
+/** One run for each date of the records of a kind that repeats, `before` it. */
+export type OccurrenceTrigger = { type: "occurrence"; kind: string; before?: string; inputs: Record<string, Json> }
+export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger | PollTrigger | OccurrenceTrigger
 
 /** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. `day_cost_usd` covers every run of the flow since local midnight. */
 export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number }

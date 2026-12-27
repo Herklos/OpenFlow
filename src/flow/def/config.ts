@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { parseCalendar } from "../calendar/config.ts"
 import { setCalendar } from "../calendar/work.ts"
+import { isZone, setZone, zoneProblem } from "../time/zone.ts"
 import { parseConnections, parseSecrets } from "../connect/config.ts"
 import { register } from "../connect/mask.ts"
 import { secretStates } from "../connect/secrets.ts"
@@ -70,7 +71,7 @@ export function amount(reader: Reader, key: string): number | undefined {
 
 function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const config = defaults()
-  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge", "converters", "calendar"])
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "worktrees_dir", "base_branch", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge", "converters", "calendar", "timezone"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
   config.max_runs = top.int("max_runs", 1) ?? config.max_runs
@@ -154,6 +155,11 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   if (notify) config.notify = notify
   const calendar = parseCalendar(problems, top.get("calendar"))
   if (calendar) config.calendar = calendar
+  const timezone = top.string("timezone")
+  if (timezone !== undefined) {
+    if (isZone(timezone)) config.timezone = timezone
+    else problems.error("timezone", zoneProblem(timezone))
+  }
   const quiet = top.string("quiet")
   if (quiet !== undefined) {
     if (parseQuiet(quiet)) config.quiet = quiet
@@ -185,6 +191,8 @@ export function loadConfig(root: string): { config: FlowsConfig; problems: Probl
   }
   const config = readInto(problems, source)
   setCalendar(config.calendar)
+  // A file that cannot be read for a moment must not move running schedules to the machine's zone.
+  if (!problems.failed) setZone(config.timezone)
   // Every process reads the config first, so every value is masked before anything can print it.
   secretStates(root, config)
   const kept = knowledgeFiles(root, config.knowledge ?? {})

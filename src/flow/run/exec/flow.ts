@@ -3,6 +3,8 @@ import { checkInputs, loadFlow, renderTemplate } from "../../def/index.ts"
 import type { FlowDef, FlowsConfig, Json, RunState, SubflowNode } from "../../types.ts"
 import { missingRecord } from "../../records/inputs.ts"
 import { textOf, type Scope } from "../scope.ts"
+import { loadKinds, repeatsOf } from "../../records/kinds.ts"
+import { zoneOf } from "../../time/zone.ts"
 import { fail, type Outcome } from "./outcome.ts"
 
 export type Prepared = { ok: true; data: { flow: string; def: RunState["def"]; inputs: Record<string, Json>; queue?: RunState["queue"] } } | { ok: false; error: string; message: string }
@@ -28,7 +30,7 @@ export function namedModels(def: FlowDef, config: FlowsConfig): FlowDef {
 }
 
 /** Loads a flow and checks its inputs. Shared by `start` and subflow nodes. `anyRecord`: a test case may name records it does not have. */
-export function prepareFlow(root: string, config: FlowsConfig, name: string, raw: Record<string, Json>, anyRecord = false): Prepared {
+export function prepareFlow(root: string, config: FlowsConfig, name: string, raw: Record<string, Json>, anyRecord = false, calledFrom?: string): Prepared {
   const loaded = loadFlow(root, config, name)
   if (!loaded) return { ok: false, error: "unknown_flow", message: `no flow named "${name}"` }
   const errors = loaded.problems.filter((p) => p.severity === "error")
@@ -48,12 +50,15 @@ export function prepareFlow(root: string, config: FlowsConfig, name: string, raw
       return { ok: false, error: "invalid_inputs", message: `one_at_a_time: ${(e as Error).message}` }
     }
   }
-  return { ok: true, data: { flow: name, def: { ...namedModels(loaded.def, config), ...(config.calendar ? { calendar: config.calendar } : {}) }, inputs: checked.inputs, ...(queue ? { queue } : {}) } }
+  // A called flow with no domain of its own keeps the zone of the run that calls it.
+  const timezone = loaded.def.timezone ?? calledFrom ?? config.timezone
+  const repeats = repeatsOf(loadKinds(root))
+  return { ok: true, data: { flow: name, def: { ...namedModels(loaded.def, config), ...(config.calendar ? { calendar: config.calendar } : {}), ...(timezone ? { timezone } : {}), ...(Object.keys(repeats).length ? { repeats } : {}) }, inputs: checked.inputs, ...(queue ? { queue } : {}) } }
 }
 
 export function prepareChild(root: string, config: FlowsConfig, node: SubflowNode, scope: Scope, anyRecord = false): Prepared {
   const raw = Object.fromEntries(Object.entries(node.inputs).map(([k, v]) => [k, renderTemplate(v, scope)]))
-  return prepareFlow(root, config, node.flow, raw, anyRecord)
+  return prepareFlow(root, config, node.flow, raw, anyRecord, zoneOf(scope))
 }
 
 export function childOutcome(child: RunState): Outcome {

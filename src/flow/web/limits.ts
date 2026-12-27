@@ -8,6 +8,7 @@ import { limitTable, providersUsed } from "../limits/table.ts"
 import type { LimitsPayload, ProvidersPayload } from "./contract.ts"
 import { resume } from "../run/suspend/index.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
+import { nextMidnight } from "../limits/ledger.ts"
 
 const STATUS = { invalid: 422, unknown: 404, conflict: 409 }
 const LEVELS = ["all", "provider", "domain", "flow"]
@@ -29,12 +30,10 @@ export function limits(root: string): LimitsPayload {
   const { config } = loadConfig(root)
   const flows = loadFlows(root, config)
   const table = limitTable(root)
-  const end = new Date(table.since)
-  end.setDate(end.getDate() + 1)
   const providers = new Map(cachedCatalog(root)?.providers.map((p) => [p.id, p.name]))
   const titles = { all: new Map<string, string>(), provider: providers, flow: new Map(flows.map((f) => [f.name, f.def?.title])), domain: new Map(loadDomains(root, flows).map((d) => [d.name, d.def?.title])) }
   return {
-    ...table, resets_at: end.toISOString(), uncovered: [...openProviders(root, config, flows).keys()],
+    ...table, resets_at: new Date(nextMidnight(new Date(table.since))).toISOString(), uncovered: [...openProviders(root, config, flows).keys()],
     rows: table.rows.map((row) => { const title = titles[row.level].get(row.name); return title ? { ...row, title } : row }),
   }
 }

@@ -5,6 +5,7 @@ import { readRun, type Applied } from "../run/index.ts"
 import type { Json, LoadedFlow, ScheduleTrigger } from "../types.ts"
 import { nextMatch, parseCron } from "./cron.ts"
 import { newId } from "./inbox.ts"
+import { configZone } from "../time/zone.ts"
 
 export type Fired = { last: string; run?: string }
 export type Start = (flow: string, inputs: Record<string, Json>, run: string) => Promise<Applied>
@@ -32,9 +33,9 @@ export class Triggers {
     renameSync(temp, this.file)
   }
 
-  private due(trigger: ScheduleTrigger, last: Date, now: Date): boolean {
+  private due(trigger: ScheduleTrigger, last: Date, now: Date, zone: string | undefined): boolean {
     if (trigger.every_ms !== undefined) return now.getTime() - last.getTime() >= trigger.every_ms
-    return !!nextMatch(parseCron(trigger.cron!), last, now)
+    return !!nextMatch(parseCron(trigger.cron!), last, now, zone)
   }
 
   private busy(run?: string): boolean {
@@ -58,7 +59,7 @@ export class Triggers {
             this.save()
             continue
           }
-          if (!this.due(trigger, new Date(known.last), now)) continue
+          if (!this.due(trigger, new Date(known.last), now, flow.def!.timezone ?? configZone())) continue
           const overlap = this.busy(known.run)
           const run = overlap ? known.run : newId(now)
           // Saved first: a crash here loses one firing and never repeats one.

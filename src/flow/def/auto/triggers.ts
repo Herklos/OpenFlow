@@ -10,6 +10,9 @@ import type { RefContext } from "../refs.ts"
 import { segments } from "../template.ts"
 import { formatProblem } from "../value/look.ts"
 import { onPoll, POLL_KEYS } from "./poll.ts"
+import { DURATION } from "./timing.ts"
+import { RESERVED } from "../../records/fields.ts"
+import { loadKinds } from "../../records/kinds.ts"
 
 const KEYS = {
   schedule: ["type", "every", "every_ms", "cron", "inputs"],
@@ -17,25 +20,28 @@ const KEYS = {
   git: ["type", "branch", "paths", "inputs"],
   files: ["type", "paths", "on", "inputs"],
   webhook: ["type", "secret", "inputs"],
+  occurrence: ["type", "kind", "before", "inputs"],
 }
-type Root = "run" | "git" | "file" | "request" | "item" | "result" | "inputs"
-const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"], item: [], result: [], inputs: [] }
+type Root = "run" | "git" | "file" | "request" | "item" | "result" | "inputs" | "record" | "occurrence"
+const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"], item: [], result: [], inputs: [], record: [], occurrence: [] }
 const BRANCH = /^(?![-/.])(?!.*(\.\.|\/\/|@\{))[^\s~^:?*[\\]+(?<![/.])$/
 
 /** An expression of an event trigger sees one name only. */
-export function checkScoped(ctx: RefContext, path: string, expression: string, root: Root) {
+export function checkScoped(ctx: RefContext, path: string, expression: string, root: Root | readonly Root[]) {
+  const roots = [root].flat()
   let found: string[]
   try { found = references(expression) } catch (e) { return ctx.problems.error(path, (e as Error).message) }
   for (const ref of found) {
     const [head = "", field] = ref.split(".")
-    if (head !== root) ctx.problems.error(path, `unknown name "${head}": this trigger sees only \`${root}\``)
+    const seen = roots.find((one) => one === head)
+    if (!seen) ctx.problems.error(path, `unknown name "${head}": this trigger sees only ${roots.map((one) => `\`${one}\``).join(" and ")}`)
     // An item and a result are whatever the connection gives.
-    else if (field !== undefined && SEES[root].length && !SEES[root].includes(field)) ctx.problems.error(path, `${root} has no "${field}"; use ${SEES[root].join(", ")}`)
+    else if (field !== undefined && SEES[seen].length && !SEES[seen].includes(field)) ctx.problems.error(path, `${seen} has no "${field}"; use ${SEES[seen].join(", ")}`)
   }
 }
 
 /** Inputs given by an event: templates are checked for what they read, literals for their type. */
-export function checkEventInputs(ctx: RefContext, path: string, inputs: Record<string, Json>, root: Root) {
+export function checkEventInputs(ctx: RefContext, path: string, inputs: Record<string, Json>, root: Root | readonly Root[]) {
   const walk = (where: string, value: Json): boolean => {
     if (Array.isArray(value)) return value.map((item, i) => walk(at(where, i), item)).includes(true)
     if (isObject(value)) return Object.entries(value).map(([key, item]) => walk(at(where, key), item)).includes(true)
@@ -137,7 +143,43 @@ function onWebhook(ctx: NodeContext, path: string, reader: Reader): Trigger {
   return { type: "webhook", secret, inputs }
 }
 
-const PARSERS = { schedule, flow: afterFlow, git: onGit, files: onFiles, webhook: onWebhook, poll: onPoll }
+function onOccurrence(ctx: NodeContext, path: string, reader: Reader): Trigger {
+  const inputs = reader.object("inputs") ?? {}
+  const trigger: Trigger = { type: "occurrence", kind: reader.string("kind") ?? "", inputs }
+  const kinds = loadKinds(ctx.root)
+  const found = kinds.find((k) => k.name === trigger.kind)
+  const repeating = kinds.filter((k) => k.def?.repeat).map((k) => k.name)
+  const where = at(path, "kind")
+  if (!trigger.kind) ctx.problems.error(where, "is required: a kind with `repeat:`")
+  else if (!found) ctx.problems.error(where, `unknown kind "${trigger.kind}"${didYouMean(trigger.kind, repeating)}: it is defined in .flows/kinds/${trigger.kind}.yaml`)
+  else if (!found.def) ctx.problems.error(where, `kind "${trigger.kind}" is invalid: see openflow validate`)
+  else if (!found.def.repeat) ctx.problems.error(where, `kind "${trigger.kind}" does not repeat: add \`repeat: {from, every}\` to .flows/kinds/${trigger.kind}.yaml`)
+  const before = reader.get("before")
+  if (before !== undefined) {
+    if (typeof before === "string" && DURATION.test(before.trim())) trigger.before = before.trim()
+    else ctx.problems.error(at(path, "before"), 'must be how long before the date, such as "3d" or "2wd"')
+  }
+  checkEventInputs(ctx, path, inputs, ["record", "occurrence"])
+  const def = found?.def
+  if (def) {
+    for (const [name, value] of Object.entries(inputs)) {
+      for (const unknown of fieldsRead(value).filter((field) => !RESERVED.includes(field) && field !== "title" && field !== "status" && !Object.hasOwn(def.fields, field))) {
+        ctx.problems.error(at(path, `inputs.${name}`), `kind "${def.name}" has no field "${unknown}"${didYouMean(unknown, Object.keys(def.fields))}`)
+      }
+    }
+  }
+  return trigger
+}
+
+/** The `record.<name>` a template reads. */
+function fieldsRead(value: Json): string[] {
+  if (typeof value !== "string" || !value.includes("{{")) return []
+  try {
+    return segments(value).flatMap((part) => ("expr" in part ? references(part.expr) : [])).flatMap((ref) => (ref.startsWith("record.") ? [ref.split(".")[1]!] : []))
+  } catch { return [] }
+}
+
+const PARSERS = { schedule, flow: afterFlow, git: onGit, files: onFiles, webhook: onWebhook, poll: onPoll, occurrence: onOccurrence }
 
 export function parseTriggers(ctx: NodeContext, raw: Json | undefined): Trigger[] {
   const { problems } = ctx
@@ -154,8 +196,8 @@ export function parseTriggers(ctx: NodeContext, raw: Json | undefined): Trigger[
       return []
     }
     const type = item.type
-    if (type !== "schedule" && type !== "flow" && type !== "git" && type !== "files" && type !== "webhook" && type !== "poll") {
-      problems.error(at(path, "type"), "must be schedule, flow, git, files, webhook or poll")
+    if (type !== "schedule" && type !== "flow" && type !== "git" && type !== "files" && type !== "webhook" && type !== "poll" && type !== "occurrence") {
+      problems.error(at(path, "type"), "must be schedule, flow, git, files, webhook, poll or occurrence")
       return []
     }
     knownKeys(problems, path, item, type === "poll" ? POLL_KEYS : KEYS[type])

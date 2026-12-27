@@ -7,6 +7,7 @@ import { checkConfig, loadConfig } from "../def/config.ts"
 import { knowledgeFiles } from "../knowledge/config.ts"
 import { isObject } from "../def/expr-eval.ts"
 import type { WorkCalendar } from "../calendar/work.ts"
+import { machineZone } from "../time/zone.ts"
 import type { Json } from "../types.ts"
 import type { ConfigPayload, DigestEntry } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
@@ -36,6 +37,7 @@ export function configPayload(root: string): ConfigPayload {
     knowledge_files: Object.keys(knowledgeFiles(root, inline).sources),
     converters: config.converters ?? {},
     calendar: calendarShown(config.calendar),
+    timezone: config.timezone ?? machineZone(),
     problems,
   }
 }

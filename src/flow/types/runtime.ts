@@ -120,7 +120,7 @@ export type RunState = {
   note?: string
   error?: NodeError & { node?: string }
   parent?: { run: string; node: string; index?: number }
-  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook" | "poll"
+  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook" | "poll" | "occurrence"
   /** The run whose end started this one, and how many such steps led here. */
   cause?: { run: string; depth: number }
   pause?: { reason: "owner" | "budget" | "provider"; message?: string; /** With `provider`: the suspended ones it waits for. */ providers?: string[] }

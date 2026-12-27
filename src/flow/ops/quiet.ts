@@ -1,4 +1,5 @@
-// Times of day in config.yaml: `at: "08:00"` and `quiet: "22:00-07:00"`, both in the host's time zone.
+// Times of day in config.yaml: `at: "08:00"` and `quiet: "22:00-07:00"`, in `timezone:` of the config, else the machine's.
+import { configZone, instantOf, wallOf, wallOfTime, wallTime } from "../time/zone.ts"
 const CLOCK = /^([01]?\d|2[0-3]):([0-5]\d)$/
 
 export function minutesOf(text: string): number | undefined {
@@ -15,15 +16,16 @@ export function parseQuiet(text: string): { from: number; to: number } | undefin
 export function isQuiet(quiet: string | undefined, at: Date): boolean {
   const window = quiet === undefined ? undefined : parseQuiet(quiet)
   if (!window) return false
-  const now = at.getHours() * 60 + at.getMinutes()
+  const clock = wallOf(at, configZone())
+  const now = clock.h * 60 + clock.min
   return window.from < window.to ? now >= window.from && now < window.to : now >= window.from || now < window.to
 }
 
 /** The latest time `at` has struck, today or yesterday. */
 export function lastStrike(at: string, now: Date): Date {
   const minutes = minutesOf(at)!
-  const strike = new Date(now)
-  strike.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0)
-  if (strike > now) strike.setDate(strike.getDate() - 1)
-  return strike
+  const today = wallOf(now, configZone())
+  const struck = (days: number) => instantOf(wallOfTime(wallTime({ ...today, d: today.d + days, h: Math.floor(minutes / 60), min: minutes % 60, s: 0, ms: 0 })), configZone())
+  const strike = struck(0)
+  return strike > now ? struck(-1) : strike
 }

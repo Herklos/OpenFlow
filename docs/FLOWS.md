@@ -142,9 +142,19 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
 | `day(d)`, `day(d, 'fr')` | a day for people: `30 November 2026`, or in that language; `null` for a missing date |
+| `at_zone(d, 'Asia/Tokyo')` | the same moment as the clock shows it there, with its offset: `2026-03-05T17:00:00+09:00`. `format_date` and `day` read it back in the flow's zone, so print Tokyo's clock with `slice(at_zone(d, 'Asia/Tokyo'), 11, 16)` |
+| `occurrences(record, from, to)`, `next_occurrence(record, after)` | the dates of a record whose kind has `repeat:` (see Records): those from `from` to `to`, at most 500, and the first on a later day than `after`, or `null` |
 | `add_days(d, n)`, `add_months(d, n)`, `days_between(a, b)`, `format_date(d, pattern)` | calendar days; `add_months` gives the last day of a shorter month (31 January and 1 is 28 February); a datetime keeps its time of day across daylight saving. Pattern: `yyyy yy MMMM MMM MM M EEEE EEE dd d HH H mm ss`, text in `[brackets]` as written |
 
-A readable date is `day(d)`, or `format_date(d, 'd MMM yyyy')` for another shape. A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the host's time zone. `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
+A readable date is `day(d)`, or `format_date(d, 'd MMM yyyy')` for another shape. A list is at most 10,000 items. A value a function cannot use fails with a message naming the function; a missing list is empty and a missing date gives `null`. Dates are `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, with seconds and a zone if wanted, and are days of the flow's time zone (see Time zones). `now()` and `today()` are read once when a node starts and journaled with it, so a replay gives the same values. An unknown function or a wrong number of arguments is a validation error.
+
+### Time zones
+
+`timezone: Europe/Paris` in `config.yaml`, and in a domain file for its flows. The domain wins, then the config, then the zone of the machine. A called flow with no domain of its own keeps the caller's zone, and a flow in two domains with different zones uses the first by name (`validate` warns). A run keeps the zone it started with. An unknown zone is an error that names the nearest.
+
+It is the zone of `today()`, `now()`, `day()`, `format_date` and the other date functions, of a datetime written without a zone (also in the calendar address, which gives the right moment), of cron schedules, working hours, `due`, `wait.until` and domain screens. The midnight of daily caps, `quiet` and the `at` of a digest go by the config's alone. `GET /api/flow/config` and the domain payload give `timezone`.
+
+When the clocks change, a time of day that does not exist is the one as long after the jump (02:30 becomes 03:30), and of a time that comes twice the first is meant: a schedule runs once. A cron that names every hour keeps running every real hour.
 
 ## Keeping things between runs
 
@@ -181,6 +191,7 @@ Working days are set once for the project:
 ```yaml
 # .flows/config.yaml
 calendar: { days: [mon-fri], holidays: [2026-12-25], hours: "09:00-18:00" }
+timezone: Europe/Paris   # see Time zones
 ```
 
 All three are optional. `2wd` after a moment is the same time of day two working days on; a moment outside working days or `hours` counts from the next opening, so what is asked on a Saturday is not late on a Sunday. A run keeps the calendar it started with.
@@ -343,7 +354,7 @@ The lowest cap that is reached stops the run.
 | A domain | `budget.day_cost_usd` in the domain's file | its flows, and what they call |
 | A flow | `budget.day_cost_usd` in the flow's file | the flow, and what it calls |
 
-- What counts is the cost of the agent attempts that ended since local midnight, those that failed, timed out, were cancelled or died with the host among them, and the subagents they started. (With opencode; a command provider tells its cost only at the end.) A flow in two domains counts in both; a subflow counts once in each level it belongs to. The provider of an attempt is the first part of its `provider/model`; the `claude`, `codex` and `gemini` command providers count as `anthropic`, `openai` and `google`.
+- What counts is the cost of the agent attempts that ended since midnight (of the config's `timezone`), those that failed, timed out, were cancelled or died with the host among them, and the subagents they started. (With opencode; a command provider tells its cost only at the end.) A flow in two domains counts in both; a subflow counts once in each level it belongs to. The provider of an attempt is the first part of its `provider/model`; the `claude`, `codex` and `gemini` command providers count as `anthropic`, `openai` and `google`.
 - The files on disk are read at each check, not the definition a run pinned, so a change applies at once to runs under way. While a file cannot be read, its last readable caps hold.
 - Before an attempt, what running attempts are likely to cost is added (the node's average today, else the model's, else a guess of 200,000 tokens in and 8,000 out at the model's price; what an attempt has used already when that is more): one that would go over waits for them. A paid model with no price and no figure yet runs one at a time. A cap stops the next attempt, not one at work: a single long attempt can go past it.
 - Over a cap, the run pauses with reason `budget` and names the cap. `resume` grants that level as much again, to that run only. After midnight a run paused by a daily cap goes on by itself (while a host runs); one you paused stays paused.
@@ -593,6 +604,21 @@ fields:
 
 `record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` makes one record per run, node and item: the file's `source` keeps them with the visit. A node that runs again after a crash returns the same record. A node run again by `retry` updates the record it made before with the new values (what the node does not give, such as a status a person set, stays), found by its item index. A loop edge of the flow is different: each round it sends the work back, `create` makes a new record. A subflow run again for the same node of its parent (a retry) updates what it made before: the record's `source` keeps the calls that led there as `via`. A loop edge of the parent makes new ones. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
 
+### Records that come round
+
+```yaml
+# .flows/kinds/rent.yaml
+fields:
+  starts: { type: string, format: date }
+  every: { type: string, enum: [week, month, "3 months", year] }
+  ends: { type: string, format: date }
+repeat: { from: starts, every: every, until: ends }     # until is optional
+```
+
+`repeat` names the fields that hold the first date, the rhythm (`day`, `week`, `2 weeks`, `month`, `3 months`, `year`) and an optional last day. Another rhythm is refused when the record is written. Dates are worked out when read and never stored. A month without that day uses its last day, and the next goes back to the day of the first date (31 January, 28 February, 31 March). Without a rhythm there is the first date only, without a first date none.
+
+A `records` calendar screen whose `date_field` is `repeat.from` has one row for each date in the weeks of `?month=` (else the current month), at most 500, each with `occurrence: "2026-03-01"`. The calendar address has one event for each date from a month back to a year ahead. See also the functions `occurrences` and `next_occurrence`, and the `occurrence` trigger.
+
 ### Notes and history
 
 `.flows/records/<kind>/<id>.log.jsonl` is the history of a record, in git beside it. It is only appended to, one JSON line per entry: `{at, by, type, changes?, text?}`, where `type` is `created`, `changed` or `note`, `by` is the run id or `owner`, and `changes` is `{<field, title, status or body>: [before, after]}`. A value over 200 characters is cut (a list keeps whole items and ends in `…`), and the body is only named. The entry is written after the record, so a crash can lose an entry and never a change. Writing the same values again adds nothing. A line that cannot be read is skipped with a warning (`records check`, `record log`, the page of the record). A log that is a link or larger than 10 MB is neither read nor written. A record without a log, or changed by hand, still shows from its front matter when it was made and last changed. Deleting a record deletes its history; an id is used again only when both files are gone.
@@ -830,7 +856,7 @@ screens:
   - { id: links, type: connectors }
 ```
 
-Keys: `version`, `title`, `description`, `color` (a name or `#rrggbb`), `flows`, `screens`. The file name is the domain name. A flow may be in several domains. An unknown flow or key is an error; `openflow validate` checks domains too. A flow file takes `screens:` as well, checked against its own inputs and nodes. Without `screens`, a flow has `graph`; a domain has `board`, `graph`, `needs` and `connectors`.
+Keys: `version`, `title`, `description`, `color` (a name or `#rrggbb`), `flows`, `screens`, `timezone` (see Time zones). The file name is the domain name. A flow may be in several domains. An unknown flow or key is an error; `openflow validate` checks domains too. A flow file takes `screens:` as well, checked against its own inputs and nodes. Without `screens`, a flow has `graph`; a domain has `board`, `graph`, `needs` and `connectors`.
 
 Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `flows` (a subset of the domain's).
 
@@ -882,7 +908,7 @@ The payload is `{ type: "figures", kind: { name, title }, total, figures: [{ tit
 
 **documents**: `value` is an expression with the same names as a table cell; a run where it is null or fails has no document. `name` gives the title, else the run title, else the flow title. The list is newest first (by end, or creation while running), at most 100, each with a plain-text excerpt of up to 200 characters; the newest 500 runs are looked at, and `total` counts the documents among them. The one asked for with `?run=`, else the newest, is sent whole, cut at 1 MB with a problem. Its look is the screen's `format`, and the `title`, `format` and `unit` of the output schema when `value` is a plain `nodes.x.output.y` path.
 
-**calendar**: days are local, weeks start on Monday, and `?month=YYYY-MM` picks the month (else the current one); `from` and `to` cover the weeks it touches. A run sits on the day it was created, or on the day `date` gives (a `YYYY-MM-DD`, or an ISO date and time, taken as its local day); runs whose `date` gives no day are counted in `undated` (with `date`, the newest 1000 runs are looked at). At most 500 runs are sent. `planned` holds what `cron` and `every` triggers of the screen's flows will start from now to the end of the range, at most 200; for `every` it counts from the host's last firing.
+**calendar**: days are those of the domain's time zone, weeks start on Monday, and `?month=YYYY-MM` picks the month (else the current one); `from` and `to` cover the weeks it touches. A run sits on the day it was created, or on the day `date` gives (a `YYYY-MM-DD`, or an ISO date and time, taken as its local day); runs whose `date` gives no day are counted in `undated` (with `date`, the newest 1000 runs are looked at). At most 500 runs are sent. `planned` holds what `cron` and `every` triggers of the screen's flows will start from now to the end of the range, at most 200; for `every` it counts from the host's last firing.
 
 **dashboard**: `screen` is the id of another screen of the same owner, never a dashboard or a form; `width` is `full` (default), `half` or `third`. The payload names each block's title and type, and the page reads each screen on its own.
 
@@ -956,6 +982,14 @@ triggers:
 
 Templates come with no flow or git trigger switched on. `spec-change.yaml` has a commented one that takes over from `incident-triage`.
 
+### Occurrence
+
+```yaml
+- { type: occurrence, kind: rent, before: 3d, inputs: { id: "{{ record.id }}", on: "{{ occurrence }}" } }
+```
+
+One run for each date of each record of a kind with `repeat:`, `before` it (`3d`, `2wd`, `12h`; default none), counted from the start of the day or the datetime. `inputs` see `record` and `occurrence` (the date, `2026-03-01`). Records with a `done` status start nothing. A date is answered once, also after a restart; a date edited afterwards is a new one. Dates that came due while nothing ran start once, unless that is more than 7 days ago, and a day already over when the trigger is first seen starts nothing. `.flows/state/occurrences.json` holds what was answered.
+
 ### Poll
 
 ```yaml
@@ -975,7 +1009,7 @@ One run per item not seen before. `tool` asks an `mcp` connection, `get` an `htt
 
 ### Calendar address
 
-`openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with; where the screen has `until`, the event ends there. An event is a record's title (its id when the title is `personal`) and a date, nothing else. `GET /api/flow/domains/:name/calendar` answers `{made, address}`, null while there is no key; `POST` (write mode) makes or changes the key and answers the address with `?key=`, the only time it holds the key.
+`openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with (a date a kind repeats on gives each of its dates); where the screen has `until`, the event ends there. An event is a record's title (its id when the title is `personal`) and a date, nothing else. `GET /api/flow/domains/:name/calendar` answers `{made, address}`, null while there is no key; `POST` (write mode) makes or changes the key and answers the address with `?key=`, the only time it holds the key.
 
 ## Notifications
 
@@ -992,7 +1026,7 @@ The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, n
 
 Delivery never holds up a run. Each event gets up to three tries per target, and is delivered at least once: what was sent or given up is kept in `.flows/state/notify.json`, and a host that starts again sends what is missing, with the same `id`. A target seen for the first time (or changed) hears only what happens from then on. A host that closes gives each untried notification one try and leaves retries to the next one.
 
-`quiet: "22:00-07:00"` at the top of `config.yaml` (local time of the host) holds every notification and digest until the window ends; a question answered meanwhile is then not sent. Due dates are not held.
+`quiet: "22:00-07:00"` at the top of `config.yaml` (in the config's `timezone`) holds every notification and digest until the window ends; a question answered meanwhile is then not sent. Due dates are not held.
 
 ### Digest
 
