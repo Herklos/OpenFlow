@@ -1,55 +1,43 @@
-# Seen while deciding, and numbers, people and dates that hold (0.19, built)
+# Caps that stop in time, steps that say why they wait, packs that use what 0.19 added (0.20)
 
-The contract that 0.19 was built from. The next one is described in `docs/ROADMAP.md` and replaces this file when work on it starts. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. Runs with real models (part A of the roadmap) will be described in `docs/REAL-MODELS.md`.
+The contract for the parts being built from 0.19.0. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. Runs with real models go on beside it and will be described in `docs/REAL-MODELS.md`; what they call for comes first.
 
-Every key is optional, a flow without it behaves as before, and a journal of 0.18 still folds. No new dependency. Everything is tested without a paid model and without the network.
+Every key is optional, a flow without it behaves as before except where M says so, and a journal of 0.19 still folds. No new dependency. Everything is tested without a paid model and without the network.
 
-## D. Files beside a question
+## M. A cap that stops in time
 
-- `show: [path or template]` on a `human` node, at most 12 entries. An entry gives one file, or a list; an empty entry gives nothing. The files are those of the project, or artifacts of this run or of the runs that called it, resolved by the code that `attach` uses.
-- When the question is asked, the event gets `shown: [{name, path, type, size, sha256}]`. A file that is missing gives `{name, path, missing: true}`, and the question is asked all the same.
-- `openflow show <run> <node>` and the terminal prompt list them with path and size.
-- `GET /api/flow/runs/:run/shown/:node/:n?index=` serves file `n` of the question that waits, or of the last one. By number only, never by a path from the request. Types served in the page: png, jpeg, gif, webp, pdf and plain text; the rest, SVG and HTML among them, as a download. `nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`, no caching, 25 MB at most. When the bytes are no longer those of the hash, the answer has `X-Changed: 1` and the need's `shown[n].changed` is true.
-- `personal` inputs in a path do not make the file public anywhere else: notifications carry the number of files only.
-- The packs whose questions name a file show it.
+- What a call has used is known after each step of the agent (`usage.json`, the `usage` of an event). When that takes a run budget, a run limit or a daily cap over its figure, the attempt is stopped: the journal gets `attempt_finished` with `status: failed`, code `over_budget`, not counted as a failure and not retried, with its usage and its session; the run pauses with reason `budget` and names the cap and what the agent was doing last.
+- `resume` grants as much again, as today, and starts an attempt that continues the same session, told that it was interrupted and where it was. A provider that can not continue a session starts again, and the pause says so before the person answers.
+- `limits.on_over: stop | finish` in the config, and `on_over` in the budget of a flow. `stop` is the default; `finish` lets the call end, as in 0.19.
+- An attempt that let a write leave is stopped the same way, and is never made again by itself: resume asks first.
+- `max_cost_usd` on an agent or chat node: the same for one attempt.
+- Several attempts at once under one cap: the check uses the sum of all of them, and stops only as many as it needs, the latest started first.
 
-## E. Scans
+## N. Why a step waits
 
-- `converters: { image: [tesseract, "{file}", "-"] }`, with `tesseract` found by itself when it is installed, and `ocr_pages: [pdftoppm, ...]` for a scanned PDF: at most 20 pages, turned into pictures in the run's folder and read one after the other. `lang:` of the node goes to the program.
-- Reading gives `ocr: true` beside `text`, and `scanned: true` stays, so that a flow can still attach the original or ask a person to check. `ocr: off` on the node, or no program, behaves as in 0.18.
-- `doctor` says whether scans can be read.
+- Event `node_held` `{node, index?, why, for?}` when a step that is due does not start, once per change, never twice for the same reason: `slots` (config `max_executions`), `flow_slots` (`concurrency` of the flow), `cap` (which level), `provider` (suspended). It ends with the next `attempt_started`. A test with 200 waiting items writes no more than one event per node and reason.
+- `NodeState.held?: {why, for?, since}`, in `status`, in the lines of `openflow run`, in the needs of nobody. The page gets it with the run.
+- A run that waits for a place under `max_runs` says so the same way on `RunState.held`.
 
-## G. Limits on numbers
+## O. Repeats and checked scans in the packs
 
-- `min` and `max` on a number field of a kind and of a question. Checked where a record is written, under its lock: `create`, `update`, `add`, `set`, import, the page. `add` fails with `out_of_range`, names the record, the field, what it holds and what was asked, and changes nothing. The error goes to `on: failure`.
-- The new value of `add` is in the output.
-- A record that was already outside the limits stays readable; `records check` names it. A change to another field of it is allowed.
+- `repeat` and the `occurrence` trigger replace the "next date" that a flow moves on: household (bills, chores), property (rent, inspections), agriculture (jobs), operations (reviews of assets), education (classes), and any other pack where the grep for `next_on`, `every_days`, `repeats` finds one. A record made with the old fields goes on working: the fields stay, a flow of the pack turns them once, with a person's yes, and says what it changed.
+- What is done on a date is kept as a record or a note of that date, so that "was the rent of March paid" has an answer.
+- Scans: finance (invoices), insurance (claims) and logistics (delivery notes) show the scan beside the fields read from it, ask the agent for `uncertain: [field]`, and name those in the question. When `ocr` is set, the question says that the text was read by a machine.
+- Every pack keeps a flow test per branch, `packs update` from the version of 0.19 is tried by hand for each changed pack, versions go up.
 
-## J. One person across records
+## P. Joining people
 
-- The built-in kind file `contact` (template, not forced): name, organisation, email, phone, address, language, `keep_for`. `openflow init --pack` puts it once, when a pack names it under `needs_kinds: [contact]`. The property, support, sales, events and finance packs link to it with an optional field; nothing they had is removed.
-- `openflow records merge <keep> <gone> [--yes]`: shows field by field what each holds and what stays (the kept one wins, an empty field is filled), which links are turned to the kept one, then does it and leaves a line so that the old id still leads to the new one. Gesture `merge` with the plan's hash, as for `forget`. Two kinds can not be merged.
-- `records duplicates [kind]`: pairs with the same email, phone or normalized name.
-- `forget` on a record that others link to lists them, and `--linked` takes them too, in the same plan.
-
-## H. Things that repeat
-
-- `repeat` on a kind, `repeat: { from: starts, every: every, until: ends }`, names the fields that hold the first date, the rhythm (`day`, `week`, `2 weeks`, `month`, `3 months`, `year`) and an optional last day. Dates are computed when read and never stored. A month without that day uses its last day, and the next month goes back to the day of the first date.
-- `occurrences(record, from, to)` and `next_occurrence(record, after)` in expressions. The calendar route and the calendar address give each date in the range asked, at most 500, with `occurrence: "2026-03-01"`; the `.ics` has one event for each date over 400 days, with an id that holds.
-- Trigger `{ type: occurrence, kind: rent, before: 3d, inputs: { id: "{{ record.id }}", on: "{{ occurrence }}" } }` starts one run per date, never twice, also after a restart; dates missed while nothing ran start once, no older than 7 days.
-
-## I. Times and places
-
-- `timezone: Europe/Paris` in the config and in a domain; the domain wins, then the config, then the machine. Used by `today()`, `now()` parts, `day()`, schedules, working hours, `due` and the midnight of daily caps (config only for the caps).
-- A `datetime` without a zone is in the zone of its domain. The `.ics` writes the right moment. Clock changes: a schedule in the hour that does not exist runs at the next one that does, and in the hour that comes twice runs once.
-- `at_zone(value, "Asia/Tokyo")` for a text with another zone. `GET /api/flow/config` and the domain payload give `timezone`.
-- An unknown zone is a validation error that names the nearest.
+- Pack `contacts`: the `contact` kind, a page with people, their records and doubles, and a monthly flow that lists the pairs and asks about each: join, not the same, later. "Not the same" is remembered (`records duplicates --ignore a b`, and `ignored` in the web payload) and never asked again unless one of the two changes.
+- `like: true` on a link field of a kind or an input: when a person writes a new record whose email, phone or name matches a contact, `record new` and the page's payload offer it (`GET /api/flow/records/like?kind=&email=&phone=&name=`). Nothing is linked without a yes.
+- A flow can do the same: `matches(kind, {email, phone, name})` in expressions gives the ids, best first, with what matched. The mail intakes of support, property and sales use it to link the person, and show who was found.
+- A run made again after its record was merged away writes to the record it went into, not to a new one.
 
 ## Who builds what
 
 | Part | Branch | Own folders | Shared files touched |
 | --- | --- | --- | --- |
-| D, E | `next-show` | `src/flow/attach/`, `src/flow/files/convert/`, `src/flow/web/shown.ts` | `types/{nodes,runtime}.ts`, `run/exec/*`, `web/{server,contract}.ts`, packs that name a file |
-| G, J | `next-people` | `src/flow/records/{merge,limits}/` | `records/*`, `privacy/forget.ts`, `web/{writes,contract}.ts`, five packs |
-| H, I | `next-time` | `src/flow/calendar/`, `src/flow/time/` | `def/functions`, `def/auto`, `host/triggers`, `types/project.ts` |
+| M, N | `next-stop` | `src/flow/limits/`, `src/flow/run/` | `types/{runtime,nodes,project}.ts`, `cli/{follow,runs}.ts`, `web/contract.ts` |
+| O | `next-packs` | `templates/packs/` except support, sales, contacts and `property/flows/property-request.yaml` | `docs/PACKS.md` |
+| P | `next-contacts` | `src/flow/records/`, `templates/packs/{contacts,support,sales}/`, `templates/packs/property/flows/property-request.yaml` | `def/functions`, `web/{records,contract}.ts`, `cli/records/` |
 | Web | `web-next` | `apps/openflow/` | |
