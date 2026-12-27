@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: makes the fee once
+    inputs: { member: AMEM-1, "on": "2027-01-15" }
+    records: { association-member: [ { name: A member, fee: 40, fee_from: "2027-01-15", fee_every: year } ], association-fee: [] }
+    expect:
+      path: [get, have, make]
+      records: { association-fee: [ { id: AFEE-1, amount: 40, status: due, due_on: "2027-01-15" } ] }
+  - name: already made
+    inputs: { member: AMEM-1, "on": "2027-01-15" }
+    records: { association-member: [ { name: A member, fee: 40 } ], association-fee: [ { title: x, date_of: "AMEM-1 2027-01-15" } ] }
+    expect:
+      skipped: [make]
+  - name: no fee for a member who has left
+    inputs: { member: AMEM-1, "on": "2027-01-15" }
+    records: { association-member: [ { name: A member, fee: 40, status: left } ], association-fee: [] }
+    expect:
+      skipped: [make]
+      records: { association-fee: [] }

@@ -1,0 +1,48 @@
+version: 1
+title: Unpaid fees
+description: Once a week, ask about each fee that is due and unpaid, with a reminder written out. You send it yourself, or say it was paid. A fee is raised again after two weeks.
+triggers:
+  - { type: schedule, cron: "0 9 * * 1" }
+# To send a reminder by itself after your yes, add a `tool` node that mails `message` to the member after `ask`.
+nodes:
+  due:
+    type: record
+    action: find
+    kind: association-fee
+    where: "record.status == 'due' && record.due_on && record.due_on <= today() && (!record.asked_on || record.asked_on <= add_days(today(), -13))"
+    sort: due_on
+  members: { type: record, action: find, kind: association-member, limit: 1000 }
+  mark: { type: record, action: update, kind: association-fee, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    for_each: { items: nodes.due.output, max_parallel: 30 }
+    prompt: |
+      {{ item.id }} {{ item.title }}: {{ or(money(item.fields.amount, 'EUR'), 'no amount recorded') }}, due {{ day(item.fields.due_on) }}.
+      To: {{ or(first(pluck(where(nodes.members.output, 'id', item.fields.member), 'fields.email')), first(pluck(where(nodes.members.output, 'id', item.fields.member), 'fields.phone')), 'no email or phone on record') }}
+      {{ item.fields.reminders ? 'Reminders already sent: ' + item.fields.reminders + ', last on ' + day(item.fields.reminded_on) + '.' : '' }}
+      Reminder to send:
+      Hello {{ or(first(pluck(where(nodes.members.output, 'id', item.fields.member), 'title')), '') }}, our records show your fee of {{ or(money(item.fields.amount, 'EUR'), '?') }}, due {{ day(item.fields.due_on) }}, as not yet paid. If you have paid it, please tell us. Thank you.
+    fields:
+      paid_on: { type: string, title: Paid on, format: date, default: "{{ today() }}" }
+      reason: { type: string, title: Why it is not to be paid }
+    options:
+      - { id: sent, label: I sent the reminder }
+      - { id: paid, label: It was paid, requires: [paid_on] }
+      - { id: waived, label: Not to be paid, requires: [reason] }
+      - { id: later, label: Nothing now, recommended: true }
+  update:
+    type: record
+    action: update
+    kind: association-fee
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1, when: "nodes.ask.output[index].choice != 'later'" }
+    add: { reminders: "{{ nodes.ask.output[index].choice == 'sent' ? 1 : null }}" }
+    fields:
+      status: "{{ nodes.ask.output[index].choice == 'paid' ? 'paid' : nodes.ask.output[index].choice == 'waived' ? 'waived' : null }}"
+      paid_on: "{{ nodes.ask.output[index].choice == 'paid' ? nodes.ask.output[index].fields.paid_on : null }}"
+      reason: "{{ nodes.ask.output[index].choice == 'waived' ? nodes.ask.output[index].fields.reason : null }}"
+      reminded_on: "{{ nodes.ask.output[index].choice == 'sent' ? today() : null }}"
+edges:
+  - due -> members -> mark -> ask -> update
+outputs:
+  asked: len(nodes.due.output)

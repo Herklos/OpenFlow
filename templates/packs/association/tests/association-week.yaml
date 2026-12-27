@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: agenda, job and free places
+    now: 2027-03-01T08:00
+    records: { association-meeting: [ { title: Committee, "on": "2027-03-10" } ], association-task: [ { title: Book hall, who: A member, "on": "2027-02-28" }, { title: Stall, type: shift, "on": "2027-03-13", places: 2 } ] }
+    nodes:
+      agenda: { choice: save, fields: { agenda: "1. Accounts" } }
+      done: { choice: done }
+    expect:
+      outputs: { agendas: 1, jobs: 1, short: 1 }
+      records: { association-meeting: [ { id: AMTG-1, body: "1. Accounts" } ], association-task: [ { id: ATSK-1, status: done }, { id: ATSK-2, status: open } ] }
+  - name: a new date for a job
+    now: 2027-03-01T08:00
+    records: { association-meeting: [], association-task: [ { title: Book hall, "on": "2027-03-02" } ] }
+    nodes:
+      done: { choice: moved, fields: { move_to: "2027-03-20" } }
+    expect:
+      records: { association-task: [ { id: ATSK-1, on: "2027-03-20", status: open } ] }
+  - name: nothing open
+    now: 2027-03-01T08:00
+    records: { association-meeting: [], association-task: [] }
+    expect:
+      outputs: { agendas: 0, jobs: 0, short: 0 }
+      skipped: [short]

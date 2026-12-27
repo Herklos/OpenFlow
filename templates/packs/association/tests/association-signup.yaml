@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: signed up
+    now: 2027-03-01T09:00
+    inputs: { task: ATSK-1, member: AMEM-1 }
+    records: { association-member: [ { name: A member } ], association-task: [ { title: Stall, type: shift, "on": "2027-05-08", places: 2 } ] }
+    expect:
+      path: [get, who, check, add]
+      outputs: { result: signed up, places_left: 1 }
+      records: { association-task: [ { id: ATSK-1, volunteers: [AMEM-1] } ] }
+  - name: full
+    now: 2027-03-01T09:00
+    inputs: { task: ATSK-1, member: AMEM-2 }
+    records: { association-member: [ { name: One }, { name: Two } ], association-task: [ { title: Stall, type: shift, "on": "2027-05-08", places: 1, volunteers: [AMEM-1] } ] }
+    expect:
+      skipped: [add]
+      outputs: { result: "not signed up: all places are taken", places_left: 0 }
+  - name: twice, and a date that passed
+    now: 2027-06-01T09:00
+    inputs: { task: ATSK-1, member: AMEM-1 }
+    records: { association-member: [ { name: One } ], association-task: [ { title: Stall, type: shift, "on": "2027-05-08", places: 3 } ] }
+    expect:
+      skipped: [add]
+      outputs: { result: "not signed up: that date has passed" }
