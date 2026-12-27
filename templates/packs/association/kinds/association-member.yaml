@@ -1,0 +1,23 @@
+# A member. With `fee`, `fee_from` and `fee_every`, each date gets a fee record of its own. Set a member who
+# leaves to left: no further fee is made.
+# openflow record new association-member name="Member name" fee=40 fee_from=2027-01-15 fee_every=year
+version: 1
+title: Members
+prefix: AMEM
+title_field: name
+personal: [body]
+keep_for: 1095d   # set your own period, counted from when a member left
+after: status
+statuses:
+  - { id: active }
+  - { id: left, title: Has left, done: true }
+fields:
+  name: { type: string, required: true, personal: true }
+  email: { type: string, format: email, personal: true }
+  phone: { type: string, personal: true }
+  person: { type: link, kind: contact, title: Contact record, like: true }
+  fee: { type: number, format: money, unit: EUR, min: 0 }
+  fee_from: { type: string, title: First fee date, format: date }
+  fee_every: { type: string, title: "Fee comes every (month, 3 months, year)" }
+  joined: { type: string, format: date }
+repeat: { from: fee_from, every: fee_every }

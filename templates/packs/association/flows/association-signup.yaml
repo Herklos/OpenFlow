@@ -1,0 +1,26 @@
+version: 1
+title: Sign a volunteer up
+description: Put a member on a volunteer date, never past the number of places. To take someone off, edit the record.
+inputs:
+  task: { type: string, title: Volunteer date, kind: association-task, when: "record.type == 'shift' && record.status == 'open'", required: true }
+  member: { type: string, title: Member, kind: association-member, when: "record.status == 'active'", required: true }
+one_at_a_time: "{{ inputs.task }}"
+nodes:
+  get: { type: record, action: get, kind: association-task, record: "{{ inputs.task }}", required: true }
+  who: { type: record, action: get, kind: association-member, record: "{{ inputs.member }}", required: true }
+  check:
+    type: set
+    values:
+      why: "{{ nodes.get.output.fields.type != 'shift' ? 'that is not a volunteer date' : nodes.get.output.status != 'open' ? 'that date is closed' : nodes.get.output.fields.on && nodes.get.output.fields.on < today() ? 'that date has passed' : nodes.who.output.status != 'active' ? 'that member has left' : inputs.member in nodes.get.output.fields.volunteers ? 'already signed up' : len(nodes.get.output.fields.volunteers) >= or(nodes.get.output.fields.places, 0) ? 'all places are taken' : '' }}"
+  add:
+    type: record
+    action: update
+    kind: association-task
+    record: "{{ inputs.task }}"
+    fields: { volunteers: "{{ concat(nodes.get.output.fields.volunteers, [inputs.member]) }}" }
+edges:
+  - get -> who -> check
+  - { from: check, to: add, when: "output.why == ''" }
+outputs:
+  result: "{{ nodes.add.output.id ? 'signed up' : 'not signed up: ' + nodes.check.output.why }}"
+  places_left: "{{ or(nodes.get.output.fields.places, 0) - len(nodes.get.output.fields.volunteers) - (nodes.add.output.id ? 1 : 0) }}"

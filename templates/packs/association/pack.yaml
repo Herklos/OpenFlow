@@ -1,0 +1,8 @@
+name: association
+version: "1.0.0"
+title: Clubs and associations
+description: Members and their fees, reminders you send yourself, meetings with agenda, minutes and who does what, and volunteers for a date. Not legal or tax advice; your statutes and your treasurer decide.
+field: association
+needs_kinds: [contact]
+needs:
+  models: [writer]

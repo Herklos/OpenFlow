@@ -1,0 +1,80 @@
+version: 1
+title: What the week needs
+description: Each Monday, ask for missing agendas, for jobs that are due, and point out volunteer dates that still have free places. It ends quietly when nothing is open.
+triggers:
+  - { type: schedule, cron: "0 8 * * 1" }
+nodes:
+  meetings:
+    type: record
+    action: find
+    kind: association-meeting
+    where: "record.status == 'planned' && record.on && record.on <= add_days(today(), 21) && record.on >= today() && !record.body && (!record.asked_on || record.asked_on <= add_days(today(), -6))"
+    sort: "on"
+  mark: { type: record, action: update, kind: association-meeting, record: "{{ item.id }}", for_each: { items: nodes.meetings.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  agenda:
+    type: human
+    for_each: { items: nodes.meetings.output, max_parallel: 10 }
+    prompt: |
+      {{ item.id }} {{ item.title }} is on {{ day(item.fields.on) }} and has no agenda.
+    fields:
+      agenda: { type: string, title: Agenda, format: multiline }
+    options:
+      - { id: save, label: Save the agenda, requires: [agenda] }
+      - { id: later, label: Not yet, recommended: true }
+  write:
+    type: record
+    action: update
+    kind: association-meeting
+    record: "{{ item.id }}"
+    body: "{{ nodes.agenda.output[index].fields.agenda }}"
+    for_each: { items: nodes.meetings.output, max_parallel: 1, when: "nodes.agenda.output[index].choice == 'save'" }
+  jobs:
+    type: record
+    action: find
+    kind: association-task
+    where: "record.type == 'action' && record.status == 'open' && record.on && record.on <= add_days(today(), 7) && (!record.asked_on || record.asked_on <= add_days(today(), -6))"
+    sort: "on"
+  seen: { type: record, action: update, kind: association-task, record: "{{ item.id }}", for_each: { items: nodes.jobs.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  done:
+    type: human
+    for_each: { items: nodes.jobs.output, max_parallel: 30 }
+    prompt: |
+      {{ item.id }} {{ item.title }}: {{ or(item.fields.who, 'nobody named') }}, by {{ day(item.fields.on) }}{{ item.fields.on < today() ? ', which has passed' : '' }}.
+    fields:
+      move_to: { type: string, title: New date, format: date }
+    options:
+      - { id: done, label: Done }
+      - { id: moved, label: New date, requires: [move_to] }
+      - { id: dropped, label: Drop it }
+      - { id: later, label: Still open, recommended: true }
+  update:
+    type: record
+    action: update
+    kind: association-task
+    record: "{{ item.id }}"
+    for_each: { items: nodes.jobs.output, max_parallel: 1, when: "nodes.done.output[index].choice != 'later'" }
+    fields:
+      status: "{{ nodes.done.output[index].choice == 'done' ? 'done' : nodes.done.output[index].choice == 'dropped' ? 'dropped' : null }}"
+      "on": "{{ nodes.done.output[index].choice == 'moved' ? nodes.done.output[index].fields.move_to : null }}"
+  shifts:
+    type: record
+    action: find
+    kind: association-task
+    where: "record.type == 'shift' && record.status == 'open' && record.on >= today() && record.on <= add_days(today(), 21) && len(record.volunteers) < record.places"
+    sort: "on"
+  short:
+    type: human
+    prompt: |
+      Volunteer dates with free places:
+      {{ lines(nodes.shifts.output, '- {id} {title}, {fields.on:date}, needs {fields.places}') }}
+      Sign people up with `openflow run association-signup task=... member=...`.
+    options:
+      - { id: ok, label: Seen, recommended: true }
+edges:
+  - meetings -> mark -> agenda -> write
+  - jobs -> seen -> done -> update
+  - { from: shifts, to: short, when: "len(output) > 0" }
+outputs:
+  agendas: len(nodes.meetings.output)
+  jobs: len(nodes.jobs.output)
+  short: len(nodes.shifts.output)

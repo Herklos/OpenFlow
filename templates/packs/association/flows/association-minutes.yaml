@@ -1,0 +1,80 @@
+version: 1
+title: Minutes and who does what
+description: Read the notes of a meeting (a file of the project, typed or photographed), propose minutes and the jobs that were taken on. You correct and keep them; nothing is sent to anyone.
+inputs:
+  meeting: { type: string, title: Meeting, kind: association-meeting, when: "record.status != 'cancelled'", required: true }
+  notes: { type: string, title: Notes file, required: true, description: "A file of the project, such as inbox/meetings/february.txt", personal: true }
+one_at_a_time: "{{ inputs.meeting }}"
+nodes:
+  get: { type: record, action: get, kind: association-meeting, record: "{{ inputs.meeting }}", required: true }
+  draft:
+    type: agent
+    model: writer
+    prompt_file: association-minutes.md
+    output:
+      type: object
+      required: [minutes, actions]
+      properties:
+        minutes: { type: string, format: markdown }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [what]
+            properties:
+              what: { type: string }
+              who: { type: string }
+              by: { type: string, format: date }
+        unclear: { type: string }
+  keep:
+    type: human
+    show: ["{{ inputs.notes }}"]
+    prompt: |
+      {{ inputs.meeting }} {{ nodes.get.output.title }}, {{ day(nodes.get.output.fields.on) }}. A machine read the notes: check against them.
+      {{ nodes.draft.output.unclear ? 'Could not read or understand: ' + nodes.draft.output.unclear : '' }}
+      {{ nodes.get.output.fields.minutes ? 'This meeting already has minutes; keeping these replaces them.' : '' }}
+
+      {{ nodes.draft.output.minutes }}
+    fields:
+      minutes: { type: string, format: markdown, default: "{{ nodes.draft.output.minutes }}" }
+    uncertain: "{{ nodes.draft.output.unclear ? 'minutes' : '' }}"
+    options:
+      - { id: keep, label: Keep these minutes, requires: [minutes] }
+      - { id: discard, label: Do not keep, recommended: true }
+  save:
+    type: record
+    action: update
+    kind: association-meeting
+    record: "{{ inputs.meeting }}"
+    fields: { status: held, minutes: "{{ nodes.keep.output.fields.minutes }}" }
+  jobs:
+    type: human
+    for_each: { items: nodes.draft.output.actions, max_parallel: 30 }
+    show: ["{{ inputs.notes }}"]
+    prompt: |
+      A job from {{ nodes.get.output.title }}: {{ item.what }}
+      {{ item.who ? 'Who, as read: ' + item.who : 'Nobody is named.' }} {{ is_date(item.by) ? 'By ' + day(item.by) + '.' : '' }}
+    fields:
+      what: { type: string, title: What, default: "{{ item.what }}" }
+      who: { type: string, title: Who, default: "{{ item.who }}" }
+      by: { type: string, title: By when, format: date, default: "{{ item.by }}" }
+    options:
+      - { id: add, label: Put it on the list, requires: [what, who] }
+      - { id: drop, label: Not a job, recommended: true }
+  make:
+    type: record
+    action: create
+    kind: association-task
+    for_each: { items: nodes.draft.output.actions, max_parallel: 1, when: "nodes.jobs.output[index].choice == 'add'" }
+    fields:
+      title: "{{ nodes.jobs.output[index].fields.what }}"
+      who: "{{ nodes.jobs.output[index].fields.who }}"
+      "on": "{{ nodes.jobs.output[index].fields.by }}"
+      meeting: "{{ inputs.meeting }}"
+edges:
+  - get -> draft -> keep
+  - { from: keep, to: save, when: "output.choice == 'keep'" }
+  - { from: save, to: jobs, when: "len(nodes.draft.output.actions) > 0" }
+  - jobs -> make
+outputs:
+  meeting: inputs.meeting

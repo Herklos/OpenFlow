@@ -1,0 +1,48 @@
+version: 1
+title: Allergen question
+description: Show what is written on the dish record, and nothing else. A dish that was not checked is not answered from the record. No model reads or writes this.
+inputs:
+  dish: { type: string, title: Dish (part of its name), required: true }
+  asked: { type: string, title: What the guest asked about, default: "", personal: true }
+nodes:
+  found: { type: record, action: find, kind: dish, where: "record.status == 'served' && contains(lower(record.title), lower(trim(inputs.dish)))", sort: title, limit: 8 }
+  unknown:
+    type: human
+    prompt: |
+      No dish on the menu matches "{{ inputs.dish }}". There is nothing to answer from: ask the chef, and add the dish (`openflow record new dish title=...`).
+    options:
+      - { id: ok, label: Seen, recommended: true }
+  answer:
+    type: human
+    for_each: { items: nodes.found.output, max_parallel: 8 }
+    prompt: |
+      {{ item.id }} {{ item.title }}{{ inputs.asked ? ', asked about: ' + inputs.asked : '' }}
+      {{ item.fields.checked_on ? 'Checked on ' + day(item.fields.checked_on) + ' by ' + or(item.fields.checked_by, 'nobody named') + '.' : 'NOT CHECKED. Do not answer the guest from this record: ask the chef.' }}
+      Contains, as written: {{ or(item.fields.contains, 'nothing written') }}
+      May contain, as written: {{ or(item.fields.may_contain, 'nothing written') }}
+      What is not written here is not a promise that it is absent.
+    fields:
+      contains: { type: string, title: Contains, format: multiline, default: "{{ item.fields.contains }}" }
+      may_contain: { type: string, title: May contain (write none if none), format: multiline, default: "{{ item.fields.may_contain }}" }
+      checked_by: { type: string, title: Checked by }
+    options:
+      - { id: told, label: Told the guest what is written, when: item.fields.checked_on }
+      - { id: checked, label: Chef checked it now, requires: [contains, may_contain, checked_by] }
+      - { id: chef, label: Passed to the chef, recommended: true }
+  update:
+    type: record
+    action: update
+    kind: dish
+    record: "{{ item.id }}"
+    for_each: { items: nodes.found.output, max_parallel: 1, when: "nodes.answer.output[index].choice == 'checked'" }
+    fields:
+      contains: "{{ nodes.answer.output[index].fields.contains }}"
+      may_contain: "{{ nodes.answer.output[index].fields.may_contain }}"
+      checked_by: "{{ nodes.answer.output[index].fields.checked_by }}"
+      checked_on: "{{ today() }}"
+edges:
+  - { from: found, to: unknown, when: "len(output) == 0" }
+  - { from: found, to: answer, when: "len(output) > 0" }
+  - answer -> update
+outputs:
+  matches: len(nodes.found.output)

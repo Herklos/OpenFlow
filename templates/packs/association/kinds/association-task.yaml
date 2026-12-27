@@ -1,0 +1,20 @@
+# Two sorts: an `action` is something one person said they would do by a date; a `shift` is a date that needs
+# volunteers, with the number of places. Sign a member up with association-signup.
+# openflow record new association-task title="Stall at the fair" type=shift on=2027-05-08 places=4
+version: 1
+title: Jobs and volunteer dates
+prefix: ATSK
+personal: [body]
+keep_for: 730d   # set your own period
+statuses:
+  - { id: open }
+  - { id: done, done: true }
+  - { id: dropped, done: true }
+fields:
+  type: { type: string, enum: [action, shift], default: action }
+  "on": { type: string, title: Date or by when, format: date, deadline: true }
+  who: { type: string, title: Who does it, personal: true }
+  meeting: { type: link, kind: association-meeting }
+  places: { type: number, title: Volunteers needed, min: 1 }
+  volunteers: { type: link, kind: association-member, many: true }
+  asked_on: { type: string, title: Last asked, format: date }

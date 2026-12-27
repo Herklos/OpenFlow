@@ -1,0 +1,21 @@
+version: 1
+title: Restaurant
+description: Tables, stock, allergens, daily checks and incidents. You send every order and tell every guest.
+color: "#b45309"
+flows: [restaurant-booking, restaurant-order, restaurant-allergen, restaurant-check, restaurant-incident]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: covers, width: half }, { screen: short, width: half }, { screen: unchecked, width: half }, { screen: open } ] }
+  - { id: bookings, type: records, title: Bookings, kind: table-booking, view: calendar, date_field: day, where: "record.type == 'booking' && (record.status == 'booked' || record.status == 'seated' || record.status == 'waiting')" }
+  - { id: tonight, type: records, title: All bookings, kind: table-booking, view: board, where: "record.type == 'booking'" }
+  - { id: sittings, type: records, title: Services and their places, kind: table-booking, view: table, columns: [day, service, places, status], where: "record.type == 'sitting'" }
+  - { id: covers, type: figures, title: Guests booked, kind: table-booking, where: "record.type == 'booking' && (record.status == 'booked' || record.status == 'seated')", figures: [ { title: Guests, of: party }, { title: Bookings } ], by: { field: day, every: week }, measure: { of: party } }
+  - { id: short, type: figures, title: At or below the lowest quantity, kind: kitchen-stock, where: "record.status == 'stocked' && record.lowest != null && record.quantity <= record.lowest", figures: [ { title: Items to order } ], by: supplier }
+  - { id: unchecked, type: figures, title: Dishes not allergen checked, kind: dish, where: "record.status == 'served' && !record.checked_on", figures: [ { title: Not checked } ], by: title }
+  - { id: open, type: records, title: Checks not done and open incidents, kind: kitchen-log, view: table, columns: [type, "on", status, reading, action], where: "record.status == 'open'" }
+  - { id: checks, type: records, title: Checks by date, kind: kitchen-log, view: calendar, date_field: "on", where: "record.type == 'check' && !record.first_on" }
+  - { id: log, type: records, title: Checks and incidents, kind: kitchen-log, view: table, columns: [type, status, "on", first_on, every, lowest, highest, reading] }
+  - { id: stock, type: records, title: Stock, kind: kitchen-stock, view: table, columns: [status, quantity, unit, lowest, order_quantity, supplier, ordered_on] }
+  - { id: dishes, type: records, title: Dishes, kind: dish, view: table, columns: [status, contains, may_contain, checked_on, checked_by] }
+  - { id: book, type: form, title: Book a table, flow: restaurant-booking, submit: Book }
+  - { id: ask, type: form, title: Allergen question, flow: restaurant-allergen, submit: Look it up }
+  - { id: needs, type: needs }

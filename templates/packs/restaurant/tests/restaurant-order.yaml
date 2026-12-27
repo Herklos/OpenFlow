@@ -1,0 +1,37 @@
+version: 1
+cases:
+  - name: one order per supplier, only what a person sent is marked
+    now: 2027-03-01T07:00
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, lowest: 5, order_quantity: 20, unit: kg, supplier: Mill }, { title: Eggs, quantity: 100, lowest: 30, supplier: Farm }, { title: Yeast, quantity: 0, lowest: 1, order_quantity: 2, supplier: Mill } ] }
+    nodes:
+      order: { choice: sent, fields: { message: "Flour 20 kg", supplier: Mill } }
+    expect:
+      path: [low, mark, groups, order, approved, ordered]
+      outputs: { low: 2 }
+      records: { kitchen-stock: [ { id: KSTK-1, status: on-order, ordered: 20 }, { id: KSTK-2, status: stocked }, { id: KSTK-3, status: on-order } ] }
+  - name: not now keeps it in stock and does not ask again tomorrow
+    now: 2027-03-02T07:00
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, lowest: 5, asked_on: "2027-03-01" }, { title: Salt, quantity: 1, lowest: 2 } ] }
+    expect:
+      outputs: { low: 1 }
+      records: { kitchen-stock: [ { id: KSTK-2, status: stocked, asked_on: "2027-03-02" } ] }
+  - name: a late delivery arrives and is added
+    now: 2027-03-09T07:00
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, lowest: 5, status: on-order, ordered: 20, ordered_on: "2027-03-01" } ] }
+    nodes:
+      arrived: { choice: arrived, fields: { came: 18 } }
+    expect:
+      path: [due, chase, arrived, receive]
+      records: { kitchen-stock: [ { id: KSTK-1, status: stocked, quantity: 20 } ] }
+  - name: an order that will not come puts it back to be ordered
+    now: 2027-03-09T07:00
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, status: on-order, ordered: 20, ordered_on: "2027-03-01" } ] }
+    nodes:
+      arrived: { choice: cancel }
+    expect:
+      records: { kitchen-stock: [ { id: KSTK-1, status: stocked, quantity: 2 } ] }
+  - name: nothing is low
+    now: 2027-03-01T07:00
+    records: { kitchen-stock: [] }
+    expect:
+      outputs: { low: 0, waiting_for: 0 }

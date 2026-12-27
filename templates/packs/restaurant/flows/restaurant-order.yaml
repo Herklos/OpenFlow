@@ -1,0 +1,72 @@
+version: 1
+title: Order and receive stock
+description: Each morning, propose one order for each supplier of what is at or below its lowest quantity, and ask whether orders placed earlier have arrived. You send the order yourself.
+triggers:
+  - { type: schedule, cron: "0 7 * * *" }
+# To send an approved order by itself, add a `tool` or `http` node after `approved`.
+nodes:
+  low:
+    type: record
+    action: find
+    kind: kitchen-stock
+    where: "record.status == 'stocked' && record.lowest != null && record.quantity != null && record.quantity <= record.lowest && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
+    sort: supplier
+  mark: { type: record, action: update, kind: kitchen-stock, record: "{{ item.id }}", for_each: { items: nodes.low.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  groups: { type: set, values: { list: "{{ values(group_by(nodes.low.output, 'fields.supplier')) }}" } }
+  order:
+    type: human
+    for_each: { items: nodes.groups.output.list, max_parallel: 20 }
+    prompt: |
+      Order from {{ or(item[0].fields.supplier, 'no supplier named') }}. What is left:
+      {{ lines(item, '{id} {title}: left {fields.quantity} {fields.unit}, usual order {fields.order_quantity}') }}
+      Edit the order, send it yourself, then say so.
+    fields:
+      message: { type: string, title: The order, format: multiline, default: "{{ lines(item, '{title}: {fields.order_quantity} {fields.unit}') }}" }
+      supplier: { type: string, title: Supplier, default: "{{ or(item[0].fields.supplier, 'no supplier named') }}" }
+    options:
+      - { id: sent, label: I sent this order, requires: [message, supplier] }
+      - { id: later, label: Not now, recommended: true }
+  approved: { type: set, values: { suppliers: "{{ pluck(where(nodes.order.output, 'choice', 'sent'), 'fields.supplier') }}" } }
+  ordered:
+    type: record
+    action: update
+    kind: kitchen-stock
+    record: "{{ item.id }}"
+    for_each: { items: nodes.low.output, max_parallel: 1, when: "or(item.fields.supplier, 'no supplier named') in nodes.approved.output.suppliers" }
+    fields: { status: on-order, ordered: "{{ item.fields.order_quantity }}", ordered_on: "{{ today() }}" }
+  due:
+    type: record
+    action: find
+    kind: kitchen-stock
+    where: "record.status == 'on-order' && record.ordered_on < today() && (!record.chased_on || record.chased_on < today())"
+    sort: ordered_on
+  chase: { type: record, action: update, kind: kitchen-stock, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { chased_on: "{{ today() }}" } }
+  arrived:
+    type: human
+    for_each: { items: nodes.due.output, max_parallel: 20 }
+    prompt: |
+      {{ item.id }} {{ item.title }} from {{ or(item.fields.supplier, 'no supplier named') }}, ordered {{ day(item.fields.ordered_on) }} ({{ days_between(item.fields.ordered_on, today()) }} days ago). Has it arrived?
+    fields:
+      came: { type: number, title: How much came, min: 0, default: "{{ item.fields.ordered }}" }
+    options:
+      - { id: arrived, label: It arrived, requires: [came] }
+      - { id: cancel, label: It will not come }
+      - { id: later, label: Not yet, recommended: true }
+  receive:
+    type: record
+    action: update
+    kind: kitchen-stock
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1, when: "nodes.arrived.output[index].choice != 'later'" }
+    add: { quantity: "{{ nodes.arrived.output[index].choice == 'arrived' ? nodes.arrived.output[index].fields.came : null }}" }
+    fields:
+      status: stocked
+      ordered: "{{ null }}"
+      asked_on: "{{ null }}"
+      chased_on: "{{ null }}"
+edges:
+  - low -> mark -> groups -> order -> approved -> ordered
+  - due -> chase -> arrived -> receive
+outputs:
+  low: len(nodes.low.output)
+  waiting_for: len(nodes.due.output)

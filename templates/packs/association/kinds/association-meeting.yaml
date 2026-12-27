@@ -1,0 +1,16 @@
+# The body of a meeting is its agenda. association-minutes adds the minutes.
+# openflow record new association-meeting title="Committee" on=2027-02-03 place="Hall" --body "1. Accounts"
+version: 1
+title: Meetings
+prefix: AMTG
+personal: [body]
+keep_for: 3650d   # set what your statutes ask you to keep
+statuses:
+  - { id: planned }
+  - { id: held, done: true }
+  - { id: cancelled, done: true }
+fields:
+  "on": { type: string, title: Date, format: date, deadline: true }
+  place: { type: string }
+  minutes: { type: string, format: markdown, personal: true }
+  asked_on: { type: string, title: Agenda last asked, format: date }

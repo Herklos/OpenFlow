@@ -1,0 +1,17 @@
+version: 1
+title: Clubs and associations
+description: Members, fees, meetings, jobs and volunteers. You send every reminder yourself.
+color: "#6d28d9"
+flows: [association-fee-date, association-reminders, association-minutes, association-signup, association-week]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: unpaid, width: half }, { screen: volunteers }, { screen: jobs } ] }
+  - { id: unpaid, type: figures, title: Fees not paid, kind: association-fee, where: "record.status == 'due'", figures: [ { title: Amount, of: amount }, { title: Fees } ], by: { field: due_on, every: month }, measure: { of: amount } }
+  - { id: fees, type: records, title: Fees by date, kind: association-fee, view: calendar, date_field: due_on }
+  - { id: members, type: records, title: Members, kind: association-member, view: table, columns: [status, email, phone, fee, fee_from, fee_every] }
+  - { id: meetings, type: records, title: Meetings, kind: association-meeting, view: calendar, date_field: "on" }
+  - { id: jobs, type: records, title: Jobs to do, kind: association-task, view: table, columns: [status, "on", who, meeting], where: "record.type == 'action' && record.status == 'open'" }
+  - { id: volunteers, type: records, title: Volunteer dates, kind: association-task, view: table, columns: [status, "on", places, volunteers], where: "record.type == 'shift' && record.status == 'open'" }
+  - { id: dates, type: records, title: Volunteer dates by day, kind: association-task, view: calendar, date_field: "on", where: "record.type == 'shift'" }
+  - { id: minutes, type: form, title: Write the minutes, flow: association-minutes, submit: Read the notes }
+  - { id: signup, type: form, title: Sign a volunteer up, flow: association-signup, submit: Sign up }
+  - { id: needs, type: needs }

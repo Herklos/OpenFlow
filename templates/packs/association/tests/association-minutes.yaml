@@ -1,0 +1,29 @@
+version: 1
+cases:
+  - name: minutes kept and a job added
+    inputs: { meeting: AMTG-1, notes: inbox/meetings/feb.txt }
+    records: { association-meeting: [ { title: Committee, "on": "2027-02-03" } ], association-task: [] }
+    nodes:
+      draft: { output: { minutes: "Accounts approved.", actions: [ { what: Book the hall, who: A member, by: "2027-03-01" }, { what: Nothing much } ] } }
+      keep: { choice: keep, fields: { minutes: "Accounts approved." } }
+      jobs: { choice: add, fields: { what: Book the hall, who: A member, by: "2027-03-01" } }
+    expect:
+      path: [get, draft, keep, save, jobs, make]
+      records: { association-meeting: [ { id: AMTG-1, status: held, minutes: "Accounts approved." } ], association-task: [ { id: ATSK-1, who: A member, meeting: AMTG-1 } ] }
+  - name: unreadable notes are not kept by default
+    inputs: { meeting: AMTG-1, notes: inbox/meetings/photo.jpg }
+    records: { association-meeting: [ { title: Committee, "on": "2027-02-03" } ] }
+    nodes:
+      draft: { output: { minutes: "?", actions: [], unclear: The photo is too dark } }
+    expect:
+      skipped: [save, jobs]
+      records: { association-meeting: [ { id: AMTG-1, status: planned } ] }
+  - name: minutes without jobs
+    inputs: { meeting: AMTG-1, notes: inbox/meetings/feb.txt }
+    records: { association-meeting: [ { title: Committee, "on": "2027-02-03" } ] }
+    nodes:
+      draft: { output: { minutes: Short., actions: [] } }
+      keep: { choice: keep, fields: { minutes: Short. } }
+    expect:
+      skipped: [jobs, make]
+      records: { association-meeting: [ { id: AMTG-1, status: held } ] }
