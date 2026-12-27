@@ -7,8 +7,8 @@ import { VERIFIED_OPENCODE } from "../src/versions.ts"
 
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8")
 
-test("README and the first DESIGN section name every verified opencode version", () => {
-  const readme = read("README.md")
+test("OPENBOARD and the first DESIGN section name every verified opencode version", () => {
+  const readme = read("docs/OPENBOARD.md")
   const design = read("docs/DESIGN.md").split(/^## /m)[0]!
   for (const file of [readme, design]) {
     for (const version of VERIFIED_OPENCODE) assert.ok(file.includes(version), version)
@@ -23,7 +23,7 @@ test("the board contract names the evidence action Approve", () => {
 })
 
 test("docs stay in English on the banned French phrases", () => {
-  const files = ["README.md", "CHANGELOG.md", ...["DESIGN", "OPERATING", "PLAN-STATUS", "RELEASE", "TUI_NOTES", "THREAT_MODEL", "DESKTOP_NOTES", "REUSE", "VIEWS_CONTRACT"].map((n) => `docs/${n}.md`)]
+  const files = ["README.md", "CHANGELOG.md", ...["OPENBOARD", "DESIGN", "OPERATING", "PLAN-STATUS", "RELEASE", "TUI_NOTES", "THREAT_MODEL", "DESKTOP_NOTES", "REUSE", "VIEWS_CONTRACT"].map((n) => `docs/${n}.md`)]
   for (const f of files) {
     const text = read(f)
     for (const banned of ["non vérifié", "non mesuré", "non verifie", "n'ordonne pas"])
@@ -122,8 +122,8 @@ test("the plan skill files tasks in more calls and never asks for a split after 
   assert.match(plan, /never ask for a split after approval/i)
 })
 
-test("README names the known limit from D26-OB16-1", () => {
-  const t = read("README.md")
+test("OPENBOARD names the known limit from D26-OB16-1", () => {
+  const t = read("docs/OPENBOARD.md")
   assert.match(t, /^## Known limits$/m)
   assert.match(t, /owner agent goes through a model/)
 })

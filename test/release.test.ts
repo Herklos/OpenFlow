@@ -8,7 +8,7 @@ import { ROOT, built } from "./helpers.ts"
 import { sandboxUsable } from "../src/sandbox.ts"
 
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8")
-const docs = ["docs/THREAT_MODEL.md", "docs/agents/REVIEW.md", "docs/OPERATING.md", "docs/PLAN-STATUS.md", "docs/DESIGN.md", "docs/REUSE.md", "README.md", "CHANGELOG.md", "conformance/README.md"]
+const docs = ["docs/THREAT_MODEL.md", "docs/agents/REVIEW.md", "docs/OPERATING.md", "docs/PLAN-STATUS.md", "docs/DESIGN.md", "docs/REUSE.md", "docs/OPENBOARD.md", "README.md", "CHANGELOG.md", "conformance/README.md"]
 
 test("version 0.13.0 and a dated changelog with Known limitations", () => {
   const version = JSON.parse(read("package.json")).version as string
@@ -114,10 +114,10 @@ test("OPERATING covers the operator tasks and the evidence procedure", () => {
     assert.ok(t.includes(w), `OPERATING lacks ${w}`)
 })
 
-test("README: what it is, prerequisites, install and a first board in 10 minutes, what the sandbox imposes", () => {
-  const t = read("README.md")
+test("OPENBOARD: what it is, prerequisites, install and a first board in 10 minutes, what the sandbox imposes", () => {
+  const t = read("docs/OPENBOARD.md")
   for (const w of ["Prerequisites", "Node", "22.18", "bubblewrap", "Seatbelt", "npm ci", "npm run build", "openboard init", "10 minutes", "npm run conformance", "docs/OPERATING.md", "docs/THREAT_MODEL.md"])
-    assert.ok(t.includes(w), `README lacks ${w}`)
+    assert.ok(t.includes(w), `OPENBOARD lacks ${w}`)
 })
 
 test("scripts/release.sh never publishes: no tag, push, release or upload command in it", () => {
@@ -239,9 +239,9 @@ test("RELEASE.md prepares 0.13.0 and does not wait on a visual check", () => {
   assert.match(c, new RegExp(`^## ${version.replaceAll(".", "\\.")} - \\d{4}-\\d{2}-\\d{2}$`, "m"))
 })
 
-test("README documents the curl install, update and uninstall, and CHANGELOG lists the installer", () => {
-  const t = read("README.md")
+test("OPENBOARD documents the curl install, update and uninstall, and CHANGELOG lists the installer", () => {
+  const t = read("docs/OPENBOARD.md")
   for (const w of ["curl -fsSL https://raw.githubusercontent.com/Herklos/OpenBoard/main/install.sh | bash", "bash -s -- update", "bash -s -- uninstall", "--prefix", "--version", "--dry-run", "--force", "latest release", "PATH", ".board/"])
-    assert.ok(t.includes(w), `README lacks ${w}`)
+    assert.ok(t.includes(w), `OPENBOARD lacks ${w}`)
   assert.match(read("CHANGELOG.md"), /install\.sh/)
 })

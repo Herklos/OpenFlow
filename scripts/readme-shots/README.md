@@ -1,4 +1,4 @@
-# README screenshots
+# Screenshots of the OpenBoard guide
 
 Regenerate the images in `docs/img/` when cutting a release:
 
