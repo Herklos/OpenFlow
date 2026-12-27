@@ -17,6 +17,7 @@
 - Web page: while a new record or a request is typed, someone with the same email, phone or name who is on record already is offered.
 - Web page: Not the same, on a possible duplicate or while comparing the two, takes the pair off the list. The pairs set apart stay listed below it.
 - Web page: Settings, Spending says what happens to an agent at work when a cap is reached.
+- Web page: the editor of an agent sets what it may do in the project (`access`) and how long its model may think (`effort`).
 - Web page: the replay tells a wait, a stop at a cap, a tool call and a message in words.
 
 ### Changed
