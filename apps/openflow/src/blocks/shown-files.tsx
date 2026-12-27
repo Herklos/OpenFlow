@@ -32,7 +32,7 @@ function File({ file, address, only }: { file: Shown; address: string; only: boo
       </div>
       {file.changed ? <Text size={13} weight={600}>This file changed after the question was asked. You see it as it is now.</Text> : null}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
-      {large && picture ? <Dialog open title={file.name} onClose={() => setLarge(false)} wide><img className="of-large" src={picture} alt={file.name} /></Dialog> : null}
+      {large && picture ? <Dialog open title={file.name} onClose={() => setLarge(false)} full><img className="of-large" src={picture} alt={file.name} /></Dialog> : null}
     </li>
   )
 }

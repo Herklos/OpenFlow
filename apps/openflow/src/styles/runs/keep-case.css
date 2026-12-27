@@ -1,0 +1,10 @@
+/* What a test case holds, a switch and a value for each part. */
+.of-keep-body { display: flex; flex-direction: column; gap: 16px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.of-keep-body section { display: flex; flex-direction: column; gap: 8px; }
+.of-keep-body h3 { font-size: 15px; line-height: 20px; font-weight: 800; }
+.of-keep { display: flex; flex-direction: column; }
+.of-keep > li { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--groove); min-width: 0; }
+.of-keep > li.out { color: var(--ink2); }
+.of-keep-checks { display: flex; flex-direction: column; gap: 4px; }
+.of-keep-checks > li { padding-left: 12px; border-left: 2px solid var(--groove); }
+.of-keep-checks code { font-family: var(--mono); font-size: 13px; }

@@ -9,3 +9,13 @@
 .of-shown .name { font-weight: 600; overflow-wrap: anywhere; }
 .of-shown .facts { color: var(--ink2); }
 .of-shown .of-code { margin: 0; max-height: none; border: 1px solid var(--groove); }
+
+/* The file stays in view while the values read from it are checked. Too narrow a window has no room for both. */
+.dialog.full { width: min(1200px, calc(100vw - 48px)); max-width: none; }
+.of-beside { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 24px; align-items: start; }
+.of-beside > .files { position: sticky; top: 0; }
+.of-beside .of-shown .picture img { max-height: calc(100vh - 220px); }
+.of-beside .of-shown > li { grid-column: 1 / -1; }
+.of-beside .of-shown > li.one .picture img { height: auto; }
+@media (max-width: 899px) { .of-beside-open { display: none; } .of-beside { grid-template-columns: minmax(0, 1fr); } .of-beside > .files { position: static; } }
+.dialog.full .of-large { max-height: none; }

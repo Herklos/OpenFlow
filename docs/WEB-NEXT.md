@@ -16,14 +16,9 @@ Found by running the sales, operations, legal, people, events and education pack
 
 | | Package | Needs | Size |
 | --- | --- | --- | --- |
-| W13 | A case of an evaluation from a run | nothing | S |
 | W10 | A flow drafted from a description | a model, a spending cap | L |
 
-Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18), a flow started for each ticked record (W12), rules made in the page, one answer for requests that ask the same, stays on a calendar (W11), and personal data: what is past its time, what is held about someone, and forgetting.
-
-## W13. A case from a run
-
-From the step of a run, a button that keeps it as a case of an evaluation. The gesture `eval_add` is there. Before it is saved the page shows what the case would hold, with what was left out as personal, and lets the person leave out more.
+Done and described in the reference: figures over records (W1), notes and history (W2), totals, filters and late dates (W3), several records at once (W4), the packs page (W5), kinds of records made in the page (W6), what is in your name (W7), print and tables for a spreadsheet (W8), notifications (W9), a table corrected in a form (part D of 0.18), a flow started for each ticked record (W12), rules made in the page, one answer for requests that ask the same, stays on a calendar (W11), a step of a run kept as a case of an evaluation (W13), and personal data: what is past its time, what is held about someone, and forgetting.
 
 ## W10. A flow drafted from a description
 
@@ -45,5 +40,5 @@ A person says what should happen in their own words. An agent with the flow refe
 ## Waiting for the engine
 
 - Needs inside a domain screen do not carry the files of a question; the page of the run does.
-- Why a step waits to start: the cap, or the steps at work. The page can only say that it waits.
+- The names of the 0.20 contract that the page already reads: `waits` on a step and a run, `uncertain` on a question, `on_over` and `max_cost_usd` in a flow, `/records/like`. "Not the same" for a possible duplicate, and `on_over` for the whole project in Settings, need a way to save.
 - The words of a model while it writes them. opencode sends them piece by piece; the log gets each part once it is whole.

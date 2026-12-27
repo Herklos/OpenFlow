@@ -6,14 +6,19 @@ import { useGesture } from "../api/use-gesture.ts"
 import { useRunStates } from "../api/use-graphs.ts"
 import { useMe } from "../api/use-local.ts"
 import { useNow } from "../api/use-now.ts"
+import { plainName } from "../data/format.ts"
+import { plural } from "../model/format.ts"
 import { alikeNeeds } from "../model/node-text.ts"
 import { isMine } from "../model/reader/me.ts"
 import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
+import { besideHelps } from "../screens/model/shown.ts"
 import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
+import { Dialog } from "../ui/dialog"
 import { Field, TextArea } from "../ui/field"
 import { ShownFiles } from "../blocks/shown-files"
 import { ToolCall } from "../blocks/tool-call"
+import { doubtOf, stillDoubted } from "./doubt.ts"
 import { AlikeChoice } from "./alike"
 import { ProposalsRequest } from "./proposals"
 import { TalkRequest } from "./talk"
@@ -60,6 +65,8 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
   const [note, setNote] = useState("")
   const [noting, setNoting] = useState(false)
   const [values, setValues] = useState<FormValues>(() => initialForm(need.request.fields))
+  const [start] = useState(values)
+  const doubt = stillDoubted(doubtOf(need.request), start, values)
   const [errors, setErrors] = useState<Record<string, string>>({})
   // Which records are offered may depend on what the run was started with.
   const asks = Object.values(need.request.fields).some((spec) => spec.when?.includes("inputs."))
@@ -67,6 +74,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
   const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
   const [picked, setPicked] = useState("")
   const [sent, setSent] = useState("")
+  const [beside, setBeside] = useState(false)
   const decide = async (choice: string, label: string) => {
     // Rejecting or skipping does not need the fields an approval asks for.
     const result = coerceForm(need.request.fields, values)
@@ -98,12 +106,12 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
     e.preventDefault()
     void decide(main.id, main.label)
   }
-  return (
-    <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
-      {listed ? null : <RequestFacts request={need.request} />}
-      {need.request.call ? <ToolCall call={need.request.call} /> : <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>}
-      <ShownFiles need={need} />
-      <InputsForm inputs={asks ? run?.inputs ?? {} : undefined} specs={marked(need.request)} values={values} errors={errors} onChange={change} />
+  const asked = need.request.call ? <ToolCall call={need.request.call} /> : <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>
+  const files = <ShownFiles need={need} />
+  const answer = (
+    <>
+      {doubt.length ? <Text size={13} weight={600}>{plural(doubt.length, "value")} to check: {doubt.map((name) => need.request.fields[name]!.title ?? plainName(name)).join(", ")}.</Text> : null}
+      <InputsForm doubt={doubt} inputs={asks ? run?.inputs ?? {} : undefined} specs={marked(need.request)} values={values} errors={errors} onChange={change} />
       {noting ? (
         <Field label="Note (optional)">
           <TextArea autoFocus value={note} onChange={setNote} rows={2} label="Note" />
@@ -126,6 +134,21 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
       </Row>
       {blocked ? <Text size={12} tone="ink2">{blocked}</Text> : null}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
+    </>
+  )
+  return (
+    <div className="of-stack" style={{ gap: 12 }} onKeyDown={keys}>
+      {listed ? null : <RequestFacts request={need.request} />}
+      {beside ? null : <>{asked}{files}</>}
+      {besideHelps(need.request) ? <div className="of-beside-open"><Button small onPress={() => setBeside(true)}>Check side by side</Button></div> : null}
+      {beside ? (
+        <Dialog open onClose={() => setBeside(false)} title={need.title ?? need.flow} testID="beside" full>
+          <div className="of-beside">
+            <div className="files">{files}</div>
+            <div className="of-stack" style={{ gap: 12 }}>{asked}{answer}</div>
+          </div>
+        </Dialog>
+      ) : answer}
     </div>
   )
 }

@@ -17,6 +17,10 @@ export function shownAs(file: Shown): ShownAs {
   return type === "text/plain" && (file.size ?? 0) <= TEXT_LIMIT ? "text" : "file"
 }
 
+/** Whether a question is easier to answer with its files and its fields next to each other: values were read from something that can be seen here. */
+export const besideHelps = (request: Pick<NeedItem["request"], "shown" | "fields">): boolean =>
+  Object.keys(request.fields).length > 0 && (request.shown ?? []).some((file) => ["picture", "text"].includes(shownAs(file)))
+
 /** By number and never by path: the page can only ask for what the question named. */
 export const shownAddress = (need: Pick<NeedItem, "run" | "node" | "index">, n: number): string =>
   `/runs/${encodeURIComponent(need.run)}/shown/${encodeURIComponent(need.node)}/${n}${query({ index: need.index })}`

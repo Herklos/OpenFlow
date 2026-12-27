@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Web page: Keep as a test case, on a step that asked a model, shows what the case would hold and what was left out as personal, lets the person leave out more, and adds it to an evaluation. `GET /api/flow/runs/:run/case/:node` gives the same draft.
+- Web page: a step that is due says why it has not started: the places for steps, the flow's own limit, a daily cap or a provider that stopped working. A run that waits for its place says so too.
+- Web page: an agent stopped at a spending cap reads as stopped at a cap, not as a failure, and the run says what resuming does. The flow editor sets the most a run and an attempt may spend.
+- Web page: Check side by side, on a question with a picture or text and fields to fill in, keeps the file in view beside the form. Values that were read with doubt are marked until they are changed.
+- Web page: while a new record or a request is typed, someone with the same email, phone or name who is on record already is offered.
+
+### Changed
+- Web page: opening a picture of a question shows it at its own size.
+
 ## 0.19.0 - 2026-12-27
 
 ### Added

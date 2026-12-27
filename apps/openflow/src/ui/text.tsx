@@ -28,6 +28,7 @@ export function Code({ children, max = 320, label }: { children: string; max?: n
   return <pre className="of-code" aria-label={label} tabIndex={0} style={{ maxHeight: max }}>{children}</pre>
 }
 
-export function TextLink({ href, children, label }: { href: Href; children: ReactNode; label?: string }) {
-  return <Link href={href} aria-label={label} className="of-link">{children}</Link>
+/** `newTab` where leaving would lose what is typed. */
+export function TextLink({ href, children, label, newTab }: { href: Href; children: ReactNode; label?: string; newTab?: boolean }) {
+  return <Link href={href} aria-label={label} className="of-link" {...(newTab ? { target: "_blank" } : {})}>{children}{newTab ? <span className="of-hidden"> (opens in a new tab)</span> : null}</Link>
 }

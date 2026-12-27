@@ -2,7 +2,7 @@
 import { Button, Input, Select } from "../../ui"
 import { isRaw } from "../model/doc.ts"
 import type { Editor } from "../state/use-editor.ts"
-import { LongSetting, More, NumberSetting, Setting, TextSetting, asText, bind, type Bound } from "./controls"
+import { ChoiceSetting, LongSetting, More, NumberSetting, Setting, TextSetting, asText, bind, type Bound } from "./controls"
 import { PairsEditor, SpecEditor } from "./lists"
 import { MoneySetting, Triggers } from "./steps/triggers"
 
@@ -42,6 +42,9 @@ function OneAtATime({ bound }: { bound: Bound }) {
   )
 }
 
+const ON_OVER = [{ value: "stop", label: "Is stopped" }, { value: "finish", label: "Ends its work first" }]
+const hasCap = (budget: unknown): boolean => isRaw(budget) && [budget.cost_usd, budget.tokens, budget.day_cost_usd].some((v) => v !== undefined)
+
 export function FlowForm({ editor }: { editor: Editor }) {
   const bound = bind(editor, { kind: "flow" }, editor.model?.data ?? {})
   return (
@@ -59,7 +62,9 @@ export function FlowForm({ editor }: { editor: Editor }) {
         <OneAtATime bound={bound} />
         <TextSetting bound={bound} path={["timeout"]} label="Time limit for a run" placeholder="2h" />
         <PairsEditor bound={bound} path={["outputs"]} title="Outputs" add="Add an output" empty="The outputs of the last steps." base="result" initial="run.id" />
+        <MoneySetting bound={bound} path={["budget", "cost_usd"]} label="Most to spend in a run (USD)" hint="Over it, the run pauses. Resuming grants as much again." />
         <MoneySetting bound={bound} path={["budget", "day_cost_usd"]} label="Most to spend in a day (USD)" hint="For every run of this flow since midnight. Over it, a run pauses." />
+        {hasCap(bound.get(["budget"])) ? <ChoiceSetting bound={bound} path={["budget", "on_over"]} label="An agent at work when a cap is reached" fallback="stop" options={ON_OVER} hint="A stopped agent goes on from where it was when the run is resumed." /> : null}
         <Triggers bound={bound} />
       </More>
     </div>

@@ -6,6 +6,8 @@ import { isTable } from "./rows.ts"
 import { Field, Switch } from "../ui/field"
 import { Select } from "../ui/select"
 import { Stack } from "../ui/row"
+import { LikeOffer } from "../records/like-offer"
+import { offers, whoIs } from "../records/model/like.ts"
 import { RecordPicker } from "../records/record-picker"
 import { CheckList, Choices, EntryList, GrowingText, TypedInput } from "./controls"
 import { TableInput } from "./table-input"
@@ -67,7 +69,9 @@ function control({ spec, label, raw, set, autoFocus, beside }: Control): ReactNo
  * The one form. A label is the `title`, else the name in plain words. Optional fields are the ones marked.
  * `errors` arrive on submit, and focus moves to the first field that has one.
  */
-export function InputsForm({ specs, values, errors, onChange, autoFocus, inputs }: {
+export function InputsForm({ specs, values, errors, onChange, autoFocus, inputs, doubt = [] }: {
+  /** Fields a machine read and was not sure of. */
+  doubt?: string[]
   autoFocus?: boolean
   /** What `inputs` means here, when it is not the fields of this form: the inputs of the run a question belongs to. */
   inputs?: Record<string, Json>
@@ -86,6 +90,7 @@ export function InputsForm({ specs, values, errors, onChange, autoFocus, inputs 
     ;(cell ?? field?.querySelector<HTMLElement>('input, textarea, select, [role="radio"][tabindex="0"], button'))?.focus()
   }, [errors])
   if (!Object.keys(specs).length) return null
+  const who = whoIs(specs, values)
   return (
     <div ref={form}>
       <Stack gap={12}>
@@ -94,9 +99,10 @@ export function InputsForm({ specs, values, errors, onChange, autoFocus, inputs 
           const flag = spec.type === "boolean" && !spec.enum
           const set = (value: string | boolean) => onChange({ ...values, [name]: value })
           return (
-            <div key={name} data-field={name}>
-              <Field label={spec.required || flag ? title : `${title} (optional)`} hint={flag ? undefined : spec.description} error={errors[name]}>
+            <div key={name} data-field={name} className={doubt.includes(name) ? "of-doubt" : undefined}>
+              <Field label={spec.required || flag ? title : `${title} (optional)`} hint={[doubt.includes(name) ? "Not sure this was read right. Check it." : "", flag ? "" : spec.description].filter(Boolean).join(" ") || undefined} error={errors[name]}>
                 {control({ spec, label: title, raw: values[name], set, autoFocus: autoFocus && i === 0, beside: () => inputs ?? coerceForm(specs, values).inputs })}
+                {offers(spec) && !values[name] ? <LikeOffer kind={spec.kind} who={who} onPick={set} /> : null}
               </Field>
             </div>
           )

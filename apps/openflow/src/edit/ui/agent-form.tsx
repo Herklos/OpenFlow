@@ -10,6 +10,7 @@ import { ChoicesEditor, PairsEditor, ShapeEditor } from "./lists"
 import { OutputFiles } from "./steps/more-settings"
 import { ProposalsSetting, RoleSetting } from "./steps/proposals-form"
 import { GrantsSetting, KnowledgeSetting } from "./steps/reach"
+import { MoneySetting } from "./steps/triggers"
 
 export type Lookups = ReturnType<typeof useLookups>
 
@@ -115,6 +116,7 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
       ) : null}
       <More>
         <Fallbacks bound={bound} />
+        <MoneySetting bound={bound} path={["max_cost_usd"]} label="Most to spend in one attempt (USD)" hint="Reaching it stops the agent and pauses the run." />
         <ChoiceSetting bound={bound} path={["session"]} label="Later visits" fallback="new" options={[{ value: "new", label: "Start a new session" }, { value: "continue", label: "Continue the first session" }]} />
         <CommonSettings bound={bound} refs={refs} />
         <OutputFiles bound={bound} />
@@ -142,6 +144,7 @@ export function ChatForm({ bound, lookups }: { bound: Bound; lookups: Lookups })
         <NumberSetting bound={bound} path={["max_turns"]} label="Answers of the agent at most" placeholder="40" />
         <TextSetting bound={bound} path={["remind"]} label="Remind" placeholder="1d" hint="Such as 1d, or a value that gives a date." />
         <Fallbacks bound={bound} />
+        <MoneySetting bound={bound} path={["max_cost_usd"]} label="Most to spend in one attempt (USD)" hint="Reaching it stops the agent and pauses the run." />
         <Workspace bound={bound} own={false} />
         <CommonSettings bound={bound} refs={refs} />
         <WorkerMore bound={bound} />

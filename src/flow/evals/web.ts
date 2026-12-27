@@ -2,6 +2,9 @@
 import { validFlows } from "../testing/index.ts"
 import { HttpError, ok, type Reply } from "../web/http.ts"
 import type { EvalPayload, EvalsPayload } from "../web/contract.ts"
+import type { RunState } from "../types.ts"
+import { draftCase } from "./add.ts"
+import type { CaseDraftPayload } from "./types.ts"
 import { EVAL_NAME, listEvals, readEvalFile } from "./file.ts"
 import { MODEL_NAME, PROMPT_FILE } from "./gesture.ts"
 import { EvalError } from "./plan.ts"
@@ -37,6 +40,19 @@ export async function evalPlanReply(root: string, name: string, query: URLSearch
   if (repeat !== undefined && !(Number.isSafeInteger(repeat) && repeat >= 1 && repeat <= 100)) throw new HttpError(400, "invalid_query", "repeat is a whole number from 1 to 100.")
   try {
     return ok(await previewEval(root, name, { models: list("models", MODEL_NAME), prompts: list("prompts", PROMPT_FILE), repeat }))
+  } catch (e) {
+    if (e instanceof EvalError) throw new HttpError(422, "invalid_eval", e.message)
+    throw e
+  }
+}
+
+export function caseReply(root: string, run: RunState, node: string, query: URLSearchParams): Reply {
+  const omit = query.get("omit")?.split(",").filter(Boolean)
+  try {
+    const { text, ...draft } = draftCase(root, run, node, query.get("eval") || undefined, { omit })
+    const flows = validFlows(root)
+    const evals = listEvals(root).filter((name) => { const file = readEvalFile(root, name, flows)?.file; return file?.flow === run.flow && file.node === node })
+    return ok({ ...draft, evals } satisfies CaseDraftPayload)
   } catch (e) {
     if (e instanceof EvalError) throw new HttpError(422, "invalid_eval", e.message)
     throw e

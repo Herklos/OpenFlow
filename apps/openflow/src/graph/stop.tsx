@@ -36,7 +36,9 @@ export function Stop({ node, state, mark, lit, box, selected, target, problems, 
   // A script says what it runs; the other kinds have something shorter to say.
   const command = node.type === "script" ? clip((node.run ?? node.file ?? "").trim().split("\n")[0] ?? "", 40) : ""
   const detail = [command || stopDetail(node, state?.model), node.for_each ? "each item" : ""].filter(Boolean).join(", ")
-  const label = [title, TYPE_NAMES[node.type], nodeDetail(node, state?.model), status ? chosen ?? statusLook(status).label : "", extra, problems?.length ? plural(problems.length, "problem") : ""].filter(Boolean).join(", ")
+  // What is written on the stop comes first and in the same order, so that a person who speaks to the page can say it.
+  const written = !status ? [detail] : status === "pending" ? [detail, statusLook(status).label] : [chosen ?? statusLook(status).label, extra]
+  const label = [title, ...written, TYPE_NAMES[node.type], nodeDetail(node, state?.model), problems?.length ? plural(problems.length, "problem") : ""].filter(Boolean).join(", ")
   const worst = problems?.some((p) => p.severity === "error") ? "error" : problems?.length ? "warning" : ""
   return (
     <div className="of-stop-place" style={{ left: box.x, top: box.y, width: box.width, height: box.height }}>

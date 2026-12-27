@@ -7,6 +7,7 @@ import { hideIn, runNeedles } from "../privacy/fields.ts"
 import { foundIn, strings } from "../privacy/match.ts"
 import { readLog } from "../records/log.ts"
 import { getRecord } from "../records/store.ts"
+import type { Added, CaseHeld } from "./types.ts"
 import type { Applied } from "../run/gestures.ts"
 import { validFlows } from "../testing/index.ts"
 import type { AgentNode, FlowDef, FlowNode, Gesture, InputSpec, Json, RunState } from "../types.ts"
@@ -95,11 +96,6 @@ function checksFor(node: AgentNode, answer: Json, corrected: Record<string, Json
   return { checks: guessed.length ? guessed : [node.output ? "output != null" : "len(output.text) > 0"], verified: false }
 }
 
-export type Added = {
-  name: string; file: string; case: string; created: boolean; corrected: string[]; verified: boolean
-  /** What the case holds: its inputs and the nodes whose answers it gives. `left_out` is what it does not. */
-  inputs: string[]; nodes: string[]; left_out: string[]
-}
 
 /** `omit` names inputs and nodes to leave out; `keep`, personal inputs and fields to leave in. */
 export type AddOptions = { omit?: string[]; keep?: string[]; /** Written beside the case, so that the gesture adds it once. */ gesture?: string }
@@ -133,7 +129,10 @@ function withheld(root: string, run: RunState, keep: string[]) {
   return runNeedles(root, run).filter((n) => !kept.includes(n.text))
 }
 
-export function addCase(root: string, run: RunState, nodeId: string, into?: string, options: AddOptions = {}): Added {
+type Draft = Added & { holds: CaseHeld; text: string }
+
+/** What `eval add` would write, with nothing written. */
+export function draftCase(root: string, run: RunState, nodeId: string, into?: string, options: AddOptions = {}): Draft {
   const node = run.def.nodes.find((n) => n.id === nodeId)
   const agents = run.def.nodes.filter((n) => n.type === "agent").map((n) => n.id)
   if (node?.type !== "agent") throw new EvalError(`"${nodeId}" is not an agent node of this run: ${agents.join(", ") || "it has none"}`)
@@ -182,9 +181,15 @@ export function addCase(root: string, run: RunState, nodeId: string, into?: stri
   const text = String(document)
   const problems = parseEval(text, name, flows).problems.filter((p) => p.severity === "error")
   if (problems.length) throw new EvalError(`the case does not fit, nothing was written: ${problems.map((p) => `${p.path}: ${p.message}`).join("; ")}`)
+  const { name: _, ...holds } = added
+  return { holds: holds as CaseHeld, text, name, file: `.flows/evals/${name}.yaml`, case: label, created, corrected: Object.keys(corrected), verified, inputs: Object.keys(given.inputs), nodes: Object.keys(before), left_out: [...given.left, ...omitted] }
+}
+
+export function addCase(root: string, run: RunState, nodeId: string, into?: string, options: AddOptions = {}): Added {
+  const { text, holds, ...added } = draftCase(root, run, nodeId, into, options)
   mkdirSync(evalDir(root), { recursive: true })
-  writeFileSync(evalPath(root, name), text)
-  return { name, file: `.flows/evals/${name}.yaml`, case: label, created, corrected: Object.keys(corrected), verified, inputs: Object.keys(given.inputs), nodes: Object.keys(before), left_out: [...given.left, ...omitted] }
+  writeFileSync(evalPath(root, added.name), text)
+  return added
 }
 
 /** The `eval_add` gesture: `eval add` for the page. */

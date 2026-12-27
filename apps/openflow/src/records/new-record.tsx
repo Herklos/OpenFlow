@@ -5,7 +5,10 @@ import { useFlow } from "../api/live.tsx"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
 import { untouched } from "../model/inputs.ts"
+import { LikeOffer } from "./like-offer"
+import { mayDouble } from "./merge/model.ts"
 import { createGesture, errorFields, startWith, type Draft, type Errors } from "./model/form.ts"
+import { whoIs } from "./model/like.ts"
 import { kindWord, recordHref } from "./model/records.ts"
 import { RecordForm } from "./record-form"
 import { useRecordGesture } from "./use-record-gesture.ts"
@@ -34,6 +37,7 @@ function NewForm({ kind, start, onClose }: { kind: KindDef; start?: Record<strin
   return (
     <div className="of-stack" style={{ gap: 16 }}>
       <RecordForm kind={kind} draft={draft} errors={errors} refs={{}} onChange={change} />
+      {mayDouble(kind) ? <LikeOffer kind={kind.name} who={whoIs(kind.fields, draft.values, draft.title)} /> : null}
       {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
       {blocked ? <p className="of-note">{blocked}</p> : null}
       <div className="of-rec-actions">

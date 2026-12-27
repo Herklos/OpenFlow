@@ -53,6 +53,8 @@ function choicesOf(bound: Bound): { id: string; label: string }[] {
 }
 
 export function HumanForm({ bound }: { bound: Bound }) {
+  const asks = bound.get(["fields"])
+  const fields = isRaw(asks) ? Object.keys(asks) : []
   const refs = refsOf(bound)
   return (
     <>
@@ -60,6 +62,7 @@ export function HumanForm({ bound }: { bound: Bound }) {
       <ChoicesEditor bound={bound} />
       <ListSetting bound={bound} path={["show"]} label="Files to look at" placeholder="{{ inputs.photo }}" hint="Shown beside the question: paths in the project, or files of an earlier step such as {{ nodes.scan.artifacts }}. Separate with commas." />
       <SpecEditor bound={bound} name="fields" title="Also ask for" empty="The person can always add a note." add="Add a field to fill in" />
+      {fields.length ? <ListSetting bound={bound} path={["uncertain"]} label="Fields to check first" placeholder="{{ nodes.read.output.uncertain }}" hint="Marked in the form as maybe read wrong: names of the fields above, or the list an agent gives. Separate with commas." /> : null}
       <TextSetting bound={bound} path={["assignee"]} label="Who is asked" placeholder="Ana" hint="A name, shown with the question and sent in notifications." />
       <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d or 4h, or a value that gives a date." />
       <More>
