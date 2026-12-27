@@ -2,14 +2,17 @@
 import { chatOf } from "../talk/transcript.ts"
 import { asksModel, type Talker } from "../talk/node.ts"
 import { forwardIn, out, startNodes } from "../def/index.ts"
-import type { FlowNode, FlowsConfig, NodeError, RunState } from "../types.ts"
+import type { FlowNode, FlowsConfig, HeldWhy, NodeError, RunState } from "../types.ts"
 import { isPicker, isProposing, settled as proposed, totalUnits, variant } from "./proposals/units.ts"
 import { duePlan } from "./state/due.ts"
+import { heldKey } from "./state/held.ts"
 import { TERMINAL, unitKey, type Fold, type NodeMeta, type Unit } from "./fold.ts"
 
 export type Action =
   | { t: "run_start" }
   | { t: "hold"; by: string }
+  | { t: "queued"; of: string }
+  | { t: "held"; node: string; index?: number; why: HeldWhy; of: string }
   | { t: "finish"; status: "succeeded" | "failed"; error?: NonNullable<RunState["error"]> }
   | { t: "resolve"; node: string }
   | { t: "node_done"; node: string }
@@ -38,7 +41,7 @@ export type World = {
   /** The run with the same `one_at_a_time` value that this one, not started, waits for. */
   holder?(): string | undefined
   /** A daily cap leaves no room for this agent node until a running attempt ends. */
-  waits?(node: Talker): boolean
+  waits?(node: Talker): string | undefined
   /** No due date or reminder acts by itself (`openflow test`). */
   holdDue?: boolean
 }
@@ -87,6 +90,16 @@ export function retryAt(node: FlowNode, unit: Unit): number {
 
 const unitsOf = (node: FlowNode, meta: NodeMeta): number => (node.for_each ? (meta.items?.length ?? 0) : isProposing(node) ? totalUnits(node, meta) : 1)
 
+/** What keeps a due attempt from starting now. */
+function noRoom(node: FlowNode, meta: NodeMeta, index: number | undefined, world: World, concurrency: number): { why: HeldWhy; of: string } | undefined {
+  if (executes(node)) {
+    if (world.executing >= world.config.max_executions) return { why: "slots", of: String(world.config.max_executions) }
+    if (world.executingHere >= concurrency) return { why: "flow_slots", of: String(concurrency) }
+  }
+  const level = asksModel(node) ? world.waits?.(isProposing(node) ? variant(node, meta, index!) : node) : undefined
+  return level === undefined ? undefined : { why: "cap", of: level }
+}
+
 export function plan(fold: Fold, world: World): Plan {
   const run = fold.run
   const result: Plan = { blocked: false }
@@ -97,7 +110,7 @@ export function plan(fold: Fold, world: World): Plan {
     const by = world.holder?.()
     if (by !== undefined) return by === run.waits_for ? result : give({ t: "hold", by })
     if (run.parent || world.activeRuns < world.config.max_runs) return give({ t: "run_start" })
-    return { blocked: true }
+    return run.held ? { blocked: true } : { blocked: true, action: { t: "queued", of: String(world.config.max_runs) } }
   }
   if (run.def.timeout_ms !== undefined) {
     const deadline = Date.parse(run.started_at!) + run.def.timeout_ms
@@ -204,9 +217,11 @@ export function plan(fold: Fold, world: World): Plan {
         open++
       }
       if (!due.length) continue
-      if ((executes(node) && (world.executing >= world.config.max_executions || world.executingHere >= run.def.concurrency)) || (asksModel(node) && world.waits?.(isProposing(node) ? variant(node, meta, due[0]!) : node))) {
+      const full = noRoom(node, meta, due[0], world, run.def.concurrency)
+      if (full) {
         result.blocked = true
-        continue
+        if (meta.told?.includes(heldKey(full.why, full.of))) continue
+        return give({ t: "held", node: node.id, index: due[0], ...full })
       }
       return give({ t: "start_unit", node: node.id, index: due[0] })
     }

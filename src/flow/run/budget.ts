@@ -108,10 +108,10 @@ export class Budgets {
     return judge(this.world(chain), this.attempt(chain, node, model))
   }
 
-  /** The attempt would go over a cap together with those running: it is asked about again when one ends. */
-  waits(live: Live, node: Talker): boolean {
+  /** The level of the cap the attempt would go over together with those running: it is asked about again when one ends. */
+  waits(live: Live, node: Talker): string | undefined {
     const verdict = this.judge(live, node)
-    return !verdict.go && !!verdict.wait
+    return !verdict.go && verdict.wait ? verdict.level : undefined
   }
 
   /** Why a fallback model may not be used, if it may not. */

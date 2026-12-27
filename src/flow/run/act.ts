@@ -112,6 +112,7 @@ function nodeResult(live: Live, node: FlowNode): { status: "succeeded" | "failed
 
 export function act(host: Host, live: Live, action: Action) {
   if (action.t === "hold") return host.emit(live, "run_held", { by: action.by })
+  if (action.t === "queued") return host.emit(live, "run_held", { why: "runs", for: action.of })
   if (action.t === "run_start") {
     const kept = live.fold.state ? {} : readKept(host.options.root, live.fold.run.flow).values
     return host.emit(live, "run_started", Object.keys(kept).length ? { state: kept } : {})
@@ -120,6 +121,7 @@ export function act(host: Host, live: Live, action: Action) {
   if (action.t === "resolve") return host.emit(live, "edges_resolved", resolveEdges(live.fold, action.node))
   const node = live.fold.run.def.nodes.find((n) => n.id === action.node)!
   const state = live.fold.run.nodes[node.id]!
+  if (action.t === "held") return host.emit(live, "node_held", { node: node.id, visit: state.visit, index: action.index, why: action.why, for: action.of })
   if (action.t === "skip") return host.emit(live, "node_skipped", { node: node.id })
   if (action.t === "start_node") {
     const now = host.now().toISOString()

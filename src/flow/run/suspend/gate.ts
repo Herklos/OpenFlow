@@ -2,6 +2,7 @@
 import { asksModel, type Talker } from "../../talk/node.ts"
 import type { FlowNode, FlowsConfig } from "../../types.ts"
 import type { Live } from "../live.ts"
+import { heldKey } from "../state/held.ts"
 import { claim, isSuspended, list, providerOf } from "./index.ts"
 
 export type GateHost = {
@@ -29,6 +30,8 @@ export function holdSuspended(host: GateHost, live: Live, node: FlowNode): boole
     if (!next) break
     top = next
   }
+  const meta = live.fold.nodes[node.id]!
+  if (!meta.told?.includes(heldKey("provider", providers[0]))) host.emit(live, "node_held", { node: node.id, visit: live.fold.run.nodes[node.id]!.visit, why: "provider", for: providers[0] })
   const first = claim(host.root, providers[0]!, top.id)
   const why = list(host.root).find((s) => s.provider === providers[0])?.message ?? ""
   const message = `provider ${providers[0]} is suspended: ${why}; see to it, then openflow providers resume ${providers[0]}`

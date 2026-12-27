@@ -20,6 +20,7 @@ import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, findRun, headline, oneLine, questionLines, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
+import { heldWords } from "../run/state/held.ts"
 
 export const runs: Command = (context, argv) => {
   const args = parse(argv, { flow: "string", status: "string", json: "boolean" }, 0, 0, USAGE.runs)
@@ -87,6 +88,7 @@ export const status: Command = (context, argv) => {
     return 0
   }
   context.out(`${run.id}  ${run.flow}  ${run.status}${run.title ? `  ${oneLine(run.title)}` : ""}`)
+  if (run.held) context.out(`  queued: ${heldWords(run.held)}`)
   if (run.waits_for) context.out(`  queued: waits for ${run.waits_for}, which has the same value "${oneLine(run.queue?.key ?? "", 100)}" (one_at_a_time)`)
   const summaries = createRunIndex(root).list()
   const own = summaries.find((s) => s.id === run.id)
@@ -97,7 +99,7 @@ export const status: Command = (context, argv) => {
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
     const detail = figures(node, summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total))
-    context.out(`  ${node.id.padEnd(16)} ${node.held ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}`)
+    context.out(`  ${node.id.padEnd(16)} ${node.held?.why === "paused" ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}${node.held && node.held.why !== "paused" ? `  (${heldWords(node.held)})` : ""}`)
     for (const line of [...failedItems(run.id, node), ...proposalLines(node)]) context.out(`      ${line}`)
   }
   // A question asked inside a subflow is answered there.

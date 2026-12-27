@@ -121,7 +121,7 @@ test("a new flow has a safe name and a source the parser accepts", () => {
 })
 
 test("a paused run draws the step it holds as paused", () => {
-  const run = { status: "paused", nodes: { a: { id: "a", status: "waiting", held: true }, b: { id: "b", status: "waiting" } } } as unknown as RunState
+  const run = { status: "paused", nodes: { a: { id: "a", status: "waiting", held: { why: "paused", since: "" } }, b: { id: "b", status: "waiting" } } } as unknown as RunState
   assert.deepEqual(Object.values(asDrawn(run).nodes).map((n) => n.status), ["paused", "waiting"])
   const going = { ...run, nodes: { b: run.nodes.b! } } as RunState
   assert.equal(asDrawn(going), going)

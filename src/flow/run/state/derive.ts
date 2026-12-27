@@ -6,7 +6,7 @@ import { TERMINAL, type Fold, type NodeMeta, type Unit } from "../fold.ts"
 export function derive(fold: Fold, touched?: string) {
   const run = fold.run
   // A pause or a resume names no node and changes how every node at work reads.
-  for (const id of touched ? [touched] : Object.keys(fold.nodes)) deriveNode(run.nodes[id]!, fold.nodes[id]!, fold.paused)
+  for (const id of touched ? [touched] : Object.keys(fold.nodes)) deriveNode(run.nodes[id]!, fold.nodes[id]!, fold.paused ? fold.pausedAt : undefined)
   if (TERMINAL.has(run.status) && run.ended_at) return
   if (!fold.started) run.status = "queued"
   else if (fold.paused) run.status = "paused"
@@ -18,7 +18,7 @@ export function derive(fold: Fold, touched?: string) {
 
 const waits = (u: Unit) => !!u.request || (u.state === "running" && (!!u.until || !!u.childWaiting))
 
-function deriveNode(node: NodeState, meta: NodeMeta, paused: boolean) {
+function deriveNode(node: NodeState, meta: NodeMeta, paused: string | undefined) {
   delete node.held
   const units = Object.values(meta.units)
   if (node.items) {
@@ -28,6 +28,7 @@ function deriveNode(node: NodeState, meta: NodeMeta, paused: boolean) {
   const artifacts = units.flatMap((u) => u.artifacts ?? []).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
   if (artifacts.length) node.artifacts = artifacts
   if (!meta.active) return
+  if (meta.held) node.held = meta.held
   if (meta.order) proposalsOf(node, meta)
   node.request = units.find((u) => u.request)?.request
   if (units.some((u) => u.state === "running" && !waits(u))) node.status = "running"
@@ -39,6 +40,6 @@ function deriveNode(node: NodeState, meta: NodeMeta, paused: boolean) {
   const busy = units.some((u) => u.state === "running" && !waits(u) && !u.child)
   if (paused && !busy && (node.status === "running" || node.status === "retrying")) {
     node.status = "waiting"
-    node.held = true
+    node.held = { why: "paused", since: paused }
   }
 }

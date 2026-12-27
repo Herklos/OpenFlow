@@ -75,12 +75,17 @@ export type Artifact = { name: string; path: string; size: number; type: string;
 /** One of the proposals of an agent node. `model` is there once one of them is picked. */
 export type Proposal = { id: string; index: number; output?: Json; model?: string; picked?: boolean; why?: string; error?: NodeError }
 
+/** `paused`: the run is. The others: a step is due and there is no room for it, or its provider is suspended. */
+export type HeldWhy = "paused" | "slots" | "flow_slots" | "cap" | "provider" | "runs"
+/** `for`: the number of places, the level of the cap (`flow:build`), or the provider. */
+export type Held = { why: HeldWhy; for?: string; since: string }
+
 export type NodeState = {
   proposals?: Proposal[]
   id: string
   status: NodeStatus
-  /** The run is paused and this node has nothing at work: its `status` is `waiting`, and no person is asked about it. */
-  held?: boolean
+  /** Why a due step has not started. With `why: paused` the node has nothing at work: its `status` is `waiting`, and no person is asked about it. */
+  held?: Held
   /** Times the node was started, loops included. The first is 1. */
   visit: number
   attempts: Attempt[]
@@ -113,6 +118,8 @@ export type RunState = {
   forgotten?: true
   /** `one_at_a_time` of the flow, with the value of this run. */
   queue?: { key: string; else: "wait" | "skip" }
+  /** Queued for a place under `max_runs`. */
+  held?: Held
   /** Queued behind this run, which has the same value. */
   waits_for?: string
   outputs?: Json
