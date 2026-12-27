@@ -4,7 +4,8 @@ import { outputContract, runAgent, type AgentJob } from "../run/exec/agent.ts"
 import { ensureTree } from "../run/exec/worktree.ts"
 import { offered } from "../run/exec/human.ts"
 import { fail, messageOf } from "../run/exec/outcome.ts"
-import { borrowed, finishAttempt } from "../run/launch.ts"
+import { borrowed, finishAttempt, resumes } from "../run/launch.ts"
+import { unitKey } from "../run/fold.ts"
 import type { Host, Live, Position } from "../run/live.ts"
 import { scopeOf, type Scope } from "../run/scope.ts"
 import { asked } from "../run/state/due.ts"
@@ -97,13 +98,13 @@ export function launchChat(host: Host, live: Live, node: ChatNode, position: Pos
     ...node, type: "agent", prompt: `${node.prompt}\n\n${RULES}`, output: writing ? node.output : undefined,
     isolation: "none", independent_of: [], session: "continue", options: {},
   }
-  // A command that cannot take a session would forget: it is told everything each time.
-  const settings = config.providers[node.provider]!
-  const resumes = settings.type !== "command" || [...settings.command, ...(settings.resume_args ?? [])].some((arg) => arg.includes("{session}"))
+  const stopped = live.fold.nodes[node.id]!.units[unitKey(position.index)]?.stopped
   const job: AgentJob = {
     root, config, node: agent, run: live.id, visit: position.visit, attempt: position.attempt, index: position.index, scope, provider, skillText,
     title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree, others: {},
-    session: resumes ? now.session : undefined, turn: turnOf(node, now),
+    // A command that cannot take a session would forget: it is told everything each time.
+    session: resumes(config, node.provider) ? now.session : undefined, turn: turnOf(node, now),
+    used: () => host.used(), resume: stopped && { doing: stopped.doing },
     refusal: (other) => host.refusal(live, node, other),
   }
   host.start(live, position, async (signal) => {

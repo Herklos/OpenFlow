@@ -148,6 +148,9 @@ export function plan(fold: Fold, world: World): Plan {
           const waiting = child.status === "waiting" || !!child.waits_for
           if (waiting !== !!unit.childWaiting) return give({ t: "child_waiting", ...at, waiting })
         }
+      } else if (unit.state === "interrupted" && !unit.request && unit.stopped) {
+        // Stopped by a cap after a write: resume asks first.
+        if (!fold.paused) return give({ t: "ask", ...at })
       } else if (unit.state === "interrupted" && !unit.request && careful(node)) {
         if (interrupted(node, unit) === "ask") return give({ t: "ask", ...at })
         if (interrupted(node, unit) === "fail") return give({ t: "fail_unit", ...at, error: { code: "interrupted", message: "the host stopped while this node was running", retryable: false } })

@@ -182,7 +182,9 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
     const stamp = tree.map((r) => r.seq).join(",")
     const date = run?.status === "waiting" && !needs.length ? nextDate(root, tree, Date.now()) : undefined
     const far = date !== undefined && Date.parse(date) - Date.now() > FAR_MS
-    steady = run && (run.status === "paused" || (run.status === "waiting" && (needs.length || far))) && stamp === settled ? steady + 1 : 0
+    // A pause lets attempts at work end: leaving now would cut them off.
+    const still = run?.status === "paused" && !tree.some((r) => Object.values(r.nodes).some((n) => n.status === "running"))
+    steady = run && (still || (run.status === "waiting" && (needs.length || far))) && stamp === settled ? steady + 1 : 0
     settled = stamp
     if (steady >= 2) {
       if (far) return { run, needs, until: date }

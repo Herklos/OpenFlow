@@ -1,0 +1,39 @@
+// What the scheduler is told about the host, and what waits for a person, both read from the runs it holds.
+import type { NeedItem } from "../../web/contract.ts"
+import { TERMINAL } from "../fold.ts"
+import type { Live } from "../live.ts"
+import { executes } from "../scheduler.ts"
+
+/** Runs holding a run slot, and script and agent attempts running now, everywhere and in `live`. */
+export function slotsOf(runs: Iterable<Live>, live: Live): { activeRuns: number; executing: number; executingHere: number } {
+  let activeRuns = 0
+  let executing = 0
+  let executingHere = 0
+  for (const other of runs) {
+    const { fold } = other
+    // A run that only waits, or is paused, holds no slot. One that moves again may go over max_runs for a while.
+    if (!fold.run.parent && fold.run.status === "running") activeRuns++
+    for (const node of fold.run.def.nodes) {
+      const meta = fold.nodes[node.id]!
+      if (!meta.active || !executes(node)) continue
+      const n = Object.values(meta.units).filter((u) => u.state === "running" && !u.request).length
+      executing += n
+      if (other === live) executingHere += n
+    }
+  }
+  return { activeRuns, executing, executingHere }
+}
+
+export function needsOf(runs: Iterable<Live>): NeedItem[] {
+  const out: NeedItem[] = []
+  for (const { id, fold } of runs) {
+    if (TERMINAL.has(fold.run.status)) continue
+    for (const node of fold.run.def.nodes) {
+      for (const unit of Object.values(fold.nodes[node.id]!.units)) {
+        if (!unit.request) continue
+        out.push({ run: id, flow: fold.run.flow, title: fold.run.title, node: node.id, node_title: node.title, index: unit.request.picking ? undefined : unit.index, request: structuredClone(unit.request) })
+      }
+    }
+  }
+  return out.sort((a, b) => a.request.since.localeCompare(b.request.since))
+}
