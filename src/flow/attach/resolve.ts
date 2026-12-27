@@ -1,7 +1,7 @@
 // What `attach:` names, when the node runs: files of the project, or files an earlier step kept.
 import { isUtf8 } from "node:buffer"
 import { readFileSync, statSync } from "node:fs"
-import { extname } from "node:path"
+import { basename, extname } from "node:path"
 import { cachedCatalog } from "../catalog/cache.ts"
 import { renderTemplate } from "../def/index.ts"
 import { sniffImage } from "../files/convert/image.ts"
@@ -16,18 +16,40 @@ export const MAX_BYTES = 20 * 1024 * 1024
 
 export type AttachJob = { root: string; /** Where the node works. */ cwd: string; run: string; scope: Scope }
 
-function one(job: AttachJob, value: Json): { real: string; name: string }[] {
+/** A file an entry names. `real` is set where it could be looked up, else `error` says why not. */
+export type Named = { path: string; name: string; kept?: true; real?: string; error?: FileError }
+
+/** What one value of `attach` or `show` names: a path, a kept file or a list of them. `key` names it in errors. */
+export function namedFiles(job: AttachJob, value: Json, key = "attach"): Named[] {
   if (value === null || value === "") return []
-  if (Array.isArray(value)) return value.flatMap((entry) => one(job, entry))
-  const kept = (path: string) => keptFile(job.root, job.run, job.scope.nodes as Kept, path)
+  if (Array.isArray(value)) return value.flatMap((entry) => namedFiles(job, entry, key))
+  const kept = (path: string): Named | undefined => {
+    try {
+      const own = keptFile(job.root, job.run, job.scope.nodes as Kept, path)
+      return own && { path, name: own.name, kept: true, real: own.real }
+    } catch (error) {
+      if (!(error instanceof FileError)) throw error
+      return { path, name: basename(path), kept: true, error }
+    }
+  }
   if (typeof value === "object" && typeof value.path === "string") {
     // A saved attachment keeps the name the mail gave it.
     const own = kept(value.path)
-    return own ? [{ real: own.real, name: typeof value.name === "string" && value.name ? value.name : own.name }] : one(job, value.path)
+    if (!own) return namedFiles(job, value.path, key)
+    return [typeof value.name === "string" && value.name ? { ...own, name: value.name } : own]
   }
-  if (typeof value !== "string") throw new FileError("invalid_attachment", `\`attach\` names files: got ${JSON.stringify(value)?.slice(0, 80)}`)
+  if (typeof value !== "string") {
+    const shown = JSON.stringify(value)?.slice(0, 80) ?? String(value)
+    return [{ path: shown, name: shown, error: new FileError("invalid_attachment", `\`${key}\` names files: got ${shown}`) }]
+  }
   const own = kept(value)
-  return [own ?? { real: resolveIn(job.cwd, value, false), name: value }]
+  if (own) return [own]
+  try {
+    return [{ path: value, name: value, real: resolveIn(job.cwd, value, false) }]
+  } catch (error) {
+    if (!(error instanceof FileError)) throw error
+    return [{ path: value, name: value, error }]
+  }
 }
 
 /** A picture by its first bytes, a PDF by its name, and any other file that is text as plain text. */
@@ -40,7 +62,10 @@ function typeOf(path: string, name: string): string {
 }
 
 export function resolveAttachments(job: AttachJob, entries: string[]): Attachment[] {
-  const found = entries.flatMap((entry) => one(job, renderTemplate(entry, job.scope)))
+  const found = entries.flatMap((entry) => namedFiles(job, renderTemplate(entry, job.scope))).map(({ real, name, error }) => {
+    if (error) throw error
+    return { real: real!, name }
+  })
   if (found.length > MAX_FILES) throw new FileError("too_large", `${found.length} files to attach: at most ${MAX_FILES}`)
   let total = 0
   return found.map(({ real, name }) => {

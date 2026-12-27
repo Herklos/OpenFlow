@@ -29,6 +29,8 @@ export type Notification = {
   options?: { id: string; label: string }[]
   assignee?: string
   due?: string
+  /** How many files the question shows. Their names stay here: a path can hold what is personal. */
+  files?: number
   /** The question was already sent once. */
   reminder?: boolean
   hint: string
@@ -44,11 +46,12 @@ function payload(root: string, run: RunState, event: FlowEvent): Notification | 
   if (event.type === "node_waiting" && d.request?.chat && !d.request.chat.notify) return
   if ((event.type === "node_waiting" || event.type === "node_reminded") && d.request) {
     const { assignee, due } = d.request
+    const files = (d.request.shown?.length ?? 0) + (d.request.shown_more ?? 0)
     const node = d.node!
     const options = d.request.options.map(({ id, label }) => ({ id, label }))
     const index = d.index === undefined ? "" : ` --index ${d.index}`
     return {
-      ...base, ...(assignee ? { assignee } : {}), ...(due ? { due } : {}), ...(event.type === "node_reminded" ? { reminder: true } : {}), event: "needs", node, node_title: run.def.nodes.find((n) => n.id === node)?.title, index: d.index, status: "waiting", options,
+      ...base, ...(assignee ? { assignee } : {}), ...(due ? { due } : {}), ...(files ? { files } : {}), ...(event.type === "node_reminded" ? { reminder: true } : {}), event: "needs", node, node_title: run.def.nodes.find((n) => n.id === node)?.title, index: d.index, status: "waiting", options,
       hint: d.request.chat ? `openflow talk ${run.id} ${node}${index}` : `openflow decide ${run.id} ${node} ${options.map((o) => o.id).join("|")}${index}`,
     }
   }

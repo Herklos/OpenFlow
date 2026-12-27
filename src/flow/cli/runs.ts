@@ -15,6 +15,7 @@ import { createRunIndex } from "../web/runs.ts"
 import { list as suspendedProviders } from "../run/suspend/index.ts"
 import { usd } from "../limits/price.ts"
 import { tableLines } from "../files/table/field.ts"
+import { shownLines } from "./artifacts/shown.ts"
 import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, findRun, headline, oneLine, questionLines, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
@@ -137,6 +138,7 @@ export const needs: Command = (context, argv) => {
       ? [`  ${headline(need.request.prompt)}`, `  openflow status ${need.run} gives each one's --index; openflow log ${need.run} ${need.node} --output --index <n> shows it`]
       : questionLines(need.request.prompt)
     for (const line of lines) context.out(line)
+    for (const line of shownLines(root, need.run, need.request)) context.out(`  ${line}`)
     for (const [name, spec] of Object.entries(need.request.fields)) {
       context.out(`  ${name}: ${[spec.title && oneLine(spec.title), spec.format ?? spec.type, spec.unit, spec.required ? "required" : neededFor(need, name)].filter(Boolean).join(", ")}`)
       if (spec.type === "table") for (const line of tableLines(spec.columns!, spec.default)) context.out(`    ${clean(line)}`)

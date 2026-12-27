@@ -1,3 +1,4 @@
+import { shownFiles } from "../../attach/shown.ts"
 import { evaluate, renderTemplate } from "../../def/index.ts"
 import { isTemplated } from "../../def/spec.ts"
 import { formatProblem } from "../../def/value/look.ts"
@@ -37,9 +38,9 @@ export function offered(options: HumanOption[], scope: Scope): HumanOption[] {
   return open
 }
 
-export function humanRequest(node: HumanNode, scope: Scope, since: string): HumanRequest {
+export function humanRequest(node: HumanNode, scope: Scope, since: string, where: { root: string; run: string }): HumanRequest {
   const options = offered(node.options.length ? node.options : DEFAULTS, scope)
-  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options, fields: prefill(node.fields, scope), since, kind: "human" }
+  const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options, fields: prefill(node.fields, scope), since, kind: "human", ...shownFiles({ ...where, cwd: where.root, scope }, node.show ?? []) }
   const { on_due, ...dates } = asked(node, scope, since)
   // A due date can not take an option that is not offered: the question then stays open and is shown as late.
   return { ...request, ...dates, ...(on_due && options.some((o) => o.id === on_due) ? { on_due } : {}) }

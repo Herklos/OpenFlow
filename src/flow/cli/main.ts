@@ -41,7 +41,7 @@ const COMMANDS: Record<string, Entry> = {
   new: { run: create, usage: USAGE.new, summary: "Write a commented flow, a copy of one, or a record kind (--kind)." },
   validate: { run: validate, usage: USAGE.validate, summary: "Check flows; problems are printed as file:line:column." },
   list: { run: list, usage: USAGE.list, summary: "The flows, their required inputs, triggers and last run." },
-  show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph." },
+  show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph; with a run and a node, the files of its question." },
   test: { run: test, usage: USAGE.test, summary: "Run the test cases of the flows, with no model." },
   eval: { run: evaluate, usage: USAGE.eval, summary: "Is a new prompt or model as good? Evaluations: run, add, compare." },
   run: { run, usage: USAGE.run, summary: "Start a run and follow it to its end or to a question." },

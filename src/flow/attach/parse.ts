@@ -37,3 +37,18 @@ export function parseAttach(ctx: NodeContext, path: string, raw: Json | undefine
   }
   return { attach: list as string[], ...(skip ? { attach_skip: true as const } : {}) }
 }
+
+export const MAX_SHOW = 12
+
+/** `show:` of a question. */
+export function parseShow(ctx: NodeContext, path: string, raw: Json | undefined, item: boolean): { show?: string[] } {
+  if (raw === undefined) return {}
+  const list = typeof raw === "string" ? [raw] : raw
+  if (!Array.isArray(list) || !list.length || !list.every((entry) => typeof entry === "string" && entry)) {
+    ctx.problems.error(path, 'needs a list of files, such as ["{{ inputs.scan }}"]')
+    return {}
+  }
+  if (list.length > MAX_SHOW) ctx.problems.error(path, `has ${list.length} entries: at most ${MAX_SHOW}. One entry may give a list of files`)
+  list.forEach((entry, i) => checkTemplate(ctx, at(path, i), entry, { item }))
+  return { show: list as string[] }
+}

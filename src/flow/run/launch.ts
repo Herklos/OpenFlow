@@ -80,7 +80,7 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
   }
   if (node.type === "human") {
     try {
-      return host.emit(live, "node_waiting", { ...at, request: humanRequest(node, scope, host.now().toISOString()) })
+      return host.emit(live, "node_waiting", { ...at, request: humanRequest(node, scope, host.now().toISOString(), { root, run: live.id }) })
     } catch (e) {
       const closed = e instanceof NoOptions
       return finishAttempt(host, live, at, fail(closed ? "no_options" : "template_failed", messageOf(e), closed ? false : undefined))
