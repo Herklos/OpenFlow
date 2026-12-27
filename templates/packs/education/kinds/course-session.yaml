@@ -1,0 +1,14 @@
+# One class on one date. Cancel one ahead of time with `openflow record set SESS-1 status=cancelled reason=...`.
+version: 1
+title: Classes
+prefix: SESS
+statuses:
+  - { id: planned }
+  - { id: held, done: true }
+  - { id: cancelled, done: true }
+fields:
+  course: { type: link, kind: course }
+  "on": { type: string, title: Date, format: date, deadline: true }
+  reason: { type: string, title: Why it was cancelled, format: multiline }
+  date_of: { type: string, title: Date of }
+  asked_on: { type: string, title: Last asked, format: date }

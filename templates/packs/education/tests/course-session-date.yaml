@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: a class date gets its record
+    inputs: { course: CRS-1, "on": "2027-03-01" }
+    records: { course: [ { title: French A2, first_class: "2027-01-04", every: week } ] }
+    expect:
+      path: [get, have, make]
+      records: { course-session: [ { id: SESS-1, course: CRS-1, "on": "2027-03-01", status: planned } ] }
+  - name: not made twice
+    inputs: { course: CRS-1, "on": "2027-03-01" }
+    records: { course: [ { title: French A2, first_class: "2027-01-04", every: week } ], course-session: [ { title: x, date_of: "CRS-1 2027-03-01", status: cancelled } ] }
+    expect:
+      skipped: [make]

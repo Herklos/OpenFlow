@@ -1,3 +1,4 @@
+# With `first_class` and `every`, each class date gets a record of its own (course-session): held, cancelled or moved.
 # The body holds the outcomes, the assessments and the rubric a teacher approved.
 version: 1
 title: Courses
@@ -11,3 +12,7 @@ fields:
   outcomes: { type: string, format: markdown }
   assessment: { type: string, format: markdown }
   rubric: { type: string, format: markdown }
+  first_class: { type: string, title: First class, format: date }
+  every: { type: string, title: "Class every (day, week, 2 weeks, month)" }
+  last_class: { type: string, title: Last class, format: date }
+repeat: { from: first_class, every: every, until: last_class }
