@@ -134,7 +134,7 @@ test("flow and git triggers are checked when the flow loads", (t) => {
     ["{ type: git, branch: '--all', inputs: { from: a } }", /not a branch name/],
     ["{ type: git, paths: [], inputs: { from: a } }", /non-empty list/],
     ["{ type: git, on: failed, inputs: { from: a } }", /unknown key/],
-    ["{ type: cron }", /schedule, flow, git, files, webhook or poll/],
+    ["{ type: cron }", /schedule, flow, git, files, webhook, poll or occurrence/],
   ]
   const context = { root: "/tmp", config: loadConfig("/nowhere").config }
   for (const [trigger, message] of bad) {
