@@ -21,3 +21,13 @@ cases:
     records: { shipment: [ { title: Boxes, status: shipped } ] }
     expect:
       skipped: [delivered, damaged]
+  - name: a date that cannot be read is typed by the person
+    inputs: { shipment: SHIP-1, proof: inbox/pod/a.jpg }
+    records: { shipment: [ { title: Boxes, status: shipped } ] }
+    nodes:
+      doc: { output: { text: "Received ...", scanned: true, ocr: true } }
+      read: { output: { seen: A signed note, signature: "yes", date: "2027-??", uncertain: [date] } }
+      confirm: { choice: whole, fields: { delivered_on: "2027-03-02" } }
+    expect:
+      path: [get, doc, read, confirm, delivered]
+      records: { shipment: [ { id: SHIP-1, delivered_on: "2027-03-02" } ] }

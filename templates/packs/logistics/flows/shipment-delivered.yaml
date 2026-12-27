@@ -20,16 +20,19 @@ nodes:
         signature: { type: string, enum: [unclear, "yes", "no"] }
         date: { type: string }
         remarks: { type: string }
+        uncertain: { type: array, items: { type: string } }
   confirm:
     type: human
     show: ["{{ inputs.proof }}"]
     prompt: |
       {{ inputs.shipment }} {{ nodes.get.output.title }}. Look at {{ inputs.proof }} yourself.
+      {{ nodes.doc.output.ocr ? 'The text of this file was read by a machine (OCR), which misses handwriting: trust your own eyes.' : '' }}
+      {{ len(nodes.read.output.uncertain) ? 'NOT SURE OF: ' + join(nodes.read.output.uncertain, ', ') + '.' : '' }}
       Signature: {{ nodes.read.output.signature }}. Written remarks: {{ or(nodes.read.output.remarks, 'none seen') }}
 
       {{ nodes.read.output.seen }}
     fields:
-      delivered_on: { type: string, title: Delivered on, format: date, default: "{{ nodes.read.output.date }}" }
+      delivered_on: { type: string, title: Delivered on, format: date, default: "{{ 'date' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.date }}" }
       problem: { type: string, title: What is wrong, format: multiline, default: "{{ nodes.read.output.remarks }}" }
     options:
       - { id: whole, label: "Delivered, no remarks", requires: [delivered_on] }

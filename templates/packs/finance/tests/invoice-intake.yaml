@@ -28,3 +28,13 @@ cases:
     expect:
       path: [doc, read, approve, approved]
       records: { invoice: [ { id: INV-1, amount: 99, status: approved } ] }
+  - name: an unreadable total on a scan is left for the person to fill
+    inputs: { path: inbox/invoices/scan.jpg }
+    records: { invoice: [], supplier: [] }
+    nodes:
+      doc: { output: { text: "Acme invoice B-2 total ###", scanned: true, ocr: true } }
+      read: { output: { supplier: Acme, number: B-2, amount: 0, currency: EUR, uncertain: [amount] } }
+      approve: { choice: approve, fields: { amount: 45 } }
+    expect:
+      path: [doc, read, approve, approved]
+      records: { invoice: [ { id: INV-1, amount: 45, status: approved } ] }
