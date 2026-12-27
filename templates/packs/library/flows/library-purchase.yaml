@@ -1,0 +1,76 @@
+version: 1
+title: Suggest a purchase
+description: Note a suggestion and ask whether to order it. When it arrives it is added to the titles. Nothing is ordered or paid by this flow.
+inputs:
+  wanted: { type: string, title: Title wanted, default: "" }
+  author: { type: string, default: "" }
+  suggested_by: { type: string, title: Suggested by, kind: contact, like: true, default: "", personal: true }
+  why: { type: string, title: Why, format: multiline, default: "", personal: true }
+  purchase: { type: string, title: "Or a suggestion you left for later", kind: library-purchase, when: "record.status == 'suggested'", default: "" }
+nodes:
+  start: { type: set, values: { wanted: "{{ inputs.wanted }}" } }
+  old: { type: record, action: get, kind: library-purchase, record: "{{ inputs.purchase }}", required: true }
+  keep:
+    type: record
+    action: create
+    kind: library-purchase
+    fields:
+      title: "{{ or(inputs.wanted, 'Untitled suggestion') }}"
+      wanted: "{{ inputs.wanted }}"
+      author: "{{ inputs.author }}"
+      suggested_by: "{{ inputs.suggested_by ? inputs.suggested_by : null }}"
+    body: "{{ inputs.why }}"
+  it: { type: set, join: any, values: { id: "{{ or(nodes.old.output.id, nodes.keep.output.id) }}", wanted: "{{ or(nodes.old.output.fields.wanted, nodes.old.output.title, inputs.wanted) }}" } }
+  have: { type: record, action: find, kind: library-title, where: "lower(record.title) == lower(nodes.it.output.wanted)", limit: 1 }
+  decide:
+    type: human
+    prompt: |
+      {{ nodes.it.output.id }}: {{ nodes.it.output.wanted }}{{ inputs.author ? ', ' + inputs.author : '' }}
+      {{ or(inputs.why, nodes.old.output.body, '') }}
+      {{ len(nodes.have.output) > 0 ? 'Already held: ' + nodes.have.output[0].id + ', copies ' + or(nodes.have.output[0].fields.copies, 'not recorded') + '.' : 'Not in the titles yet.' }}
+    fields:
+      price: { type: number, min: 0 }
+      why_not: { type: string, title: Why not }
+    options:
+      - { id: order, label: Order it }
+      - { id: decline, label: Do not buy, requires: [why_not] }
+      - { id: later, label: Leave it as a suggestion, recommended: true }
+  ordered: { type: record, action: update, kind: library-purchase, record: "{{ nodes.it.output.id }}", fields: { status: ordered, price: "{{ nodes.decide.output.fields.price }}" } }
+  declined: { type: record, action: update, kind: library-purchase, record: "{{ nodes.it.output.id }}", fields: { status: declined, why_not: "{{ nodes.decide.output.fields.why_not }}" } }
+  # Waits, in the list of what needs you, until the parcel is there.
+  arrive:
+    type: human
+    prompt: |
+      {{ nodes.it.output.id }}: {{ nodes.it.output.wanted }} is on order. Answer when it arrives, or if it will not come.
+    fields:
+      copies: { type: number, title: Copies that came, default: 1, min: 1 }
+    options:
+      - { id: arrived, label: It has arrived, requires: [copies] }
+      - { id: cancelled, label: It will not come }
+  dropped: { type: record, action: update, kind: library-purchase, record: "{{ nodes.it.output.id }}", fields: { status: declined, why_not: Order cancelled } }
+  got: { type: record, action: update, kind: library-purchase, record: "{{ nodes.it.output.id }}", fields: { status: arrived } }
+  more: { type: record, action: update, kind: library-title, record: "{{ nodes.have.output[0].id }}", add: { copies: "{{ nodes.arrive.output.fields.copies }}", on_shelf: "{{ nodes.arrive.output.fields.copies }}" } }
+  new:
+    type: record
+    action: create
+    kind: library-title
+    fields:
+      title: "{{ nodes.it.output.wanted }}"
+      author: "{{ or(nodes.old.output.fields.author, inputs.author) }}"
+      copies: "{{ nodes.arrive.output.fields.copies }}"
+      on_shelf: "{{ nodes.arrive.output.fields.copies }}"
+edges:
+  - { from: start, to: old, when: "inputs.purchase != ''" }
+  - { from: start, to: keep, when: "inputs.purchase == ''" }
+  - old -> it
+  - keep -> it
+  - it -> have -> decide
+  - { from: decide, to: ordered, when: "output.choice == 'order'" }
+  - { from: decide, to: declined, when: "output.choice == 'decline'" }
+  - ordered -> arrive
+  - { from: arrive, to: got, when: "output.choice == 'arrived'" }
+  - { from: arrive, to: dropped, when: "output.choice == 'cancelled'" }
+  - { from: got, to: more, when: "len(nodes.have.output) > 0" }
+  - { from: got, to: new, when: "len(nodes.have.output) == 0" }
+outputs:
+  purchase: nodes.it.output.id

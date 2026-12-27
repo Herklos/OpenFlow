@@ -1,0 +1,36 @@
+version: 1
+cases:
+  - name: returned and offered to the next in line
+    now: 2027-03-01T09:00
+    inputs: { loan: LOAN-1 }
+    records:
+      library-title: [ { title: Emma, copies: 1, on_shelf: 0 } ]
+      contact: [ { name: Ada Reader }, { name: Ben Reader, email: ben@example.org } ]
+      library-loan: [ { title: a, status: out, book: TTL-1, borrower: CON-1 }, { title: b, status: waiting, book: TTL-1, borrower: CON-2 } ]
+    nodes:
+      tell: { choice: told, fields: { message: It is here. } }
+    expect:
+      path: [start, loan, close, shelve, which, title, waiting, person, take, hold, tell, told]
+      outputs: { returned: LOAN-1, offered: LOAN-2 }
+      records: { library-loan: [ { id: LOAN-1, status: returned }, { id: LOAN-2, status: held, hold_until: "2027-03-08" } ], library-title: [ { id: TTL-1, on_shelf: 0 } ] }
+  - name: nobody is waiting, so it goes back on the shelf
+    inputs: { loan: LOAN-1 }
+    records: { library-title: [ { title: Emma, copies: 1, on_shelf: 0 } ], library-loan: [ { title: a, status: out, book: TTL-1 } ] }
+    expect:
+      skipped: [take, tell]
+      records: { library-title: [ { id: TTL-1, on_shelf: 1 } ] }
+  - name: the next reader no longer wants it
+    inputs: { book: TTL-1 }
+    records: { library-title: [ { title: Emma, on_shelf: 1 } ], library-loan: [ { title: b, status: waiting, book: TTL-1 } ] }
+    nodes:
+      tell: { choice: cancel }
+    expect:
+      path: [which, waiting, take, hold, tell, cancel, back]
+      skipped: [loan, close]
+      records: { library-loan: [ { id: LOAN-1, status: cancelled } ], library-title: [ { id: TTL-1, on_shelf: 1 } ] }
+  - name: a loan already returned is not counted twice
+    inputs: { loan: LOAN-1 }
+    records: { library-title: [ { title: Emma, on_shelf: 1 } ], library-loan: [ { title: a, status: returned, book: TTL-1 } ] }
+    expect:
+      skipped: [close, shelve]
+      records: { library-title: [ { id: TTL-1, on_shelf: 1 } ] }

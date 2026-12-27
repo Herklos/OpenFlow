@@ -1,0 +1,39 @@
+version: 1
+cases:
+  - name: a copy is lent for the usual time
+    now: 2027-03-01T09:00
+    inputs: { book: TTL-1, borrower: CON-1 }
+    records: { library-title: [ { title: Emma, copies: 2, on_shelf: 2 } ], contact: [ { name: Ada Reader } ] }
+    expect:
+      path: [book, person, held, until, take, lend]
+      outputs: { loan: LOAN-1, due: "2027-03-22" }
+      records: { library-loan: [ { id: LOAN-1, status: out, due_on: "2027-03-22" } ], library-title: [ { id: TTL-1, on_shelf: 1 } ] }
+  - name: a title with no shelf count starts with all its copies
+    inputs: { book: TTL-1, borrower: CON-1, due: "2027-04-01" }
+    records: { library-title: [ { title: Emma, copies: 1 } ], contact: [ { name: Ada Reader } ] }
+    expect:
+      path: [count, take, lend]
+      records: { library-title: [ { id: TTL-1, on_shelf: 0 } ] }
+  - name: none on the shelf, so it is reserved
+    inputs: { book: TTL-1, borrower: CON-1 }
+    records: { library-title: [ { title: Emma, copies: 1, on_shelf: 0 } ], contact: [ { name: Ada Reader } ] }
+    nodes:
+      none: { choice: reserve }
+    expect:
+      path: [take, line, none, reserve]
+      skipped: [lend]
+      records: { library-loan: [ { id: LOAN-1, status: waiting } ], library-title: [ { id: TTL-1, on_shelf: 0 } ] }
+  - name: not reserved unless a person says so
+    inputs: { book: TTL-1, borrower: CON-1 }
+    records: { library-title: [ { title: Emma, copies: 1, on_shelf: 0 } ], contact: [ { name: Ada Reader } ] }
+    expect:
+      skipped: [reserve]
+      records: { library-loan: [] }
+  - name: a held copy is collected without taking another
+    now: 2027-03-01T09:00
+    inputs: { book: TTL-1, borrower: CON-1 }
+    records: { library-title: [ { title: Emma, copies: 1, on_shelf: 0 } ], contact: [ { name: Ada Reader } ], library-loan: [ { title: x, status: held, book: TTL-1, borrower: CON-1 } ] }
+    expect:
+      path: [held, until, collect]
+      skipped: [take, lend]
+      records: { library-loan: [ { id: LOAN-1, status: out, lent_on: "2027-03-01" } ] }

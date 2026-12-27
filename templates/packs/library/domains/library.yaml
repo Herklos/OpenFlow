@@ -1,0 +1,19 @@
+version: 1
+title: Library and archive
+description: Lending, reservations, the archive and purchases. A person lends, sends and decides.
+color: "#7c3aed"
+flows: [library-lend, library-return, library-daily, library-describe, library-purchase]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: due, width: half }, { screen: stock }, { screen: loans-now }, { screen: buys } ] }
+  - { id: due, type: records, title: Due back, kind: library-loan, view: calendar, date_field: due_on, where: "record.status == 'out'" }
+  - { id: loans, type: records, title: Loans and reservations, kind: library-loan, view: board }
+  - { id: titles, type: records, title: Titles, kind: library-title, view: table, columns: [author, shelfmark, copies, on_shelf] }
+  - { id: stock, type: figures, title: Copies, kind: library-title, where: "record.status == 'held'", figures: [ { title: Owned, of: copies }, { title: On the shelf, of: on_shelf }, { title: Titles with none on the shelf, where: "record.on_shelf == 0" } ] }
+  - { id: loans-now, type: figures, title: Loans and reservations, kind: library-loan, where: "record.status == 'out' || record.status == 'held' || record.status == 'waiting'", figures: [ { title: Out, where: "record.status == 'out'" }, { title: Late, where: "record.status == 'out' && record.due_on < today()" }, { title: Waiting, where: "record.status == 'waiting'" } ], by: status }
+  - { id: archive, type: records, title: Archive, kind: library-item, view: table, columns: [status, reference, dated, form, doubtful] }
+  - { id: buys, type: figures, title: Purchases, kind: library-purchase, figures: [ { title: Suggested, where: "record.status == 'suggested'" }, { title: On order, of: price, where: "record.status == 'ordered'" } ], by: status }
+  - { id: purchases, type: records, title: Suggestions, kind: library-purchase, view: board }
+  - { id: lend, type: form, title: Lend, flow: library-lend, submit: Lend it }
+  - { id: back, type: form, title: Return, flow: library-return, submit: Take it back }
+  - { id: suggest, type: form, title: Suggest a purchase, flow: library-purchase, submit: Suggest it }
+  - { id: needs, type: needs }

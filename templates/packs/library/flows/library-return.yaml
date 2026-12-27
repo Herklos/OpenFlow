@@ -1,0 +1,49 @@
+version: 1
+title: A copy comes back
+description: Record a returned loan, put the copy back, and offer it to the next person waiting, with a message you send yourself. Give only a title to offer a copy that is already on the shelf.
+inputs:
+  loan: { type: string, title: Loan returned, kind: library-loan, when: "record.status == 'out'", default: "" }
+  book: { type: string, title: "Title (only to offer a copy from the shelf)", kind: library-title, default: "" }
+nodes:
+  start: { type: set, values: { loan: "{{ inputs.loan }}" } }
+  loan: { type: record, action: get, kind: library-loan, record: "{{ inputs.loan }}", required: true }
+  close: { type: record, action: update, kind: library-loan, record: "{{ inputs.loan }}", fields: { status: returned, closed_on: "{{ today() }}" } }
+  shelve: { type: record, action: update, kind: library-title, record: "{{ nodes.loan.output.fields.book }}", add: { on_shelf: 1 } }
+  which: { type: set, join: any, values: { book: "{{ or(inputs.book, nodes.loan.output.fields.book, '') }}" } }
+  title: { type: record, action: find, kind: library-title, where: "record.id == nodes.which.output.book" }
+  waiting: { type: record, action: find, kind: library-loan, where: "record.book == nodes.which.output.book && record.status == 'waiting'", sort: created_at }
+  person: { type: record, action: find, kind: contact, where: "record.id == nodes.waiting.output[0].fields.borrower" }
+  take: { type: record, action: update, kind: library-title, record: "{{ nodes.which.output.book }}", add: { on_shelf: -1 } }
+  # Held before the question, so that no second copy is offered to the same person.
+  hold: { type: record, action: update, kind: library-loan, record: "{{ nodes.waiting.output[0].id }}", fields: { status: held, hold_until: "{{ add_days(today(), 7) }}" } }
+  tell:
+    type: human
+    prompt: |
+      {{ nodes.hold.output.id }}: set a copy of "{{ nodes.title.output[0].title }}" aside for {{ or(nodes.person.output[0].title, 'the next in line') }} until {{ day(nodes.hold.output.fields.hold_until) }}.
+      {{ or(nodes.person.output[0].fields.email, nodes.person.output[0].fields.phone, 'NO email or phone on the contact') }}
+      When they collect it, use "Lend a title". {{ len(nodes.waiting.output) > 1 ? 'Waiting behind them: ' + (len(nodes.waiting.output) - 1) + '.' : '' }}
+    fields:
+      message: { type: string, title: Message as you sent it, format: multiline, personal: true, default: "Dear {{ or(nodes.person.output[0].title, 'reader') }},\n\nThe copy you reserved of \"{{ nodes.title.output[0].title }}\" is waiting for you at the desk until {{ day(nodes.hold.output.fields.hold_until) }}." }
+    options:
+      - { id: told, label: I sent it, requires: [message] }
+      - { id: cancel, label: They no longer want it }
+      - { id: later, label: I will tell them later, recommended: true }
+  told: { type: record, action: note, kind: library-loan, record: "{{ nodes.hold.output.id }}", text: "Told the copy is waiting: {{ nodes.tell.output.fields.message }}" }
+  cancel: { type: record, action: update, kind: library-loan, record: "{{ nodes.hold.output.id }}", fields: { status: cancelled, closed_on: "{{ today() }}" } }
+  # The daily flow offers it to the one after.
+  back: { type: record, action: update, kind: library-title, record: "{{ nodes.which.output.book }}", add: { on_shelf: 1 } }
+edges:
+  - { from: start, to: loan, when: "inputs.loan != ''" }
+  - { from: loan, to: close, when: "output.status == 'out'" }
+  - close -> shelve -> which
+  - { from: start, to: which, when: "inputs.loan == '' && inputs.book != ''" }
+  - which -> title -> waiting
+  - { from: waiting, to: person, when: "len(output) > 0 && nodes.title.output[0].fields.on_shelf > 0" }
+  - person -> take -> hold -> tell
+  - { from: tell, to: told, when: "output.choice == 'told'" }
+  - { from: tell, to: cancel, when: "output.choice == 'cancel'" }
+  - cancel -> back
+outputs:
+  returned: nodes.close.output.id
+  offered: nodes.hold.output.id
+  note: "{{ inputs.loan && !nodes.close.output.id ? inputs.loan + ' was not on loan: nothing was changed' : null }}"

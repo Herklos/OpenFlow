@@ -1,0 +1,8 @@
+name: library
+version: "1.0.0"
+title: Libraries and archives
+description: Titles and their copies, loans with due dates and reminders, reservations for the next in line, archive items described from a scan, and purchases to approve. A person lends, sends every message and decides what is bought.
+field: library
+needs_kinds: [contact]
+needs:
+  models: [writer]

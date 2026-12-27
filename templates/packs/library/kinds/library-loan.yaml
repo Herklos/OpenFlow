@@ -1,0 +1,24 @@
+# A loan, or a reservation that is waiting to become one: waiting, then held, then out, then returned.
+# What someone reads is private. Set `keep_for` to your own rule.
+version: 1
+title: Loans and reservations
+prefix: LOAN
+personal: [title, body]
+keep_for: 90d   # counted from the day it was closed; set your own period
+after: closed_on
+statuses:
+  - { id: waiting, title: Waiting for a copy }
+  - { id: held, title: Held at the desk }
+  - { id: out, title: On loan }
+  - { id: returned, done: true }
+  - { id: cancelled, done: true }
+  - { id: lost, done: true }
+fields:
+  book: { type: link, kind: library-title, title: Title }
+  borrower: { type: link, kind: contact, like: true }
+  lent_on: { type: string, title: Lent, format: date }
+  due_on: { type: string, title: Due back, format: date, deadline: true }
+  hold_until: { type: string, title: Held until, format: date }
+  closed_on: { type: string, title: Closed, format: date }
+  reminded_on: { type: string, title: Last reminder sent, format: date }
+  asked_on: { type: string, title: Last asked, format: date }
