@@ -1,0 +1,17 @@
+version: 1
+title: Vehicle workshop
+description: Jobs, estimates agreed by the customer, parts and dates that come round.
+color: "#b45309"
+flows: [garage-intake, garage-estimate, garage-handover, garage-day, garage-due-date]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: parts, width: half }, { screen: open }, { screen: agreed, width: half }, { screen: jobs } ] }
+  - { id: jobs, type: records, title: Jobs, kind: garage-job, view: board }
+  - { id: promised, type: records, title: Promised for, kind: garage-job, view: calendar, date_field: promised_on, where: "record.status != 'collected' && record.status != 'declined'" }
+  - { id: dates, type: records, title: Services and inspections due, kind: vehicle-date, view: calendar, date_field: due_on, where: "record.status == 'open' || record.status == 'booked'" }
+  - { id: rounds, type: records, title: Repeating dates, kind: vehicle-date, view: calendar, date_field: first_on, where: "record.status == 'open' && record.first_on" }
+  - { id: parts, type: records, title: Parts, kind: garage-part, view: table, columns: [status, part, quantity, supplier, expected_on, job], where: "record.status == 'to-order' || record.status == 'ordered'" }
+  - { id: vehicles, type: records, title: Vehicles, kind: vehicle, view: table, columns: [make, customer, phone, mileage] }
+  - { id: open, type: figures, title: Money on open jobs, kind: garage-job, where: "record.status != 'collected' && record.status != 'declined'", figures: [ { title: Estimated, of: total }, { title: Agreed, of: agreed_total }, { title: Waiting for a yes, of: total, where: "record.status == 'waiting'" }, { title: Jobs } ], by: status, measure: { of: total } }
+  - { id: agreed, type: figures, title: Agreed by month, kind: garage-job, where: "record.agreed_on", figures: [ { title: Agreed, of: agreed_total }, { title: Jobs } ], by: { field: agreed_on, every: month }, measure: { of: agreed_total } }
+  - { id: new, type: form, title: Take a vehicle in, flow: garage-intake, submit: Open the job }
+  - { id: needs, type: needs }

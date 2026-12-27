@@ -1,0 +1,17 @@
+version: 1
+title: Vehicles
+prefix: VEH
+title_field: registration
+personal: [title, body]
+keep_for: 1095d   # set your own period
+statuses:
+  - { id: active }
+  - { id: gone, title: No longer a customer, done: true }
+fields:
+  registration: { type: string, required: true, personal: true }
+  make: { type: string, title: Make and model }
+  customer: { type: string, personal: true }
+  person: { type: link, kind: contact, title: Contact record, like: true }
+  phone: { type: string, personal: true }
+  email: { type: string, personal: true }
+  mileage: { type: number, min: 0 }

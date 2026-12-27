@@ -1,0 +1,27 @@
+version: 1
+title: One service or inspection date
+description: Make the record of one date of a service or inspection that comes round, a month ahead. garage-day asks about it.
+inputs:
+  date: { type: string, title: Repeating date, kind: vehicle-date, when: "record.first_on", required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: vehicle-date, before: 30d, inputs: { date: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: vehicle-date, record: "{{ inputs.date }}", required: true }
+  have: { type: record, action: find, kind: vehicle-date, where: "record.date_of == inputs.date + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: vehicle-date
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      vehicle: "{{ nodes.get.output.fields.vehicle }}"
+      type: "{{ nodes.get.output.fields.type }}"
+      due_on: "{{ inputs.on }}"
+      series: "{{ inputs.date }}"
+      date_of: "{{ inputs.date }} {{ inputs.on }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.first_on && nodes.get.output.status == 'open'" }
+outputs:
+  made: nodes.make.output.id

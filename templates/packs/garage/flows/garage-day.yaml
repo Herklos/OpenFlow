@@ -1,0 +1,92 @@
+version: 1
+title: Parts and dates of the day
+description: Each morning, ask about parts to order or overdue, and about services and inspections due within 30 days. You write to the customer and order from the supplier yourself.
+triggers:
+  - { type: schedule, cron: "30 7 * * 1-6" }
+# A question that waits or was answered "not yet" comes back after a week for a date, a day for a part.
+nodes:
+  parts:
+    type: record
+    action: find
+    kind: garage-part
+    where: "(record.status == 'to-order' || (record.status == 'ordered' && record.expected_on && record.expected_on <= today())) && (!record.asked_on || record.asked_on < today())"
+    sort: expected_on
+  dates:
+    type: record
+    action: find
+    kind: vehicle-date
+    where: "(record.status == 'open' || record.status == 'booked') && record.due_on && record.due_on <= add_days(today(), 30) && (!record.asked_on || record.asked_on <= add_days(today(), -7)) && (record.status == 'open' || record.booked_on <= today())"
+    sort: due_on
+  cars: { type: record, action: find, kind: vehicle, where: "record.status == 'active'", limit: 2000 }
+  mark_parts: { type: record, action: update, kind: garage-part, record: "{{ item.id }}", for_each: { items: nodes.parts.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  mark_dates: { type: record, action: update, kind: vehicle-date, record: "{{ item.id }}", for_each: { items: nodes.dates.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  part:
+    type: human
+    for_each: { items: nodes.parts.output, max_parallel: 30 }
+    prompt: |
+      {{ item.id }} {{ item.title }}, {{ item.fields.quantity }} off{{ item.fields.supplier ? ', from ' + item.fields.supplier : '' }}.
+      {{ item.status == 'ordered' ? 'Ordered ' + day(item.fields.ordered_on) + ', expected ' + day(item.fields.expected_on) + '. Has it come?' : 'Not ordered yet. Order it from your supplier, then say so here.' }}
+    fields:
+      supplier: { type: string, title: Supplier, default: "{{ item.fields.supplier }}" }
+      expected_on: { type: string, title: Expected on, format: date }
+    options:
+      - { id: ordered, label: I ordered it, when: "item.status == 'to-order'", requires: [supplier, expected_on] }
+      - { id: arrived, label: It is here }
+      - { id: moved, label: Coming later, when: "item.status == 'ordered'", requires: [expected_on] }
+      - { id: cancelled, label: Not needed }
+      - { id: later, label: Not yet, recommended: true }
+  visit:
+    type: human
+    for_each: { items: nodes.dates.output, max_parallel: 30 }
+    prompt: |
+      {{ item.id }} {{ item.fields.type }} of {{ where(nodes.cars.output, 'id', item.fields.vehicle)[0].title }}, due {{ day(item.fields.due_on) }}{{ item.fields.due_on < today() ? ' (past)' : '' }}.
+      {{ item.status == 'booked' ? 'Booked for ' + day(item.fields.booked_on) + '. Was it done?' : 'Message to send or read, if you wish:' }}
+      {{ item.status == 'booked' ? '' : 'Hello ' + or(where(nodes.cars.output, 'id', item.fields.vehicle)[0].fields.customer, '') + ', the ' + item.fields.type + ' of ' + where(nodes.cars.output, 'id', item.fields.vehicle)[0].title + ' falls due on ' + day(item.fields.due_on) + '. When can you bring it in?' }}
+      {{ or(where(nodes.cars.output, 'id', item.fields.vehicle)[0].fields.phone, where(nodes.cars.output, 'id', item.fields.vehicle)[0].fields.email, '') }}
+    fields:
+      booked_on: { type: string, title: Booked for, format: date }
+      next_on: { type: string, title: "Next due, if it does not come round by itself (as the papers say)", format: date }
+    options:
+      - { id: booked, label: Booked, when: "item.status == 'open'", requires: [booked_on] }
+      - { id: done, label: Done }
+      - { id: stopped, label: Not coming to us }
+      - { id: later, label: Not yet, recommended: true }
+  set_part:
+    type: record
+    action: update
+    kind: garage-part
+    record: "{{ item.id }}"
+    for_each: { items: nodes.parts.output, max_parallel: 1, when: "nodes.part.output[index].choice != 'later'" }
+    fields:
+      status: "{{ nodes.part.output[index].choice == 'arrived' ? 'arrived' : nodes.part.output[index].choice == 'cancelled' ? 'cancelled' : 'ordered' }}"
+      supplier: "{{ nodes.part.output[index].fields.supplier }}"
+      expected_on: "{{ nodes.part.output[index].fields.expected_on }}"
+      ordered_on: "{{ nodes.part.output[index].choice == 'ordered' ? today() : null }}"
+      asked_on: "{{ nodes.part.output[index].choice == 'ordered' || nodes.part.output[index].choice == 'moved' ? '' : today() }}"
+  set_date:
+    type: record
+    action: update
+    kind: vehicle-date
+    record: "{{ item.id }}"
+    for_each: { items: nodes.dates.output, max_parallel: 1, when: "nodes.visit.output[index].choice != 'later'" }
+    fields:
+      status: "{{ nodes.visit.output[index].choice }}"
+      booked_on: "{{ nodes.visit.output[index].fields.booked_on }}"
+  # A two year inspection has no rhythm to repeat by: its next date is written here.
+  next:
+    type: record
+    action: create
+    kind: vehicle-date
+    for_each: { items: nodes.dates.output, max_parallel: 1, when: "nodes.visit.output[index].choice == 'done' && nodes.visit.output[index].fields.next_on && !item.fields.series" }
+    fields:
+      title: "{{ where(nodes.cars.output, 'id', item.fields.vehicle)[0].title }} {{ item.fields.type }}, {{ day(nodes.visit.output[index].fields.next_on) }}"
+      vehicle: "{{ item.fields.vehicle }}"
+      type: "{{ item.fields.type }}"
+      due_on: "{{ nodes.visit.output[index].fields.next_on }}"
+edges:
+  - parts -> dates -> cars
+  - cars -> mark_parts -> part -> set_part
+  - cars -> mark_dates -> visit -> set_date -> next
+outputs:
+  parts: len(nodes.parts.output)
+  dates: len(nodes.dates.output)

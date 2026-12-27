@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: a new plate makes a vehicle and a job, and the photos are described
+    inputs: { registration: "ab 123 cd", complaint: Dent in the door, customer: Kim Lee, photos: [inbox/garage/a.jpg] }
+    records: { vehicle: [], garage-job: [] }
+    nodes:
+      look: { output: { condition: "Dent, left front door", unclear: The rear is in shadow } }
+      check: { choice: keep, fields: { damage: "Dent, left front door" } }
+    expect:
+      path: [find, new_vehicle, car, seen, others, job, look, check, keep]
+      records:
+        vehicle: [ { id: VEH-1, registration: AB 123 CD, customer: Kim Lee } ]
+        garage-job: [ { id: JOB-1, vehicle: VEH-1, status: new, damage: "Dent, left front door" } ]
+  - name: the same plate is the same vehicle and its open job is named
+    inputs: { registration: AB-123-CD, complaint: Brakes squeal, mileage: 52000 }
+    records:
+      vehicle: [ { registration: AB 123 CD, customer: Kim Lee } ]
+      garage-job: [ { title: "AB 123 CD: dent", vehicle: VEH-1, status: waiting } ]
+    expect:
+      skipped: [new_vehicle, look, check, keep]
+      records: { vehicle: [ { id: VEH-1, mileage: 52000 } ] }
+      outputs: { vehicle: VEH-1, other_open_jobs: JOB-1 }
+  - name: nothing from the photos is kept unless a person says so
+    inputs: { registration: X1, complaint: Scratch, photos: [inbox/garage/a.jpg] }
+    records: { vehicle: [], garage-job: [] }
+    expect:
+      skipped: [keep]
