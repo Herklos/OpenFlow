@@ -20,6 +20,9 @@ export type InputSpec = Look & {
   required?: boolean
   default?: Json
   enum?: Json[]
+  /** With `type: number`: a value written or answered stays within these. */
+  min?: number
+  max?: number
   /** About a person: left out of knowledge sources, digests, notifications and evaluation cases. */
   personal?: boolean
   /** The value is the id of a record of this kind. `when`, over `record`, says which records are offered. */

@@ -1,6 +1,7 @@
 import { evaluate, renderTemplate } from "../../def/index.ts"
 import { isTemplated } from "../../def/spec.ts"
 import { formatProblem } from "../../def/value/look.ts"
+import { limitProblem } from "../../records/limits/limits.ts"
 import { checkTable } from "../../files/table/field.ts"
 import type { HumanNode, HumanOption, HumanRequest, InputSpec, Json } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
@@ -77,7 +78,7 @@ export function checkFields(specs: Record<string, InputSpec>, given: Record<stri
     }
     if (!matches(spec, value)) return { problem: `field "${name}" must be a ${spec.type}` }
     if (spec.enum && !spec.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) return { problem: `field "${name}" is not one of the allowed values` }
-    const unfit = formatProblem(spec, value)
+    const unfit = formatProblem(spec, value) ?? limitProblem(spec, value)
     if (unfit) return { problem: `field "${name}" ${unfit}` }
     fields[name] = value
   }

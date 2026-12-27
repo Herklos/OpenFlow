@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { isObject } from "../def/expr-eval.ts"
 import type { FlowRecord, Json, KindDef, LoadedKind, Problem } from "../types.ts"
 import { checkValue, isEmpty, isNothing, RECORD_ID } from "./fields.ts"
+import { limitProblem } from "./limits/limits.ts"
 import { lineOf, readBody, split, type Broken, type Parts, type Source } from "./format.ts"
 import { KIND_NAME, loadKinds } from "./kinds.ts"
 
@@ -99,7 +100,9 @@ export function fit(def: KindDef, id: string, parts: Parts, hash: string): { rec
     if (!spec) report(`fields.${name}`, `kind "${def.name}" has no such field`, "warning")
     else if (!isEmpty(value)) {
       const wrong = checkValue(spec, value)
+      const outside = wrong ? undefined : limitProblem(spec, value)
       if (wrong) report(`fields.${name}`, wrong)
+      else if (outside) report(`fields.${name}`, outside, "warning")
     }
   }
   for (const [name, spec] of Object.entries(def.fields)) {

@@ -170,7 +170,7 @@ export function readGesture(value: unknown): HostGesture {
 const STATUS: Record<string, number> = {
   unknown_run: 404, unknown_flow: 404, unknown_node: 404,
   finished: 409, not_finished: 409, child_run: 409, run_exists: 409, not_reached: 409,
-  invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, invalid_run: 422, no_node: 422,
+  invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, out_of_range: 422, invalid_run: 422, no_node: 422,
   unknown_record: 404, unknown_kind: 404, conflict: 409, linked: 409,
   resends_writes: 409,
   busy: 409, turns_exhausted: 409, not_chat: 422, invalid_text: 422,

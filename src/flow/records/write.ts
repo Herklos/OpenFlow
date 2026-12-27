@@ -8,6 +8,7 @@ import type { Json, KindDef, LoadedKind } from "../types.ts"
 import { checkValue, isEmpty, linksOf } from "./fields.ts"
 import { forgottenIds } from "./forgotten.ts"
 import { changedFile, newFile, readBody, storedBody, type Source } from "./format.ts"
+import { addProblem, limitProblem } from "./limits/limits.ts"
 import { backlinks, linkProblem } from "./links.ts"
 import { appendLog, changesBetween, logPath, MAX_NOTE, readLog, type LogEntry } from "./log.ts"
 import { fileNames, fit, getRecord, idNumber, kindDir, listRecords, MAX_RECORD_BYTES, pickKind, readRecordFile, recordPath, RecordError, relativeFile, type StoredRecord } from "./store.ts"
@@ -47,6 +48,8 @@ function checkFieldValues(writer: Writer, def: KindDef, fields: Record<string, J
     }
     const wrong = checkValue(spec, value)
     if (wrong) throw bad(`field "${name}" ${wrong}`)
+    const outside = limitProblem(spec, value)
+    if (outside) throw new RecordError("out_of_range", `field "${name}" ${outside}`)
     for (const id of linksOf(spec, value)) {
       const problem = spec.type === "link" ? linkProblem(writer.root, writer.kinds, spec.kind, id) : undefined
       if (problem) throw new RecordError("missing_link", `field "${name}": ${problem}`)
@@ -241,6 +244,8 @@ export function addToRecord(writer: Writer, kind: string, id: string, add: Recor
     if (typeof amount !== "number" || !Number.isFinite(amount)) throw new RecordError("invalid_fields", `\`add.${name}\` needs a number, not ${JSON.stringify(amount)?.slice(0, 60)}`)
     if (typeof old !== "number") throw new RecordError("invalid_fields", `${id} has ${JSON.stringify(old)?.slice(0, 60)} in "${name}", which is not a number: put it right first`)
     fields[name] = sum(old, amount)
+    const outside = addProblem(id, name, def.fields[name] ?? {}, old, amount, fields[name] as number)
+    if (outside) throw new RecordError("out_of_range", outside)
   }
   once.note({ id, before: file.hash })
   return updateRecord(writer, kind, id, { ...values, fields }, undefined, once.source)

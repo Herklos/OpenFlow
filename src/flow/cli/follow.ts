@@ -1,4 +1,5 @@
 // Prints the node transitions of a run and its subflows until it ends or needs a person. Reads only the journals.
+import { limitNote } from "../records/limits/limits.ts"
 import { createInterface } from "node:readline/promises"
 import { loadConfig } from "../def/index.ts"
 import { listRuns, readEvents, readNeeds, readRun } from "../run/index.ts"
@@ -97,7 +98,7 @@ async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promi
         if (rows !== undefined) values.push([name, rows])
         continue
       }
-      const answer = await question(`${spec.title ? `${oneLine(spec.title)} [${name}]` : name} (${spec.format ?? spec.type}${spec.required ? ", required" : ""}): `)
+      const answer = await question(`${spec.title ? `${oneLine(spec.title)} [${name}]` : name} (${spec.format ?? spec.type}${limitNote(spec)}${spec.required ? ", required" : ""}): `)
       if (answer !== "") values.push([name, fieldValue(spec.type, answer)])
     }
     const note = await question("note: ")

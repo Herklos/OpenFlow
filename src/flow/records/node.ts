@@ -5,6 +5,7 @@ import type { NodeContext } from "../def/nodes.ts"
 import type { Json, KindDef, NodeBase, RecordAction, RecordNode } from "../types.ts"
 import { checkValue } from "./fields.ts"
 import { loadKinds } from "./kinds.ts"
+import { limitProblem } from "./limits/limits.ts"
 import { MAX_NOTE } from "./log.ts"
 import { sortProblem, unknownFields } from "./query.ts"
 
@@ -23,7 +24,7 @@ function checkGiven(ctx: NodeContext, path: string, node: RecordNode, def: KindD
     else if (value === null || !literal(value)) continue
     else if (name === "status" && !def.statuses.some((s) => s.id === value)) ctx.problems.error(where, `not a status of ${def.name}: use ${def.statuses.map((s) => s.id).join(", ")}`)
     else if (def.fields[name]) {
-      const wrong = checkValue(def.fields[name], value)
+      const wrong = checkValue(def.fields[name], value) ?? limitProblem(def.fields[name], value)
       if (wrong) ctx.problems.error(where, wrong)
     }
   }

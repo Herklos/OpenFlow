@@ -575,6 +575,13 @@ Only the host writes them: through a `record` node, or through the `record` gest
 
 `add: { quantity: -3 }` puts an amount on number fields in one step under the record lock, so two lines or two runs that change the same record both count. An empty field counts as 0 and an empty amount changes nothing. One run, node and item adds once: not again after a crash or a retry.
 
+`min` and `max` on a `number` field (of a kind, of a question, of a run input) are checked where a value is written or answered: `create`, `update`, `add`, `record set`, import and the page. A write outside fails with `out_of_range` and writes nothing; `add` also names the record, what the field holds and what was asked, and the node's `on: failure` edge takes it. The record in the node's output has the new value. A record that was already outside (edited by hand, or the limit came later) stays readable, `records check` warns about it, and its other fields can be changed.
+
+```yaml
+fields:
+  quantity: { type: number, min: 0 }
+```
+
 `create` with `key: <field>` (one that `fields` gives, or `title`) looks for a record with the same value, text compared without case or surrounding space. When there is one it is updated as `update` does, with every other field given (a `status` among them too), and `created` is false; the key field stays as written there. Else one is made and `created` is true. An empty key fails the node. When several records have it the oldest is updated and the node's log names the others.
 
 `record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` makes one record per run, node and item: the file's `source` keeps them with the visit. A node that runs again after a crash returns the same record. A node run again by `retry` updates the record it made before with the new values (what the node does not give, such as a status a person set, stays), found by its item index. A loop edge of the flow is different: each round it sends the work back, `create` makes a new record. A subflow run again for the same node of its parent (a retry) updates what it made before: the record's `source` keeps the calls that led there as `via`. A loop edge of the parent makes new ones. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
