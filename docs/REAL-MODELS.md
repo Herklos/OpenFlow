@@ -4,7 +4,7 @@ What OpenFlow did with a paid model, what it cost, and what was changed because 
 
 ## Is the cost right?
 
-Yes. For every call that ended, the cost OpenFlow shows is the one xAI reports (`cost_in_usd_ticks`), cached and reasoning tokens included, and the names and prices of `openflow models xai` are those of xAI. Two limits:
+Yes. For every call that ended, the cost OpenFlow shows is the one xAI reports (`cost_in_usd_ticks`), cached and reasoning tokens included (167 calls, $2.70 on both sides), and the names and prices of `openflow models xai` are those of xAI. Two limits:
 
 - **A call that is stopped has no cost.** xAI reports it at the end of a call, so a call cancelled after 3 minutes 48 seconds counted as nothing, while it may well be billed. By the speed of the other calls it was worth about 9 cents.
 - **A cap is only looked at between steps of a flow.** One agent that read files in 11 calls spent $0.043 under a cap of $0.02. Its calls cost $0.002 to $0.011 each, so a cap that is checked after each call would have stopped it at $0.022. One call alone can still cost $0.11 (17,400 tokens, 5 minutes).
@@ -24,6 +24,7 @@ Yes. For every call that ended, the cost OpenFlow shows is the one xAI reports (
 | `build-task`, sent back once by a person, merged | 4.7, review by 4.3 | 409,226 | $0.311 | 7 tests pass; 2 minutes 45 seconds |
 | `spec-change`, specification, before | 4.7, review by 4.3 | 299,423 | $0.486 | sent back three times, cancelled |
 | `spec-change`, specification, after | 4.7 `effort: medium`, review by 4.3 | 106,080 | $0.158 | accepted the first time |
+| the whole of that `spec-change`, two tasks built, reviewed and merged | the same | 838,322 | $0.88 | 17 tests pass; 18 minutes 33 seconds |
 | `eval support-triage`, 16 answers, before | 4.7 and 4.3 | | $0.25 | 6 of 8 and 7 of 8 |
 | `eval support-triage`, 16 answers, after | 4.7 and 4.3 | | $0.16 | 8 of 8 and 8 of 8 |
 
