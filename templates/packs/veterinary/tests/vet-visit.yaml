@@ -1,0 +1,44 @@
+version: 1
+cases:
+  - name: the vet writes the note, takes medicine and marks the booster
+    now: 2027-03-02T11:00
+    inputs: { appointment: VAPT-1, due: DUE-1 }
+    records:
+      vet-patient: [ { title: Biscuit } ]
+      vet-appointment: [ { title: Biscuit, status: booked, patient: PET-1 } ]
+      vet-due: [ { title: Booster, patient: PET-1, due_on: "2027-03-02" } ]
+      vet-stock: [ { title: Vaccine A, quantity: 5 } ]
+    nodes:
+      note: { choice: confirm, fields: { note: Seen. Booster given., by: Dr A, used: [ { item: VMED-1, count: 1 } ] } }
+    expect:
+      path: [get, pet, note, save, shelf, done]
+      skipped: [tidy, count]
+      records:
+        vet-appointment: [ { id: VAPT-1, status: attended, note_by: Dr A } ]
+        vet-due: [ { id: DUE-1, status: done, done_on: "2027-03-02" } ]
+        vet-stock: [ { id: VMED-1, quantity: 4 } ]
+  - name: jottings are tidied, and more than the shelf holds is not taken
+    inputs: { appointment: VAPT-1, jottings: "ate grass, all fine" }
+    records: { vet-appointment: [ { title: Biscuit, status: booked } ], vet-stock: [ { title: Tablets, quantity: 1 } ] }
+    nodes:
+      tidy: { output: { note: Ate grass. All fine. } }
+      note: { choice: confirm, fields: { note: Ate grass. All fine., by: Dr A, used: [ { item: VMED-1, count: 3 } ] } }
+      count: { choice: seen }
+    expect:
+      path: [pet, tidy, note, save, shelf, count]
+      records: { vet-stock: [ { id: VMED-1, quantity: 1 } ] }
+  - name: they did not come
+    inputs: { appointment: VAPT-1 }
+    records: { vet-appointment: [ { title: Biscuit, status: booked } ] }
+    nodes:
+      note: { choice: missed }
+    expect:
+      path: [note, missed]
+      skipped: [save, shelf]
+      records: { vet-appointment: [ { id: VAPT-1, status: missed } ] }
+  - name: not written up yet
+    inputs: { appointment: VAPT-1 }
+    records: { vet-appointment: [ { title: Biscuit, status: booked } ] }
+    expect:
+      skipped: [save, missed]
+      records: { vet-appointment: [ { id: VAPT-1, status: booked } ] }

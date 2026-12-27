@@ -1,0 +1,51 @@
+version: 1
+title: Book an appointment
+description: Note what an owner asked, pick the time and person, and tell the owner yourself. A second booking at the same start time for the same person is refused; lengths are not checked. It does not judge how urgent anything is.
+inputs:
+  patient: { type: string, title: Animal, kind: vet-patient, when: "record.status == 'active'", required: true }
+  reason: { type: string, title: What the owner said, format: multiline, required: true, personal: true }
+nodes:
+  pet: { type: record, action: get, kind: vet-patient, record: "{{ inputs.patient }}", required: true }
+  owner: { type: record, action: find, kind: contact, where: "record.id == nodes.pet.output.fields.owner" }
+  diary: { type: record, action: find, kind: vet-appointment, where: "record.status == 'booked' && record.starts >= today()", sort: starts, limit: 15 }
+  keep:
+    type: record
+    action: create
+    kind: vet-appointment
+    fields:
+      title: "{{ nodes.pet.output.title }}"
+      patient: "{{ inputs.patient }}"
+      reason: "{{ inputs.reason }}"
+  book:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.keep.output.id }}: {{ nodes.pet.output.title }} ({{ or(nodes.pet.output.fields.species, 'species not recorded') }}), owner {{ or(nodes.owner.output[0].title, 'not recorded') }} {{ or(nodes.owner.output[0].fields.phone, nodes.owner.output[0].fields.email, '') }}
+      The owner said: {{ inputs.reason }}
+      {{ nodes.clash.output ? 'THAT TIME IS TAKEN: ' + join(pluck(nodes.clash.output, 'id'), ', ') + '. Pick another.' : '' }}
+
+      Booked from today:{{ len(nodes.diary.output) == 0 ? ' nothing yet.' : '' }}
+      {{ lines(nodes.diary.output, '- {fields.starts} {title} ({fields.seen_by})') }}
+    fields:
+      starts: { type: string, title: Date and time, format: datetime }
+      seen_by: { type: string, title: With }
+    options:
+      - { id: booked, label: Booked and told, requires: [starts, seen_by] }
+      - { id: cancelled, label: No appointment }
+      - { id: later, label: Not yet, recommended: true }
+  clash: { type: record, action: find, kind: vet-appointment, where: "record.status == 'booked' && record.starts == nodes.book.output.fields.starts && lower(record.seen_by) == lower(nodes.book.output.fields.seen_by)" }
+  booked:
+    type: record
+    action: update
+    kind: vet-appointment
+    record: "{{ nodes.keep.output.id }}"
+    fields: { status: booked, starts: "{{ nodes.book.output.fields.starts }}", seen_by: "{{ nodes.book.output.fields.seen_by }}" }
+  cancelled: { type: record, action: update, kind: vet-appointment, record: "{{ nodes.keep.output.id }}", fields: { status: cancelled } }
+edges:
+  - pet -> owner -> diary -> keep -> book
+  - { from: book, to: clash, when: "output.choice == 'booked'" }
+  - { from: clash, to: booked, when: "len(output) == 0" }
+  - { from: clash, to: book, when: "len(output) > 0", loop: { max: 5 } }
+  - { from: book, to: cancelled, when: "output.choice == 'cancelled'" }
+outputs:
+  appointment: nodes.keep.output.id

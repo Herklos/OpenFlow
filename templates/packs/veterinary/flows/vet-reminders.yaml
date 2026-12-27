@@ -1,0 +1,55 @@
+version: 1
+title: Reminders to owners
+description: Each morning, draft a reminder for every vaccination or check due within fourteen days, or past. You send it yourself. What was sent and not yet done is asked about again after its date.
+triggers:
+  - { type: schedule, cron: "0 8 * * *" }
+nodes:
+  due:
+    type: record
+    action: find
+    kind: vet-due
+    where: "record.status == 'due' && record.due_on && !record.first_on && record.due_on <= add_days(today(), 14) && (!record.asked_on || record.asked_on <= add_days(today(), -3)) && (!record.reminded_on || (record.due_on < today() && record.reminded_on <= add_days(today(), -14)))"
+    sort: due_on
+  mark: { type: record, action: update, kind: vet-due, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  pets: { type: record, action: find, kind: vet-patient, for_each: { items: nodes.due.output, max_parallel: 1 }, where: "record.id == item.fields.patient" }
+  owners: { type: record, action: find, kind: contact, for_each: { items: nodes.due.output, max_parallel: 1 }, where: "record.id == nodes.pets.output[index][0].fields.owner" }
+  draft: { type: set, for_each: { items: nodes.due.output, max_parallel: 1 }, values: { text: "Dear {{ or(nodes.owners.output[index][0].title, 'owner') }},\n\n{{ or(nodes.pets.output[index][0].title, 'Your animal') }} {{ item.fields.due_on < today() ? 'was' : 'is' }} due on {{ day(item.fields.due_on) }} for: {{ or(item.fields.what, item.title) }}.\nPlease contact us to book a time." } }
+  remind:
+    type: human
+    for_each: { items: nodes.due.output, max_parallel: 20, when: "nodes.pets.output[index][0].status != 'gone'" }
+    prompt: |
+      {{ item.id }}: {{ or(item.fields.what, item.title) }} for {{ or(nodes.pets.output[index][0].title, 'an animal not recorded') }}, {{ item.fields.due_on < today() ? 'was due' : 'due' }} {{ day(item.fields.due_on) }}.
+      Owner: {{ or(nodes.owners.output[index][0].title, 'NOT RECORDED') }}, {{ or(nodes.owners.output[index][0].fields.email, nodes.owners.output[index][0].fields.phone, 'no email or phone') }}
+      {{ item.fields.reminded_on ? 'A reminder was sent on ' + day(item.fields.reminded_on) + '.' : '' }}
+
+      Draft, not sent:
+      {{ nodes.draft.output[index].text }}
+    fields:
+      message: { type: string, title: Message as you sent it, format: multiline, personal: true, default: "{{ nodes.draft.output[index].text }}" }
+      done_on: { type: string, title: Done on, format: date }
+    options:
+      - { id: sent, label: I sent it, requires: [message] }
+      - { id: done, label: It is done already, requires: [done_on] }
+      - { id: stopped, label: The owner does not want it }
+      - { id: later, label: Not now, recommended: true }
+  update:
+    type: record
+    action: update
+    kind: vet-due
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1, when: "nodes.remind.output[index].choice != null" }
+    fields:
+      status: "{{ nodes.remind.output[index].choice == 'done' ? 'done' : nodes.remind.output[index].choice == 'stopped' ? 'stopped' : null }}"
+      done_on: "{{ nodes.remind.output[index].choice == 'done' ? nodes.remind.output[index].fields.done_on : null }}"
+      reminded_on: "{{ nodes.remind.output[index].choice == 'sent' ? today() : null }}"
+  log:
+    type: record
+    action: note
+    kind: vet-due
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1, when: "nodes.remind.output[index].choice == 'sent'" }
+    text: "Reminder sent: {{ nodes.remind.output[index].fields.message }}"
+edges:
+  - due -> mark -> pets -> owners -> draft -> remind -> update -> log
+outputs:
+  asked: len(nodes.due.output)

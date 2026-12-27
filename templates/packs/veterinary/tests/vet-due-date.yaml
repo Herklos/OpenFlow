@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: a date of a yearly check gets its record
+    inputs: { due: DUE-1, "on": "2027-03-01" }
+    records: { vet-patient: [ { title: Biscuit } ], vet-due: [ { title: Booster, patient: PET-1, what: Booster, first_on: "2027-03-01", every: year } ] }
+    expect:
+      path: [get, pet, have, make]
+      records: { vet-due: [ { id: DUE-1, status: due }, { id: DUE-2, series: DUE-1, due_on: "2027-03-01" } ] }
+  - name: nothing for an animal no longer a patient
+    inputs: { due: DUE-1, "on": "2027-03-01" }
+    records: { vet-patient: [ { title: Biscuit, status: gone } ], vet-due: [ { title: Booster, patient: PET-1, first_on: "2027-03-01", every: year } ] }
+    expect:
+      skipped: [make]
+  - name: not made twice
+    inputs: { due: DUE-1, "on": "2027-03-01" }
+    records: { vet-due: [ { title: Booster, first_on: "2027-03-01", every: year }, { title: x, date_of: "DUE-1 2027-03-01" } ] }
+    expect:
+      skipped: [make]

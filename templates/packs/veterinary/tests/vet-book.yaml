@@ -1,0 +1,26 @@
+version: 1
+cases:
+  - name: booked at a free time
+    inputs: { patient: PET-1, reason: Limping }
+    records: { vet-patient: [ { title: Biscuit } ], vet-appointment: [] }
+    nodes:
+      book: { choice: booked, fields: { starts: "2027-03-02T10:00", seen_by: Dr A } }
+    expect:
+      path: [pet, owner, diary, keep, book, clash, booked]
+      records: { vet-appointment: [ { id: VAPT-1, status: booked, seen_by: Dr A, reason: Limping } ] }
+  - name: a taken time is asked again
+    inputs: { patient: PET-1, reason: Limping }
+    records: { vet-patient: [ { title: Biscuit } ], vet-appointment: [ { title: Tom, status: booked, starts: "2027-03-02T10:00", seen_by: Dr A } ] }
+    nodes:
+      book: [ { choice: booked, fields: { starts: "2027-03-02T10:00", seen_by: dr a } }, { choice: booked, fields: { starts: "2027-03-02T11:00", seen_by: Dr A } } ]
+    expect:
+      visits: { book: 2, clash: 2 }
+      records: { vet-appointment: [ { id: VAPT-2, status: booked, starts: "2027-03-02T11:00" } ] }
+  - name: no appointment
+    inputs: { patient: PET-1, reason: A question about food }
+    records: { vet-patient: [ { title: Biscuit } ], vet-appointment: [] }
+    nodes:
+      book: { choice: cancelled }
+    expect:
+      path: [book, cancelled]
+      skipped: [booked]

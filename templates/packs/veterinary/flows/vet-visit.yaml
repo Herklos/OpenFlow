@@ -1,0 +1,73 @@
+version: 1
+title: Write up a visit
+description: The vet writes the visit note, or confirms the one tidied from what they jotted down. Then medicine taken off the shelf is counted and a vaccination or check is marked done. Nothing is added that a person did not write.
+inputs:
+  appointment: { type: string, title: Appointment, kind: vet-appointment, when: "record.status == 'booked'", required: true }
+  jottings: { type: string, title: "Your own notes, if any", format: multiline, default: "", personal: true }
+  due: { type: string, title: Vaccination or check done at this visit, kind: vet-due, when: "record.status == 'due' && !record.first_on", default: "" }
+one_at_a_time: "{{ inputs.appointment }}"
+nodes:
+  get: { type: record, action: get, kind: vet-appointment, record: "{{ inputs.appointment }}", required: true }
+  pet: { type: record, action: find, kind: vet-patient, where: "record.id == nodes.get.output.fields.patient" }
+  tidy:
+    type: agent
+    model: writer
+    prompt_file: veterinary-note.md
+    output:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, format: multiline }
+  note:
+    type: human
+    join: any
+    prompt: |
+      {{ inputs.appointment }}: {{ or(nodes.pet.output[0].title, nodes.get.output.title) }}, {{ or(nodes.get.output.fields.starts, 'no time recorded') }}.
+      The owner said: {{ or(nodes.get.output.fields.reason, 'nothing recorded') }}
+      {{ inputs.jottings ? 'You wrote:\n' + inputs.jottings + '\n\nTidied from that; check that nothing was added or lost:\n' + or(nodes.tidy.output.note, '') : 'Write the visit note.' }}
+    fields:
+      note: { type: string, title: Visit note, format: multiline, personal: true, default: "{{ or(nodes.tidy.output.note, inputs.jottings) }}" }
+      by: { type: string, title: Your name, personal: true, default: "{{ nodes.get.output.fields.seen_by }}" }
+      used:
+        type: table
+        title: Medicine taken from the shelf
+        columns: { item: { type: string, title: Stock id }, count: { type: number, title: How many } }
+    options:
+      - { id: confirm, label: This is my note, requires: [note, by] }
+      - { id: missed, label: They did not come }
+      - { id: later, label: Not yet, recommended: true }
+  save:
+    type: record
+    action: update
+    kind: vet-appointment
+    record: "{{ inputs.appointment }}"
+    fields: { status: attended, note: "{{ nodes.note.output.fields.note }}", note_by: "{{ nodes.note.output.fields.by }}" }
+  missed: { type: record, action: update, kind: vet-appointment, record: "{{ inputs.appointment }}", fields: { status: missed } }
+  # Adding a negative count can never take a quantity below zero: that line fails and is shown.
+  shelf:
+    type: record
+    action: update
+    kind: vet-stock
+    record: "{{ item.item }}"
+    for_each: { items: "or(nodes.note.output.fields.used, [])", max_parallel: 1, allow_failed: true }
+    add: { quantity: "{{ 0 - abs(item.count) }}" }
+  done: { type: record, action: update, kind: vet-due, record: "{{ inputs.due }}", fields: { status: done, done_on: "{{ today() }}" } }
+  count:
+    type: human
+    prompt: |
+      {{ inputs.appointment }}: not every medicine could be taken off the stock list (an unknown id, or more than the list holds). Count the shelf and correct it.
+      {{ lines(nodes.note.output.fields.used, '- {item}: {count}') }}
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - get -> pet
+  - { from: pet, to: tidy, when: "inputs.jottings != ''" }
+  - { from: pet, to: note, when: "inputs.jottings == ''" }
+  - tidy -> note
+  - { from: note, to: save, when: "output.choice == 'confirm'" }
+  - { from: note, to: missed, when: "output.choice == 'missed'" }
+  - save -> shelf
+  - { from: save, to: done, when: "inputs.due != ''" }
+  - { from: shelf, to: count, when: "len(nodes.shelf.failed) > 0" }
+outputs:
+  choice: nodes.note.output.choice

@@ -1,0 +1,16 @@
+# The medicine shelf: how much there is, the least you want, and the expiry date on the pack.
+# This is a stock list. Where the law asks for a register of certain medicines, keep that register.
+version: 1
+title: Medicine stock
+prefix: VMED
+statuses:
+  - { id: stocked, title: In stock }
+  - { id: ordered }
+  - { id: dropped, title: No longer kept, done: true }
+fields:
+  quantity: { type: number, min: 0 }
+  unit: { type: string, title: Counted in }
+  lowest: { type: number, title: Lowest quantity, min: 0 }
+  batch: { type: string }
+  expires_on: { type: string, title: Expires, format: date, deadline: true }
+  asked_on: { type: string, title: Last asked, format: date }

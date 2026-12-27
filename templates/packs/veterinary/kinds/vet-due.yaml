@@ -1,0 +1,23 @@
+# A vaccination or check that comes round, in the words of a person:
+# `openflow record new vet-due title="Biscuit booster" patient=PET-1 what="Booster vaccination" first_on=2027-02-01 every=year`
+# Each of its dates then gets a record of its own, linked by `series`. A one-off takes `due_on` alone.
+version: 1
+title: Vaccinations and checks
+prefix: DUE
+statuses:
+  - { id: due }
+  - { id: done, done: true }
+  - { id: stopped, title: Not wanted, done: true }
+fields:
+  patient: { type: link, kind: vet-patient, title: Animal }
+  what: { type: string, title: What is due }
+  due_on: { type: string, title: Due, format: date, deadline: true }
+  done_on: { type: string, title: Done on, format: date }
+  first_on: { type: string, title: First date when it comes round, format: date }
+  every: { type: string, title: "Every (3 months, year)" }
+  until: { type: string, title: Last date, format: date }
+  series: { type: link, kind: vet-due, title: Comes round }
+  date_of: { type: string, title: Date of }
+  reminded_on: { type: string, title: Reminder sent, format: date }
+  asked_on: { type: string, title: Last asked, format: date }
+repeat: { from: first_on, every: every, until: until }
