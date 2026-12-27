@@ -156,7 +156,7 @@ describe("records merge", () => {
     assert.equal(shown.code, 1, shown.out)
     assert.match(shown.out, /phone: - \| \+33 6 12 34 56 78 -> \+33 6 12 34 56 78 {2}\(filled from CON-2\)/)
     assert.match(shown.out, /email: zoe@example.org \| zd@example.net -> zoe@example.org {2}\(the one of CON-2 is not kept\)/)
-    assert.match(shown.out, /nothing was merged/)
+    assert.match(shown.err, /there is no terminal to ask on/)
     assert.equal(p.cli(["records", "duplicates"]).out.includes("CON-1"), true)
     const done = p.cli(["records", "merge", "CON-1", "CON-2", "--yes"])
     assert.equal(done.code, 0, done.err + done.out)
