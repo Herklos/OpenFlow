@@ -14,21 +14,22 @@ const some = <T>(list: T[], line: (item: T) => string) => [...list.slice(0, SHOW
 
 const matched = (labels: string[]) => `matched: ${labels.join(", ")}`
 
-function show(context: Context, plan: Plan, cancel = false) {
+function show(context: Context, plan: Plan, cancel = false, linked = false) {
   const lines = [`${plan.id}  ${oneLine(plan.title, 80)}  (${plan.kind})`]
   const said = (values: Plan["values"]) => values.map((v) => `${v.label} "${oneLine(v.text, 60)}"`).join(", ")
   lines.push(`searched for: ${said(plan.values.filter((v) => !v.weak))}`)
   const weak = plan.values.filter((v) => v.weak)
   if (weak.length) lines.push(`not enough by itself to empty or clean anything: ${said(weak)}`)
   if (plan.short.length) lines.push(`too short to search for, so look yourself: ${plan.short.join(", ")}`)
-  lines.push("", `removed: the record and its history (${plan.history} entr${plan.history === 1 ? "y" : "ies"})`)
+  lines.push("", `removed: the record${plan.also ? `, ${plan.also.length} that link${plan.also.length === 1 ? "s" : ""} to it,` : ""} and ${plan.also ? "their" : "its"} history (${plan.history} entr${plan.history === 1 ? "y" : "ies"})`)
+  if (plan.also) lines.push(...some(plan.also, (r) => `${r.id}  ${r.kind}  ${oneLine(r.title, 60)}`))
   if (cancel && plan.cancels.length) lines.push("", `cancelled first: ${plan.cancels.length} run(s) not finished`, ...some(plan.cancels, (id) => `${id}  ${plan.runs.find((r) => r.id === id)?.flow ?? "(a run that called one of them)"}`))
   if (plan.runs.length) {
     lines.push(`emptied: ${plan.runs.length} run${plan.runs.length === 1 ? "" : "s"}; inputs, outputs, prompts, logs, files and answers go, the figures stay`)
     lines.push(...some(plan.runs, (r) => `${r.id}  ${r.flow}  ${matched(r.labels)}${r.going ? "  [not finished]" : ""}${r.sent ? "  [sent something outside]" : ""}`))
   }
   if (plan.stores.length) lines.push("removed or cleaned:", ...some(plan.stores, (f) => `${f.path}  ${matched(f.labels)}`))
-  if (plan.links.length) lines.push("links cleared:", ...some(plan.links, (l) => `${l.id} (${l.field})${l.required ? "  required: stays if it is the only one" : ""}`))
+  if (plan.links.length) lines.push(linked ? "links cleared:" : "these records link to it; the link is cleared and they stay (--linked forgets them too):", ...some(plan.links, (l) => `${l.id} (${l.field})${l.required ? "  required: stays if it is the only one" : ""}`))
   if (plan.cases.length) lines.push("evaluation cases, files in git, removed only if you say so:", ...some(plan.cases, (c) => `${c.path}  ${c.cases.join(", ")}`))
   if (plan.kept.length) lines.push("", "NOT changed, though they mention it; edit or forget these yourself:", ...some(plan.kept, (f) => `${f.path}  ${matched(f.labels)}`))
   if (plan.may.length) lines.push("", "may mention it, left alone:", ...some(plan.may, (f) => `${f.path}  ${matched(f.labels)}`))
@@ -37,15 +38,15 @@ function show(context: Context, plan: Plan, cancel = false) {
   for (const line of lines) context.out(clean(line))
 }
 
-async function remove(context: Context, root: string, id: string, shown?: string, cases?: boolean, cancel?: boolean): Promise<number> {
-  const result = await writeRecord(root, { type: "forget", id, ...(shown ? { plan: shown } : {}), ...(cases ? { cases } : {}), ...(cancel ? { cancel } : {}) })
+async function remove(context: Context, root: string, id: string, shown?: string, cases?: boolean, cancel?: boolean, linked?: boolean): Promise<number> {
+  const result = await writeRecord(root, { type: "forget", id, ...(shown ? { plan: shown } : {}), ...(cases ? { cases } : {}), ...(cancel ? { cancel } : {}), ...(linked ? { linked } : {}) })
   if (!result) {
     context.out("the running host has not answered yet: check with openflow record " + id)
     return 2
   }
   if (!result.ok) throw new CliError(result.message)
   const done = result.data as unknown as Forgotten
-  context.out(`forgot ${done.id}: the record, ${done.runs.length} run(s) emptied, ${done.stores} other file(s), ${done.links} link(s)`)
+  context.out(`forgot ${done.id}: the record${done.also ? ` and ${done.also.join(", ")}` : ""}, ${done.runs.length} run(s) emptied, ${done.stores} other file(s), ${done.links} link(s)`)
   if (done.cases.length) context.out(`removed ${done.cases.length} evaluation case(s): commit the change to .flows/evals/`)
   if (done.left.length) context.out(`still to do by hand: ${done.left.slice(0, SHOWN).join(", ")}${done.left.length > SHOWN ? ` and ${done.left.length - SHOWN} more` : ""}`)
   return 0
@@ -53,18 +54,19 @@ async function remove(context: Context, root: string, id: string, shown?: string
 
 /** Ids are written in capitals; typing them so is not required. */
 const forget: Command = async (context, argv) => {
-  const args = parse(argv, { yes: "boolean", cases: "boolean", cancel: "boolean" }, 1, 1, USAGE.records)
+  const args = parse(argv, { yes: "boolean", cases: "boolean", cancel: "boolean", linked: "boolean" }, 1, 1, USAGE.records)
   const root = projectRoot(context.cwd)
   const cancel = args.flag("cancel")
-  const plan = describeForget(root, args.args[0]!.toUpperCase(), cancel)
-  show(context, plan, cancel)
+  const linked = args.flag("linked")
+  const plan = describeForget(root, args.args[0]!.toUpperCase(), cancel, linked)
+  show(context, plan, cancel, linked)
   const why = plan.blocked
   if (why) throw new CliError(why)
   if (!args.flag("yes") && !hasTerminal()) context.out("nothing was removed: there is no terminal to ask on. Repeat with --yes")
-  if (!(await confirm(context, `Forget ${plan.id}? This cannot be undone.`, args.flag("yes")))) return 1
+  if (!(await confirm(context, `Forget ${[plan.id, ...(plan.also ?? []).map((r) => r.id)].join(", ")}? This cannot be undone.`, args.flag("yes")))) return 1
   let cases = args.flag("cases")
   if (!cases && plan.cases.length && !args.flag("yes")) cases = await confirm(context, "Also take these evaluation cases out of their files?", false, "the cases stay")
-  return remove(context, root, plan.id, plan.plan, cases, cancel)
+  return remove(context, root, plan.id, plan.plan, cases, cancel, linked)
 }
 
 const dueLine = (d: Due) => `${d.id.padEnd(9)} ${d.kind.padEnd(12)} due ${d.due}  ${oneLine(d.title, 60)}`

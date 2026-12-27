@@ -1,0 +1,20 @@
+# A person, once, that the records of several packs link to. It is yours: change it as you like.
+# See one person's records with `openflow records about <name>`, and join two with `openflow records merge`.
+version: 1
+name: contact
+title: Contacts
+prefix: CON
+title_field: name
+personal: [body]
+keep_for: 1095d   # counted from the last change; set your own period
+after: updated
+statuses:
+  - { id: active }
+  - { id: inactive, title: No longer in touch, done: true }
+fields:
+  name: { type: string, required: true, personal: true }
+  organisation: { type: string }
+  email: { type: string, format: email, personal: true }
+  phone: { type: string, personal: true }
+  address: { type: string, format: multiline, personal: true }
+  language: { type: string }

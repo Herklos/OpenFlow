@@ -1,5 +1,6 @@
 import type { FlowDef, InputSpec, Json, OutputSchema, Problem } from "../types.ts"
 import { equal, isObject } from "./expr-eval.ts"
+import { limitProblem } from "../records/limits/limits.ts"
 import { formatProblem } from "./value/look.ts"
 
 const typeName = (value: Json): string => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
@@ -56,7 +57,7 @@ export function checkInputs(def: Pick<FlowDef, "inputs">, raw: Record<string, Js
     const coerced = coerce(spec.type, value)
     if (coerced === undefined) { fail(name, `expected ${spec.type}, got ${JSON.stringify(value)}`); continue }
     value = coerced
-    const unfit = formatProblem(spec, value)
+    const unfit = formatProblem(spec, value) ?? limitProblem(spec, value)
     if (spec.enum && !spec.enum.some((option) => equal(option, value!))) fail(name, `must be one of ${JSON.stringify(spec.enum)}`)
     else if (unfit) fail(name, unfit)
     else inputs.push([name, value])

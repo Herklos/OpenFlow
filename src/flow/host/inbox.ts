@@ -64,7 +64,8 @@ type Kind = "string" | "text" | "run" | "count" | "map" | "trigger" | "flag" | "
 const SHAPES: Record<string, { required: Record<string, Kind>; optional: Record<string, Kind> }> = {
   start: { required: { flow: "string", inputs: "map" }, optional: { run: "run", title: "string", trigger: "trigger" } },
   decide: { required: { run: "run", node: "string", choice: "string" }, optional: { index: "count", visit: "count", note: "text", fields: "map", by: "string", since: "string", all: "flag" } },
-  forget: { required: { id: "string" }, optional: { plan: "string", cases: "flag", cancel: "flag" } },
+  forget: { required: { id: "string" }, optional: { plan: "string", cases: "flag", cancel: "flag", linked: "flag" } },
+  merge: { required: { keep: "string", gone: "string", plan: "string" }, optional: {} },
   eval_add: { required: { run: "run", node: "string" }, optional: { eval: "string", omit: "names" } },
   say: { required: { run: "run", node: "string", text: "text" }, optional: { index: "count" } },
   cancel: { required: { run: "run" }, optional: { note: "text" } },

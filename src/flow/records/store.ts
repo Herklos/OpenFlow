@@ -5,8 +5,10 @@ import { join } from "node:path"
 import { isObject } from "../def/expr-eval.ts"
 import type { FlowRecord, Json, KindDef, LoadedKind, Problem } from "../types.ts"
 import { checkValue, isEmpty, isNothing, RECORD_ID } from "./fields.ts"
+import { limitProblem } from "./limits/limits.ts"
 import { lineOf, readBody, split, type Broken, type Parts, type Source } from "./format.ts"
 import { KIND_NAME, loadKinds } from "./kinds.ts"
+import { followed } from "./merge/merged.ts"
 
 export const MAX_RECORD_BYTES = 1024 * 1024
 
@@ -99,7 +101,9 @@ export function fit(def: KindDef, id: string, parts: Parts, hash: string): { rec
     if (!spec) report(`fields.${name}`, `kind "${def.name}" has no such field`, "warning")
     else if (!isEmpty(value)) {
       const wrong = checkValue(spec, value)
+      const outside = wrong ? undefined : limitProblem(spec, value)
       if (wrong) report(`fields.${name}`, wrong)
+      else if (outside) report(`fields.${name}`, outside, "warning")
     }
   }
   for (const [name, spec] of Object.entries(def.fields)) {
@@ -195,6 +199,8 @@ export function listRecords(root: string, kind?: string, kinds = loadKinds(root)
 /** Undefined when there is no such record. A file that cannot be read is an error. */
 export function getRecord(root: string, def: KindDef, id: string): { record: StoredRecord; problems: RecordProblem[] } | undefined {
   if (!id.startsWith(`${def.prefix}-`)) throw new RecordError("unknown_record", `${JSON.stringify(id.slice(0, 80))} is not an id of kind "${def.name}": those start with ${def.prefix}-`)
+  // An id that was merged away gives the record it went into.
+  id = followed(root, id, (one) => !!readRecordFile(recordPath(root, def.name, one)))
   const read = readRecordFile(recordPath(root, def.name, id))
   if (!read) return
   if ("broken" in read) {

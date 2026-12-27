@@ -1,4 +1,5 @@
 // Owner gestures. Each is checked against the folded state, then journaled.
+import { applyMerge } from "../records/merge/apply.ts"
 import { missingRecord, recordTitle } from "../records/inputs.ts"
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
@@ -48,7 +49,8 @@ export function applyGesture(given: GestureHost, gesture: Gesture, sentAt?: numb
   if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now(), "owner", id)
   if (gesture.type === "kind") return applyKind(host.options.root, gesture, host.now())
   if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now(), "owner", id)
-  if (gesture.type === "forget") return applyForget(host.options.root, gesture.id, host.now(), { plan: gesture.plan, cases: gesture.cases })
+  if (gesture.type === "forget") return applyForget(host.options.root, gesture.id, host.now(), { plan: gesture.plan, cases: gesture.cases, linked: gesture.linked })
+  if (gesture.type === "merge") return applyMerge(host.options.root, gesture.keep, gesture.gone, host.now(), gesture.plan)
   if (gesture.type === "eval_add") return applyEvalAdd(host.options.root, gesture, (run) => host.lookup(run), id)
   const live = host.live(gesture.run)
   if (!live) return host.lookup(gesture.run) ? no("finished", `run ${gesture.run} has finished`) : no("unknown_run", `no run ${gesture.run}`)

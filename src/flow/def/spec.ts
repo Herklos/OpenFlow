@@ -1,4 +1,5 @@
 import { columns } from "../files/table/columns.ts"
+import { limitProblem } from "../records/limits/limits.ts"
 import type { HumanOption, InputSpec, Json, OutputSchema, Retry } from "../types.ts"
 import { at, duration, ID, knownKeys, type Problems, Reader } from "./check.ts"
 import { equal, isObject } from "./expr-eval.ts"
@@ -24,7 +25,7 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       problems.error(where, `must be a type (${types.join(", ")}) or a map such as {type: string}`)
       return [name, { type: "string" }]
     }
-    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when", "personal", "columns"])
+    knownKeys(problems, where, raw, ["type", "title", "format", "unit", "items", "description", "required", "default", "enum", "kind", "when", "personal", "columns", "min", "max"])
     const reader = new Reader(problems, where, raw)
     const type = reader.oneOf("type", types) ?? "string"
     if (reader.get("type") === undefined) problems.error(at(where, "type"), "is required")
@@ -50,6 +51,7 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       if (kind === undefined) problems.error(at(where, "when"), "only goes with `kind`")
       spec.when = when
     }
+    limits(reader, where, spec)
     const description = reader.string("description")
     if (description !== undefined) spec.description = description
     if (reader.boolean("personal")) spec.personal = true
@@ -59,7 +61,7 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
     if (options !== undefined) {
       if (!Array.isArray(options) || !options.length || !options.every((option) => matchesType(type, option))) problems.error(at(where, "enum"), `must be a non-empty list of ${type} values`)
       else {
-        const bad = options.map((option) => formatProblem({ format: spec.format, required: true }, option)).find(Boolean)
+        const bad = options.map((option) => formatProblem({ format: spec.format, required: true }, option) ?? limitProblem(spec, option)).find(Boolean)
         if (bad) problems.error(at(where, "enum"), bad)
         else spec.enum = options
       }
@@ -71,11 +73,22 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
     } else if (fallback !== undefined) {
       if (!matchesType(type, fallback)) problems.error(at(where, "default"), `must be a ${type}`)
       else if (spec.enum && !spec.enum.some((option) => equal(option, fallback))) problems.error(at(where, "default"), "must be one of the enum values")
-      else if (formatProblem(spec, fallback)) problems.error(at(where, "default"), formatProblem(spec, fallback)!)
+      else if (formatProblem(spec, fallback) ?? limitProblem(spec, fallback)) problems.error(at(where, "default"), (formatProblem(spec, fallback) ?? limitProblem(spec, fallback))!)
       else spec.default = fallback
     }
     return [name, spec]
   }))
+}
+
+function limits(reader: Reader, where: string, spec: InputSpec) {
+  for (const key of ["min", "max"] as const) {
+    const value = reader.get(key)
+    if (value === undefined) continue
+    if (spec.type !== "number") reader.problems.error(at(where, key), "only goes with `type: number`")
+    else if (typeof value !== "number" || !Number.isFinite(value)) reader.problems.error(at(where, key), "must be a number")
+    else spec[key] = value
+  }
+  if (spec.min !== undefined && spec.max !== undefined && spec.min > spec.max) reader.problems.error(at(where, "max"), `is below \`min\` (${spec.min}): no value would fit`)
 }
 
 export function outputSchema(problems: Problems, path: string, raw: Json, depth = 0): OutputSchema | undefined {

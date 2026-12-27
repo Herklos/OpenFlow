@@ -582,6 +582,13 @@ Only the host writes them: through a `record` node, or through the `record` gest
 
 `add: { quantity: -3 }` puts an amount on number fields in one step under the record lock, so two lines or two runs that change the same record both count. An empty field counts as 0 and an empty amount changes nothing. One run, node and item adds once: not again after a crash or a retry.
 
+`min` and `max` on a `number` field (of a kind, of a question, of a run input) are checked where a value is written or answered: `create`, `update`, `add`, `record set`, import and the page. A write outside fails with `out_of_range` and writes nothing; `add` also names the record, what the field holds and what was asked, and the node's `on: failure` edge takes it. The record in the node's output has the new value. A record that was already outside (edited by hand, or the limit came later) stays readable, `records check` warns about it, and its other fields can be changed.
+
+```yaml
+fields:
+  quantity: { type: number, min: 0 }
+```
+
 `create` with `key: <field>` (one that `fields` gives, or `title`) looks for a record with the same value, text compared without case or surrounding space. When there is one it is updated as `update` does, with every other field given (a `status` among them too), and `created` is false; the key field stays as written there. Else one is made and `created` is true. An empty key fails the node. When several records have it the oldest is updated and the node's log names the others.
 
 `record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` makes one record per run, node and item: the file's `source` keeps them with the visit. A node that runs again after a crash returns the same record. A node run again by `retry` updates the record it made before with the new values (what the node does not give, such as a status a person set, stays), found by its item index. A loop edge of the flow is different: each round it sends the work back, `create` makes a new record. A subflow run again for the same node of its parent (a retry) updates what it made before: the record's `source` keeps the calls that led there as `via`. A loop edge of the parent makes new ones. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
@@ -639,6 +646,8 @@ fields:
 
 `openflow records forget <id> [--cases] [--cancel]` searches for the id, the title and the personal values the record has or had (whole words; booleans, `enum` choices and values under 3 characters are not searched, and it says so), lists all it would touch and what it can not reach, and asks (`--yes`). It refuses while a run that holds one of them is not finished; with `--cancel` (`cancel: true` in the gesture) those runs are cancelled first, and the plan names them (`cancels`).
 
+Records that link to it are listed, and only lose the link. With `--linked` (`linked: true` in the gesture, `?linked=1` on the plan) those that are about it alone are forgotten in the same plan (`also`): their values are searched for too. One of the same kind (a person whose manager is forgotten) and one whose list of links names others as well stay, without the link. Only direct links are followed. For a record others were merged into, their ids and what they held are searched for too.
+
 Some values do not say who is meant, and empty and clean nothing by themselves: a title that is not marked personal and holds no personal value (such as "Refund"), a value under 4 characters, and a value that 3 or more other records of the kind hold too. A run or file found by those alone is listed under "may mention it" (`may`) and left alone; the record id always counts.
 
 Then:
@@ -652,9 +661,17 @@ Then:
 
 Other records and files of the project that mention the person are listed and left as they are. Out of reach: git history, worktrees, backups, what was sent outside, and what the provider keeps. A running host does the removal; else the command does, under the lock.
 
-On the page: `GET /api/flow/privacy` gives `{due}`, each record past its time with `why`; `GET /api/flow/records/:id/forget` the plan (everything it would touch, `unreachable`, `blocked` when a run still holds it) with its hash `plan`; `GET /api/flow/privacy/about?q=` what `about` finds. The gesture `forget {id, plan}` takes that hash and is refused with `plan_changed` when what it would touch is no longer what was shown. `records forget` does the same; `purge` asks once for its whole list.
+On the page: `GET /api/flow/privacy` gives `{due}`, each record past its time with `why`; `GET /api/flow/records/:id/forget` the plan (everything it would touch, `unreachable`, `blocked` when a run still holds it) with its hash `plan`; `GET /api/flow/privacy/about?q=` what `about` finds. The gesture `forget {id, plan, linked?}` takes that hash and is refused with `plan_changed` when what it would touch is no longer what was shown. `records forget` does the same; `purge` asks once for its whole list.
 
 `openflow records about <text>` lists the records, runs and files that hold a name or an address, naming apart the knowledge files (what a source with `paths` reads, and the indexes) and the evaluation cases and results; `--out file.json` writes the records with their history and what the runs say, for the person who asks.
+
+A person can be one record that others link to. `contact` is a kind that packs bring along (see PACKS.md); the property, support, sales, events and finance packs have an optional `person` field that links to it.
+
+### One person in two records
+
+`openflow records duplicates [kind]` lists pairs with the same email, phone number or name (accents, case, punctuation and word order aside). Without a kind it looks through the kinds that have a `name` field. It changes nothing.
+
+`openflow records merge <keep> <gone> [--yes]` shows, field by field, what each holds and what stays: the kept record wins and an empty field of it is filled. It also lists the records whose links are turned to the kept one. Then it asks. The history of `<gone>` moves to `<keep>`, with what is not kept in it (a text that is dropped becomes a note), and `.flows/records/merged.jsonl` keeps the two ids: the old one still leads to the record, in `record <id>`, in a `record` node, and in a link written with it (which is stored as the new id). The old id cannot be deleted or forgotten, and is not given again. Records of two kinds are not merged. A plan that changed since it was shown is refused; a merge that was stopped halfway is run again. The page reads `GET /api/flow/records/duplicates?kind=` and `GET /api/flow/records/<keep>/merge?with=<gone>`, and sends the `merge` gesture `{keep, gone, plan}`.
 
 ## Packs
 

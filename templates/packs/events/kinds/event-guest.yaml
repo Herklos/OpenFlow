@@ -11,6 +11,7 @@ statuses:
   - { id: attended, done: true }
 fields:
   name: { type: string, personal: true }
+  person: { type: link, kind: contact, title: Contact record }
   event: { type: link, kind: event }
   email: { type: string, personal: true }
   diet: { type: string, title: Diet, personal: true }

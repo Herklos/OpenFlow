@@ -11,6 +11,7 @@ statuses:
 fields:
   direction: { type: string, enum: [to_pay, to_collect], default: to_pay }
   party: { type: string, title: Supplier or customer }
+  person: { type: link, kind: contact, title: Contact record }
   supplier: { type: link, kind: supplier }
   email: { type: string, title: Customer email, personal: true }
   number: { type: string, title: Invoice number }

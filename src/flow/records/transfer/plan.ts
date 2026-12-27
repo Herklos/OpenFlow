@@ -5,6 +5,7 @@ import type { FieldSpec, Json, KindDef, LoadedKind } from "../../types.ts"
 import type { PlanRow } from "../../web/contract.ts"
 import { checkValue, linksOf } from "../fields.ts"
 import { readBody, storedBody } from "../format.ts"
+import { limitProblem } from "../limits/limits.ts"
 import { linkProblem } from "../links.ts"
 import { listRecords, pickKind, problemText, RecordError, type StoredRecord } from "../store.ts"
 import type { Values } from "../write.ts"
@@ -101,6 +102,13 @@ function links(job: PlanJob, def: KindDef, fields: Record<string, Json>) {
   }
 }
 
+function limits(def: KindDef, fields: Record<string, Json>) {
+  for (const [name, value] of Object.entries(fields)) {
+    const outside = limitProblem(def.fields[name]!, value)
+    if (outside) throw new Refused(`${label(def, name)} ${outside}`)
+  }
+}
+
 function created(job: PlanJob, def: KindDef, read: Read, standIn: string | undefined): Planned {
   const fields = Object.fromEntries(Object.entries(read.fields).filter(([, value]) => value !== null))
   for (const [name, spec] of Object.entries(def.fields)) {
@@ -111,6 +119,7 @@ function created(job: PlanJob, def: KindDef, read: Read, standIn: string | undef
   const title = read.title || (typeof fallback === "string" ? oneLine(fallback).slice(0, 500) : "")
   const columned = job.rows.some((r) => Object.hasOwn(r.values, "title") || Object.hasOwn(r.values, def.title_field))
   if (!title) throw new Refused(columned || standIn ? "a new record needs a title, and this row has none" : `a new record needs a title: --map "${job.column ?? "<column>"}=title"`)
+  limits(def, fields)
   links(job, def, fields)
   // `title_field` is followed by the record itself; a stand-in it does not know of.
   const values: Values = { title: read.title || (standIn ? title : undefined), status: read.status, fields, body: read.body }
@@ -138,6 +147,7 @@ function updated(job: PlanJob, def: KindDef, record: StoredRecord, read: Read): 
     values.body = read.body
     changes.push({ field: "body", from: record.body, to: read.body })
   }
+  limits(def, fields)
   links(job, def, fields)
   const at = { row: 0, id: record.id, title: record.title }
   return changes.length ? { ...at, action: "update", changes, values } : { ...at, action: "same" }

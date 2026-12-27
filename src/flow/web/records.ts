@@ -6,6 +6,7 @@ import { loadKinds } from "../records/kinds.ts"
 import { backlinks, refsOf } from "../records/links.ts"
 import { historyOf, readLog, type HistoryEntry } from "../records/log.ts"
 import { queryRecords } from "../records/list.ts"
+import { handleMerge } from "../records/merge/web.ts"
 import { inputsRead, recordView } from "../records/query.ts"
 import { listRecords, getRecord, kindOfId, RecordError, type StoredRecord } from "../records/store.ts"
 import { fullRun } from "../screens/data.ts"
@@ -99,6 +100,8 @@ function one(root: string, runs: RunIndex, id: string): RecordPayload {
   const def = kindOfId(kinds, id)
   const found = getRecord(root, def, id)
   if (!found) throw new HttpError(404, "unknown_record", `There is no record ${id}.`)
+  // An id that was merged away gives the record it went into.
+  id = found.record.id
   const log = readLog(root, def.name, id)
   const history = historyOf(found.record, log.entries)
   const shown = history.slice(0, HISTORY_SHOWN)
@@ -122,6 +125,8 @@ function counted(root: string): KindsPayload["kinds"] {
 }
 
 export function handleRecords(root: string, runs: RunIndex, parts: string[], query: URLSearchParams): Reply | undefined {
+  const merge = handleMerge(root, parts, query)
+  if (merge) return merge
   const [head, id] = parts
   if (parts.length > 2 || (head !== "records" && (head !== "kinds" || id !== undefined))) return
   try {

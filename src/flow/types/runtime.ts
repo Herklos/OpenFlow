@@ -152,7 +152,9 @@ export type Gesture =
   /** Rows from a file, made or matched by `key`. `delimiter` is set for CSV, whose values are text. */
   | { type: "import"; kind: string; rows: { row: number; values: Record<string, Json> }[]; key?: string; skip_invalid?: boolean; delimiter?: string }
   /** `records forget`: the record, its history, and the runs that hold it. */
-  | { type: "forget"; id: string; /** The hash of the plan that was shown. */ plan?: string; /** Remove evaluation cases that hold the person. */ cases?: boolean; /** Cancel the runs going that hold it, first. */ cancel?: boolean }
+  | { type: "forget"; id: string; /** The hash of the plan that was shown. */ plan?: string; /** Remove evaluation cases that hold the person. */ cases?: boolean; /** Cancel the runs going that hold it, first. */ cancel?: boolean; /** Forget the records that link to it too. */ linked?: boolean }
+  /** `records merge`: `gone` goes into `keep`. `plan` is the hash of the plan that was shown. */
+  | { type: "merge"; keep: string; gone: string; plan: string }
   /** A real run kept as an evaluation case. `omit` names inputs and nodes to leave out. */
   | { type: "eval_add"; run: string; node: string; eval?: string; omit?: string[] }
   /** The file of a kind of record, as a person saved it. `base` is the hash they opened; without it the kind is new. `moves`: what a status or field of the records becomes. */

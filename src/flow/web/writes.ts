@@ -139,8 +139,10 @@ export function readGesture(value: unknown): HostGesture {
   if (g.type === "forget") {
     if (g.cases !== undefined && typeof g.cases !== "boolean") throw bad("`cases` must be true or false.")
     if (g.cancel !== undefined && typeof g.cancel !== "boolean") throw bad("`cancel` must be true or false.")
-    return { type: "forget", id: text("id", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/), ...(g.cases ? { cases: true } : {}), ...(g.cancel ? { cancel: true } : {}) }
+    if (g.linked !== undefined && typeof g.linked !== "boolean") throw bad("`linked` must be true or false.")
+    return { type: "forget", ...(g.linked ? { linked: true } : {}), id: text("id", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/), ...(g.cases ? { cases: true } : {}), ...(g.cancel ? { cancel: true } : {}) }
   }
+  if (g.type === "merge") return { type: "merge", keep: text("keep", RECORD_ID), gone: text("gone", RECORD_ID), plan: text("plan", /^[0-9a-f]{64}$/) }
   if (g.type === "record") {
     const action = text("action", /^(create|update|delete|note)$/) as "create" | "update" | "delete" | "note"
     // An empty body is a change too, so it is not read as an absent one.
@@ -170,12 +172,12 @@ export function readGesture(value: unknown): HostGesture {
 const STATUS: Record<string, number> = {
   unknown_run: 404, unknown_flow: 404, unknown_node: 404,
   finished: 409, not_finished: 409, child_run: 409, run_exists: 409, not_reached: 409,
-  invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, invalid_run: 422, no_node: 422,
+  invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, out_of_range: 422, invalid_run: 422, no_node: 422,
   unknown_record: 404, unknown_kind: 404, conflict: 409, linked: 409,
   resends_writes: 409,
   busy: 409, turns_exhausted: 409, not_chat: 422, invalid_text: 422,
   invalid_kind: 422, invalid_record: 422, missing_link: 422, unsafe_path: 422,
-  run_going: 409, plan_changed: 409, unpriced_calls: 409, eval_running: 409, day_cap: 409, not_running: 409, no_host: 409, stale: 409, invalid_eval: 422,
+  two_kinds: 422, same_record: 422, history_full: 422, merged: 409, run_going: 409, plan_changed: 409, unpriced_calls: 409, eval_running: 409, day_cap: 409, not_running: 409, no_host: 409, stale: 409, invalid_eval: 422,
   closed: 503,
 }
 

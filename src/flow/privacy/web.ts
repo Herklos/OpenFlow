@@ -15,7 +15,7 @@ export function handlePrivacy(root: string, parts: string[], query: URLSearchPar
   }
   if (head !== "records" || tail !== "forget" || parts.length !== 3) return
   if (!RECORD_ID.test(id!)) throw new HttpError(404, "unknown_record", "No such record.")
-  try { return ok(describeForget(root, id!)) } catch (error) {
+  try { return ok(describeForget(root, id!, false, query.get("linked") === "1")) } catch (error) {
     if (!(error instanceof RecordError)) throw error
     throw new HttpError(error.code === "unknown_record" || error.code === "unknown_kind" ? 404 : 422, error.code, error.message)
   }

@@ -1,4 +1,6 @@
 // `kinds`, `records` and `search`.
+import { merging } from "./merge.ts"
+import { limitNote } from "../../records/limits/limits.ts"
 import { brokenLinks } from "../../records/links.ts"
 import { queryRecords } from "../../records/list.ts"
 import { readLog } from "../../records/log.ts"
@@ -30,7 +32,7 @@ export const kinds: Command = (context, argv) => {
     const total = count(name)
     context.out(`${name.padEnd(16)} ${def.prefix}-n  ${total} record${total === 1 ? "" : "s"}${def.title ? `  ${oneLine(def.title, 60)}` : ""}`)
     context.out(`  status: ${def.statuses.map((s) => s.id).join(", ")}`)
-    const fields = Object.entries(def.fields).map(([field, spec]) => `${field} (${spec.type === "link" ? `link to ${spec.kind}${spec.many ? ", many" : ""}` : `${spec.format ?? spec.type}${spec.unit ? ` ${spec.unit}` : ""}`}${spec.required ? ", required" : ""})`)
+    const fields = Object.entries(def.fields).map(([field, spec]) => `${field} (${spec.type === "link" ? `link to ${spec.kind}${spec.many ? ", many" : ""}` : `${spec.format ?? spec.type}${spec.unit ? ` ${spec.unit}` : ""}${limitNote(spec)}`}${spec.required ? ", required" : ""})`)
     context.out(`  fields: ${fields.join(", ") || "none"}`)
   }
   return all.some((k) => !k.def) ? 1 : 0
@@ -42,6 +44,7 @@ const joinSort = (argv: string[]) => argv.flatMap((arg, i) => (argv[i - 1] === "
 export const records: Command = (context, argv) => {
   if (argv[0] && Object.hasOwn(transfer, argv[0])) return transfer[argv[0]]!(context, argv.slice(1))
   if (argv[0] && Object.hasOwn(personal, argv[0])) return personal[argv[0]]!(context, argv.slice(1))
+  if (argv[0] && Object.hasOwn(merging, argv[0])) return merging[argv[0]]!(context, argv.slice(1))
   const args = parse(joinSort(argv), { where: "string", sort: "string", limit: "string", json: "boolean" }, 0, 2, USAGE.records)
   const root = projectRoot(context.cwd)
   const [first, second] = args.args

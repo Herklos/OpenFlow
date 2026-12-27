@@ -28,12 +28,15 @@ version: "1.0.0"         # quoted
 title: Finance
 description: One or two sentences that say what a person still decides.
 field: finance
+needs_kinds: [contact]   # optional: built-in kinds its files link to
 needs:                   # each optional; names only
   models: [writer]       # roles of `models:` in config.yaml
   connections: []        # names under `connections:`
   secrets: []            # names under `secrets:`
   scripts: []            # programs on PATH, or files of .flows/scripts/ the project provides
 ```
+
+`needs_kinds` names kind files that openflow ships (`contact`: name, organisation, email, phone, address, language, kept `1095d`). `init --pack`, `add` and `packs update` write `.flows/kinds/contact.yaml` when the project has no kind of that name, once. From then on it is the project's: no pack owns it, and removing a pack leaves it. A pack links to it with an optional field (`person: { type: link, kind: contact }`).
 
 ## Rules
 

@@ -6,12 +6,14 @@ import { gestureResult, inboxDir, MAX_BYTES, sendGesture } from "../../host/inbo
 import { applyKind, type KindGesture } from "../../records/change-kind.ts"
 import { applyRecord, type RecordGesture } from "../../records/gesture.ts"
 import { applyForget } from "../../privacy/forget.ts"
+import { applyMerge } from "../../records/merge/apply.ts"
 import { applyImport, type ImportGesture } from "../../records/transfer/apply.ts"
 import { loadConfig } from "../../def/index.ts"
 import { Engine, type Applied } from "../../run/index.ts"
 import type { Gesture } from "../../types.ts"
 
 type ForgetGesture = Extract<Gesture, { type: "forget" }>
+type MergeGesture = Extract<Gesture, { type: "merge" }>
 
 const WAIT_MS = 15_000
 const IMPORT_WAIT_MS = 120_000
@@ -26,7 +28,7 @@ function tryLock(root: string): Lock | undefined {
  * Undefined when the holder did not answer: the change stays in the inbox for the next host.
  * The holder may be another command, which reads no inbox: then the change is taken back and applied here.
  */
-export async function writeRecord(root: string, gesture: RecordGesture | ImportGesture | ForgetGesture | KindGesture, waitMs = gesture.type === "record" || gesture.type === "kind" ? WAIT_MS : IMPORT_WAIT_MS): Promise<Applied | undefined> {
+export async function writeRecord(root: string, gesture: RecordGesture | ImportGesture | ForgetGesture | KindGesture | MergeGesture, waitMs = gesture.type === "record" || gesture.type === "kind" ? WAIT_MS : IMPORT_WAIT_MS): Promise<Applied | undefined> {
   const end = Date.now() + waitMs
   let sent: string | undefined
   for (;;) {
@@ -39,11 +41,12 @@ export async function writeRecord(root: string, gesture: RecordGesture | ImportG
           rmSync(join(inboxDir(root), `${sent}.json`), { force: true })
         }
         if (gesture.type === "forget") {
-          if (!gesture.cancel) return applyForget(root, gesture.id, new Date(), { plan: gesture.plan, cases: gesture.cases })
+          if (!gesture.cancel) return applyForget(root, gesture.id, new Date(), { plan: gesture.plan, cases: gesture.cases, linked: gesture.linked })
           // Cancelling is the engine's: one with no providers ends the runs and starts nothing.
           const engine = new Engine({ root, config: () => loadConfig(root).config, providers: new Map() })
           try { return await engine.apply(gesture) } finally { await engine.close() }
         }
+        if (gesture.type === "merge") return applyMerge(root, gesture.keep, gesture.gone, new Date(), gesture.plan)
         if (gesture.type === "kind") return applyKind(root, gesture, new Date())
         // A holder that died may have applied what is taken back here.
         const id = sent

@@ -13,6 +13,7 @@ personal: [title]
 fields:
   company: { type: string }
   contact: { type: string }
+  person: { type: link, kind: contact, title: Contact record }
   email: { type: string }
   lead: { type: link, kind: lead }
   amount: { type: number, format: money, unit: EUR }

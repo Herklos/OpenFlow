@@ -1,4 +1,5 @@
 // `openflow run`: with its own host when none is running, else through the inbox.
+import { limitNote } from "../records/limits/limits.ts"
 import { missingRecord } from "../records/inputs.ts"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
@@ -28,7 +29,7 @@ function flowUsage(def: FlowDef): string {
   const line = entries.map(([name, spec]) => (needed(spec) ? `${name}=<${spec.type}>` : `[${name}=<${spec.type}>]`)).join(" ")
   const width = Math.max(0, ...entries.map(([name]) => name.length))
   const about = entries.map(([name, spec]) => {
-    const notes = [spec.format ? `${spec.type} (${spec.format}${spec.unit ? `, ${spec.unit}` : ""})` : `${spec.type}${spec.unit ? ` (${spec.unit})` : ""}`, needed(spec) ? "required" : "", spec.default === undefined ? "" : `default ${oneLine(JSON.stringify(spec.default), 40)}`, spec.enum ? `one of ${oneLine(JSON.stringify(spec.enum), 80)}` : ""]
+    const notes = [spec.format ? `${spec.type} (${spec.format}${spec.unit ? `, ${spec.unit}` : ""})` : `${spec.type}${spec.unit ? ` (${spec.unit})` : ""}${limitNote(spec)}`, needed(spec) ? "required" : "", spec.default === undefined ? "" : `default ${oneLine(JSON.stringify(spec.default), 40)}`, spec.enum ? `one of ${oneLine(JSON.stringify(spec.enum), 80)}` : ""]
     const words = [spec.title, spec.description].filter((w): w is string => !!w).map((w) => oneLine(w))
     return `  ${name.padEnd(width)}  ${notes.filter(Boolean).join(", ")}${words.length ? `  ${words.join(": ")}` : ""}`
   })
@@ -38,7 +39,7 @@ function flowUsage(def: FlowDef): string {
 const EXAMPLES: Record<string, string> = { date: "2026-01-31", datetime: "2026-01-31T09:00", email: "name@example.com", url: "https://example.com", duration: "3600" }
 
 function example(name: string, spec: InputSpec): string {
-  const value = spec.default ?? spec.enum?.[0] ?? EXAMPLES[spec.format ?? ""] ?? (spec.kind ? `<${spec.kind} id>` : { string: "...", number: 10, boolean: true, json: spec.format === "list" ? ["a"] : {}, table: [] }[spec.type])
+  const value = spec.default ?? spec.enum?.[0] ?? EXAMPLES[spec.format ?? ""] ?? (spec.kind ? `<${spec.kind} id>` : { string: "...", number: Math.max(spec.min ?? 10, Math.min(10, spec.max ?? 10)), boolean: true, json: spec.format === "list" ? ["a"] : {}, table: [] }[spec.type])
   const text = typeof value === "string" ? value : JSON.stringify(value)
   return `${name}=${/^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`}`
 }
