@@ -88,7 +88,10 @@ test("a step whose work has not begun is drawn as queued", () => {
 test("the next attempt is announced with the wait of the engine", () => {
   const failed = (n: number, error?: object) => state({ status: "retrying", attempts: [{ n, started_at: "2026-01-01T00:00:00.000Z", ended_at: "2026-01-01T00:01:00.000Z", status: "failed", error: error as never }] })
   const end = Date.parse("2026-01-01T00:01:00.000Z")
-  assert.deepEqual(nextTry(node, failed(2)), { at: end + 20_000, n: 3, of: 4 })
+  assert.deepEqual(nextTry(node, failed(2)), { at: end + 10_000, n: 3, left: 2 }, "attempt 2 is the first that failed: the one before was interrupted")
+  const twice = failed(2)
+  twice.attempts.unshift({ ...twice.attempts[0]!, n: 1 })
+  assert.deepEqual(nextTry(node, twice), { at: end + 20_000, n: 3, left: 1 })
   assert.equal(nextTry(node, failed(1, { retry_after_ms: 60_000 }))!.at, end + 60_000)
   assert.equal(nextTry(node, state({})), undefined)
   assert.equal(errorHelp({ code: "auth", message: "401" }, "f")!.href, "/settings?section=providers")

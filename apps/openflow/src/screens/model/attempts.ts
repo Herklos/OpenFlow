@@ -1,12 +1,13 @@
 // What a step is doing between and before its attempts, and what a failed one means. Pure.
 import type { FlowNode, NodeError, NodeState } from "../../../../../src/flow/types.ts"
 
-/** When a step that failed is tried again, and which attempt that will be. The engine waits longer each time. */
-export function nextTry(node: FlowNode, state: NodeState): { at: number; n: number; of: number } | undefined {
+/** When a step that failed is tried again, and how many tries are left after that one. The engine waits longer each time, and an attempt that was interrupted does not count. */
+export function nextTry(node: FlowNode, state: NodeState): { at: number; n: number; left: number } | undefined {
   const last = state.attempts[state.attempts.length - 1]
   if (state.status !== "retrying" || !last?.ended_at || node.for_each) return
-  const wait = Math.max(node.retry.delay_ms * node.retry.backoff ** (last.n - 1), last.error?.retry_after_ms ?? 0)
-  return { at: Date.parse(last.ended_at) + wait, n: last.n + 1, of: node.retry.max + 1 }
+  const failures = state.attempts.filter((a) => a.status === "failed" && (!state.started_at || a.started_at >= state.started_at)).length
+  const wait = Math.max(node.retry.delay_ms * node.retry.backoff ** Math.max(0, failures - 1), last.error?.retry_after_ms ?? 0)
+  return { at: Date.parse(last.ended_at) + wait, n: last.n + 1, left: Math.max(0, node.retry.max - failures) }
 }
 
 export type Help = { say: string; href?: string; link?: string }

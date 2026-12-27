@@ -1,6 +1,6 @@
 // The attempts of a step: what each used, why it failed in plain words, and when the next one comes.
 import type { FlowNode, NodeError, NodeState } from "../../../../../src/flow/types.ts"
-import { duration, elapsed } from "../../model/format.ts"
+import { duration, elapsed, plural } from "../../model/format.ts"
 import { errorText } from "../../model/node-text.ts"
 import { Status } from "../../ui/status"
 import { Text, TextLink } from "../../ui/text"
@@ -44,7 +44,7 @@ export function Attempts({ node, state, flow, now, past }: { node: FlowNode; sta
           )
         })}
       </ul>
-      {next ? <Text size={13}>{next.at > now ? `Tries again in ${duration(next.at - now + 999)}` : "Tries again now"}, attempt {next.n} of {next.of}.</Text> : null}
+      {next ? <Text size={13}>{next.at > now ? `Tries again in ${duration(next.at - now + 999)}` : "Tries again now"}, attempt {next.n}. {next.left ? `${plural(next.left, "more try", "more tries")} after that.` : "It is the last one."}</Text> : null}
     </section>
   )
 }
