@@ -1,8 +1,9 @@
 // What adding, updating and removing a pack would do to the files. Nothing here writes until `apply`.
 import { createHash } from "node:crypto"
-import { lstatSync, readFileSync, rmdirSync } from "node:fs"
+import { existsSync, lstatSync, readFileSync, rmdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { applyPlan, type Plan } from "../../install.ts"
+import { packageRoot } from "../cli/common.ts"
 import { LOCK, lockText, readLock, type Installed, type Lock } from "./lock.ts"
 import { PackError, type Pack } from "./manifest.ts"
 import type { Source } from "./source.ts"
@@ -40,6 +41,20 @@ const stateOf = (root: string, { writes, deletes }: Changes) =>
 /** Someone may be asked between planning and writing: what changed meanwhile would be lost. */
 const planned = (root: string, changes: Changes): Changes => ({ ...changes, seen: stateOf(root, changes) })
 
+/**
+ * A built-in kind that the pack links to is written when the project has none of that name. It belongs to the project,
+ * not to the pack: no lock holds it, so updating or removing a pack never touches it.
+ */
+function neededKinds(root: string, pack: Pack): Changes["writes"] {
+  return pack.manifest.needs_kinds.flatMap((name) => {
+    const path = `kinds/${name}.yaml`
+    if (pack.files.has(path) || current(root, path) !== undefined) return []
+    const builtin = join(packageRoot(), "templates", "kinds", `${name}.yaml`)
+    if (!existsSync(builtin)) throw new PackError(`the pack needs the kind "${name}", which this openflow does not have: update openflow`)
+    return [{ path, data: readFileSync(builtin), how: "create" as const }]
+  })
+}
+
 const others = (lock: Lock, name: string) => [...lock].filter(([other]) => other !== name)
 
 export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, replace: string[]): Changes {
@@ -60,6 +75,7 @@ export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, re
       } else changes.conflicts.push({ path, why: owner ? `installed by the pack ${owner}, with other content` : "is already there, with other content" })
     }
   }
+  changes.writes.push(...neededKinds(root, pack))
   const unused = replace.filter((path) => !replaced.has(path))
   if (unused.length) throw new PackError(`--replace ${unused[0]}: that file is not in conflict`)
   changes.lock.set(name, { version, title, source, files })
@@ -97,6 +113,7 @@ export function planUpdate(root: string, lock: Lock, name: string, pack: Pack): 
     if (hashOf(have) === was) changes.deletes.push(path)
     else changes.kept.push({ path, why: "no longer in the pack; you changed it, so it stays" })
   }
+  changes.writes.push(...neededKinds(root, pack))
   const { version, title } = pack.manifest
   changes.lock.set(name, { version, title, source: installed.source, files })
   return planned(root, changes)

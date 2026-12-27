@@ -658,6 +658,8 @@ On the page: `GET /api/flow/privacy` gives `{due}`, each record past its time wi
 
 `openflow records about <text>` lists the records, runs and files that hold a name or an address, naming apart the knowledge files (what a source with `paths` reads, and the indexes) and the evaluation cases and results; `--out file.json` writes the records with their history and what the runs say, for the person who asks.
 
+A person can be one record that others link to. `contact` is a kind that packs bring along (see PACKS.md); the property, support, sales, events and finance packs have an optional `person` field that links to it.
+
 ### One person in two records
 
 `openflow records duplicates [kind]` lists pairs with the same email, phone number or name (accents, case, punctuation and word order aside). Without a kind it looks through the kinds that have a `name` field. It changes nothing.

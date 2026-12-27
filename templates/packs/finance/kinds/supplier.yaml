@@ -7,5 +7,6 @@ statuses:
   - { id: blocked, title: Do not pay, done: true }
 fields:
   name: { type: string, required: true }
+  person: { type: link, kind: contact, title: Contact record }
   email: { type: string, personal: true }
   notes: { type: string, format: multiline }
