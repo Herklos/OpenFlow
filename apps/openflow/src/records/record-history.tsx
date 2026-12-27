@@ -61,7 +61,7 @@ export function RecordHistory({ payload }: { payload: RecordPayload }) {
             {shown.map((entry, i) => (
               // Counted from the oldest, so that an entry keeps its key when a new one arrives.
               <li key={history_total - i}>
-                <p className="of-hist-meta">{entry.by ? <>{who(entry)}, </> : null}<time dateTime={entry.at}>{dateText(entry.at, "datetime") ?? entry.at}</time></p>
+                <p className="of-hist-meta">{entry.by ? <>{who(entry)}, </> : null}<time dateTime={entry.at}>{dateText(entry.at, "datetime") ?? entry.at}</time>{entry.from ? `, on ${entry.from}` : null}</p>
                 {entrySentences(kind, entry, refs).map((sentence) => <p key={sentence}>{sentence}</p>)}
                 {entry.text === undefined ? null : <div className="of-md">{markdown(entry.text)}</div>}
               </li>

@@ -2,12 +2,23 @@
 import { Setting } from "../edit/ui/controls"
 import { Input } from "../ui/field"
 import { Errors, problemsAt, textAt, TextField, write } from "../edit/file/fields"
+import { useClock, ZoneInput } from "../forms/zone-input"
 import { FlowPicker, type Choice } from "./flow-picker"
 import { listOf, setFlows } from "./model.ts"
 import type { FileEditor } from "../edit/file/use-file-editor.ts"
 
 /** Paths that have a place of their own below. */
-const SHOWN = ["title", "description", "color", "flows", "screens"]
+const SHOWN = ["timezone", "title", "description", "color", "flows", "screens"]
+
+function Zone({ editor }: { editor: FileEditor }) {
+  const zone = textAt(editor, ["timezone"])
+  const clock = useClock(zone)
+  return (
+    <Setting label="Time zone (optional)" hint={zone ? clock || "A place such as Europe/Paris" : "Empty: the one of the project. Schedules, due times and the date of today in its flows go by it."} problems={problemsAt(editor, ["timezone"])} onBlur={editor.seal}>
+      <ZoneInput value={zone} placeholder="Europe/Paris" onChange={(next) => write(editor, ["timezone"], next.trim() || undefined)} />
+    </Setting>
+  )
+}
 
 export function DomainForm({ editor, flows }: { editor: FileEditor; flows: Choice[] }) {
   const color = textAt(editor, ["color"])
@@ -24,6 +35,7 @@ export function DomainForm({ editor, flows }: { editor: FileEditor; flows: Choic
           <Input label="Colour" value={color} onChange={(v) => write(editor, ["color"], v)} placeholder="None" mono />
         </div>
       </Setting>
+      <Zone editor={editor} />
       <section className="of-ed-section">
         <h3>Flows</h3>
         <Errors problems={flowProblems} />

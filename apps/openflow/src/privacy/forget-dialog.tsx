@@ -1,5 +1,5 @@
 // Forgetting a record: everything it would take is shown first, and only that is taken.
-import { useState } from "react"
+import { useRef, useState } from "react"
 import type { ForgetPlanPayload } from "../../../../src/flow/web/contract.ts"
 import type { ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
@@ -38,10 +38,11 @@ function Runs({ plan }: { plan: ForgetPlanPayload }) {
   return plan.runs.length > SHORT ? <Disclosure summary={plural(plan.runs.length, "run")}>{list}</Disclosure> : list
 }
 
-function Plan({ plan, kind, cases, onCases }: { plan: ForgetPlanPayload; kind?: KindDef; cases: boolean; onCases: (on: boolean) => void }) {
+function Plan({ plan, kind, cases, onCases, linked, onLinked }: { plan: ForgetPlanPayload; kind?: KindDef; cases: boolean; onCases: (on: boolean) => void; linked: boolean; onLinked: (on: boolean) => void }) {
   const titleOf = (name: string) => (kind ? fieldTitle(kind, name) : name)
   const { cleared, stuck } = linksOf(plan)
   const held = caseCount(plan)
+  const linking = new Set(plan.links.map((l) => l.id)).size
   const titles = useFlowTitles()
   const flowOf = (run: string) => plan.runs.find((r) => r.id === run)?.flow ?? "Run"
   return (
@@ -57,13 +58,14 @@ function Plan({ plan, kind, cases, onCases }: { plan: ForgetPlanPayload; kind?: 
         <h3>Removed for good</h3>
         <ul>{goes(plan).map((line) => <li key={line}>{line}</li>)}</ul>
         {plan.runs.length ? <><p>What {plan.runs.length === 1 ? "one run" : plural(plan.runs.length, "run")} read, wrote and answered. Times, choices and costs stay.</p><Runs plan={plan} /></> : null}
+        {plan.also?.length ? <p>With {plan.also.length === 1 ? "the record that links" : `the ${plan.also.length} records that link`} to it: {plan.also.map((one, i) => <span key={one.id}>{i ? ", " : ""}<TextLink href={recordHref(one.id)}>{one.title || one.id}</TextLink></span>)}.</p> : null}
         {cleared.length ? <p>The links to it from {cleared.map((l, i) => <span key={`${l.id} ${l.field}`}>{i ? ", " : ""}<TextLink href={recordHref(l.id)}>{l.id}</TextLink></span>)}.</p> : null}
       </section>
-      {held ? (
+      {held || linked || linking ? (
         <section>
           <h3>Kept unless you say so</h3>
-          <Switch checked={cases} onChange={onCases} label={`Also take out ${plural(held, "evaluation case")}`} />
-          <Files label="Files of cases" paths={plan.cases.map((c) => c.path)} />
+          {linked || linking ? <Switch checked={linked} onChange={onLinked} label={linked ? "Also forget the records that link to it" : `Also forget ${linking === 1 ? "the record that links" : `the ${linking} records that link`} to it`} /> : null}
+          {held ? <><Switch checked={cases} onChange={onCases} label={`Also take out ${plural(held, "evaluation case")}`} /><Files label="Files of cases" paths={plan.cases.map((c) => c.path)} /></> : null}
         </section>
       ) : null}
       {plan.kept.length || stuck.length || plan.may.length ? (
@@ -87,18 +89,22 @@ function Plan({ plan, kind, cases, onCases }: { plan: ForgetPlanPayload; kind?: 
 function Body({ id, kind, onClose, onDone }: { id: string; kind?: KindDef; onClose: () => void; onDone: () => void }) {
   const flow = useFlow()
   const [look, setLook] = useState(0)
-  const found = useResource<ForgetPlanPayload>(flow.client, `/records/${encodeURIComponent(id)}/forget`, String(look))
+  const [linked, setLinked] = useState(false)
+  const found = useResource<ForgetPlanPayload>(flow.client, `/records/${encodeURIComponent(id)}/forget${linked ? "?linked=1" : ""}`, String(look))
   const [cases, setCases] = useState(false)
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState("")
-  const plan = found.data
+  // The last plan stays up while the other one is read, so that the switch keeps its place.
+  const last = useRef<ForgetPlanPayload>(undefined)
+  if (found.data) last.current = found.data
+  const plan = found.data ?? last.current
   // Runs that are going can be cancelled with it. A damaged journal has to be repaired first.
   const stuck = plan?.runs.some((r) => r.damaged)
   const forget = async () => {
     setBusy(true)
     setRefused("")
     try {
-      const sent = await flow.client.gesture({ type: "forget", id, plan: plan!.plan, ...(cases ? { cases } : {}), ...(plan!.cancels.length ? { cancel: true } : {}) })
+      const sent = await flow.client.gesture({ type: "forget", id, plan: plan!.plan, ...(cases ? { cases } : {}), ...(linked ? { linked } : {}), ...(plan!.cancels.length ? { cancel: true } : {}) })
       flow.say(sent.queued ? "Queued. It applies when a host is running." : `Forgot ${id}.`)
       flow.refresh()
       onDone()
@@ -118,12 +124,12 @@ function Body({ id, kind, onClose, onDone }: { id: string; kind?: KindDef; onClo
           <p role="alert"><b>It can not be forgotten yet.</b> The journal of a run that holds it is damaged. Repair it with <code>openflow repair</code> and the id of the run.</p>
           <Runs plan={{ ...plan, runs: plan.runs.filter((r) => r.damaged) }} />
         </div>
-      ) : plan ? <Plan plan={plan} kind={kind} cases={cases} onCases={setCases} /> : null}
+      ) : plan ? <Plan plan={plan} kind={kind} cases={cases} onCases={setCases} linked={linked} onLinked={setLinked} /> : null}
       {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
       <div className="of-rec-actions">
         <Button kind="quiet" onPress={onClose}>{stuck ? "Close" : "Cancel"}</Button>
         {stuck ? <Button onPress={() => setLook((n) => n + 1)}>Look again</Button>
-          : <Button kind="danger" busy={busy} disabled={!plan || found.loading || Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void forget() }}>{plan?.cancels.length ? `Cancel ${plural(plan.cancels.length, "run")} and forget ${id}` : `Forget ${id}`}</Button>}
+          : <Button kind="danger" busy={busy} disabled={!found.data || found.loading || Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void forget() }}>{plan?.cancels.length ? `Cancel ${plural(plan.cancels.length, "run")} and forget ${id}` : `Forget ${id}`}</Button>}
       </div>
     </div>
   )

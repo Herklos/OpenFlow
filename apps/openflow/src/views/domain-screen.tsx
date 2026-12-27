@@ -10,6 +10,8 @@ import { sortByTitle } from "../model/groups.ts"
 import { flowsKey } from "../model/stream.ts"
 import { useShell } from "../shell/context.ts"
 import { Empty, Loading, LoadError, Problems } from "../ui/banner"
+import { useNow } from "../api/use-now.ts"
+import { browserZone, clockIn, sameClock } from "../data/zones.ts"
 import { Button } from "../ui/button"
 import { Menu } from "../ui/menu"
 import { Segmented } from "../ui/segmented"
@@ -73,6 +75,12 @@ function Start({ flows }: { flows: DomainPayload["flows"] }) {
   )
 }
 
+/** Said only when the domain goes by another clock than the reader. */
+function Clock({ zone }: { zone: string }) {
+  const now = new Date(useNow())
+  return sameClock(zone, browserZone(), now) ? null : <span>{zone}, {clockIn(zone, now)}</span>
+}
+
 function DomainView({ name }: { name: string }) {
   const flow = useFlow()
   const router = useRouter()
@@ -90,6 +98,7 @@ function DomainView({ name }: { name: string }) {
           <div className="meta">
             {domain.description ? <span className="about">{domain.description}</span> : null}
             <span>{countsText(domain.runs)}</span>
+            <Clock zone={found.data.timezone} />
           </div>
         </div>
         <div className="tools">

@@ -13,7 +13,7 @@ import type { ConfigPayload, DigestEntry } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import { current, digest, replace } from "./writes.ts"
 
-const SHAPE = "Send {base, quiet?, notify?: [{on, at, url}], knowledge?: {name: source}, calendar?: {days, holidays, hours}}, as GET /api/flow/config gives them."
+const SHAPE = "Send {base, quiet?, timezone?, notify?: [{on, at, url}], knowledge?: {name: source}, calendar?: {days, holidays, hours}}, as GET /api/flow/config gives them."
 const pathOf = (root: string) => join(root, ".flows", "config.yaml")
 const bad = (message: string) => new HttpError(400, "invalid_body", message)
 
@@ -38,6 +38,7 @@ export function configPayload(root: string): ConfigPayload {
     converters: config.converters ?? {},
     calendar: calendarShown(config.calendar),
     timezone: config.timezone ?? machineZone(),
+    timezone_machine: config.timezone === undefined,
     problems,
   }
 }
@@ -108,11 +109,17 @@ function setCalendar(doc: Document, given: Record<string, unknown> | null) {
   }
 }
 
+function setText(doc: Document, key: string, value: string | null | undefined) {
+  if (value === null) top(doc).delete(key)
+  else if (value !== undefined && top(doc).get(key) !== value) top(doc).set(top(doc).has(key) ? key : doc.createNode(key), value)
+}
+
 export function saveConfig(root: string, body: Record<string, unknown>): Reply {
-  const { base, quiet, notify, knowledge, calendar, ...rest } = body
+  const { base, quiet, timezone, notify, knowledge, calendar, ...rest } = body
   if ("converters" in rest) throw new HttpError(422, "command_refused", "A converter is a command: write it in .flows/config.yaml by hand, not from the page.")
   if (typeof base !== "string" || Object.keys(rest).length) throw bad(SHAPE)
   if (quiet !== undefined && quiet !== null && typeof quiet !== "string") throw bad('`quiet` is two times of day, such as "22:00-07:00", or null.')
+  if (timezone !== undefined && timezone !== null && typeof timezone !== "string") throw bad('`timezone` is the name of a zone, such as "Europe/Paris", or null.')
   if (knowledge !== undefined && !isObject(knowledge)) throw bad(SHAPE)
   if (calendar !== undefined && calendar !== null && !(isObject(calendar) && Object.keys(calendar).every((key) => ["days", "holidays", "hours"].includes(key)))) throw bad(SHAPE)
   const digests = notify === undefined ? undefined : wantedEntries(notify)
@@ -124,8 +131,8 @@ export function saveConfig(root: string, body: Record<string, unknown>): Reply {
   let next: string
   try {
     next = edit(source ?? "", (doc) => {
-      if (quiet === null) top(doc).delete("quiet")
-      else if (quiet !== undefined && top(doc).get("quiet") !== quiet) top(doc).set(top(doc).has("quiet") ? "quiet" : doc.createNode("quiet"), quiet)
+      setText(doc, "quiet", quiet as string | null | undefined)
+      setText(doc, "timezone", timezone as string | null | undefined)
       if (digests) setDigests(doc, digests)
       if (calendar !== undefined) setCalendar(doc, calendar as Record<string, unknown> | null)
       if (knowledge !== undefined) setKnowledge(doc, root, knowledge as Record<string, Json>)

@@ -14,7 +14,8 @@ export type { RecordsData }
 
 export function RecordsView({ data, month, embedded, more }: { data: RecordsData; month?: string; embedded?: DashboardBlock["width"]; more?: Href }) {
   const name = kindTitle(data.kind).toLowerCase()
-  if (!data.records.length) {
+  // A month without a date of a record that repeats is still a calendar.
+  if (!data.records.length && !(data.view === "calendar" && data.total)) {
     return (
       <div className="of-view-scroll"><div className="of-column">
         <Empty title={data.hidden ? `No ${name} here now` : `No ${name} yet`} body={data.hidden ? `This screen shows only some ${name}. ${data.hidden} ${data.hidden === 1 ? "does" : "do"} not match it.` : "Add one here, or let a flow write them."} action={<Link href={`/records?kind=${encodeURIComponent(data.kind.name)}`} className="of-link">Open {name}</Link>} />
@@ -31,7 +32,7 @@ export function RecordsView({ data, month, embedded, more }: { data: RecordsData
     <>
       {body}
       {more && limit && data.records.length > limit ? <p className="of-block-more"><Link href={more} className="of-link">See all {name}</Link></p> : null}
-      {data.total > data.records.length ? <p className="of-note of-rec-more">The newest {data.records.length} of {data.total} are shown.</p> : null}
+      {data.total > new Set(data.records.map((r) => r.id)).size && !(data.view === "calendar" && data.kind.repeat) ? <p className="of-note of-rec-more">The newest {data.records.length} of {data.total} are shown.</p> : null}
     </>
   )
 }

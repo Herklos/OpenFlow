@@ -12,6 +12,8 @@ import { valueText } from "../../data/format.ts"
 import { mineWhere, namesOf } from "../../model/reader/me.ts"
 import { recordsKey } from "../../model/stream.ts"
 import { deadlineOf, fieldSpec, fieldTitle, fieldValue, kindTitle, recordHref, statusTitle, type RecordRow } from "../../records/model/records.ts"
+import { nextDate, repeatsOn } from "../../records/model/repeats.ts"
+import { localDay } from "../../views/model/calendar.ts"
 import { Late } from "../../records/late"
 import "../../styles/records/records.css"
 
@@ -33,7 +35,7 @@ export function InYourName() {
       if (!mine) return []
       const open = def.statuses.filter((s) => s.done).map((s) => `record.status != ${JSON.stringify(s.id)}`)
       return [flow.client.get<RecordsPayload>(`/records${query({ kind: def.name, where: [mine, ...open].join(" && ") })}`).then(
-        (page) => page.records.map((record): Mine => ({ kind: def, record, ...deadlineOf(def, record) })), () => [])]
+        (page) => page.records.map((record): Mine => ({ kind: def, record, ...deadlineOf(def, record, localDay(new Date())) })), () => [])]
     })
     void Promise.all(asked).then((lists) => {
       if (!stale) setFound(lists.flat().sort((a, b) => (a.day ?? "~").localeCompare(b.day ?? "~") || a.record.title.localeCompare(b.record.title)))
@@ -49,7 +51,7 @@ export function InYourName() {
             <Link href={recordHref(record.id)} className="of-rec-kind">
               <span className="title">{record.title || record.id}</span>
               <span className="sub">{kindTitle(kind)}, {statusTitle(kind, record.status).toLowerCase()}</span>
-              {field ? <span className="count">{fieldTitle(kind, field)} {valueText(fieldValue(record, field), fieldSpec(kind, field) as never)} <Late kind={kind} record={record} name={field} /></span> : null}
+              {field ? <span className="count">{fieldTitle(kind, field)} {valueText((repeatsOn(kind, field) && nextDate(kind, record, localDay(new Date()))) || fieldValue(record, field), fieldSpec(kind, field) as never)} {repeatsOn(kind, field) ? null : <Late kind={kind} record={record} name={field} />}</span> : null}
             </Link>
           </li>
         ))}

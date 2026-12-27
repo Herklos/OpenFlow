@@ -16,6 +16,7 @@ import { Text, TextLink } from "../../ui/text"
 import { longDay, weekStart } from "../../views/model/calendar.ts"
 import { CopyLine } from "../kit/copy-line"
 import { useConfig, type Config } from "../project/use-config.ts"
+import { Zone } from "./zone"
 import { addressOf, DAY_NAMES, sameWeek, settingsOf, weekError, weekFrom, weekOf } from "./model.ts"
 
 const dayText = (day: string) => `${longDay(day)} ${day.slice(0, 4)}`
@@ -114,5 +115,5 @@ function Addresses() {
 export function CalendarSection() {
   const config = useConfig()
   if (!config.data) return config.error ? <LoadError error={config.error} /> : <Loading />
-  return <><Week key={config.data.base} config={config} /><Addresses /></>
+  return <><Zone key={`zone ${config.data.base}`} config={config} /><Week key={config.data.base} config={config} /><Addresses /></>
 }

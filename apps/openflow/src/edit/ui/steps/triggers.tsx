@@ -4,6 +4,7 @@ import { Button, Input, Menu, Select } from "../../../ui"
 import { isRaw, type Plain, type Raw } from "../../model/doc.ts"
 import { asText, Setting, type Bound } from "../controls"
 import { PairsEditor, Problem } from "../lists"
+import { Occurrence } from "./occurrence"
 import { Poll } from "./poll"
 
 export function MoneySetting({ bound, path, label, hint }: { bound: Bound; path: string[]; label: string; hint: string }) {
@@ -24,8 +25,9 @@ const NEW: Record<string, Raw> = {
   files: { type: "files", paths: ["inbox/**"], on: "added" },
   webhook: { type: "webhook", secret: "webhook" },
   poll: { type: "poll", every: "5m", connection: "", tool: "", items: "result", key: "item.id" },
+  occurrence: { type: "occurrence", kind: "" },
 }
-const NAMES: Record<string, string> = { schedule: "Schedule", files: "New files", webhook: "Web hook", poll: "New items in a service" }
+const NAMES: Record<string, string> = { schedule: "Schedule", files: "New files", webhook: "Web hook", poll: "New items in a service", occurrence: "Dates that repeat" }
 
 function Schedule({ bound, i, trigger }: { bound: Bound; i: number; trigger: Raw }) {
   const key = trigger.cron !== undefined ? "cron" : "every"
@@ -73,7 +75,7 @@ export function Triggers({ bound }: { bound: Bound }) {
       {list.map((item, i) => {
         const trigger = isRaw(item) ? item : {}
         const type = asText(trigger.type)
-        const Form = type === "schedule" ? Schedule : type === "files" ? Files : type === "webhook" ? Webhook : type === "poll" ? Poll : null
+        const Form = type === "schedule" ? Schedule : type === "files" ? Files : type === "webhook" ? Webhook : type === "poll" ? Poll : type === "occurrence" ? Occurrence : null
         return (
           <div className="of-ed-item" key={i}>
             {/* Other kinds of trigger are shown as they are and left as written. */}

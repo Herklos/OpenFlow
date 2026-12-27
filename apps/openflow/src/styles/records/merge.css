@@ -1,0 +1,26 @@
+/* Two records side by side: what stays reads as text, what goes is quieter. */
+.of-merge { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; table-layout: fixed; }
+.of-merge th, .of-merge td { padding: 8px 12px 8px 0; text-align: left; vertical-align: top; }
+.of-merge thead :first-child { width: 24%; }
+.of-merge thead th { font-weight: 800; }
+.of-merge tbody tr { border-top: 1px solid var(--groove); }
+.of-merge tbody th { font-weight: 400; color: var(--ink2); }
+.of-merge td + td { color: var(--ink2); }
+.of-merge .from { display: block; font-size: 13px; line-height: 18px; color: var(--ink2); }
+.of-merge .text { display: block; max-height: 120px; overflow-y: auto; white-space: pre-wrap; }
+.of-merge .of-value { font-size: inherit; line-height: inherit; }
+.of-merge-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; overflow-wrap: anywhere; }
+.of-merge-pair p { flex: 1 1 240px; min-width: 0; }
+.of-merge-pair .id, .of-doubles .id { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.of-merge-after { display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 20px; }
+.of-merge-after > li { padding-left: 12px; border-left: 2px solid var(--groove); }
+.of-doubles > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; }
+.of-doubles > li > div { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 599px) {
+  .of-merge thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .of-merge, .of-merge tbody, .of-merge tr, .of-merge tbody th, .of-merge td { display: block; }
+  .of-merge tbody tr { padding: 10px 0; }
+  .of-merge th, .of-merge td { padding: 0; }
+  .of-merge td.none { display: none; }
+  .of-merge td + td::before { content: attr(data-label) ": "; }
+}

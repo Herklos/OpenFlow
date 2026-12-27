@@ -4,10 +4,11 @@ import type { RecordRef, RecordsPayload, ScreenPayload } from "../../../../../sr
 import { plainName, valueText } from "../../data/format.ts"
 import { localDay } from "../../views/model/calendar.ts"
 import type { Stay } from "../../views/model/stays.ts"
+import { nextDate, repeatsOn } from "./repeats.ts"
 
 export type Refs = Record<string, RecordRef>
 /** A record in a list, without its text. */
-export type RecordRow = RecordsPayload["records"][number]
+export type RecordRow = RecordsPayload["records"][number] & { /** In a calendar, a row for each date of a record that repeats. */ occurrence?: string }
 /** What every record view draws, from the records page or from a screen. `counts` has the size of columns that were cut. */
 export type RecordsData = { kind: KindDef; view: RecordView; group_by: string; date_field?: string; /** The date a record lasts to. */ until_field?: string; columns: string[]; records: RecordRow[]; total: number; refs: Refs; counts?: Record<string, number>; hidden?: number }
 
@@ -101,18 +102,18 @@ export function totalText(kind: KindDef, name: string, records: RecordRow[]): st
 
 const DAY = 86_400_000
 
-/** How many days an open record is past the day of a `deadline` field. */
+/** How many days an open record is past the day of a `deadline` field. The first of many dates is never late: the next one comes. */
 export function daysLate(kind: KindDef, record: { status: string; fields: Record<string, Json> }, name: string, today: string): number {
   const spec = fieldSpec(kind, name)
-  if (!spec || isLink(spec) || !spec.deadline || kind.statuses.find((s) => s.id === record.status)?.done) return 0
+  if (!spec || isLink(spec) || !spec.deadline || kind.repeat?.from === name || kind.statuses.find((s) => s.id === record.status)?.done) return 0
   const day = dayOf(fieldValue(record, name))
   return day && day < today ? Math.round((Date.parse(day < today ? today : day) - Date.parse(day)) / DAY) : 0
 }
 
 /** The nearest day an open record has to meet, and which field says so. */
-export function deadlineOf(kind: KindDef, record: { fields: Record<string, Json> }): { field?: string; day?: string } {
+export function deadlineOf(kind: KindDef, record: { status: string; fields: Record<string, Json> }, today: string): { field?: string; day?: string } {
   const days = Object.entries(kind.fields).flatMap(([field, spec]) => {
-    const day = !isLink(spec) && spec.deadline ? dayOf(fieldValue(record, field)) : undefined
+    const day = !isLink(spec) && spec.deadline ? dayOf((repeatsOn(kind, field) && nextDate(kind, record, today)) || fieldValue(record, field)) : undefined
     return day ? [{ field, day }] : []
   })
   return days.sort((a, b) => a.day.localeCompare(b.day))[0] ?? {}
@@ -255,10 +256,11 @@ export function recordDays(records: RecordRow[], field: string, until?: string):
   for (const record of records) {
     const day = dayOf(fieldValue(record, field))
     if (!day) { undated++; continue }
+    const key = record.occurrence ? `${record.id} ${record.occurrence}` : record.id
     const to = until ? dayOf(fieldValue(record, until)) : undefined
-    if (to && to >= day) { stays.push({ key: record.id, entry: { key: record.id, record }, from: day, to }); continue }
+    if (to && to >= day) { stays.push({ key, entry: { key, record }, from: day, to }); continue }
     const list = days.get(day)
-    if (list) list.push({ key: record.id, record }); else days.set(day, [{ key: record.id, record }])
+    if (list) list.push({ key, record }); else days.set(day, [{ key, record }])
   }
   return { days, stays, undated }
 }

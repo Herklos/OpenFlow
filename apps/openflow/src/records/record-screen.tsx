@@ -23,6 +23,7 @@ import { untouched } from "../model/inputs.ts"
 import { errorFields, meanwhile, startDraft, updateGesture, type Draft, type Errors } from "./model/form.ts"
 import { conflictText, fieldTitle, fieldValue, isBlank, kindTitle, orderedStatuses, recordHref, statusTitle } from "./model/records.ts"
 import { Late } from "./late"
+import { MergeDialog } from "./merge/merge-dialog"
 import { ForgetDialog } from "../privacy/forget-dialog"
 import { RecordProblems } from "./record-problems"
 import { RecordForm } from "./record-form"
@@ -120,7 +121,7 @@ function RecordEdit({ payload, onDone }: { payload: RecordPayload; onDone: () =>
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
 
-function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiError }) {
+function RecordPage({ payload, asked, error }: { payload: RecordPayload; /** The id in the address: one that was merged leads here. */ asked: string; error?: ApiError }) {
   const { record, kind, links: linked_from, refs, runs, flows } = payload
   const shell = useShell()
   const { blocked } = useFlow()
@@ -131,6 +132,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
   const [editing, setEditing] = useState(false)
   const [asking, setAsking] = useState(false)
   const [forgetting, setForgetting] = useState(false)
+  const [merging, setMerging] = useState(false)
   // A kind that holds personal data offers to forget, which also reaches runs, logs and indexes.
   const personal = Boolean(kind.keep_for_days) || Object.values(kind.fields).some((spec) => spec.personal)
   const [busy, setBusy] = useState("")
@@ -170,6 +172,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
           <TextLink href={list}>All {kindTitle(kind).toLowerCase()}</TextLink>
           <h1>{record.title || record.id}</h1>
           <p className="of-note">{record.id}. Changed {when(record.updated_at)} by {record.updated_by === "owner" ? "you" : /^r-/.test(record.updated_by) ? <>a run of <TextLink href={runHref(record.updated_by)}>{flowOf(runs.find((r) => r.id === record.updated_by)?.flow) ?? "a flow"}</TextLink></> : record.updated_by}.</p>
+          {asked !== record.id ? <p className="of-note" role="status">{asked} was merged into this record.</p> : null}
           {editing ? null : (
             <div className="tools">
               <div className="status"><Select label="Status" value={shown} disabled={Boolean(blocked)} onChange={(value) => { void save(value) }} options={[...orderedStatuses(kind).map((s) => ({ value: s.id, label: statusTitle(kind, s.id) })), ...(kind.statuses.some((s) => s.id === shown) ? [] : [{ value: shown, label: statusTitle(kind, shown) }])]} /></div>
@@ -179,8 +182,11 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
                 <Menu label={`Start a flow with ${record.id}`} items={flows.map((f) => ({ label: f.title ?? f.name, hint: blocked || about(f), disabled: Boolean(blocked), onSelect: () => start(f) }))}>Start a flow</Menu>
               ) : null}
               <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => { setRefused(""); setEditing(true) }}>Edit</Button>
-              <Button kind="danger" disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setAsking(true)}>Delete</Button>
-              {personal ? <Button kind="danger" disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => setForgetting(true)}>Forget</Button> : null}
+              <Menu label={`More for ${record.id}`} items={[
+                { label: "Merge with another", hint: blocked || "When two records are the same one", disabled: Boolean(blocked), onSelect: () => setMerging(true) },
+                { label: "Delete", hint: blocked || undefined, disabled: Boolean(blocked), danger: true, onSelect: () => setAsking(true) },
+                ...(personal ? [{ label: "Forget", hint: blocked || "Take the person out of runs, logs and indexes too", disabled: Boolean(blocked), danger: true, onSelect: () => setForgetting(true) }] : []),
+              ]}>More</Menu>
             </div>
           )}
           {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
@@ -218,6 +224,7 @@ function RecordPage({ payload, error }: { payload: RecordPayload; error?: ApiErr
           <Button kind="danger" busy={busy === "delete"} onPress={() => { void remove() }}>Delete {record.id}</Button>
         </div>
       </Dialog>
+      <MergeDialog id={merging ? record.id : undefined} kind={kind} onClose={() => setMerging(false)} onDone={(keep) => { setMerging(false); if (keep !== record.id) router.replace(recordHref(keep)) }} />
       <ForgetDialog id={forgetting ? record.id : undefined} title={record.title} kind={kind} onClose={() => setForgetting(false)} onDone={() => router.push(list)} />
     </div>
   )
@@ -227,7 +234,7 @@ export function RecordScreen() {
   const flow = useFlow()
   const { id = "" } = useLocalSearchParams<{ id?: string }>()
   const found = useResource<RecordPayload>(flow.client, id ? `/records/${encodeURIComponent(id)}` : null, recordsKey(flow.live))
-  if (found.data) return <RecordPage key={id} payload={found.data} error={found.error} />
+  if (found.data) return <RecordPage key={id} asked={id} payload={found.data} error={found.error} />
   return (
     <div className="of-page">
       <div className="of-column">

@@ -97,3 +97,20 @@ test("the page asks for the calendar address, and makes its key in write mode on
   assert.equal((await call(web, url)).json.address, "/calendar/office.ics")
   assert.equal((await fetch(`http://127.0.0.1:${web.port}${made.address}`)).status, 200)
 })
+
+test("the page sets the time zone, and takes it away again", async () => {
+  const p = project({ review: FLOW })
+  const file = join(p.root, ".flows/config.yaml")
+  writeFileSync(file, CONFIG)
+  const web = await serve(p.root)
+  const got = (await call(web, "/api/flow/config")).json
+  assert.equal(got.timezone_machine, true)
+  const post = (body: object) => call(web, "/api/flow/config", { method: "POST", body })
+  const wrong = await post({ base: got.base, timezone: "Paris" })
+  assert.equal(wrong.status, 422)
+  assert.match(wrong.body, /Europe\/Paris/)
+  const saved = (await post({ base: got.base, timezone: "Asia/Tokyo" })).json
+  assert.deepEqual([saved.timezone, saved.timezone_machine], ["Asia/Tokyo", false])
+  assert.match(readFileSync(file, "utf8"), /# keep me[^]*timezone: Asia\/Tokyo/)
+  assert.equal((await post({ base: saved.base, timezone: null })).json.timezone_machine, true)
+})

@@ -15,8 +15,14 @@
 - Web page: photos, text and PDF files that a question names are shown beside the answer.
 - Web page: a number field says its limits, and a form refuses an amount past them before it is sent.
 - Web page: the editor of a kind of record sets the limits of a number, and lets a date come back every week, month or year.
+- Web page: a record that repeats is on each of its dates in a calendar, and says its next date elsewhere. It is not marked late.
+- Web page: More, Merge with another shows field by field what stays and what goes to the history before two records become one. Contacts and other kinds with a name list their possible duplicates.
+- Web page: Forget can take the records that link to it too.
+- Web page: Settings, Calendar and the editor of a domain set the time zone. A domain with another clock than the reader says so.
+- Web page: the flow editor sets the files a question shows, and the trigger that starts a run for each date that repeats.
 
 ### Changed
+- Web page: Delete and Forget on a record are under More.
 - Web page: a step that was started and waits for its turn is drawn as queued, not as running.
 - Web page: Settings, Providers says that a sign-in was refused, or a limit reached, instead of "Signed in".
 

@@ -58,6 +58,7 @@ export function HumanForm({ bound }: { bound: Bound }) {
     <>
       <Prompt bound={bound} label="Question" refs={refs} />
       <ChoicesEditor bound={bound} />
+      <ListSetting bound={bound} path={["show"]} label="Files to look at" placeholder="{{ inputs.photo }}" hint="Shown beside the question: paths in the project, or files of an earlier step such as {{ nodes.scan.artifacts }}. Separate with commas." />
       <SpecEditor bound={bound} name="fields" title="Also ask for" empty="The person can always add a note." add="Add a field to fill in" />
       <TextSetting bound={bound} path={["assignee"]} label="Who is asked" placeholder="Ana" hint="A name, shown with the question and sent in notifications." />
       <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d or 4h, or a value that gives a date." />

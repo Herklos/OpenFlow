@@ -1,7 +1,7 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
 import type { KnowledgeSource, NotifyOn } from "../types.ts"
-import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, Period, Problem, RecordStatus, RecordView, Repeat, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 import type { EvalCheck, EvalGesture, EvalProgress, EvalResult, EvalSummary } from "../evals/types.ts"
 import type { Answered, Rule } from "../rules/types.ts"
 export type { AboutPayload, Due, ForgetPlanPayload, PrivacyPayload } from "../privacy/types.ts"
@@ -116,7 +116,7 @@ export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; nam
 
 /** GET /api/flow/config. `notify` holds the digest entries; one with `command: true` runs a command, which the page neither sees nor changes. */
 export type DigestEntry = { on: NotifyOn[]; at: string; url?: string; command?: true }
-export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; /** `timezone:` of the config, else the machine's. */ timezone: string; problems: Problem[] }
+export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; /** `timezone:` of the config, else the machine's. */ timezone: string; /** The machine's is used, because the config names none. */ timezone_machine: boolean; problems: Problem[] }
 /** `days` are sun to sat, `holidays` days such as 2026-12-25, `hours` such as "09:00-18:00". */
 export type CalendarSettings = { days: string[]; holidays: string[]; hours: string | null }
 /**
@@ -128,7 +128,7 @@ export type CalendarAddressPayload = { made: string | null; address: string | nu
  * POST /api/flow/config (write mode): what is left out stays. `notify` replaces the digest entries with a url, `knowledge` all sources,
  * `quiet: null` removes it, `calendar` replaces the working days (`calendar: null` removes them). `converters` is refused. Answers with the new ConfigPayload; 409 `config_changed` when `base` is stale, 422 when it would not load.
  */
-export type SaveConfigBody = { base: string; calendar?: Partial<CalendarSettings> | null; quiet?: string | null; notify?: { on: NotifyOn[]; at: string; url: string }[]; knowledge?: Record<string, KnowledgeSource> }
+export type SaveConfigBody = { base: string; calendar?: Partial<CalendarSettings> | null; quiet?: string | null; timezone?: string | null; notify?: { on: NotifyOn[]; at: string; url: string }[]; knowledge?: Record<string, KnowledgeSource> }
 
 export type StatsUsage = { cost_usd: number; input_tokens: number; output_tokens: number }
 /** Rates are 0 to 1, and null when there is nothing to divide by; so are the percentiles. */
@@ -162,7 +162,7 @@ export type RecordProblemItem = Problem & { file: string; kind: string; id?: str
 export type RecordsPayload = { records: (Omit<FlowRecord, "body"> & { broken?: boolean })[]; total: number; refs: Record<string, RecordRef>; problems: RecordProblemItem[] }
 export type RecordRun = { id: string; flow: string; title?: string; status: RunStatus; created_at: string }
 /** `by` is `owner`, a run id, or empty when the record is older than its history. `flow` is the flow of that run. */
-export type RecordHistoryItem = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Record<string, [Json, Json]>; text?: string; flow?: string }
+export type RecordHistoryItem = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Record<string, [Json, Json]>; text?: string; flow?: string; /** The record it was on, before a merge. */ from?: string }
 /** GET /api/flow/records/:id : `links` are the records that point at it, `runs` the runs that wrote it. */
 /** A flow that takes a record of this kind: starting it with `input` set to the id. */
 export type RecordFlow = { name: string; title?: string; description?: string; input: string }
@@ -288,7 +288,7 @@ export type ScreenPayload = ScreenBase & (
   | { type: "timeline"; days: number; from: string; to: string; total: number; bars: ScreenCard[] }
   | { type: "table"; columns: ValueHead[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
   | { type: "needs"; needs: ScreenNeed[] }
-  | { type: "records"; view: RecordView; kind: { name: string; title: string; title_field: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec> }; group_by?: string; date_field?: string; until_field?: string
+  | { type: "records"; view: RecordView; kind: { name: string; title: string; title_field: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec>; repeat?: Repeat }; group_by?: string; date_field?: string; until_field?: string
       columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; rows: RecordRow[]; refs: Record<string, RecordRef>
       /** Nothing matches the screen's `where`, and this many records of the kind exist. */
       hidden?: number }

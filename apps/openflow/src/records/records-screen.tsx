@@ -14,7 +14,7 @@ import { Button } from "../ui/button"
 import { Input } from "../ui/field"
 import { Segmented } from "../ui/segmented"
 import { TextLink } from "../ui/text"
-import { isMonth } from "../views/model/calendar.ts"
+import { isMonth, localDay, monthOf } from "../views/model/calendar.ts"
 import { KindList } from "./kind-list"
 import { CreateKind } from "../kind-edit/create-kind"
 import { KindEditScreen } from "../kind-edit/kind-editor"
@@ -22,6 +22,8 @@ import { RecordProblems } from "./record-problems"
 import { useDebounced } from "./link-picker"
 import { ColumnPicker } from "./list/column-picker"
 import { dateField, kindTitle, kindWord, selfLink, tableColumns } from "./model/records.ts"
+import { eachDate, repeatsOn } from "./model/repeats.ts"
+import { Duplicates } from "./merge/duplicates"
 import { NewRecord } from "./new-record"
 import { RecordsView } from "./list/records-view"
 import { askedWhere, useAskedFilters, useRecordFilters } from "./list/use-record-filters.ts"
@@ -52,13 +54,17 @@ function KindScreen({ kind }: { kind: KindDef }) {
   const panel = useFilterPanel()
   const cols = tableColumns(kind, data?.records ?? [], params.cols?.split(","))
   const title = kindTitle(kind)
+  const month = isMonth(params.month) ? params.month : undefined
+  const date = dateField(kind)
+  // The list has a record once. A calendar has it on each of its dates.
+  const rows = view === "calendar" && date && repeatsOn(kind, date) ? eachDate(kind, data?.records ?? [], month ?? monthOf(localDay(new Date()))) : data?.records ?? []
   const add = <Button kind="primary" disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setAdding(true)}>New {kindWord(kind.name)}</Button>
   return (
     <div className="of-screen">
       <div className="of-bar of-rec-bar">
         <div className="name">
           <h1>{title}</h1>
-          <div className="meta"><TextLink href="/records">All records</TextLink><TextLink href={`/records?kind=${encodeURIComponent(kind.name)}&edit=1`}>Edit the kind</TextLink>{kind.description ? <span>{kind.description}</span> : null}</div>
+          <div className="meta"><TextLink href="/records">All records</TextLink><TextLink href={`/records?kind=${encodeURIComponent(kind.name)}&edit=1`}>Edit the kind</TextLink><Duplicates kind={kind} />{kind.description ? <span>{kind.description}</span> : null}</div>
         </div>
         <div className="tools">
           <Segmented label="View" value={view} onChange={(next) => router.setParams({ view: next })} options={views.map((v) => ({ value: v, label: VIEW_NAMES[v] }))} />
@@ -84,8 +90,8 @@ function KindScreen({ kind }: { kind: KindDef }) {
       {data?.records.length ? (
         <RecordsView
           key={`${kind.name} ${view}`}
-          month={isMonth(params.month) ? params.month : undefined}
-          data={{ kind, view, group_by: view === "tree" ? selfLink(kind) ?? "status" : "status", date_field: dateField(kind), columns: view === "table" ? cols.shown : tableColumns(kind, data.records).shown.slice(0, 5), records: data.records, total: data.total, refs: data.refs }}
+          month={month}
+          data={{ kind, view, group_by: view === "tree" ? selfLink(kind) ?? "status" : "status", date_field: date, columns: view === "table" ? cols.shown : tableColumns(kind, data.records).shown.slice(0, 5), records: rows, total: data.total, refs: data.refs }}
         />
       ) : null}
       <ColumnPicker kind={kind} open={picking} all={cols.all} shown={cols.shown} onChange={(next) => router.setParams({ cols: next.join(",") || undefined })} onClose={() => setPicking(false)} />
