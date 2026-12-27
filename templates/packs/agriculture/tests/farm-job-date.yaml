@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: a date of a repeating job gets a job of its own
+    inputs: { job: FJOB-1, "on": "2027-04-05" }
+    records: { farm-job: [ { title: Check traps, first_on: "2027-03-01", every: week } ] }
+    expect:
+      path: [get, have, make]
+      records: { farm-job: [ { id: FJOB-1, status: planned }, { id: FJOB-2, series: FJOB-1, planned_for: "2027-04-05" } ] }
+  - name: not made twice
+    inputs: { job: FJOB-1, "on": "2027-04-05" }
+    records: { farm-job: [ { title: Check traps, first_on: "2027-03-01", every: week }, { title: x, date_of: "FJOB-1 2027-04-05", status: dropped } ] }
+    expect:
+      skipped: [make]

@@ -2,7 +2,7 @@ version: 1
 title: One rent date
 description: Make the record of the rent of one date of a lease. property-rent asks about it from that day.
 inputs:
-  lease: { type: string, title: Lease, kind: lease, when: "record.fields.rent_from", required: true }
+  lease: { type: string, title: Lease, kind: lease, when: "record.rent_from", required: true }
   "on": { type: string, title: Due date, format: date, required: true }
 triggers:
   - { type: occurrence, kind: lease, before: 5d, inputs: { lease: "{{ record.id }}", "on": "{{ occurrence }}" } }
