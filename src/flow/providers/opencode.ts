@@ -106,7 +106,14 @@ export class OpencodeProvider implements AgentProvider {
       if (target && session) await call(target, "POST", `/api/session/${enc(session)}/interrupt`, undefined, AbortSignal.timeout(5000)).catch(() => {})
     }
     let interrupted: Promise<void> | undefined
-    const onAbort = () => { interrupted = interrupt() }
+    // Asked before the interruption ends the request.
+    let cut: { input: number; output: number } | undefined
+    let known = 0
+    const onAbort = () => {
+      cut = used?.cut(Math.ceil(((request.system?.length ?? 0) + request.prompt.length) / 4) + (request.toolless ? 500 : 6000))
+      known = used?.now().input_tokens ?? 0
+      interrupted = interrupt()
+    }
     stop.addEventListener("abort", onAbort)
     try {
       target = await this.target()
@@ -115,8 +122,8 @@ export class OpencodeProvider implements AgentProvider {
       used = new Meter()
       if (session) {
         // Without what it used before, its total would be counted a second time.
-        const known = await this.used(target, session)
-        used = known && new Meter(session, known)
+        const before = await this.used(target, session)
+        used = before && new Meter(session, before)
         if (model) await call(target, "POST", `/api/session/${enc(session)}/model`, { model: { ...modelRef(model), ...(request.effort ? { variant: request.effort } : {}) } }, stop)
         // A continued session has the token of an attempt that is over.
         if (request.gateway) await call(target, "PATCH", `/api/session/${enc(session)}`, { metadata: metadata(request) }, stop)
@@ -141,7 +148,9 @@ export class OpencodeProvider implements AgentProvider {
         await interrupt()
       }
       const all = target && session ? await this.settled(target, session, used) : undefined
-      if (all && Object.values(all).some(Boolean)) onEvent({ kind: "activity", text: "", session, usage: all })
+      // One that ended in the same moment has said what it used.
+      if (cut && all && all.input_tokens > known) cut = undefined
+      if (cut || (all && Object.values(all).some(Boolean))) onEvent({ kind: "activity", text: "", session, ...(all ? { usage: all } : {}), ...(cut ? { cut } : {}) })
       if (stop.aborted) {
         throw cancelled()
       }
@@ -219,6 +228,8 @@ export class OpencodeProvider implements AgentProvider {
         if (data.text) onEvent({ kind: "text", text: data.text, session })
         if (sid === session) catchUp()
       } else if (type === "session.retry.scheduled") onEvent({ kind: "status", text: refusedLine(data), session })
+      else if (type === "session.step.started") meter?.begin(sid)
+      else if (type === "session.step.ended" || type === "session.step.failed") meter?.end(sid)
       else if (type === "session.usage.updated" && meter) {
         const usage = meter.set(sid, totalOf(data))
         onEvent({ kind: "status", text: usageLine(usage), session, usage })

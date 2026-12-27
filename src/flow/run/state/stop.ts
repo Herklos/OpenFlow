@@ -89,6 +89,8 @@ function message(host: Seen, over: Over<Working>[]): string {
     ...(worker.unit.sent ? [`${nameOf(worker)} had sent a write, so resume asks before it is made again`] : []),
   ])
   const day = over.some((o) => (o.gauge as Cap).day)
+  const before = Math.max(0, ...over.map(({ worker: w }) => w.live.fold.run.nodes[w.node.id]!.attempts.filter((a) => a.error?.code === "over_budget").length))
+  if (before) notes.push(`it was stopped here ${before === 1 ? "once" : `${before} times`} before: a higher cap needs fewer stops`)
   return [...stopped, ...notes, `resume to allow as much again${day ? ", or wait for midnight" : ""}`].join("; ")
 }
 

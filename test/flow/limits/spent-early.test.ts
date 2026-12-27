@@ -47,6 +47,24 @@ test("a cancelled call and one that timed out are paid for", async () => {
   assert.equal(e.get(two)!.usage.cost_usd, 0.5)
 })
 
+test("a request stopped before it said what it used counts at a guess, and says so", async () => {
+  const p = spending(flow(), 0)
+  p.fake.run = (_request, onEvent, signal) => new Promise((_, reject) => {
+    onEvent({ kind: "status", text: "usage", usage: { input_tokens: 10, output_tokens: 1, cost_usd: 0.5 } })
+    signal.addEventListener("abort", () => {
+      onEvent({ kind: "activity", text: "", usage: { input_tokens: 10, output_tokens: 1, cost_usd: 0.5 }, cut: { input: 100_000, output: 75_000 } })
+      reject(new Error("stopped"))
+    }, { once: true })
+    p.fake.held.push({} as never)
+  })
+  const e = await p.engine()
+  const id = await start(e, "x")
+  await until(() => p.fake.held.length === 1)
+  await send(e, { type: "cancel", run: id })
+  await until(() => p.spent() === 0.75)
+  assert.deepEqual([e.get(id)!.usage.cost_usd, e.get(id)!.usage.estimated_usd], [0.75, 0.25])
+})
+
 test("what an attempt had used when the host stopped is read at the next start, once", async () => {
   const p = spending(flow(), 2, "limits: { day_cost_usd: 3, on_over: finish }\n")
   p.fake.script = () => "hang"

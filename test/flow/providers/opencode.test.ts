@@ -6,7 +6,7 @@ import type { AgentEvent } from "../../../src/flow/types.ts"
 import { flows, never, request, tempRoot } from "./helpers.ts"
 
 /** A stand-in for the opencode V2 routes the provider uses. Shapes copied from opencode 2.5.1. */
-async function fake(t: TestContext, end: { idle: object; text?: string; hang?: boolean; status?: number }) {
+async function fake(t: TestContext, end: { idle: object; text?: string; hang?: boolean; cut?: "open" | "ended"; status?: number }) {
   const seen: { method: string; path: string; body: any; auth?: string }[] = []
   let stream: ServerResponse | undefined
   const server = createServer(async (req, res) => {
@@ -25,6 +25,8 @@ async function fake(t: TestContext, end: { idle: object; text?: string; hang?: b
       emit("session.tool.called", { id: "c1", input: { command: "ls" } })
       emit("session.text.ended", { text: "working" })
       emit("session.usage.updated", { cost: 0.0394, tokens: { input: 200, output: 9, reasoning: 1, cache: { read: 27, write: 3 } } })
+      if (end.cut) emit("session.step.started", {})
+      if (end.cut === "ended") emit("session.step.ended", {})
       emit("permission.asked", { id: "per_1", action: "shell" })
       emit("session.execution.succeeded", {})
       send({ data: { id: "msg_1" } })
@@ -86,6 +88,22 @@ test("abort interrupts the session", async (t) => {
   stop.abort()
   await assert.rejects(running, { code: "cancelled" })
   assert.ok(seen.some((s) => s.path.endsWith("/interrupt")))
+})
+
+test("a request stopped on its way is told as a guess of its tokens, one that ended is not", async (t) => {
+  for (const cut of ["open", "ended"] as const) {
+    const { root, provider } = await fake(t, { idle: {}, hang: true, cut })
+    const events: AgentEvent[] = []
+    const stop = new AbortController()
+    const running = provider.run(request(root), (e) => events.push(e), stop.signal)
+    setTimeout(() => stop.abort(), 1200)
+    await assert.rejects(running, { code: "cancelled" })
+    const last = events.findLast((e) => e.usage)!
+    assert.equal(last.usage!.cost_usd, 0.0394)
+    if (cut === "ended") assert.equal(last.cut, undefined)
+    // The input of the step before, and 60 tokens for each second.
+    else assert.ok(last.cut!.input === 230 && last.cut!.output >= 40 && last.cut!.output < 200, JSON.stringify(last.cut))
+  }
 })
 
 test("a read-only request denies edits in the new session", async (t) => {

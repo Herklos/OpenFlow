@@ -130,7 +130,7 @@ export function foldRun(events: FlowEvent[]): RunState {
 
 export function addUsage(total: Usage, add?: Usage) {
   if (!add) return
-  for (const key of ["input_tokens", "output_tokens", "cost_usd"] as const) {
+  for (const key of ["input_tokens", "output_tokens", "cost_usd", "estimated_usd"] as const) {
     if (add[key] !== undefined) total[key] = (total[key] ?? 0) + add[key]!
   }
 }

@@ -37,6 +37,7 @@ test("over its budget an attempt is stopped, not counted as a failure, and resum
   second.use(1.5)
   await e.idle(id)
   assert.equal(e.get(id)!.status, "paused")
+  assert.match(e.get(id)!.pause!.message!, /it was stopped here once before: a higher cap/)
   await send(e, { type: "resume", run: id })
   const third = await p.called(3)
   assert.equal(third.session, "s1")

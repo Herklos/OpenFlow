@@ -40,10 +40,10 @@ export const runs: Command = (context, argv) => {
 const took = (from?: string, to?: string) => (from ? span((to ? Date.parse(to) : Date.now()) - Date.parse(from)) : "")
 
 function spent(usage: Usage[]): string {
-  const sum = (key: "input_tokens" | "output_tokens" | "cost_usd") => usage.reduce((total, u) => total + (u?.[key] ?? 0), 0)
+  const sum = (key: keyof Usage) => usage.reduce((total, u) => total + (u?.[key] ?? 0), 0)
   const tokens = sum("input_tokens") + sum("output_tokens")
   const cost = sum("cost_usd")
-  return [tokens ? `${tokens} tokens` : "", cost ? usd(cost, 4) : ""].filter(Boolean).join("  ")
+  return [tokens ? `${tokens} tokens` : "", cost ? usd(cost, 4) : "", sum("estimated_usd") ? `(${usd(sum("estimated_usd"), 4)} of it estimated)` : ""].filter(Boolean).join("  ")
 }
 
 /** What the attempt at work has used so far: the journal knows it only once the attempt ends. */

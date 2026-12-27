@@ -7,11 +7,13 @@ import { join, relative } from "node:path"
 import { ConnectError } from "../../connect/error.ts"
 import { mask, streamMask } from "../../connect/mask.ts"
 import { openGrant, type Grant, type GrantJournal, type ToolCall } from "../../gateway/grant.ts"
+import { cachedCatalog } from "../../catalog/cache.ts"
 import { makerOf } from "../../catalog/families.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { knowledgeSection } from "../../knowledge/prompt.ts"
 import { promptSchema } from "../../def/value/look.ts"
 import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type Attachment, type FlowsConfig, type Json, type OutputSchema, type Usage } from "../../types.ts"
+import { cutCost } from "../../limits/price.ts"
 import { nodeDir } from "../journal.ts"
 import { writeUsed } from "../state/usage.ts"
 import { isSuspended, providerOf, strike, succeeded } from "../suspend/index.ts"
@@ -99,7 +101,7 @@ function independence(job: AgentJob, model: string | undefined): string | undefi
 function sum(a: Usage | undefined, b: Usage | undefined): Usage | undefined {
   if (!a || !b) return a ?? b
   const out: Usage = { ...a }
-  for (const key of ["input_tokens", "output_tokens", "cost_usd"] as const) {
+  for (const key of ["input_tokens", "output_tokens", "cost_usd", "estimated_usd"] as const) {
     if (b[key] !== undefined) out[key] = (out[key] ?? 0) + b[key]!
   }
   return out
@@ -193,8 +195,9 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
       job.touch?.()
       session = event.session ?? session
       if ((event.kind === "tool" || event.kind === "text") && event.text.trim()) doing = mask(event.text).replace(/\s+/g, " ").trim().slice(0, 120)
-      if (event.usage) {
-        sofar = event.usage
+      const cut = event.cut && cutCost(job.config, node.provider, model, cachedCatalog(job.root), event.cut)
+      if (event.usage || cut) {
+        sofar = cut ? sum(event.usage, cut) : event.usage
         writeUsed(job.root, job.run, { node: node.id, visit: job.visit, index: job.index, attempt: job.attempt }, { usage: sum(usage, sofar)!, model, session, doing })
         job.used?.()
       }

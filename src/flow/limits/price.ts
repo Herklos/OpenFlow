@@ -1,6 +1,6 @@
 // Whether an attempt has a price, and whose money it is.
 import { priceOf, type Catalog, type Price } from "../catalog/types.ts"
-import type { FlowsConfig } from "../types.ts"
+import type { FlowsConfig, Usage } from "../types.ts"
 
 const COMMAND_MAKERS: Record<string, string> = { claude: "anthropic", codex: "openai", gemini: "google" }
 
@@ -31,4 +31,12 @@ export function kindOf(config: FlowsConfig, adapter: string, model: string | und
   // A mock with a cost stands for a paid model, so money limits can be tried without one.
   const mock = config.providers[adapter]
   return mock?.type === "mock" && mock.cost_usd ? "priced" : "free"
+}
+
+/** What requests that were stopped have cost at a guess. Nothing for a model without a known price. */
+export function cutCost(config: FlowsConfig, adapter: string, model: string | undefined, catalog: Catalog | undefined, cut: { input: number; output: number }): Usage | undefined {
+  const price = priceAt(config, adapter, model, catalog)
+  if (!price || !(price.input || price.output)) return
+  const cost = (cut.input * price.input + cut.output * price.output) / 1e6
+  return { input_tokens: cut.input, output_tokens: cut.output, cost_usd: cost, estimated_usd: cost }
 }

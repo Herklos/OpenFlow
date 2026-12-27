@@ -10,7 +10,8 @@ export type NodeStatus = "pending" | "running" | "waiting" | "retrying" | "inter
 export type EdgeStatus = "pending" | "taken" | "not_taken"
 
 export type NodeError = { code: string; message: string; retryable?: boolean; /** The server asked to wait at least this long. */ retry_after_ms?: number }
-export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number }
+/** `estimated_usd`: the part of `cost_usd` that is a guess, for calls stopped before their provider said what they cost. */
+export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number; estimated_usd?: number }
 
 export type Attempt = { n: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; usage?: Usage; exit_code?: number }
 /** A file named by `show`, as it was when the question was asked. */

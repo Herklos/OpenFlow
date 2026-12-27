@@ -37,7 +37,7 @@ export type AgentRequest = {
 }
 export type AgentResult = { text: string; session?: string; model?: string; usage?: Usage }
 /** `activity` only says the agent is alive, for `idle_timeout`. */
-export type AgentEvent = { kind: "text" | "tool" | "status" | "activity"; text: string; session?: string; /** All that this call has used so far. */ usage?: Usage }
+export type AgentEvent = { kind: "text" | "tool" | "status" | "activity"; text: string; session?: string; /** All that this call has used so far. */ usage?: Usage; /** Requests to the model that were stopped before it said what they used: a guess of their tokens, not in `usage`. */ cut?: { input: number; output: number } }
 /** Throw ProviderError for failures. Honour `signal`: stop the work and reject. */
 export interface AgentProvider {
   readonly name: string
