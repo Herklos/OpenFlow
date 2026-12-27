@@ -1,0 +1,42 @@
+version: 1
+cases:
+  - name: faults found with their report make a fault record
+    now: 2027-03-03T08:00
+    records:
+      building-equipment: [ { title: Lift, location: Block A, contractor: Lift Co } ]
+      building-check: [ { title: "Lift, 1 March", equipment: EQP-1, due_on: "2027-03-01" } ]
+      building-work: []
+    nodes:
+      ask: { choice: faults, fields: { report: inbox/buildings/reports/lift.pdf, note: Door sensor worn } }
+      reports: { output: [ { path: inbox/buildings/reports/lift.pdf, name: lift.pdf } ] }
+    expect:
+      path: [due, assets, mark, ask, reports, update, fault]
+      records:
+        building-check: [ { id: BCHK-1, status: faults, done_on: "2027-03-03", report: inbox/buildings/reports/lift.pdf } ]
+        building-work: [ { id: BWRK-1, equipment: EQP-1, location: Block A, contractor: Lift Co, status: reported } ]
+  - name: a report that is not there leaves the check open and says so
+    now: 2027-03-03T08:00
+    records:
+      building-equipment: [ { title: Lift } ]
+      building-check: [ { title: C, equipment: EQP-1, due_on: "2027-03-01" } ]
+      building-work: []
+    nodes:
+      ask: { choice: done, fields: { report: inbox/nothing.pdf } }
+      reports: { output: [] }
+    expect:
+      path: [reports, missing, unmark]
+      records: { building-check: [ { id: BCHK-1, status: due, asked_on: "" } ], building-work: [] }
+      outputs: { no_report: BCHK-1 }
+  - name: moved to another day and asked again then
+    now: 2027-03-03T08:00
+    records: { building-equipment: [ { title: Lift } ], building-check: [ { title: C, equipment: EQP-1, due_on: "2027-03-03" } ] }
+    nodes:
+      ask: { choice: moved, fields: { move_to: "2027-03-10" } }
+    expect:
+      records: { building-check: [ { id: BCHK-1, status: due, due_on: "2027-03-10", asked_on: "" } ] }
+  - name: nothing due asks nothing
+    now: 2027-03-03T08:00
+    records: { building-check: [ { title: C, due_on: "2027-04-01" }, { title: D, due_on: "2027-03-01", asked_on: "2027-03-02" } ] }
+    expect:
+      outputs: { asked: 0 }
+      records: { building-check: [ { id: BCHK-2, status: due } ] }

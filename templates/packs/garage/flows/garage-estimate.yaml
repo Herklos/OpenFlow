@@ -1,0 +1,124 @@
+version: 1
+title: Estimate and agreement
+description: Write or change the lines of a job. A price above what was agreed is put to the customer again before that work starts, and you write down the answer. Run it again for extra work, or for an answer that comes later. Nothing is sent for you.
+inputs:
+  job: { type: string, title: Job, kind: garage-job, when: "record.status != 'collected' && record.status != 'declined'", required: true }
+one_at_a_time: "{{ inputs.job }}"
+nodes:
+  get: { type: record, action: get, kind: garage-job, record: "{{ inputs.job }}", required: true }
+  car: { type: record, action: get, kind: vehicle, record: "{{ nodes.get.output.fields.vehicle }}" }
+  price:
+    type: human
+    show: ["{{ nodes.get.output.fields.photos }}"]
+    prompt: |
+      {{ inputs.job }} {{ nodes.get.output.title }}
+      {{ nodes.get.output.fields.complaint }}
+      {{ nodes.get.output.fields.damage ? 'On arrival: ' + nodes.get.output.fields.damage : '' }}
+      {{ nodes.get.output.fields.agreed_total != null ? 'AGREED SO FAR: ' + money(nodes.get.output.fields.agreed_total, 'EUR') + '. Keep those lines and add the extra ones.' : '' }}
+      Write every line with its price, tax included as you quote it. New parts to order go in the second list; nothing is ordered before the customer agrees.
+    fields:
+      lines: { type: table, title: Lines of the estimate, columns: { item: { type: string, required: true }, amount: { type: number, title: Price, format: money, unit: EUR, required: true } }, default: "{{ nodes.get.output.fields.lines }}" }
+      parts: { type: table, title: Parts to order, columns: { part: { type: string, required: true }, quantity: number, supplier: string }, default: "{{ nodes.get.output.fields.parts_needed }}" }
+      promised_on: { type: string, title: Ready by, format: date, default: "{{ nodes.get.output.fields.promised_on }}" }
+    options:
+      - { id: price, label: This is the estimate, requires: [lines] }
+      - { id: later, label: Not yet, recommended: true }
+  sum:
+    type: set
+    values:
+      total: "{{ round(sum(pluck(nodes.price.output.fields.lines, 'amount')), 2) }}"
+      text: "{{ lines(nodes.price.output.fields.lines, '- {item}: {amount:money EUR}') }}"
+      agreed: "{{ nodes.get.output.fields.agreed_total }}"
+  save:
+    type: record
+    action: update
+    kind: garage-job
+    record: "{{ inputs.job }}"
+    fields:
+      lines: "{{ nodes.price.output.fields.lines }}"
+      total: "{{ nodes.sum.output.total }}"
+      parts_needed: "{{ nodes.price.output.fields.parts }}"
+      promised_on: "{{ nodes.price.output.fields.promised_on }}"
+      status: "{{ nodes.sum.output.agreed == null || nodes.sum.output.total > nodes.sum.output.agreed ? 'waiting' : nodes.get.output.status == 'waiting' ? 'agreed' : null }}"
+  answer:
+    type: human
+    due: 3d
+    prompt: |
+      {{ nodes.sum.output.agreed == null ? 'Send or read this to the customer, and wait for their yes before any work:' : 'The price has gone up from ' + money(nodes.sum.output.agreed, 'EUR') + '. Ask the customer again before the extra work:' }}
+
+      Hello {{ or(nodes.car.output.fields.customer, '') }},
+      for {{ nodes.car.output.title }} we {{ nodes.sum.output.agreed == null ? 'estimate' : 'now estimate' }}:
+      {{ nodes.sum.output.text }}
+      Total: {{ money(nodes.sum.output.total, 'EUR') }}
+      Shall we go ahead?
+
+      {{ or(nodes.car.output.fields.phone, nodes.car.output.fields.email, 'No phone or email on the vehicle record.') }}
+    fields:
+      how: { type: string, title: "Who answered, how and when", personal: true }
+    options:
+      - { id: agreed, label: The customer agreed, requires: [how] }
+      - { id: declined, label: The customer said no, requires: [how] }
+      - { id: wait, label: No answer yet, recommended: true }
+  agreed:
+    type: record
+    action: update
+    kind: garage-job
+    record: "{{ inputs.job }}"
+    fields:
+      status: agreed
+      agreed_total: "{{ nodes.sum.output.total }}"
+      agreed_lines: "{{ nodes.price.output.fields.lines }}"
+      agreed_on: "{{ today() }}"
+      agreed_how: "{{ nodes.answer.output.fields.how }}"
+      parts_needed: "{{ [] }}"
+  yes_note: { type: record, action: note, kind: garage-job, record: "{{ inputs.job }}", text: "Agreed {{ money(nodes.sum.output.total, 'EUR') }}: {{ nodes.answer.output.fields.how }}" }
+  order:
+    type: record
+    action: create
+    kind: garage-part
+    for_each: { items: nodes.price.output.fields.parts, max_parallel: 1 }
+    fields:
+      title: "{{ item.part }} for {{ inputs.job }}"
+      job: "{{ inputs.job }}"
+      part: "{{ item.part }}"
+      quantity: "{{ or(item.quantity, 1) }}"
+      supplier: "{{ item.supplier }}"
+  declined:
+    type: record
+    action: update
+    kind: garage-job
+    record: "{{ inputs.job }}"
+    # A refused extra leaves the agreed work as it was.
+    fields:
+      status: "{{ nodes.sum.output.agreed == null ? 'declined' : 'agreed' }}"
+      lines: "{{ or(nodes.get.output.fields.agreed_lines, nodes.price.output.fields.lines) }}"
+      total: "{{ nodes.sum.output.agreed == null ? nodes.sum.output.total : nodes.sum.output.agreed }}"
+      parts_needed: "{{ [] }}"
+  no_note: { type: record, action: note, kind: garage-job, record: "{{ inputs.job }}", text: "Refused {{ money(nodes.sum.output.total, 'EUR') }}: {{ nodes.answer.output.fields.how }}" }
+  # A lower or equal price needs no new yes: the parts of it can be ordered.
+  same_price:
+    type: record
+    action: create
+    kind: garage-part
+    for_each: { items: nodes.price.output.fields.parts, max_parallel: 1 }
+    fields:
+      title: "{{ item.part }} for {{ inputs.job }}"
+      job: "{{ inputs.job }}"
+      part: "{{ item.part }}"
+      quantity: "{{ or(item.quantity, 1) }}"
+      supplier: "{{ item.supplier }}"
+  cleared: { type: record, action: update, kind: garage-job, record: "{{ inputs.job }}", fields: { parts_needed: "{{ [] }}" } }
+edges:
+  - get -> car -> price
+  - { from: price, to: sum, when: "output.choice == 'price'" }
+  - sum -> save
+  - { from: save, to: answer, when: "nodes.sum.output.agreed == null || nodes.sum.output.total > nodes.sum.output.agreed" }
+  - { from: save, to: same_price, when: "nodes.sum.output.agreed != null && nodes.sum.output.total <= nodes.sum.output.agreed" }
+  - same_price -> cleared
+  - { from: answer, to: agreed, when: "output.choice == 'agreed'" }
+  - agreed -> yes_note -> order
+  - { from: answer, to: declined, when: "output.choice == 'declined'" }
+  - declined -> no_note
+outputs:
+  total: nodes.sum.output.total
+  choice: nodes.answer.output.choice

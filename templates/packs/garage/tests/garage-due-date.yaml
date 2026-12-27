@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: one record for the date
+    inputs: { date: VDUE-1, "on": "2027-05-01" }
+    records: { vehicle-date: [ { title: AB1 service, type: service, first_on: "2026-05-01", every: year } ] }
+    expect:
+      path: [get, have, make]
+      records: { vehicle-date: [ { id: VDUE-2, due_on: "2027-05-01", series: VDUE-1, status: open } ] }
+  - name: a stopped one makes no more
+    inputs: { date: VDUE-1, "on": "2027-05-01" }
+    records: { vehicle-date: [ { title: AB1 service, first_on: "2026-05-01", every: year, status: stopped } ] }
+    expect:
+      skipped: [make]

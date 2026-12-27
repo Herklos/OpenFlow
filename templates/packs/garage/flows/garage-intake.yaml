@@ -1,0 +1,95 @@
+version: 1
+title: Take a vehicle in
+description: Open a job for a vehicle, with what the customer says and photos of the damage. A new plate makes a new vehicle record. Photos are described for you to correct. Price it afterwards with garage-estimate.
+inputs:
+  registration: { type: string, title: Registration, required: true, personal: true }
+  complaint: { type: string, title: What the customer says, format: multiline, required: true, personal: true }
+  customer: { type: string, title: Customer (for a new vehicle), default: "", personal: true }
+  phone: { type: string, title: Phone (for a new vehicle), default: "", personal: true }
+  email: { type: string, title: Email (for a new vehicle), default: "", personal: true }
+  make: { type: string, title: Make and model (for a new vehicle), default: "" }
+  person: { type: string, title: Contact record, kind: contact, like: true }
+  photos: { type: json, title: Photos, format: list, default: [], description: "Pictures in the project, such as [\"inbox/garage/front.jpg\"]" }
+  mileage: { type: number, title: Mileage, min: 0 }
+# A plate typed with or without spaces and dashes is the same vehicle.
+nodes:
+  find:
+    type: record
+    action: find
+    kind: vehicle
+    where: "lower(replace(replace(record.registration, ' ', ''), '-', '')) == lower(replace(replace(inputs.registration, ' ', ''), '-', ''))"
+  new_vehicle:
+    type: record
+    action: create
+    kind: vehicle
+    fields:
+      registration: "{{ upper(trim(inputs.registration)) }}"
+      customer: "{{ inputs.customer }}"
+      phone: "{{ inputs.phone }}"
+      email: "{{ inputs.email }}"
+      make: "{{ inputs.make }}"
+  car:
+    type: set
+    values:
+      id: "{{ len(nodes.find.output) > 0 ? nodes.find.output[0].id : nodes.new_vehicle.output.id }}"
+      plate: "{{ len(nodes.find.output) > 0 ? nodes.find.output[0].fields.registration : upper(trim(inputs.registration)) }}"
+      known: "{{ len(nodes.find.output) > 0 }}"
+      open: "{{ len(nodes.find.output) }}"
+  seen:
+    type: record
+    action: update
+    kind: vehicle
+    record: "{{ nodes.car.output.id }}"
+    fields:
+      person: "{{ inputs.person }}"
+      mileage: "{{ inputs.mileage }}"
+  others:
+    type: record
+    action: find
+    kind: garage-job
+    where: "record.vehicle == nodes.car.output.id && record.status != 'collected' && record.status != 'declined'"
+  job:
+    type: record
+    action: create
+    kind: garage-job
+    fields:
+      title: "{{ nodes.car.output.plate }}: {{ slice(inputs.complaint, 0, 50) }}"
+      vehicle: "{{ nodes.car.output.id }}"
+      complaint: "{{ inputs.complaint }}"
+      photos: "{{ inputs.photos }}"
+  look:
+    type: agent
+    model: writer
+    prompt_file: garage-photos.md
+    attach: ["{{ inputs.photos }}"]
+    output:
+      type: object
+      required: [condition]
+      properties:
+        condition: { type: string, format: multiline }
+        unclear: { type: string }
+  check:
+    type: human
+    show: ["{{ inputs.photos }}"]
+    uncertain: "{{ nodes.look.output.unclear ? 'damage' : '' }}"
+    prompt: |
+      {{ nodes.job.output.id }} {{ nodes.car.output.plate }}. Look at the photos yourself: what is already damaged is worth writing down before the work starts.
+      {{ nodes.look.output.unclear ? 'NOT CLEAR IN THE PHOTOS: ' + nodes.look.output.unclear : '' }}
+    fields:
+      damage: { type: string, title: Condition on arrival, format: multiline, default: "{{ nodes.look.output.condition }}", personal: true }
+    options:
+      - { id: keep, label: Keep on the job, requires: [damage] }
+      - { id: skip, label: Do not keep, recommended: true }
+  keep: { type: record, action: update, kind: garage-job, record: "{{ nodes.job.output.id }}", fields: { damage: "{{ nodes.check.output.fields.damage }}" } }
+edges:
+  - { from: find, to: new_vehicle, when: "len(output) == 0" }
+  - find -> car
+  - new_vehicle -> car
+  - car -> seen -> others -> job
+  - { from: job, to: look, when: "len(inputs.photos) > 0" }
+  - look -> check
+  - { from: check, to: keep, when: "output.choice == 'keep'" }
+outputs:
+  job: nodes.job.output.id
+  vehicle: nodes.car.output.id
+  other_open_jobs: join(pluck(nodes.others.output, 'id'), ', ')

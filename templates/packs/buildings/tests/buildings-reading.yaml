@@ -1,0 +1,40 @@
+version: 1
+cases:
+  - name: a usual reading is kept without a question
+    inputs: { meter: EQP-1, value: 1310, "on": "2027-03-01" }
+    records:
+      building-equipment: [ { title: Gas meter, type: meter, unit: m3 } ]
+      meter-reading: [ { title: Jan, meter: EQP-1, "on": "2027-01-01", value: 700 }, { title: Feb, meter: EQP-1, "on": "2027-01-31", value: 1000, used: 300, days: 30, per_day: 10 } ]
+    expect:
+      path: [get, date, history, compare, check, rate, unusual, save]
+      skipped: [ask, refuse]
+      records: { meter-reading: [ { id: RDG-3, used: 310, days: 29, per_day: 10.69 } ] }
+  - name: an unusual one is asked about and kept with why
+    inputs: { meter: EQP-1, value: 2000, "on": "2027-03-01" }
+    records:
+      building-equipment: [ { title: Gas meter, type: meter } ]
+      meter-reading: [ { title: Feb, meter: EQP-1, "on": "2027-01-31", value: 1000, per_day: 10 } ]
+    nodes:
+      ask: { choice: keep, fields: { why: Cold snap } }
+    expect:
+      path: [unusual, ask, save]
+      records: { meter-reading: [ { id: RDG-2, used: 1000, note: Cold snap } ] }
+  - name: a reading that went down is not kept by default
+    inputs: { meter: EQP-1, value: 5, "on": "2027-03-01" }
+    records: { building-equipment: [ { title: M, type: meter } ], meter-reading: [ { title: Feb, meter: EQP-1, "on": "2027-01-31", value: 1000 } ] }
+    expect:
+      path: [unusual, ask]
+      skipped: [save]
+  - name: the first reading of a meter
+    now: 2027-03-01T09:00
+    inputs: { meter: EQP-1, value: 5 }
+    records: { building-equipment: [ { title: M, type: meter } ], meter-reading: [] }
+    expect:
+      skipped: [ask]
+      records: { meter-reading: [ { id: RDG-1, value: 5, "on": "2027-03-01" } ] }
+  - name: a date that has a reading is refused
+    inputs: { meter: EQP-1, value: 9, "on": "2027-01-31" }
+    records: { building-equipment: [ { title: M, type: meter } ], meter-reading: [ { title: Feb, meter: EQP-1, "on": "2027-01-31", value: 8 } ] }
+    expect:
+      path: [check, refuse]
+      skipped: [save]

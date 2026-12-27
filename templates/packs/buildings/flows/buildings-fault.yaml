@@ -1,0 +1,59 @@
+version: 1
+title: Report a fault
+description: Record a fault with its photo, then say what happens to it. A quote that comes back is read by buildings-quote. Nothing is sent or ordered for you.
+inputs:
+  what: { type: string, title: What is wrong, format: multiline, required: true }
+  location: { type: string, title: Where, required: true }
+  photo: { type: string, title: Photo, default: "", description: "A picture in the project, such as inbox/buildings/leak.jpg" }
+  equipment: { type: string, title: Equipment, kind: building-equipment, when: "record.type == 'equipment' && record.status != 'removed'" }
+nodes:
+  asset: { type: record, action: find, kind: building-equipment, where: "record.id == inputs.equipment" }
+  others:
+    type: record
+    action: find
+    kind: building-work
+    where: "record.status != 'done' && record.status != 'declined' && (lower(record.location) == lower(inputs.location) || (inputs.equipment && record.equipment == inputs.equipment))"
+  keep:
+    type: record
+    action: create
+    kind: building-work
+    fields:
+      title: "{{ inputs.location }}: {{ slice(inputs.what, 0, 60) }}"
+      location: "{{ inputs.location }}"
+      equipment: "{{ inputs.equipment }}"
+      photo: "{{ inputs.photo }}"
+    body: "{{ inputs.what }}"
+  triage:
+    type: human
+    show: ["{{ inputs.photo }}"]
+    prompt: |
+      {{ nodes.keep.output.id }} at {{ inputs.location }}:
+      {{ inputs.what }}
+      {{ len(nodes.others.output) > 0 ? 'ALREADY OPEN here: ' + join(pluck(nodes.others.output, 'title'), '; ') + '.' : '' }}
+      If anyone is in danger, call the emergency services first; this only keeps the record.
+    fields:
+      urgency: { type: string, title: Urgency, enum: [normal, urgent], default: normal }
+      contractor: { type: string, title: Contractor, default: "{{ nodes.asset.output[0].fields.contractor }}" }
+      respond_by: { type: string, title: Act by, format: date, default: "{{ add_days(today(), 7) }}" }
+      note: { type: string, title: "What was done, or why not", format: multiline }
+    options:
+      - { id: quote, label: I asked the contractor for a quote, requires: [contractor] }
+      - { id: order, label: I ordered it without a quote, requires: [contractor] }
+      - { id: fixed, label: It is fixed, requires: [note] }
+      - { id: not, label: Not a fault, requires: [note] }
+      - { id: later, label: Not yet, recommended: true }
+  set:
+    type: record
+    action: update
+    kind: building-work
+    record: "{{ nodes.keep.output.id }}"
+    fields:
+      status: "{{ nodes.triage.output.choice == 'quote' ? 'quoting' : nodes.triage.output.choice == 'order' ? 'ordered' : nodes.triage.output.choice == 'fixed' ? 'done' : nodes.triage.output.choice == 'not' ? 'declined' : null }}"
+      urgency: "{{ nodes.triage.output.fields.urgency }}"
+      contractor: "{{ nodes.triage.output.fields.contractor }}"
+      respond_by: "{{ nodes.triage.output.fields.respond_by }}"
+      note: "{{ nodes.triage.output.fields.note }}"
+edges:
+  - asset -> others -> keep -> triage -> set
+outputs:
+  work: nodes.keep.output.id

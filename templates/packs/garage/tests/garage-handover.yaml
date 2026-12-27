@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: done and ready, with the mileage
+    inputs: { job: JOB-1 }
+    records:
+      vehicle: [ { registration: AB1, mileage: 10 } ]
+      garage-job: [ { title: A, vehicle: VEH-1, status: agreed, agreed_total: 60, agreed_on: "2027-03-01", agreed_lines: [ { item: Labour, amount: 60 } ] } ]
+    nodes:
+      ask: { choice: ready, fields: { done_note: Pads changed, mileage: 120 } }
+    expect:
+      path: [get, car, parts, ask, done, miles]
+      records: { garage-job: [ { id: JOB-1, status: ready, done_note: Pads changed } ], vehicle: [ { id: VEH-1, mileage: 120 } ] }
+  - name: it costs more, so nothing is marked done
+    inputs: { job: JOB-1 }
+    records: { vehicle: [ { registration: AB1 } ], garage-job: [ { title: A, vehicle: VEH-1, status: agreed, agreed_total: 60 } ] }
+    nodes:
+      ask: { choice: more }
+    expect:
+      path: [ask, more]
+      skipped: [done]
+      records: { garage-job: [ { id: JOB-1, status: agreed } ] }
+  - name: a job nobody agreed to is refused
+    inputs: { job: JOB-1 }
+    records: { vehicle: [ { registration: AB1 } ], garage-job: [ { title: A, vehicle: VEH-1, status: waiting } ] }
+    expect:
+      path: [get, car, unagreed]
+      skipped: [ask, done]
+      records: { garage-job: [ { id: JOB-1, status: waiting } ] }

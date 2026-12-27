@@ -1,0 +1,22 @@
+version: 1
+title: Faults and works
+prefix: BWRK
+statuses:
+  - { id: reported, title: To look at }
+  - { id: quoting, title: Quote asked for }
+  - { id: to-approve, title: Quote to approve }
+  - { id: ordered, title: Work approved }
+  - { id: done, done: true }
+  - { id: declined, title: Not done, done: true }
+fields:
+  equipment: { type: link, kind: building-equipment }
+  location: { type: string }
+  urgency: { type: string, enum: [normal, urgent], default: normal }
+  photo: { type: string, title: Photo }
+  contractor: { type: string }
+  respond_by: { type: string, title: Act by, format: date, deadline: true }
+  quote_amount: { type: number, title: Quoted, format: money, unit: EUR, min: 0 }
+  quote_file: { type: string, title: Quote file }
+  approved_amount: { type: number, title: Approved, format: money, unit: EUR, min: 0 }
+  approved_on: { type: string, title: Approved on, format: date }
+  note: { type: string, format: multiline }

@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: a fault with its photo goes to a contractor for a quote
+    now: 2027-03-01T09:00
+    inputs: { what: Water under the boiler, location: Plant room, photo: inbox/buildings/a.jpg, equipment: EQP-1 }
+    records: { building-equipment: [ { title: Boiler, contractor: Heat Co } ], building-work: [] }
+    nodes:
+      triage: { choice: quote, fields: { contractor: Heat Co, urgency: urgent } }
+    expect:
+      path: [asset, others, keep, triage, set]
+      records: { building-work: [ { id: BWRK-1, status: quoting, urgency: urgent, contractor: Heat Co, equipment: EQP-1, photo: inbox/buildings/a.jpg } ] }
+  - name: left as reported when nobody decides
+    inputs: { what: Door sticks, location: Hall }
+    records: { building-work: [ { title: "Hall: light out", location: hall } ] }
+    expect:
+      records: { building-work: [ { id: BWRK-2, status: reported } ] }
+  - name: not a fault, with why
+    inputs: { what: Noise, location: Roof }
+    records: { building-work: [] }
+    nodes:
+      triage: { choice: not, fields: { note: The wind } }
+    expect:
+      records: { building-work: [ { id: BWRK-1, status: declined, note: The wind } ] }

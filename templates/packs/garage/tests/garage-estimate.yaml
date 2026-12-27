@@ -1,0 +1,63 @@
+version: 1
+cases:
+  - name: a first estimate is agreed, and only then are parts listed to order
+    now: 2027-03-01T09:00
+    inputs: { job: JOB-1 }
+    records:
+      vehicle: [ { registration: AB1, customer: Kim, phone: "555" } ]
+      garage-job: [ { title: "AB1: brakes", vehicle: VEH-1 } ]
+    nodes:
+      price: { choice: price, fields: { lines: [ { item: Brake pads, amount: 80 }, { item: Labour, amount: 60 } ], parts: [ { part: Front pads, quantity: 2 } ], promised_on: "2027-03-05" } }
+      answer: { choice: agreed, fields: { how: "Kim, by phone" } }
+    expect:
+      path: [get, car, price, sum, save, answer, agreed, yes_note, order]
+      outputs: { total: 140, choice: agreed }
+      records:
+        garage-job: [ { id: JOB-1, status: agreed, total: 140, agreed_total: 140, agreed_on: "2027-03-01", promised_on: "2027-03-05" } ]
+        garage-part: [ { id: PART-1, job: JOB-1, status: to-order, quantity: 2 } ]
+  - name: with no answer the job waits and nothing is ordered
+    inputs: { job: JOB-1 }
+    records: { vehicle: [ { registration: AB1 } ], garage-job: [ { title: A, vehicle: VEH-1 } ], garage-part: [] }
+    nodes:
+      price: { choice: price, fields: { lines: [ { item: Labour, amount: 60 } ], parts: [ { part: Pads } ] } }
+    expect:
+      skipped: [agreed, order, declined]
+      records: { garage-job: [ { id: JOB-1, status: waiting } ], garage-part: [] }
+  - name: a no to the first estimate declines the job
+    inputs: { job: JOB-1 }
+    records: { vehicle: [ { registration: AB1 } ], garage-job: [ { title: A, vehicle: VEH-1 } ] }
+    nodes:
+      price: { choice: price, fields: { lines: [ { item: Labour, amount: 60 } ] } }
+      answer: { choice: declined, fields: { how: Kim said no } }
+    expect:
+      path: [answer, declined, no_note]
+      records: { garage-job: [ { id: JOB-1, status: declined, total: 60 } ] }
+  - name: a price that went up is asked again, and a no leaves the agreed work
+    inputs: { job: JOB-1 }
+    records:
+      vehicle: [ { registration: AB1 } ]
+      garage-job: [ { title: A, vehicle: VEH-1, status: agreed, total: 60, agreed_total: 60, lines: [ { item: Labour, amount: 60 } ], agreed_lines: [ { item: Labour, amount: 60 } ] } ]
+    nodes:
+      price: { choice: price, fields: { lines: [ { item: Labour, amount: 60 }, { item: Exhaust, amount: 200 } ], parts: [ { part: Exhaust } ] } }
+      answer: { choice: declined, fields: { how: Kim by text } }
+    expect:
+      path: [save, answer, declined]
+      skipped: [order]
+      records: { garage-job: [ { id: JOB-1, status: agreed, total: 60, agreed_total: 60 } ] }
+  - name: a price that did not go up needs no new yes
+    inputs: { job: JOB-1 }
+    records:
+      vehicle: [ { registration: AB1 } ]
+      garage-job: [ { title: A, vehicle: VEH-1, status: agreed, agreed_total: 100 } ]
+    nodes:
+      price: { choice: price, fields: { lines: [ { item: Labour, amount: 90 } ], parts: [ { part: Clip } ] } }
+    expect:
+      path: [save, same_price, cleared]
+      skipped: [answer]
+      records: { garage-job: [ { id: JOB-1, status: agreed, agreed_total: 100, total: 90 } ], garage-part: [ { id: PART-1, part: Clip } ] }
+  - name: not priced yet changes nothing
+    inputs: { job: JOB-1 }
+    records: { vehicle: [ { registration: AB1 } ], garage-job: [ { title: A, vehicle: VEH-1 } ] }
+    expect:
+      skipped: [sum, save, answer]
+      records: { garage-job: [ { id: JOB-1, status: new } ] }

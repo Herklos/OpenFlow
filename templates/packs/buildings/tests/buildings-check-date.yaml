@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: one record for the date
+    inputs: { equipment: EQP-1, "on": "2027-04-01" }
+    records: { building-equipment: [ { title: Lift, check_from: "2027-01-01", check_every: 3 months } ], building-check: [] }
+    expect:
+      path: [get, have, make]
+      records: { building-check: [ { id: BCHK-1, equipment: EQP-1, due_on: "2027-04-01", status: due } ] }
+  - name: equipment out of use gets none
+    inputs: { equipment: EQP-1, "on": "2027-04-01" }
+    records: { building-equipment: [ { title: Lift, check_from: "2027-01-01", check_every: month, status: out } ], building-check: [] }
+    expect:
+      skipped: [make]

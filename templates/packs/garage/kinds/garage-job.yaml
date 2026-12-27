@@ -1,0 +1,26 @@
+version: 1
+title: Jobs
+prefix: JOB
+personal: [title, body]
+keep_for: 2190d   # set what your law asks you to keep
+statuses:
+  - { id: new, title: To estimate }
+  - { id: waiting, title: Waiting for the customer }
+  - { id: agreed, title: "Agreed, to do" }
+  - { id: ready, title: Ready to collect }
+  - { id: collected, done: true }
+  - { id: declined, done: true }
+fields:
+  vehicle: { type: link, kind: vehicle }
+  complaint: { type: string, title: What is wrong, format: multiline, personal: true }
+  damage: { type: string, title: Condition on arrival, format: multiline, personal: true }
+  photos: { type: json, format: list, personal: true }
+  lines: { type: json, title: Estimate lines }
+  total: { type: number, title: Estimate, format: money, unit: EUR, min: 0 }
+  agreed_lines: { type: json, title: Agreed lines }
+  agreed_total: { type: number, title: Agreed, format: money, unit: EUR, min: 0 }
+  agreed_on: { type: string, title: Agreed on, format: date }
+  agreed_how: { type: string, title: Who agreed and how, personal: true }
+  parts_needed: { type: json, title: Parts to order once agreed }
+  promised_on: { type: string, title: Promised for, format: date, deadline: true }
+  done_note: { type: string, title: Work done, format: multiline }

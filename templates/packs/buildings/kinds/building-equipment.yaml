@@ -1,0 +1,21 @@
+# Plant, installations and meters. With `check_from` and `check_every`, each check date gets a record of its
+# own (building-check). What is checked, how often and by whom is what you write from your contracts and the
+# law of your place: OpenFlow decides none of it.
+version: 1
+title: Equipment and meters
+prefix: EQP
+statuses:
+  - { id: active, title: In use }
+  - { id: out, title: Out of use }
+  - { id: removed, done: true }
+fields:
+  type: { type: string, enum: [equipment, meter], default: equipment }
+  building: { type: string }
+  location: { type: string }
+  contractor: { type: string }
+  check_what: { type: string, title: What each check covers, format: multiline }
+  check_from: { type: string, title: First check date, format: date }
+  check_every: { type: string, title: Checked every, enum: [day, week, "2 weeks", month, "3 months", year] }
+  unit: { type: string, title: Meter unit (kWh or m3) }
+  alert_percent: { type: number, title: Ask when use per day changes by more than (percent), min: 1 }
+repeat: { from: check_from, every: check_every }

@@ -1,0 +1,23 @@
+# Service and inspection dates. A record with `first_on` and `every` stands for one that comes round;
+# garage-due-date makes a record of each date, linked by `series`. A one-off takes `due_on` alone.
+# Take the dates from the vehicle's papers or the maker: OpenFlow works out none.
+version: 1
+title: Service and inspection dates
+prefix: VDUE
+statuses:
+  - { id: open }
+  - { id: booked }
+  - { id: done, done: true }
+  - { id: stopped, done: true }
+fields:
+  vehicle: { type: link, kind: vehicle }
+  type: { type: string, enum: [service, inspection], default: service }
+  due_on: { type: string, title: Due, format: date, deadline: true }
+  booked_on: { type: string, title: Booked for, format: date }
+  first_on: { type: string, title: First date of a repeating one, format: date }
+  every: { type: string, title: Every, enum: [month, "3 months", year] }
+  until: { type: string, title: Last date, format: date }
+  series: { type: link, kind: vehicle-date, title: Comes round from }
+  date_of: { type: string, title: Date of }
+  asked_on: { type: string, title: Last asked, format: date }
+repeat: { from: first_on, every: every, until: until }

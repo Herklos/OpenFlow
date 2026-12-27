@@ -1,0 +1,16 @@
+version: 1
+title: Parts to order
+prefix: PART
+statuses:
+  - { id: to-order, title: To order }
+  - { id: ordered }
+  - { id: arrived, done: true }
+  - { id: cancelled, done: true }
+fields:
+  job: { type: link, kind: garage-job }
+  part: { type: string }
+  quantity: { type: number, min: 1 }
+  supplier: { type: string }
+  ordered_on: { type: string, title: Ordered on, format: date }
+  expected_on: { type: string, title: Expected, format: date, deadline: true }
+  asked_on: { type: string, title: Last asked, format: date }

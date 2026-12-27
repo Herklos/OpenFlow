@@ -1,0 +1,84 @@
+version: 1
+title: Checks due
+description: Each working day, ask about checks that are due, with their report file. Faults found become a fault record. A check is not done until its report file is in the project.
+triggers:
+  - { type: schedule, cron: "0 8 * * 1-5" }
+# A check asked about is asked again after three days.
+nodes:
+  due:
+    type: record
+    action: find
+    kind: building-check
+    where: "record.status == 'due' && record.due_on && record.due_on <= today() && (!record.asked_on || record.asked_on <= add_days(today(), -3))"
+    sort: due_on
+  assets: { type: record, action: find, kind: building-equipment, limit: 2000 }
+  mark: { type: record, action: update, kind: building-check, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    for_each: { items: nodes.due.output, max_parallel: 30 }
+    prompt: |
+      {{ item.id }} {{ item.title }}{{ item.fields.due_on < today() ? ' (LATE)' : '' }}.
+      {{ where(nodes.assets.output, 'id', item.fields.equipment)[0].fields.location }} {{ where(nodes.assets.output, 'id', item.fields.equipment)[0].fields.contractor }}
+      {{ where(nodes.assets.output, 'id', item.fields.equipment)[0].fields.check_what }}
+    fields:
+      report: { type: string, title: "Report file (such as inbox/buildings/reports/lift-march.pdf)" }
+      note: { type: string, title: "Faults found, or why it did not happen", format: multiline }
+      move_to: { type: string, title: New date, format: date }
+    options:
+      - { id: done, label: "Done, nothing found", requires: [report] }
+      - { id: faults, label: "Done, faults found", requires: [report, note] }
+      - { id: moved, label: Another day, requires: [move_to] }
+      - { id: skipped, label: Not done, requires: [note] }
+      - { id: later, label: Not yet, recommended: true }
+  # A path with no file behind it leaves the check open.
+  reports:
+    type: file
+    action: list
+    glob: "{{ nodes.ask.output[index].fields.report }}"
+    for_each: { items: nodes.due.output, max_parallel: 4, when: "nodes.ask.output[index].choice == 'done' || nodes.ask.output[index].choice == 'faults'" }
+  update:
+    type: record
+    action: update
+    kind: building-check
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1, when: "nodes.ask.output[index].choice != 'later' && !((nodes.ask.output[index].choice == 'done' || nodes.ask.output[index].choice == 'faults') && len(nodes.reports.output[index]) == 0)" }
+    fields:
+      status: "{{ nodes.ask.output[index].choice == 'moved' ? null : nodes.ask.output[index].choice }}"
+      done_on: "{{ nodes.ask.output[index].choice == 'done' || nodes.ask.output[index].choice == 'faults' ? today() : null }}"
+      report: "{{ nodes.ask.output[index].fields.report }}"
+      note: "{{ nodes.ask.output[index].fields.note }}"
+      due_on: "{{ nodes.ask.output[index].choice == 'moved' ? nodes.ask.output[index].fields.move_to : null }}"
+      asked_on: "{{ nodes.ask.output[index].choice == 'moved' ? '' : null }}"
+  missing:
+    type: record
+    action: note
+    kind: building-check
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1, when: "(nodes.ask.output[index].choice == 'done' || nodes.ask.output[index].choice == 'faults') && len(nodes.reports.output[index]) == 0" }
+    text: "Not marked done: there is no file {{ nodes.ask.output[index].fields.report }}."
+  unmark:
+    type: record
+    action: update
+    kind: building-check
+    record: "{{ item.id }}"
+    for_each: { items: nodes.due.output, max_parallel: 1, when: "(nodes.ask.output[index].choice == 'done' || nodes.ask.output[index].choice == 'faults') && len(nodes.reports.output[index]) == 0" }
+    fields: { asked_on: "" }
+  fault:
+    type: record
+    action: create
+    kind: building-work
+    for_each: { items: nodes.due.output, max_parallel: 1, when: "nodes.ask.output[index].choice == 'faults' && len(nodes.reports.output[index]) > 0" }
+    fields:
+      title: "Found at the check: {{ item.title }}"
+      equipment: "{{ item.fields.equipment }}"
+      location: "{{ where(nodes.assets.output, 'id', item.fields.equipment)[0].fields.location }}"
+      contractor: "{{ where(nodes.assets.output, 'id', item.fields.equipment)[0].fields.contractor }}"
+      respond_by: "{{ add_days(today(), 7) }}"
+    body: "{{ nodes.ask.output[index].fields.note }}"
+edges:
+  - due -> assets -> mark -> ask -> reports
+  - reports -> update -> fault
+  - reports -> missing -> unmark
+outputs:
+  asked: len(nodes.due.output)
+  no_report: "join(pluck(where(nodes.missing.output, 'kind', 'building-check'), 'id'), ', ')"

@@ -1,0 +1,16 @@
+version: 1
+title: Checks by date
+prefix: BCHK
+statuses:
+  - { id: due }
+  - { id: done, title: Done, done: true }
+  - { id: faults, title: Done with faults, done: true }
+  - { id: skipped, done: true }
+fields:
+  equipment: { type: link, kind: building-equipment }
+  due_on: { type: string, title: Due, format: date, deadline: true }
+  done_on: { type: string, title: Done on, format: date }
+  report: { type: string, title: Report file }
+  note: { type: string, format: multiline }
+  date_of: { type: string, title: Date of }
+  asked_on: { type: string, title: Last asked, format: date }

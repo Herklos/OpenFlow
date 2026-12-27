@@ -1,0 +1,31 @@
+version: 1
+cases:
+  - name: approved after a person checked the figures
+    now: 2027-03-02T09:00
+    inputs: { work: BWRK-1, path: inbox/buildings/quotes/BWRK-1.pdf }
+    records: { building-work: [ { title: Boiler leak, status: quoting } ] }
+    nodes:
+      doc: { output: { text: "Total 420", scanned: false } }
+      read: { output: { contractor: Heat Co, amount: 420, work: New valve } }
+      approve: { choice: approve, fields: { contractor: Heat Co, amount: 420 } }
+    expect:
+      path: [get, doc, read, approve, approved]
+      records: { building-work: [ { id: BWRK-1, status: ordered, approved_amount: 420, approved_on: "2027-03-02" } ] }
+  - name: an unreadable amount is left for the person and the quote waits
+    inputs: { work: BWRK-1, path: inbox/buildings/quotes/BWRK-1.jpg }
+    records: { building-work: [ { title: Boiler leak, status: quoting } ] }
+    nodes:
+      doc: { output: { text: "", scanned: true } }
+      read: { output: { contractor: Heat Co, amount: 0, uncertain: [amount], concerns: The total is smudged } }
+    expect:
+      path: [approve, waiting]
+      skipped: [approved]
+      records: { building-work: [ { id: BWRK-1, status: to-approve } ] }
+  - name: refused with a reason
+    inputs: { work: BWRK-1, path: inbox/buildings/quotes/BWRK-1.pdf }
+    records: { building-work: [ { title: Boiler leak, status: to-approve } ] }
+    nodes:
+      approve: { choice: refuse, fields: { why: Too high } }
+    expect:
+      path: [approve, refused]
+      records: { building-work: [ { id: BWRK-1, status: to-approve } ] }

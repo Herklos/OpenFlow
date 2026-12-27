@@ -1,0 +1,59 @@
+version: 1
+title: Finish a job and hand over
+description: Say what was done and that the vehicle is ready or collected. Work with no recorded agreement, or that costs more than was agreed, is not marked done.
+inputs:
+  job: { type: string, title: Job, kind: garage-job, when: "record.status == 'agreed' || record.status == 'ready'", required: true }
+one_at_a_time: "{{ inputs.job }}"
+nodes:
+  get: { type: record, action: get, kind: garage-job, record: "{{ inputs.job }}", required: true }
+  car: { type: record, action: get, kind: vehicle, record: "{{ nodes.get.output.fields.vehicle }}" }
+  unagreed:
+    type: set
+    values:
+      text: "{{ inputs.job }} has no agreement to finish: its status is {{ nodes.get.output.status }}. Run garage-estimate and write down the customer's answer first."
+  parts: { type: record, action: find, kind: garage-part, where: "record.job == inputs.job && (record.status == 'to-order' || record.status == 'ordered')" }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.job }} {{ nodes.get.output.title }}, agreed {{ money(nodes.get.output.fields.agreed_total, 'EUR') }} on {{ day(nodes.get.output.fields.agreed_on) }}:
+      {{ lines(nodes.get.output.fields.agreed_lines, '- {item}: {amount:money EUR}') }}
+      {{ len(nodes.parts.output) > 0 ? 'STILL OPEN PARTS: ' + join(pluck(nodes.parts.output, 'title'), '; ') + '.' : '' }}
+      If it costs more than this, choose "It costs more" and ask the customer before you finish.
+      {{ nodes.get.output.status == 'ready' ? 'It is marked ready: has it been collected?' : '' }}
+    fields:
+      done_note: { type: string, title: What was done, format: multiline, default: "{{ nodes.get.output.fields.done_note }}" }
+      mileage: { type: number, title: Mileage now, min: 0 }
+    options:
+      - { id: ready, label: "Done, ready to collect", when: "nodes.get.output.status == 'agreed'", requires: [done_note] }
+      - { id: collected, label: Collected, requires: [done_note] }
+      - { id: more, label: It costs more }
+      - { id: later, label: Not yet, recommended: true }
+  done:
+    type: record
+    action: update
+    kind: garage-job
+    record: "{{ inputs.job }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'ready' ? 'ready' : 'collected' }}"
+      done_note: "{{ nodes.ask.output.fields.done_note }}"
+  miles:
+    type: record
+    action: update
+    kind: vehicle
+    record: "{{ nodes.get.output.fields.vehicle }}"
+    fields: { mileage: "{{ nodes.ask.output.fields.mileage }}" }
+  more:
+    type: set
+    values:
+      text: "Nothing marked done. Run garage-estimate with job={{ inputs.job }}: add the extra lines and ask the customer."
+edges:
+  - get -> car
+  - { from: car, to: parts, when: "nodes.get.output.status == 'agreed' || nodes.get.output.status == 'ready'" }
+  - { from: car, to: unagreed, when: "nodes.get.output.status != 'agreed' && nodes.get.output.status != 'ready'" }
+  - parts -> ask
+  - { from: ask, to: done, when: "output.choice == 'ready' || output.choice == 'collected'" }
+  - { from: done, to: miles, when: "nodes.ask.output.fields.mileage != null && nodes.get.output.fields.vehicle" }
+  - { from: ask, to: more, when: "output.choice == 'more'" }
+outputs:
+  choice: nodes.ask.output.choice
+  problem: or(nodes.unagreed.output.text, nodes.more.output.text)

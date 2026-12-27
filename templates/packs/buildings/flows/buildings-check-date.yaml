@@ -1,0 +1,25 @@
+version: 1
+title: One check date
+description: Make the record of one check date of a piece of equipment, two weeks ahead. buildings-checks asks about it when it is due.
+inputs:
+  equipment: { type: string, title: Equipment, kind: building-equipment, when: "record.check_from", required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: building-equipment, before: 14d, inputs: { equipment: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: building-equipment, record: "{{ inputs.equipment }}", required: true }
+  have: { type: record, action: find, kind: building-check, where: "record.date_of == inputs.equipment + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: building-check
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      equipment: "{{ inputs.equipment }}"
+      due_on: "{{ inputs.on }}"
+      date_of: "{{ inputs.equipment }} {{ inputs.on }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.check_from && nodes.get.output.status == 'active'" }
+outputs:
+  made: nodes.make.output.id

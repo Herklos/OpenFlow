@@ -1,0 +1,14 @@
+version: 1
+title: Meter readings
+prefix: RDG
+statuses:
+  - { id: recorded, done: true }
+fields:
+  meter: { type: link, kind: building-equipment }
+  "on": { type: string, title: Read on, format: date }
+  value: { type: number, title: Reading, min: 0 }
+  used: { type: number, title: Used since the reading before }
+  days: { type: number, title: Days since the reading before }
+  per_day: { type: number, title: Used per day }
+  photo: { type: string, title: Photo of the meter }
+  note: { type: string, title: Why it is unusual, format: multiline }
