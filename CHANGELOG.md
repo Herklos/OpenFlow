@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 - 2026-12-27
 
 ### Added
 - `max_cost_usd` on agent and chat nodes: the most one attempt may cost.

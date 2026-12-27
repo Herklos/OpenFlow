@@ -25,10 +25,11 @@ async function fake(t: TestContext, end: { idle: object; text?: string; hang?: b
       emit("session.tool.called", { id: "c1", input: { command: "ls" } })
       emit("session.text.ended", { text: "working" })
       emit("session.usage.updated", { cost: 0.0394, tokens: { input: 200, output: 9, reasoning: 1, cache: { read: 27, write: 3 } } })
-      if (end.cut) emit("session.step.started", {})
-      if (end.cut === "ended") emit("session.step.ended", {})
+      // The order of opencode 2.6.7: a request that goes out is not told, its step starts with the answer.
+      if (end.cut) for (const type of ["session.execution.started", "session.step.started", "session.step.streamed"]) emit(type, {})
+      if (end.cut) emit("session.step.ended", { finish: end.cut === "open" ? "tool-calls" : "stop" })
       emit("permission.asked", { id: "per_1", action: "shell" })
-      emit("session.execution.succeeded", {})
+      if (!end.cut) emit("session.execution.succeeded", {})
       send({ data: { id: "msg_1" } })
     } else if (path.endsWith("/wait")) { if (!end.hang) setTimeout(() => { res.writeHead(204); res.end() }, 30) }
     else if (path.endsWith("/context")) {

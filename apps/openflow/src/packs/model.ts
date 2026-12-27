@@ -37,10 +37,10 @@ export function filesText(plan: PackPlanPayload): string {
 }
 
 const GROUPS: [string, string[]][] = [
-  ["Customers and sales", ["sales", "marketing", "support", "ecommerce", "community", "hospitality", "logistics"]],
+  ["Customers and sales", ["sales", "marketing", "support", "ecommerce", "community", "hospitality", "garage", "logistics"]],
   ["Making and publishing", ["product", "content", "journalism", "research", "data", "automation", "translation", "production", "laboratory", "manufacturing quality", "agriculture"]],
-  ["Running an organization", ["finance", "procurement", "legal", "people", "operations", "security", "property", "construction", "insurance", "nonprofit", "health", "public"]],
-  ["Learning, events and home", ["education", "events", "personal", "household"]],
+  ["Running an organization", ["finance", "procurement", "legal", "people", "operations", "security", "property", "buildings", "construction", "insurance", "nonprofit", "association", "health", "veterinary", "public"]],
+  ["Learning, events and home", ["education", "library", "events", "personal", "household"]],
 ]
 
 /** What is in the project first, then the rest by kind of work. The order inside a group is the one given. */

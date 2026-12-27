@@ -14,7 +14,7 @@ nodes:
     access: none
     model: writer
     prompt_file: library-describe.md
-    attach: { files: ["{{ nodes.scan.output.scanned ? inputs.path : '' }}", "{{ nodes.scan.artifacts }}"] }
+    attach: { files: ["{{ nodes.scan.output.scanned ? inputs.path : '' }}", "{{ nodes.scan.artifacts }}"], unsupported: skip }
     output:
       type: object
       required: [title, description]

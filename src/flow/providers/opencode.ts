@@ -222,14 +222,13 @@ export class OpencodeProvider implements AgentProvider {
       const sid = data?.sessionID ?? data?.form?.sessionID
       if (!mine.has(sid)) return
       onEvent({ kind: "activity", text: "" })
+      meter?.see(sid, type, data)
       if (sid === session && /^session\.execution\.(succeeded|failed|interrupted)$/.test(type)) { catchUp(); finish() }
       else if (type === "session.text.started") writing = sid === session
       else if (type === "session.text.ended") {
         if (data.text) onEvent({ kind: "text", text: data.text, session })
         if (sid === session) catchUp()
       } else if (type === "session.retry.scheduled") onEvent({ kind: "status", text: refusedLine(data), session })
-      else if (type === "session.step.started") meter?.begin(sid)
-      else if (type === "session.step.ended" || type === "session.step.failed") meter?.end(sid)
       else if (type === "session.usage.updated" && meter) {
         const usage = meter.set(sid, totalOf(data))
         onEvent({ kind: "status", text: usageLine(usage), session, usage })

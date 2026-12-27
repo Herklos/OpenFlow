@@ -4,9 +4,9 @@ cases:
     now: 2027-03-01T07:00
     records: { kitchen-stock: [ { title: Flour, quantity: 2, lowest: 5, order_quantity: 20, unit: kg, supplier: Mill }, { title: Eggs, quantity: 100, lowest: 30, supplier: Farm }, { title: Yeast, quantity: 0, lowest: 1, order_quantity: 2, supplier: Mill } ] }
     nodes:
-      order: { choice: sent, fields: { message: "Flour 20 kg", supplier: Mill } }
+      order: { choice: sent, fields: { message: "Flour 20 kg" } }
     expect:
-      path: [low, mark, groups, order, approved, ordered]
+      path: [low, mark, groups, order, sent, ordered]
       outputs: { low: 2 }
       records: { kitchen-stock: [ { id: KSTK-1, status: on-order, ordered: 20 }, { id: KSTK-2, status: stocked }, { id: KSTK-3, status: on-order } ] }
   - name: not now keeps it in stock and does not ask again tomorrow

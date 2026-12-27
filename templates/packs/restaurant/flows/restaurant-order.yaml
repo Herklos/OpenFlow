@@ -18,21 +18,20 @@ nodes:
     for_each: { items: nodes.groups.output.list, max_parallel: 20 }
     prompt: |
       Order from {{ or(item[0].fields.supplier, 'no supplier named') }}. What is left:
-      {{ lines(item, '{id} {title}: left {fields.quantity} {fields.unit}, usual order {fields.order_quantity}') }}
+      {{ lines(item, '{id} {title}: left {fields.quantity|not counted} {fields.unit}, usual order {fields.order_quantity|not set}') }}
       Edit the order, send it yourself, then say so.
     fields:
-      message: { type: string, title: The order, format: multiline, default: "{{ lines(item, '{title}: {fields.order_quantity} {fields.unit}') }}" }
-      supplier: { type: string, title: Supplier, default: "{{ or(item[0].fields.supplier, 'no supplier named') }}" }
+      message: { type: string, title: The order, format: multiline, default: "{{ lines(item, '{title}: {fields.order_quantity|how many?} {fields.unit}') }}" }
     options:
-      - { id: sent, label: I sent this order, requires: [message, supplier] }
+      - { id: sent, label: I sent this order, requires: [message] }
       - { id: later, label: Not now, recommended: true }
-  approved: { type: set, values: { suppliers: "{{ pluck(where(nodes.order.output, 'choice', 'sent'), 'fields.supplier') }}" } }
+  sent: { type: set, for_each: { items: nodes.groups.output.list }, values: { ids: "{{ nodes.order.output[index].choice == 'sent' ? join(pluck(item, 'id'), ' ') : '' }}" } }
   ordered:
     type: record
     action: update
     kind: kitchen-stock
     record: "{{ item.id }}"
-    for_each: { items: nodes.low.output, max_parallel: 1, when: "or(item.fields.supplier, 'no supplier named') in nodes.approved.output.suppliers" }
+    for_each: { items: nodes.low.output, max_parallel: 1, when: "item.id in split(join(pluck(nodes.sent.output, 'ids'), ' '), ' ')" }
     fields: { status: on-order, ordered: "{{ item.fields.order_quantity }}", ordered_on: "{{ today() }}" }
   due:
     type: record
@@ -65,7 +64,7 @@ nodes:
       asked_on: "{{ null }}"
       chased_on: "{{ null }}"
 edges:
-  - low -> mark -> groups -> order -> approved -> ordered
+  - low -> mark -> groups -> order -> sent -> ordered
   - due -> chase -> arrived -> receive
 outputs:
   low: len(nodes.low.output)

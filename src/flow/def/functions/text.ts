@@ -16,7 +16,7 @@ export function money(amount: number, currency: Json): string {
   return code || given ? `${text} ${code || given.slice(0, 20)}` : text
 }
 
-const PLACEHOLDER = /\{(\.|[A-Za-z_][A-Za-z0-9_.-]*)(?::(date|money(?: +[A-Za-z_][A-Za-z0-9_.-]*)?))?\}/g
+const PLACEHOLDER = /\{(\.|[A-Za-z_][A-Za-z0-9_.-]*)(?::(date|money(?: +[A-Za-z_][A-Za-z0-9_.-]*)?))?(?:\|([^{}|\r\n]*))?\}/g
 
 /** What cannot be read as asked is written as it is: a list of an agent's answers must not fail a node. */
 function written(value: Json, how: string | undefined, read: (key: string) => Json): string {
@@ -30,12 +30,12 @@ function written(value: Json, how: string | undefined, read: (key: string) => Js
   return money(value, CURRENCY.test(unit) || !unit ? unit : read(unit))
 }
 
-/** `{name}` takes a key of the item, `{.}` the item itself. Each item stays on one line. */
+/** `{name}` takes a key of the item, `{.}` the item itself, `{name|none}` says what stands for an empty one. Each item stays on one line. */
 export function lines(items: Json[], template: string, pick: (item: Json, key: string) => Json): string {
   let out = ""
   for (const [i, item] of items.entries()) {
     const read = (key: string) => (key === "." ? item : pick(item, key))
-    const line = template.replace(PLACEHOLDER, (_, key: string, how: string | undefined) => written(read(key), how, read).replace(/\s*[\r\n]+\s*/g, " "))
+    const line = template.replace(PLACEHOLDER, (_, key: string, how: string | undefined, instead = "") => written(read(key), how, read).replace(/\s*[\r\n]+\s*/g, " ") || instead)
     out += i ? `\n${line}` : line
     if (out.length > MAX_TEXT) throw new ExprError("lines() gives a result that is too large")
   }

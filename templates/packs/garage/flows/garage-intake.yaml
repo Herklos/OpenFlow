@@ -62,7 +62,7 @@ nodes:
     access: none
     model: writer
     prompt_file: garage-photos.md
-    attach: ["{{ inputs.photos }}"]
+    attach: { files: ["{{ inputs.photos }}"], unsupported: skip }
     output:
       type: object
       required: [condition]

@@ -138,7 +138,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `md_table(rows)`, `md_table(rows, columns)` | a list of maps as a Markdown table, for a document |
 | `is_workday(d)`, `add_workdays(d, n)`, `workdays_between(a, b)` | by `calendar:` of the config (else Monday to Friday); `add_workdays` keeps the time of day, and `workdays_between` counts after `a` up to `b`, so it undoes it |
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
-| `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026` |
+| `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026`, `{name|none}` what to write for an empty one |
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
 | `matches(kind, {email, phone, name})` | the records that may be about that person, see One person in two records |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |

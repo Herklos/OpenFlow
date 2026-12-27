@@ -19,7 +19,7 @@ export const totalOf = ({ cost, tokens: t }: any): Total => ({
 export class Meter {
   private sessions = new Map<string, Total>()
   private before: Total
-  private open = new Map<string, number>()
+  private open = new Map<string, { since: number; until?: number }>()
   private lastInput = new Map<string, number>()
   /** A continued session starts from what it used before. */
   constructor(session?: string, before: Total = NOTHING) {
@@ -32,18 +32,28 @@ export class Meter {
     this.sessions.set(session, total)
     return this.now()
   }
-  /** A request to the model goes out, and ends. */
-  begin(session: string): void { this.open.set(session, Date.now()) }
-  end(session: string): void { this.open.delete(session) }
+  /**
+   * Follows the requests to the model. opencode says nothing when one goes out: that is when the session starts, and
+   * when a step that called tools ends. What a request used is said at the end of its step, after its tools.
+   */
+  see(session: string, type: string, data: { finish?: string; at?: number }): void {
+    const known = this.open.get(session)
+    if (type === "session.execution.started" || (type === "session.step.ended" && data.finish === "tool-calls")) this.open.set(session, { since: Date.now() })
+    else if (type === "session.step.started") { if (!known) this.open.set(session, { since: Date.now() }) }
+    else if (type === "session.step.streamed") { if (known) known.until = Date.now() }
+    else if (type === "session.retry.scheduled") this.open.set(session, { since: data.at ?? Date.now() })
+    else if (/^session\.(step\.(ended|failed)|execution\.(succeeded|failed|interrupted))$/.test(type)) this.open.delete(session)
+  }
   /** What the requests now out have used at a guess. `first`: the input of one with nothing before it. */
   cut(first: number): Cut | undefined {
-    if (!this.open.size) return
     const cut = { input: 0, output: 0 }
-    for (const [session, since] of this.open) {
+    for (const [session, { since, until = Date.now() }] of this.open) {
+      // It waits for its next try: nothing is out.
+      if (since > until) continue
       cut.input += this.lastInput.get(session) ?? first
-      cut.output += Math.round((Date.now() - since) / 1000 * SPEED)
+      cut.output += Math.round((until - since) / 1000 * SPEED)
     }
-    return cut
+    return cut.input ? cut : undefined
   }
   now(): Total {
     const sum = (key: keyof Total) => Math.max(0, [...this.sessions.values()].reduce((all, one) => all + one[key], 0) - this.before[key])

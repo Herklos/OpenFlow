@@ -1,6 +1,6 @@
 # Caps that stop in time, steps that say why they wait, packs that use what 0.19 added (0.20)
 
-The contract for the parts being built from 0.19.0. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. Runs with real models go on beside it and will be described in `docs/REAL-MODELS.md`; what they call for comes first.
+Built in 0.20.0. This was the contract for its parts. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. Runs with real models go on beside it and will be described in `docs/REAL-MODELS.md`; what they call for comes first.
 
 Every key is optional, a flow without it behaves as before except where M says so, and a journal of 0.19 still folds. No new dependency. Everything is tested without a paid model and without the network.
 

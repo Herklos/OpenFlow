@@ -13,6 +13,7 @@ test("lines and money write values for a person", () => {
   is("lines(rows, '- {name}: {price:money EUR} by {due:date}{gone}')", "- Pen: 1,234.50 EUR by 5 Mar 2026\n- Ink: soon by ")
   is("lines(rows, '{price:money currency}|{note}|{ x }')", "1,235 JPY|a b|{ x }\nsoon||{ x }")
   is("lines(['a', 'b'], '* {.}')", "* a\n* b")
+  is("lines(rows, '{name}: {note|no note}, {price:money EUR|free}')", "Pen: a b, 1,234.50 EUR\nInk: no note, soon")
   is("lines(nothing, '{name}')", "")
   is("money(-3, 'EUR')", "-3.00 EUR")
   is("money(nothing, 'EUR')", null)
