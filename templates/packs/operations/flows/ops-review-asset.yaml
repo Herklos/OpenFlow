@@ -38,7 +38,27 @@ nodes:
       - { id: actions, label: "Reviewed, actions needed" }
       - { id: retire, label: Stop using it }
       - { id: later, label: Not reviewed yet, recommended: true }
-  # A high criticality is reviewed every quarter, the rest twice a year. Actions are checked again in 30 days.
+  # A repeating asset has a record for each review date; the oldest open one is what this answers.
+  open: { type: record, action: find, kind: asset-review, where: "record.asset == inputs.asset && record.status == 'open' && record.due <= add_days(today(), 7)", sort: due }
+  close:
+    type: record
+    action: update
+    kind: asset-review
+    record: "{{ nodes.open.output[0].id }}"
+    fields:
+      status: done
+      done_on: "{{ today() }}"
+      result: "{{ nodes.decide.output.choice }}"
+      actions: "{{ nodes.decide.output.fields.actions }}"
+  again:
+    type: record
+    action: create
+    kind: asset-review
+    fields:
+      title: "{{ nodes.get.output.title }}: check the actions"
+      asset: "{{ inputs.asset }}"
+      due: "{{ add_days(today(), 30) }}"
+  # For a single review date: a high criticality is reviewed every quarter, the rest twice a year. Actions are checked again in 30 days.
   reviewed:
     type: record
     action: update
@@ -46,12 +66,15 @@ nodes:
     record: "{{ inputs.asset }}"
     fields:
       reviewed_on: "{{ today() }}"
-      review_due: "{{ add_days(today(), nodes.decide.output.choice == 'actions' ? 30 : nodes.get.output.fields.criticality == 'high' ? 90 : 180) }}"
+      review_due: "{{ nodes.get.output.fields.review_from ? null : add_days(today(), nodes.decide.output.choice == 'actions' ? 30 : nodes.get.output.fields.criticality == 'high' ? 90 : 180) }}"
       review_note: "{{ nodes.decide.output.fields.actions }}"
       status: "{{ nodes.decide.output.choice == 'retire' ? 'retiring' : null }}"
 edges:
   - get -> mark
   - mark -> prepare -> decide
   - { from: decide, to: reviewed, when: "output.choice != 'later'" }
+  - reviewed -> open
+  - { from: open, to: close, when: "len(output) > 0" }
+  - { from: open, to: again, when: "nodes.decide.output.choice == 'actions' && nodes.get.output.fields.review_from" }
 outputs:
   choice: nodes.decide.output.choice

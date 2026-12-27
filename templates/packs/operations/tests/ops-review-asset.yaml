@@ -15,3 +15,14 @@ cases:
       it-asset: [ { title: DB } ]
     expect:
       skipped: [reviewed]
+  - name: a repeating review closes its date and follows up the actions
+    now: 2026-03-02T09:00
+    inputs: { asset: AST-1 }
+    records:
+      it-asset: [ { title: DB, owner: Kim, review_from: 2026-03-01, every: 3 months } ]
+      asset-review: [ { title: "DB, 1 March", asset: AST-1, due: 2026-03-01 } ]
+    nodes:
+      decide: { choice: actions, fields: { actions: Remove one old account (Sam) } }
+    expect:
+      path: [get, mark, prepare, decide, reviewed, open, close, again]
+      records: { asset-review: [ { id: ASRV-1, status: done, result: actions }, { id: ASRV-2, due: 2026-04-01 } ] }

@@ -1,0 +1,25 @@
+version: 1
+title: One review date
+description: Make the record of one review date of an asset, six days ahead. ops-reviews asks for the review.
+inputs:
+  asset: { type: string, title: Asset, kind: it-asset, when: "record.review_from", required: true }
+  "on": { type: string, title: Review date, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: it-asset, before: 6d, inputs: { asset: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: it-asset, record: "{{ inputs.asset }}", required: true }
+  have: { type: record, action: find, kind: asset-review, where: "record.date_of == inputs.asset + ' ' + inputs.on" }
+  make:
+    type: record
+    action: create
+    kind: asset-review
+    fields:
+      title: "{{ nodes.get.output.title }}, {{ day(inputs.on) }}"
+      asset: "{{ inputs.asset }}"
+      due: "{{ inputs.on }}"
+      date_of: "{{ inputs.asset }} {{ inputs.on }}"
+edges:
+  - get -> have
+  - { from: have, to: make, when: "len(output) == 0 && nodes.get.output.fields.review_from && nodes.get.output.status != 'retired'" }
+outputs:
+  made: nodes.make.output.id

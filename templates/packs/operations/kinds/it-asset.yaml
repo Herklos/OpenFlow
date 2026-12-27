@@ -1,4 +1,6 @@
-# Systems, devices and vendors. `review_due` starts the access review (systems, devices) or vendor review.
+# Systems, devices and vendors. With `review_from` and `every`, each review date gets a record of its own
+# (asset-review), so that "was it reviewed in March" has an answer. `review_due` is for a single review; an asset
+# that moved it on before 1.1 is turned over by the flow ops-repeats.
 version: 1
 title: Assets
 prefix: AST
@@ -18,3 +20,7 @@ fields:
   reviewed_on: { type: string, format: date }
   review_note: { type: string, format: multiline }
   asked_on: { type: string, title: Review last asked, format: date }
+  review_from: { type: string, title: First review of a repeating one, format: date }
+  every: { type: string, title: "Review every (month, 3 months, 6 months, year)" }
+  repeat_asked_on: { type: string, title: Asked about repeating, format: date }
+repeat: { from: review_from, every: every }

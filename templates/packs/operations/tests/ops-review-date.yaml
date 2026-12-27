@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: a review date gets its record
+    inputs: { asset: AST-1, "on": "2027-03-01" }
+    records: { it-asset: [ { title: DB, review_from: "2027-03-01", every: 3 months } ] }
+    expect:
+      path: [get, have, make]
+      records: { asset-review: [ { id: ASRV-1, asset: AST-1, due: "2027-03-01", status: open } ] }
+  - name: not made twice
+    inputs: { asset: AST-1, "on": "2027-03-01" }
+    records: { it-asset: [ { title: DB, review_from: "2027-03-01", every: year } ], asset-review: [ { title: x, date_of: "AST-1 2027-03-01", status: done } ] }
+    expect:
+      skipped: [make]

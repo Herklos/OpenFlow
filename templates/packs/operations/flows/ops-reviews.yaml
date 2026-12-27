@@ -1,6 +1,6 @@
 version: 1
 title: Start due access and vendor reviews
-description: Each Monday, ask for the review of every asset and vendor whose review date has come.
+description: Each Monday, ask for the review of every asset and vendor whose review date has come, and of every open review date.
 triggers:
   - { type: schedule, cron: "0 9 * * 1" }
 nodes:
@@ -8,14 +8,32 @@ nodes:
     type: record
     action: find
     kind: it-asset
-    where: "record.status != 'retired' && record.review_due && record.review_due <= add_days(today(), 7) && (!record.asked_on || days_between(record.asked_on, today()) >= 14)"
+    where: "record.status != 'retired' && !record.review_from && record.review_due && record.review_due <= add_days(today(), 7) && (!record.asked_on || days_between(record.asked_on, today()) >= 14)"
     sort: review_due
+  dates:
+    type: record
+    action: find
+    kind: asset-review
+    where: "record.status == 'open' && record.due && record.due <= add_days(today(), 7) && (!record.asked_on || days_between(record.asked_on, today()) >= 14)"
+    sort: due
+  mark:
+    type: record
+    action: update
+    kind: asset-review
+    record: "{{ item.id }}"
+    for_each: { items: nodes.dates.output, max_parallel: 1 }
+    fields: { asked_on: "{{ today() }}" }
   review:
     type: flow
     flow: ops-review-asset
     for_each: { items: nodes.due.output, max_parallel: 20, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
     inputs: { asset: "{{ item.id }}" }
+  repeating:
+    type: flow
+    flow: ops-review-asset
+    for_each: { items: nodes.dates.output, max_parallel: 20, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { asset: "{{ item.fields.asset }}" }
 edges:
-  - due -> review
+  - due -> review -> dates -> mark -> repeating
 outputs:
-  due: len(nodes.due.output)
+  due: len(nodes.due.output) + len(nodes.dates.output)

@@ -7,8 +7,19 @@ cases:
     nodes:
       review: { output: { choice: later } }
     expect:
-      path: [due, review]
+      path: [due, review, dates, mark]
       outputs: { due: 1 }
+  - name: an open review date is asked about
+    now: 2026-03-02T09:00
+    records:
+      it-asset: [ { title: DB, review_from: 2026-03-01, every: 3 months } ]
+      asset-review: [ { title: "DB, 1 March", asset: AST-1, due: 2026-03-01 }, { title: "DB, later", asset: AST-1, due: 2026-09-01 } ]
+    nodes:
+      repeating: { output: { choice: later } }
+    expect:
+      path: [due, dates, mark, repeating]
+      outputs: { due: 1 }
+      records: { asset-review: [ { id: ASRV-1, asked_on: 2026-03-02 } ] }
   - name: nothing due
     expect:
       outputs: { due: 0 }
