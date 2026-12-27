@@ -79,7 +79,7 @@ export type RulesPayload = { base: string; rules: (Rule & { today: number })[]; 
  */
 export type SaveRulesBody = { base: string; rules: { at?: number; name?: string; flow: string; node: string; when?: string; choose: string; max_per_day?: number; allow_writes?: boolean }[] }
 export type { EvalGesture, EvalProgress, Rule }
-export type { EvalAttempt, EvalCell, EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
+export type { Added, CaseDraftPayload, EvalAttempt, EvalCell, EvalCheck, EvalResult, EvalSummary } from "../evals/types.ts"
 
 /**
  * GET /api/flow/needs : human nodes and interrupted nodes, oldest first. A question with `show` has

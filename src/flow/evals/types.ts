@@ -89,3 +89,15 @@ export type EvalProgress = {
   /** Why it ended before everything was done. */
   stopped?: string
 }
+
+/** What `eval add` did, or would do. */
+export type Added = {
+  name: string; file: string; case: string; created: boolean; corrected: string[]; verified: boolean
+  /** What the case holds: its inputs and the nodes whose answers it gives. `left_out` is what it does not. */
+  inputs: string[]; nodes: string[]; left_out: string[]
+}
+
+export type CaseHeld = { inputs: Record<string, Json>; nodes?: Record<string, Json>; checks: EvalCheck[]; expected?: Record<string, Json> }
+
+/** GET /api/flow/runs/:run/case/:node?eval=&omit=a,b : the case that the gesture `eval_add` would write. `evals` are those about the same step. */
+export type CaseDraftPayload = Added & { holds: CaseHeld; evals: string[] }

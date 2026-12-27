@@ -2,7 +2,7 @@
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
 import { basename, join } from "node:path"
 import { loadConfig, loadDomains, loadFlow, loadFlows } from "../def/index.ts"
-import { evalPlanReply, evalReply, evalsPayload } from "../evals/web.ts"
+import { caseReply, evalPlanReply, evalReply, evalsPayload } from "../evals/web.ts"
 import { hostStatus } from "../host/index.ts"
 import { createProviders, listSkills } from "../providers/index.ts"
 import { hydrateUpTo, nodeDir } from "../run/journal.ts"
@@ -238,5 +238,6 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     return ok({ events: hydrateUpTo(ctx.root, id!, readEvents(ctx.root, id!, count(query.get("after"), 0)), EVENT_FILES_MAX) })
   }
   if (parts.length === 5 && head === "runs" && tail === "nodes") return nodeRead(existingRun(ctx, id!), parts[3]!, parts[4]!, count(query.get("index")))
+  if (parts.length === 4 && head === "runs" && tail === "case") return caseReply(ctx.root, existingRun(ctx, id!), parts[3]!, query)
   if (parts.length === 3 && head === "runs" && tail === "log") return ok(logPayload(ctx, id!, query))
 }

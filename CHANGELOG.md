@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Web page: Keep as a test case, on a step that asked a model, shows what the case would hold and what was left out as personal, lets the person leave out more, and adds it to an evaluation. `GET /api/flow/runs/:run/case/:node` gives the same draft.
+
 ## 0.19.0 - 2026-12-27
 
 ### Added

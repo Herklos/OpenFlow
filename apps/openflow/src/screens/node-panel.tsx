@@ -21,6 +21,7 @@ import { filesOf } from "./model/files.ts"
 import { decided, NodeOutput } from "./node-output"
 import { RunFiles } from "./run-files"
 import { Attempts, Trouble } from "./run/attempts"
+import { KeepCase } from "./run/keep-case"
 import { ToolCalls } from "./tool-calls"
 
 function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: NeedItem[]): NeedItem[] {
@@ -109,6 +110,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
       {attempts.length && !eachItem && !proposals.length && node.type !== "human" ? (
         <Attempts node={node} state={state} flow={run.flow} now={now} past={past} />
       ) : null}
+      {!past && !eachItem && !proposals.length && node.type === "agent" && state.status === "succeeded" ? <KeepCase run={run} node={node} /> : null}
       {!past && canRetryFrom(run.status) && state.status !== "pending" ? (
         <section>
           <Row gap={8} wrap>
