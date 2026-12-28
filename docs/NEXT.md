@@ -1,43 +1,46 @@
-# Caps that stop in time, steps that say why they wait, packs that use what 0.19 added (0.20)
+# Reviews with one maker, costs known before, agents that see less, a format with fewer gaps (0.22)
 
-Built in 0.20.0. This was the contract for its parts. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins. Runs with real models go on beside it and will be described in `docs/REAL-MODELS.md`; what they call for comes first.
+The contract for the parts being built from 0.21. `docs/FLOWS.md` is the reference: when a part is built its section goes there, and where the two differ, FLOWS.md wins.
 
-Every key is optional, a flow without it behaves as before except where M says so, and a journal of 0.19 still folds. No new dependency. Everything is tested without a paid model and without the network.
+Every key is optional, a flow without it behaves as before except where a part says so, and a journal of 0.21 still folds. No new dependency. Everything is tested without a paid model and without the network.
 
-## M. A cap that stops in time
+## R. Agents that see only what they need
 
-- What a call has used is known after each step of the agent (`usage.json`, the `usage` of an event). When that takes a run budget, a run limit or a daily cap over its figure, the attempt is stopped: the journal gets `attempt_finished` with `status: failed`, code `over_budget`, not counted as a failure and not retried, with its usage and its session; the run pauses with reason `budget` and names the cap and what the agent was doing last.
-- `resume` grants as much again, as today, and starts an attempt that continues the same session, told that it was interrupted and where it was. A provider that can not continue a session starts again, and the pause says so before the person answers.
-- `limits.on_over: stop | finish` in the config, and `on_over` in the budget of a flow. `stop` is the default; `finish` lets the call end, as in 0.19.
-- An attempt that let a write leave is stopped the same way, and is never made again by itself: resume asks first.
-- `max_cost_usd` on an agent or chat node: the same for one attempt.
-- Several attempts at once under one cap: the check uses the sum of all of them, and stops only as many as it needs, the latest started first.
+- `access: { files: [paths] }` on an agent or chat node: it can read these files of the project (templates, globs, folders ending in `/**`) and nothing else. No shell, no edits, no other tool than reading, and never `.flows/secrets.env`. With opencode it is done with permission rules and proven against the real program: a read outside the list is refused, also through a link or `..`. A provider that cannot hold to it (a command) is refused by `validate`. If opencode cannot hold a rule for its search tools, those are denied.
+- An entry that renders to nothing is left out. With none left the agent has no tools, as `access: none`.
+- Steps of the packs and templates that still have every tool: a document that fits a prompt is read by a `file` node before it and the step gets `access: none`; data that is searched or counted gets `access: { files }`; a step that needs the project gets `access: read`; only one that writes files keeps all. A comment in the flow says why when it keeps all.
+- A test lists the agent steps of all packs and templates with full access. Adding one means adding its reason there.
 
-## N. Why a step waits
+## S. A review with one maker
 
-- Event `node_held` `{node, index?, why, for?}` when a step that is due does not start, once per change, never twice for the same reason: `slots` (config `max_executions`), `flow_slots` (`concurrency` of the flow), `cap` (which level), `provider` (suspended). It ends with the next `attempt_started`. A test with 200 waiting items writes no more than one event per node and reason.
-- `NodeState.held?: {why, for?, since}`, in `status`, in the lines of `openflow run`, in the needs of nobody. The page gets it with the run.
-- A run that waits for a place under `max_runs` says so the same way on `RunState.held`.
+- `independent_of: build` stays. `independent_of: { nodes: build, at_least: model }` accepts another model of the same maker; `at_least: maker` never does.
+- `independence: maker | model` in `config.yaml` is what holds when the flow says nothing. Default `maker`.
+- With `model`, the same model is still refused, code `same_model`: through another gateway (`openrouter/x-ai/grok-4.7` and `xai/grok-4.7`), with another `effort`, or as an alias. Two models of unknown makers are accepted when their names differ.
+- What was accepted this way is said: `independence: "model"` on the node's state and in `attempt_finished`, `(another model of the same maker)` in `status`, and in what `openflow run` prints before it starts. `validate` says it as a note, not a warning.
+- `openflow init` and `openflow models pick`, with one maker signed in, take its two best models with tools, set `independence: model` and say what that means and how to go back. With one model only, they say what is missing.
 
-## O. Repeats and checked scans in the packs
+## T. Gaps of the format
 
-- `repeat` and the `occurrence` trigger replace the "next date" that a flow moves on: household (bills, chores), property (rent, inspections), agriculture (jobs), operations (reviews of assets), education (classes), and any other pack where the grep for `next_on`, `every_days`, `repeats` finds one. A record made with the old fields goes on working: the fields stay, a flow of the pack turns them once, with a person's yes, and says what it changed.
-- What is done on a date is kept as a record or a note of that date, so that "was the rent of March paid" has an answer.
-- Scans: finance (invoices), insurance (claims) and logistics (delivery notes) show the scan beside the fields read from it, ask the agent for `uncertain: [field]`, and name those in the question. When `ocr` is set, the question says that the text was read by a machine.
-- Every pack keeps a flow test per branch, `packs update` from the version of 0.19 is tried by hand for each changed pack, versions go up.
+- `sum_of(rows, 'qty * price')`: the sum of an expression over the rows, which names their keys. Rows where it gives nothing are left out. A mistake in the text is found by `validate` when it is written out.
+- `groups(list, 'key')`: `[{key, items}]` in the order met, so that a `for_each` over groups has `item.key`. `group_by` stays.
+- `{starts:time}` in `lines()`: `5 Mar 2026, 14:30`.
+- One rule for nothing in a record: `''` in a link, a number, a yes/no, a date or an enum field is an empty field, in a node, an import and the page. A text keeps `''`. A `record` node with an empty id and without `required` gives `null`.
+- An input or question field with `kind` and `when`: a record that `when` leaves out is refused with `record_not_offered` when a person starts a run or answers, from the command line or the page. Triggers and flows that call flows are not held to it.
+- `share_of: { link: sitting, field: places, except: [cancelled] }` on a number field of a kind: the sum of this field over the records that link to the same record, those with a status in `except` left out, never passes the number the linked record holds. Checked where a record is written, under the same lock, so that two runs cannot both take the last place. Code `out_of_range`, naming what is left. A linked record without that number sets no limit. The restaurant pack uses it.
+- A kind that does not load is named as such by a flow that uses it, not as unknown.
 
-## P. Joining people
+## V. What it will cost
 
-- Pack `contacts`: the `contact` kind, a page with people, their records and doubles, and a monthly flow that lists the pairs and asks about each: join, not the same, later. "Not the same" is remembered (`records duplicates --ignore a b`, and `ignored` in the web payload) and never asked again unless one of the two changes.
-- `like: true` on a link field of a kind or an input: when a person writes a new record whose email, phone or name matches a contact, `record new` and the page's payload offer it (`GET /api/flow/records/like?kind=&email=&phone=&name=`). Nothing is linked without a yes.
-- A flow can do the same: `matches(kind, {email, phone, name})` in expressions gives the ids, best first, with what matched. The mail intakes of support, property and sales use it to link the person, and show who was found.
-- A run made again after its record was merged away writes to the record it went into, not to a new one.
+- `cost` of a flow: over the runs of the last 30 days that succeeded, with their subflows: `{runs, median_usd, high_usd}` (`high` is the 90th percentile). Nothing under 3 runs, and nothing when none cost anything. In `openflow list`, `openflow show <flow>`, before `openflow run` starts, on `FlowSummary.cost` and `RecordFlow.cost`.
+- `forecast_usd` of a level of the caps by midnight: what is spent, plus the larger of (a) what is usually spent from this time of day to midnight (average of the last 14 days, from 3 days with a run on) and (b) what the runs at work and the schedules still to fire today usually cost. Left out when neither is known. On `LimitRow.forecast_usd`, in `openflow limits` as `by midnight`.
+- A level whose forecast passes its cap is said in the digest and in `openflow limits`. A notification `limit_near`, once a day for each level, when `limits.warn_at` (a part, default 0.8) of its cap is spent; `warn_at: 0` turns it off. `notify.on` takes `limit_near`; it is in the default list.
+- An estimate of a stopped request prices what the step before had cached at the cached price of the catalog, when it has one.
 
 ## Who builds what
 
 | Part | Branch | Own folders | Shared files touched |
 | --- | --- | --- | --- |
-| M, N | `next-stop` | `src/flow/limits/`, `src/flow/run/` | `types/{runtime,nodes,project}.ts`, `cli/{follow,runs}.ts`, `web/contract.ts` |
-| O | `next-packs` | `templates/packs/` except support, sales, contacts and `property/flows/property-request.yaml` | `docs/PACKS.md` |
-| P | `next-contacts` | `src/flow/records/`, `templates/packs/{contacts,support,sales}/`, `templates/packs/property/flows/property-request.yaml` | `def/functions`, `web/{records,contract}.ts`, `cli/records/` |
-| Web | `web-next` | `apps/openflow/` | |
+| R | `next-files` | `src/flow/providers/opencode.ts`, `src/flow/run/exec/access.ts`, `templates/` (not `packs/restaurant`) | `types/nodes.ts`, `def/{nodes,edges}.ts`, `talk/parse.ts`, `run/exec/agent.ts` |
+| S | `next-maker` | `src/flow/catalog/{families,check,pick}.ts`, `src/flow/cli/{init,providers/}` | `types/{nodes,project,runtime}.ts`, `def/{nodes,config}.ts`, `run/exec/agent.ts`, `run/launch.ts`, `run/fold.ts` |
+| T | `next-gaps` | `src/flow/def/functions/`, `src/flow/records/`, `templates/packs/restaurant` | `types/nodes.ts`, `web/writes.ts`, `cli/run.ts` |
+| V | `next-cost` | `src/flow/stats/`, `src/flow/limits/`, `src/flow/ops/`, `src/flow/providers/usage.ts` | `web/contract.ts`, `host/notify.ts`, `cli/{flows,run}.ts`, `types/project.ts` |
