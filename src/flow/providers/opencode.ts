@@ -17,6 +17,27 @@ export function modelRef(model: string): { providerID: string; id: string } {
   return { providerID: model.slice(0, at), id: model.slice(at + 1) }
 }
 
+/** `access: { files }`: everything denied, then these reads. Without a search tool: opencode matches its rules against the pattern searched for, not the files. */
+function onlyReading(reads: AgentRequest["reads"]) {
+  if (!reads) return []
+  const read = (effect: "allow" | "deny") => (resource: string) => ({ action: "read", resource, effect })
+  const below = (folder: string) => [folder, `${folder}/*`]
+  // Links are shut last: opencode follows them, and judges the name it was asked for.
+  return [{ action: "*", resource: "*", effect: "deny" as const }, ...[...reads.files, ...reads.folders.flatMap(below)].map(read("allow")), ...reads.shut.flatMap(below).map(read("deny"))]
+}
+
+/** What the session may do. Later rules win. */
+function rules(request: AgentRequest) {
+  const isolated = request.isolated ? isolatedSessionConfig(request.cwd) : undefined
+  // Shell writes are not covered by this; the engine's tree check is.
+  const denied = request.readonly ? [{ action: "edit", resource: "*", effect: "deny" as const }] : []
+  // Last, so that no allow above gives it back. It covers the read tool, sandbox or not.
+  const secrets = { action: "read", resource: "*.flows/secrets.env", effect: "deny" as const }
+  // With every action denied opencode leaves the tools out of the call, which also makes it cheaper.
+  const none = request.toolless ? [{ action: "*", resource: "*", effect: "deny" as const }] : []
+  return [...(isolated?.permissions ?? []), ...denied, ...onlyReading(request.reads), secrets, ...none]
+}
+
 // What an attached server gets besides the node's variables: our own environment is not sent to it.
 const SHARED_ENV = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TERM", "TMPDIR", "TZ"]
 const enc = encodeURIComponent
@@ -127,6 +148,8 @@ export class OpencodeProvider implements AgentProvider {
         if (model) await call(target, "POST", `/api/session/${enc(session)}/model`, { model: { ...modelRef(model), ...(request.effort ? { variant: request.effort } : {}) } }, stop)
         // A continued session has the token of an attempt that is over.
         if (request.gateway) await call(target, "PATCH", `/api/session/${enc(session)}`, { metadata: metadata(request) }, stop)
+        // The list may name other files than it did when the session was made.
+        if (request.reads || request.toolless) await call(target, "PATCH", `/api/session/${enc(session)}`, { permissions: rules(request) }, stop)
       } else session = await this.create(target, request, model, stop)
       if (Object.keys(request.env).length) await this.environment(target, session, request.env, stop)
       onEvent({ kind: "status", text: "session", session })
@@ -176,21 +199,13 @@ export class OpencodeProvider implements AgentProvider {
   }
 
   private async create(target: Target, request: AgentRequest, model: string | undefined, signal: AbortSignal): Promise<string> {
-    const isolated = request.isolated ? isolatedSessionConfig(request.cwd) : undefined
     const agent = request.agent ?? this.config.agent
-    // Shell writes are not covered by this; the engine's tree check is.
-    const denied = request.readonly ? [{ action: "edit", resource: "*", effect: "deny" as const }] : []
-    // Last, so that no allow above gives it back. It covers the read tool, sandbox or not.
-    const secrets = { action: "read", resource: "*.flows/secrets.env", effect: "deny" as const }
-    // With every action denied opencode leaves the tools out of the call, which also makes it cheaper.
-    const none = request.toolless ? [{ action: "*", resource: "*", effect: "deny" as const }] : []
-    const permissions = [...(isolated?.permissions ?? []), ...denied, secrets, ...none]
     const made = await call(target, "POST", "/api/session", {
       title: request.title,
       ...(agent ? { agent } : {}),
       ...(model ? { model: { ...modelRef(model), ...(request.effort ? { variant: request.effort } : {}) } } : {}),
       location: { directory: request.cwd },
-      permissions,
+      permissions: rules(request),
       // The openflow plugin reads this: a node's session cannot decide human nodes.
       metadata: metadata(request),
     }, signal)

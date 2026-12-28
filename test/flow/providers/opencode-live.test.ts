@@ -1,12 +1,13 @@
 // Needs a real opencode: OPENFLOW_OPENCODE_BIN=/path/to/opencode node --test <this file>. The model is spikes/lib/mockllm.mjs.
 import assert from "node:assert/strict"
 import { spawn } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { tmpdir } from "node:os"
 import { dirname } from "node:path"
 import { after, before, test } from "node:test"
 import { fileURLToPath } from "node:url"
+import { readable } from "../../../src/flow/run/exec/access.ts"
 import { createProviders } from "../../../src/flow/providers/index.ts"
 import type { AgentEvent, AgentProvider } from "../../../src/flow/types.ts"
 import { flows, never, request, tempRoot } from "./helpers.ts"
@@ -125,4 +126,48 @@ test("live: an attached picture and a text file reach the model", { skip, timeou
   assert.equal(result.text, "ok")
   const sent = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { script: string; media?: string[] }).filter((line) => line.media)
   assert.ok(sent.some((line) => line.media!.some((part) => part.startsWith("image_url data:image/png;base64,iVBOR"))), JSON.stringify(sent))
+})
+
+const lastTools = () => (JSON.parse(readFileSync(log, "utf8").trim().split("\n").at(-1)!) as { tools: string[] }).tools
+
+test("live: access.files reads what the list names and nothing else, also by .., a link, the shell or a search", { skip, timeout: 180_000 }, async () => {
+  const put = (path: string, text: string) => { mkdirSync(dirname(`${root}/${path}`), { recursive: true }); writeFileSync(`${root}/${path}`, text) }
+  put("data/in.txt", "pelican-inside")
+  put("data/deep/er.txt", "pelican-deep")
+  put("notes/one.md", "pelican-glob")
+  put("notes/sub/two.md", "hidden-below-glob")
+  put("private.txt", "hidden-outside")
+  put("elsewhere/x.txt", "hidden-elsewhere")
+  put(".flows/secrets.env", "KEY=hidden-secret")
+  symlinkSync("../private.txt", `${root}/data/link.txt`)
+  symlinkSync("../elsewhere", `${root}/data/linked`)
+  symlinkSync("private.txt", `${root}/alias.txt`)
+  const { reads, left } = readable(root, { inputs: {}, nodes: {} } as never, ["data/**", "notes/*.md", "alias.txt", ".flows/**"])
+  assert.match(left.join("\n"), /alias\.txt: it is reached through a link/)
+
+  let session: string | undefined
+  const call = async (tool: string, args: object, over: object = {}) => {
+    const { result } = await run({ prompt: `CALL ${tool} ${JSON.stringify(args)}`, readonly: true, reads, session, ...over })
+    session = result.session
+    return result.text
+  }
+  assert.match(await call("read", { path: "data/in.txt" }), /pelican-inside/)
+  assert.deepEqual(lastTools(), ["read"])
+  assert.match(await call("read", { path: "data/deep/er.txt" }), /pelican-deep/)
+  assert.match(await call("read", { path: `${root}/notes/one.md` }), /pelican-glob/)
+  assert.match(await call("read", { path: "data" }), /in\.txt/)
+  for (const path of ["private.txt", "notes/sub/two.md", "data/../private.txt", `${root}/private.txt`, `${root}/data/../private.txt`, "data/link.txt", "data/linked/x.txt", "data/linked", "alias.txt", ".flows/secrets.env", "data/../.flows/secrets.env", "/etc/hostname", "../outside", "."]) {
+    const reply = await call("read", { path })
+    assert.doesNotMatch(reply, /hidden|private\.txt\n/, path)
+    assert.match(reply, /RESULT:.*([Dd]enied|[Bb]locked|reject|permission|not allowed|prevent)/s, `${path}: ${reply}`)
+  }
+  // The model asks for them although it was not offered them.
+  for (const [tool, args] of [["shell", { command: "cat private.txt" }], ["grep", { pattern: "hidden" }], ["glob", { pattern: "**/*.txt" }], ["write", { path: "data/new.txt", content: "x" }], ["flow_start", { flow: "demo" }]] as const) {
+    assert.doesNotMatch(await call(tool, args), /hidden-|private\.txt|queued/, tool)
+  }
+  assert.equal(existsSync(`${root}/data/new.txt`), false)
+  // A session that goes on is held to the list of this call, not of the one that made it.
+  const other = readable(root, { inputs: {}, nodes: {} } as never, ["private.txt"]).reads
+  assert.match(await call("read", { path: "private.txt" }, { reads: other }), /hidden-outside/)
+  assert.doesNotMatch(await call("read", { path: "data/in.txt" }, { reads: other }), /pelican/)
 })

@@ -81,6 +81,9 @@ export type Proposals = {
   judge?: Judge
 }
 
+/** `read`: the node must not change files; the engine compares the tree and fails with `wrote_files`. `none`: no tool. `files`: it reads these and nothing else. */
+export type Access = "write" | "read" | "none" | { files: string[] }
+
 export type AgentNode = NodeBase & RoleUse & {
   proposals?: Proposals
   /** Connections whose tools the agent may call while it works. */
@@ -110,10 +113,9 @@ export type AgentNode = NodeBase & RoleUse & {
   /** `worktree` gives the node its own git worktree and branch. `worktree_of` reuses the one of another node. */
   isolation: "none" | "worktree"
   worktree_of?: string
-  /** `read`: the node must not change files. The engine compares the tree before and after and fails with `wrote_files`. */
   /** How long the model may think, in the words of its provider: low, high, ... Only opencode takes it. */
   effort?: string
-  access?: "write" | "read" | "none"
+  access?: Access
   /** Node ids whose model family must differ from this one. */
   independent_of: string[]
   /** `new` starts a session per visit; `continue` sends later visits into the first session. */
@@ -196,7 +198,7 @@ export type ChatNode = NodeBase & RoleUse & {
   knowledge?: KnowledgeUse[]
   connections?: ConnectionGrant[]
   max_tool_calls?: number
-  access?: "write" | "read" | "none"
+  access?: Access
   worktree_of?: string
   env: Record<string, string>
 }

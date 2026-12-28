@@ -104,10 +104,13 @@ export function checkStructure(problems: Problems, nodes: FlowNode[], edges: Flo
       else if (!isolated(node.worktree_of, new Set([node.id]))) problems.error(path, `"${node.worktree_of}" has no worktree`)
       if (node.type === "agent" && node.isolation === "worktree") problems.error(path, "cannot be combined with isolation: worktree")
     }
-    if ("access" in node && node.access === "none") {
+    if ("access" in node && (node.access === "none" || typeof node.access === "object")) {
       const path = `nodes.${node.id}.access`
-      if (node.connections?.length) problems.error(path, "none leaves the agent without tools, and `connections` are tools")
-      if (("isolation" in node && node.isolation === "worktree") || node.worktree_of !== undefined) problems.error(path, "none leaves the agent without tools, so it can do nothing with a worktree")
+      const none = node.access === "none"
+      const has = none ? "none leaves the agent without tools" : "files leaves the agent no tool but reading"
+      if (node.connections?.length) problems.error(path, `${has}, and \`connections\` are tools`)
+      // One that only reads can read what another node wrote in its worktree.
+      if (("isolation" in node && node.isolation === "worktree") || (none && node.worktree_of !== undefined)) problems.error(path, `${has}, so it can do nothing with a worktree`)
     }
     if (node.type !== "agent") continue
     for (const other of node.independent_of) {

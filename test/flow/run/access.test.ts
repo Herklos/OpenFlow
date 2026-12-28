@@ -1,10 +1,11 @@
 // `access: read`.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
+import { readable } from "../../../src/flow/run/exec/access.ts"
 import type { AgentRequest } from "../../../src/flow/types.ts"
 import { agent, finished, project, start } from "./helpers.ts"
 
@@ -88,4 +89,68 @@ test("access: none is refused beside what only tools can use", () => {
   const p = project({ f: `version: 1\nnodes: { look: ${agent("access: none, isolation: worktree")} }\n` })
   const [flow] = loadFlows(p.root, loadConfig(p.root).config)
   assert.deepEqual(flow!.problems.filter((x) => x.severity === "error").map((x) => x.path), ["nodes.look.access"])
+})
+
+const scope = (inputs: Record<string, unknown> = {}) => ({ inputs, nodes: {} }) as never
+
+function files() {
+  const p = project({ f: FLOW })
+  for (const path of ["data/a.csv", "data/b.csv", "data/sub/c.csv", "data/report (1).txt", "other/d.txt", ".flows/secrets.env"]) {
+    mkdirSync(dirname(join(p.root, path)), { recursive: true })
+    p.write(path, "x")
+  }
+  symlinkSync("../other/d.txt", join(p.root, "data/link.csv"))
+  symlinkSync("other", join(p.root, "linked"))
+  return p
+}
+
+test("access.files names files, globs and folders; a link or a missing file is left out and said", () => {
+  const { root } = files()
+  const { reads, left } = readable(root, scope({ one: "other/d.txt", none: null }), ["data/*.csv", "data/report (1).txt", "{{ inputs.one }}", "{{ inputs.none }}", "data/{{ inputs.none }}", "linked/d.txt", "gone.txt", "linked/**", "data/**"])
+  assert.deepEqual(reads, { files: ["data/a.csv", "data/b.csv", "data/report (1).txt", "other/d.txt"], folders: ["data"], shut: ["data/link.csv"] })
+  assert.deepEqual(left, ["data/link.csv: it is a link", "linked/d.txt: it is reached through a link", "gone.txt: there is no such file", "linked/**: it is reached through a link"])
+  assert.throws(() => readable(root, scope(), [".flows/{{ 'secrets.env' }}"]), /which no agent reads/)
+})
+
+test("a value in an entry is a name, never a pattern, and nothing leads out of the project", () => {
+  const { root } = files()
+  const open = readable(root, scope({ v: "**" }), ["{{ inputs.v }}", "data/{{ inputs.v }}", "{{ inputs.v }}/**"])
+  assert.deepEqual(open.reads, { files: [], folders: [], shut: [] })
+  for (const bad of ["../x", "data/../../x", "/etc/hostname"]) assert.throws(() => readable(root, scope({ v: bad }), ["{{ inputs.v }}"]), /inside the project|leave the project/, bad)
+  assert.deepEqual(readable(root, scope({ v: join(root, "data/a.csv") }), ["{{ inputs.v }}"]).reads.files, ["data/a.csv"])
+})
+
+test("an agent with access.files gets the list, is told the names, and with nothing to read gets no tool", async () => {
+  const p = files()
+  const flow = `version: 1\ninputs: { at: { type: string, default: gone.txt } }\nnodes: { look: ${agent("access: { files: ['{{ inputs.at }}'] }")} }\n`
+  p.write(".flows/flows/f.yaml", flow)
+  p.fake.script = () => "ok"
+  const e = await p.engine()
+  await finished(e, await start(e, "f", { at: "data/a.csv" }))
+  await finished(e, await start(e, "f"))
+  const [some, none] = p.fake.calls
+  assert.deepEqual(some!.reads, { files: ["data/a.csv"], folders: [], shut: [] })
+  assert.equal(some!.readonly, true)
+  assert.equal(some!.toolless, undefined)
+  assert.match(some!.prompt, /nothing else[\s\S]*- data\/a\.csv/)
+  assert.equal(none!.reads, undefined)
+  assert.equal(none!.toolless, true)
+  assert.match(none!.prompt, /You have no tools here/)
+})
+
+test("access.files is refused for a command provider, beside tools, and when it leads out", () => {
+  const p = files()
+  const errors = (node: string, config = "") => {
+    p.write(".flows/flows/f.yaml", `version: 1\nnodes: { look: ${node} }\n`)
+    const loaded = loadConfig(p.root).config
+    if (config) loaded.providers[config] = { type: "command", command: ["x"], prompt: "stdin", result: "text", env: {}, sandbox: true }
+    return loadFlows(p.root, loaded)[0]!.problems.filter((x) => x.severity === "error").map((x) => x.path)
+  }
+  const name = Object.keys(loadConfig(p.root).config.providers)[0]!
+  assert.deepEqual(errors(agent("access: { files: [data/**] }")), [])
+  assert.deepEqual(errors(agent("access: { files: [data/**] }"), name), ["nodes.look.access"])
+  assert.deepEqual(errors(agent("access: { files: [../x, .flows/secrets.env] }")), ["nodes.look.access.files.0", "nodes.look.access.files.1"])
+  assert.deepEqual(errors(agent("access: { files: [a], shell: true }")), ["nodes.look.access.shell"])
+  assert.deepEqual(errors(agent("access: { files: data }")), ["nodes.look.access.files"])
+  assert.deepEqual(errors(agent("access: { files: [a] }, isolation: worktree")), ["nodes.look.access"])
 })

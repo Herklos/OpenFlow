@@ -18,7 +18,7 @@ import { nodeDir } from "../journal.ts"
 import { writeUsed } from "../state/usage.ts"
 import { isSuspended, providerOf, strike, succeeded } from "../suspend/index.ts"
 import { idleGuard } from "./idle.ts"
-import { changes, snapshot, type Snapshot } from "./access.ts"
+import { changes, readable, readNote, snapshot, type Reads, type Snapshot } from "./access.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { lastJson } from "./last-json.ts"
 import { againText, goOnText, type Resume } from "./resume.ts"
@@ -145,13 +145,26 @@ function writePrompt(job: AgentJob, dir: string, built: ReturnType<typeof buildP
   writeFileSync(join(dir, "prompt.md"), (job.session && next(job)) || fresh(job, built))
 }
 
-async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
+async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> {
+  let job = given
   const { node } = job
   const dir = nodeDir(job.root, job.run, node.id, job.visit, job.index)
   let built: ReturnType<typeof buildPrompt>
   let env: Record<string, string>
   let files: Attachment[] = []
+  let reads: Reads | undefined
+  let toolless = node.access === "none"
+  const left: string[] = []
   try {
+    if (typeof node.access === "object") {
+      if (job.config.providers[node.provider]?.type === "command") throw new Error(`provider "${node.provider}" is a command, which cannot be held to access.files`)
+      const found = readable(job.cwd, job.scope, node.access.files)
+      left.push(...found.left)
+      // With nothing left to read it has no tools, as with `access: none`.
+      toolless = !found.reads.files.length && !found.reads.folders.length
+      if (!toolless) reads = found.reads
+      job = { ...job, appendix: [job.appendix, reads ? readNote(reads) : NO_TOOLS].filter(Boolean).join("\n\n") }
+    }
     mkdirSync(dir, { recursive: true })
     if (node.attach && !job.provider.stub) files = resolveAttachments({ root: job.root, cwd: job.cwd, run: job.run, scope: job.scope }, node.attach)
     // Which files of the project the agent was given: `records forget` names them.
@@ -167,6 +180,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
   // A provider streams its reply in pieces: a value cut between two of them is held until it is whole.
   const stream = streamMask()
   let kind = ""
+  for (const why of left) log(`[status] not readable: ${why}`)
   const release = () => {
     const rest = stream.flush()
     if (rest) log(`[${kind}] ${rest}`)
@@ -189,7 +203,7 @@ async function converse(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
       run: job.run, node: node.id, visit: job.visit, attempt: job.attempt, title: job.title, cwd: job.cwd, root: job.root,
       model, agent: node.agent, system: built.system, prompt: mask(prompt), session, ...(withFiles && files.length ? { files } : {}),
       env: { ...env, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: job.root },
-      options: node.options, isolated: job.isolated, ...(job.turn ? { chat: { said: job.turn.said } } : {}), ...(node.access === "read" || node.access === "none" ? { readonly: true } : {}), ...(node.access === "none" ? { toolless: true } : {}), ...(node.effort ? { effort: node.effort } : {}),
+      options: node.options, isolated: job.isolated, ...(job.turn ? { chat: { said: job.turn.said } } : {}), ...(node.access && node.access !== "write" ? { readonly: true } : {}), ...(toolless ? { toolless: true } : {}), ...(reads ? { reads } : {}), ...(node.effort ? { effort: node.effort } : {}),
       ...(grant ? { gateway: { url: grant.url, token: grant.token } } : {}),
     }, (event) => {
       job.touch?.()

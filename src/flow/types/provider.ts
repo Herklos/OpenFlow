@@ -32,6 +32,8 @@ export type AgentRequest = {
   effort?: string
   /** `access: none`: all the agent needs is in its prompt, and it gets no tool. */
   toolless?: boolean
+  /** `access: { files }`: the files and folders (with all below them) it may read, relative to `cwd`; `shut` are links inside them. */
+  reads?: { files: string[]; folders: string[]; shut: string[] }
   /** A turn of a `chat` node: what the person said since the last reply. */
   chat?: { said: string[] }
 }

@@ -13,6 +13,7 @@ import { amount } from "./config.ts"
 import { at, didYouMean, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
+import { parseAccess } from "../run/exec/access.ts"
 import { parseProposals } from "../run/proposals/parse.ts"
 import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.ts"
 
@@ -195,7 +196,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       knowledge: knowledgeUses(ctx, at(path, "knowledge"), reader.get("knowledge"), item),
       output: schema(),
       worktree_of: reader.string("worktree_of"),
-      access: reader.oneOf("access", ["write", "read", "none"] as const),
+      access: parseAccess(ctx, reader, provider, item),
     })
     return set(node, { proposals: parseProposals(ctx, reader, node, item) })
   }

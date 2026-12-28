@@ -120,6 +120,17 @@ test("a request without tools denies every action, after every other rule", asyn
   assert.deepEqual(seen.find((s) => s.path === "/api/session")!.body.permissions.at(-1), { action: "*", resource: "*", effect: "deny" })
 })
 
+test("a request with a list of files denies everything, allows those, shuts links, and repeats it in a session that goes on", async (t) => {
+  const { root, provider, seen } = await fake(t, { idle: { outcome: "succeeded" } })
+  const reads = { files: ["a.txt"], folders: ["data"], shut: ["data/l"] }
+  await provider.run(request(root, { reads, readonly: true }), () => {}, never)
+  const rules = seen.find((s) => s.path === "/api/session")!.body.permissions
+  const said = rules.map((r: { action: string; resource: string; effect: string }) => `${r.effect} ${r.action} ${r.resource}`)
+  assert.deepEqual(said, ["deny edit *", "deny * *", "allow read a.txt", "allow read data", "allow read data/*", "deny read data/l", "deny read data/l/*", "deny read *.flows/secrets.env"])
+  await provider.run(request(root, { reads, readonly: true, session: "ses_1" }), () => {}, never)
+  assert.deepEqual(seen.find((s) => s.method === "PATCH")!.body.permissions, rules)
+})
+
 test("effort is sent as the variant of the model", async (t) => {
   const { root, provider, seen } = await fake(t, { idle: { outcome: "succeeded" } })
   await provider.run(request(root, { model: "p/m", effort: "low" }), () => {}, never)
