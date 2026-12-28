@@ -64,6 +64,14 @@ test("init then models pick with one maker: two models, independence: model, and
   assert.match(p.cli("status", run.id).out, /xai\/grok-8 +\(another model of the same maker\)/)
 })
 
+test("the free models opencode offers unasked are not a second maker", (t) => {
+  const free = model("opencode", "nemotron-9-free", { cost: [{ input: 0, output: 0 }], time: { released: 20 } })
+  const p = setup(t, { models: [...TWO.models, free], integrations: [...TWO.integrations, integration("opencode", "OPENCODE_API_KEY", true)] })
+  const made = p.cli("init", "--models", "mixed")
+  assert.match(made.out, /reviewer +xai\/grok-8/)
+  assert.equal(loadConfig(p.root).config.independence, "model")
+})
+
 test("one model only: init says what is missing and leaves independence alone", (t) => {
   const p = setup(t, xai(model("xai", "grok-9")))
   const made = p.cli("init", "--models", "mixed")

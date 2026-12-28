@@ -53,12 +53,16 @@ export function pickModels(catalog: Catalog | undefined, choice: Choice, config:
     }
     return oneMaker(model, rest, id)
   }
-  const signed = catalog.providers.filter((p) => p.signed_in).map((p) => p.id)
+  // opencode offers some models of its own for nothing, with no sign-in: they are no second maker
+  // of a person who signed in elsewhere.
+  const unasked = (m: ModelInfo) => m.provider === "opencode" && !m.price!.input && !m.price!.output
+  const own = catalog.providers.some((p) => p.signed_in && usable(p.id).some((m) => !unasked(m)))
+  const signed = catalog.providers.filter((p) => p.signed_in && !(own && usable(p.id).every(unasked))).map((p) => p.id)
   const ids = [...ORDER.filter((id) => signed.includes(id)), ...signed.filter((id) => !ORDER.includes(id))]
   const family = (m: ModelInfo) => makerOf(m.ref, config)
   // The first of each maker under each provider: one gateway can serve two families.
   const found = ids.flatMap((id) => {
-    const all = usable(id)
+    const all = usable(id).filter((m) => !(own && unasked(m)))
     return all.filter((m, i) => all.findIndex((other) => family(other) === family(m)) === i)
   })
   // Two makers can only be told apart when both are known.
