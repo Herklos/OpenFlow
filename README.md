@@ -29,6 +29,35 @@ You can try everything without opencode, a model or a key: the `mock` provider a
 ### Install
 
 ```sh
+curl -fsSL https://raw.githubusercontent.com/Herklos/OpenFlow/main/install.sh | bash
+```
+
+This installs the latest release to `~/.local`, without sudo, after checking its checksum. Later:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Herklos/OpenFlow/main/install.sh | bash -s -- update
+curl -fsSL https://raw.githubusercontent.com/Herklos/OpenFlow/main/install.sh | bash -s -- repair
+curl -fsSL https://raw.githubusercontent.com/Herklos/OpenFlow/main/install.sh | bash -s -- uninstall
+```
+
+| Command or option | Effect |
+| --- | --- |
+| `install` (default) | Install the latest release |
+| `update` | Install a newer release. Then restart a running `openflow up` or service, and run `openflow init` in your projects: it leaves the files you edited as they are |
+| `repair` | Download the installed version again and put its files and links back |
+| `uninstall` | Remove the command and its files. Your projects keep `.flows/`; run `openflow service remove` in them first if you installed the service |
+| `--version 0.21.0` | Use that release instead of the latest |
+| `--prefix DIR` | Install under this folder (default `~/.local`) |
+| `--dry-run` | Print the version and the paths, and change nothing |
+| `--force` | Reinstall the same version, or allow an older one on update |
+
+If `~/.local/bin` is not on your `PATH`, the installer says how to add it; it edits no shell profile. An OpenBoard installed beside it is left alone.
+
+To repair a project instead of the program, run `openflow doctor` in it, then `openflow init`, which puts missing files back.
+
+#### From a checkout
+
+```sh
 git clone https://github.com/Herklos/OpenFlow.git
 cd OpenFlow
 npm ci
@@ -38,7 +67,7 @@ export PATH="$HOME/.local/bin:$PATH"
 openflow --version
 ```
 
-The installed command points at this checkout, so keep the folder. To update: `git pull && npm ci && npm run build`, then run `openflow init` again in your projects. It leaves the files you edited as they are.
+This command points at the checkout, so keep the folder. To update: `git pull && npm ci && npm run build`, then `openflow init` in your projects. Installing a release later takes the command over and leaves the checkout as it is.
 
 ### Set up a project
 
@@ -535,7 +564,7 @@ The limits of each protection are in [docs/FLOWS.md](docs/FLOWS.md).
 
 ## Status
 
-OpenFlow is young, and its format can still change before 1.0. The engine, the page, the built-in flows and the packs are tested on Linux with stand-in models. With real xAI models (Grok 4.7 and 4.3) it read invoices and scans, answered support mail, wrote a specification and built, reviewed and merged a small change; [docs/REAL-MODELS.md](docs/REAL-MODELS.md) says what each cost. Models of other makers, and use on macOS, have not been confirmed yet. There is no published package or installer: install from a checkout, as above.
+OpenFlow is young, and its format can still change before 1.0. The engine, the page, the built-in flows and the packs are tested on Linux with stand-in models. With real xAI models (Grok 4.7 and 4.3) it read invoices and scans, answered support mail, wrote a specification and built, reviewed and merged a small change; [docs/REAL-MODELS.md](docs/REAL-MODELS.md) says what each cost. Models of other makers, and use on macOS, have not been confirmed yet.
 
 One instance serves one person on one machine. Phone access and several users are planned in [docs/ROADMAP.md](docs/ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md) says what each version brought.
 

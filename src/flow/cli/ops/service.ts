@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path"
 import { hostStatus } from "../../host/index.ts"
 import { pageAddress, rotatingLog } from "../../ops/service-log.ts"
 import { serviceFor, serviceLog, type Service } from "../../ops/service.ts"
-import { CliError, packageRoot, parse, projectRoot, USAGE, type Command, type Context } from "../common.ts"
+import { CliError, commandPath, parse, projectRoot, USAGE, type Command, type Context } from "../common.ts"
 import { confirm } from "../packs/show.ts"
 import { up } from "../serve.ts"
 
@@ -19,7 +19,7 @@ const call = ([file, ...args]: string[]) => {
 }
 
 const of = (root: string, envFile?: string): Service => serviceFor({
-  platform: process.platform, root, node: process.execPath, bin: join(packageRoot(), "bin", "openflow"),
+  platform: process.platform, root, node: process.execPath, bin: commandPath(),
   home: homedir(), env: process.env, uid: process.getuid?.() ?? 0, envFile,
 })
 

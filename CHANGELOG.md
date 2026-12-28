@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0 - 2026-12-28
+
+### Added
+- One-line install: `install.sh` installs, updates, repairs and uninstalls a release of OpenFlow, checked against its checksum. It takes over an `openflow` that `npm install -g` linked from a checkout, and leaves an OpenBoard install alone.
+- Pushing a tag `openflow-v<version>` builds the archive and publishes the release on GitHub.
+- `openflow doctor` says when a project was set up by another version, and that `openflow init` puts a missing file back.
+
+### Changed
+- `install.sh` and `scripts/release.sh` are about OpenFlow. OpenBoard is installed from its own repository.
+- `openflow service install` goes by the link of the installed version, so the service still starts after an update.
+
 ## 0.20.0 - 2026-12-27
 
 ### Added

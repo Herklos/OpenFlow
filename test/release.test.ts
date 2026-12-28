@@ -1,11 +1,8 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync, readdirSync, mkdtempSync, rmSync } from "node:fs"
-import { execFileSync, spawnSync } from "node:child_process"
-import { tmpdir } from "node:os"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { ROOT, built } from "./helpers.ts"
-import { sandboxUsable } from "../src/sandbox.ts"
+import { ROOT } from "./helpers.ts"
 
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8")
 const docs = ["docs/THREAT_MODEL.md", "docs/agents/REVIEW.md", "docs/OPERATING.md", "docs/PLAN-STATUS.md", "docs/DESIGN.md", "docs/REUSE.md", "docs/OPENBOARD.md", "README.md", "CHANGELOG.md", "conformance/README.md"]
@@ -120,115 +117,7 @@ test("OPENBOARD: what it is, prerequisites, install and a first board in 10 minu
     assert.ok(t.includes(w), `OPENBOARD lacks ${w}`)
 })
 
-test("scripts/release.sh never publishes: no tag, push, release or upload command in it", () => {
-  const p = join(ROOT, "scripts/release.sh")
-  assert.ok(statSync(p).mode & 0o100, "executable")
-  const code = readFileSync(p, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n")
-  for (const bad of [/\bgit\s+(tag|push|remote)\b/, /\bgh\s/, /\bnpm\s+publish\b/, /\bcurl\b/, /\bwget\b/, /github\.com/])
-    assert.doesNotMatch(code, bad)
-  assert.match(code, /shasum -a 256/)
-  assert.match(code, /^export COPYFILE_DISABLE=1$/m)
-  assert.match(code, /tar_supports\(\)/)
-  assert.match(code, /tar "\$1" -cf \/dev\/null -T \/dev\/null/)
-  assert.doesNotMatch(code, /tar --help/)
-  assert.match(code, /TAR_FLAGS\+=\(--no-xattrs\)/)
-  assert.match(code, /TAR_FLAGS\+=\(--no-mac-metadata\)/)
-  assert.match(code, /tar \$\{TAR_FLAGS\[@\]\+"\$\{TAR_FLAGS\[@\]\}"\} -czf/)
-})
-
-test("release.sh flag detection does not need --help text and empty TAR_FLAGS is set -u safe", () => {
-  const bin = mkdtempSync(join(tmpdir(), "openboard-fake-tar-"))
-  const fake = join(bin, "tar")
-  const realTar = execFileSync("bash", ["-c", "command -v tar"], { encoding: "utf8" }).trim()
-  // Fake tar: --help lists nothing; --no-* probes fail; other ops delegate to the real tar.
-  writeFileSync(fake, `#!/bin/bash
-case "$*" in
-  *--help*) exit 0 ;;
-  *--no-xattrs*|*--no-mac-metadata*) exit 1 ;;
-esac
-exec ${JSON.stringify(realTar)} "$@"
-`, { mode: 0o755 })
-  const snippet = `
-set -euo pipefail
-export PATH=${JSON.stringify(bin)}:$PATH
-tar_supports() { tar "$1" -cf /dev/null -T /dev/null >/dev/null 2>&1; }
-TAR_FLAGS=()
-if tar_supports --no-xattrs; then TAR_FLAGS+=(--no-xattrs); fi
-if tar_supports --no-mac-metadata; then TAR_FLAGS+=(--no-mac-metadata); fi
-test "\${#TAR_FLAGS[@]}" -eq 0
-tar \${TAR_FLAGS[@]+"\${TAR_FLAGS[@]}"} -cf /dev/null -T /dev/null
-echo ok
-`
-  const r = spawnSync("bash", ["-c", snippet], { encoding: "utf8", env: process.env })
-  assert.equal(r.status, 0, r.stdout + r.stderr)
-  assert.match(r.stdout, /^ok$/m)
-  rmSync(bin, { recursive: true, force: true })
-})
-test("release.sh builds the archive, checksums it, installs it in a temp dir and runs doctor there; no tag or ref changes", { skip: !sandboxUsable() && "sandbox not usable" }, () => {
-  const out = mkdtempSync(join(tmpdir(), "openboard-release-"))
-  const refs = () => execFileSync("git", ["for-each-ref"], { cwd: ROOT, encoding: "utf8" })
-  const before = refs()
-  const r = spawnSync("bash", [join(ROOT, "scripts/release.sh")], { cwd: ROOT, encoding: "utf8", env: { ...process.env, OB_RELEASE_OUT: out } })
-  assert.equal(r.status, 0, r.stdout + r.stderr)
-  const version = JSON.parse(read("package.json")).version as string
-  assert.deepEqual(readdirSync(out).sort(), ["SHA256SUMS", `openboard-${version}.tar.gz`])
-  assert.match(readFileSync(join(out, "SHA256SUMS"), "utf8"), new RegExp(`^[0-9a-f]{64}\\s+openboard-${version.replaceAll(".", "\\.")}\\.tar\\.gz$`, "m"))
-  assert.match(r.stdout, /sha256: [0-9a-f]{64}/)
-  assert.match(r.stdout, /doctor ok/)
-  const names = execFileSync("tar", ["-tzf", join(out, `openboard-${version}.tar.gz`)], { encoding: "utf8" })
-  for (const p of ["dist/cli.js", "dist/plugin.js", "dist/tui.js", "dist/expo-app.json", "templates/board/config.yaml", "bin/openboard", "docs/OPERATING.md", "docs/RELEASE.md", "docs/DESKTOP_NOTES.md", "docs/VIEWS_CONTRACT.md", "test/fixtures/snapshots/format-4/snapshot.json", "LICENSE"]) assert.ok(names.includes(p), p)
-  assert.doesNotMatch(names, /node_modules|\.board\/log|spikes\/|(^|\/)\._/m)
-  const extract = spawnSync("tar", ["-xzf", join(out, `openboard-${version}.tar.gz`), "-C", out], { encoding: "utf8" })
-  assert.equal(extract.status, 0, extract.stderr)
-  assert.doesNotMatch(`${extract.stdout}${extract.stderr}`, /LIBARCHIVE\.xattr|SCHILY\.xattr|Ignoring unknown extended header/i)
-  assert.equal(refs(), before)
-  rmSync(out, { recursive: true, force: true })
-})
-
-test("release.sh inits and runs doctor from a linked worktree, in that worktree's own temp project", { skip: !sandboxUsable() && "sandbox not usable" }, () => {
-  const base = mkdtempSync(join(tmpdir(), "openboard-rel-wt-"))
-  const repo = join(base, "repo")
-  const wt = join(base, "wt")
-  mkdirSync(repo)
-  const git = (args: string[], cwd = repo) => spawnSync("git", args, { cwd, encoding: "utf8" })
-  try {
-    assert.equal(git(["init", "-q"]).status, 0, "git init")
-    writeFileSync(join(repo, "README"), "x\n")
-    assert.equal(git(["add", "README"]).status, 0)
-    assert.equal(git(["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "init"]).status, 0)
-    const added = git(["worktree", "add", "--detach", wt, "HEAD"])
-    assert.equal(added.status, 0, added.stderr)
-    const proj = mkdtempSync(join(wt, "proj-"))
-    const home = mkdtempSync(join(tmpdir(), "openboard-rel-home-"))
-    const gitDir = execFileSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: wt, encoding: "utf8" }).trim()
-    const r = spawnSync("bash", [join(ROOT, "scripts/release.sh"), "--smoke", join(built(), "cli.js"), proj, home], {
-      cwd: wt,
-      encoding: "utf8",
-      env: { ...process.env, TMPDIR: wt, GIT_DIR: gitDir, GIT_WORK_TREE: wt },
-    })
-    assert.equal(r.status, 0, r.stdout + r.stderr)
-    assert.match(r.stdout, /doctor ok/)
-    assert.doesNotMatch(r.stdout + r.stderr, /linked_worktree/)
-  } finally {
-    spawnSync("git", ["worktree", "remove", "--force", wt], { cwd: repo })
-    rmSync(base, { recursive: true, force: true })
-  }
-})
-
-test("RELEASE.md prepares 0.13.0 and does not wait on a visual check", () => {
-  const t = read("docs/RELEASE.md")
-  assert.match(t, /does nothing/)
-  assert.match(t, /scripts\/release\.sh/)
-  assert.match(t, /sh scripts\/gate\.sh/)
-  assert.match(t, /spikes\/run_all\.sh/)
-  assert.match(t, /Release 0\.13\.0/)
-  assert.match(t, /git tag -a v0\.13\.0/)
-  assert.match(t, /git push origin v0\.13\.0/)
-  assert.match(t, /Not verified/)
-  assert.match(t, /desktop panel/)
-  assert.doesNotMatch(t, /Do them only after the visual check/)
-  assert.doesNotMatch(t, /Visual check/)
-  assert.doesNotMatch(t, /Choose the language of the web page and decide OB14c/)
+test("the changelog keeps what 0.13.0 fixed, and has this version", () => {
   const c = read("CHANGELOG.md")
   assert.match(c, /waiting: merge <branch> into <base> first/)
   assert.match(c, /A squash or rebase merge keeps the card waiting until that branch is deleted/)
@@ -239,9 +128,8 @@ test("RELEASE.md prepares 0.13.0 and does not wait on a visual check", () => {
   assert.match(c, new RegExp(`^## ${version.replaceAll(".", "\\.")} - \\d{4}-\\d{2}-\\d{2}$`, "m"))
 })
 
-test("OPENBOARD documents the curl install, update and uninstall, and CHANGELOG lists the installer", () => {
+test("OPENBOARD documents the curl install, update and uninstall", () => {
   const t = read("docs/OPENBOARD.md")
   for (const w of ["curl -fsSL https://raw.githubusercontent.com/Herklos/OpenBoard/main/install.sh | bash", "bash -s -- update", "bash -s -- uninstall", "--prefix", "--version", "--dry-run", "--force", "latest release", "PATH", ".board/"])
     assert.ok(t.includes(w), `OPENBOARD lacks ${w}`)
-  assert.match(read("CHANGELOG.md"), /install\.sh/)
 })

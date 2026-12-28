@@ -17,14 +17,13 @@ import { rejectedDir } from "../host/inbox.ts"
 import { sandboxAdvice } from "../run/exec/script.ts"
 import { verifyRun } from "../run/index.ts"
 import { runIds } from "../run/read.ts"
-import { formatProblem, oneLine, parse, projectRoot, USAGE, version, type Command } from "./common.ts"
+import { commandPath, formatProblem, oneLine, parse, projectRoot, USAGE, version, type Command } from "./common.ts"
 import { INSTALL } from "./init.ts"
 import { list } from "../run/suspend/index.ts"
 import { ruleProblems } from "../rules/check.ts"
 import { RULES_FILE } from "../rules/load.ts"
 import { serviceFor } from "../ops/service.ts"
 import { homedir } from "node:os"
-import { packageRoot } from "./common.ts"
 import { checks } from "./providers/providers.ts"
 import { suspendedNote } from "./providers/suspended.ts"
 import { spawnSync } from "node:child_process"
@@ -76,13 +75,14 @@ export const doctor: Command = async (context, argv) => {
   row("ok", "host", host.running ? `running, pid ${host.pid}` : "not running")
   // Only linux and macOS have a service to install.
   if (process.platform === "linux" || process.platform === "darwin") {
-    const service = serviceFor({ platform: process.platform, root, node: process.execPath, bin: join(packageRoot(), "bin", "openflow"), home: homedir(), env: process.env, uid: process.getuid?.() ?? 0 })
+    const service = serviceFor({ platform: process.platform, root, node: process.execPath, bin: commandPath(), home: homedir(), env: process.env, uid: process.getuid?.() ?? 0 })
     row("ok", "service", existsSync(service.file) ? `installed: ${service.file}` : "not installed: schedules and due dates need a running host (openflow service install)")
   }
   if (existsSync(join(root, INSTALL))) {
-    const files = (JSON.parse(readFileSync(join(root, INSTALL), "utf8")) as { files: Record<string, string> }).files
+    const { files, version: by } = JSON.parse(readFileSync(join(root, INSTALL), "utf8")) as { files: Record<string, string>; version?: string }
+    if (by !== undefined && by !== version()) row("warn", "install", `set up by openflow ${by}, this is ${version()}: openflow init brings the new files and keeps the ones you edited`)
     for (const [path, hash] of Object.entries(files)) {
-      if (!existsSync(join(root, path))) row("warn", "install", `${path} is missing`)
+      if (!existsSync(join(root, path))) row("warn", "install", `${path} is missing: openflow init puts it back`)
       else if (createHash("sha256").update(readFileSync(join(root, path))).digest("hex") !== hash) row("warn", "install", `${path} was edited`)
     }
   }

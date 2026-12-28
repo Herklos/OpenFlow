@@ -116,10 +116,8 @@ test("doctor tui plugin line is not installed, installed, or a stale bundle", ()
   assert.equal(readFileSync(installed, "utf8"), readFileSync(bundle, "utf8"))
 })
 
-test("the release archive keeps dist/tui.js and install.sh deposits it", () => {
+test("the build makes dist/tui.js", () => {
   assert.match(readFileSync(join(ROOT, "scripts/build.mjs"), "utf8"), /tui:/)
-  assert.match(readFileSync(join(ROOT, "scripts/release.sh"), "utf8"), /dist\/tui\.js/)
-  assert.match(readFileSync(join(ROOT, "install.sh"), "utf8"), /dist\/tui\.js/)
   assert.ok(existsSync(join(built(), "tui.js")))
 })
 

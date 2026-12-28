@@ -6,7 +6,7 @@ export COPYFILE_DISABLE=1
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
-# Init and doctor in a project that is not this checkout. `openboard init` refuses a linked
+# Init and doctor in a project that is not this checkout. `openflow init` refuses a linked
 # worktree, including when the process cwd is the worktree and the target path is not.
 smoke_extracted() {
   local BIN="$1" PROJ="$2" HOME_TMP="$3"
@@ -14,7 +14,8 @@ smoke_extracted() {
   (
     cd "$PROJ"
     unset GIT_DIR GIT_WORK_TREE
-    HOME="$HOME_TMP" node "$BIN" init "$PROJ"
+    HOME="$HOME_TMP" node "$BIN" init "$PROJ" --provider mock
+    HOME="$HOME_TMP" node "$BIN" validate
     if ! HOME="$HOME_TMP" node "$BIN" doctor; then
       echo "doctor failed in the extracted install under $PROJ" >&2
       exit 1
@@ -28,9 +29,9 @@ if [[ "${1:-}" == "--smoke" ]]; then
   exit 0
 fi
 
-OUT=${OB_RELEASE_OUT:-$ROOT/release-out}
+OUT=${OPENFLOW_RELEASE_OUT:-$ROOT/release-out}
 VERSION=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).version' "$ROOT/package.json")
-NAME="openboard-${VERSION}"
+NAME="openflow-${VERSION}"
 
 STAGE=$(mktemp -d)
 EXTRACT=$(mktemp -d)
@@ -41,12 +42,14 @@ trap cleanup EXIT
 
 cd "$ROOT"
 npm run build
-test -f dist/tui.js
 
 mkdir -p "$STAGE/$NAME"
-cp -a bin dist templates docs LICENSE package.json README.md CHANGELOG.md "$STAGE/$NAME/"
-mkdir -p "$STAGE/$NAME/test/fixtures"
-cp -a test/fixtures/snapshots "$STAGE/$NAME/test/fixtures/"
+# Only what the openflow command reads. OpenBoard has releases of its own.
+mkdir "$STAGE/$NAME/bin" "$STAGE/$NAME/dist" "$STAGE/$NAME/templates"
+cp -a bin/openflow "$STAGE/$NAME/bin/"
+cp -a dist/flow-cli.js dist/flow-plugin.js dist/flow-gateway-plugin.js dist/flow-app.json "$STAGE/$NAME/dist/"
+cp -a templates/flows templates/kinds templates/packs "$STAGE/$NAME/templates/"
+cp -a docs LICENSE package.json README.md CHANGELOG.md "$STAGE/$NAME/"
 
 mkdir -p "$OUT"
 # Probe the flag (bsdtar supports these even when --help omits them). Before -f.
@@ -71,7 +74,7 @@ HEX=$(awk '{print $1}' "$OUT/SHA256SUMS")
 echo "sha256: $HEX"
 
 tar -xzf "$OUT/$NAME.tar.gz" -C "$EXTRACT"
-BIN="$EXTRACT/$NAME/bin/openboard"
+BIN="$EXTRACT/$NAME/bin/openflow"
 smoke_extracted "$BIN" "$PROJ" "$HOME_TMP"
 echo "doctor ok"
 echo "$OUT/$NAME.tar.gz"

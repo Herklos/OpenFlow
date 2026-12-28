@@ -973,7 +973,7 @@ Payloads (`DomainsPayload`, `DomainPayload`, `ScreenPayload` in `web/contract.ts
 
 Agents and sandboxed scripts cannot write `.flows/`. Gestures come from the CLI, the web page in write mode, or the owner agent; an agent node cannot decide a human node. Text from inputs, outputs and people is data.
 
-`openflow doctor` fails on a problem of a provider that an agent node names, and only warns about one no flow uses. It also lists problems of `rules.yaml` and says whether the service of Running unattended is installed.
+`openflow doctor` fails on a problem of a provider that an agent node names, and only warns about one no flow uses. It also lists problems of `rules.yaml` and says whether the service of Running unattended is installed. It warns when a project was set up by another version of openflow, and names files of `init` that are missing: `openflow init` brings both up to date.
 
 ## Triggers
 

@@ -1,0 +1,36 @@
+# Publishes a release when its tag is pushed: docs/RELEASE.md.
+name: release
+on:
+  push:
+    tags: ["openflow-v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ github.ref_name }}
+      OPENFLOW_RELEASE_OUT: ${{ github.workspace }}/release-out
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The tag is the version of package.json
+        run: test "$TAG" = "openflow-v$(node -p 'require("./package.json").version')"
+      - run: npm ci
+      - name: Build the archive and try it
+        run: scripts/release.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${TAG#openflow-v}
+          scripts/release-notes.sh "$version" > "$RUNNER_TEMP/notes.md"
+          # Created as a draft and then published: the installer never sees a release without its files.
+          gh release create "$TAG" --verify-tag --draft --title "OpenFlow $version" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$OPENFLOW_RELEASE_OUT/openflow-$version.tar.gz" "$OPENFLOW_RELEASE_OUT/SHA256SUMS"
+          gh release edit "$TAG" --draft=false --latest

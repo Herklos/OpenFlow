@@ -1,5 +1,5 @@
 // What every command shares: arguments, the project, output.
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
@@ -203,6 +203,12 @@ export function packageRoot(): string {
     if (existsSync(join(dir, "package.json"))) return dir
     if (dirname(dir) === dir) throw new CliError("cannot find the openflow package")
   }
+}
+
+/** What a service starts. A release goes by the `current` link of the installer, which an update moves. */
+export function commandPath(root = packageRoot()): string {
+  const current = join(dirname(root), "current")
+  return join(existsSync(current) && realpathSync(current) === realpathSync(root) ? current : root, "bin", "openflow")
 }
 
 declare const OPENFLOW_VERSION: string | undefined

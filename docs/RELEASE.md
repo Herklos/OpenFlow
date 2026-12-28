@@ -1,47 +1,27 @@
-# Release 0.13.0
+# Making a release
 
-This file does nothing. The repository does not publish or tag anything.
+A release is a tag `openflow-v<version>` on GitHub. Pushing the tag starts `.github/workflows/release.yml`, which builds `openflow-<version>.tar.gz` and `SHA256SUMS` with `scripts/release.sh`, tries the archive in a new project, and publishes both with the section of `CHANGELOG.md` for that version. `install.sh` on `main` then installs it.
 
-`package.json` stays at the last release until you edit it below. The local archive command is `scripts/release.sh`. It writes a tarball and `SHA256SUMS` in a directory you choose. It does not tag, push, or upload.
+1. Set the version in `package.json` and `package-lock.json`, and turn `## Unreleased` in `CHANGELOG.md` into `## <version> - <date>`.
+2. Run the checks: `sh scripts/gate.sh`. It runs `scripts/prerelease-check.sh`, which tries the next version on a copy when there is a `## Unreleased` section.
+3. Commit, tag and push:
 
-The TUI, the desktop panel and a phone were not checked by hand. They stay in Not verified in `CHANGELOG.md`. That list is not a gate on the tag.
-
-Commands are fish. One command per block. Run them yourself, in order, from the repository.
-
-Reread Not verified in `CHANGELOG.md`, and the checklists in `docs/TUI_NOTES.md` and `docs/DESKTOP_NOTES.md`, so you know what the tag does not claim.
-
-```fish
-sh scripts/gate.sh
+```sh
+git commit -am "chore(release): v0.21.0"
+git tag openflow-v0.21.0
+git push origin HEAD:main openflow-v0.21.0
 ```
 
-The gate runs `scripts/prerelease-check.sh`. When `CHANGELOG.md` has no `## Unreleased` section the check prints that there is nothing to simulate and exits 0; otherwise, in a temporary copy, it renames that heading to `## <next patch> - <UTC date>`, sets that version in `package.json`, and runs every test file that reads `CHANGELOG.md` or `package.json`. A failure prints the file name and the check exits non-zero, so a test tied to the first changelog section shows up before the release edit.
+The workflow stops before publishing when the tag is not the version of `package.json`, when the build or the trial fails, or when the changelog has no section for the version.
 
-```fish
-spikes/run_all.sh
-```
+## By hand
 
-When the gate and the matrix are acceptable, set the version and the date, then commit, tag and push the tag.
+`scripts/release.sh` makes the same two files without publishing anything, in `release-out/` or in `OPENFLOW_RELEASE_OUT`:
 
-```fish
-# edit package.json version to 0.13.0
-# edit the CHANGELOG heading to: ## 0.13.0 - YYYY-MM-DD
-```
-
-```fish
-git commit -m "Release 0.13.0"
-```
-
-```fish
-git tag -a v0.13.0
-```
-
-```fish
-git push origin v0.13.0
-```
-
-Build the local archive in a temporary directory if you want the tarball. Do not publish it from this file.
-
-```fish
-set -x OB_RELEASE_OUT (mktemp -d)
+```sh
 scripts/release.sh
+scripts/release-notes.sh 0.21.0 > release-out/notes.md
+gh release create openflow-v0.21.0 --verify-tag --title "OpenFlow 0.21.0" --notes-file release-out/notes.md release-out/openflow-0.21.0.tar.gz release-out/SHA256SUMS
 ```
+
+To try the installer on them before they are public, serve them on this machine under `/releases/latest/download/` and set `OPENFLOW_RELEASE_BASE=http://127.0.0.1:<port>`.

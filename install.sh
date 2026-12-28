@@ -5,10 +5,11 @@ die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 
 usage() {
   cat <<'HELP'
-Usage: install.sh [install|update|uninstall] [options]
+Usage: install.sh [install|update|repair|uninstall] [options]
   install                    Install the latest release (default)
   update                     Install a newer release
-  uninstall                  Remove this install
+  repair                     Download the installed version again and put its files and links back
+  uninstall                  Remove this install; projects keep their .flows/
   --version VERSION          Use this release instead of the latest
   --prefix DIR               Installation prefix (default: ~/.local)
   --force                    Reinstall, or allow a downgrade on update
@@ -118,18 +119,23 @@ require_node() {
 }
 
 installed_version() {
-  local link="$prefix/share/openboard/current"
+  local link="$prefix/share/openflow/current"
+  local target
   [[ -L "$link" ]] || return 1
-  readlink "$link"
+  target=$(readlink "$link")
+  valid_version "$target" || return 1
+  printf '%s\n' "$target"
 }
 
+# The command may be a link of ours, or one that `npm install -g --prefix` made from a checkout.
 ours_bin() {
-  local link="$prefix/bin/openboard" target
+  local link="$prefix/bin/openflow" target
   [[ -e "$link" || -L "$link" ]] || return 1
   [[ -L "$link" ]] || die "$link was not installed by this script"
   target=$(readlink "$link")
   case "$target" in
-    ../share/openboard/current/bin/openboard) return 0 ;;
+    ../share/openflow/*) return 0 ;;
+    ../lib/node_modules/openflow/bin/openflow) from_npm=1 ;;
     *) die "$link was not installed by this script" ;;
   esac
 }
@@ -164,21 +170,21 @@ check_archive() {
 }
 
 fetch_release() {
-  local base="${OPENBOARD_RELEASE_BASE:-https://github.com/Herklos/OpenBoard}"
+  local base="${OPENFLOW_RELEASE_BASE:-https://github.com/Herklos/OpenFlow}"
   local directory digest name entry count=0 archive="" archive_digest=""
   base=${base%/}
   release_url "$base" || die "HTTPS is required outside loopback: $base"
   directory="$base/releases/latest/download"
   if [[ -n "$requested_version" ]]; then
-    directory="$base/releases/download/v$requested_version"
+    directory="$base/releases/download/openflow-v$requested_version"
   fi
   download "$directory/SHA256SUMS" "$temp/SHA256SUMS"
   while read -r digest name; do
     [[ -n "${digest:-}" ]] || continue
     name=${name#\*}
     case "$name" in
-      openboard-*.tar.gz)
-        entry=${name#openboard-}
+      openflow-*.tar.gz)
+        entry=${name#openflow-}
         entry=${entry%.tar.gz}
         valid_version "$entry" || continue
         [[ -z "$requested_version" || "$entry" == "$requested_version" ]] || continue
@@ -189,13 +195,15 @@ fetch_release() {
         ;;
     esac
   done < "$temp/SHA256SUMS"
-  [[ "$count" -eq 1 ]] || die "expected one openboard archive in SHA256SUMS"
+  [[ "$count" -eq 1 ]] || die "expected one openflow archive in SHA256SUMS"
   download "$directory/$archive" "$temp/$archive"
   verify_file "$temp/$archive" "$archive_digest"
-  check_archive "$temp/$archive" "openboard-$version"
+  check_archive "$temp/$archive" "openflow-$version"
   tar -xzf "$temp/$archive" -C "$temp"
-  [[ -f "$temp/openboard-$version/bin/openboard" && -f "$temp/openboard-$version/dist/cli.js" && -f "$temp/openboard-$version/dist/tui.js" ]] ||
-    die "archive is missing bin/openboard, dist/cli.js or dist/tui.js"
+  local file
+  for file in bin/openflow dist/flow-cli.js dist/flow-plugin.js dist/flow-app.json; do
+    [[ -f "$temp/openflow-$version/$file" ]] || die "archive is missing $file"
+  done
 }
 
 clear_quarantine() {
@@ -206,9 +214,20 @@ clear_quarantine() {
 }
 
 note_path() {
+  local bin="$prefix/bin" found
   case ":$PATH:" in
-    *":$prefix/bin:"*) ;;
-    *) printf 'Add %s/bin to PATH.\n' "$prefix" >&2 ;;
+    *":$bin:"*)
+      hash -r
+      found=$(command -v openflow 2>/dev/null || true)
+      [[ -z "$found" || "$found" -ef "$bin/openflow" ]] ||
+        printf 'Another openflow comes first on PATH: %s\n' "$found" >&2
+      ;;
+    *)
+      case "${SHELL:-}" in
+        */fish) printf 'Add %s to PATH: fish_add_path "%s"\n' "$bin" "$bin" >&2 ;;
+        *) printf 'Add %s to PATH, in the profile of your shell: export PATH="%s:$PATH"\n' "$bin" "$bin" >&2 ;;
+      esac
+      ;;
   esac
 }
 
@@ -234,7 +253,7 @@ place_restore() {
 }
 
 place_release() {
-  local share="$prefix/share/openboard" src="$temp/openboard-$version"
+  local share="$prefix/share/openflow" src="$temp/openflow-$version" old
   dest="$share/$version"
   prev=""
   incoming=""
@@ -251,25 +270,35 @@ place_release() {
     die "cannot place the release"
   fi
   swap_link "$share" current "$version"
-  swap_link "$prefix/bin" openboard "../share/openboard/current/bin/openboard"
+  swap_link "$prefix/bin" openflow "../share/openflow/current/bin/openflow"
   if [[ -n "$prev" ]]; then rm -rf "$prev"; fi
   prev=""
   incoming=""
-  case "$current" in
-    ""|"$version"|.|..|*/*) ;;
-    *) rm -rf "$share/$current" ;;
-  esac
+  # The version replaced stays until the next update: a host that still runs reads its files.
+  if [[ -n "$current" && "$current" != "$version" ]]; then
+    for old in "$share"/[0-9]*; do
+      case "${old##*/}" in
+        "$current"|"$version") ;;
+        *) rm -rf "$old" ;;
+      esac
+    done
+  fi
 }
 
 install_or_update() {
-  local current=""
+  local current="" from_npm=0
   require_node
-  if [[ "$command" == update ]]; then
-    current=$(installed_version) || die "not installed; run install first"
-  else
-    current=$(installed_version || true)
-  fi
-  if [[ -e "$prefix/bin/openboard" || -L "$prefix/bin/openboard" ]]; then
+  current=$(installed_version || true)
+  case "$command" in
+    update) [[ -n "$current" ]] || die "not installed; run install first (or repair, if files are missing)" ;;
+    repair)
+      [[ -d "$prefix/share/openflow" ]] || die "not installed; run install first"
+      # Without a readable version, the latest one.
+      requested_version=${requested_version:-$current}
+      force=1
+      ;;
+  esac
+  if [[ -e "$prefix/bin/openflow" || -L "$prefix/bin/openflow" ]]; then
     ours_bin
   fi
   fetch_release
@@ -287,31 +316,38 @@ install_or_update() {
     fi
   fi
   if [[ "$dry_run" -eq 1 ]]; then
-    printf 'dry run: %s openboard %s\n' "$command" "$version"
-    printf 'dry run: %s\n' "$prefix/share/openboard/$version" "$prefix/share/openboard/current" "$prefix/bin/openboard"
+    printf 'dry run: %s openflow %s\n' "$command" "$version"
+    printf 'dry run: %s\n' "$prefix/share/openflow/$version" "$prefix/share/openflow/current" "$prefix/bin/openflow"
     return
   fi
   place_release
-  if [[ "$command" == update && -n "$current" && "$current" != "$version" ]]; then
-    printf 'Updated openboard %s -> %s\n' "$current" "$version"
+  if [[ "$from_npm" -eq 1 ]]; then
+    printf 'The openflow command came from npm and a checkout. It now runs the release; the checkout is untouched.\n'
+  fi
+  if [[ "$command" == update && "$current" != "$version" ]]; then
+    printf 'Updated openflow %s -> %s\n' "$current" "$version"
+    printf 'Next: restart a running "openflow up" or service, and run "openflow init" in each project.\n'
+  elif [[ "$command" == repair ]]; then
+    printf 'Repaired openflow %s in %s\n' "$version" "$prefix"
+    printf 'To repair a project, run "openflow init" in it: it puts missing files back and keeps the ones you edited.\n'
   else
-    printf 'Installed openboard %s to %s\n' "$version" "$prefix"
+    printf 'Installed openflow %s to %s\n' "$version" "$prefix"
   fi
   note_path
   note_node_manager
 }
 
 uninstall() {
-  local share="$prefix/share/openboard" link="$prefix/bin/openboard"
+  local share="$prefix/share/openflow" link="$prefix/bin/openflow"
   local ver="" remove_link=0
   if [[ -L "$share/current" ]]; then ver=$(readlink "$share/current"); fi
   if [[ -L "$link" ]]; then
     case "$(readlink "$link")" in
-      ../share/openboard/*) remove_link=1 ;;
+      ../share/openflow/*) remove_link=1 ;;
     esac
   fi
   if [[ "$remove_link" -eq 0 && ! -e "$share" && ! -L "$share" ]]; then
-    printf 'openboard is not installed under %s\n' "$prefix"
+    printf 'openflow is not installed under %s\n' "$prefix"
     return
   fi
   if [[ "$dry_run" -eq 1 ]]; then
@@ -321,7 +357,7 @@ uninstall() {
   fi
   if [[ "$remove_link" -eq 1 ]]; then rm -f "$link"; fi
   if [[ -e "$share" || -L "$share" ]]; then rm -rf "$share"; fi
-  printf 'Removed openboard %s from %s\n' "${ver:-unknown}" "$prefix"
+  printf 'Removed openflow %s from %s\n' "${ver:-unknown}" "$prefix"
 }
 
 main() {
@@ -329,7 +365,7 @@ main() {
   local force=0 dry_run=0 version="" dest="" prev="" incoming="" part=""
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      install|update|uninstall)
+      install|update|repair|uninstall)
         [[ "$command_set" -eq 0 ]] || die "specify one command"
         command=$1
         command_set=1
@@ -371,7 +407,7 @@ main() {
     uninstall
     return
   fi
-  temp=$(mktemp -d "${TMPDIR:-/tmp}/openboard-install.XXXXXX")
+  temp=$(mktemp -d "${TMPDIR:-/tmp}/openflow-install.XXXXXX")
   trap 'place_restore; rm -rf "${temp:-}"' EXIT
   install_or_update
 }
