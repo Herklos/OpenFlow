@@ -57,6 +57,11 @@ export async function runTool(job: ConnectJob<ToolNode> & { killGraceMs: number 
   try {
     const connection = mcpConnection(job.config, node.connection)
     const args = toolArguments(node, job.scope)
+    const held = () => {
+      log(`tool ${node.tool} on ${node.connection}: not called, this is a dry run`)
+      return job.withhold!({ what: `${node.tool} on ${node.connection}`, body: maskData(args) })
+    }
+    if (job.withhold && node.effect === "write") return held()
     log(`tool ${node.tool} on ${node.connection}`)
     const client = await connectMcp(connection, {
       root: job.root, config: job.config, signal, timeoutMs: node.timeout_ms ?? connection.timeout_ms ?? TOOL_TIMEOUT,
@@ -67,6 +72,7 @@ export async function runTool(job: ConnectJob<ToolNode> & { killGraceMs: number 
       // The list says whether the tool only reads, and which arguments an HTTP server wants as headers.
       const tool = node.effect === undefined || "url" in connection ? findTool(await client.tools(), node.tool, node.connection) : node.tool
       if (node.effect === undefined && typeof tool !== "string") write = !tool.readOnly
+      if (write && job.withhold) return held()
       result = await client.call(tool, args, write ? () => { job.sending(); sent = true } : undefined)
     } finally {
       await client.close()

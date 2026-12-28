@@ -27,6 +27,8 @@ export type ScriptJob = {
   /** A worktree path, when the node runs in one. */
   tree?: string
   killGraceMs: number
+  /** In a dry run: no network, and nothing outside this folder is written. */
+  only_write?: string
 }
 
 const probed = new Map<string, boolean>()
@@ -80,12 +82,12 @@ function executable(path: string): boolean {
 }
 
 /** `argv` inside the sandbox of scripts, adding to `env` what it needs; undefined when there is none here. */
-export function sandboxed(root: string, config: FlowsConfig, argv: string[], env: NodeJS.ProcessEnv, own: string[]): string[] | undefined {
-  const sb = config.sandbox
+export function sandboxed(root: string, config: FlowsConfig, argv: string[], env: NodeJS.ProcessEnv, own: string[], only?: string): string[] | undefined {
+  const sb = only === undefined ? config.sandbox : { ...config.sandbox, network: "deny" as const }
   if (!usable(sb.network)) return
   const protectedDirs = [join(root, ".flows")]
   const deny = readDenies(env, [...sb.deny_read, secretsPath(root)], sb.allow_read).active
-  const opts = { network: sb.network, env_allow: [...sb.env_allow, "OPENFLOW_*", ...own] }
+  const opts = { network: sb.network, env_allow: [...sb.env_allow, "OPENFLOW_*", ...own], ...(only === undefined ? {} : { only_write: only }) }
   Object.assign(env, sandboxEnv(protectedDirs, process.platform, deny, opts))
   return ["/bin/sh", "-c", wrapShell(`exec ${argv.map(quote).join(" ")}`, "/bin/sh", protectedDirs, process.platform, deny, opts)]
 }
@@ -98,7 +100,7 @@ function prepare(job: ScriptJob) {
   const inputs = join(dir, "inputs.json")
   writeFileSync(inputs, JSON.stringify(job.inputs))
   const own = Object.fromEntries(Object.entries(node.env).map(([k, v]) => [k, render(v)]))
-  const env: NodeJS.ProcessEnv = { ...gitEnv(), ...own, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: root, OPENFLOW_INPUTS: inputs }
+  const env: NodeJS.ProcessEnv = { ...gitEnv(), ...own, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: root, OPENFLOW_INPUTS: inputs, ...(job.only_write === undefined ? {} : { TMPDIR: job.only_write }) }
   const base = job.tree ?? root
   const cwd = node.cwd ? resolve(base, render(node.cwd)) : base
   const args = node.args.map(render)
@@ -113,7 +115,7 @@ function prepare(job: ScriptJob) {
     argv = executable(file) ? [file, ...args] : [node.shell, file, ...args]
   }
   if (node.sandbox) {
-    const wrapped = sandboxed(root, job.config, argv, env, Object.keys(own))
+    const wrapped = sandboxed(root, job.config, argv, env, Object.keys(own), job.only_write)
     if (!wrapped) return { refused: true as const }
     argv = wrapped
   }

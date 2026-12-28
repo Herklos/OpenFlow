@@ -24,7 +24,7 @@ export const USAGE = {
   validate: "validate [name]",
   list: "list [--json]",
   show: "show <flow> [--mermaid] [--json] | show <run> <node> [--index n] [--json]",
-  run: "run <flow> [name=value]... [-i|--input k=v]... [--input-file f] [--title t] [--detach] [--json]",
+  run: "run <flow> [name=value]... [-i|--input k=v]... [--input-file f] [--title t] [--detach] [--dry [--answer node=value]...] [--json]",
   runs: "runs [--flow <name>] [--status <status>] [--json]",
   status: "status <run> [--json]",
   log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",

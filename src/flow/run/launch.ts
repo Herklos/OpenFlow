@@ -76,6 +76,8 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
   host.emit(live, "attempt_started", { ...at, model, worktree, ...(item === undefined ? {} : { item }) })
   const stubbed = host.options.stub?.(node, at, scope)
   if (stubbed) return finishAttempt(host, live, at, stubbed)
+  const instead = host.options.dry?.instead(node, scope, at.index)
+  if (instead) return finishAttempt(host, live, at, instead)
 
   if (node.type === "set") return finishAttempt(host, live, at, runSet(node, scope))
   if (node.type === "wait") {
@@ -123,7 +125,7 @@ function proposalTree(root: string, config: FlowsConfig, run: string, node: Flow
 
 function startCall(host: Host, live: Live, node: HttpNode | ToolNode, at: Position) {
   const { root, killGraceMs } = host.options
-  const base = { root, config: host.options.config(), run: live.id, visit: at.visit, index: at.index, scope: scopeOf(live.fold, node.id, at.index) }
+  const base = { root, config: host.options.config(), run: live.id, visit: at.visit, index: at.index, scope: scopeOf(live.fold, node.id, at.index), ...(host.options.dry ? { withhold: host.options.dry.withhold(node, at.index) } : {}) }
   host.start(live, at, (signal) => {
     const sending = () => {
       if (signal.aborted) throw new ConnectError("aborted", "stopped before anything was sent")
@@ -153,7 +155,7 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
     return withArtifacts({ root, ...where, node: node.id, globs: node.artifacts, base, folder }, outcome)
   })
   if (node.type === "script") {
-    const job = { root, config, node, ...where, inputs: run.inputs, tree: tree?.path, killGraceMs: killGraceMs ?? 2000 }
+    const job = { root, config, node, ...where, inputs: run.inputs, tree: tree?.path, killGraceMs: killGraceMs ?? 2000, only_write: host.options.dry?.space }
     return start((signal) => runScript(job, signal))
   }
   const provider = providers.get(node.provider)

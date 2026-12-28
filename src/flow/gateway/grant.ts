@@ -17,6 +17,8 @@ export type GrantJournal = {
   /** Records that a write is about to leave, before it does. Throws when the attempt is no longer wanted. */
   sending(call: ToolCall): void
   called(call: ToolCall & { ok: boolean }): void
+  /** In a dry run: a write is written down here, and never made. */
+  withheld?(call: { connection: string; tool: string; arguments: Record<string, Json> }): void
   /** Asks a person about a write. `gone` withdraws the question. */
   ask(call: { connection: string; tool: string; arguments: Record<string, Json>; writes: boolean; description: string }, gone: AbortSignal): Promise<{ allow: boolean; note?: string }>
 }
@@ -28,6 +30,7 @@ export type GrantHooks = GrantJournal & {
 export type Grant = {
   url: string
   token: string
+  names: string[]
   /** The provider has asked which tools there are. */
   readonly listed: boolean
   /** A write has left. */
@@ -68,6 +71,10 @@ export async function openGrant({ root, config, grants, limit = MAX_CALLS, signa
     const no = (why: string) => done(true, why, `refused: ${why}`)
     if (++calls > limit) return no(`this step may make ${limit} tool calls, and they are used up. Finish with what you have.`)
     if (tool.write && tool.policy === "refuse") return no(`${tool.name} writes, and this step may only read. It was not called.`)
+    if (tool.write && hooks.withheld) {
+      hooks.withheld({ connection: tool.connection, tool: tool.tool, arguments: maskData(args) })
+      return done(false, "This is a dry run: the call was written down and not made, so there is no result. Go on as if it had worked.", "not made, this is a dry run")
+    }
     const release = hooks.busy?.()
     try {
       if (tool.write && tool.policy === "ask") {
@@ -109,7 +116,7 @@ export async function openGrant({ root, config, grants, limit = MAX_CALLS, signa
   })
   hooks.log(`[status] tools: ${tools.map((t) => t.name).join(", ") || "none"}${withheld.length ? ` (writes left out: ${withheld.map((t) => t.name).join(", ")})` : ""}`)
   return {
-    url: server.url, token,
+    url: server.url, token, names: tools.map((t) => t.name),
     get listed() { return listed },
     get wrote() { return wrote },
     async close() {

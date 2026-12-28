@@ -5,7 +5,7 @@ export { acquireShellLease, createShellLeaseTracker, recordActiveShell }
 
 export type Rule = { action: string; resource: string; effect: "allow" | "deny" | "ask" }
 
-export type SandboxOptions = { network?: "allow" | "deny"; env_allow?: string[] }
+export type SandboxOptions = { network?: "allow" | "deny"; env_allow?: string[]; /** The only folder that can be written: everything else is read-only. */ only_write?: string }
 
 export function sandboxUsable(platform = process.platform, opts: SandboxOptions = {}): boolean {
   if (platform !== "darwin" && platform !== "linux") return false
@@ -104,8 +104,8 @@ export function seatbeltProfile(protectedPaths: string[], denyRead: string[] = [
   const writes = seatbeltPaths(protectedPaths).map((p) => `  (subpath ${p})\n`).join("")
   const reads = seatbeltPaths(denyRead)
   const readDeny = reads.length ? `(deny file-read*\n${reads.map((p) => `  (subpath ${p})\n`).join("")})\n` : ""
-  const net = opts.network === "deny" ? "(deny network*)\n" : ""
-  return `(version 1)\n(allow default)\n(deny file-write*\n${writes})\n${readDeny}${net}`
+  const net = opts.network === "deny" ? "(deny network*)\n" : "", only = opts.only_write === undefined ? "" : `(deny file-write*)\n(allow file-write*\n${seatbeltPaths([opts.only_write]).map((p) => `  (subpath ${p})\n`).join("")}  (subpath "/dev")\n)\n`
+  return `(version 1)\n(allow default)\n${only}(deny file-write*\n${writes})\n${readDeny}${net}`
 }
 
 /** POSIX unset of OPENCODE and OPENCODE_*. No apostrophe: one single-quoted script for bash, dash, zsh and fish. */
@@ -152,13 +152,13 @@ function packBwrapArgs(args: string[]): Record<string, string> {
   out[idx ? `${SB_ARGS}_${idx}` : SB_ARGS] = cur.join("\n"); out[`${SB_ARGS}_N`] = String(idx + 1); out[`${SB_ARGS}_C`] = String(args.length); return out
 }
 
-/** bubblewrap cannot mount on a path that goes through a link. */
-const realOf = (path: string) => { try { return realpathSync(path) } catch { return path } }
+const realOf = (path: string) => { try { return realpathSync(path) } catch { return path } } // bubblewrap cannot mount on a path through a link
 
 export function bwrapArgs(protectedDirs: string[], denyRead: string[], opts: SandboxOptions = {}): string[] {
   const hidden = new Set(denyRead.filter((p) => existsSync(p)).map(realOf))
   const binds = [...new Set(protectedDirs.filter((p) => existsSync(p)).map(realOf))].filter((p) => !hidden.has(p)).flatMap((p) => ["--ro-bind", p, p])
-  const args = ["--dev-bind", "/", "/", "--unshare-pid", ...(opts.network === "deny" ? ["--unshare-net"] : []), ...binds, ...readMaskArgs(denyRead), "--die-with-parent"]
+  const only = opts.only_write === undefined ? ["--dev-bind", "/", "/"] : ["--ro-bind", "/", "/", "--tmpfs", "/run", "--dev", "/dev", "--bind", realOf(opts.only_write), realOf(opts.only_write)]
+  const args = [...only, "--unshare-pid", ...(opts.network === "deny" ? ["--unshare-net"] : []), ...binds, ...readMaskArgs(denyRead), "--die-with-parent"]
   if (args.some((a) => a.includes("\n") || a.includes("\0"))) throw new Error("bubblewrap argument contains a newline")
   return args
 }

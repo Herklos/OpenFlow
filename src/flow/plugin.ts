@@ -4,10 +4,10 @@ import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { boardRoot } from "../root.ts"
-import { effectiveSandboxDirs, ENV_NAME, protectedPaths, readDenies, sandboxEnv, sandboxStatus, shellEffect, wrapShell, writesProtected, type Rule } from "../sandbox.ts"
-import { secretsPath } from "./connect/secrets.ts"
+import { writesProtected } from "../sandbox.ts"
 import { loadConfig, loadFlows } from "./def/index.ts"
 import { gatewayHooks } from "./gateway/hooks.ts"
+import { shellHooks } from "./gateway/shell.ts"
 import { writeGesture } from "./host/inbox.ts"
 import { listRuns, readRun } from "./run/index.ts"
 import type { RunState } from "./types.ts"
@@ -33,10 +33,6 @@ function findRun(root: string, id: string): RunState {
   if (!run) throw refusal("unknown_run", `no run ${id}`)
   return run
 }
-
-/** Variables the sandboxed shell keeps: the engine's and those the provider names as the node's own. */
-const nodeEnv = (env: Record<string, string | undefined>): string[] =>
-  ["OPENFLOW_*", ...(env.OPENFLOW_ENV ?? "").split(",").filter((n) => n !== "*" && ENV_NAME.test(n))]
 
 /** True for the session of a flow agent node, or of one of its subagents. Unreadable counts as true. */
 export async function isNodeSession(root: string, sessionID: string, get: (id: string) => Promise<any>): Promise<boolean> {
@@ -154,34 +150,7 @@ export default {
         throw refusal("protected_path", ".flows/ changes only through flow_* tools and by people.")
     })
 
-    const original = new Map<string, string>() // wrapped command -> the command the agent wrote
-    await ctx.shell.hook("create.before", (e: any) => {
-      if (!existsSync(flowsDir)) return
-      let loaded = loadConfig(root).config.sandbox
-      const status = sandboxStatus(loaded)
-      if (status === "unavailable") throw refusal("sandbox_unavailable", "The sandbox that keeps .flows/ read-only is not usable on this host.")
-      if (status === "off") return
-      loaded = { ...loaded, env_allow: [...loaded.env_allow, ...nodeEnv(e.env)] }
-      for (const k of Object.keys(e.env)) if (k === "OPENCODE" || k.startsWith("OPENCODE_") || k.startsWith("OB_SB_")) e.env[k] = undefined
-      const dirs = effectiveSandboxDirs([flowsDir, ...protectedPaths(root, process.env)])
-      const denied = effectiveSandboxDirs(readDenies(process.env, [...loaded.deny_read, secretsPath(root)], loaded.allow_read).active)
-      const command = e.command
-      Object.assign(e.env, sandboxEnv(dirs, process.platform, denied, loaded))
-      e.command = wrapShell(command, e.shell || "/bin/bash", dirs, process.platform, denied, loaded)
-      original.set(e.command, command)
-      if (original.size > 200) original.delete(original.keys().next().value!)
-    })
-
-    // opencode evaluates permissions on the wrapped command: judge the agent's shell rules on what it wrote.
-    await ctx.permission.hook("evaluate", async (e: any) => {
-      if (e.action !== "shell" || !Array.isArray(e.resources)) return
-      const own = e.resources.map((r: unknown) => original.get(String(r).trim()))
-      if (!own.every((c: string | undefined) => c !== undefined)) return
-      const rules: Rule[] = (await ctx.agent.get({ agentID: e.agent }).catch(() => undefined))?.data.permissions ?? []
-      const effects = own.map((c: string) => shellEffect(rules, c))
-      if (effects.includes(undefined)) return
-      e.effect = effects.includes("deny") ? "deny" : effects.includes("ask") ? "ask" : "allow"
-      if (e.effect === "deny") e.message = "denied by the agent's shell rules"
-    })
+    // In a dry run the plugin handed to the server does this, installed or not.
+    if (!process.env.OPENFLOW_DRY) await shellHooks(ctx)
   },
 }

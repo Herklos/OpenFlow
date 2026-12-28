@@ -209,7 +209,7 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
       model, agent: node.agent, system: built.system, prompt: mask(prompt), session, ...(withFiles && files.length ? { files } : {}),
       env: { ...env, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: job.root },
       options: node.options, isolated: job.isolated, ...(job.turn ? { chat: { said: job.turn.said } } : {}), ...(node.access && node.access !== "write" ? { readonly: true } : {}), ...(toolless ? { toolless: true } : {}), ...(reads ? { reads } : {}), ...(node.effort ? { effort: node.effort } : {}),
-      ...(grant ? { gateway: { url: grant.url, token: grant.token } } : {}),
+      ...(grant ? { gateway: { url: grant.url, token: grant.token }, gateway_tools: grant.names } : {}),
     }, (event) => {
       job.touch?.()
       session = event.session ?? session

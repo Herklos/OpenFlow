@@ -24,6 +24,8 @@ export type ConnectJob<Node> = {
   scope: Scope
   /** Journals that a write is about to leave, before it does. Throws when the attempt is no longer wanted. */
   sending: () => void
+  /** In a dry run: takes a write in place of the service. */
+  withhold?: (call: { what: string; body?: Json }) => Outcome
 }
 
 const DEFAULT_TIMEOUT = 60_000
@@ -110,6 +112,10 @@ async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (li
   const write = isWrite(node)
   const { url, headers, body, connection } = prepare(job)
   const timeoutMs = node.timeout_ms ?? connection?.timeout_ms ?? DEFAULT_TIMEOUT
+  if (write && job.withhold) {
+    log(`${node.method} ${place(url)}: not sent, this is a dry run`)
+    return job.withhold({ what: `${node.method} ${place(url)}`, ...(node.body === undefined ? {} : { body: maskData(renderTemplate(node.body, job.scope)) }) })
+  }
   if (write) job.sending()
   log(`${node.method} ${place(url)}`)
   const opened = await open({ url, method: node.method, headers, body, signal, timeoutMs, pinned: !!connection })

@@ -26,6 +26,8 @@ export type AgentRequest = {
   isolated: boolean
   /** The tools of this attempt: an MCP server on loopback and its token, which must not be written down. */
   gateway?: { url: string; token: string }
+  /** The names of its tools, for a provider that has to allow each. */
+  gateway_tools?: string[]
   /** `access: read`: the provider passes what it can to keep the agent from writing. */
   readonly?: boolean
   /** How long the model may think. */

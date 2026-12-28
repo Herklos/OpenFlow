@@ -11,6 +11,7 @@ import { gestureResult, newId, sendGesture } from "../host/inbox.ts"
 import { listRuns } from "../run/read.ts"
 import { costText, flowCosts } from "../stats/cost.ts"
 import type { FlowDef, Gesture, InputSpec, Json, LoadedFlow } from "../types.ts"
+import { runDry } from "./ops/dry.ts"
 import { CliError, formatNote, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, USAGE, type Command, type Context } from "./common.ts"
 import { carry, openHost } from "./hosting.ts"
 
@@ -70,7 +71,7 @@ function withSubflows(flows: LoadedFlow[], first: LoadedFlow): LoadedFlow[] {
 }
 
 export const run: Command = async (context, argv) => {
-  const args = parse(argv, { input: "list", "input-file": "string", title: "string", detach: "boolean", json: "boolean" }, 1, Infinity, USAGE.run, { input: "i" })
+  const args = parse(argv, { input: "list", "input-file": "string", title: "string", detach: "boolean", dry: "boolean", answer: "list", json: "boolean" }, 1, Infinity, USAGE.run, { input: "i" })
   const root = projectRoot(context.cwd)
   const config = projectConfig(root)
   const [name, ...assigned] = args.args as [string, ...string[]]
@@ -96,6 +97,12 @@ export const run: Command = async (context, argv) => {
 
   const cost = flowCosts(listRuns(root)).get(name)
   if (cost) context.err(`${name} costs ${costText(cost)}`)
+
+  if (args.flag("dry")) {
+    if (args.flag("detach")) throw new CliError("--dry and --detach do not go together: the copy a dry run works in is removed when it ends")
+    return runDry(context, { root, config, flow, reached: withSubflows(flows, flow), inputs: checked.inputs, answers: args.list("answer"), json: args.flag("json") })
+  }
+  if (args.list("answer").length) throw new CliError("--answer goes with --dry")
 
   const id = newId()
   const title = args.text("title")

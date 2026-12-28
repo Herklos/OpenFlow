@@ -76,7 +76,7 @@ function describe(type: string, data: any): string | undefined {
   if (type === "run_finished") return `run ${data.status}${why}${data.note ? `: ${oneLine(data.note, 500)}` : ""}`
 }
 
-async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promise<Gesture | undefined> {
+export async function ask(context: Context, need: NeedItem, signal: AbortSignal): Promise<Gesture | undefined> {
   const reader = createInterface({ input: process.stdin, output: process.stdout })
   const stop = new AbortController()
   reader.on("SIGINT", () => process.kill(process.pid, "SIGINT"))

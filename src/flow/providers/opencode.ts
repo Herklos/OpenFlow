@@ -26,8 +26,13 @@ function onlyReading(reads: AgentRequest["reads"]) {
   return [{ action: "*", resource: "*", effect: "deny" as const }, ...[...reads.files, ...reads.folders.flatMap(below)].map(read("allow")), ...reads.shut.flatMap(below).map(read("deny"))]
 }
 
+/** A dry run: tools the person gave opencode themselves could write anywhere, so only known ones are left.
+ *  Nobody can be asked, so a command or an edit is refused unless our plugin has seen that it stays in the copy. */
+const DRY_TOOLS = ["read", "grep", "glob", "webfetch", "websearch", "skill", "todowrite"]
+const dryRules = ({ gateway_tools = [] }: AgentRequest) => [{ action: "*", resource: "*", effect: "deny" as const }, ...[...DRY_TOOLS, ...gateway_tools].map((action) => ({ action, resource: "*", effect: "allow" as const })), ...["shell", "edit"].map((action) => ({ action, resource: "*", effect: "ask" as const }))]
+
 /** What the session may do. Later rules win. */
-function rules(request: AgentRequest) {
+function rules(request: AgentRequest, dry: boolean) {
   const isolated = request.isolated ? isolatedSessionConfig(request.cwd) : undefined
   // Shell writes are not covered by this; the engine's tree check is.
   const denied = request.readonly ? [{ action: "edit", resource: "*", effect: "deny" as const }] : []
@@ -35,7 +40,7 @@ function rules(request: AgentRequest) {
   const secrets = { action: "read", resource: "*.flows/secrets.env", effect: "deny" as const }
   // With every action denied opencode leaves the tools out of the call, which also makes it cheaper.
   const none = request.toolless ? [{ action: "*", resource: "*", effect: "deny" as const }] : []
-  return [...(isolated?.permissions ?? []), ...denied, ...onlyReading(request.reads), secrets, ...none]
+  return [...(dry ? dryRules(request) : []), ...(isolated?.permissions ?? []), ...denied, ...onlyReading(request.reads), secrets, ...none]
 }
 
 // What an attached server gets besides the node's variables: our own environment is not sent to it.
@@ -149,7 +154,7 @@ export class OpencodeProvider implements AgentProvider {
         // A continued session has the token of an attempt that is over.
         if (request.gateway) await call(target, "PATCH", `/api/session/${enc(session)}`, { metadata: metadata(request) }, stop)
         // The list may name other files than it did when the session was made.
-        if (request.reads || request.toolless) await call(target, "PATCH", `/api/session/${enc(session)}`, { permissions: rules(request) }, stop)
+        if (request.reads || request.toolless) await call(target, "PATCH", `/api/session/${enc(session)}`, { permissions: rules(request, !!this.opts.env.OPENFLOW_DRY) }, stop)
       } else session = await this.create(target, request, model, stop)
       if (Object.keys(request.env).length) await this.environment(target, session, request.env, stop)
       onEvent({ kind: "status", text: "session", session })
@@ -205,7 +210,7 @@ export class OpencodeProvider implements AgentProvider {
       ...(agent ? { agent } : {}),
       ...(model ? { model: { ...modelRef(model), ...(request.effort ? { variant: request.effort } : {}) } } : {}),
       location: { directory: request.cwd },
-      permissions: rules(request),
+      permissions: rules(request, !!this.opts.env.OPENFLOW_DRY),
       // The openflow plugin reads this: a node's session cannot decide human nodes.
       metadata: metadata(request),
     }, signal)

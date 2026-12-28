@@ -1,5 +1,6 @@
 // A run the engine holds open, and what the engine's parts need from it.
 import type { Talker } from "../talk/node.ts"
+import type { DryRun } from "../dry/types.ts"
 import type { AgentProvider, FlowNode, FlowsConfig, RunState } from "../types.ts"
 import type { Outcome } from "./exec/outcome.ts"
 import type { Answerer } from "../rules/answer.ts"
@@ -40,6 +41,8 @@ export type EngineOptions = {
   /** `openflow test` answers an attempt here, before any work is done. `undefined` runs the node for real. */
   stub?: (node: FlowNode, at: Position, scope: Scope) => Outcome | undefined
   answer?: Answerer
+  /** `openflow run --dry`: what would leave the copy it works in is written down instead. */
+  dry?: DryRun
 }
 
 export type Host = {

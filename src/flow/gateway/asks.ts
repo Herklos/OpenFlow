@@ -28,7 +28,10 @@ export function journalHooks(host: Host, live: Live, at: Position, signal: Abort
     if (!current()) throw new Error("the attempt has ended")
     host.emit(live, type, { ...at, ...data })
   }
+  const dry = host.options.dry
+  const declared = live.fold.run.def.nodes.find((n) => n.id === at.node)
   return {
+    ...(dry && declared ? { withheld: (call) => dry.noteCall(declared, `${call.tool} on ${call.connection}`, call.arguments, at.index) } : {}),
     sending: (call: ToolCall) => write("write_sent", call),
     called: (call) => { if (current()) host.emit(live, "tool_called", { ...at, ...call }) },
     ask(call, gone) {
