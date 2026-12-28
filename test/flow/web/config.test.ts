@@ -114,3 +114,30 @@ test("the page sets the time zone, and takes it away again", async () => {
   assert.match(readFileSync(file, "utf8"), /# keep me[^]*timezone: Asia\/Tokyo/)
   assert.equal((await post({ base: saved.base, timezone: null })).json.timezone_machine, true)
 })
+
+test("who may review whom and when a cap warns are read and saved, comments kept", async () => {
+  const p = project({ review: FLOW })
+  const file = join(p.root, ".flows/config.yaml")
+  writeFileSync(file, CONFIG)
+  const web = await serve(p.root)
+  const got = (await call(web, "/api/flow/config")).json
+  assert.equal(got.independence, "maker")
+  const post = (body: object) => call(web, "/api/flow/config", { method: "POST", body })
+  assert.equal((await post({ base: got.base, independence: "none" })).status, 400)
+  // The default is not written where nothing was.
+  assert.equal((await post({ base: got.base, independence: "maker" })).json.base, got.base)
+  const saved = await post({ base: got.base, independence: "model" })
+  assert.equal(saved.json.independence, "model")
+  assert.equal((await post({ base: saved.json.base, independence: "maker" })).json.independence, "maker")
+
+  const limits = (await call(web, "/api/flow/limits")).json
+  assert.equal(limits.warn_at, 0.8)
+  const base = limits.rows.find((r: { level: string }) => r.level === "all").base
+  const put = (body: object) => call(web, "/api/flow/limits", { method: "PUT", body })
+  assert.equal((await put({ warn_at: 2, base })).status, 422)
+  assert.equal((await put({ warn_at: "soon", base })).status, 400)
+  const off = await put({ warn_at: 0, base })
+  assert.equal(off.json.warn_at, 0, off.body)
+  assert.equal((await put({ warn_at: 0.5, base })).status, 409)
+  assert.match(readFileSync(file, "utf8"), /# keep me[\s\S]*warn_at: 0/)
+})

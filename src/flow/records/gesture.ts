@@ -26,6 +26,6 @@ export function applyRecord(root: string, gesture: RecordGesture, now: Date, by 
     if (!deleteRecord(writer, kind, id, base)) throw new RecordError("unknown_record", `no record ${id}`)
     return { ok: true, data: { id, kind, deleted: true } }
   } catch (error) {
-    return { ok: false, error: error instanceof RecordError ? error.code : "record_failed", message: (error as Error).message }
+    return { ok: false, error: error instanceof RecordError ? error.code : "record_failed", message: (error as Error).message, ...(error instanceof RecordError && error.field ? { field: error.field } : {}) }
   }
 }

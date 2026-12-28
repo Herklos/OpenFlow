@@ -14,9 +14,11 @@ export const MAX_RECORD_BYTES = 1024 * 1024
 
 export class RecordError extends Error {
   readonly code: string
-  constructor(code: string, message: string) {
+  readonly field?: string
+  constructor(code: string, message: string, field?: string) {
     super(message)
     this.code = code
+    this.field = field
   }
 }
 

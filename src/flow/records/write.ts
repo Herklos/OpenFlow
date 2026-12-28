@@ -51,7 +51,7 @@ function checkFieldValues(writer: Writer, def: KindDef, fields: Record<string, J
     const wrong = checkValue(spec, value)
     if (wrong) throw bad(`field "${name}" ${wrong}`)
     const outside = limitProblem(spec, value)
-    if (outside) throw new RecordError("out_of_range", `field "${name}" ${outside}`)
+    if (outside) throw new RecordError("out_of_range", `field "${name}" ${outside}`, name)
     for (const id of linksOf(spec, value)) {
       const problem = spec.type === "link" ? linkProblem(writer.root, writer.kinds, spec.kind, id) : undefined
       if (problem) throw new RecordError("missing_link", `field "${name}": ${problem}`)
@@ -61,7 +61,7 @@ function checkFieldValues(writer: Writer, def: KindDef, fields: Record<string, J
 
 function checkShares(writer: Writer, def: KindDef, before: Holding | undefined, after: Holding) {
   const wrong = writer.over ? undefined : shareProblem(writer.root, writer.kinds, def, before, after)
-  if (wrong) throw new RecordError(wrong.code, wrong.message)
+  if (wrong) throw new RecordError(wrong.code, wrong.message, wrong.field)
 }
 
 /** The id itself, or the one it was merged into. */
@@ -289,7 +289,7 @@ export function addToRecord(writer: Writer, kind: string, id: string, add: Recor
     if (typeof old !== "number") throw new RecordError("invalid_fields", `${id} has ${JSON.stringify(old)?.slice(0, 60)} in "${name}", which is not a number: put it right first`)
     fields[name] = sum(old, amount)
     const outside = addProblem(id, name, def.fields[name] ?? {}, old, amount, fields[name] as number)
-    if (outside) throw new RecordError("out_of_range", outside)
+    if (outside) throw new RecordError("out_of_range", outside, name)
   }
   once.note({ id, before: file.hash })
   return updateRecord(writer, kind, id, { ...values, fields }, undefined, once.source)

@@ -6,7 +6,7 @@ import { followed } from "../merge/merged.ts"
 import { getRecord, listRecords, problemText, readRecordFile, recordPath, relativeFile, type StoredRecord } from "../store.ts"
 
 export type Holding = { id: string; status: string; fields: Record<string, Json> }
-export type ShareProblem = { code: "out_of_range" | "invalid_record"; message: string }
+export type ShareProblem = { code: "out_of_range" | "invalid_record"; message: string; field?: string }
 /** The records of one kind as they are now, or as an import will have left them. */
 export type Held = { records: Holding[]; unread: string[] }
 
@@ -84,7 +84,7 @@ export function shareProblem(root: string, kinds: LoadedKind[], def: KindDef, be
     // What it holds already may stay, also when the total is over.
     const most = Math.max(number(limit - others), Number.isNaN(had) ? 0 : had, 0)
     const room = most > 0 ? `at most ${most} fits here` : "nothing is left"
-    return { code: "out_of_range", message: `field "${share.name}": ${target} has ${limit} in "${share.field}" and other records take ${others} of it, so ${room}: not ${asked}. Nothing was written.` }
+    return { code: "out_of_range", field: share.name, message: `field "${share.name}": ${target} has ${limit} in "${share.field}" and other records take ${others} of it, so ${room}: not ${asked}. Nothing was written.` }
   }
 }
 

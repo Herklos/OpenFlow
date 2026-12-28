@@ -2,7 +2,7 @@
 import { cachedCatalog, catalogOf } from "../catalog/cache.ts"
 import { nextStep } from "../catalog/check.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
-import { LimitError, setLimit, setOnOver, type Change } from "../limits/edit.ts"
+import { LimitError, setLimit, setOnOver, setWarnAt, type Change } from "../limits/edit.ts"
 import { openProviders } from "../limits/cover.ts"
 import { limitTable, providersUsed } from "../limits/table.ts"
 import type { LimitsPayload, ProvidersPayload } from "./contract.ts"
@@ -18,6 +18,11 @@ export function saveLimit(root: string, body: Record<string, unknown>): Reply {
     const { on_over: value, base, ...rest } = body
     if ((value !== "stop" && value !== "finish") || typeof base !== "string" || Object.keys(rest).length) throw new HttpError(400, "invalid_body", "Send {on_over: \"stop\" or \"finish\", base}, with the base of the row `all`.")
     return saved(root, () => setOnOver(root, value, base))
+  }
+  if (body.warn_at !== undefined) {
+    const { warn_at: value, base, ...rest } = body
+    if (typeof value !== "number" || typeof base !== "string" || Object.keys(rest).length) throw new HttpError(400, "invalid_body", "Send {warn_at: a part from 0 to 1, base}, with the base of the row `all`.")
+    return saved(root, () => setWarnAt(root, value, base))
   }
   const { level, name = "", day_cost_usd: value, base } = body
   if (typeof level !== "string" || !LEVELS.includes(level) || typeof name !== "string" || typeof base !== "string" || (value !== null && typeof value !== "number")) {

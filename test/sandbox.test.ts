@@ -8,6 +8,7 @@ import { isAbsolute, join } from "node:path"
 import { bwrapArgs, credentialReadPaths, opencodeDirs, outsideProject, protectedPaths, readDenies, sandboxEnv, sandboxReadsCheck, sandboxStatus, sandboxUsable, seatbeltProfile, shellEffect, worktreeSandboxEnv, wrapShell, writesProtected, type Rule } from "../src/sandbox.ts"
 import { tmp, tmpBoard } from "./helpers.ts"
 
+const q0 = (path: string) => `'${path}'`
 const r = (resource: string, effect: Rule["effect"]): Rule => ({ action: "shell", resource, effect })
 const rules: Rule[] = [{ action: "*", resource: "*", effect: "allow" }, { action: "read", resource: "*.env", effect: "ask" }, r("*", "ask"), r("git status *", "allow"), r("git diff *", "allow"), r("git push *", "deny")]
 
@@ -324,6 +325,21 @@ test("a deny of opencode config matches the command that cites it, not the sandb
   assert.doesNotMatch(git, /\.ssh/)
   assert.notEqual(shellEffect(rules, git), "deny")
   assert.equal(shellEffect(rules, cat), "deny")
+})
+
+test("a project reached through a link runs sandboxed, and what is protected there stays read-only", { skip: (process.platform !== "linux" || !sandboxUsable()) && "bubblewrap only" }, () => {
+  const real = join(tmp(), "real"), link = join(tmp(), "link")
+  mkdirSync(join(real, "keep"), { recursive: true })
+  mkdirSync(join(real, "tree"))
+  symlinkSync(real, link)
+  const go = (command: string, env: Record<string, string>) => spawnSync("sh", ["-c", wrapShell(command, "/bin/sh", [join(link, "keep")])], { cwd: link, env: { PATH: process.env.PATH!, ...env }, encoding: "utf8" })
+  const command = `touch ${q0(join(link, "tree", "a"))} && ! touch ${q0(join(link, "keep", "a"))} 2>/dev/null && ! touch ${q0(join(real, "keep", "a"))} 2>/dev/null`
+  for (const env of [sandboxEnv([join(link, "keep")]), worktreeSandboxEnv(link, [join(link, "tree")], [join(link, "keep")])]) {
+    const done = go(command, env)
+    assert.equal(done.status, 0, done.stderr)
+    assert.equal(existsSync(join(real, "keep", "a")), false)
+  }
+  assert.equal(go(`touch ${q0(join(link, "b"))}`, worktreeSandboxEnv(link, [join(link, "tree")], [])).status, 1)
 })
 
 test("a sandboxed shell cannot write .board/inbox", { skip: !sandboxUsable() && "sandbox not usable" }, () => {

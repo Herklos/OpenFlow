@@ -24,7 +24,7 @@ import { newRunId, type Host, type Live } from "./live.ts"
 /** What only the host adds to a start: a gesture from the inbox cannot carry these. */
 export type HostStart = Omit<Extract<Gesture, { type: "start" }>, "trigger"> & { trigger?: RunState["trigger"]; cause?: RunState["cause"] }
 
-export type Applied = { ok: true; run?: string; data?: Json } | { ok: false; error: string; message: string; data?: Json }
+export type Applied = { ok: true; run?: string; data?: Json } | { ok: false; error: string; message: string; /** The input or field that was refused, when it is about one. */ field?: string; data?: Json }
 
 export type GestureHost = Host & {
   live(id: string): Live | undefined
@@ -34,7 +34,7 @@ export type GestureHost = Host & {
   allowance(live: Live): Record<string, unknown>
 }
 
-const no = (error: string, message: string): Applied => ({ ok: false, error, message })
+const no = (error: string, message: string, field?: string): Applied => ({ ok: false, error, message, ...(field === undefined ? {} : { field }) })
 
 /** Whether the journal of the run already holds what this gesture did. */
 const journaled = (root: string, run: string, id: string) => readEvents(root, run).some((event) => event.data.gesture === id)
@@ -92,7 +92,7 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   if (!prepared.ok) return no(prepared.error, prepared.message)
   // Triggers, agents and flows that call flows are not held to `when`: it says what a person is offered.
   const left = (gesture.trigger ?? "manual") === "manual" && !host.options.noPerson ? notOffered(root, prepared.data.def.inputs, prepared.data.inputs) : undefined
-  if (left) return no("record_not_offered", `inputs.${left.name}: ${left.message}`)
+  if (left) return no("record_not_offered", `inputs.${left.name}: ${left.message}`, left.name)
   const holder = host.busy(prepared.data.flow, prepared.data.queue)
   if (holder) return no("skipped", `run ${holder} of "${gesture.flow}" for "${prepared.data.queue!.key.slice(0, 100)}" is still going: this one is not started (one_at_a_time, else: skip)`)
   host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title ?? titleOf(root, prepared.data) })
@@ -125,7 +125,7 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if (missing) return no("invalid_fields", `field "${missing.name}": ${missing.message}`)
   // A rule and a due date are not a person choosing.
   const left = gesture.by === "owner" || gesture.by === "you" ? notOffered(host.options.root, request.fields, checked.fields, live.fold.run.inputs) : undefined
-  if (left) return no("record_not_offered", `field "${left.name}": ${left.message}`)
+  if (left) return no("record_not_offered", `field "${left.name}": ${left.message}`, left.name)
   const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
   if (node.type === "chat" && request.chat) return endChat(host, live, node, unit, gesture)
   host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner", ...(gesture.rule ? { rule: gesture.rule } : {}), ...(request.picking ? { picking: true } : {}) })

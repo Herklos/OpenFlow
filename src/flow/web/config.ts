@@ -13,7 +13,7 @@ import type { ConfigPayload, DigestEntry } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import { current, digest, replace } from "./writes.ts"
 
-const SHAPE = "Send {base, quiet?, timezone?, notify?: [{on, at, url}], knowledge?: {name: source}, calendar?: {days, holidays, hours}}, as GET /api/flow/config gives them."
+const SHAPE = "Send {base, independence?, quiet?, timezone?, notify?: [{on, at, url}], knowledge?: {name: source}, calendar?: {days, holidays, hours}}, as GET /api/flow/config gives them."
 const pathOf = (root: string) => join(root, ".flows", "config.yaml")
 const bad = (message: string) => new HttpError(400, "invalid_body", message)
 
@@ -31,6 +31,7 @@ export function configPayload(root: string): ConfigPayload {
   const inline = checkConfig(source ?? "").config.knowledge ?? {}
   return {
     base: source === undefined ? "" : digest(source),
+    independence: config.independence ?? "maker",
     quiet: config.quiet ?? null,
     notify: (config.notify ?? []).filter((n) => n.on.includes("digest")).map((n): DigestEntry => ({ on: n.on, at: n.at!, ...("url" in n ? { url: n.url } : { command: true }) })),
     knowledge: config.knowledge ?? {},
@@ -115,9 +116,10 @@ function setText(doc: Document, key: string, value: string | null | undefined) {
 }
 
 export function saveConfig(root: string, body: Record<string, unknown>): Reply {
-  const { base, quiet, timezone, notify, knowledge, calendar, ...rest } = body
+  const { base, independence, quiet, timezone, notify, knowledge, calendar, ...rest } = body
   if ("converters" in rest) throw new HttpError(422, "command_refused", "A converter is a command: write it in .flows/config.yaml by hand, not from the page.")
   if (typeof base !== "string" || Object.keys(rest).length) throw bad(SHAPE)
+  if (independence !== undefined && independence !== "maker" && independence !== "model") throw bad('`independence` is "maker" or "model".')
   if (quiet !== undefined && quiet !== null && typeof quiet !== "string") throw bad('`quiet` is two times of day, such as "22:00-07:00", or null.')
   if (timezone !== undefined && timezone !== null && typeof timezone !== "string") throw bad('`timezone` is the name of a zone, such as "Europe/Paris", or null.')
   if (knowledge !== undefined && !isObject(knowledge)) throw bad(SHAPE)
@@ -131,6 +133,8 @@ export function saveConfig(root: string, body: Record<string, unknown>): Reply {
   let next: string
   try {
     next = edit(source ?? "", (doc) => {
+      // The default is not written where nothing was.
+      if (independence !== "maker" || top(doc).has("independence")) setText(doc, "independence", independence as string | undefined)
       setText(doc, "quiet", quiet as string | null | undefined)
       setText(doc, "timezone", timezone as string | null | undefined)
       if (digests) setDigests(doc, digests)

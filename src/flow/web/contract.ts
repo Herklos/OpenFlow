@@ -112,13 +112,13 @@ export type ProvidersPayload = {
 /** GET /api/flow/limits. `level` is `all`, `provider`, `domain` or `flow`; `left` is null without a cap; `unknown` counts attempts whose cost is not in `spent`. */
 export type LimitRow = { level: "all" | "provider" | "domain" | "flow"; name: string; title?: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string; /** What it will have spent by midnight, at a guess; left out when nothing says. */ forecast_usd?: number }
 /** `resets_at` is when the day ends; `uncovered` are the paid providers that flows use with no cap at any level. */
-export type LimitsPayload = { since: string; resets_at: string; unpriced: "ask" | "allow"; /** For the project; the budget of a flow may say otherwise. */ on_over: OnOver; uncovered: string[]; rows: LimitRow[] }
-/** PUT /api/flow/limits (write mode): null removes the cap. `{on_over, base}`, with the `base` of the row `all`, sets `on_over` instead. Answers with the new LimitsPayload; 409 `limits_changed` when `base` is stale. */
+export type LimitsPayload = { since: string; resets_at: string; unpriced: "ask" | "allow"; /** For the project; the budget of a flow may say otherwise. */ on_over: OnOver; /** Part of a cap that is spent when `limit_near` goes out; 0 is never. */ warn_at: number; uncovered: string[]; rows: LimitRow[] }
+/** PUT /api/flow/limits (write mode): null removes the cap. `{on_over, base}`, with the `base` of the row `all`, sets `on_over` instead, and `{warn_at, base}` when the warning goes out. Answers with the new LimitsPayload; 409 `limits_changed` when `base` is stale. */
 export type SaveLimitBody = { level: "all" | "provider" | "domain" | "flow"; name: string; day_cost_usd: number | null; base: string }
 
 /** GET /api/flow/config. `notify` holds the digest entries; one with `command: true` runs a command, which the page neither sees nor changes. */
 export type DigestEntry = { on: NotifyOn[]; at: string; url?: string; command?: true }
-export type ConfigPayload = { base: string; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; /** `timezone:` of the config, else the machine's. */ timezone: string; /** The machine's is used, because the config names none. */ timezone_machine: boolean; problems: Problem[] }
+export type ConfigPayload = { base: string; /** Who may review whom when a flow says nothing. */ independence: "maker" | "model"; quiet: string | null; notify: DigestEntry[]; knowledge: Record<string, KnowledgeSource>; /** The sources kept in a file of their own, .flows/knowledge/<name>.yaml: a save leaves them there. */ knowledge_files: string[]; /** Read only: a command is written in config.yaml by hand. */ converters: Record<string, string[]>; calendar: CalendarSettings | null; /** `timezone:` of the config, else the machine's. */ timezone: string; /** The machine's is used, because the config names none. */ timezone_machine: boolean; problems: Problem[] }
 /** `days` are sun to sat, `holidays` days such as 2026-12-25, `hours` such as "09:00-18:00". */
 export type CalendarSettings = { days: string[]; holidays: string[]; hours: string | null }
 /**
@@ -130,7 +130,7 @@ export type CalendarAddressPayload = { made: string | null; address: string | nu
  * POST /api/flow/config (write mode): what is left out stays. `notify` replaces the digest entries with a url, `knowledge` all sources,
  * `quiet: null` removes it, `calendar` replaces the working days (`calendar: null` removes them). `converters` is refused. Answers with the new ConfigPayload; 409 `config_changed` when `base` is stale, 422 when it would not load.
  */
-export type SaveConfigBody = { base: string; calendar?: Partial<CalendarSettings> | null; quiet?: string | null; timezone?: string | null; notify?: { on: NotifyOn[]; at: string; url: string }[]; knowledge?: Record<string, KnowledgeSource> }
+export type SaveConfigBody = { base: string; independence?: "maker" | "model"; calendar?: Partial<CalendarSettings> | null; quiet?: string | null; timezone?: string | null; notify?: { on: NotifyOn[]; at: string; url: string }[]; knowledge?: Record<string, KnowledgeSource> }
 
 export type StatsUsage = { cost_usd: number; input_tokens: number; output_tokens: number }
 /** Rates are 0 to 1, and null when there is nothing to divide by; so are the percentiles. */
@@ -310,7 +310,7 @@ export type ScreenPayload = ScreenBase & (
 )
 
 /** Any failure. */
-export type ErrorPayload = { error: string; message: string; next?: string; problems?: Problem[]; /** With 409 `resends_writes`: what a `retry` gesture would send again. It goes through with `resend: true`. */ writes?: { run: string; node: string; index?: number; request: string }[] }
+export type ErrorPayload = { error: string; message: string; /** The input or field that was refused: `record_not_offered`, `out_of_range`. */ field?: string; next?: string; problems?: Problem[]; /** With 409 `resends_writes`: what a `retry` gesture would send again. It goes through with `resend: true`. */ writes?: { run: string; node: string; index?: number; request: string }[] }
 
 /** `ok` is whether the need is met; `note` says what is set, or how to meet it. */
 export type PackNeed = { kind: "model" | "connection" | "secret" | "script"; name: string; ok: boolean; note: string }

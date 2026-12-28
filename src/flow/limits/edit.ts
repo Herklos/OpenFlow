@@ -74,6 +74,12 @@ export function setOnOver(root: string, value: OnOver, base?: string): string {
   return write(root, "all", "", "on_over", value, base)
 }
 
+/** From which part of a cap `limit_near` goes out. Returns the file written. */
+export function setWarnAt(root: string, value: number, base?: string): string {
+  if (!(Number.isFinite(value) && value >= 0 && value <= 1)) throw new LimitError("invalid", "the warning goes out at a part of the cap from 0 to 1, such as 0.8; 0 is never")
+  return write(root, "all", "", "warn_at", value, base)
+}
+
 /** Returns the file written. */
 export function setLimit(root: string, { level, name, day_cost_usd: value, base }: Change): string {
   if (value !== null && !(typeof value === "number" && Number.isFinite(value) && value > 0)) {

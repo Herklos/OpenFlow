@@ -152,9 +152,12 @@ function packBwrapArgs(args: string[]): Record<string, string> {
   out[idx ? `${SB_ARGS}_${idx}` : SB_ARGS] = cur.join("\n"); out[`${SB_ARGS}_N`] = String(idx + 1); out[`${SB_ARGS}_C`] = String(args.length); return out
 }
 
+/** bubblewrap cannot mount on a path that goes through a link. */
+const realOf = (path: string) => { try { return realpathSync(path) } catch { return path } }
+
 export function bwrapArgs(protectedDirs: string[], denyRead: string[], opts: SandboxOptions = {}): string[] {
-  const hidden = new Set(denyRead.filter((p) => existsSync(p)).map((p) => { try { return realpathSync(p) } catch { return p } }))
-  const binds = [...new Set(protectedDirs)].filter((p) => existsSync(p) && !hidden.has(p) && !hidden.has((() => { try { return realpathSync(p) } catch { return p } })())).flatMap((p) => ["--ro-bind", p, p])
+  const hidden = new Set(denyRead.filter((p) => existsSync(p)).map(realOf))
+  const binds = [...new Set(protectedDirs.filter((p) => existsSync(p)).map(realOf))].filter((p) => !hidden.has(p)).flatMap((p) => ["--ro-bind", p, p])
   const args = ["--dev-bind", "/", "/", "--unshare-pid", ...(opts.network === "deny" ? ["--unshare-net"] : []), ...binds, ...readMaskArgs(denyRead), "--die-with-parent"]
   if (args.some((a) => a.includes("\n") || a.includes("\0"))) throw new Error("bubblewrap argument contains a newline")
   return args
@@ -184,17 +187,18 @@ export function worktreeSandboxEnv(principal: string, allowWrite: string[], prot
     const profile = seatbeltProfile(protectedDirs, denyRead, opts) + `(deny file-write*\n${deny})\n(allow file-write*\n${allow})\n` + (again ? `(deny file-write*\n${again})\n` : "")
     return { [SB_PROFILE]: profile }
   }
-  const args = ["--dev-bind", "/", "/", "--unshare-pid", ...(opts.network === "deny" ? ["--unshare-net"] : []), "--ro-bind", principal, principal]
-  if (worktreesDir && existsSync(worktreesDir) && !isLink(worktreesDir)) args.push("--ro-bind", worktreesDir, worktreesDir)
-  for (const path of writable) if (existsSync(path) && !isLink(path)) args.push("--bind", path, path)
-  const hidden = new Set(denyRead.filter((p) => existsSync(p)).map((p) => { try { return realpathSync(p) } catch { return p } }))
+  const main = realOf(principal)
+  const open = writable.filter((path) => existsSync(path)).map(realOf)
+  const args = ["--dev-bind", "/", "/", "--unshare-pid", ...(opts.network === "deny" ? ["--unshare-net"] : []), "--ro-bind", main, main]
+  if (worktreesDir && existsSync(worktreesDir) && !isLink(worktreesDir)) args.push("--ro-bind", realOf(worktreesDir), realOf(worktreesDir))
+  for (const path of open) args.push("--bind", path, path)
+  const hidden = new Set(denyRead.filter((p) => existsSync(p)).map(realOf))
   for (const path of protectedDirs) {
     if (!existsSync(path) || hidden.has(path)) continue
-    let real = path
-    try { real = realpathSync(path) } catch { /* keep */ }
+    const real = realOf(path)
     if (hidden.has(real)) continue
-    if ((real.startsWith(principal + sep) || real === principal) && !underAny(real, allowWrite)) continue
-    args.push("--ro-bind", path, path)
+    if ((real.startsWith(main + sep) || real === main) && !underAny(real, open)) continue
+    args.push("--ro-bind", real, real)
   }
   args.push(...readMaskArgs(denyRead), "--die-with-parent")
   if (args.some((a) => a.includes("\n") || a.includes("\0"))) throw new Error("bubblewrap argument contains a newline")
@@ -221,11 +225,7 @@ function sandboxReadsCheckUnchecked(active: string[], platform: string): "ok" | 
     try { args = bwrapArgs([], active) } catch { return "incomplete" }
     const existing = active.filter((p) => existsSync(p))
     if (!existing.length) return "not verified"
-    return existing.every((p) => {
-      let real = p
-      try { real = realpathSync(p) } catch { /* the path that exists */ }
-      return args.includes(real)
-    }) ? "ok" : "incomplete"
+    return existing.every((p) => args.includes(realOf(p))) ? "ok" : "incomplete"
   }
   return "not verified"
 }

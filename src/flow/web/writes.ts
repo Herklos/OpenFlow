@@ -199,11 +199,11 @@ function refuseNotOffered(root: string, gesture: HostGesture) {
   if (gesture.type === "start") {
     const def = loadFlow(root, loadConfig(root).config, gesture.flow)?.def
     const left = def && notOffered(root, def.inputs, checkInputs(def, gesture.inputs ?? {}).inputs)
-    if (left) throw new HttpError(422, "record_not_offered", `inputs.${left.name}: ${left.message}`)
+    if (left) throw new HttpError(422, "record_not_offered", `inputs.${left.name}: ${left.message}`, { field: left.name })
   } else if (gesture.type === "decide") {
     const need = readNeeds(root).find((n) => n.run === gesture.run && n.node === gesture.node && (gesture.index === undefined || n.index === gesture.index))
     const left = need && notOffered(root, need.request.fields, (gesture.fields ?? {}) as Record<string, Json>, readRun(root, gesture.run)?.inputs ?? {})
-    if (left) throw new HttpError(422, "record_not_offered", `field "${left.name}": ${left.message}`)
+    if (left) throw new HttpError(422, "record_not_offered", `field "${left.name}": ${left.message}`, { field: left.name })
   }
 }
 
@@ -221,7 +221,7 @@ async function apply(root: string, gesture: HostGesture): Promise<Reply> {
   if (!(await hostStatus(root)).running) return ok(queued)
   const result = await gestureResult(root, sent.id, RESULT_TIMEOUT_MS)
   if (!result) return ok(queued)
-  if (!result.ok) throw new HttpError(STATUS[result.error] ?? 400, result.error, result.message)
+  if (!result.ok) throw new HttpError(STATUS[result.error] ?? 400, result.error, result.message, { field: result.field })
   return ok({ ok: true, queued: false, run: gesture.type === "start" ? result.run ?? run : undefined, data: result.data } satisfies GesturePayload)
 }
 
