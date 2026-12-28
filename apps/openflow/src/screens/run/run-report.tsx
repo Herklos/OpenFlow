@@ -6,6 +6,7 @@ import { duration } from "../../model/format.ts"
 import { errorText, nodeTitle } from "../../model/node-text.ts"
 import { statusLook } from "../../model/status.ts"
 import { usePrinting } from "../../api/use-printing.ts"
+import { SAME_MAKER, sameMaker } from "../model/review.ts"
 import { outputView } from "../node-output"
 
 const when = (at: string | undefined) => (at ? dateText(at, "datetime") ?? at : "")
@@ -17,6 +18,7 @@ function Step({ node, state }: { node: FlowNode; state: NodeState }) {
     <section>
       <h2>{nodeTitle(node)}</h2>
       <p className="facts">{facts.filter(Boolean).join(", ")}</p>
+      {sameMaker(state) ? <p>{SAME_MAKER}</p> : null}
       {state.error ? <p>{errorText(state.error)}</p> : null}
       {state.output === undefined || state.output === null ? null : outputView(node, state.output, state.attempts[state.attempts.length - 1]?.exit_code, `Output of ${node.id}`, Boolean(node.for_each))}
     </section>

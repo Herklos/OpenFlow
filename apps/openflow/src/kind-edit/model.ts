@@ -47,7 +47,7 @@ export function shapeOf(spec: Raw): ShapeId | undefined {
 export const shapeName = (spec: Raw): string => SHAPES.find((s) => s.id === shapeOf(spec))?.name ?? [spec.type, spec.format].filter(Boolean).join(", ")
 
 /** What says how a value looks. It goes when the field comes to hold something else; the title and the rest stay. */
-const LOOK = ["type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "when", "min", "max"]
+const LOOK = ["type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "when", "min", "max", "share_of"]
 
 export function setShape(source: string, name: string, before: Raw, id: ShapeId): string {
   if (shapeOf(before) === id) return source
@@ -89,6 +89,13 @@ export const renameField = (source: string, from: string, to: string): string =>
   if (!pair || map!.items.some((one) => keyOf(one) === to)) return
   pair.key = doc.createNode(to)
   if (root(doc).get("title_field") === from) root(doc).set("title_field", to)
+  if (root(doc).get("after") === from) root(doc).set("after", to)
+  const repeat = root(doc).get("repeat", true)
+  if (isMap(repeat)) for (const key of ["from", "every", "until"]) if (repeat.get(key) === from) repeat.set(key, to)
+  for (const other of map!.items) {
+    const share = isMap(other.value) ? other.value.get("share_of", true) : undefined
+    if (isMap(share) && share.get("link") === from) share.set("link", to)
+  }
 })
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/

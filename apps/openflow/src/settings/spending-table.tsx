@@ -3,7 +3,7 @@ import type { LimitRow } from "../../../../src/flow/web/contract.ts"
 import { Button } from "../ui/button"
 import { StatusMark } from "../ui/status"
 import { Meter } from "./kit/meter"
-import { capReached, capShare, dollars, leftText, rowKey, rowTitle, unpricedText } from "./spending.ts"
+import { capReached, capShare, dollars, forecastText, leftText, rowKey, rowTitle, unpricedText, willPass } from "./spending.ts"
 
 type Props = { label: string; rows: LimitRow[]; editing: string; editor: (row: LimitRow) => ReactNode; onEdit: (row: LimitRow) => void }
 
@@ -19,12 +19,14 @@ export function SpendingTable({ label, rows, editing, editor, onEdit }: Props) {
       <tbody role="rowgroup">
         {rows.map((row) => {
           const reached = capReached(row)
+          const ahead = forecastText(row)
           const cap = row.day_cost_usd === null ? "No cap" : dollars(row.day_cost_usd)
           return (
-            <tr role="row" key={rowKey(row)} className={editing === rowKey(row) ? "editing" : undefined}>
+            <tr role="row" key={rowKey(row)} className={[editing === rowKey(row) ? "editing" : "", willPass(row) ? "ahead" : ""].filter(Boolean).join(" ") || undefined}>
               <th role="rowheader" scope="row" className="name">{rowTitle(row)}</th>
               <td role="cell" className="spent" data-label="Spent today">
                 <span>{dollars(row.spent)}</span>
+                {ahead ? <span className={willPass(row) ? "sub strong" : "sub"}>{ahead}{willPass(row) ? ", over the cap" : ""}</span> : null}
                 {row.unknown ? <span className="sub">{unpricedText(row.unknown)}</span> : null}
               </td>
               <td role="cell" className="cap" data-label="Daily cap">

@@ -67,7 +67,7 @@ function Digests({ config, data }: { config: Config; data: ConfigPayload }) {
   return (
     <section className="of-settings-group" aria-labelledby="h-digest">
       <h2 id="h-digest">Daily digest</h2>
-      <p className="of-settings-note">Once a day: what waits for a person and what of it is late, the runs that failed, what rules answered and what was spent. It holds no prompts, inputs or results. A day with nothing to say sends nothing.</p>
+      <p className="of-settings-note">Once a day: what waits for a person and what of it is late, the runs that failed, what rules answered, what was spent and which daily cap will probably be reached. It holds no prompts, inputs or results. A day with nothing to say sends nothing.</p>
       {all.length ? (
         <ul className="of-list">
           {all.map((entry, i) => (

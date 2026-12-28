@@ -6,6 +6,8 @@ export class ApiError extends Error {
   readonly code: string
   readonly problems: Problem[]
   readonly next?: string
+  /** The field of the form that was refused, when it is about one. */
+  readonly field?: string
   readonly writes: NonNullable<ErrorPayload["writes"]>
   constructor(status: number, body: Partial<ErrorPayload>) {
     super(body.message || (status ? `The server answered ${status}.` : "The server did not answer."))
@@ -14,6 +16,7 @@ export class ApiError extends Error {
     this.code = body.error ?? (status ? "http_error" : "network")
     this.problems = body.problems ?? []
     this.next = body.next
+    this.field = (body as { field?: string }).field
     this.writes = body.writes ?? []
   }
 }

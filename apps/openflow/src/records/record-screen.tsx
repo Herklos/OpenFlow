@@ -25,6 +25,7 @@ import { conflictText, fieldTitle, fieldValue, isBlank, kindTitle, orderedStatus
 import { Late } from "./late"
 import { MergeDialog } from "./merge/merge-dialog"
 import { ForgetDialog } from "../privacy/forget-dialog"
+import { costOf, costText } from "../data/cost.ts"
 import { RecordProblems } from "./record-problems"
 import { RecordForm } from "./record-form"
 import { RecordHistory } from "./record-history"
@@ -88,7 +89,9 @@ function RecordEdit({ payload, onDone }: { payload: RecordPayload; onDone: () =>
     setBusy(false)
     if (sent.ok) return onDone()
     setConflict(sent.conflict)
-    if (!sent.conflict) setRefused(sent.message)
+    if (sent.conflict) return
+    if (sent.field && Object.hasOwn(errorFields(draft), sent.field)) setErrors({ [sent.field]: sent.message })
+    else setRefused(sent.message)
   }
   const keepMine = async () => {
     setBusy(true)
@@ -159,6 +162,7 @@ function RecordPage({ payload, asked, error }: { payload: RecordPayload; /** The
   }
   // A menu has room for what the flow does, not for how.
   const about = (f: RecordFlow) => f.description?.split(/(?<=[.!?])\s/)[0]
+  const cost = (f: RecordFlow) => { const usual = costOf(f); return usual && `${costText(usual)}.` }
   const start = (f: RecordFlow) => shell.run(f.name, { [f.input]: record.id })
   const named = Object.keys(kind.fields).filter((name) => name !== "title" && name !== "status")
   const blank = (name: string) => isBlank(fieldValue(record, name))
@@ -177,9 +181,9 @@ function RecordPage({ payload, asked, error }: { payload: RecordPayload; /** The
             <div className="tools">
               <div className="status"><Select label="Status" value={shown} disabled={Boolean(blocked)} onChange={(value) => { void save(value) }} options={[...orderedStatuses(kind).map((s) => ({ value: s.id, label: statusTitle(kind, s.id) })), ...(kind.statuses.some((s) => s.id === shown) ? [] : [{ value: shown, label: statusTitle(kind, shown) }])]} /></div>
               {flows.length === 1 ? (
-                <Button disabled={Boolean(blocked)} title={blocked || flows[0]!.description} onPress={() => start(flows[0]!)}>{flows[0]!.title ?? flows[0]!.name}</Button>
+                <Button disabled={Boolean(blocked)} title={blocked || [flows[0]!.description, cost(flows[0]!)].filter(Boolean).join(" ")} onPress={() => start(flows[0]!)}>{flows[0]!.title ?? flows[0]!.name}</Button>
               ) : flows.length ? (
-                <Menu label={`Start a flow with ${record.id}`} items={flows.map((f) => ({ label: f.title ?? f.name, hint: blocked || about(f), disabled: Boolean(blocked), onSelect: () => start(f) }))}>Start a flow</Menu>
+                <Menu label={`Start a flow with ${record.id}`} items={flows.map((f) => ({ label: f.title ?? f.name, hint: blocked || [about(f), cost(f)].filter(Boolean).join(" "), disabled: Boolean(blocked), onSelect: () => start(f) }))}>Start a flow</Menu>
               ) : null}
               <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => { setRefused(""); setEditing(true) }}>Edit</Button>
               <Menu label={`More for ${record.id}`} items={[

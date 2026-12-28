@@ -206,7 +206,9 @@ export function deleteNode(source: string, id: string, join: boolean): string {
 
 function forget(map: YAMLMap, id: string): void {
   if (map.get("worktree_of") === id) map.delete("worktree_of")
-  const independent = map.get("independent_of", true)
+  const apart = map.get("independent_of", true)
+  // `{ nodes, at_least }` goes as a whole once it names nobody.
+  const independent = isMap(apart) ? apart.get("nodes", true) : apart
   if (isScalar(independent) && independent.value === id) map.delete("independent_of")
   if (isSeq(independent)) {
     independent.items = independent.items.filter((item) => (isScalar(item) ? item.value : item) !== id)

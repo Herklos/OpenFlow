@@ -29,6 +29,7 @@ export function errorHelp(error: NodeError, flow: string): Help | undefined {
     idle: { say: "The model gave no sign of life for longer than this step allows." },
     no_reply: { say: "The model ended without an answer." },
     same_family: { say: "This step must use a model of another maker than the step it checks.", ...edit },
+    same_model: { say: "This step must use another model than the step it checks. The same model does not count, also not through another gateway or with more thinking.", ...edit },
     over_budget: { say: "It was stopped on its way, because it reached a spending cap. Nothing went wrong, and what it had done is kept.", href: "/settings?section=spending", link: "See the spending" },
     budget: { say: "A spending limit was reached.", href: "/settings?section=spending", link: "See the spending" },
   }

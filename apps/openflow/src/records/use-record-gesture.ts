@@ -3,7 +3,7 @@ import type { Gesture } from "../../../../src/flow/types.ts"
 import type { ApiError } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 
-export type Sent = { ok: true; record?: string; queued: boolean } | { ok: false; conflict: boolean; message: string }
+export type Sent = { ok: true; record?: string; queued: boolean } | { ok: false; conflict: boolean; message: string; /** The field it is about, when it is about one. */ field?: string }
 
 export function useRecordGesture() {
   const flow = useFlow()
@@ -17,7 +17,7 @@ export function useRecordGesture() {
       const failed = problem as ApiError
       const conflict = failed.code === "conflict"
       if (conflict) flow.refresh()
-      return { ok: false, conflict, message: failed.next ? `${failed.message} ${failed.next}` : failed.message }
+      return { ok: false, conflict, message: failed.next ? `${failed.message} ${failed.next}` : failed.message, field: failed.field }
     }
   }
 }

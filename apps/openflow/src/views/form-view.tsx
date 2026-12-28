@@ -6,6 +6,7 @@ import type { ScreenPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useNow } from "../api/use-now.ts"
+import { atField } from "../forms/at-field.ts"
 import { InputsForm } from "../forms/inputs-form"
 import { ago } from "../model/format.ts"
 import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
@@ -40,7 +41,7 @@ function Intake({ screen, again }: { screen: Form; again: boolean }) {
     // The form itself moves focus to the first field with an error.
     if (Object.keys(result.errors).length) return
     sending.current = true
-    const answer = await send({ type: "start", flow: screen.flow, inputs: result.inputs, trigger: "manual" }, "")
+    const answer = await send({ type: "start", flow: screen.flow, inputs: result.inputs, trigger: "manual" }, "", atField(screen.inputs, setErrors))
     sending.current = false
     if (answer) setSent({ run: answer.run, queued: answer.queued })
   }

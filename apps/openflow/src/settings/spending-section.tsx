@@ -10,7 +10,7 @@ import { Input } from "../ui/field"
 import { AtCap } from "./at-cap"
 import { CapEditor } from "./cap-editor"
 import { SpendingTable } from "./spending-table"
-import { flowRows, idleFlow, LEVELS, parseCap, rowKey, rowTitle, todayText, uncoveredText } from "./spending.ts"
+import { flowRows, idleFlow, LEVELS, parseCap, passText, rowKey, rowTitle, todayText, uncoveredText } from "./spending.ts"
 import { useFresh } from "./use-fresh.ts"
 
 /** The open editor. It lives here so that what was typed survives a reload of the table. */
@@ -67,6 +67,7 @@ export function SpendingSection() {
   )
 
   const everything = data.rows.find((row) => row.level === "all")
+  const passing = passText(data.rows)
   const uncovered = uncoveredText(data)
   const flows = data.rows.filter((row) => row.level === "flow")
   const hidden = flows.filter(idleFlow).length
@@ -79,6 +80,7 @@ export function SpendingSection() {
         {unpriced ? <p className="sub">{data.unpriced === "ask" ? "Under a cap, a model with no known price asks you before its first call of the day." : "Models with no known price run without asking."}</p> : null}
       </div>
       {found.error ? <LoadError error={found.error} /> : null}
+      {passing ? <Banner tone="waiting">{passing}</Banner> : null}
       {uncovered ? (
         <Banner tone="waiting" action={everything ? <Button small onPress={() => edit(everything)}>Set a cap for everything</Button> : undefined}>{uncovered}</Banner>
       ) : null}

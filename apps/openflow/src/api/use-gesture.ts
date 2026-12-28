@@ -13,7 +13,8 @@ export function useGesture() {
   const [error, setError] = useState("")
   // A retry that would send something again waits here for a yes.
   const [asked, setAsked] = useState<Asked | null>(null)
-  const send = async (gesture: Gesture, done: string): Promise<GesturePayload | null> => {
+  /** `place` shows a refusal at the field it is about, and says whether it could. */
+  const send = async (gesture: Gesture, done: string, place?: (field: string, message: string) => boolean): Promise<GesturePayload | null> => {
     setBusy(gesture.type)
     setError("")
     try {
@@ -27,6 +28,7 @@ export function useGesture() {
         setAsked({ gesture, done, writes: failed.writes })
         return null
       }
+      if (failed.field && place?.(failed.field, failed.message)) return null
       setError(failed.next ? `${failed.message} ${failed.next}` : failed.message)
       return null
     } finally {

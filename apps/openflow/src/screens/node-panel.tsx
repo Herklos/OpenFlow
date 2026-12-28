@@ -18,6 +18,7 @@ import { Text, TextLink } from "../ui/text"
 import { LogTail } from "./log-tail"
 import { PartLogs } from "./part-logs"
 import { filesOf } from "./model/files.ts"
+import { SAME_MAKER, sameMaker } from "./model/review.ts"
 import { waitOf } from "./model/waits.ts"
 import { decided, NodeOutput } from "./node-output"
 import { RunFiles } from "./run-files"
@@ -95,6 +96,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
           <div key={k}><dt>{k}</dt><dd className={mono ? "mono" : undefined} title={v}>{v}</dd></div>
         ))}
       </dl>
+      {sameMaker(state) ? <Text size={13}>{SAME_MAKER}</Text> : null}
       {state.error ? (
         <Trouble error={state.error} flow={run.flow} />
       ) : null}

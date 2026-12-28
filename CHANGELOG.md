@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- `openflow web`: a review made by another model of the same maker is said at the step, in the report and where a person decides. The flow editor sets how different the reviewer must be for a step, Settings, Roles for the project.
+- `openflow web`: what a run usually costs, in the list of flows and before a run is started. Spending says what each cap will have spent by midnight, names the caps that will probably be reached, and sets when you are told.
+- `openflow web`: an agent can be given some files only, and a number of a kind of record can be a share of a number of a linked record.
+- `openflow web`: a refused value is said at its field, also when the server refuses it.
+
 ### Fixed
 - `openflow web`: a request refused while its body is still arriving, such as one over the size limit, gets its answer. The connection was closed at once, which on macOS could reach the caller as a reset connection instead.
 - Tests: the money test no longer depends on the machine's language, the sandbox tests expect the error macOS gives, and the service tests work in a temporary folder behind a link.

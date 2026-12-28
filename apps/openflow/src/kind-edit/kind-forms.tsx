@@ -8,6 +8,7 @@ import { plural } from "../model/format.ts"
 import { parseNumber } from "../model/inputs.ts"
 import { TextArea } from "../ui/field"
 import { Switch } from "../ui/field"
+import { ShareOf } from "./share"
 import { fieldNameProblem, fieldsOf, renameField, setShape, setStatus, shapeOf, SHAPES, statusesOf, titleOf, type Field, type ShapeId, type Status } from "./model.ts"
 
 type Common = { editor: FileEditor; payload: KindPayload; onRename: (from: string, to: string) => void }
@@ -149,7 +150,7 @@ function AmountField({ editor, path, label, placeholder, hint }: { editor: FileE
   return <CommitField plain label={label} hint={hint} placeholder={placeholder} value={textAt(editor, path)} problems={wrong ? [{ path: "", message: wrong, severity: "error" }] : problemsAt(editor, path)} onCommit={commit} />
 }
 
-const FIELD_KEYS = ["title", "description", "type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "required", "personal", "min", "max"]
+const FIELD_KEYS = ["title", "description", "type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "required", "personal", "min", "max", "share_of"]
 
 export function FieldForm({ editor, payload, field, kinds, onRename }: Common & { field: Field; kinds: KindsPayload["kinds"] }) {
   const { name, spec } = field
@@ -198,6 +199,7 @@ export function FieldForm({ editor, payload, field, kinds, onRename }: Common & 
         <>
           <AmountField editor={editor} path={[...at, "min"]} label="At least" placeholder="No limit" />
           <AmountField editor={editor} path={[...at, "max"]} label="At most" placeholder="No limit" hint="A flow or a person that goes past a limit is refused, and nothing is changed." />
+          <ShareOf editor={editor} field={field} kinds={kinds} write={(path, value) => { write(editor, path, value); editor.seal() }} problems={(path) => problemsAt(editor, path)} />
         </>
       ) : null}
       <Switch label="A record cannot be made without it" checked={spec.required === true} onChange={(next) => flag("required", next)} />
