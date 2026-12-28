@@ -146,7 +146,7 @@ test("a 0.14.0 journal folds as before", () => {
       a: {
         id: "a", status: "succeeded", visit: 1, children: [], started_at: ts, ended_at: ts, error: undefined, request: undefined,
         output: [1], items: { total: 1, done: 1, failed: 0 },
-        attempts: [{ n: 1, started_at: ts, ended_at: ts, status: "succeeded", model: undefined, session: undefined, usage: { cost_usd: 2 }, exit_code: undefined }],
+        attempts: [{ n: 1, index: 0, started_at: ts, ended_at: ts, status: "succeeded", model: undefined, session: undefined, usage: { cost_usd: 2 }, exit_code: undefined }],
       },
     },
   })

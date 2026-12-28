@@ -102,8 +102,8 @@ test("a request stopped on its way is told as a guess of its tokens, one that en
     const last = events.findLast((e) => e.usage)!
     assert.equal(last.usage!.cost_usd, 0.0394)
     if (cut === "ended") assert.equal(last.cut, undefined)
-    // The input of the step before, and 60 tokens for each second.
-    else assert.ok(last.cut!.input === 230 && last.cut!.cached === 30 && last.cut!.output >= 40 && last.cut!.output < 200, JSON.stringify(last.cut))
+    // The input of the step before, in the cache by now, and 60 tokens for each second.
+    else assert.ok(last.cut!.input === 230 && last.cut!.cached === 230 && last.cut!.output >= 40 && last.cut!.output < 200, JSON.stringify(last.cut))
   }
 })
 
