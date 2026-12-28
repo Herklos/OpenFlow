@@ -1,4 +1,5 @@
 // /record?id=: one record, what it links to, what links to it and the runs that wrote it.
+import { besideField } from "../forms/at-field.ts"
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocalSearchParams, useRouter } from "expo-router"
 import type { RecordFlow, RecordPayload, RecordRef } from "../../../../src/flow/web/contract.ts"
@@ -90,7 +91,7 @@ function RecordEdit({ payload, onDone }: { payload: RecordPayload; onDone: () =>
     if (sent.ok) return onDone()
     setConflict(sent.conflict)
     if (sent.conflict) return
-    if (sent.field && Object.hasOwn(errorFields(draft), sent.field)) setErrors({ [sent.field]: sent.message })
+    if (sent.field && Object.hasOwn(errorFields(draft), sent.field)) setErrors({ [sent.field]: besideField(sent.field, sent.message) })
     else setRefused(sent.message)
   }
   const keepMine = async () => {

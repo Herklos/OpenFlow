@@ -39,6 +39,5 @@ A person says what should happen in their own words. An agent with the flow refe
 
 ## Waiting for the engine
 
-- Drawn from the contract of 0.22 and tried with made-up answers only: `independence`, `cost`, `forecast_usd`, `warn_at`, `access.files`, `share_of`, and `field` in a refusal. The page shows none of the first four when they are missing. The editor offers `access.files`, `at_least` and `share_of` always, so page and engine go out together.
 - Needs inside a domain screen do not carry the files of a question; the page of the run does.
 - The words of a model while it writes them. opencode sends them piece by piece; the log gets each part once it is whole.

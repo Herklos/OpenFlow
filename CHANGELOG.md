@@ -7,6 +7,7 @@
 - `openflow web`: what a run usually costs, in the list of flows and before a run is started. Spending says what each cap will have spent by midnight, names the caps that will probably be reached, and sets when you are told.
 - `openflow web`: an agent can be given some files only, and a number of a kind of record can be a share of a number of a linked record.
 - `openflow web`: a refused value is said at its field, also when the server refuses it.
+- `openflow web`: a new name for a status is followed by the shares that leave the status out.
 
 ### Fixed
 - `openflow web`: a request refused while its body is still arriving, such as one over the size limit, gets its answer. The connection was closed at once, which on macOS could reach the caller as a reset connection instead.

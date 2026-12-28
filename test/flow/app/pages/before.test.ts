@@ -4,9 +4,9 @@ import { test } from "node:test"
 import { cents, costOf, costSentence, costText } from "../../../../apps/openflow/src/data/cost.ts"
 import { readAccess, readApart, writeApart } from "../../../../apps/openflow/src/edit/ui/steps/apart.ts"
 import { deleteNode, renameNode } from "../../../../apps/openflow/src/edit/model/nodes.ts"
-import { atField } from "../../../../apps/openflow/src/forms/at-field.ts"
+import { atField, besideField } from "../../../../apps/openflow/src/forms/at-field.ts"
 import { linksOf, numbersOf } from "../../../../apps/openflow/src/kind-edit/shares.ts"
-import { fieldsOf, renameField } from "../../../../apps/openflow/src/kind-edit/model.ts"
+import { fieldsOf, removeField, renameField, setShape, setStatus } from "../../../../apps/openflow/src/kind-edit/model.ts"
 import { before, reviewNote } from "../../../../apps/openflow/src/screens/model/review.ts"
 import { forecastText, passText, warnOptions, willPass } from "../../../../apps/openflow/src/settings/spending.ts"
 import type { RunState } from "../../../../src/flow/types.ts"
@@ -59,6 +59,9 @@ test("a refusal goes to its field, or stays under the form", () => {
   assert.equal(place("toString", "no"), false)
   assert.equal(place("seats", "2 are left"), true)
   assert.deepEqual(errors, { seats: "2 are left" })
+  assert.equal(besideField("seats", 'field "seats": the sitting is full'), "The sitting is full")
+  assert.equal(besideField("seat", "inputs.seat: SEA-1 is not one to choose"), "SEA-1 is not one to choose")
+  assert.equal(besideField("seat", "inputs.other: no"), "inputs.other: no")
 })
 
 const FLOW = `nodes:
@@ -74,6 +77,9 @@ test("a renamed or removed step is followed in the long form of the rules too", 
   const fewer = deleteNode(FLOW, "build", false)
   assert.match(fewer, /independent_of: \{ nodes: \[ ?model ?\], at_least: model \}/)
   assert.doesNotMatch(deleteNode(fewer, "model", false), /independent_of/)
+  const one = FLOW.replace("nodes: [build, model]", "nodes: build")
+  assert.match(renameNode(one, "build", "make"), /independent_of: \{ nodes: make, at_least: model \}/)
+  assert.doesNotMatch(deleteNode(one, "build", false), /independent_of/)
 })
 
 const KIND = `title_field: name
@@ -91,4 +97,15 @@ test("a share of a linked record, also after a rename", () => {
   assert.deepEqual(linksOf(fields, kinds).map((l) => l.name), ["sitting"])
   assert.match(renameField(KIND, "sitting", "service"), /share_of: \{ link: service, field: places \}/)
   assert.match(renameField(KIND, "day", "date"), /^after: date$/m)
+})
+
+test("a share goes with the number, and follows the statuses it leaves out", () => {
+  const spec = { type: "number", share_of: { link: "sitting", field: "places" } }
+  assert.doesNotMatch(setShape(KIND, "seats", spec, "text"), /share_of/)
+  assert.match(removeField(KIND, "sitting"), /share_of/, "the error says what is missing, and nothing is dropped in silence")
+  for (const except of ["[held, off]", "off"]) {
+    const kind = `statuses: [held, off]\n${KIND.replace("field: places", `field: places, except: ${except}`)}`
+    assert.match(setStatus(kind, 1, "id", "cancelled"), except === "off" ? /except: \[ ?cancelled ?\]/ : /except: \[ ?held, cancelled ?\]/)
+    assert.match(setStatus(kind, 0, "title", "Kept"), /off/)
+  }
 })

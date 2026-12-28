@@ -2,7 +2,7 @@
 import type { FlowNode, NodeState, RunState } from "../../../../../src/flow/types.ts"
 import { nodeTitle } from "../../model/node-text.ts"
 
-export const sameMaker = (state: NodeState | undefined): boolean => (state as { independence?: string } | undefined)?.independence === "model"
+export const sameMaker = (state: NodeState | undefined): boolean => state?.independence === "model"
 
 /** The steps that lead to this one, near ones first. */
 export function before(run: RunState, id: string): FlowNode[] {

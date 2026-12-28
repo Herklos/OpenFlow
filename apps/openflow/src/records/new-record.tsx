@@ -1,3 +1,4 @@
+import { besideField } from "../forms/at-field.ts"
 import { useState } from "react"
 import { useRouter } from "expo-router"
 import type { Json, KindDef } from "../../../../src/flow/types.ts"
@@ -30,7 +31,7 @@ function NewForm({ kind, start, onClose }: { kind: KindDef; start?: Record<strin
     setRefused("")
     const sent = await send(made.gesture, `Created the ${kindWord(kind.name)}.`)
     setBusy(false)
-    if (!sent.ok) return sent.field && Object.hasOwn(errorFields(draft), sent.field) ? setErrors({ [sent.field]: sent.message }) : setRefused(sent.message)
+    if (!sent.ok) return sent.field && Object.hasOwn(errorFields(draft), sent.field) ? setErrors({ [sent.field]: besideField(sent.field, sent.message) }) : setRefused(sent.message)
     onClose()
     if (sent.record) router.push(recordHref(sent.record))
   }
