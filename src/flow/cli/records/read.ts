@@ -1,6 +1,7 @@
 // `kinds`, `records` and `search`.
 import { merging } from "./merge.ts"
 import { limitNote } from "../../records/limits/limits.ts"
+import { overShared } from "../../records/limits/share.ts"
 import { brokenLinks } from "../../records/links.ts"
 import { queryRecords } from "../../records/list.ts"
 import { readLog } from "../../records/log.ts"
@@ -54,7 +55,8 @@ export const records: Command = (context, argv) => {
     if (second !== undefined) defOf(all, second)
     const listed = listRecords(root, second, all)
     const logs = listed.records.flatMap((record) => readLog(root, record.kind, record.id).problems)
-    const problems = [...listed.problems, ...logs, ...brokenLinks(root, all).filter((p) => second === undefined || p.kind === second)]
+    const across = [...brokenLinks(root, all), ...overShared(root, all)].filter((p) => second === undefined || p.kind === second)
+    const problems = [...listed.problems, ...logs, ...across]
     const errors = problems.filter((p) => p.severity === "error").length
     if (args.flag("json")) context.out(JSON.stringify({ ok: !errors, records: listed.records.length, problems }, null, 2))
     else {

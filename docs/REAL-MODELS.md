@@ -86,11 +86,11 @@ An agent under a cap of $0.02 was stopped at the cap, then resumed and stopped a
 - The second estimate was right to use the cached price: about $0.0035 for some 12,300 tokens, most of them cached by the call before.
 - The first was too high: $0.0117. The call before had missed the cache (128 of 9,433 tokens), so nearly all was priced as new, although that very call had just put it in the cache.
 
+After this round both were changed: all of the input of the call before is taken as cached, and a request that follows a step is kept back for 50 ms, so that the cap stops the agent first. This was tried with opencode and a stand-in model, not yet with a paid one.
+
 The second round cost $1.97 by xAI's figures, in 90 requests to a model.
 
 ## Open
 
-- The estimate of a request stopped early takes its cached share from the call before. After a call that missed the cache, that share is too low.
-- A request cancelled a few milliseconds after it was sent is counted in full. Not sending it, once the cap is reached, would be better.
 - The two contract steps take about 4 minutes: Grok 4.7 thinks at its own default. `effort: medium` helped a specification in the first round, and has not been tried here.
 - Claude, OpenAI and Mistral have not been tried, nor has macOS with a paid model.

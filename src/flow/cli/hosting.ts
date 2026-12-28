@@ -127,16 +127,19 @@ export type Carried = {
   json?: boolean
 }
 
+const RESTART_MS = 3000
+
 /** Follows a run to its end or its next question, and answers with the exit codes of `run`. */
-export async function carry(context: Context, { root, id, host, gesture, header, json = false }: Carried): Promise<number> {
+export async function carry(context: Context, { root, id, host: own, gesture, header, json = false }: Carried): Promise<number> {
   const print = json ? context.err : context.out
+  let host = own
   const stop = new AbortController()
   const onSignal = () => stop.abort()
   process.on("SIGINT", onSignal)
   process.on("SIGTERM", onSignal)
   try {
     // Only what happens from here on is printed. A gesture already sent is the start of the run.
-    const since = new Map(host ? treeOf(root, id).map((run) => [run.id, run.seq]) : [])
+    let since: ReadonlyMap<string, number> = new Map(host ? treeOf(root, id).map((run) => [run.id, run.seq]) : [])
     if (host) {
       const result = await host.engine.apply(gesture)
       if (!result.ok) throw new CliError(result.message)
@@ -151,17 +154,31 @@ export async function carry(context: Context, { root, id, host, gesture, header,
       const result = await gestureResult(root, sendGesture(root, answer).id, 15_000)
       return result ? (result.ok ? undefined : result.message) : "the host has not answered"
     }
-    const outcome = await follow(context, { root, id, since, print, signal: stop.signal, alive: () => !!host || hostStatus(root).running, decide: tty ? decide : undefined, holds: host ? decideCommand : undefined })
+    let outcome: Outcome
+    for (;;) {
+      outcome = await follow(context, { root, id, since, print, signal: stop.signal, alive: () => !!host || hostStatus(root).running, decide: tty ? decide : undefined, holds: host ? decideCommand : undefined })
+      if (!outcome.lost || stop.signal.aborted) break
+      // The host this run was given to has stopped. One that is only being restarted comes back first.
+      const until = Date.now() + RESTART_MS
+      while (!hostStatus(root).running && Date.now() < until && !stop.signal.aborted) await new Promise((done) => setTimeout(done, 100))
+      if (stop.signal.aborted) break
+      if (!hostStatus(root).running) {
+        host = await openHost(context, root)
+        if (host) print("the host stopped: this command carries the run on")
+      }
+      since = outcome.seen!
+    }
     if (stop.signal.aborted) {
       context.err(`interrupted: ${id} goes on when a host starts again (openflow up), or openflow cancel ${id}`)
       return 130
     }
     // Closing now would cut off other runs that this host picked up.
-    if (host) {
-      const others = host.engine.list().filter((r) => r.id !== id && r.parent?.run !== id && (r.status === "running" || r.status === "queued"))
+    const mine = host
+    if (mine) {
+      const others = mine.engine.list().filter((r) => r.id !== id && r.parent?.run !== id && (r.status === "running" || r.status === "queued"))
       if (others.length) context.err(`waiting for ${others.length} other run(s) this host picked up (Ctrl+C to leave them for later)`)
       // Not `idle()` of all: a run waiting for a date is never idle.
-      await Promise.race([Promise.all(others.map((r) => host.engine.idle(r.id))), new Promise((done) => stop.signal.addEventListener("abort", done))])
+      await Promise.race([Promise.all(others.map((r) => mine.engine.idle(r.id))), new Promise((done) => stop.signal.addEventListener("abort", done))])
     }
     return report(context, id, outcome, json)
   } finally {

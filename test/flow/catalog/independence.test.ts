@@ -62,6 +62,12 @@ test("at the level model the author is every model that wrote a part of the work
   assert.deepEqual(authorsOf(undefined, "model"), [undefined])
 })
 
+test("at the level maker the author of a for_each is the last model of each item", () => {
+  const attempt = (index: number, model: string, status = "succeeded") => ({ n: 1, index, started_at: "", status, model })
+  const state = { model: "openai/b", items: { total: 2, done: 2, failed: 0 }, attempts: [attempt(0, "xai/down", "failed"), attempt(0, "anthropic/a"), attempt(1, "openai/b"), attempt(2, "mistral/old")] } as unknown as NodeState
+  assert.deepEqual(authorsOf(state, "maker"), ["anthropic/a", "openai/b"])
+})
+
 test("the map form of independent_of and independence: of the config are read, and mistakes are named", () => {
   const p = project({
     good: `version: 1\nnodes:\n  build: ${agent()}\n  review: ${agent("independent_of: { nodes: build, at_least: model }")}\nedges: [build -> review]\n`,

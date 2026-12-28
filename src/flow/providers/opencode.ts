@@ -6,7 +6,7 @@ import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, 
 import { cancelled, clean, fromValue, nodeSecrets } from "./errors.ts"
 import { call, HttpError, subscribe, type Target } from "./http.ts"
 import { serve, type Served } from "./serve.ts"
-import { Meter, totalOf, usageLine } from "./usage.ts"
+import { HOLD_MS, Meter, totalOf, usageLine } from "./usage.ts"
 
 type Config = Extract<ProviderConfig, { type: "opencode" }>
 type Options = { env: NodeJS.ProcessEnv; root: string; log: (line: string) => void }
@@ -145,11 +145,12 @@ export class OpencodeProvider implements AgentProvider {
       target = await this.target()
       if (stop.aborted) throw cancelled()
       const model = request.model ?? this.config.model
-      used = new Meter()
+      const held = target.env ? HOLD_MS : 0
+      used = new Meter(undefined, undefined, held)
       if (session) {
         // Without what it used before, its total would be counted a second time.
         const before = await this.used(target, session)
-        used = before && new Meter(session, before)
+        used = before && new Meter(session, before, held)
         if (model) await call(target, "POST", `/api/session/${enc(session)}/model`, { model: { ...modelRef(model), ...(request.effort ? { variant: request.effort } : {}) } }, stop)
         // A continued session has the token of an attempt that is over.
         if (request.gateway) await call(target, "PATCH", `/api/session/${enc(session)}`, { metadata: metadata(request) }, stop)

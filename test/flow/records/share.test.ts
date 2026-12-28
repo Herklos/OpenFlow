@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
+import { overShared } from "../../../src/flow/records/limits/share.ts"
 import { loadKinds } from "../../../src/flow/records/kinds.ts"
 import { applyKind, kindSource } from "../../../src/flow/records/change-kind.ts"
 import { mergeRecords } from "../../../src/flow/records/merge/apply.ts"
@@ -181,4 +182,17 @@ edges: [take -> more]
     assert.match(done.ok ? "" : done.message, /kind "booking" would no longer load: .*no number field "places"/)
     assert.equal(kindSource(p.root, "sitting"), source)
   })
+})
+
+test("records check says which record others take too much of, after a file was edited by hand", () => {
+  const p = place(10)
+  p.book(6)
+  p.book(4)
+  p.book(9, { status: "waiting" })
+  assert.deepEqual(overShared(p.root, loadKinds(p.root)), [])
+  const file = join(p.root, ".flows/records/booking/BKG-2.md")
+  p.write(".flows/records/booking/BKG-2.md", readFileSync(file, "utf8").replace("party: 4", "party: 5"))
+  const [found, ...more] = overShared(p.root, loadKinds(p.root))
+  assert.deepEqual([more.length, found!.id, found!.kind, found!.severity], [0, "SIT-1", "sitting", "warning"])
+  assert.match(found!.message, /^10 in "places", and the booking records linked to it take 11 in "party"/)
 })

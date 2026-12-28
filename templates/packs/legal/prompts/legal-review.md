@@ -4,7 +4,7 @@ The contract is the file {{ inputs.path }}; its text follows, or it is attached.
 
 <contract>
 {{ len(keys(nodes.doc.output.front)) ? nodes.doc.output.front : '' }}
-{{ nodes.doc.output.scanned ? 'See the attached file.' : nodes.doc.output.subject ? nodes.doc.output : or(nodes.doc.output.text, or(nodes.doc.output.body, nodes.doc.output)) }}
+{{ doc_text(nodes.doc.output) }}
 {{ nodes.doc.output.ocr ? 'Text a machine read off the scan, which may hold mistakes:\n' + nodes.doc.output.text : '' }}
 </contract>
 

@@ -93,3 +93,16 @@ test("openflow stats and GET /api/flow/stats read the same figures", async (t) =
   assert.deepEqual(reply.total, projectStats(p.root, { days: 7, flows: ["one"] }).total)
   assert.equal((await get("?days=x")).status, 400)
 })
+
+test("what a stopped item of a for_each had spent counts for its step", () => {
+  const at = (index: number) => ({ node: "each", visit: 1, attempt: 1, index })
+  const facts = digest(journal({ nodes: [node("each", "agent")] }, { id: "late" }, [
+    [1, "run_started", {}], [1, "node_started", { node: "each", visit: 1, items: ["a", "b"] }],
+    [1, "attempt_started", { ...at(0), model: "xai/a" }], [1, "attempt_started", { ...at(1), model: "xai/a" }],
+    [2, "attempt_finished", { ...at(0), status: "failed", usage: { cost_usd: 0.25 } }],
+    [2, "node_finished", { node: "each", visit: 1, status: "failed" }], [2, "run_finished", { status: "failed" }],
+    [3, "attempt_spent", { ...at(1), usage: { cost_usd: 0.5 } }],
+  ]), "late")!
+  const { nodes, total } = computeStats([facts], { days: 7, now: T0 + 60_000 })
+  assert.deepEqual([nodes[0]!.cost_usd, total.cost_usd], [0.75, 0.75])
+})

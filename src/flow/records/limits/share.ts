@@ -3,7 +3,7 @@
 import type { Json, KindDef, LoadedKind } from "../../types.ts"
 import { isEmpty, RECORD_ID } from "../fields.ts"
 import { followed } from "../merge/merged.ts"
-import { getRecord, listRecords, problemText, readRecordFile, recordPath, relativeFile, type StoredRecord } from "../store.ts"
+import { getRecord, listRecords, problemText, readRecordFile, recordPath, relativeFile, type RecordProblem, type StoredRecord } from "../store.ts"
 
 export type Holding = { id: string; status: string; fields: Record<string, Json> }
 export type ShareProblem = { code: "out_of_range" | "invalid_record"; message: string; field?: string }
@@ -103,4 +103,28 @@ export function overShares(root: string, kinds: LoadedKind[], targets: { kind: s
     }
   }
   return [...new Set(out)]
+}
+
+/** The records that others take more of than they hold, for `openflow records check`: a file edited by hand, or a merge. */
+export function overShared(root: string, kinds: LoadedKind[]): RecordProblem[] {
+  const out: RecordProblem[] = []
+  for (const { def } of kinds) for (const share of def ? shares(def) : []) {
+    const link = def!.fields[share.link]!
+    const linked = link.type === "link" ? kinds.find((k) => k.name === link.kind)?.def : undefined
+    if (!linked) continue
+    const held = heldBy(root, kinds, def!)
+    // One reading of the records for all: a day of bookings is checked against every sitting there ever was.
+    const taken = new Map<string, number>()
+    for (const record of held.records) {
+      const target = targetOf(root, linked.name, record.fields[share.link])
+      if (target) taken.set(target, (taken.get(target) ?? 0) + counted(share, record))
+    }
+    for (const [id, sum] of taken) {
+      const limit = getRecord(root, linked, id)?.record.fields[share.field]
+      // What is no number is said of the record itself.
+      if (typeof limit !== "number" || !(number(sum) > limit)) continue
+      out.push({ file: relativeFile(linked.name, id), kind: linked.name, id, path: `fields.${share.field}`, message: `${limit} in "${share.field}", and the ${def!.name} records linked to it take ${number(sum)} in "${share.name}": nothing more fits until some give theirs back`, severity: "warning" })
+    }
+  }
+  return out
 }

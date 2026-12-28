@@ -68,11 +68,15 @@ export function judge(level: Level, id: string, mine: string | undefined, theirs
 }
 
 /**
- * The models a review is held against. At the level `maker` this is the node's last model, as before.
+ * The models a review is held against. At the level `maker` this is the node's last model, and the last of each item of a `for_each`.
  * At `model`, where one maker's models sit side by side, every model that wrote a part of the work.
  */
 export function authorsOf(state: NodeState | undefined, level: Level): (string | undefined)[] {
-  if (level === "maker" || !state) return [state?.model]
+  if (!state) return [undefined]
+  if (level === "maker") {
+    const items = new Map(state.items && !state.proposals ? state.attempts.filter((a) => a.status === "succeeded" && a.index !== undefined && a.index < state.items!.total).map((a) => [a.index, a.model]) : [])
+    return items.size ? [...new Set(items.values())] : [state.model]
+  }
   const picked = state.proposals?.filter((p) => p.picked).map((p) => p.model) ?? []
   // A call that gave nothing back, such as a provider that was down, wrote nothing.
   const wrote = picked.length ? picked : state.attempts.filter((a) => a.status === "succeeded" || (a.usage?.output_tokens ?? 0) > 0).map((a) => a.model)

@@ -276,7 +276,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     fold.forced = fold.forced.filter((id) => id !== node.id)
   } else if (event.type === "attempt_started" && node && meta && current) {
     const next: Unit = unit ?? { index: d.index, state: "running", attempts: 0, failures: 0 }
-    const attempt: Attempt = { n: d.attempt, started_at: ts, status: "running", model: d.model }
+    const attempt: Attempt = { n: d.attempt, ...(d.index === undefined ? {} : { index: d.index as number }), started_at: ts, status: "running", model: d.model }
     Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false, sent: false, waited: 0 })
     meta.units[unitKey(d.index)] = next
     delete meta.held
@@ -339,7 +339,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "attempt_spent" && node) {
     // It was cancelled or timed out before: only what it used is new.
     addUsage(run.usage, d.usage)
-    if (d.index === undefined) Object.assign(node.attempts.findLast((a) => a.n === d.attempt) ?? {}, { usage: d.usage })
+    const spent = node.attempts.findLast((a) => a.n === d.attempt && a.index === d.index && a.status !== "running" && !a.usage)
+    if (spent) spent.usage = d.usage
   } else if (event.type === "node_interrupted" && node && current && unit) {
     addUsage(run.usage, d.usage)
     endAttempt(unit, "interrupted", ts)

@@ -91,6 +91,20 @@ test("live: unknown model and refused key are provider errors", { skip, timeout:
   await assert.rejects(run({ model: "deny/m1" }), { kind: "provider", code: "auth" })
 })
 
+test("live: an agent stopped when a step says what it used sends no other request", { skip, timeout: 120_000 }, async () => {
+  for (const mark of ["one", "two", "three"]) {
+    const stop = new AbortController()
+    const cuts: AgentEvent[] = []
+    await assert.rejects(provider.run(request(root, { prompt: `CALL shell {"command":"echo cap-${mark}"}` }), (e) => {
+      if (e.cut) cuts.push(e)
+      if ((e.usage?.input_tokens ?? 0) > 0) stop.abort()
+    }, stop.signal), { code: "cancelled" })
+    const sent = readFileSync(log, "utf8").split("\n").filter((line) => line.includes(`cap-${mark}`) && !line.includes('"tools":[]'))
+    assert.equal(sent.length, 1, sent.join("\n"))
+    assert.deepEqual(cuts, [], "nothing is guessed for a request that was not sent")
+  }
+})
+
 test("live: abort interrupts a running session", { skip, timeout: 120_000 }, async () => {
   const stop = new AbortController()
   const started = Date.now()

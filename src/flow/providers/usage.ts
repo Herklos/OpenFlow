@@ -2,10 +2,12 @@
 import type { Usage } from "../types.ts"
 
 type Total = Required<Omit<Usage, "estimated_usd">>
-/** `cached`: the part of `input` the provider had cached after the step before. */
+/** `cached`: the part of `input` the provider has cached by now. */
 type Cut = { input: number; output: number; cached?: number }
 /** Tokens a second a large model writes, reasoning among them: 58 were measured over five minutes (docs/REAL-MODELS.md). */
 const SPEED = 60
+/** How long our plugin keeps a request back after a step: a cap that the step has passed stops the agent before it leaves. */
+export const HOLD_MS = 50
 const NOTHING: Total = { input_tokens: 0, output_tokens: 0, cost_usd: 0 }
 
 /** A line of the log that the page reads: known after each step of the agent, long before the attempt ends. */
@@ -23,11 +25,13 @@ export class Meter {
   private before: Total
   private open = new Map<string, { since: number; until?: number }>()
   private lastInput = new Map<string, number>()
-  private lastCached = new Map<string, number>()
+  private steps = new Map<string, number>()
   private cached = new Map<string, number>()
-  /** A continued session starts from what it used before. */
-  constructor(session?: string, before: Total & { cached?: number } = NOTHING) {
+  private held: number
+  /** A continued session starts from what it used before. `held`: how long a request that follows a step is kept back. */
+  constructor(session?: string, before: Total & { cached?: number } = NOTHING, held = 0) {
     this.before = before
+    this.held = held
     if (session) this.sessions.set(session, before)
     if (session) this.cached.set(session, before.cached ?? 0)
   }
@@ -35,7 +39,7 @@ export class Meter {
     const step = total.input_tokens - (this.sessions.get(session)?.input_tokens ?? 0)
     if (step > 0) {
       this.lastInput.set(session, step)
-      this.lastCached.set(session, Math.max(0, (total.cached ?? 0) - (this.cached.get(session) ?? 0)))
+      this.steps.set(session, (this.steps.get(session) ?? 0) + 1)
       this.cached.set(session, total.cached ?? 0)
     }
     this.sessions.set(session, total)
@@ -60,8 +64,11 @@ export class Meter {
     for (const [session, { since, until = Date.now() }] of this.open) {
       // It waits for its next try: nothing is out.
       if (since > until) continue
+      // Our plugin still has it.
+      if (this.steps.has(session) && until - since < this.held) continue
       cut.input += this.lastInput.get(session) ?? first
-      cached += this.lastCached.get(session) ?? 0
+      // A request puts its input in the cache for the next one. A provider that has cached nothing after two steps has no cache.
+      if (this.cached.get(session) || this.steps.get(session) === 1) cached += this.lastInput.get(session) ?? 0
       cut.output += Math.round((until - since) / 1000 * SPEED)
     }
     return cut.input ? { ...cut, ...(cached ? { cached } : {}) } : undefined

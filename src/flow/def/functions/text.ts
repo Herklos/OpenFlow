@@ -54,3 +54,36 @@ export function mdTable(rows: Json[], columns?: string[]): string {
   if (text.length > MAX_TEXT) throw new ExprError("md_table: the table is over 4 MB")
   return text
 }
+
+const names = (value: Json | undefined): string =>
+  (Array.isArray(value) ? value : [value]).filter(isObject).map((one) => (one.name && one.address ? `${format(one.name)} <${format(one.address)}>` : format(one.address ?? one.name ?? ""))).filter(Boolean).join(", ")
+
+function mail(x: Record<string, Json>): string {
+  const files = (Array.isArray(x.attachments) ? x.attachments : []).filter(isObject).map((a) => format(a.name ?? "")).filter(Boolean)
+  const head: [string, string][] = [["From", names(x.from)], ["To", names(x.to)], ["Cc", names(x.cc)], ["Date", format(x.date ?? "")], ["Subject", format(x.subject ?? "")], ["Attachments", files.join(", ")]]
+  return `${head.filter(([, value]) => value).map(([name, value]) => `${name}: ${value}`).join("\n")}\n\n${format(x.text ?? "")}`
+}
+
+/**
+ * What a `file` node read, whatever the format, as text for a prompt. `scan` stands for a scan nobody has read.
+ * Nothing in it is taken for an instruction or a template: it is only written out.
+ */
+export function docText(x: Json, scan = "See the attached file."): string {
+  if (Array.isArray(x)) {
+    if (!x.length) return ""
+    // The files of a `glob`, else the rows of a table.
+    if (x.every((one) => isObject(one) && typeof one.path === "string" && "content" in one)) return x.map((one) => `## ${format((one as Record<string, Json>).path!)}\n\n${docText((one as Record<string, Json>).content!, scan)}`).join("\n\n")
+    return x.every(isObject) ? mdTable(x) : x.map(format).join("\n")
+  }
+  if (!isObject(x)) return x === null ? "" : format(x)
+  const text = typeof x.text === "string" ? x.text : undefined
+  if (x.scanned === true) return text?.trim() ? `${text.trimEnd()}\n\n(A program read this from a scan: letters and figures may be wrong.)` : scan
+  if (Array.isArray(x.sheets)) return x.sheets.filter(isObject).map((sheet) => `## ${format(sheet.name ?? "")}\n\n${docText(sheet.rows ?? [])}`).join("\n\n")
+  if (text !== undefined && "subject" in x) return mail(x)
+  // A page with front matter: its fields say as much as its text.
+  if (typeof x.body === "string") {
+    const head = Object.entries(isObject(x.front ?? null) ? (x.front as Record<string, Json>) : {}).filter(([, value]) => value !== null && value !== "").map(([name, value]) => `${name}: ${format(value)}`)
+    return head.length ? `${head.join("\n")}\n\n${x.body}` : x.body
+  }
+  return text ?? format(x)
+}

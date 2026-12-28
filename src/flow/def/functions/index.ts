@@ -8,7 +8,7 @@ import { ExprError } from "../expr-tokens.ts"
 import { isZone, zoneOf, zoneProblem } from "../../time/zone.ts"
 import { clockOf } from "./clock.ts"
 import { matches } from "./matches.ts"
-import { lines, mdTable, money } from "./text.ts"
+import { lines, docText, mdTable, money } from "./text.ts"
 import { addDays, addMonths, dayFor, dayOf, dayText, daysBetween, formatDate, readWhen, timeText } from "./dates.ts"
 
 export const MAX_ITEMS = 10_000
@@ -171,6 +171,7 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   money: ([x, currency]) => (x === null || x === "" ? null : money(num("money", x!), currency!)),
   lines: ([x, template], scope) => lines(list("lines", x!), format(template!), pick, zoneOf(scope)),
   md_table: ([x, columns]) => mdTable(list("md_table", x!), columns === undefined ? undefined : list("md_table", columns).map(format)),
+  doc_text: ([x, scan]) => docText(x!, scan === undefined ? undefined : format(scan)),
   cited: ([x, passages]) => cited(format(x!), list("cited", passages!)),
   values: ([x]) => (isObject(x) ? bounded("values", Object.values(x)) : []),
   replace: ([x, from, to]) => replace(format(x!), format(from!), format(to!)),

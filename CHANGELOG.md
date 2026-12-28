@@ -4,6 +4,14 @@
 
 ### Added
 - `openflow run <flow> --dry`: the flow runs in a private copy of the project, reads for real, and lists what it would send, change and wait for. Nothing is sent. `--answer step=value` stands in for a step or a person, and `--json` prints the report.
+- `doc_text(output)`: what a `file` node read, whatever the format, as text for a prompt. The packs use it.
+- `openflow records check` warns of a record that others take more of than it holds (`share_of`).
+
+### Fixed
+- `openflow run` handed to the host of another command carries its run on when that host stops.
+- `openflow stats` counts what a stopped item of a `for_each` had spent.
+- At the level `maker`, a review is held against the last model of every item of a `for_each`, not only of the last one.
+- When a cap stops an agent, its next request no longer leaves; and one that had left is no longer priced as if its input were new.
 
 ## 0.22.0 - 2026-12-28
 

@@ -17,7 +17,7 @@ export type Follow = {
   root: string
   id: string
   /** Last event already seen per run; those are not printed. */
-  since?: Map<string, number>
+  since?: ReadonlyMap<string, number>
   print: (line: string) => void
   signal: AbortSignal
   /** False once nothing will move the run. */
@@ -30,7 +30,7 @@ export type Follow = {
   holds?: (need: NeedItem) => string
 }
 
-export type Outcome = { run?: RunState; needs: NeedItem[]; lost?: boolean; /** Only a date this far off moves the run. */ until?: string }
+export type Outcome = { run?: RunState; needs: NeedItem[]; /** The host stopped. `seen`: what was printed of each run, to go on from. */ lost?: true; seen?: ReadonlyMap<string, number>; /** Only a date this far off moves the run. */ until?: string }
 
 /** A command does not sit and wait for longer than this: `openflow up` carries the run on. */
 const FAR_MS = 5 * 60_000
@@ -205,7 +205,7 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
       steady = 0
     }
     if (signal.aborted) return { run, needs }
-    if (!alive) return { run, needs, lost: true }
+    if (!alive) return { run, needs, lost: true, seen }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
 }
