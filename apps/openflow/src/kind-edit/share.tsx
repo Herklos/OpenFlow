@@ -4,7 +4,7 @@ import type { FileEditor } from "../edit/file/use-file-editor.ts"
 import { isRaw, type Plain } from "../edit/model/doc.ts"
 import { Setting } from "../edit/ui/controls"
 import { Select } from "../ui/select"
-import { fieldsOf, statusesOf, titleOf, type Field } from "./model.ts"
+import { exceptOf, fieldsOf, statusesOf, titleOf, type Field } from "./model.ts"
 import { linksOf, numbersOf } from "./shares.ts"
 
 export function ShareOf({ editor, field, kinds, write, problems }: {
@@ -20,7 +20,8 @@ export function ShareOf({ editor, field, kinds, write, problems }: {
   if (!links.length && !share) return null
   const link = String(share?.link ?? "")
   const wholes = numbersOf(links.find((l) => l.name === link)?.kind, kinds)
-  const left = Array.isArray(share?.except) ? share.except.map(String) : []
+  const left = exceptOf(share)
+  const statuses = statusesOf(editor.data)
   const pick = (next: string) => {
     const whole = numbersOf(links.find((l) => l.name === next)?.kind, kinds)[0]
     write(at, next && whole ? { link: next, field: whole.name } : undefined)
@@ -38,7 +39,7 @@ export function ShareOf({ editor, field, kinds, write, problems }: {
           </Setting>
           <fieldset className="of-ed-checks">
             <legend>Records that do not count</legend>
-            {statusesOf(editor.data).map((status) => (
+            {[...statuses, ...left.filter((id) => !statuses.some((one) => one.id === id)).map((id) => ({ id, title: `${id} (not found)` }))].map((status) => (
               <label key={status.id}>
                 <input type="checkbox" checked={left.includes(status.id)} onChange={(e) => { const next = e.target.checked ? [...left, status.id] : left.filter((id) => id !== status.id); write([...at, "except"], next.length ? next : undefined) }} />
                 <span>{titleOf(status)}</span>

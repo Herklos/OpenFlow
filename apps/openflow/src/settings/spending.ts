@@ -11,7 +11,7 @@ export const LEVELS: { level: LimitRow["level"]; title: string }[] = [
 export const ON_OVER = [{ value: "stop", label: "Is stopped" }, { value: "finish", label: "Ends its work first" }]
 
 /** The part of a cap that is spent when a notice goes out; 0 is never. */
-export const warnAt = (data: LimitsPayload): number | undefined => (data as { warn_at?: number }).warn_at
+export const warnAt = (data: LimitsPayload): number | undefined => data.warn_at
 export function warnOptions(now: number): { value: string; label: string }[] {
   const parts = [0.5, 0.8, 0.9]
   if (now > 0 && !parts.includes(now)) parts.push(now)
@@ -34,7 +34,7 @@ export function leftText(row: LimitRow): string {
 }
 
 /** What a level will have spent by the end of the day, when enough is known to say. */
-export const forecastOf = (row: LimitRow): number | undefined => (row as { forecast_usd?: number }).forecast_usd
+export const forecastOf = (row: LimitRow): number | undefined => row.forecast_usd
 /** On its way past its cap, and not there yet. */
 export const willPass = (row: LimitRow): boolean => row.day_cost_usd !== null && !capReached(row) && (forecastOf(row) ?? 0) > row.day_cost_usd
 

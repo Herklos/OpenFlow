@@ -1,5 +1,5 @@
 // A kind's file as its editor changes it: statuses in order, and fields that say what they hold in one choice.
-import { isMap, isScalar, isSeq, stringify, type Document, type YAMLMap } from "yaml"
+import { isMap, isScalar, isSeq, parse, stringify, type Document, type YAMLMap } from "yaml"
 import { setAt } from "../edit/file/ops.ts"
 import { edit, isRaw, keyOf, root, type Plain, type Raw } from "../edit/model/doc.ts"
 import { nameFromTitle } from "../model/new-flow.ts"
@@ -58,7 +58,10 @@ export function setShape(source: string, name: string, before: Raw, id: ShapeId)
   return out
 }
 
-/** Any key of a status, also of one written as a word alone. */
+/** What `except` of a share names, also written as one word. */
+export const exceptOf = (share: Raw | undefined): string[] => (Array.isArray(share?.except) ? share.except.map(String) : typeof share?.except === "string" ? [share.except] : [])
+
+/** Any key of a status, also of one written as a word alone. A new id is followed by the shares that leave the status out. */
 export function setStatus(source: string, index: number, key: "id" | "title" | "done", value: Plain | undefined): string {
   const whole = edit(source, (doc) => {
     const list = root(doc).get("statuses", true)
@@ -67,7 +70,14 @@ export function setStatus(source: string, index: number, key: "id" | "title" | "
     map.flow = true
     list.items[index] = map
   })
-  return setAt(whole, ["statuses", index, key], value)
+  const was = key === "id" ? statusesOf(parse(source) as Raw)[index]?.id : undefined
+  let out = setAt(whole, ["statuses", index, key], value)
+  if (was === undefined || typeof value !== "string") return out
+  for (const { name, spec } of fieldsOf(parse(source) as Raw)) {
+    const left = exceptOf(isRaw(spec.share_of) ? spec.share_of : undefined)
+    if (left.includes(was)) out = setAt(out, ["fields", name, "share_of", "except"], left.map((id) => (id === was ? value : id)))
+  }
+  return out
 }
 
 const fieldMap = (doc: Document): YAMLMap | undefined => { const map = root(doc).get("fields", true); return isMap(map) ? map : undefined }

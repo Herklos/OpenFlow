@@ -15,6 +15,7 @@
 - `openflow web`: what a run usually costs, in the list of flows and before a run is started. Spending says what each cap will have spent by midnight, names the caps that will probably be reached, and sets when you are told.
 - `openflow web`: an agent can be given some files only, and a number of a kind of record can be a share of a number of a linked record.
 - `openflow web`: a refused value is said at its field, also when the server refuses it.
+- `openflow web`: a new name for a status is followed by the shares that leave the status out.
 
 ### Changed
 - Steps of the packs and starter flows see less: a document is read before the agent, and most steps have no tools or cannot change files.
