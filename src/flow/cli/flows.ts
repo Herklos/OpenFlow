@@ -1,7 +1,7 @@
 // `validate`, `list`, `show` and `new`.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { unusableModels } from "../catalog/check.ts"
+import { independenceNotes, unusableModels } from "../catalog/check.ts"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { converterWarnings } from "../files/convert/node.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
@@ -16,7 +16,7 @@ import { cronWords } from "../host/cron-words.ts"
 import { summaries } from "../web/reads.ts"
 import { createRunIndex } from "../web/runs.ts"
 import type { FlowDef, FlowNode, Trigger } from "../types.ts"
-import { checkedRoot, CliError, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, whole, type Command, type Context } from "./common.ts"
+import { checkedRoot, CliError, formatNote, formatProblem, oneLine, parse, pickFlow, projectConfig, projectRoot, interval, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { showFiles } from "./artifacts/shown.ts"
 
 export const validate: Command = async (context, argv) => {
@@ -40,6 +40,7 @@ export const validate: Command = async (context, argv) => {
   for (const flow of flows) {
     const problems = [...problemsOf(root, flow), ...commitWarnings(root, all, flow), ...(flow.def ? converterWarnings(config, flow.def) : [])]
     for (const p of problems) context.out(formatProblem(flow.file, p))
+    for (const note of independenceNotes(root, config, flow)) context.out(formatNote(flow.file, note))
     const bad = problems.some((p) => p.severity === "error")
     failed ||= bad
     if (!bad) context.out(`${flow.name}: ok`)

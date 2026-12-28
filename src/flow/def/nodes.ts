@@ -85,6 +85,19 @@ const set = <T extends object>(target: T, values: Record<string, unknown>): T =>
   return target
 }
 
+/** `independent_of: build`, a list, or `{ nodes: build, at_least: model }`. */
+function independentOf(reader: Reader): { independent_of: string[]; independent_at_least?: "maker" | "model" } {
+  const raw = reader.get("independent_of")
+  if (!isObject(raw)) return { independent_of: typeof raw === "string" ? [raw] : reader.strings("independent_of") ?? [] }
+  const path = at(reader.path, "independent_of")
+  knownKeys(reader.problems, path, raw, ["nodes", "at_least"])
+  const inner = new Reader(reader.problems, path, raw)
+  const nodes = typeof inner.get("nodes") === "string" ? [inner.string("nodes")!] : inner.strings("nodes") ?? []
+  if (!nodes.length && (inner.get("nodes") === undefined || Array.isArray(inner.get("nodes")))) reader.problems.error(at(path, "nodes"), "names the steps whose work is reviewed")
+  const level = inner.oneOf("at_least", ["maker", "model"] as const)
+  return { independent_of: nodes, ...(level ? { independent_at_least: level } : {}) }
+}
+
 function artifactGlobs(ctx: NodeContext, path: string, globs: string[] | undefined): string[] | undefined {
   globs?.forEach((glob, i) => {
     const problem = globProblem(glob)
@@ -166,7 +179,6 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
 
   if (type === "agent") {
     const provider = providerName(ctx, reader)
-    const independent = reader.get("independent_of")
     const skills = skillNames(ctx, reader)
     const prompt = inline(ctx, reader, "prompt")
     if (prompt === undefined && reader.get("prompt") === undefined) problems.error(at(path, "prompt"), "needs prompt or prompt_file")
@@ -178,7 +190,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       prompt: template("prompt", prompt ?? ""),
       skills,
       isolation: reader.oneOf("isolation", ["none", "worktree"] as const) ?? "none",
-      independent_of: typeof independent === "string" ? [independent] : reader.strings("independent_of") ?? [],
+      ...independentOf(reader),
       session: reader.oneOf("session", ["new", "continue"] as const) ?? "new",
       env: template("env", reader.env("env")),
       options: reader.object("options") ?? {},

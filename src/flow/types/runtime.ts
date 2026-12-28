@@ -104,6 +104,8 @@ export type NodeState = {
   sent?: { index?: number; ok: boolean }[]
   failed?: { index: number; error: NodeError; name?: string }[]
   model?: string
+  /** `independent_of` accepted another model of the same maker. */
+  independence?: "model"
   started_at?: string
   ended_at?: string
 }

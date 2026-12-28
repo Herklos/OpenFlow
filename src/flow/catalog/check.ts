@@ -6,6 +6,7 @@ import { PROVIDER_ENV } from "../../credentials.ts"
 import { didYouMean, locate } from "../def/check.ts"
 import type { FlowsConfig, LoadedFlow, Problem } from "../types.ts"
 import { makerOf } from "./families.ts"
+import { judge, levelOf, sameModel } from "./independence.ts"
 import type { Catalog, ProviderOffer } from "./types.ts"
 
 /** The exact next step when a sign-in is missing. */
@@ -26,7 +27,7 @@ export function modelsOf(node: Talker, config: FlowsConfig): { model: string; vi
 const ALIASES = /^(sonnet|opus|haiku|fable)$/
 const FIX = "openflow init --models claude|xai|openai|mistral|mixed writes names opencode takes"
 const fixFor = (name: string) => (ALIASES.test(name) ? `"${name}" is a short name of claude, which opencode cannot take: openflow init --models claude writes the full names` : `"${name}" is not provider/model, which opencode needs: ${FIX}`)
-const byDefaultOpencode = (config: FlowsConfig) => config.providers[config.default_provider ?? Object.keys(config.providers)[0]!]?.type === "opencode"
+export const byDefaultOpencode = (config: FlowsConfig) => config.providers[config.default_provider ?? Object.keys(config.providers)[0]!]?.type === "opencode"
 
 /** Names under `models:` that opencode, as the default provider, cannot take. No catalog is needed to tell. */
 export function unusableModels(config: FlowsConfig): Problem[] {
@@ -69,22 +70,51 @@ export function modelWarnings(root: string, config: FlowsConfig, flow: LoadedFlo
   return out
 }
 
+/** Each review of a flow against one node it names, with the models either side may run on. */
+function reviews(config: FlowsConfig, flow: LoadedFlow) {
+  const nodes = flow.def?.nodes ?? []
+  const models = (node: Talker) => modelsOf(node, config).map(({ model }) => model)
+  return nodes.flatMap((node) => node.type !== "agent" ? [] : node.independent_of.flatMap((id) => {
+    const other = nodes.find((n) => n.id === id)
+    if (other?.type !== "agent") return []
+    const mine = models(node)
+    const theirs = models(other)
+    return mine.length && theirs.length ? [{ node, id, mine, theirs, level: levelOf(node, config) }] : []
+  }))
+}
+
+function placed(root: string, flow: LoadedFlow, node: string, source?: string) {
+  const path = `nodes.${node}.independent_of`
+  let where: { line?: number; column?: number } = {}
+  try { where = locate(source ?? readText(root, flow.file))(path) } catch { /* no position */ }
+  return { path, ...where }
+}
+
 /** A review that `independent_of` will refuse whichever of its models is used: said before the author's work is paid for. */
 export function familyWarnings(root: string, config: FlowsConfig, flow: LoadedFlow, source?: string): Problem[] {
-  const nodes = flow.def?.nodes ?? []
-  const makers = (node: Talker) => modelsOf(node, config).map(({ model }) => makerOf(model, config))
-  return nodes.flatMap((node): Problem[] => {
-    if (node.type !== "agent") return []
-    return node.independent_of.flatMap((id): Problem[] => {
-      const other = nodes.find((n) => n.id === id)
-      if (other?.type !== "agent") return []
-      const all = [...makers(node), ...makers(other)]
-      if (makers(node).length === 0 || makers(other).length === 0 || !all[0] || all.some((m) => m !== all[0])) return []
-      const path = `nodes.${node.id}.independent_of`
-      let where = {}
-      try { where = locate(source ?? readText(root, flow.file))(path) } catch { /* no position */ }
-      return [{ path, message: `"${node.id}" and "${id}" only have models of ${all[0]}, so "${node.id}" will be refused (same_family) after "${id}" has been paid for: give one a model of another maker, or name two of them apart under families: in config.yaml`, severity: "warning", ...where }]
-    })
+  return reviews(config, flow).flatMap(({ node, id, mine, theirs, level }): Problem[] => {
+    let message: string
+    if (level === "maker") {
+      const all = [...mine, ...theirs].map((model) => makerOf(model, config))
+      if (!all[0] || all.some((m) => m !== all[0])) return []
+      const other = node.independent_at_least === undefined && mine.some((m) => !sameModel(m, theirs[0]!))
+      message = `"${node.id}" and "${id}" only have models of ${all[0]}, so "${node.id}" will be refused (same_family) after "${id}" has been paid for: give one a model of another maker, or name two of them apart under families: in config.yaml${other ? ", or accept another model of the same maker with independence: model" : ""}`
+    } else {
+      if (mine.some((m) => !sameModel(m, theirs[0]!))) return []
+      message = `"${node.id}" only has the model of "${id}" (${theirs[0]}), so it will be refused (same_model) after "${id}" has been paid for: give "${node.id}" another model`
+    }
+    return [{ ...placed(root, flow, node.id, source), message, severity: "warning" }]
+  })
+}
+
+/** Reviews that pass only because another model of the same maker is enough: nothing is wrong, and it is said. */
+export function independenceNotes(root: string, config: FlowsConfig, flow: LoadedFlow, source?: string): Omit<Problem, "severity">[] {
+  return reviews(config, flow).flatMap(({ node, id, mine, theirs, level }) => {
+    const first = mine.find((m) => !judge(level, id, m, theirs[0], config).refused)
+    if (first === undefined || !judge(level, id, first, theirs[0], config).model) return []
+    const same = makerOf(first, config) && makerOf(theirs[0]!, config)
+    const what = same ? "another model of the same maker" : "another model, of a maker that is not known"
+    return [{ ...placed(root, flow, node.id, source), message: `"${node.id}" reviews "${id}" with ${what}: ${first} after ${theirs[0]}` }]
   })
 }
 

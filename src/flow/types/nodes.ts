@@ -116,6 +116,8 @@ export type AgentNode = NodeBase & RoleUse & {
   access?: "write" | "read" | "none"
   /** Node ids whose model family must differ from this one. */
   independent_of: string[]
+  /** `independent_of: { nodes, at_least }`. Left out: `independence` of the config. */
+  independent_at_least?: "maker" | "model"
   /** `new` starts a session per visit; `continue` sends later visits into the first session. */
   session: "new" | "continue"
   env: Record<string, string>
