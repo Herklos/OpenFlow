@@ -90,10 +90,12 @@ test("abort kills the whole process group", async (t) => {
 })
 
 const sandbox = sandboxStatus()
+// bubblewrap mounts the path read-only; Seatbelt refuses the call itself.
+const refusedWrite = process.platform === "darwin" ? "refused EPERM" : "refused EROFS"
 
 test("sandboxed commands cannot write .flows/ and keep their env", { skip: sandbox !== "on" }, async (t) => {
   const { root, provider } = setup(t, { sandbox: true }, "write", ["{cwd}/.flows/x"])
-  assert.equal((await provider.run(request(root), () => {}, never)).text, "refused EROFS")
+  assert.equal((await provider.run(request(root), () => {}, never)).text, refusedWrite)
   assert.equal(existsSync(join(root, ".flows", "x")), false)
   const echo = setup(t, { sandbox: true, env: { EXTRA: "kept" } }, "echo")
   assert.equal(JSON.parse((await echo.provider.run(request(echo.root), () => {}, never)).text).env, "kept")
@@ -101,7 +103,7 @@ test("sandboxed commands cannot write .flows/ and keep their env", { skip: sandb
 
 test("a read-only request mounts the working directory read-only", { skip: sandbox !== "on" }, async (t) => {
   const { root, provider } = setup(t, { sandbox: true }, "write", ["{cwd}/x"])
-  assert.equal((await provider.run(request(root, { readonly: true }), () => {}, never)).text, "refused EROFS")
+  assert.equal((await provider.run(request(root, { readonly: true }), () => {}, never)).text, refusedWrite)
   assert.equal(existsSync(join(root, "x")), false)
 })
 

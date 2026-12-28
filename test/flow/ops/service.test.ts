@@ -1,6 +1,6 @@
 // The service file and the commands around it, against a fake systemctl: nothing on this machine is enabled.
 import assert from "node:assert/strict"
-import { chmodSync, existsSync, readFileSync, statSync } from "node:fs"
+import { chmodSync, existsSync, readFileSync, realpathSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { rotatingLog, pageAddress } from "../../../src/flow/ops/service-log.ts"
@@ -32,6 +32,7 @@ test("the LaunchAgent reads the environment file itself", () => {
 
 test("install shows the file and asks; with --yes it writes and calls systemctl; remove undoes it", { skip: process.platform !== "linux" }, (t) => {
   const p = project(t, {})
+  const root = realpathSync(p.root)
   p.write("fake/systemctl", `#!/bin/sh\necho "$@" >> "${p.root}/calls"\necho active\n`)
   chmodSync(join(p.root, "fake/systemctl"), 0o755)
   const env = { XDG_CONFIG_HOME: join(p.root, "xdg"), PATH: `${join(p.root, "fake")}:${process.env.PATH}` }
@@ -43,10 +44,10 @@ test("install shows the file and asks; with --yes it writes and calls systemctl;
 
   const done = p.cli(["service", "install", "--yes"], env)
   assert.equal(done.code, 0, done.err)
-  const name = `openflow-${serviceName(p.root)}.service`
+  const name = `openflow-${serviceName(root)}.service`
   const unit = join(p.root, "xdg/systemd/user", name)
-  assert.match(readFileSync(unit, "utf8"), new RegExp(`WorkingDirectory=${p.root}`))
-  assert.equal(statSync(join(p.root, "xdg/openflow", `${serviceName(p.root)}.env`)).mode & 0o777, 0o600)
+  assert.match(readFileSync(unit, "utf8"), new RegExp(`WorkingDirectory=${root}`))
+  assert.equal(statSync(join(p.root, "xdg/openflow", `${serviceName(root)}.env`)).mode & 0o777, 0o600)
   assert.deepEqual(readFileSync(join(p.root, "calls"), "utf8").trim().split("\n"), ["--user daemon-reload", `--user enable ${name}`, `--user restart ${name}`])
   assert.match(p.cli(["service", "status"], env).out, /state {4}active/)
   assert.equal(p.cli(["service", "remove"], env).code, 0)

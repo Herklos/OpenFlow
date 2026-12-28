@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- `openflow web`: a request refused while its body is still arriving, such as one over the size limit, gets its answer. The connection was closed at once, which on macOS could reach the caller as a reset connection instead.
+- Tests: the money test no longer depends on the machine's language, the sandbox tests expect the error macOS gives, and the service tests work in a temporary folder behind a link.
+
 ## 0.21.0 - 2026-12-28
 
 ### Added

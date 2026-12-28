@@ -15,8 +15,7 @@ test("names read in plain words", () => {
 })
 
 test("a value reads in one line", () => {
-  const money = new Intl.NumberFormat(undefined, { style: "currency", currency: "EUR" }).format(12.5)
-  assert.equal(valueText(12.5, { format: "money", unit: "EUR" }), money)
+  assert.equal(valueText(12.5, { format: "money", unit: "EUR" }), "€12.50")
   assert.match(valueText(3, { format: "money", unit: "not a code" }), /^3 not a code$/)
   assert.equal(valueText(42, { format: "percent" }), "42%")
   assert.equal(valueText(5400, { format: "duration" }), "1h 30m")

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { createServer, type Server } from "node:http"
 import { execFile, execFileSync, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { ROOT, tmp } from "../../helpers.ts"
 
@@ -485,7 +485,8 @@ test("a service and doctor go by the link that an update moves", async () => {
   made.push(project)
   openflow(s, ["init", project, "--provider", "mock"], project)
   const shown = spawnSync(join(s.prefix, "bin/openflow"), ["service", "install"], { cwd: project, env: { PATH: process.env.PATH!, HOME: s.home }, encoding: "utf8" })
-  assert.ok(shown.stdout.includes(join(s.prefix, "share/openflow/current/bin/openflow")), shown.stdout)
+  // The prefix is written with its links followed (macOS keeps temporary files behind one), `current` is not.
+  assert.ok(shown.stdout.includes(join(realpathSync(s.prefix), "share/openflow/current/bin/openflow")), shown.stdout)
 
   const record = join(project, ".flows/install.json")
   writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, "utf8")), version: "0.0.9" }))
