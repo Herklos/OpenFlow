@@ -1,8 +1,10 @@
 # Runs with real models
 
-What OpenFlow did with a paid model, what it cost, and what was changed because of it. First round: 27 December 2026, OpenFlow 0.19.0, opencode 2.6.7, xAI (Grok 4.3 and Grok 4.7), on Linux. A relay between opencode and xAI noted what xAI said each call cost.
+What OpenFlow did with a paid model, what it cost, and what was changed because of it. A second round, on 0.22.0, is [below](#second-round-0220). First round: 27 December 2026, OpenFlow 0.19.0, opencode 2.6.7, xAI (Grok 4.3 and Grok 4.7), on Linux. A relay between opencode and xAI noted what xAI said each call cost.
 
 ## Is the cost right?
+
+The two limits below were those of 0.19.0. Since 0.20.0 a cap stops the agent between two calls, and a stopped call counts at an estimate.
 
 Yes. For every call that ended, the cost OpenFlow shows is the one xAI reports (`cost_in_usd_ticks`), cached and reasoning tokens included (167 calls, $2.70 on both sides), and the names and prices of `openflow models xai` are those of xAI. Two limits:
 
@@ -42,10 +44,53 @@ Grok 4.3 was as good as Grok 4.7 at sorting messages, at about two thirds of the
 | "Payment due within 30 days" was read as no due date | The prompt counts it |
 | A ticket summary of "two sentences" was filled with guesses | "One or two sentences, only what the message says" |
 
+## Second round: 0.22.0
+
+28 December 2026, OpenFlow 0.22.0 beside 0.20.0, the same relay and models. Every document was made up, with faults planted in it.
+
+### One maker
+
+With only xAI signed in, `openflow init --provider opencode` and `openflow models pick` chose Grok 4.7 to build and write and Grok 4.6 to review, and set `independence: model`. `build-task` then added a field to a small project, was reviewed and merged: 1 minute 56 seconds with the wait for a person, 135,782 tokens, $0.129 (build $0.073, review $0.055). `status` says `another model of the same maker` beside the reviewer, and `validate` gives a note, not a warning.
+
+### Steps that lost their tools
+
+One run of each, so the times are only an indication.
+
+| Step | 0.20.0 | 0.22.0 |
+| --- | --- | --- |
+| `course-mark`, assess | 1 min 34 s, $0.081 | 50 s, $0.026 |
+| `lead-qualify`, assess | 35 s, $0.033 | 33 s, $0.017 |
+| `policy-update`, draft | 2 min, $0.177 | 1 min 2 s, $0.032 |
+| `research-source`, read | 54 s, $0.061 | 31 s, $0.019 |
+| `research-source`, check | 22 s, $0.053 | 11 s, under $0.01 |
+| `contract-review`, read | 3 min 55 s, $0.240 | 4 min 1 s, $0.123 |
+| `contract-review`, check | 56 s, $0.113 | 38 s, $0.029 |
+| `contract-register`, extract | 3 min 53 s, $0.219 | 3 min 40 s, $0.102 |
+
+The contract steps of 0.20.0 were cut off once, because their host was closed too early, and started again: the table has only the attempt that ended. The attempts cut off cost another $0.64, with $0.18 of that estimated.
+
+Without tools these steps cost half as much or less. They are faster only where most of the time went to opening files: Grok 4.7 thinks about the contract for some 4 minutes either way.
+
+The answers were as good without tools: the same marks, the same lead, the same changed clause, the same findings, and the orders hidden in the documents were not followed. The second reading of the source said `supported` in 0.22.0 and `partly` in 0.20.0, over one loose paraphrase. One thing is lost: in 0.20.0 the agent read the metadata of the PDF with a tool of its own, and saw which program made it. An agent that is only given the text cannot.
+
+In the contract, both found every planted fault (120 days of notice, ending on one side only, liability, use of data, transfer to others). They weighed two points differently: 0.20.0 called the renewal high and 0.22.0 medium, and only 0.22.0 counted a fee that can be raised at any time as a difference. Both registers have the same end, notice, and 5 obligations with their dates.
+
+### Named files only
+
+An agent with `access: { files: ["policies/remote.md"] }` was asked about that file and about `policies/secret-note.md`. It answered the first, tried the second, and said it could not read it: permission denied. One tool, 2,592 tokens, $0.003.
+
+### A request stopped early
+
+An agent under a cap of $0.02 was stopped at the cap, then resumed and stopped again. Both times opencode had already sent the next request, which was cancelled 7 and 9 milliseconds later.
+
+- The second estimate was right to use the cached price: about $0.0035 for some 12,300 tokens, most of them cached by the call before.
+- The first was too high: $0.0117. The call before had missed the cache (128 of 9,433 tokens), so nearly all was priced as new, although that very call had just put it in the cache.
+
+The second round cost $1.97 by xAI's figures, in 90 requests to a model.
+
 ## Open
 
-- A cap that stops an agent between two of its calls (part M of the roadmap). The figures above speak for doing so by default.
-- An estimate for calls that were stopped, so that a cap does not take them for free.
-- With only one provider, the built-in flows with a reviewer cannot run as they are. For these runs two Grok models were named apart under `families:`; that keeps two different models, not two makers.
-- 21 steps of the packs still open a file themselves. A `file` node before them would let them go without tools too.
-- Claude, OpenAI and Mistral have not been tried, nor has macOS.
+- The estimate of a request stopped early takes its cached share from the call before. After a call that missed the cache, that share is too low.
+- A request cancelled a few milliseconds after it was sent is counted in full. Not sending it, once the cap is reached, would be better.
+- The two contract steps take about 4 minutes: Grok 4.7 thinks at its own default. `effort: medium` helped a specification in the first round, and has not been tried here.
+- Claude, OpenAI and Mistral have not been tried, nor has macOS with a paid model.
