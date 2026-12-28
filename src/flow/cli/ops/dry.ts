@@ -56,7 +56,7 @@ export function dryLines(report: DryReport): string[] {
   const nothing = !report.sent.length && !report.records.length && !report.files.length && !report.branches.length
   const end = report.status === "succeeded" ? "it ran to its end" : report.status === "failed" ? `it failed${report.error?.node ? ` at ${report.error.node}` : ""}: ${oneLine(report.error?.message ?? "", 500)}` : report.left ?? `it stopped: ${report.status}`
   return [
-    `dry run of ${report.flow}: ${end}. Nothing was sent and the project is unchanged.`,
+    `dry run of ${report.flow}: ${end}${/[.?!]$/.test(end) ? "" : "."} Nothing was sent and the project is unchanged.`,
     ...section("would send:", report.sent.map((one) => [`${at(one)}: ${one.what}`, ...body(one.body)])),
     ...section("would change records:", report.records.map(recordLines)),
     ...section("would change files:", files(report.files)),
@@ -119,7 +119,7 @@ export async function runDry(context: Context, { root: project, config, flow, re
       const choice = given?.choice ?? defaultChoice(need.request)
       const fits = checkFields(need.request.fields, given?.fields ?? {}, need.request.options.find((o) => o.id === choice))
       if ("problem" in fits) {
-        context.err(`${need.node}: ${choice} needs more: ${fits.problem}. Give it with --answer ${need.node}='{"choice":"${choice}","fields":{...}}'`)
+        context.err(`${need.node}: ${choice} needs more: ${fits.problem}. Give it with --answer ${need.node}='{"choice":"${choice}","fields":{...}}'; its fields: ${Object.entries(need.request.fields ?? {}).map(([name, field]) => `${name} (${field.type})`).join(", ") || "none"}`)
         return
       }
       note(choice, !!given)
