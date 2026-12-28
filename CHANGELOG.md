@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0 - 2026-12-28
 
 ### Added
 - A review with one maker: `independent_of: { nodes, at_least: model }` on a step, or `independence: model` in the config, accepts another model of the same maker, never the same model (`same_model`). `status` says when a review was accepted this way. The default stays another maker.
