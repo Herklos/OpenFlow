@@ -41,23 +41,24 @@ test("'' is an empty field in all but a text, from a person and an import", () =
   assert.throws(() => updateRecord(p.writer(), "thing", "THG-1", { fields: { n: "x" } }), { code: "invalid_fields" })
 })
 
-test("in a node a template that gives '' changes nothing, a '' written empties, and get with an empty id gives null", async () => {
+test("in a node '' from a template or written empties the field, nothing leaves it, and get with an empty id gives null", async () => {
   const flow = `version: 1
 inputs: { empty: { type: string, default: "" } }
 nodes:
-  keep: { type: record, action: update, kind: thing, record: THG-1, fields: { n: "{{ inputs.empty }}", pick: "", text: "{{ inputs.empty }}" } }
+  gone: { type: record, action: get, kind: thing, record: "" }
+  keep: { type: record, action: update, kind: thing, record: THG-1, fields: { n: "{{ inputs.empty }}", pick: "", day: "{{ nodes.gone.output }}", text: "{{ inputs.empty }}" } }
   none: { type: record, action: get, kind: thing, record: "{{ inputs.empty }}" }
-edges: [keep -> none]
+edges: [gone -> keep, keep -> none]
 outputs: { none: nodes.none.output }
 `
   const must = `version: 1\nnodes:\n  none: { type: record, action: get, kind: thing, record: "", required: true }\n`
   const p = things({ f: flow, must })
-  createRecord(p.writer(), "thing", { title: "t", fields: { n: 3, pick: "a", text: "was" } })
+  createRecord(p.writer(), "thing", { title: "t", fields: { n: 3, pick: "a", day: "2026-03-01", text: "was" } })
   const engine = await p.engine()
   const run = await finished(engine, await start(engine, "f"))
   assert.equal(run.status, "succeeded", JSON.stringify(run.error))
   assert.deepEqual(run.outputs, { none: null })
-  assert.deepEqual(p.all()[0]!.fields, { n: 3, text: "" })
+  assert.deepEqual(p.all()[0]!.fields, { day: "2026-03-01", text: "" })
   const failed = await finished(engine, await start(engine, "must"))
   assert.equal(failed.nodes.none!.error?.code, "unknown_record")
 })

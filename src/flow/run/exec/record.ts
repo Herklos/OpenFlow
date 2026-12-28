@@ -2,7 +2,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { renderTemplate } from "../../def/index.ts"
-import { isBlank } from "../../records/fields.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { duplicates } from "../../records/merge/duplicates.ts"
 import { joinPair, keepApart } from "../../records/merge/people.ts"
@@ -69,8 +68,6 @@ function perform(job: RecordJob): Json {
   }
   if (node.action === "duplicates") return duplicates(root, writer.kinds, node.kind).slice(0, node.limit ?? FIND_LIMIT).map(({ keep, gone, same }) => ({ keep: keep.id, gone: gone.id, same }))
   const { id, values, text, add } = renderValues(node, scope)
-  // A template that gives '' for what is no text gives nothing: only a '' or `null` written in the flow empties it.
-  values.fields = Object.fromEntries(Object.entries(values.fields).filter(([name, value]) => node.fields[name] === "" || !isBlank(Object.hasOwn(def.fields, name) ? def.fields[name] : undefined, value)))
   if (node.action === "merge" || node.action === "ignore") {
     const other = textOf(renderTemplate(node.with!, scope)).trim()
     if (!id || !other) throw new RecordError("unknown_record", `node "${node.id}" needs two ids: \`record\` and \`with\``)

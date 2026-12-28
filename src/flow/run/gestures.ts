@@ -91,7 +91,7 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {}, host.options.anyRecord)
   if (!prepared.ok) return no(prepared.error, prepared.message)
   // Triggers, agents and flows that call flows are not held to `when`: it says what a person is offered.
-  const left = (gesture.trigger ?? "manual") === "manual" && !host.options.anyRecord ? notOffered(root, prepared.data.def.inputs, prepared.data.inputs) : undefined
+  const left = (gesture.trigger ?? "manual") === "manual" && !host.options.noPerson ? notOffered(root, prepared.data.def.inputs, prepared.data.inputs) : undefined
   if (left) return no("record_not_offered", `inputs.${left.name}: ${left.message}`)
   const holder = host.busy(prepared.data.flow, prepared.data.queue)
   if (holder) return no("skipped", `run ${holder} of "${gesture.flow}" for "${prepared.data.queue!.key.slice(0, 100)}" is still going: this one is not started (one_at_a_time, else: skip)`)
