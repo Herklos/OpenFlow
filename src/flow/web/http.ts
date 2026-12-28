@@ -34,10 +34,33 @@ export function errorReply(error: HttpError): Reply {
   return { status: error.status, body }
 }
 
-export function sendJson(res: ServerResponse, reply: Reply): void {
+function writeJson(res: ServerResponse, reply: Reply): void {
   const text = JSON.stringify(reply.body)
   res.writeHead(reply.status, { ...SECURITY, "Content-Type": "application/json; charset=utf-8", "Content-Length": String(Buffer.byteLength(text)) })
-  res.end(res.req.method === "HEAD" ? undefined : text)
+  if (res.req.method === "HEAD") res.flushHeaders()
+  else res.write(text)
+}
+
+export function sendJson(res: ServerResponse, reply: Reply): void {
+  writeJson(res, reply)
+  res.end()
+}
+
+const DRAIN_MS = 5_000
+
+/**
+ * A reply to a request whose body is still arriving. The whole reply goes out now, but the connection closes only once
+ * the body has arrived, or after a few seconds: closing under a caller that still sends resets the connection, and the
+ * caller sees that instead of the reply.
+ */
+export function sendJsonAndDrain(req: IncomingMessage, res: ServerResponse, reply: Reply): void {
+  writeJson(res, reply)
+  const done = () => {
+    clearTimeout(timer)
+    res.end()
+  }
+  const timer = setTimeout(done, DRAIN_MS).unref()
+  req.once("end", done).once("close", done).resume()
 }
 
 const tooLarge = () => new HttpError(413, "too_large", "The request body is too large.")

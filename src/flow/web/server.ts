@@ -13,7 +13,7 @@ import { sendFile } from "./files.ts"
 import { sendShown } from "../attach/web.ts"
 import { installPack } from "./packs.ts"
 import { importRecords } from "../records/transfer/web.ts"
-import { errorReply, HttpError, readJson, SECURITY, sendJson, type Reply } from "./http.ts"
+import { errorReply, HttpError, readJson, SECURITY, sendJson, sendJsonAndDrain, type Reply } from "./http.ts"
 import { saveKind, validateKind } from "./kinds.ts"
 import { resumeProvider, saveLimit } from "./limits.ts"
 import { saveRules } from "../rules/save.ts"
@@ -173,10 +173,10 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
       if (!(error instanceof HttpError)) options.log?.(`openflow web: ${req.method} ${req.url?.split("?")[0]}: ${(error as Error).stack ?? error}`)
       if (res.headersSent) return res.destroy()
       const known = error instanceof HttpError ? error : new HttpError(500, "internal", "The server failed to answer.")
+      if (req.complete) return sendJson(res, errorReply(known))
       // An unread body would be parsed as the next request, so the connection ends with this reply.
-      if (!req.complete) res.setHeader("Connection", "close")
-      sendJson(res, errorReply(known))
-      req.resume()
+      res.setHeader("Connection", "close")
+      sendJsonAndDrain(req, res, errorReply(known))
     })
   })
   server.requestTimeout = 30_000

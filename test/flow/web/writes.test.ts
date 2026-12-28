@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { createHash } from "node:crypto"
+import { once } from "node:events"
 import { readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { connect } from "node:net"
 import { join } from "node:path"
 import { after, test } from "node:test"
 import { startHost } from "../../../src/flow/host/index.ts"
@@ -57,6 +59,28 @@ test("writes need the page's origin, JSON and a bounded body", async () => {
   const chunked = { raw: "x".repeat(3 * 1024 * 1024), headers: { "transfer-encoding": "chunked" } }
   assert.equal((await post(chunked)).status, 413)
   assert.equal((await post({})).status, 200)
+})
+
+test("a caller that is still sending gets the refusal, not a reset connection", async () => {
+  const p = project({ review: FLOW })
+  const web = await serve(p.root)
+  const size = 3 * 1024 * 1024
+  const headers = ["POST /api/flow/validate HTTP/1.1", `Host: 127.0.0.1:${web.port}`, `Origin: http://127.0.0.1:${web.port}`, `Authorization: Bearer ${web.token}`, "Content-Type: application/json"]
+  const half = "x".repeat(size / 2)
+  const chunk = `${(size / 2).toString(16)}\r\n${half}\r\n`
+  for (const [length, part, end] of [[`Content-Length: ${size}`, half, ""], ["Transfer-Encoding: chunked", chunk.repeat(2), "0\r\n\r\n"]] as const) {
+    const socket = connect(web.port, "127.0.0.1")
+    let text = ""
+    socket.setEncoding("utf8").on("data", (data) => { text += data })
+    const closed = once(socket, "close")
+    socket.write(`${[...headers, length].join("\r\n")}\r\n\r\n${part}`)
+    while (!text.includes("too_large")) await Promise.race([once(socket, "data"), closed.then(() => assert.fail("closed without a reply"))])
+    assert.match(text, /^HTTP\/1\.1 413 [\s\S]*\r\nConnection: close\r\n/i)
+    await new Promise((r) => setTimeout(r, 50))
+    assert.equal(socket.readableEnded, false, "closed while the caller was still sending")
+    socket.write(part + end)
+    await closed
+  }
 })
 
 test("read-only mode validates but changes nothing", async () => {
