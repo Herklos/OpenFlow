@@ -2,16 +2,16 @@
 
 ## Where it stands
 
-OpenFlow 0.20 covers work in any field, and agents that work as a team. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.20: a cap stops the call that passes it, a step that waits says why, steps that only need their text get no tools and cost a fraction, packs repeat on fixed dates, doubtful values are marked, and two contacts are joined or set apart. There are 41 packs. Claude, OpenAI and Mistral, and macOS, have not been tried.
+OpenFlow 0.22 covers work in any field, and agents that work as a team. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 41 packs. Claude, OpenAI and Mistral, and macOS, have not been tried.
 
 The work goes in seven steps.
 
 1. **Usable and flexible core (0.15, built).**
 2. **Any field (0.16, built).**
 3. **Teams, knowledge and quality (0.17, built).**
-4. **Proven on real work (0.18 to 0.20):** documents, messages, personal data, limits, contacts, repeats and caps that stop in time are built, and one provider has run for real. Other providers, macOS, and OpenFlow building its own features through its own flows are left (A, B and C below).
-5. **Away from the desk (0.21):** phone, pairing, push, a safe entry from outside.
-6. **More than one person (0.22):** sign-in, who may answer what, comments.
+4. **Proven on real work (0.18 to 0.22):** documents, messages, personal data, limits, contacts, repeats and caps that stop in time are built, and one provider has run for real. Other providers, macOS, and OpenFlow building its own features through its own flows are left (A, B and C below).
+5. **Away from the desk (0.23):** phone, pairing, push, a safe entry from outside.
+6. **More than one person (0.24):** sign-in, who may answer what, comments.
 7. **Stable (1.0):** migration from `.board`, a fixed format, a public list of packs.
 
 ## The next step in detail
@@ -24,18 +24,14 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | B. OpenFlow builds OpenFlow | One feature from idea to merge by its own flows, author and reviewer of two makers | the software templates, `independent_of`, `proposals` for the design step | A, for a second maker |
 | C. macOS | Sandbox, service, file watching, opencode sessions, converters | the flow tests on a Mac, a LaunchAgent that is really loaded, `pdftotext` and `pandoc` where Homebrew puts them | a Mac session |
 | F. Files to Claude directly | A PDF or a picture reaches the Claude provider that does not go through opencode | its input as a stream of messages; until then `attach` works through opencode, and `unsupported: skip` names what was left out | A to check it |
-| K. Phone (0.21) | A question is answered from a phone | pairing with a code shown on the desk, one key per device that can be taken back, push without content, a tunnel that the user chooses; a safety review before it is on by default | the threat model |
-| R. The last file readers | 21 steps of the packs open a file themselves, so they keep their tools | a `file` node before each, then `access: none`; the evaluations before and after | |
-| S. One maker only | With one provider signed in, a flow with a reviewer cannot run as it is | `independent_of: { node, at_least: model }` accepts another model of the same maker, said in the answer and on the page; the default stays another maker | |
-| T. Small gaps of the format | Found while writing six packs: a table cannot be summed as quantity times price; a group's key does not reach a later step; `''` in a link field fails instead of leaving it empty; an input's `when` is not checked from the command line; `min` and `max` take no value of another record | `sum_of(rows, 'qty * price')`, `item.key` in `group_by`, one rule for "nothing" in records, `run` checks like the form, `max: "{{ ... }}"` read under the record's lock | |
-| W. A closer estimate of a stopped call | The input of a stopped request is priced as if none of it was cached: with Grok 4.3 a request stopped after 13 ms counted $0.0132 where about $0.0024 is likely | what the step before had cached is kept in `src/flow/providers/usage.ts` and priced at the cached price of the catalog | |
+| K. Phone (0.23) | A question is answered from a phone | pairing with a code shown on the desk, one key per device that can be taken back, push without content, a tunnel that the user chooses; a safety review before it is on by default | the threat model |
 | U. Try a flow before trusting it | A new flow with writes is tried against real services at once | `openflow run --dry`: reads are made, writes are shown and not sent, records go to a copy | |
-| V. What a day costs, before it does | A cap says stop; nobody sees it coming | the average of each flow per run in `list` and on the start form, and a line in the digest when a day is on the way to its cap | |
-| L. More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | packs as before | T first |
+| X. Loose ends of 0.22 | Found while building it: a document read by a `file` node needs a long expression to go in a prompt; `openflow run` queued behind another run's host is left when that host stops; `records check` does not say that a share is over; `stats` leaves out what a late-stopped item of a `for_each` spent; at level `maker` the review of a `for_each` item looks only at the author's last model | a `text` form of the read file, the second command takes over as host, one more line in the check, the item's number on an attempt | |
+| L. More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | packs as before | |
 
-Order: R, S, T and V need no sign-in and go to four agents, each in its own worktree: R in `templates/packs/`, S in `src/flow/run/` and `src/flow/catalog/`, T in `src/flow/def/` and `src/flow/records/`, V in `src/flow/stats/` and `src/flow/limits/`. U follows S, because both change `src/flow/run/`. L comes last, so that new packs use what T adds. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
+Order: U and X need no sign-in and come next, then L. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
 
-Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields.
+Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate).
 
 ## What using it showed
 

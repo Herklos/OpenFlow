@@ -9,8 +9,11 @@ A release is a tag `openflow-v<version>` on GitHub. Pushing the tag starts `.git
 ```sh
 git commit -am "chore(release): v0.21.0"
 git tag openflow-v0.21.0
-git push origin HEAD:main openflow-v0.21.0
+git push origin HEAD:main
+git push origin openflow-v0.21.0
 ```
+
+Push the tag on its own: a tag sent together with `main` did not start the workflow.
 
 The workflow stops before publishing when the tag is not the version of `package.json`, when the build or the trial fails, or when the changelog has no section for the version.
 

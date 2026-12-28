@@ -90,7 +90,7 @@ openflow init --models mixed                # pick builder, reviewer and writer 
 openflow limits set 5                       # at most 5 US dollars a day
 ```
 
-Every provider that opencode supports works, as `provider/model`. `--models` also takes `claude`, `xai`, `openai` or `mistral`. Set a cap before the first paid run: see [Spending caps](#spending-caps).
+Every provider that opencode supports works, as `provider/model`. `--models` also takes `claude`, `xai`, `openai` or `mistral`. With one provider signed in, its two best models write and review, and `independence: model` in `.flows/config.yaml` says so; sign in to a second one and run `openflow models pick` to have work reviewed by another maker. Set a cap before the first paid run: see [Spending caps](#spending-caps).
 
 ## Your first flow
 
@@ -158,7 +158,7 @@ nodes:
   review:
     type: agent
     model: reviewer
-    independent_of: build          # must be another model family
+    independent_of: build          # another maker, or another model with one maker
     access: read
     worktree_of: build
     prompt: "Review the work on {{ nodes.build.worktree.branch }} for: {{ inputs.issue }}"
@@ -468,6 +468,8 @@ openflow limits set 2 --domain support       # also --flow and --provider
 ```
 
 When a cap is reached, the run pauses and says which one. `openflow resume <run>` allows as much again. A call at work is stopped after the step that takes it past the cap, and goes on from there when you resume. `limits.on_over: finish` lets it end instead, and `max_cost_usd` on a node caps one attempt. A model without a known price asks before its first use of the day.
+
+`openflow list` says what a run of a flow has cost, once three have succeeded, and `openflow limits` what each cap will have spent by midnight. Add `limit_near` to an entry under `notify` to hear when 80% of a cap is spent.
 
 ### Tools for agents
 

@@ -3,12 +3,29 @@
 ## Unreleased
 
 ### Added
+- A review with one maker: `independent_of: { nodes, at_least: model }` on a step, or `independence: model` in the config, accepts another model of the same maker, never the same model (`same_model`). `status` says when a review was accepted this way. The default stays another maker.
+- `openflow models pick` chooses builder, reviewer and writer. With one maker signed in, it and `openflow init --models` take its two best models and set `independence: model`; `init --provider claude` does the same.
+- `access: { files: [...] }`: an agent reads the named files of the project and nothing else.
+- `openflow list`, `show` and `run` say what a run of a flow has cost: `about $0.05 a run, up to $0.12 (18 runs)`.
+- `openflow limits` and the digest say what each cap will have spent by midnight, and which one will probably be passed.
+- Notification `limit_near`, when a part of a daily cap is spent (`limits.warn_at`, 0.8 when not set). A `notify` entry may leave out `on`.
+- `share_of` on a number of a kind: the records that link to the same record never take more than it holds, also when two runs write at once. The restaurant pack holds its bookings to the places of a sitting.
+- `sum_of(rows, 'qty * price')`, `groups(list, 'key')`, and `{starts:time}` in `lines()`.
 - `openflow web`: a review made by another model of the same maker is said at the step, in the report and where a person decides. The flow editor sets how different the reviewer must be for a step, Settings, Roles for the project.
 - `openflow web`: what a run usually costs, in the list of flows and before a run is started. Spending says what each cap will have spent by midnight, names the caps that will probably be reached, and sets when you are told.
 - `openflow web`: an agent can be given some files only, and a number of a kind of record can be a share of a number of a linked record.
 - `openflow web`: a refused value is said at its field, also when the server refuses it.
 
+### Changed
+- Steps of the packs and starter flows see less: a document is read before the agent, and most steps have no tools or cannot change files.
+- `''` in a link, number, yes/no, date or enum field of a record is an empty field. `get` with an empty id gives `null`.
+- A record that the `when` of an input or a question leaves out is refused (`record_not_offered`) when a person starts a run or answers, as on the page.
+
 ### Fixed
+- A request to a model that is stopped is priced with the cached price for what was cached: a real one counted $0.0132 where about $0.0024 is right.
+- The digest counts what cut-off and late-stopped attempts and evaluations have spent.
+- Linux: a sandboxed script starts in a project whose path goes through a link.
+- A kind that does not load is named as such by a flow that uses it, not as unknown.
 - `openflow web`: a request refused while its body is still arriving, such as one over the size limit, gets its answer. The connection was closed at once, which on macOS could reach the caller as a reset connection instead.
 - Tests: the money test no longer depends on the machine's language, the sandbox tests expect the error macOS gives, and the service tests work in a temporary folder behind a link.
 
