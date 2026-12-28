@@ -49,6 +49,8 @@ Every node takes `id` (or its key in the `nodes` map), `type`, `title`, `descrip
 | `http` | `connection`, `method`, `url`, `query`, `headers`, `body`, `output_as: json|text|file`, `output`, `ok_status` | `{status, headers, body}` |
 | `tool` | `connection`, `tool`, `arguments`, `effect: read|write`, `output` | the tool's result |
 
+`independent_of: build` wants a model of another maker than `build`'s. With one provider, `independent_of: { nodes: build, at_least: model }`, or `independence: model` in `config.yaml` (which `openflow models pick` writes), accepts another model of the same maker, never the same model.
+
 Human and chat `options`: `[{ id, label, description, recommended, when, requires: [field] }]` (chat options take no `when` or `requires`). Default: approve, reject. A field's `default` may be a template, so the person edits a proposal. `on_due` names the option taken when `due` passes; never let it lead to a send, a merge or a deletion.
 
 `role: <name>` takes an agent's model, skills, access, connections and standing instructions from `.flows/roles/<name>.md`. `proposals: { count: 2-8, models, pick: judge|person|first_valid, judge: { role, model, prompt }, check }` runs an agent step several times and keeps one. A `knowledge` source is named under `knowledge:` in `config.yaml` or is a file `knowledge/<name>.yaml`, with `paths` (globs), `kind` (with `where`) or `runs` (a flow).
