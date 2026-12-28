@@ -1,5 +1,5 @@
 // `openflow run`: with its own host when none is running, else through the inbox.
-import { familyWarnings } from "../catalog/check.ts"
+import { familyWarnings, independenceNotes } from "../catalog/check.ts"
 import { limitNote } from "../records/limits/limits.ts"
 import { missingRecord } from "../records/inputs.ts"
 import { readFileSync } from "node:fs"
@@ -9,7 +9,7 @@ import { checkInputs, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, newId, sendGesture } from "../host/inbox.ts"
 import type { FlowDef, Gesture, InputSpec, Json, LoadedFlow } from "../types.ts"
-import { CliError, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, USAGE, type Command, type Context } from "./common.ts"
+import { CliError, formatNote, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, USAGE, type Command, type Context } from "./common.ts"
 import { carry, openHost } from "./hosting.ts"
 
 function inputsOf(context: Context, file: string | undefined, flags: string[]): Record<string, Json> {
@@ -84,7 +84,10 @@ export const run: Command = async (context, argv) => {
   if (missing) throw new CliError(`inputs.${missing.name}: ${missing.message}\nopenflow records ${flow.def.inputs[missing.name]!.kind} lists them`)
 
   // Said before anything is spent: the run would end at that step.
-  for (const each of withSubflows(flows, flow)) for (const p of familyWarnings(root, config, each)) context.err(formatProblem(each.file, p))
+  for (const each of withSubflows(flows, flow)) {
+    for (const p of familyWarnings(root, config, each)) context.err(formatProblem(each.file, p))
+    for (const note of independenceNotes(root, config, each)) context.err(formatNote(each.file, note))
+  }
 
   const id = newId()
   const title = args.text("title")

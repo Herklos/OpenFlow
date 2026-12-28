@@ -20,7 +20,7 @@ providers:
   # default_provider to its name, and change `models:` below: they are opencode
   # models (provider/model). A review node must use a model of
   # another family than the author (independent_of), so one vendor alone is refused
-  # with same_family.
+  # with same_family, unless `independence: model` below says another model is enough.
   #
   # Claude Code. These flags are the ones `claude --help` lists (-p, --output-format,
   # --model, --permission-mode, --resume, --mcp-config, --allowedTools). The last two
@@ -66,6 +66,11 @@ models:
 # `openflow resume` allows as much again. A flow can also set `budget:`.
 # Daily caps are easier to set with `openflow limits set 20` (--provider, --domain, --flow).
 # limits: { run_cost_usd: 5, run_tokens: 2000000, day_cost_usd: 20, day_cost_by_provider: { xai: 10 }, unpriced: ask }
+
+# Who may review whom (`independent_of`). `maker`, the default: a model of another
+# maker. `model`: another model of the same maker is enough, for when one provider
+# is signed in. `openflow models pick` sets it then.
+# independence: model
 
 # model reference (provider/model) -> family; the independence rule compares families, never model names
 families:

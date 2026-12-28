@@ -10,11 +10,12 @@ import { readLock } from "../packs/lock.ts"
 import { planAdd } from "../packs/plan.ts"
 import { builtinNames, fetchPack } from "../packs/source.ts"
 import { catalogOf } from "../catalog/cache.ts"
-import { CHOICES, pickModels, type Choice } from "../catalog/pick.ts"
-import { editModels, hasModels, templateModels } from "../catalog/write.ts"
+import { CHOICES, oneMakerWords, pickModels, type Choice } from "../catalog/pick.ts"
+import { editModels, hasModels, templateModels, withOneMaker } from "../catalog/write.ts"
 import { loadConfig } from "../def/index.ts"
 import { sandboxAdvice } from "../run/exec/script.ts"
 import { install, packsDir } from "./packs/add.ts"
+import { sayPick } from "./providers/models.ts"
 import { showChanges, showPack } from "./packs/show.ts"
 import { CliError, packageRoot, parse, USAGE, version, type Command, type Context } from "./common.ts"
 
@@ -140,7 +141,8 @@ const CLAUDE_MODELS = { builder: "sonnet", reviewer: "opus", writer: "sonnet" }
 function commandModels(text: string, name: string): string {
   if (name === "claude") {
     const picked = Object.fromEntries(Object.entries(CLAUDE_MODELS).map(([role, ref]) => [role, { ref }])) as NonNullable<Parameters<typeof templateModels>[1]>
-    return templateModels(text, picked, "")
+    // One maker: the reviewer is another model of it than the builder.
+    return withOneMaker(templateModels(text, picked, ""))
   }
   const roles = Object.keys(CLAUDE_MODELS).map((role) => `#   ${role}: <a name ${name} takes>\n`).join("")
   return templateModels(text, undefined, "").replace(/^# Not chosen:[\s\S]*?provider\/model\n(?=(?!#   )|$)/m, `# Not chosen: give model names that ${name} takes (see \`${name} --help\`), then remove the #.\n# models:\n${roles}`)
@@ -153,7 +155,9 @@ function advise(context: Context, root: string, name: string) {
   const foreign = models.filter(([, refs]) => refs[0]!.includes("/"))
   if (foreign.length) context.err(`warning: ${name} cannot run the opencode models that \`models:\` in .flows/config.yaml names (${foreign.map(([role, refs]) => `${role}: ${refs[0]}`).join(", ")}). Change them to models ${name} takes before the first run, or pick --provider opencode, or mock to try the flows with no model`)
   else if (!models.length) context.err(`warning: before the first run, name ${name} models under \`models:\` in .flows/config.yaml (the lines are there, commented out)`)
-  if (name === "claude") context.err("warning: claude runs Anthropic models only, so a review with independent_of is refused (same_family): a reviewer from another maker needs another provider")
+  if (name !== "claude") return
+  if (loadConfig(root).config.independence === "model") context.out(`note      ${oneMakerWords("claude")}`)
+  else context.err("warning: claude runs Anthropic models only, so a review with independent_of is refused (same_family): set independence: model in .flows/config.yaml to accept another Claude model, or use a second provider")
 }
 
 /** Asked for by name on the command line and shipped with openflow, so it is not asked again. */
@@ -220,7 +224,8 @@ export const init: Command = async (context, argv) => {
 
   const written = chosen === "claude" && asked === "claude"
   const models = asked === undefined || written ? undefined : await choiceOfModels(dir, asked as Choice, existing ?? wanted[CONFIG]?.toString("utf8"))
-  if (models && wanted[CONFIG]) wanted[CONFIG] = Buffer.from(templateModels(wanted[CONFIG]!.toString("utf8"), models.picked, models.notes[0] ?? ""))
+  const levelled = (text: string) => (models?.independence ? withOneMaker(text) : text)
+  if (models && wanted[CONFIG]) wanted[CONFIG] = Buffer.from(levelled(templateModels(wanted[CONFIG]!.toString("utf8"), models.picked, models.notes[0] ?? "")))
 
   const { plan, files: hashes, report } = planFiles(dir, wanted, previous, args.flag("force"))
   // An edited config is left alone, except for the provider that was asked for.
@@ -232,7 +237,7 @@ export const init: Command = async (context, argv) => {
   if (models && existing !== undefined && report.skipped.some((s) => s.path === CONFIG)) {
     const planned = plan.find((p) => p.path === CONFIG)
     const text = planned ? String(planned.data) : existing
-    const next = models.picked ? editModels(text, models.picked) : hasModels(text) ? text : templateModels(text, undefined, models.notes[0] ?? "")
+    const next = models.picked ? levelled(editModels(text, models.picked)) : hasModels(text) ? text : templateModels(text, undefined, models.notes[0] ?? "")
     if (next === text && !models.picked) models.notes.push(`models: in ${CONFIG} is left as it is`)
     else if (planned) planned.data = next
     else if (next !== text) plan.push({ path: CONFIG, data: next })
@@ -256,8 +261,8 @@ export const init: Command = async (context, argv) => {
   for (const path of report.updated) context.out(`updated   ${path}`)
   for (const { path, reason } of report.skipped) context.out(`skipped   ${path}: ${reason.replace("OpenBoard", "OpenFlow").replace("; use --force to replace", "")}`)
   context.out(`openflow ${version()} in ${dir}: ${report.created.length} created, ${report.updated.length} updated, ${report.unchanged.length} unchanged, ${report.skipped.length} skipped`)
-  if (models?.picked) for (const [role, model] of Object.entries(models.picked)) context.out(`model     ${role.padEnd(9)} ${model.ref}`)
-  for (const note of models?.notes ?? []) context.err(`warning: ${note}`)
+  if (models) sayPick(context, dir, models)
+  else if (chosen === "opencode" && existing === undefined) context.out("models    openflow models pick chooses them from what you are signed in to")
   if (sandboxStatus(loadConfig(dir).config.sandbox) === "unavailable") {
     context.err(`warning: no usable sandbox, so script nodes fail with sandbox_unavailable: ${sandboxAdvice()}, or set "sandbox: false" on them`)
   }

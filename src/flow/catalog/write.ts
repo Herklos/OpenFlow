@@ -28,3 +28,14 @@ export function editModels(text: string, picked: Picked): string {
 }
 
 export const hasModels = (text: string): boolean => !!read(text)?.models
+
+const LEVEL = /^(?:# )?independence:.*$/m
+const SAID = "# Set because one maker is signed in: `independent_of` accepts another model of it, never the same one.\n"
+
+/** `independence: model`, over the template's commented line when there is one. */
+export function withOneMaker(text: string): string {
+  const current = /^independence:[ \t]*model\b/m
+  if (current.test(text)) return text
+  if (LEVEL.test(text)) return text.replace(LEVEL, "independence: model")
+  return `${text}${text.endsWith("\n") ? "" : "\n"}${SAID}independence: model\n`
+}

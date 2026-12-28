@@ -266,6 +266,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     delete meta.held
     delete meta.told
     delete node.proposals
+    delete node.independence
     node.items = meta.items ? { total: meta.items.length, done: 0, failed: 0, ...(meta.off ? { skipped: meta.off.length } : {}) } : undefined
     delete node.failed
     delete node.artifacts
@@ -291,6 +292,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     addUsage(run.usage, d.usage)
     if (unit.attempt) Object.assign(unit.attempt, { session: d.session, model: d.model ?? unit.attempt.model, usage: d.usage, exit_code: d.exit_code })
     if (d.model) node.model = d.model
+    if (d.independence) node.independence = d.independence
     if (d.session) meta.sessions[unitKey(d.index)] ??= d.session
     // A reply does not finish a conversation.
     if (d.status === "succeeded" && node.chat) endAttempt(unit, "succeeded", ts)

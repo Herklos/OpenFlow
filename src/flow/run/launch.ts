@@ -1,6 +1,7 @@
 // Starts one attempt of one node: journals it, then does the work.
 import { randomBytes } from "node:crypto"
 import { resolve } from "node:path"
+import { authorsOf, levelOf } from "../catalog/independence.ts"
 import { ConnectError } from "../connect/error.ts"
 import { journalHooks } from "../gateway/asks.ts"
 import { renderTemplate } from "../def/index.ts"
@@ -164,7 +165,7 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
     appendix, refusal: (model: string) => host.refusal(live, node, model),
     title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree,
     session: stopped ? (resumes(config, node.provider) ? stopped.session : undefined) : node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
-    others: Object.fromEntries(node.independent_of.map((id) => [id, run.nodes[id]?.model])),
+    others: Object.fromEntries(node.independent_of.map((id) => [id, authorsOf(run.nodes[id], levelOf(node, config))])),
   }
   start((signal) => runAgent({ ...job, journal: journalHooks(host, live, at, signal) }, signal))
 }

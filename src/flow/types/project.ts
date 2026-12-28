@@ -91,6 +91,8 @@ export type FlowsConfig = {
   default_provider?: string
   providers: Record<string, ProviderConfig>
   families: { contains: string; family: string }[]
+  /** What `independent_of` asks when a flow does not say: another maker (the default), or only another model. */
+  independence?: "maker" | "model"
   worktrees_dir?: string
   base_branch?: string
   runs: { keep_days: number }

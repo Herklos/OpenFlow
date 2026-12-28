@@ -50,7 +50,7 @@ export const USAGE = {
   retry: "retry <run> [node] [--all] [--yes] [--detach]",
   verify: "verify [run] [--json]",
   providers: "providers [--all] [--json] | providers check [id] | providers resume <id>",
-  models: "models [provider] [--json]",
+  models: "models [provider] [--json] | models pick [claude|xai|openai|mistral|mixed]",
   limits: "limits [--json] | limits set <dollars> | limits off, with [--domain d | --flow f | --provider p]",
   connections: "connections [--json] | connections test [name] | connections tools <name> [--json]",
   call: "call <connection> <tool> [name=value]... [--write]",
@@ -134,6 +134,8 @@ export function projectConfig(root: string): FlowsConfig {
 
 export const formatProblem = (file: string, p: Problem) =>
   `${p.file ?? file}${p.line === undefined ? "" : `:${p.line}:${p.column}`}: ${p.severity}: ${p.path ? `${p.path}: ` : ""}${p.message}`
+
+export const formatNote = (file: string, p: Omit<Problem, "severity">) => `${file}${p.line === undefined ? "" : `:${p.line}:${p.column}`}: note: ${p.path}: ${p.message}`
 
 export function pickFlow(flows: LoadedFlow[], name: string): LoadedFlow {
   const flow = flows.find((f) => f.name === name)

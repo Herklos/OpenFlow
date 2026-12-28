@@ -8,7 +8,7 @@ import { ConnectError } from "../../connect/error.ts"
 import { mask, streamMask } from "../../connect/mask.ts"
 import { openGrant, type Grant, type GrantJournal, type ToolCall } from "../../gateway/grant.ts"
 import { cachedCatalog } from "../../catalog/cache.ts"
-import { makerOf } from "../../catalog/families.ts"
+import { judge, levelOf, type Verdict } from "../../catalog/independence.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { knowledgeSection } from "../../knowledge/prompt.ts"
 import { promptSchema } from "../../def/value/look.ts"
@@ -39,7 +39,7 @@ export type AgentJob = {
   provider: AgentProvider
   session?: string
   /** Models already used by the nodes named in independent_of. */
-  others: Record<string, string | undefined>
+  others: Record<string, (string | undefined)[]>
   skillText?: (name: string) => string | undefined
   /** Set for `idle_timeout`: called on any sign of life from the provider. */
   touch?: () => void
@@ -89,14 +89,18 @@ export function buildPrompt(job: Pick<AgentJob, "root" | "config" | "node" | "sc
 
 export const outputContract = (schema: OutputSchema) => `## Output\n\nEnd your reply with one JSON value that matches this schema:\n\n\`\`\`json\n${JSON.stringify(promptSchema(schema), null, 2)}\n\`\`\``
 
-function independence(job: AgentJob, model: string | undefined): string | undefined {
-  const known = (m: string | undefined) => (m ? makerOf(m, job.config) : undefined)
+/** The first model of a named node that refuses this one, else whether any was accepted by model only. */
+function independence(job: AgentJob, model: string | undefined): Verdict {
+  const level = levelOf(job.node, job.config)
+  let accepted: Verdict = {}
   for (const id of job.node.independent_of) {
-    const mine = known(model)
-    const theirs = known(job.others[id])
-    if (!mine || !theirs) return `cannot tell that ${model ?? "the default model"} is independent of "${id}" (${job.others[id] ?? "no model"}): family unknown`
-    if (mine === theirs) return `${model} and "${id}" are both ${mine}`
+    for (const theirs of job.others[id] ?? [undefined]) {
+      const verdict = judge(level, id, model, theirs, job.config)
+      if (verdict.refused) return verdict
+      if (verdict.model) accepted = verdict
+    }
   }
+  return accepted
 }
 
 function sum(a: Usage | undefined, b: Usage | undefined): Usage | undefined {
@@ -234,6 +238,7 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
 
   let model = models[0]
   const named = files
+  let accepted: "model" | undefined
   try {
     if (node.connections?.length) {
       grant = await openGrant({ root: job.root, config: job.config, grants: node.connections, limit: node.max_tool_calls, signal, hooks: { ...job.journal!, log, busy: job.hold } })
@@ -263,8 +268,14 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
         continue
       }
       if (blind) return { ...fail(blind.code, blind.message, false), model, usage }
-      const refused = independence(job, model)
-      if (refused) return { ...fail("same_family", refused, false), model, usage }
+      const { refused, model: byModel } = independence(job, model)
+      // With one maker the author's model may be among the reviewer's fallbacks: the next one is tried.
+      if (refused?.code === "same_model" && i + 1 < models.length) {
+        log(`[status] ${model ?? "default"} skipped: ${refused.message}`)
+        continue
+      }
+      if (refused) return { ...fail(refused.code, refused.message, false), model, usage }
+      accepted = byModel && "model"
       const whole = fresh(job, built)
       const short = session ? next(job) : undefined
       try {
@@ -290,7 +301,7 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
     if (grant && !grant.listed && job.config.providers[node.provider]?.type === "opencode") {
       throw new ProviderError("tools_missing", "opencode did not load the OpenFlow plugin, so the agent had none of its tools: run `openflow init` and, for an attached server, restart it", "agent", false)
     }
-    const done = (output: Json): Outcome => ({ status: "succeeded", output, session, model: result!.model ?? model, usage })
+    const done = (output: Json): Outcome => ({ status: "succeeded", output, session, model: result!.model ?? model, independence: accepted, usage })
     if (!node.output) return done({ text: result.text })
     const judge = (text: string) => {
       const found = lastJson(text, node.output!)
@@ -302,14 +313,14 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
       result = await call(session ? ask : `${built.prompt}\n\n## Your previous reply\n\n${result.text}\n\n${ask}`, model, !session)
       verdict = judge(result.text)
     }
-    if (verdict.problems.length) return { ...fail("invalid_output", verdict.problems.join("; ")), output: { text: result.text }, session, model: result.model ?? model, usage }
+    if (verdict.problems.length) return { ...fail("invalid_output", verdict.problems.join("; ")), output: { text: result.text }, session, model: result.model ?? model, independence: accepted, usage }
     return done(verdict.value)
   } catch (e) {
     log(`[status] ${messageOf(e)}`)
     const known = e instanceof ProviderError ? e : undefined
     // A connection that could not give its tools says why, and whether asking again could help.
     const why = known ?? (e instanceof ConnectError ? e : undefined)
-    const out = { ...fail(why?.code ?? "agent_failed", messageOf(e), why?.retryable ?? true), session, model, usage }
+    const out = { ...fail(why?.code ?? "agent_failed", messageOf(e), why?.retryable ?? true), session, model, independence: accepted, usage }
     return (known?.code === "auth" || known?.code === "quota") && waiting() ? { ...out, suspended: true } : out
   } finally {
     await grant?.close()

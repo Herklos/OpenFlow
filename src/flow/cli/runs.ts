@@ -56,7 +56,7 @@ function soFar(root: string, run: string, node: NodeState): Usage[] {
 /** Duration, model, tokens and cost, over all attempts of the node. `below`: what the subflows of a flow node used. */
 function figures(node: NodeState, below: Usage[]): string {
   if (!node.started_at) return ""
-  return [took(node.started_at, node.ended_at), node.model ?? "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ")
+  return [took(node.started_at, node.ended_at), node.model ?? "", node.independence ? "(another model of the same maker)" : "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ")
 }
 
 const logOf = (run: string, node: string, index?: number) => `openflow log ${run} ${node}${index === undefined ? "" : ` --index ${index}`}`

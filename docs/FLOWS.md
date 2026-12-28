@@ -388,8 +388,9 @@ OpenFlow runs opencode, so every provider opencode supports works as `provider/m
 - `openflow providers check [id]` asks the provider whether the key works, by listing its models, which costs nothing. A sign-in that opencode holds without a readable key (OAuth) is reported as not checked.
 - `openflow models [provider] [--json]`: each model with its price per million tokens and context size.
 - A model in a flow that opencode does not offer is a validation warning with the nearest name. Only providers whose models the catalog lists are judged, and nothing is said without a catalog.
-- `openflow init --models claude|xai|openai|mistral|mixed` writes `models:` for `builder`, `reviewer` and `writer` from the newest priced, tool-capable models offered; `mixed` gives builder and reviewer different families. When nothing can be chosen, a new config gets the block commented out.
-- Families (who may review whom, `independent_of`) are those of `families:` in the config, then the known makers; a gateway such as OpenRouter or Bedrock takes the family of the model behind it.
+- `openflow init --models claude|xai|openai|mistral|mixed` writes `models:` for `builder`, `reviewer` and `writer` from the newest priced, tool-capable models offered; `mixed` gives builder and reviewer different families. With one maker signed in (or asked for), they are its two best models, `independence: model` is set, and it says what that means and how to go back; with one model only it says what is missing. The free models opencode offers with no sign-in do not count as a second maker. When nothing can be chosen, a new config gets the block commented out. `--provider claude` writes `sonnet` and `opus` with `independence: model`.
+- `openflow models pick [claude|xai|openai|mistral|mixed]` (default `mixed`) does the same choosing in a project that exists, and changes only the three names and, with one maker, `independence`.
+- Families (who may review whom, `independent_of`; see Who may review whom) are those of `families:` in the config, then the known makers; a gateway such as OpenRouter or Bedrock takes the family of the model behind it.
 
 ### Suspended providers
 
@@ -437,7 +438,14 @@ After a crash the host replays the journals. A node that was running is `interru
 
 Agent output: with `output`, the engine appends the contract to the prompt, takes the last JSON value in the reply (fenced or bare), validates it, and on a mismatch makes one repair turn in the same session before failing with `invalid_output`. Without `output` the node output is `{text}`.
 
-`independent_of` compares model families from `families` in the config; the same family, or a model that is not known, refuses the node with `same_family`. When the models named for both nodes can only be of one family, `validate` and `openflow run` say so before anything is spent. A provider failure moves to the next `fallback_models` entry.
+## Who may review whom
+
+`independent_of: build` (or a list) keeps a step from reviewing its own kind. What it asks for is set by `independence:` in `config.yaml`, and a flow says otherwise with `independent_of: { nodes: build, at_least: model }` (`nodes` one or a list, `at_least` `maker` or `model`). A provider failure moves to the next `fallback_models` entry.
+
+- `maker`, the default: a model of another family (`families` in the config, then the known makers). The same family, or a model that is not known, refuses the node with `same_family`. `at_least: maker` holds whatever the config says.
+- `model`, for one provider: another model of the same maker is enough. The same model is refused with `same_model`: through another gateway (`openrouter/x-ai/grok-4.7` and `xai/grok-4.7`), with another `effort`, as a dated or `-latest` name, or as a short name such as `sonnet` against a `claude-sonnet-...`. Where it cannot be told (no model named, or a `-latest` name that may stand for the other) it is refused too. `gpt-6` and `gpt-6-mini` are two models. Models of unknown makers pass when their names differ. The reviewer is held against every model that wrote part of the work (all items and attempts, or the picked proposals), and a refused model is passed over for the next of its `fallback_models`.
+
+A review accepted only because of `model` carries `independence: "model"` on the node's state and in `attempt_finished`, `(another model of the same maker)` in `status`, and a `note:` in `validate` and before `openflow run`. When the models named can only be refused, both say so as a warning before anything is spent. At the level `maker` the reviewer is held against the last model the author ran on.
 
 ## One at a time
 

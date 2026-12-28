@@ -96,7 +96,10 @@ test("init picks or takes a provider and keeps an edited config", (t) => {
   assert.equal(done.code, 0, done.err)
   assert.match(read(".flows/config.yaml"), /^default_provider: claude$[\s\S]*^ {2}claude:\n {4}type: command\n[\s\S]*^ {2}# codex:/m)
   assert.match(read(".flows/config.yaml"), /^models:\n {2}builder: sonnet\n {2}reviewer: opus\n {2}writer: sonnet$/m)
-  assert.match(done.err, /a reviewer from another maker needs another provider/)
+  // One maker: sonnet writes and opus reviews, and init says what that takes.
+  assert.match(done.out, /only claude is used.*independence: model is set/)
+  assert.match(read(".flows/config.yaml"), /^independence: model$/m)
+  assert.doesNotMatch(done.err, /same_family/)
   assert.doesNotMatch(done.err, /opencode models/)
   cli(["init", dir])
   assert.match(read(".flows/config.yaml"), /^default_provider: claude$/m)
