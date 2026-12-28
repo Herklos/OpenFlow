@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `openflow run <flow> --dry`: the flow runs in a private copy of the project, reads for real, and lists what it would send, change and wait for. Nothing is sent. `--answer step=value` stands in for a step or a person, and `--json` prints the report.
+
 ## 0.22.0 - 2026-12-28
 
 ### Added

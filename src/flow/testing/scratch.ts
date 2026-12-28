@@ -1,6 +1,6 @@
 // The throwaway project a case runs in. Nothing here writes to the user's project.
 import { spawnSync } from "node:child_process"
-import { appendFileSync, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync } from "node:fs"
+import { appendFileSync, constants, cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { isAbsolute, join, relative, sep } from "node:path"
 import { gitBin, gitEnv } from "../../root.ts"
@@ -36,7 +36,7 @@ export function scratch(project: string, whole: boolean, branch: string, repo: b
       return isAbsolute(target) && (target === project || target.startsWith(project + sep))
     }
     const from = whole ? project : join(project, ".flows")
-    cpSync(from, whole ? root : join(root, ".flows"), { recursive: true, verbatimSymlinks: true, filter: (source) => !skip(source) })
+    cpSync(from, whole ? root : join(root, ".flows"), { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE, filter: (source) => !skip(source) })
     if (repo || ownGit) {
       if (!ownGit) git(root, ["init", "-q", "-b", branch])
       const user = ownGit ? "" : "[user]\n\tname = openflow test\n\temail = test@openflow.invalid\n"

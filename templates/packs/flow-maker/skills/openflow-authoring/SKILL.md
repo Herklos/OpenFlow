@@ -258,3 +258,7 @@ cases:
 ## What the check refuses
 
 Errors of `openflow validate` (read them as `file:line:column`), a failing test, a node or a flow without a test. A warning such as a write with no person before it is shown to the person who accepts: fix it instead.
+
+## Before its first real run
+
+`openflow run <flow> --dry` runs it in a private copy with today's data: it reads for real and lists what it would send and change. Say so to the person when the flow writes to a service, sends a message or pays. `--answer step=value` stands in for a step or a person.

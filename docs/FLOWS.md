@@ -852,6 +852,29 @@ A mistake in a test file is printed with its line and column. The parser, the sc
 
 When every case of a file runs, a coverage line names the nodes and edges none of them took.
 
+## A dry run
+
+`openflow run <flow> --dry [name=value ...] [--answer step=value ...] [--json]` tries a flow against the real world before it is trusted: it reads for real, sends nothing, and leaves the project as it was. `openflow test` checks the paths of a flow with invented answers; a dry run shows what this flow would do with today's data.
+
+The run happens in a private copy of the project, removed when it ends. No host is needed, nothing is added to `runs`, no notification is sent and no trigger or following flow starts.
+
+| Step | In a dry run |
+| --- | --- |
+| `http` with `GET` or `HEAD`, a `tool` with `effect: read` | made for real |
+| any other `http` or `tool` | not made: listed with what it would have sent |
+| `record`, `file`, `search` | done in the copy, and listed as changes to records, files and branches |
+| `script` | run in the copy, with no network, and able to write only there; with `sandbox: false`, or where no sandbox works, not run |
+| `agent` and `chat` on opencode | asked for real, so it costs what it costs and counts towards the daily caps. Its commands are held like a script, its file tools write only in the copy, its connections read for real and their writes are written down. Tools you gave opencode yourself (MCP servers, plugins) are refused, and opencode keeps the session in its own history |
+| `agent` of a command provider (`claude`, `codex`) or of an opencode server with `url` | not run: OpenFlow cannot hold its tools |
+| `wait` | passed at once, with the date it would have waited for |
+| `human` | asked when you are at a terminal; else the `--answer`, else the recommended option |
+
+A step that is not made or not run gives the smallest answer that fits, as in `openflow test`, and the report says that later steps may differ. Give a real one with `--answer`: `--answer send='{"id": 42}'` (for `http`, the body or `{status, headers, body}`; for a script, what it prints), `--answer ok=send` or `--answer ok='{"choice":"send","fields":{"amount":12}}'` for a person. A step with an answer is not run, which also serves for a service that reads with `POST`. The name is the step's, in the flow or in a flow it calls.
+
+A `GET` is made as it is written: a service that changes something on a `GET` does so in a dry run too. A link that leads out of the project can be read through and not written through. The folder is copied whole, `node_modules` too, so a large project takes a moment.
+
+It exits with 0 when the flow ran to its end, 1 when it failed, and 3 when it stopped at a question or a cap. `--json` prints `{flow, status, error?, outputs?, sent, not_run, waits, chosen, records, files, branches, cost_usd, left?}`.
+
 ## Evaluation
 
 Whether a new prompt or a cheaper model is as good. `.flows/evals/<name>.yaml`:

@@ -531,6 +531,14 @@ openflow test triage         # also lists the edges no case took
 openflow eval                # compare models and prompts on your own cases (paid)
 ```
 
+Before a flow that sends or pays runs for the first time, try it on today's data:
+
+```sh
+openflow run household-bill path=inbox/water.pdf --dry
+```
+
+It reads for real in a private copy of the project, and lists what it would send, which records, files and branches it would change, and what it would wait for. Nothing is sent and the project stays as it was. Agents are asked for real, and cost what they cost. `--answer step=value` stands in for a step or a person. See [A dry run](docs/FLOWS.md#a-dry-run) for what is held back.
+
 ## Running unattended
 
 Triggers, reminders and due dates work while `openflow up` runs. To keep it running:

@@ -101,7 +101,7 @@ nodes:
 
       {{ nodes.check.output.summary }}
 
-      It passed openflow validate and openflow test. Branch {{ nodes.build.worktree.branch }}.
+      It passed openflow validate and openflow test. Once it is accepted, openflow run <flow> --dry tries it without sending anything. Branch {{ nodes.build.worktree.branch }}.
 
       ```diff
       {{ nodes.commit.output.diff }}
