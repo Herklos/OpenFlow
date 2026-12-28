@@ -8,7 +8,7 @@ import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { test, type TestContext } from "node:test"
 import type { DryReport } from "../../../src/flow/dry/types.ts"
-import { sandboxUsable } from "../../../src/sandbox.ts"
+import { bwrapArgs, sandboxUsable, seatbeltProfile } from "../../../src/sandbox.ts"
 import { FAKE } from "../connect/helpers.ts"
 import { MAIN, project } from "../cli/helpers.ts"
 
@@ -230,4 +230,11 @@ edges: [ sum -> send ]
   assert.equal((paid.report.sent[0]!.body as { amount: number }).amount, 12)
   assert.doesNotMatch(paid.out + paid.err, /sesame/)
   assert.deepEqual(p.asked, [])
+})
+
+test("the sandbox of a dry run: everything is read-only, then its folder is not, then the protected ones are again", () => {
+  assert.equal(seatbeltProfile(["/p/.flows"], [], { only_write: "/copy", network: "deny" }),
+    `(version 1)\n(allow default)\n(deny file-write*)\n(allow file-write*\n  (subpath "/copy")\n  (subpath "/dev")\n)\n(deny file-write*\n  (subpath "/p/.flows")\n)\n(deny network*)\n`)
+  const args = bwrapArgs([], [], { only_write: "/copy", network: "deny" }).join(" ")
+  assert.match(args, /^--ro-bind \/ \/ .*--bind \/copy \/copy .*--unshare-net/)
 })
