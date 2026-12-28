@@ -1,5 +1,5 @@
 // Whether an attempt has a price, and whose money it is.
-import { priceOf, type Catalog, type Price } from "../catalog/types.ts"
+import { priceOf, type Catalog, type ModelInfo, type Price } from "../catalog/types.ts"
 import type { FlowsConfig, Usage } from "../types.ts"
 
 const COMMAND_MAKERS: Record<string, string> = { claude: "anthropic", codex: "openai", gemini: "google" }
@@ -16,7 +16,7 @@ export function providerOf(config: FlowsConfig, adapter: string, model: string |
 }
 
 /** Dollars per million tokens, when the catalog knows them. */
-export function priceAt(config: FlowsConfig, adapter: string, model: string | undefined, catalog: Catalog | undefined): { input: number; output: number } | undefined {
+export function priceAt(config: FlowsConfig, adapter: string, model: string | undefined, catalog: Catalog | undefined): ModelInfo["price"] {
   if (config.providers[adapter]?.type === "command") return
   const ref = model ?? catalog?.default
   return catalog?.models.find((m) => m.ref === ref)?.price
@@ -34,9 +34,10 @@ export function kindOf(config: FlowsConfig, adapter: string, model: string | und
 }
 
 /** What requests that were stopped have cost at a guess. Nothing for a model without a known price. */
-export function cutCost(config: FlowsConfig, adapter: string, model: string | undefined, catalog: Catalog | undefined, cut: { input: number; output: number }): Usage | undefined {
+export function cutCost(config: FlowsConfig, adapter: string, model: string | undefined, catalog: Catalog | undefined, cut: { input: number; output: number; cached?: number }): Usage | undefined {
   const price = priceAt(config, adapter, model, catalog)
   if (!price || !(price.input || price.output)) return
-  const cost = (cut.input * price.input + cut.output * price.output) / 1e6
+  const cached = price.cached === undefined ? 0 : Math.min(cut.cached ?? 0, cut.input)
+  const cost = ((cut.input - cached) * price.input + cached * (price.cached ?? 0) + cut.output * price.output) / 1e6
   return { input_tokens: cut.input, output_tokens: cut.output, cost_usd: cost, estimated_usd: cost }
 }

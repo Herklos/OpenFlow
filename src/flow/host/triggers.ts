@@ -12,6 +12,10 @@ export type Start = (flow: string, inputs: Record<string, Json>, run: string) =>
 
 const ENDED = new Set(["succeeded", "failed", "cancelled"])
 
+export const triggerKey = (flow: string, index: number, trigger: ScheduleTrigger) => `${flow}#${index}:${trigger.cron ?? trigger.every_ms}`
+
+export const triggersFile = (root: string) => join(root, ".flows", "state", "triggers.json")
+
 export class Triggers {
   private root: string
   private file: string
@@ -22,7 +26,7 @@ export class Triggers {
   constructor(root: string, log: (line: string) => void) {
     this.root = root
     this.log = log
-    this.file = join(root, ".flows", "state", "triggers.json")
+    this.file = triggersFile(root)
     try { this.state = JSON.parse(readFileSync(this.file, "utf8")) as Record<string, Fired> } catch { this.state = {} }
   }
 
@@ -51,7 +55,7 @@ export class Triggers {
     for (const flow of flows) {
       for (const [i, trigger] of (flow.def?.triggers ?? []).entries()) {
         if (trigger.type !== "schedule") continue
-        const key = `${flow.name}#${i}:${trigger.cron ?? trigger.every_ms}`
+        const key = triggerKey(flow.name, i, trigger)
         try {
           const known = this.state[key]
           if (!known || Date.parse(known.last) > now.getTime()) {

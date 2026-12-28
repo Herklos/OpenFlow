@@ -7,7 +7,8 @@ export type ModelInfo = {
   context?: number
   output?: number
   /** US dollars per million tokens. Absent: no known price. */
-  price?: { input: number; output: number }
+  /** `cached`: input the provider had cached, when it has a price of its own. */
+  price?: { input: number; output: number; cached?: number }
   tools: boolean
   /** What it takes: `text`, `image`. Absent: not known. */
   inputs?: string[]

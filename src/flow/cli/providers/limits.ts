@@ -4,20 +4,23 @@ import { LimitError, setLimit } from "../../limits/edit.ts"
 import { money } from "../../limits/gate.ts"
 import { refreshCatalog } from "../../limits/refresh.ts"
 import type { LevelKind } from "../../limits/levels.ts"
-import { limitTable, providersUsed, type LimitRow } from "../../limits/table.ts"
+import { limitTable, overLine, overRows, providersUsed, type LimitRow } from "../../limits/table.ts"
 import { CliError, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
 
 const LABEL: Record<LevelKind, string> = { all: "everything", provider: "provider", domain: "domain", flow: "flow" }
 
 function print(context: Context, rows: LimitRow[]): void {
+  const forecasts = rows.some((r) => r.forecast_usd !== undefined)
   const cells = rows.map((r) => [
     LABEL[r.level], r.name, r.day_cost_usd === null ? "-" : money(r.day_cost_usd),
     `${money(r.spent)}${r.unknown ? ` + ${r.unknown} unknown` : ""}`, r.left === null ? "-" : money(r.left),
+    ...(forecasts ? [r.forecast_usd === undefined ? "-" : money(r.forecast_usd)] : []),
   ])
-  const table = [["level", "name", "cap a day", "spent today", "left"], ...cells]
+  const table = [["level", "name", "cap a day", "spent today", "left", ...(forecasts ? ["by midnight"] : [])], ...cells]
   const widths = table[0]!.map((_, i) => Math.max(...table.map((line) => line[i]!.length)))
   for (const line of table) context.out(line.map((cell, i) => cell.padEnd(widths[i]!)).join("  ").trimEnd())
   if (rows.some((r) => r.unknown)) context.out("unknown: attempts whose cost nobody reported; they are not in the amounts.")
+  for (const r of overRows(rows)) context.out(overLine(r))
 }
 
 export const limits: Command = async (context, argv) => {

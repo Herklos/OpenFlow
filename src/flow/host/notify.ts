@@ -1,10 +1,12 @@
 // Tells a person what happened, by command or webhook. At least once; .flows/state/notify.json keeps what was sent.
 import { createHash } from "node:crypto"
 import { basename, resolve } from "node:path"
+import { nearCaps } from "../limits/near.ts"
 import { isQuiet } from "../ops/quiet.ts"
 import { hide, runNeedles } from "../privacy/fields.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
-import type { FlowEvent, HumanRequest, Notify, NotifyOn, RunState } from "../types.ts"
+import { configZone, wallOf } from "../time/zone.ts"
+import type { FlowEvent, FlowsConfig, HumanRequest, Notify, NotifyOn, RunState } from "../types.ts"
 import { deliver } from "./send.ts"
 import { hasJournal, journalScanner, stateFile } from "./state.ts"
 
@@ -34,6 +36,27 @@ export type Notification = {
   /** The question was already sent once. */
   reminder?: boolean
   hint: string
+}
+
+/** A daily cap close to being reached. It is about no run. */
+export type LimitWarning = {
+  id: string
+  event: "limit_near"
+  at: string
+  project: string
+  level: "all" | "provider" | "domain" | "flow"
+  name: string
+  day_cost_usd: number
+  spent_usd: number
+  hint: string
+}
+
+const WARNING = "n-limit-"
+
+/** The day in the zone of the caps, as part of an id. */
+function dayOf(at: Date): string {
+  const { y, m, d } = wallOf(at, configZone())
+  return `${y}${String(m).padStart(2, "0")}${String(d).padStart(2, "0")}`
 }
 
 function payload(root: string, run: RunState, event: FlowEvent): Notification | undefined {
@@ -71,11 +94,11 @@ const questionOf = (e: FlowEvent) => `${e.data.node}/${e.data.visit}/${e.data.in
 
 type Sent = { sent?: string; tries?: number; gave_up?: string }
 type State = { targets: Record<string, string>; sent: Record<string, Sent & { run: string }> }
-type Queued = { key: string; target: Notify; body: Notification; due: number }
+type Queued = { key: string; target: Notify; body: Notification | LimitWarning; due: number }
 
 const targetKey = (target: Notify) => createHash("sha256").update(JSON.stringify(target)).digest("hex").slice(0, 12)
 
-export type NotifierOptions = { root: string; targets: () => Notify[]; quiet?: () => string | undefined; log: (line: string) => void; now: () => Date; retryMs?: number }
+export type NotifierOptions = { root: string; targets: () => Notify[]; /** Left out: no `limit_near`. */ config?: () => FlowsConfig; quiet?: () => string | undefined; log: (line: string) => void; now: () => Date; retryMs?: number }
 
 export function createNotifier(options: NotifierOptions) {
   const { root, log, now } = options
@@ -88,7 +111,7 @@ export function createNotifier(options: NotifierOptions) {
   const reported = new Set<string>()
   let known = ""
 
-  for (const [key, entry] of Object.entries(sent)) if (!hasJournal(root, entry.run)) delete sent[key]
+  for (const [key, entry] of Object.entries(sent)) if (entry.run && !hasJournal(root, entry.run)) delete sent[key]
 
   const once = (line: string) => {
     if (!reported.has(line)) log(line)
@@ -137,9 +160,34 @@ export function createNotifier(options: NotifierOptions) {
     })
   }
 
+  /** Once a day for each level and target; `sent` keeps it over a restart. */
+  function warn(current: Map<string, Notify>) {
+    const config = options.config?.()
+    const hearing = [...current].filter(([, target]) => target.on.includes("limit_near"))
+    if (!config || !hearing.length) return
+    const at = now()
+    const today = `${WARNING}${dayOf(at)}-`
+    for (const key of Object.keys(sent)) if (key.startsWith(WARNING) && !key.startsWith(today)) delete sent[key]
+    try {
+      const near = nearCaps(root, config, at)
+      for (const [hash, target] of hearing) {
+        for (const { key: level, ...found } of near(target.flows)) {
+          const id = `${today}${level.replace(":", "-")}`
+          const key = `${id}@${hash}`
+          if (sent[key]?.sent || sent[key]?.gave_up || queue.has(key)) continue
+          queue.set(key, { key, target, due: 0, body: { id, event: "limit_near", at: at.toISOString(), project: basename(resolve(root)), ...found, hint: "openflow limits" } })
+        }
+      }
+    } catch (e) {
+      once(`notify: the daily caps can not be read: ${(e as Error).message}`)
+    }
+  }
+
+  const runOf = (body: Queued["body"]) => (body.event === "limit_near" ? "" : body.run)
+
   async function attempt(item: Queued) {
     const problem = await deliver(root, item.target, item.body)
-    const entry = sent[item.key] ??= { run: item.body.run }
+    const entry = sent[item.key] ??= { run: runOf(item.body) }
     if (problem === undefined) {
       entry.sent = now().toISOString()
       queue.delete(item.key)
@@ -156,6 +204,8 @@ export function createNotifier(options: NotifierOptions) {
 
   /** A question held over quiet hours and answered meanwhile is not worth a message in the morning. */
   function settled({ body }: Queued, quiet: string | undefined): boolean {
+    // Held over night, a warning is about a day that is over.
+    if (body.event === "limit_near") return !body.id.startsWith(`${WARNING}${dayOf(now())}-`)
     if (body.event !== "needs" || body.node === undefined || !isQuiet(quiet, new Date(body.at))) return false
     return !readNeeds(root).some((n) => n.run === body.run && n.node === body.node && n.index === body.index)
   }
@@ -167,7 +217,7 @@ export function createNotifier(options: NotifierOptions) {
       if (flying.size >= PARALLEL) return
       if (flying.has(item.key) || item.due > Date.now()) continue
       if (settled(item, quiet)) {
-        sent[item.key] = { run: item.body.run, gave_up: now().toISOString() }
+        sent[item.key] = { run: runOf(item.body), gave_up: now().toISOString() }
         queue.delete(item.key)
         state.save()
         continue
@@ -188,12 +238,16 @@ export function createNotifier(options: NotifierOptions) {
     see: () => void see(),
     /** Never waits for a delivery. */
     tick() {
-      collect(see())
+      const current = see()
+      collect(current)
+      warn(current)
       launch()
     },
     /** Before the host closes: each delivery not yet tried gets one try; retries are left to the next host. */
     async flush() {
-      collect(see())
+      const current = see()
+      collect(current)
+      warn(current)
       for (const item of queue.values()) if (sent[item.key]?.tries) item.due = Infinity
       for (;;) {
         launch()

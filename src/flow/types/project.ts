@@ -101,7 +101,7 @@ export type FlowsConfig = {
   /** Names usable as an agent node's `model`. The first is the model, the others its fallbacks. */
   models?: Record<string, string[]>
   /** `day_cost_usd` counts every run started or resumed since local midnight. */
-  limits?: { run_cost_usd?: number; run_tokens?: number; day_cost_usd?: number; /** Per provider id, such as `xai`. */ day_cost_by_provider?: Record<string, number>; unpriced?: "ask" | "allow"; on_over?: OnOver }
+  limits?: { run_cost_usd?: number; run_tokens?: number; day_cost_usd?: number; /** Per provider id, such as `xai`. */ day_cost_by_provider?: Record<string, number>; unpriced?: "ask" | "allow"; on_over?: OnOver; /** The part of a daily cap that sends `limit_near`. 0 is never. */ warn_at?: number }
   notify?: Notify[]
   /** `22:00-07:00`: notifications wait until it is over. Due dates do not. */
   quiet?: string
@@ -122,7 +122,7 @@ export type Connection = { title?: string; timeout_ms?: number } & (
   | { type: "mcp"; url: string; headers: Record<string, string> }
   | { type: "mcp"; command: string[]; env: Record<string, string>; sandbox: boolean }
 )
-export type NotifyOn = "needs" | "failed" | "succeeded" | "paused" | "digest"
+export type NotifyOn = "needs" | "failed" | "succeeded" | "paused" | "digest" | "limit_near"
 export type Notify = { on: NotifyOn[]; flows?: string[]; /** `HH:MM`, when the digest goes out. */ at?: string } & ({ command: string[] } | { url: string; secret_env?: string })
 
 export type FigureAs = "count" | "sum" | "average" | "min" | "max"
