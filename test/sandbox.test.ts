@@ -101,7 +101,7 @@ test("wrapShell drops OPENBOARD_PROXY_TOKEN even when every variable is allowed"
 })
 
 test("the wrapper makes the protected paths read-only, drops the PID namespace and quotes the command", () => {
-  const dir = mkdtempSync(join(tmpdir(), "ob-"))
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "ob-")))
   mkdirSync(join(dir, ".board"))
   const command = "echo 'hi' > x"
   const cmd = wrapShell(command, "/bin/bash", [join(dir, ".board"), join(dir, "absent")], "linux")

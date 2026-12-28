@@ -25,6 +25,13 @@ describe("openflow add", () => {
     assert.equal(p.has(".flows/packs.lock"), false)
   })
 
+  test("packs add is the same command", (t) => {
+    const p = project(t)
+    p.init()
+    assert.equal(p.cli("packs", "add", pack(t).dir, "--yes").code, 0)
+    assert.equal(p.has(".flows/flows/one.yaml"), true)
+  })
+
   test("openflow domain finds a domain by its name, title or pack", (t) => {
     const p = project(t)
     p.init()

@@ -6,7 +6,7 @@ import { apply, changed, planRemove, planUpdate } from "../../packs/plan.ts"
 import { builtinNames, fetchPack } from "../../packs/source.ts"
 import { didYouMean } from "../../def/check.ts"
 import { CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
-import { packsDir, report } from "./add.ts"
+import { add, packsDir, report } from "./add.ts"
 import { confirm, showChanges, showPack } from "./show.ts"
 
 function rootOrNone(cwd: string): string | undefined {
@@ -31,6 +31,8 @@ function listPacks(context: Context, json: boolean) {
 }
 
 export const packs: Command = async (context, argv) => {
+  // `openflow add`, for someone who found `update` and `remove` here.
+  if (argv[0] === "add") return add(context, argv.slice(1))
   const args = parse(argv, { yes: "boolean", "dry-run": "boolean", json: "boolean" }, 0, 2, USAGE.packs)
   const [action, name] = args.args
   if (action === undefined) {

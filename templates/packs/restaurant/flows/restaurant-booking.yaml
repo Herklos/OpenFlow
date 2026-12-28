@@ -51,7 +51,7 @@ nodes:
   full:
     type: human
     prompt: |
-      {{ nodes.room.output.left > 0 ? 'Only ' + nodes.room.output.left + ' places left' : 'Full' }} for {{ inputs.service }} on {{ day(inputs.day) }}: {{ inputs.guest }} asks for {{ inputs.party }}. Tell them before you choose.
+      {{ inputs.service }} on {{ day(inputs.day) }}: {{ nodes.room.output.left > 0 ? 'places left ' + nodes.room.output.left : 'full' }}. {{ inputs.guest }} asks for {{ inputs.party }}. Tell them before you choose.
     options:
       - { id: waiting, label: Put on the waiting list }
       - { id: refused, label: Not booked, recommended: true }
