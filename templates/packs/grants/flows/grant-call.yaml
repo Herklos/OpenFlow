@@ -6,10 +6,12 @@ inputs:
 triggers:
   - { type: files, paths: ["inbox/calls/**"], inputs: { path: "{{ file.path }}" } }
 nodes:
-  read: { type: file, action: read, path: "{{ inputs.path }}", format: text }
-  profile: { type: file, action: read, glob: "grants/profile*.md" }
+  read: { type: file, action: read, path: "{{ inputs.path }}" }
+  profile: { type: file, action: read, glob: "grants/profile*.md", format: text }
   assess:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.read.output.scanned ? inputs.path : '' }}", "{{ nodes.read.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: grants-call.md
     output:

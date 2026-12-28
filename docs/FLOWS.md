@@ -76,7 +76,7 @@ Defaults: `concurrency: 4`, `retry: {max: 0, delay: 1s, backoff: 2}`, script `sh
 
 A script finds the project in `OPENFLOW_ROOT`, its run and node in `OPENFLOW_RUN` and `OPENFLOW_NODE`, the run inputs as JSON in the file `OPENFLOW_INPUTS`, and the running CLI in `OPENFLOW_CLI` (`node "$OPENFLOW_CLI" validate`).
 
-`budget: { cost_usd, tokens }` on a flow limits what one run of it may spend, and `max_cost_usd` on an agent or chat node what one attempt may; see Budgets. `one_at_a_time` keeps two runs for the same thing apart; see One at a time. An agent node takes `access: read` or `access: none`; see Read-only agents and Agents without tools. `effort` sets how long its model may think.
+`budget: { cost_usd, tokens }` on a flow limits what one run of it may spend, and `max_cost_usd` on an agent or chat node what one attempt may; see Budgets. `one_at_a_time` keeps two runs for the same thing apart; see One at a time. An agent node takes `access: read`, `access: none` or `access: { files }`; see Read-only agents, Agents without tools and Agents that read named files. `effort` sets how long its model may think.
 
 ## How values look
 
@@ -410,7 +410,20 @@ A sign-in error, or three account or quota errors in a row (across runs), suspen
 
 ## Agents without tools
 
-`access: none` is for an agent whose prompt holds all it needs: a mail to sort, an invoice read by a `file` node, a reply to draft. opencode is told to refuse every action, so the model is sent no tools at all, and the prompt says so. Without it an agent may look around the project first, which costs several calls (with a real model, twelve times as much for one support reply) and can show it the records and runs of other people. It cannot be combined with `connections`, a worktree or `worktree_of`. Attached files are sent as usual. A command provider keeps its own tools, with the working directory mounted read-only.
+`access: none` is for an agent whose prompt holds all it needs: a mail to sort, an invoice read by a `file` node, a reply to draft. opencode is told to refuse every action, so the model is sent no tools at all, and the prompt says so. Without it an agent may look around the project first, which costs several calls (with a real model, twelve times as much for one support reply) and can show it the records and runs of other people. It cannot be combined with `connections`, a worktree or `worktree_of`. For a document, a `file` node reads it first and the prompt holds its text, with `attach` for a scan or a PDF without text (the finance pack's `invoice-intake`). Attached files are sent as usual. A command provider keeps its own tools, with the working directory mounted read-only.
+
+## Agents that read named files
+
+```yaml
+access: { files: ["data/**", "rates/*.csv", "{{ inputs.path }}"] }
+```
+
+The agent gets opencode's read tool for these files of the project (or of the node's worktree) and nothing else: no shell, no edits, no search, no plugin or MCP tool, and never `.flows/secrets.env`. opencode judges a search by the pattern searched for, not by the files it looks in, so `grep` and `glob` are denied and the prompt names what can be read.
+
+- An entry is a path, a glob, or a folder ending in `/**`, relative to the project; it is a template. A placeholder that stands alone may give a path, a list of them or a kept file; inside a glob a value matches only itself. A placeholder that is empty leaves the whole entry out. A path that leaves the project (`..`, an absolute one elsewhere) fails the node.
+- The list is worked out when an attempt starts. A file or glob that names nothing is left out, and so is anything reached through a link, also a link inside a listed folder; the node's log says so (`not readable`). With nothing left the agent has no tools, as with `access: none`. A link made while the agent works is not seen.
+- A glob does not look into `.flows` or `.git`. A file with `*` or `?` in its name can be read only as part of a folder. More than 500 single files are refused: name their folder, which the agent can read to see the names.
+- A command provider cannot be held to a list, and `validate` refuses it. It cannot be combined with `connections` or `isolation: worktree`; `worktree_of` is allowed.
 
 ## Read-only agents
 

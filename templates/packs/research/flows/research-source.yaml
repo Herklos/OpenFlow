@@ -15,8 +15,11 @@ nodes:
     action: find
     kind: question
     where: "record.id == nodes.which.output.id"
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: research-read.md
     output:
@@ -36,6 +39,8 @@ nodes:
         concerns: { type: string }
   check:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: reviewer
     prompt_file: research-check-source.md
     output:
@@ -110,7 +115,7 @@ nodes:
     record: "{{ nodes.save.output.id }}"
     fields: { status: excluded, reason: "{{ nodes.screen.output.fields.reason }}" }
 edges:
-  - which -> question -> read -> check -> same -> save -> screen
+  - which -> question -> doc -> read -> check -> same -> save -> screen
   - { from: screen, to: included, when: "output.choice == 'include'" }
   - { from: screen, to: excluded, when: "output.choice == 'exclude'" }
 outputs:

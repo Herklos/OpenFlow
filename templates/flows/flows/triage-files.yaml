@@ -12,6 +12,7 @@ nodes:
     on_interrupt: rerun
   triage:
     type: agent
+    access: read
     for_each: { items: nodes.list.output, max_parallel: 3 }
     prompt: |
       {{ inputs.question }}

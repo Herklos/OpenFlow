@@ -6,6 +6,7 @@ inputs:
 nodes:
   read:
     type: agent
+    access: none
     model: writer
     prompt_file: logistics-register.md
     output:

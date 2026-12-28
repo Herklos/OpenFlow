@@ -6,8 +6,11 @@ inputs:
   path: { type: string, title: Quote file, required: true, description: "A file of the project, such as inbox/quotes/acme.pdf" }
 nodes:
   get: { type: record, action: get, kind: purchase-request, record: "{{ inputs.request }}", required: true }
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: procurement-read.md
     output:
@@ -43,6 +46,6 @@ nodes:
       gaps: "{{ nodes.read.output.gaps }}"
     body: "File: {{ inputs.path }}"
 edges:
-  - get -> read -> vendor -> save
+  - get -> doc -> read -> vendor -> save
 outputs:
   quote: nodes.save.output.id

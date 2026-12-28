@@ -6,6 +6,7 @@ inputs:
 nodes:
   talk:
     type: chat
+    access: none
     model: writer
     prompt_file: marketing-brief.md
     opens: agent

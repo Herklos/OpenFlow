@@ -6,8 +6,11 @@ inputs:
 triggers:
   - { type: files, paths: ["inbox/bills/**"], inputs: { path: "{{ file.path }}" } }
 nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: household-bill.md
     output:
@@ -60,7 +63,7 @@ nodes:
     flow: household-bill-date
     inputs: { bill: "{{ nodes.standing.output.id }}", on: "{{ nodes.confirm.output.fields.due_on }}" }
 edges:
-  - read -> same -> confirm
+  - doc -> read -> same -> confirm
   - { from: confirm, to: save, when: "output.choice == 'add' && output.fields.every == 'once'" }
   - { from: confirm, to: standing, when: "output.choice == 'add' && output.fields.every != 'once'" }
   - standing -> first

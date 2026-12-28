@@ -25,8 +25,11 @@ nodes:
       {{ inputs.path }} was not marked: no course "{{ nodes.which.output.course }}" with a rubric. Add one, then run course-mark again.
     options:
       - { id: seen, label: Seen }
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   assess:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: course-mark.md
     output:
@@ -73,7 +76,8 @@ nodes:
 edges:
   - which -> course
   - { from: course, to: ask_rubric, when: "len(output) == 0" }
-  - { from: course, to: assess, when: "len(output) > 0" }
+  - { from: course, to: doc, when: "len(output) > 0" }
+  - doc -> assess
   - assess -> decide
   - { from: decide, to: save, when: "output.choice == 'record'" }
   - { from: decide, to: stop, when: "output.choice == 'leave'" }

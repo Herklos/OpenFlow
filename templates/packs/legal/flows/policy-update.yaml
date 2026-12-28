@@ -6,8 +6,11 @@ inputs:
   change: { type: string, title: What must change and why, format: multiline, required: true }
   effective: { type: string, title: In force from, format: date, required: true }
 nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   draft:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: legal-policy.md
     output:
@@ -51,7 +54,7 @@ nodes:
     options:
       - { id: seen, label: Seen }
 edges:
-  - draft -> approve
+  - doc -> draft -> approve
   - { from: approve, to: publish, when: "output.choice == 'approve'" }
   - { from: approve, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
   - { from: approve, to: stuck, on: exhausted }

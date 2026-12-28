@@ -5,6 +5,7 @@ inputs:
   question: { type: string, format: multiline, required: true }
 nodes:
   investigate:
+    # Full access: it tries things in a worktree that is thrown away.
     type: agent
     model: writer
     skills: [plan]

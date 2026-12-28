@@ -38,6 +38,7 @@ nodes:
       - { id: again, label: Plan it again, requires: [remark], when: nodes.plan.visit < 4 }
       - { id: stop, label: Stop here, recommended: true }
   build:
+    # Full access: it writes the files of the flow, in its own worktree.
     type: agent
     model: builder
     skills: [openflow-authoring]

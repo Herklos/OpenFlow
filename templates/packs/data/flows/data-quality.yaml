@@ -7,6 +7,7 @@ inputs:
 nodes:
   get: { type: record, action: get, kind: dataset, record: "{{ inputs.dataset }}", required: true }
   check:
+    # Full access: it computes over the whole file with code. `access: read` would need git, and refuse the helper files it writes.
     type: agent
     model: writer
     prompt_file: data-check.md

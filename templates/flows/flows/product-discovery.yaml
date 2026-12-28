@@ -6,6 +6,7 @@ inputs:
 nodes:
   research:
     type: agent
+    access: read
     model: builder
     skills: [plan]
     prompt: |

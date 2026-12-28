@@ -7,7 +7,8 @@ What is offered: {{ inputs.scope }}
 Price: {{ inputs.price }}. Valid for {{ inputs.valid_days }} days from {{ today() }}.
 The salesperson's remark on your previous draft: {{ default(nodes.approve.output.note, 'none') }}
 
-If the file sales/price-list.md exists, use it for wording and terms, never to change the price.
+Use the price list for wording and terms, never to change the price.
+{{ len(nodes.prices.output) > 0 ? 'The price list, from sales/price-list.md:\n' + nodes.prices.output[0].content : 'There is no price list.' }}
 
 Sections: Their situation and goal (their words); What we propose; What is not included; Price and validity; Assumptions; Next step.
 

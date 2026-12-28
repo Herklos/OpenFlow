@@ -9,8 +9,12 @@ triggers:
 nodes:
   nothing: { type: set, values: { message: "Nothing to sort: give text= or path=." } }
   goals: { type: record, action: find, kind: goal, where: "record.status == 'active'" }
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   split:
     type: agent
+    join: any
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: personal-sort.md
     output:
@@ -54,7 +58,9 @@ nodes:
       goal: "{{ item.goal in pluck(nodes.goals.output, 'id') ? item.goal : null }}"
   stop: { type: set, values: { filed: false } }
 edges:
-  - { from: goals, to: split, when: "inputs.text || inputs.path" }
+  - { from: goals, to: doc, when: "inputs.path" }
+  - { from: goals, to: split, when: "inputs.text && !inputs.path" }
+  - doc -> split
   - { from: goals, to: nothing, when: "!inputs.text && !inputs.path" }
   - split -> approve
   - { from: approve, to: save, when: "output.choice == 'file'" }

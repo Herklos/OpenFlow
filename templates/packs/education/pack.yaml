@@ -1,5 +1,5 @@
 name: education
-version: "1.1.0"
+version: "1.2.0"
 title: Education
 description: Plan a course from its outcomes, write lessons and exercises, and mark work against a rubric. The teacher approves what is taught and decides every mark; the models only draft.
 field: education

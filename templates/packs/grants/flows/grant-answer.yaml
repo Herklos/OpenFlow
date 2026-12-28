@@ -6,9 +6,11 @@ inputs:
   path: { type: string, title: The letter, required: true }
 nodes:
   application: { type: record, action: get, kind: grant-application, record: "{{ inputs.application }}", required: true }
-  letter: { type: file, action: read, path: "{{ inputs.path }}", format: text }
+  letter: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.letter.output.scanned ? inputs.path : '' }}", "{{ nodes.letter.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: grants-letter.md
     output:

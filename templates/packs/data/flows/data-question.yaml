@@ -12,6 +12,7 @@ nodes:
     kind: dataset
     where: "record.id == inputs.dataset"
   analyse:
+    # Full access: it computes over the whole file with code. `access: read` would need git, and refuse the helper files it writes.
     type: agent
     model: writer
     prompt_file: data-question.md
@@ -24,6 +25,7 @@ nodes:
         assumptions: { type: string }
         confidence: { type: string, enum: [low, medium, high] }
   recompute:
+    # Full access: it computes over the whole file with code. `access: read` would need git, and refuse the helper files it writes.
     type: agent
     model: reviewer
     prompt_file: data-recompute.md

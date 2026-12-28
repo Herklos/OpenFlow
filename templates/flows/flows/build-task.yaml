@@ -6,6 +6,7 @@ inputs:
   check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
 nodes:
   build:
+    # Full access: it writes the change, in its own worktree.
     type: agent
     model: builder
     skills: [build]

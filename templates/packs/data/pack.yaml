@@ -1,5 +1,5 @@
 name: data
-version: "1.0.0"
+version: "1.0.1"
 title: Data
 description: Clean files, check the quality of datasets, report weekly and answer questions from a table. The original file is never changed, and a person approves every cleaning step.
 field: data

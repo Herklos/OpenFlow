@@ -8,8 +8,11 @@ inputs:
 triggers:
   - { type: files, paths: ["inbox/contracts/**"], inputs: { path: "{{ file.path }}" } }
 nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
   read:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     skills: [legal-playbook]
     prompt_file: legal-review.md
@@ -26,6 +29,8 @@ nodes:
         notice_days: { type: number }
   check:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: reviewer
     skills: [legal-playbook]
     prompt_file: legal-check.md
@@ -114,7 +119,7 @@ nodes:
     record: "{{ nodes.save.output.id }}"
     fields: { status: changes }
 edges:
-  - read -> check -> save -> decide
+  - doc -> read -> check -> save -> decide
   - { from: decide, to: signing, when: "output.choice == 'sign'" }
   - { from: decide, to: rejected, when: "output.choice == 'reject'" }
   - { from: decide, to: letter, when: "output.choice == 'changes'" }

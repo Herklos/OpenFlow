@@ -24,8 +24,10 @@ nodes:
     type: set
     values:
       found: "{{ matches('contact', inputs.email, '', inputs.contact) }}"
+  ideal: { type: file, action: read, glob: "sales/ideal-customer.md", format: text }
   assess:
     type: agent
+    access: none
     model: writer
     prompt_file: sales-qualify.md
     output:
@@ -119,7 +121,7 @@ nodes:
     record: "{{ nodes.save.output.id }}"
     fields: { status: disqualified, reason: "{{ nodes.decide.output.fields.reason }}" }
 edges:
-  - known -> seen -> who -> assess -> save -> decide
+  - known -> seen -> who -> ideal -> assess -> save -> decide
   - { from: decide, to: link, when: "output.fields.person" }
   - { from: decide, to: deal, when: "output.choice == 'open'" }
   - deal -> converted

@@ -6,9 +6,11 @@ inputs:
   path: { type: string, title: Evidence file, required: true }
 nodes:
   control: { type: record, action: get, kind: control, record: "{{ inputs.control }}", required: true }
-  read: { type: file, action: read, path: "{{ inputs.path }}", format: text }
+  read: { type: file, action: read, path: "{{ inputs.path }}" }
   assess:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.read.output.scanned ? inputs.path : '' }}", "{{ nodes.read.artifacts }}"], unsupported: skip }
     model: reviewer
     prompt_file: compliance-evidence.md
     output:

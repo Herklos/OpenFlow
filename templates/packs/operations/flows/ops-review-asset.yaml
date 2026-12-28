@@ -12,8 +12,12 @@ nodes:
     kind: it-asset
     record: "{{ inputs.asset }}"
     fields: { asked_on: "{{ today() }}" }
+  doc: { type: file, action: read, path: "{{ inputs.evidence }}" }
   prepare:
     type: agent
+    join: any
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.evidence : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: operations-asset-review.md
     output:
@@ -71,7 +75,9 @@ nodes:
       status: "{{ nodes.decide.output.choice == 'retire' ? 'retiring' : null }}"
 edges:
   - get -> mark
-  - mark -> prepare -> decide
+  - { from: mark, to: doc, when: "inputs.evidence" }
+  - { from: mark, to: prepare, when: "!inputs.evidence" }
+  - doc -> prepare -> decide
   - { from: decide, to: reviewed, when: "output.choice != 'later'" }
   - reviewed -> open
   - { from: open, to: close, when: "len(output) > 0" }

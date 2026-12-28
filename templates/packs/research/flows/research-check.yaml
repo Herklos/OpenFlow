@@ -16,6 +16,7 @@ nodes:
     where: "record.question == inputs.question && days_between(date(record.created_at), today()) <= 35"
   digest:
     type: agent
+    access: none
     model: writer
     prompt_file: research-digest.md
   tell:

@@ -5,7 +5,9 @@ inputs:
   subject: { type: string, format: multiline, required: true }
 nodes:
   audit:
+    # It looks at the project and runs what shows a finding.
     type: agent
+    access: read
     role: auditor
     session: continue
     prompt: |

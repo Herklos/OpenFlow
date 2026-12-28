@@ -14,6 +14,7 @@ nodes:
     type: set
     values: { file: "data/clean/{{ split(inputs.path, '/')[len(split(inputs.path, '/')) - 1] }}" }
   profile:
+    # Full access: it computes over the whole file with code. `access: read` would need git, and refuse the helper files it writes.
     type: agent
     model: writer
     prompt_file: data-profile.md
@@ -42,6 +43,7 @@ nodes:
       - { id: redo, label: Propose again, description: Say what in a note. }
       - { id: stop, label: Change nothing, recommended: true }
   apply:
+    # Full access: it writes the cleaned copy.
     type: agent
     model: writer
     prompt_file: data-apply.md
@@ -54,6 +56,7 @@ nodes:
         rows_out: { type: number }
         log: { type: string, format: markdown }
   verify:
+    # Full access: it computes over the whole file with code. `access: read` would need git, and refuse the helper files it writes.
     type: agent
     model: reviewer
     prompt_file: data-verify.md

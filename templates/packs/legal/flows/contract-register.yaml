@@ -7,8 +7,11 @@ inputs:
   path: { type: string, title: Signed copy, default: "", description: "Empty means the file that was reviewed" }
 nodes:
   get: { type: record, action: get, kind: contract, record: "{{ inputs.contract }}", required: true }
+  doc: { type: file, action: read, path: "{{ default(inputs.path, '') == '' ? nodes.get.output.fields.file : inputs.path }}" }
   extract:
     type: agent
+    access: none
+    attach: { files: ["{{ nodes.doc.output.scanned ? default(inputs.path, '') == '' ? nodes.get.output.fields.file : inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
     model: writer
     prompt_file: legal-obligations.md
     output:
@@ -81,7 +84,8 @@ nodes:
       owner: "{{ nodes.get.output.fields.owner }}"
       due: "{{ nodes.notice_date.output.by }}"
 edges:
-  - { from: get, to: extract, when: "output.status == 'signing'" }
+  - { from: get, to: doc, when: "output.status == 'signing'" }
+  - doc -> extract
   - extract -> confirm
   - { from: confirm, to: notice_date, when: "output.choice == 'record'" }
   - notice_date -> active -> add

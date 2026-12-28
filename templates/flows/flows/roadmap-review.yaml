@@ -10,7 +10,9 @@ nodes:
     args: [activity]
     on_interrupt: rerun
   summarize:
+    # The script gives only the start of each roadmap document.
     type: agent
+    access: read
     model: writer
     skills: [plan]
     session: continue

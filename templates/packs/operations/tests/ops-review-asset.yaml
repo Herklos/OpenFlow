@@ -9,6 +9,12 @@ cases:
       decide: { choice: ok }
     expect:
       path: [get, mark, prepare, decide, reviewed]
+  - name: an export of accounts is read before the review is prepared
+    inputs: { asset: AST-1, evidence: exports/accounts.csv }
+    records:
+      it-asset: [ { title: DB } ]
+    expect:
+      path: [get, mark, doc, prepare, decide]
   - name: not reviewed leaves the dates
     inputs: { asset: AST-1 }
     records:

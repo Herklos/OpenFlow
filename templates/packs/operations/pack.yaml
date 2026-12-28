@@ -1,5 +1,5 @@
 name: operations
-version: "1.1.0"
+version: "1.2.0"
 title: Operations
 description: Approve changes, handle incidents, write the on-call report and review access and vendors. A person approves every change and sets every severity.
 field: operations

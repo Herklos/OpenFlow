@@ -8,8 +8,10 @@ inputs:
   valid_days: { type: number, title: Valid for (days), default: 30 }
 nodes:
   get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}", required: true }
+  prices: { type: file, action: read, glob: "sales/price-list.md", format: text }
   draft:
     type: agent
+    access: none
     model: writer
     prompt_file: sales-proposal.md
     output:
@@ -60,7 +62,8 @@ nodes:
     type: set
     values: { sent: false }
 edges:
-  - { from: get, to: draft, when: "output.status != 'won' && output.status != 'lost'" }
+  - { from: get, to: prices, when: "output.status != 'won' && output.status != 'lost'" }
+  - prices -> draft
   - draft -> check -> approve
   - { from: approve, to: sent, when: "output.choice == 'sent'" }
   - { from: approve, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }

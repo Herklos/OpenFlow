@@ -11,6 +11,7 @@ nodes:
     inputs: { kind: specification, dir: docs/specs, request: "{{ inputs.request }}" }
   split:
     type: agent
+    access: read
     model: writer
     skills: [plan]
     session: continue

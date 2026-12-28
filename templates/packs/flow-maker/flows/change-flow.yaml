@@ -14,7 +14,9 @@ nodes:
     on_interrupt: rerun
     output: { type: object, properties: { flows: { type: array, items: { type: string } }, kinds: { type: array, items: { type: string } } } }
   interview:
+    # It reads the flow and what the flow names.
     type: chat
+    access: read
     model: writer
     prompt_file: flow-maker-interview-change.md
     output:

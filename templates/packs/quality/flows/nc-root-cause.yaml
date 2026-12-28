@@ -7,6 +7,7 @@ nodes:
   get: { type: record, action: get, kind: nonconformity, record: "{{ inputs.nonconformity }}", required: true }
   why:
     type: chat
+    access: none
     model: writer
     prompt_file: quality-why.md
     opens: agent

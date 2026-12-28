@@ -11,6 +11,7 @@ nodes:
     on_interrupt: rerun
   plan:
     type: agent
+    access: read
     model: builder
     skills: [plan]
     prompt: |

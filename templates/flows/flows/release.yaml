@@ -13,6 +13,7 @@ nodes:
     env: { VERSION: "{{ inputs.version }}", CHECK: "{{ inputs.check }}" }
   notes:
     type: agent
+    access: none
     model: writer
     skills: [draft]
     session: continue
