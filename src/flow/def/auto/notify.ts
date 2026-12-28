@@ -4,13 +4,15 @@ import type { Json, Notify, NotifyOn } from "../../types.ts"
 import { at, knownKeys, type Problems, Reader } from "../check.ts"
 import { isObject } from "../expr-eval.ts"
 
-const EVENTS: readonly NotifyOn[] = ["needs", "failed", "succeeded", "paused", "digest"]
+const EVENTS: readonly NotifyOn[] = ["needs", "failed", "succeeded", "paused", "digest", "limit_near"]
+/** What an entry without `on` hears. */
+const DEFAULT_ON: NotifyOn[] = ["needs", "failed", "paused", "limit_near"]
 
 function target(problems: Problems, path: string, value: Json): Notify | undefined {
   if (!isObject(value)) return void problems.error(path, "must be a map")
   knownKeys(problems, path, value, ["on", "flows", "command", "url", "secret_env", "at"])
   const reader = new Reader(problems, path, value)
-  const on = reader.strings("on") as NotifyOn[] | undefined
+  const on = reader.get("on") === undefined ? DEFAULT_ON : (reader.strings("on") as NotifyOn[] | undefined)
   if (!on?.length || on.some((event) => !EVENTS.includes(event))) return void problems.error(at(path, "on"), `must be a list of ${EVENTS.join(", ")}`)
   const flows = reader.strings("flows")
   const time = reader.string("at")

@@ -5,6 +5,9 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { startHost } from "../../../src/flow/host/index.ts"
 import { loadConfig } from "../../../src/flow/def/index.ts"
+import { recordSpent } from "../../../src/flow/limits/spent.ts"
+import { buildDigest } from "../../../src/flow/ops/digest.ts"
+import { Journal, journalPath } from "../../../src/flow/run/journal.ts"
 import { isQuiet, lastStrike } from "../../../src/flow/ops/quiet.ts"
 import { project, run, settle, until } from "../host/helpers.ts"
 
@@ -74,4 +77,27 @@ test("nothing to say sends nothing", async (t) => {
   clock = new Date(2026, 2, 5, 8, 5)
   await settle()
   assert.equal(lines(p.root, "digest.ndjson").length, 0)
+})
+
+test("the digest counts what was cut off or stopped late, evaluations too, and says which cap will be passed", async (t) => {
+  const p = project(t, { x: "version: 1\nnodes: { a: { type: set, values: { n: 1 } } }\n" }, `version: 1\nproviders: { m: { type: mock } }\ntimezone: UTC\nlimits: { day_cost_usd: 1 }\n`)
+  const now = new Date()
+  const at = new Date(now.getTime() - 1000).toISOString()
+  const journal = Journal.open(journalPath(p.root, "r-cut"))
+  journal.append("run_created", { flow: "x", def: { nodes: [], edges: [] }, inputs: {} }, at)
+  for (const [type, data] of [
+    ["attempt_finished", { node: "a", visit: 1, attempt: 1, status: "failed", usage: { cost_usd: 1 } }],
+    ["attempt_spent", { node: "a", visit: 1, attempt: 1, usage: { cost_usd: 2, input_tokens: 5 } }],
+    ["node_interrupted", { node: "a", visit: 1, attempt: 2, usage: { cost_usd: 4, output_tokens: 7 } }],
+  ] as const) journal.append(type, data, at)
+  journal.close()
+  recordSpent(p.root, { flows: ["x"], node: "eval", adapter: "m", cost: 8, ts: at })
+  // Three days before with something spent from this time of day on.
+  for (const days of [1, 2, 3]) recordSpent(p.root, { flows: ["x"], node: "eval", adapter: "m", cost: 2, ts: new Date(now.getTime() - days * 86_400_000).toISOString() })
+  const since = new Date(now.getTime() - 60_000).toISOString()
+  const found = buildDigest(p.root, since, now)!
+  assert.deepEqual(found.spent, { cost_usd: 15, tokens: 12 })
+  assert.match(found.text, /daily caps:\n {2}everything has reached its cap of \$1\.00/)
+  assert.equal(found.over![0]!.name, "")
+  assert.equal(buildDigest(p.root, since, now, ["other"])!.spent.cost_usd, 0)
 })

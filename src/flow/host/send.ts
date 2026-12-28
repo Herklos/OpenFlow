@@ -3,7 +3,7 @@ import { spawn } from "node:child_process"
 import { createHmac } from "node:crypto"
 import type { Digest } from "../ops/digest.ts"
 import type { Notify } from "../types.ts"
-import type { Notification } from "./notify.ts"
+import type { LimitWarning, Notification } from "./notify.ts"
 
 export const TIMEOUT_MS = 10_000
 
@@ -46,7 +46,7 @@ async function post(target: { url: string; secret_env?: string }, body: string):
 }
 
 /** Undefined when it was delivered, else why not. */
-export function deliver(root: string, target: Notify, notification: Notification | Digest): Promise<string | undefined> {
+export function deliver(root: string, target: Notify, notification: Notification | LimitWarning | Digest): Promise<string | undefined> {
   const body = JSON.stringify(notification)
   return "command" in target ? pipe(root, target.command, body) : post(target, body)
 }

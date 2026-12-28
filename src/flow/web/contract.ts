@@ -19,7 +19,9 @@ export type RunSummary = { id: string; flow: string; title?: string; status: Run
   waits_for?: string
   /** Steps a pause holds: their status is `waiting`. */
   held?: string[] }
-export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary }
+/** What the runs of the last 30 days that succeeded cost, subflows included: `high_usd` is the 90th percentile. */
+export type FlowCost = { runs: number; median_usd: number; high_usd: number }
+export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary; /** Left out under 3 such runs, or when none cost anything. */ cost?: FlowCost }
 
 /** GET /api/flow/flows */
 export type FlowsPayload = { flows: FlowSummary[] }
@@ -108,7 +110,7 @@ export type ProvidersPayload = {
 }
 
 /** GET /api/flow/limits. `level` is `all`, `provider`, `domain` or `flow`; `left` is null without a cap; `unknown` counts attempts whose cost is not in `spent`. */
-export type LimitRow = { level: "all" | "provider" | "domain" | "flow"; name: string; title?: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string }
+export type LimitRow = { level: "all" | "provider" | "domain" | "flow"; name: string; title?: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string; /** What it will have spent by midnight, at a guess; left out when nothing says. */ forecast_usd?: number }
 /** `resets_at` is when the day ends; `uncovered` are the paid providers that flows use with no cap at any level. */
 export type LimitsPayload = { since: string; resets_at: string; unpriced: "ask" | "allow"; /** For the project; the budget of a flow may say otherwise. */ on_over: OnOver; uncovered: string[]; rows: LimitRow[] }
 /** PUT /api/flow/limits (write mode): null removes the cap. `{on_over, base}`, with the `base` of the row `all`, sets `on_over` instead. Answers with the new LimitsPayload; 409 `limits_changed` when `base` is stale. */
@@ -165,7 +167,7 @@ export type RecordRun = { id: string; flow: string; title?: string; status: RunS
 export type RecordHistoryItem = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Record<string, [Json, Json]>; text?: string; flow?: string; /** The record it was on, before a merge. */ from?: string }
 /** GET /api/flow/records/:id : `links` are the records that point at it, `runs` the runs that wrote it. */
 /** A flow that takes a record of this kind: starting it with `input` set to the id. */
-export type RecordFlow = { name: string; title?: string; description?: string; input: string }
+export type RecordFlow = { name: string; title?: string; description?: string; input: string; cost?: FlowCost }
 /** GET /api/flow/kinds/:name/flows?ids=A,B : the flows that can start with some of these records, and which `takes`. The host runs `at_once` runs at a time; the others wait. */
 export type KindFlowsPayload = { flows: (RecordFlow & { takes: string[] })[]; at_once: number }
 export type RecordPayload = {

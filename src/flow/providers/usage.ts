@@ -2,7 +2,8 @@
 import type { Usage } from "../types.ts"
 
 type Total = Required<Omit<Usage, "estimated_usd">>
-type Cut = { input: number; output: number }
+/** `cached`: the part of `input` the provider had cached after the step before. */
+type Cut = { input: number; output: number; cached?: number }
 /** Tokens a second a large model writes, reasoning among them: 58 were measured over five minutes (docs/REAL-MODELS.md). */
 const SPEED = 60
 const NOTHING: Total = { input_tokens: 0, output_tokens: 0, cost_usd: 0 }
@@ -10,7 +11,8 @@ const NOTHING: Total = { input_tokens: 0, output_tokens: 0, cost_usd: 0 }
 /** A line of the log that the page reads: known after each step of the agent, long before the attempt ends. */
 export const usageLine = (u: Total): string => `usage ${u.input_tokens} ${u.output_tokens} ${u.cost_usd}`
 
-export const totalOf = ({ cost, tokens: t }: any): Total => ({
+export const totalOf = ({ cost, tokens: t }: any): Total & { cached: number } => ({
+  cached: (t?.cache?.read ?? 0) + (t?.cache?.write ?? 0),
   input_tokens: (t?.input ?? 0) + (t?.cache?.read ?? 0) + (t?.cache?.write ?? 0),
   output_tokens: (t?.output ?? 0) + (t?.reasoning ?? 0), cost_usd: cost ?? 0,
 })
@@ -21,14 +23,21 @@ export class Meter {
   private before: Total
   private open = new Map<string, { since: number; until?: number }>()
   private lastInput = new Map<string, number>()
+  private lastCached = new Map<string, number>()
+  private cached = new Map<string, number>()
   /** A continued session starts from what it used before. */
-  constructor(session?: string, before: Total = NOTHING) {
+  constructor(session?: string, before: Total & { cached?: number } = NOTHING) {
     this.before = before
     if (session) this.sessions.set(session, before)
+    if (session) this.cached.set(session, before.cached ?? 0)
   }
-  set(session: string, total: Total): Total {
+  set(session: string, total: Total & { cached?: number }): Total {
     const step = total.input_tokens - (this.sessions.get(session)?.input_tokens ?? 0)
-    if (step > 0) this.lastInput.set(session, step)
+    if (step > 0) {
+      this.lastInput.set(session, step)
+      this.lastCached.set(session, Math.max(0, (total.cached ?? 0) - (this.cached.get(session) ?? 0)))
+      this.cached.set(session, total.cached ?? 0)
+    }
     this.sessions.set(session, total)
     return this.now()
   }
@@ -47,13 +56,15 @@ export class Meter {
   /** What the requests now out have used at a guess. `first`: the input of one with nothing before it. */
   cut(first: number): Cut | undefined {
     const cut = { input: 0, output: 0 }
+    let cached = 0
     for (const [session, { since, until = Date.now() }] of this.open) {
       // It waits for its next try: nothing is out.
       if (since > until) continue
       cut.input += this.lastInput.get(session) ?? first
+      cached += this.lastCached.get(session) ?? 0
       cut.output += Math.round((until - since) / 1000 * SPEED)
     }
-    return cut.input ? cut : undefined
+    return cut.input ? { ...cut, ...(cached ? { cached } : {}) } : undefined
   }
   now(): Total {
     const sum = (key: keyof Total) => Math.max(0, [...this.sessions.values()].reduce((all, one) => all + one[key], 0) - this.before[key])

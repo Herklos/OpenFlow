@@ -13,6 +13,7 @@ import type { Json, InputSpec } from "../types.ts"
 import type { KindFlowsPayload, KindsPayload, RecordFlow, RecordsPayload, RecordPayload, RecordRun } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import type { RunIndex } from "./runs.ts"
+import { flowCosts } from "../stats/cost.ts"
 
 const LIST_MAX = 1000
 const RUNS_SEARCHED = 500
@@ -56,8 +57,9 @@ function writers(root: string, runs: RunIndex, id: string, named: (string | unde
 }
 
 /** The valid flows that take a record of this kind, each with the ones of these records its `when` holds for. */
-function startable(root: string, kind: string, records: StoredRecord[]): (RecordFlow & { takes: string[] })[] {
+function startable(root: string, runs: RunIndex, kind: string, records: StoredRecord[]): (RecordFlow & { takes: string[] })[] {
   const out: (RecordFlow & { takes: string[] })[] = []
+  const costs = flowCosts(runs.list())
   for (const { name, def, problems } of loadFlows(root, loadConfig(root).config)) {
     if (!def || problems.some((p) => p.severity === "error")) continue
     const specs = Object.entries(def.inputs)
@@ -65,17 +67,17 @@ function startable(root: string, kind: string, records: StoredRecord[]): (Record
     if (!found) continue
     const given = Object.fromEntries(specs.flatMap(([input, spec]) => (spec.default === undefined ? [] : [[input, spec.default]])))
     const takes = records.filter((record) => !record.broken && offered(found[1].when, record, given)).map((record) => record.id)
-    if (takes.length) out.push({ name, input: found[0], takes, ...(def.title ? { title: def.title } : {}), ...(def.description ? { description: def.description } : {}) })
+    if (takes.length) out.push({ name, input: found[0], takes, ...(costs.has(name) ? { cost: costs.get(name) } : {}), ...(def.title ? { title: def.title } : {}), ...(def.description ? { description: def.description } : {}) })
   }
   return out
 }
 
 /** GET /api/flow/kinds/:name/flows?ids= : what can be started for several records at once. */
-export function kindFlows(root: string, name: string, query: URLSearchParams): KindFlowsPayload {
+export function kindFlows(root: string, runs: RunIndex, name: string, query: URLSearchParams): KindFlowsPayload {
   const kinds = loadKinds(root)
   if (!kinds.some((k) => k.name === name && k.def)) throw new HttpError(404, "unknown_kind", `There is no kind ${name.slice(0, 80)}.`)
   const ids = new Set((query.get("ids") ?? "").split(",").filter(Boolean))
-  return { flows: startable(root, name, listRecords(root, name, kinds).records.filter((r) => ids.has(r.id))), at_once: loadConfig(root).config.max_runs }
+  return { flows: startable(root, runs, name, listRecords(root, name, kinds).records.filter((r) => ids.has(r.id))), at_once: loadConfig(root).config.max_runs }
 }
 
 /** The values a change had before and after, as records, so that their links are named too. */
@@ -98,7 +100,7 @@ function one(root: string, runs: RunIndex, id: string): RecordPayload {
     record: view(found.record), kind: def, problems: [...found.problems, ...log.problems], links: backlinks(root, kinds, def.name, id), refs: refsOf(root, kinds, [found.record, ...past(def.name, shown)]),
     history: shown.map((entry) => (flows.has(entry.by) ? { ...entry, flow: flows.get(entry.by) } : entry)), history_total: history.length,
     runs: writers(root, runs, id, [found.record.source?.run, found.record.updated_by]),
-    flows: startable(root, found.record.kind, [found.record]).map(({ takes, ...flow }) => flow),
+    flows: startable(root, runs, found.record.kind, [found.record]).map(({ takes, ...flow }) => flow),
   }
 }
 

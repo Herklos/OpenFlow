@@ -133,16 +133,19 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
     }))
   }
   if (top.get("limits") !== undefined) {
-    const limits = section("limits", ["run_cost_usd", "run_tokens", "day_cost_usd", "day_cost_by_provider", "unpriced", "on_over"])
+    const limits = section("limits", ["run_cost_usd", "run_tokens", "day_cost_usd", "day_cost_by_provider", "unpriced", "on_over", "warn_at"])
     const caps = limits.object("day_cost_by_provider")
     const byProvider = caps && Object.fromEntries(Object.keys(caps).flatMap((id) => {
       const cap = amount(new Reader(problems, "limits.day_cost_by_provider", caps), id)
       return cap === undefined ? [] : [[id, cap]]
     }))
+    const warnAt = limits.get("warn_at")
+    const part = typeof warnAt === "number" && warnAt >= 0 && warnAt <= 1 ? warnAt : undefined
+    if (warnAt !== undefined && part === undefined) problems.error("limits.warn_at", "must be a part of a cap from 0 to 1, such as 0.8; 0 turns the warning off")
     config.limits = present({
       run_cost_usd: amount(limits, "run_cost_usd"), run_tokens: limits.int("run_tokens", 1), day_cost_usd: amount(limits, "day_cost_usd"),
       day_cost_by_provider: byProvider, unpriced: limits.oneOf("unpriced", ["ask", "allow"] as const),
-      on_over: limits.oneOf("on_over", ["stop", "finish"] as const),
+      on_over: limits.oneOf("on_over", ["stop", "finish"] as const), warn_at: part,
     })
   }
   const port = section("web", ["port"]).int("port", 0)

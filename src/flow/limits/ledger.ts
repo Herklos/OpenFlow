@@ -6,7 +6,7 @@ import type { FlowDef, FlowEvent, Usage } from "../types.ts"
 import { configZone, dayStart } from "../time/zone.ts"
 import { spentSince } from "./spent.ts"
 
-export type Entry = { flows: string[]; node: string; adapter: string; model?: string; cost?: number }
+export type Entry = { flows: string[]; node: string; adapter: string; model?: string; cost?: number; /** When the attempt ended. */ ts?: string }
 type Meta = { flows: string[]; adapters: Map<string, string> }
 type RunDay = Meta & { models: Map<string, string | undefined>; entries: Entry[] }
 export type Day = { since: string; runs: Map<string, RunDay>; /** Models already tried or let through today. */ seen: Set<string> }
@@ -47,9 +47,16 @@ export class Ledger {
     return meta
   }
 
-  private load(day: Day, id: string): void {
+  /** Every attempt of one run that reported a cost, whenever it ended. */
+  runEntries(id: string, events: FlowEvent[]): Entry[] {
+    const day: Day = { since: "", runs: new Map(), seen: new Set() }
+    this.load(day, id, events)
+    return day.runs.get(id)?.entries ?? []
+  }
+
+  private load(day: Day, id: string, held?: FlowEvent[]): void {
     try {
-      const events = readEvents(this.root, id)
+      const events = held ?? readEvents(this.root, id)
       const run: RunDay = { ...this.meta(id, events[0]), models: new Map(), entries: [] }
       day.runs.set(id, run)
       for (const event of events) add(day, run, event)
@@ -96,6 +103,6 @@ function add(day: Day, run: RunDay, event: FlowEvent): void {
   } else if (["attempt_finished", "attempt_spent", "node_interrupted"].includes(event.type) && adapter !== undefined) {
     // An attempt that failed before any call reports nothing and spent nothing.
     if (d.status !== "succeeded" && !d.usage) return
-    run.entries.push({ flows: run.flows, node: d.node!, adapter, model: d.model ?? run.models.get(unit(event.data)), cost: d.usage?.cost_usd })
+    run.entries.push({ flows: run.flows, node: d.node!, adapter, model: d.model ?? run.models.get(unit(event.data)), cost: d.usage?.cost_usd, ts: event.ts })
   }
 }

@@ -8,6 +8,8 @@ import { problemsOf } from "../def/auto/warnings.ts"
 import { checkInputs, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, newId, sendGesture } from "../host/inbox.ts"
+import { listRuns } from "../run/read.ts"
+import { costText, flowCosts } from "../stats/cost.ts"
 import type { FlowDef, Gesture, InputSpec, Json, LoadedFlow } from "../types.ts"
 import { CliError, formatNote, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, USAGE, type Command, type Context } from "./common.ts"
 import { carry, openHost } from "./hosting.ts"
@@ -91,6 +93,9 @@ export const run: Command = async (context, argv) => {
     for (const p of familyWarnings(root, config, each)) context.err(formatProblem(each.file, p))
     for (const note of independenceNotes(root, config, each)) context.err(formatNote(each.file, note))
   }
+
+  const cost = flowCosts(listRuns(root)).get(name)
+  if (cost) context.err(`${name} costs ${costText(cost)}`)
 
   const id = newId()
   const title = args.text("title")

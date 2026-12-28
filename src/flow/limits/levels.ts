@@ -28,5 +28,9 @@ export function counts(caps: Caps, at: { kind: LevelKind; name: string }, attemp
   return !!caps.domains.find((d) => d.name === at.name)?.flows.some((f) => attempt.flows.includes(f))
 }
 
+/** Whether a level is the business of someone who hears of these flows only: a cap on everything or a provider holds them too. */
+export const concerns = (caps: Caps, at: { kind: LevelKind; name: string }, flows: string[] | undefined): boolean =>
+  !flows || at.kind === "all" || at.kind === "provider" || flows.some((f) => counts(caps, at, { flows: [f], provider: "" }))
+
 export const describe = (at: { kind: LevelKind; name: string }): string =>
   at.kind === "all" ? "the daily limit" : `the daily limit of ${at.kind} ${at.name}`

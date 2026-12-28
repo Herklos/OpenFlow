@@ -11,6 +11,7 @@ import { readEvents, readNeeds, readRun } from "../run/read.ts"
 import { withChanged } from "../attach/web.ts"
 import { rulesPayload } from "../rules/web.ts"
 import { list as suspendedProviders } from "../run/suspend/index.ts"
+import { flowCosts } from "../stats/cost.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData, type ScreenQuery } from "../screens/index.ts"
 import type { LoadedFlow } from "../types.ts"
@@ -40,6 +41,7 @@ export const flowPath = (root: string, name: string) => join(root, ".flows", "fl
 
 export function summaries(ctx: Pick<ReadContext, "root" | "runs">): FlowSummary[] {
   const runs = ctx.runs.list()
+  const costs = flowCosts(runs)
   return loadFlows(ctx.root, loadConfig(ctx.root).config).map((flow: LoadedFlow) => {
     const own = runs.filter((r) => r.flow === flow.name)
     return {
@@ -56,6 +58,7 @@ export function summaries(ctx: Pick<ReadContext, "root" | "runs">): FlowSummary[
         waiting: own.filter((r) => r.status === "waiting").length,
       },
       last: own[0],
+      ...(costs.has(flow.name) ? { cost: costs.get(flow.name) } : {}),
     }
   })
 }
@@ -225,7 +228,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
   if (parts.length === 2 && head === "evals") return evalReply(ctx.root, id!)
   if (parts.length === 3 && head === "evals" && tail === "plan") return evalPlanReply(ctx.root, id!, query)
   if (parts.length === 2 && head === "flows") return ok(flowPayload(ctx, id!))
-  if (parts.length === 3 && head === "kinds" && parts[2] === "flows") return ok(kindFlows(ctx.root, id!, query))
+  if (parts.length === 3 && head === "kinds" && parts[2] === "flows") return ok(kindFlows(ctx.root, ctx.runs, id!, query))
   if (parts.length === 2 && head === "kinds") return handleKinds(ctx.root, id!)
   if (parts.length === 2 && head === "domains") return ok(domainPayload(ctx, id!))
   if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!, query))

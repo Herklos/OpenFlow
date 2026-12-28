@@ -147,7 +147,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     const evals = hostedEvals(root, { log, lasting: options.schedule !== false })
     mkdirSync(inboxDir(root), { recursive: true })
     const watching = createWatch(root, log)
-    const notifier = createNotifier({ root, log, now, targets: () => config.notify ?? [], quiet: () => config.quiet, retryMs: options.notifyRetryMs })
+    const notifier = createNotifier({ root, log, now, config: () => config, targets: () => config.notify ?? [], quiet: () => config.quiet, retryMs: options.notifyRetryMs })
     const digests = createDigests({ root, log, now, config: () => config, retryMs: options.notifyRetryMs })
     // Baselines come first: runs can end while the engine opens or takes a gesture.
     watching.see(flows, now())

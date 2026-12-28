@@ -21,7 +21,7 @@ Ids match `[a-z][a-z0-9_-]*`. Unknown keys are errors. Every file starts with `v
 
 ## The flow file
 
-Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers` (`type`: `schedule`, `flow`, `git`, `files`, `webhook`, or `poll` for new items of a connection), `one_at_a_time` (`"{{ inputs.customer }}"`: runs with the same value go one after another), `budget` (`cost_usd`, `tokens`, `day_cost_usd`, `on_over: finish` to let a call at work end), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
+Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers` (`type`: `schedule`, `flow`, `git`, `files`, `webhook`, or `poll` for new items of a connection), `one_at_a_time` (`"{{ inputs.customer }}"`: runs with the same value go one after another), `budget` (`cost_usd`, `tokens`, `day_cost_usd`, `on_over: finish` to let a call at work end; `openflow show <flow>` says what a run has cost, to size them), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
 
 Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`. A human field may also be `type: table` with `columns` (rows a person corrects).
 `format`: `multiline markdown code diff date datetime email url` (string), `money percent duration` (number; `unit: EUR` with money), `list` (json). `kind: invoice` makes the value the id of a record.

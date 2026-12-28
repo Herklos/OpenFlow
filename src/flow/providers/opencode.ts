@@ -128,7 +128,7 @@ export class OpencodeProvider implements AgentProvider {
     }
     let interrupted: Promise<void> | undefined
     // Asked before the interruption ends the request.
-    let cut: { input: number; output: number } | undefined
+    let cut: { input: number; output: number; cached?: number } | undefined
     let known = 0
     const onAbort = () => {
       cut = used?.cut(Math.ceil(((request.system?.length ?? 0) + request.prompt.length) / 4) + (request.toolless ? 500 : 6000))

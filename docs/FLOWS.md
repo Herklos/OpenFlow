@@ -346,7 +346,7 @@ A retried run does not create a second record: see Records. It does send an `htt
 
 ## Budgets
 
-A flow may set `budget: { cost_usd, tokens, day_cost_usd, on_over }`, and the config `limits: { run_cost_usd, run_tokens, day_cost_usd, day_cost_by_provider, unpriced, on_over }`. Tokens are input plus output. They are checked before an agent attempt starts and while one works (see below). When a limit is reached the run is paused, `pause` is `{reason: budget, message}`, and `resume` starts a new allowance of the same size: usage counts from the last resume, what attempts still at work have used by then included (for the daily caps below, see there).
+A flow may set `budget: { cost_usd, tokens, day_cost_usd, on_over }`, and the config `limits: { run_cost_usd, run_tokens, day_cost_usd, day_cost_by_provider, unpriced, on_over, warn_at }`. Tokens are input plus output. They are checked before an agent attempt starts and while one works (see below). When a limit is reached the run is paused, `pause` is `{reason: budget, message}`, and `resume` starts a new allowance of the same size: usage counts from the last resume, what attempts still at work have used by then included (for the daily caps below, see there).
 
 A run's usage for this purpose includes every subflow run it started. A flow's `budget` applies to each run of that flow; `run_cost_usd` and `run_tokens` apply to top-level runs, subflows included. A child over its own budget pauses the top run and everything under it. Only providers that report usage can be limited; a command provider reports cost only, through `cost_path`.
 
@@ -358,7 +358,7 @@ opencode says what a call has used after each step of the agent. When that takes
 - `resume` grants as much again and starts an attempt that goes on in the same session, told that it was interrupted and where. A provider that can not continue a session (a command without `{session}`) starts the step again, and the pause says so before you answer.
 - An attempt that let a write leave is stopped too, and `resume` asks (`rerun`, `skip`, `fail`) before anything is made again.
 - With several attempts at work under one cap the sum of what they used counts, and the latest started are stopped first, only as many as it takes. One that goes on is checked again at its next step.
-- A request that is stopped before its provider says what it used counts at a guess, from its input, its time and the price of the model. `usage.estimated_usd` is the part of `cost_usd` that is a guess.
+- A request that is stopped before its provider says what it used counts at a guess, from its input, its time and the price of the model. `usage.estimated_usd` is the part of `cost_usd` that is a guess. What the step before had cached is priced at the cached price of the model, when the catalog has one.
 - `max_cost_usd` on an `agent` or `chat` node is the same for one attempt of it.
 - `limits.on_over: finish` in `config.yaml`, or `on_over: finish` in the `budget` of a flow (which wins for its runs and their subflows), lets a call at work end; the next one is still held. The default is `stop`.
 - A provider that tells its usage only at the end (a command) can not be stopped on the way. After a host that died, the next one stops what was over before it died.
@@ -381,6 +381,13 @@ The lowest cap that is reached stops the run.
 - A model with no known price (a command provider, or a model the catalog has no price for) is counted as `unknown`, and is said so beside totals; a cost the provider does report is added. Under a cap, `limits.unpriced: ask` (the default) pauses before its first attempt of the day and `resume` lets the model run until midnight; `allow` does not ask. A fallback model that a cap rules out is skipped.
 - `openflow limits` shows every level with what was spent today and what is left. `limits set 5 [--domain d | --flow f | --provider p]` and `limits off [...]` edit the file that holds the cap and keep its comments. `doctor` and `up` warn about a paid provider that no cap covers. `openflow test` ignores daily caps.
 - Web: `GET /api/flow/limits` gives the same table, each row with the hash of its file as `base`; `PUT /api/flow/limits` takes `{level, name, day_cost_usd|null, base}` and refuses a stale `base` with 409. The table has `on_over` too; `{on_over: stop|finish, base}`, with the `base` of the row `all`, sets it for the project.
+
+### What it will cost
+
+- The cost of a flow is read from its runs that succeeded and ended in the last 30 days, each with its subflows: `{runs, median_usd, high_usd}`, `high_usd` the 90th percentile. There is none under 3 such runs, or when none cost anything. It is said as `about $0.05 a run, up to $0.12 (18 runs)` in `openflow list`, `openflow show <flow>` and before `openflow run` starts; `GET /api/flow/flows` has it as `cost`, and so do the flows offered for a record.
+- `forecast_usd` of a level (`openflow limits`, column `by midnight`) is what is spent today plus the larger of two guesses. One is what was spent from this time of day to midnight on average over the last 14 days, from 3 days on which the level spent something; days on which it did not, such as those without a host, are left out. The other is what the runs at work and the schedules still to fire today usually cost at this level (a run at work less what it has spent already); it needs a running host and, for each flow, 3 succeeded runs. With neither there is no forecast.
+- A level whose forecast passes its cap is named under the table and in the digest (`over`).
+- When `limits.warn_at` (a part of the cap, default `0.8`; `0` turns it off) is spent, a host sends the notification `limit_near`, once a day for each level. It holds nothing back.
 
 ## Providers and models
 
@@ -1090,13 +1097,15 @@ One run per item not seen before. `tool` asks an `mcp` connection, `get` an `htt
 ```yaml
 # .flows/config.yaml
 notify:
-  - { on: [needs, failed], command: [notify-send-openflow] }
+  - { on: [needs, failed, limit_near], command: [notify-send-openflow] }
   - { on: [needs, failed, succeeded, paused], flows: [spec-change], url: "https://example.test/hook", secret_env: OPENFLOW_HOOK_SECRET }
 ```
 
 Every host notifies, also the one of `openflow run`. A `command` is run without a shell in the project directory and gets one line of JSON on stdin; exit code 0 is success. A `url` gets it by POST; a 2xx answer is success and redirects are not followed. Both have 10 seconds. With `secret_env` the request carries `X-OpenFlow-Signature: sha256=<hex hmac of the body>`; while the variable is not set nothing is sent there (`validate` and `doctor` warn). Its value is masked like a secret's.
 
-The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, files?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget` (a suspended provider asks as `needs` with reason `provider`), `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent.
+The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, files?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget` (a suspended provider asks as `needs` with reason `provider`), `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent. An entry without `on` hears `needs`, `failed`, `paused` and `limit_near`.
+
+`limit_near` is about a level of the daily caps and no run (see Daily caps): `{id, event, at, project, level, name, day_cost_usd, spent_usd, hint}`, with `level` `all`, `provider`, `domain` or `flow`. With `flows`, a target hears of those flows' caps and their domains', and of the caps on everything and on a provider. It is sent once a day for each level, also across a restart of the host.
 
 Delivery never holds up a run. Each event gets up to three tries per target, and is delivered at least once: what was sent or given up is kept in `.flows/state/notify.json`, and a host that starts again sends what is missing, with the same `id`. A target seen for the first time (or changed) hears only what happens from then on. A host that closes gives each untried notification one try and leaves retries to the next one.
 
@@ -1110,7 +1119,7 @@ notify:
 quiet: "22:00-07:00"
 ```
 
-At `at` each day (or at the next start of a host, when none ran then) the target gets `{id, event: "digest", at, since, project, waiting, failed, spent: {cost_usd, tokens}, rules, text, hint}`: what waits and what of it is late, and since the last digest the runs that failed, the answers of rules and the spend. `text` says it in words. No prompts, inputs or outputs. With nothing to say nothing is sent; `flows` limits it. A target seen for the first time gets its first digest the next time `at` comes. `openflow digest [--days n] [--json]` prints it without sending.
+At `at` each day (or at the next start of a host, when none ran then) the target gets `{id, event: "digest", at, since, project, waiting, failed, spent: {cost_usd, tokens}, over?, rules, text, hint}`: what waits and what of it is late, and since the last digest the runs that failed, the answers of rules and the spend (of attempts that were cut off or stopped late and of evaluations too), and the caps that will be passed by midnight. `text` says it in words. No prompts, inputs or outputs. With nothing to say nothing is sent; `flows` limits it. A target seen for the first time gets its first digest the next time `at` comes. `openflow digest [--days n] [--json]` prints it without sending.
 
 The web page reads and changes `quiet`, the digest entries, `knowledge` and `calendar` (`{days, holidays, hours}`, `null` removes it) through `GET/POST /api/flow/config`, keeping comments and checking the text as reading the file does; a save with a stale `base` is refused. A digest entry from the page takes `on`, `at` and `url`; a command is only written by hand, and command entries stay as they are. `knowledge_files` names the sources kept in `.flows/knowledge/`; a save does not copy them into the config. `converters` is shown and never taken: a converter is a command.
 

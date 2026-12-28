@@ -8,12 +8,13 @@ import type { FlowsConfig, LoadedFlow, OnOver } from "../types.ts"
 import { namedBy } from "../talk/node.ts"
 import { readCaps } from "./caps.ts"
 import { Ledger } from "./ledger.ts"
-import type { LevelKind } from "./levels.ts"
-import { providerOf } from "./price.ts"
+import { stillToCome } from "./forecast.ts"
+import { keyOf, type LevelKind } from "./levels.ts"
+import { providerOf, usd } from "./price.ts"
 import { totalOf } from "./totals.ts"
 
 /** `base` is the hash of the file that holds the cap: a change is refused when it is stale. */
-export type LimitRow = { level: LevelKind; name: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string }
+export type LimitRow = { level: LevelKind; name: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string; forecast_usd?: number }
 export type LimitTable = { since: string; unpriced: "ask" | "allow"; on_over: OnOver; rows: LimitRow[] }
 
 /** The file that holds the cap of a level, from the project root. */
@@ -56,16 +57,33 @@ export function limitTable(root: string, now: () => Date = () => new Date()): Li
     return { level, name, day_cost_usd: cap ?? null, spent, left: cap === undefined ? null : Math.max(0, cap - spent), unknown, base: hashOf(join(root, fileOf(level, name))) }
   }
   const domains = loadDomains(root, flows).map((d) => d.name)
+  const rows = [
+    row("all", "", caps.day),
+    ...providers.map((id) => row("provider", id, caps.providers[id])),
+    ...domains.map((name) => row("domain", name, caps.domains.find((d) => d.name === name)?.cap)),
+    ...flows.map((f) => row("flow", f.name, caps.flows[f.name])),
+  ]
+  const more = stillToCome({ root, ...priced, caps, flows, now: now() }, rows.map((r) => ({ kind: r.level, name: r.name })))
   return {
     since,
     unpriced: caps.unpriced,
     on_over: config.limits?.on_over ?? "stop",
-    rows: [
-      row("all", "", caps.day),
-      ...providers.map((id) => row("provider", id, caps.providers[id])),
-      ...domains.map((name) => row("domain", name, caps.domains.find((d) => d.name === name)?.cap)),
-      ...flows.map((f) => row("flow", f.name, caps.flows[f.name])),
-    ],
+    rows: rows.map((r) => {
+      const coming = more.get(keyOf(r.level, r.name))
+      return coming === undefined ? r : { ...r, forecast_usd: Math.round((r.spent + coming) * 1e6) / 1e6 }
+    }),
   }
 }
 
+
+/** The levels that will pass their cap by midnight at this rate, or have reached it. */
+type Over = { level: LevelKind; name: string; spent: number; day_cost_usd: number; forecast_usd: number }
+
+/** For `openflow limits` and the digest. */
+export function overLine(row: Over): string {
+  const what = row.level === "all" ? "everything" : `${row.level} ${row.name}`
+  return row.spent >= row.day_cost_usd ? `${what} has reached its cap of ${usd(row.day_cost_usd)}` : `${what} may pass its cap of ${usd(row.day_cost_usd)}: about ${usd(row.forecast_usd)} by midnight`
+}
+
+export const overRows = (rows: LimitRow[]) =>
+  rows.filter((r): r is LimitRow & { day_cost_usd: number; forecast_usd: number } => r.day_cost_usd !== null && r.forecast_usd !== undefined && r.forecast_usd > r.day_cost_usd)

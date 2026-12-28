@@ -28,11 +28,12 @@ function model(raw: any): ModelInfo | undefined {
   const cost = list(raw.cost).find((c) => !c?.tier) ?? list(raw.cost)[0]
   const input = number(cost?.input)
   const output = number(cost?.output)
+  const cached = number(cost?.cache?.read)
   return {
     ref: `${provider}/${id}`, provider, name: text(raw.name) ?? id, tools: raw.capabilities?.tools === true,
     ...(Array.isArray(raw.capabilities?.input) ? { inputs: raw.capabilities.input.map(String) } : {}),
     context: number(raw.limit?.context), output: number(raw.limit?.output), released: number(raw.time?.released), status: text(raw.status),
-    ...(input !== undefined && output !== undefined ? { price: { input, output } } : {}),
+    ...(input !== undefined && output !== undefined ? { price: { input, output, ...(cached === undefined || cached === 0 ? {} : { cached }) } } : {}),
   }
 }
 
