@@ -97,7 +97,7 @@ test("the digest counts what was cut off or stopped late, evaluations too, and s
   const since = new Date(now.getTime() - 60_000).toISOString()
   const found = buildDigest(p.root, since, now)!
   assert.deepEqual(found.spent, { cost_usd: 15, tokens: 12 })
-  assert.match(found.text, /daily caps: 1\n {2}everything has reached its cap of \$1\.00/)
+  assert.match(found.text, /daily caps:\n {2}everything has reached its cap of \$1\.00/)
   assert.equal(found.over![0]!.name, "")
   assert.equal(buildDigest(p.root, since, now, ["other"])!.spent.cost_usd, 0)
 })
