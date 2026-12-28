@@ -12,6 +12,7 @@ import { alikeNeeds } from "../model/node-text.ts"
 import { isMine } from "../model/reader/me.ts"
 import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { besideHelps } from "../screens/model/shown.ts"
+import { reviewNote } from "../screens/model/review.ts"
 import { autoText, dueInfo } from "../screens/model/due.ts"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
@@ -26,6 +27,7 @@ import { Fold } from "../data/fold"
 import { Markdown } from "../ui/markdown.ts"
 import { Row } from "../ui/row"
 import { Text } from "../ui/text"
+import { atField } from "./at-field.ts"
 import { InputsForm } from "./inputs-form"
 import "../styles/data.css"
 
@@ -70,7 +72,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
   const [errors, setErrors] = useState<Record<string, string>>({})
   // Which records are offered may depend on what the run was started with.
   const asks = Object.values(need.request.fields).some((spec) => spec.when?.includes("inputs."))
-  const run = useRunStates(asks ? [need.run] : [])[need.run]
+  const run = useRunStates([need.run])[need.run]
   const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
   const [picked, setPicked] = useState("")
   const [sent, setSent] = useState("")
@@ -85,7 +87,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
     if (Object.keys(found).length) return
     setPicked(choice)
     const answer = (n: NeedItem) => ({ type: "decide" as const, run: n.run, node: n.node, index: n.index, since: n.request.since, choice, note: note.trim() || undefined, fields: result.inputs })
-    const done = await send(answer(need), `Sent: ${label}.`)
+    const done = await send(answer(need), `Sent: ${label}.`, atField(need.request.fields, setErrors))
     if (!done) return
     if (together && others.length) {
       // Only the ones that were listed, each as it was read: an item that asks something new by now is not answered.
@@ -108,8 +110,10 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
   }
   const asked = need.request.call ? <ToolCall call={need.request.call} /> : <Fold height={320}><div className="of-prompt-text"><Markdown text={need.request.prompt} /></div></Fold>
   const files = <ShownFiles need={need} />
+  const reviewed = reviewNote(run, need.node)
   const answer = (
     <>
+      {reviewed ? <Text size={13} weight={600}>{reviewed}</Text> : null}
       {doubt.length ? <Text size={13} weight={600}>{plural(doubt.length, "value")} to check: {doubt.map((name) => need.request.fields[name]!.title ?? plainName(name)).join(", ")}.</Text> : null}
       <InputsForm doubt={doubt} inputs={asks ? run?.inputs ?? {} : undefined} specs={marked(need.request)} values={values} errors={errors} onChange={change} />
       {noting ? (

@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "expo-router"
 import type { FlowDef } from "../../../../src/flow/types.ts"
-import type { FlowPayload } from "../../../../src/flow/web/contract.ts"
+import type { FlowPayload, FlowsPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useResource } from "../api/use-resource.ts"
+import { costOf, costSentence } from "../data/cost.ts"
 import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { Dialog } from "../ui/dialog"
 import { Row } from "../ui/row"
 import { Text } from "../ui/text"
+import { atField } from "./at-field.ts"
 import { InputsForm } from "./inputs-form"
 
 function RunForm({ def, given, onClose }: { def: FlowDef; given?: FormValues; onClose: () => void }) {
   const router = useRouter()
-  const { blocked } = useFlow()
+  const { blocked, client } = useFlow()
+  const cost = costOf(useResource<FlowsPayload>(client, "/flows", "").data?.flows.find((f) => f.name === def.name))
   const [values, setValues] = useState<FormValues>(() => ({ ...initialForm(def.inputs), ...given }))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
@@ -24,7 +27,7 @@ function RunForm({ def, given, onClose }: { def: FlowDef; given?: FormValues; on
     const result = coerceForm(def.inputs, values)
     setErrors(result.errors)
     if (Object.keys(result.errors).length) return
-    const sent = await send({ type: "start", flow: def.name, inputs: result.inputs, trigger: "manual" }, `Started ${def.name}.`)
+    const sent = await send({ type: "start", flow: def.name, inputs: result.inputs, trigger: "manual" }, `Started ${def.name}.`, atField(def.inputs, setErrors))
     if (!sent) return
     onClose()
     if (sent.run) router.push(`/run?id=${encodeURIComponent(sent.run)}`)
@@ -33,6 +36,7 @@ function RunForm({ def, given, onClose }: { def: FlowDef; given?: FormValues; on
     <div className="of-stack" style={{ gap: 16 }} onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.repeat && !blocked && !busy) void start() }}>
       {Object.keys(def.inputs).length ? <InputsForm autoFocus specs={def.inputs} values={values} errors={errors} onChange={change} /> : <Text tone="ink2">This flow takes no inputs.</Text>}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
+      {cost ? <Text size={13} tone="ink2">{costSentence(cost)}</Text> : null}
       {blocked ? <Text size={13} tone="ink2">{blocked}</Text> : null}
       <Row justify="end">
         <Button kind="quiet" onPress={onClose}>Cancel</Button>

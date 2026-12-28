@@ -22,6 +22,8 @@
 .of-spend tbody tr:last-child > * { border-bottom: 0; }
 .of-spend tbody th { font-size: 15px; font-weight: 600; }
 .of-spend .sub { display: block; color: var(--ink2); }
+.of-spend .sub.strong { color: var(--ink); font-weight: 800; }
+.of-spend tr.ahead > :first-child { box-shadow: inset 3px 0 0 var(--ink); }
 .of-spend .value { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .of-spend .said { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
 .of-spend .said.strong { font-weight: 800; }

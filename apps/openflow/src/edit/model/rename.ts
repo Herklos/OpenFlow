@@ -23,7 +23,11 @@ export function renameEverywhere(doc: Document, from: string, to: string): void 
   const node = (map: YAMLMap) => {
     for (const key of TEMPLATED) rewrite(map.get(key, true), template)
     rewrite(map.get("worktree_of", true), id)
-    rewrite(map.get("independent_of", true), id)
+    const apart = map.get("independent_of", true)
+    // `{ nodes, at_least }`: only the first names steps.
+    rewrite(isMap(apart) ? apart.get("nodes", true) : apart, id)
+    const access = map.get("access", true)
+    if (isMap(access)) rewrite(access.get("files", true), template)
     const each = map.get("for_each", true)
     rewrite(map.get("where", true), expression)
     if (isMap(each)) for (const key of ["items", "once", "key", "needs"]) rewrite(each.get(key, true), expression)

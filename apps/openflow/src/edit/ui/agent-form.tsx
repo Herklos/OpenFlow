@@ -9,6 +9,7 @@ import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, NumberSetting
 import { ChoicesEditor, PairsEditor, ShapeEditor } from "./lists"
 import { OutputFiles } from "./steps/more-settings"
 import { ProposalsSetting, RoleSetting } from "./steps/proposals-form"
+import { Apart, Reach } from "./steps/limits"
 import { GrantsSetting, KnowledgeSetting } from "./steps/reach"
 import { MoneySetting } from "./steps/triggers"
 
@@ -62,18 +63,6 @@ const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(Str
 /** Files that go with the prompt. */
 const AttachSetting = ({ bound }: { bound: Bound }) => <ListSetting bound={bound} path={["attach"]} label="Files it is given" placeholder="{{ inputs.photo }}" hint="Pictures, PDFs and text: paths in the project, or files of an earlier step such as {{ nodes.scan.artifacts }}. Separate with commas." />
 
-/** What it may do in the project. Less is cheaper, and keeps what other runs wrote out of its answer. */
-function Reach({ bound }: { bound: Bound }) {
-  const role = asText(bound.get(["role"]))
-  const change = { value: "write", label: "Look at files and change them" }
-  const options = [
-    ...(role ? [{ value: "", label: `As the role ${role} says` }, change] : [{ ...change, value: "" }]),
-    { value: "read", label: "Look at files, and change none" },
-    { value: "none", label: "Nothing: it only has its instructions" },
-  ]
-  return <ChoiceSetting bound={bound} path={["access"]} label="In the project it may" options={!role && bound.get(["access"]) === "write" ? [change, ...options.slice(1)] : options} hint={bound.get(["access"]) === "none" ? "It gets no tools. Its instructions and files must hold all it needs." : undefined} />
-}
-
 /** Who does the work and what it may reach: the same for a step and for a conversation. */
 function Worker({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
   const chosen = bound.get(["provider"])
@@ -115,7 +104,6 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
   const model = bound.editor.model!
   const refs = references(model, id)
   const others = model.nodes.filter((n) => n.id !== id && n.effective.type === "agent").map((n) => n.id)
-  const independent = list(bound.get(["independent_of"]))
   return (
     <>
       <Prompt bound={bound} label="Instructions" refs={refs} />
@@ -124,9 +112,7 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
       <ShapeEditor bound={bound} path={["output"]} title="Answer it must give" />
       <ProposalsSetting bound={bound} lookups={lookups} />
       <Workspace bound={bound} own />
-      {others.length || independent.length ? (
-        <CheckList label="Must use a different model family than" name="independent_of" options={others} chosen={independent} problems={bound.problems("independent_of")} empty="" onChange={(next) => bound.set(["independent_of"], next, "Change the model family rule")} />
-      ) : null}
+      <Apart bound={bound} others={others} />
       <More>
         <Fallbacks bound={bound} />
         <MoneySetting bound={bound} path={["max_cost_usd"]} label="Most to spend in one attempt (USD)" hint="Reaching it stops the agent and pauses the run." />

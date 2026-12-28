@@ -5,6 +5,7 @@ import { useFlowTitles } from "../api/use-graphs.ts"
 import { useResource } from "../api/use-resource.ts"
 import { flowsKey } from "../model/stream.ts"
 import { Empty, Loading, LoadError, Problems } from "../ui/banner"
+import { Independence } from "./project/independence"
 import { CopyLine } from "./kit/copy-line"
 import { Disclosure } from "./kit/disclosure"
 import { FlowLinks } from "./kit/flow-links"
@@ -51,6 +52,7 @@ export function RolesSection() {
       <>
         <Empty title="No roles yet" body="A role says once who an agent is, for every step that needs one. To add one, save a file like this as .flows/roles/editor.md, then choose it in a step." />
         <CopyLine block text={EXAMPLE} label="the example role" />
+        <Independence />
       </>
     )
   }
@@ -58,6 +60,7 @@ export function RolesSection() {
     <>
       <div className="of-settings-intro"><p>Who your agents are. A step takes a role and adds what is special to it.</p></div>
       <ul className="of-list">{roles.map((role) => <li key={role.name}><Row role={role} titles={titles} /></li>)}</ul>
+      <Independence />
     </>
   )
 }

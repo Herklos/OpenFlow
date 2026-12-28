@@ -123,6 +123,8 @@ Every screen for a new subject is made of these, so a value or a question looks 
 
 ## Behaviour
 
+- A forecast is a guess and says so: "about", "probably". A cap on its way to be reached gets a mark at its row and one sentence above the table; the amounts stay in ink. Nothing is shown with too little history.
+- A refusal goes to the field it is about, with the focus, and under the form only when it is about no field on screen.
 - One moment of motion: when a stop finishes, its outgoing track fills towards the next stop in 400 ms. The running stop has a slow pulse on its mark. Both are off under reduced motion.
 - Everything works by keyboard: arrows walk the graph along the track, Enter opens the inspector, Escape closes it, Delete removes in Edit, `⌘Z` undoes, `⌘S` saves.
 - Phones: the stage runs top to bottom, the inspector is a sheet, touch targets are 44 px, and Edit supports adding, connecting by choosing a target from a list, and editing fields.
