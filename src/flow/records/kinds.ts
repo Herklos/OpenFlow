@@ -9,6 +9,7 @@ import { inputSpecs } from "../def/spec.ts"
 import type { FieldSpec, Json, KindDef, LoadedKind, RecordStatus, Repeat } from "../types.ts"
 import { RESERVED } from "./fields.ts"
 import { matchRecords } from "./merge/match.ts"
+import { checkShareTargets, checkShares, shareOf } from "./limits/share-spec.ts"
 import { repeatOfKind } from "../calendar/repeat-kind.ts"
 import { setRepeats } from "../calendar/repeat.ts"
 
@@ -51,8 +52,9 @@ function field(problems: Problems, name: string, raw: Json): FieldSpec {
   if (RESERVED.includes(name)) problems.error(where, `"${name}" is a name every record has already; choose another`)
   if (!isObject(raw)) return inputSpecs(problems, "fields", { [name]: raw })[name]!
   if (raw.type !== "link") {
-    const { deadline, ...rest } = raw
+    const { deadline, share_of: share, ...rest } = raw
     const spec: FieldSpec = inputSpecs(problems, "fields", { [name]: rest })[name]!
+    if (share !== undefined) spec.share_of = shareOf(problems, at(where, "share_of"), spec.type, share)
     if (deadline === undefined) return spec
     if (typeof deadline !== "boolean") problems.error(at(where, "deadline"), "must be true or false")
     else if (deadline && spec.format !== "date" && spec.format !== "datetime") problems.error(at(where, "deadline"), "only goes with `format: date` or `datetime`")
@@ -116,6 +118,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string): Kin
   if (title !== undefined) def.title = title
   const description = top.string("description")
   if (description !== undefined) def.description = description
+  checkShares(problems, def)
   personalParts(problems, top, def)
   retention(problems, top, def)
   repeatOfKind(problems, top.get("repeat"), def)
@@ -195,6 +198,7 @@ function readKinds(root: string, draft?: { name: string; source: string }): Load
     if (other) problems.error("prefix", `"${def.prefix}" is already the prefix of kind "${other}"`)
     else prefixes.set(def.prefix, kind.name)
   }
+  checkShareTargets(all)
   for (const { kind, problems, def } of all) {
     problems.place()
     if (def && !problems.failed) kind.def = def

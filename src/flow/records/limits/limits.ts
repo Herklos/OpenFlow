@@ -1,6 +1,6 @@
 // `min` and `max` on a number field. Checked where a value is written or answered, never where a record is read: one
 // that was already outside stays usable.
-import type { InputSpec, Json } from "../../types.ts"
+import type { InputSpec, Json, ShareOf } from "../../types.ts"
 
 export type Limits = Pick<InputSpec, "min" | "max">
 
@@ -21,7 +21,8 @@ export function addProblem(id: string, name: string, spec: object, held: number,
 
 /** ", 0 to 10", for where a field is listed or asked for. */
 export function limitNote(spec: object): string {
-  const { min, max } = spec as Limits
-  if (min === undefined) return max === undefined ? "" : `, at most ${max}`
-  return max === undefined ? `, at least ${min}` : `, ${min} to ${max}`
+  const { min, max, share_of: share } = spec as Limits & { share_of?: ShareOf }
+  const shared = share ? `, a share of "${share.field}" of its ${share.link}` : ""
+  if (min === undefined) return `${max === undefined ? "" : `, at most ${max}`}${shared}`
+  return `${max === undefined ? `, at least ${min}` : `, ${min} to ${max}`}${shared}`
 }

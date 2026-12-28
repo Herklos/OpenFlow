@@ -1,7 +1,7 @@
 // Owner gestures. Each is checked against the folded state, then journaled.
 import { applyMerge } from "../records/merge/apply.ts"
 import { applyDistinct } from "../records/merge/people.ts"
-import { missingRecord, recordTitle } from "../records/inputs.ts"
+import { missingRecord, notOffered, recordTitle } from "../records/inputs.ts"
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { applyEvalAdd } from "../evals/add.ts"
@@ -90,6 +90,9 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   if (existsSync(journalPath(root, id))) return host.lookup(id)?.flow === gesture.flow ? { ok: true, run: id } : no("run_exists", `run ${id} already exists`)
   const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {}, host.options.anyRecord)
   if (!prepared.ok) return no(prepared.error, prepared.message)
+  // Triggers, agents and flows that call flows are not held to `when`: it says what a person is offered.
+  const left = (gesture.trigger ?? "manual") === "manual" && !host.options.noPerson ? notOffered(root, prepared.data.def.inputs, prepared.data.inputs) : undefined
+  if (left) return no("record_not_offered", `inputs.${left.name}: ${left.message}`)
   const holder = host.busy(prepared.data.flow, prepared.data.queue)
   if (holder) return no("skipped", `run ${holder} of "${gesture.flow}" for "${prepared.data.queue!.key.slice(0, 100)}" is still going: this one is not started (one_at_a_time, else: skip)`)
   host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title ?? titleOf(root, prepared.data) })
@@ -120,6 +123,9 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if ("problem" in checked) return no("invalid_fields", checked.problem)
   const missing = missingRecord(host.options.root, request.fields, checked.fields)
   if (missing) return no("invalid_fields", `field "${missing.name}": ${missing.message}`)
+  // A rule and a due date are not a person choosing.
+  const left = gesture.by === "owner" || gesture.by === "you" ? notOffered(host.options.root, request.fields, checked.fields, live.fold.run.inputs) : undefined
+  if (left) return no("record_not_offered", `field "${left.name}": ${left.message}`)
   const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
   if (node.type === "chat" && request.chat) return endChat(host, live, node, unit, gesture)
   host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner", ...(gesture.rule ? { rule: gesture.rule } : {}), ...(request.picking ? { picking: true } : {}) })

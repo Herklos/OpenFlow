@@ -35,6 +35,8 @@ export type EngineOptions = {
   holdDue?: boolean
   /** Inputs may name records that do not exist (`openflow test`, for a case that gives none). */
   anyRecord?: boolean
+  /** Set by `openflow test`: a case starts runs as a trigger would, so the `when` of a record input does not refuse it. */
+  noPerson?: boolean
   /** `openflow test` answers an attempt here, before any work is done. `undefined` runs the node for real. */
   stub?: (node: FlowNode, at: Position, scope: Scope) => Outcome | undefined
   answer?: Answerer

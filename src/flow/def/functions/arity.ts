@@ -4,7 +4,7 @@ export const ARITY: Record<string, [number, number]> = {
   split: [2, 2], join: [1, 2], default: [2, 2], json: [1, 1], parse_json: [1, 1], keys: [1, 1], first: [1, 1], last: [1, 1],
   slice: [2, 3], raw: [1, 1],
   sum: [1, 1], min: [1, 20], max: [1, 20], avg: [1, 1], round: [1, 2], abs: [1, 1], number: [1, 1],
-  pluck: [2, 2], where: [3, 3], unique: [1, 1], sort_by: [1, 2], group_by: [2, 2], range: [1, 1], concat: [1, 20], merge: [1, 20], values: [1, 1],
+  pluck: [2, 2], where: [3, 3], unique: [1, 1], sort_by: [1, 2], group_by: [2, 2], groups: [2, 2], sum_of: [2, 2], range: [1, 1], concat: [1, 20], merge: [1, 20], values: [1, 1],
   replace: [3, 3], slug: [1, 1],
   matches: [2, 4],
   difference: [2, 2], count: [3, 3], or: [1, 20], money: [2, 2], lines: [2, 2], cited: [2, 2], md_table: [1, 2],

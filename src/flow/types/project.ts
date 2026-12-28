@@ -33,7 +33,9 @@ export type RecordView = "board" | "table" | "calendar" | "tree"
 
 // ---- records: .flows/kinds/<kind>.yaml describes them, .flows/records/<kind>/<id>.md holds one each -----------
 /** `deadline`: a date field whose day an open record should not pass. A record past it is shown as late. */
-export type FieldSpec = (InputSpec & { deadline?: boolean; /** Named by `repeat.every`. */ rhythm?: true }) | { type: "link"; kind: string; title?: string; many?: boolean; description?: string; required?: boolean; personal?: boolean; like?: boolean }
+export type FieldSpec = (InputSpec & { deadline?: boolean; /** Named by `repeat.every`. */ rhythm?: true; share_of?: ShareOf }) | { type: "link"; kind: string; title?: string; many?: boolean; description?: string; required?: boolean; personal?: boolean; like?: boolean }
+/** On a number field: the records that link to the same record through `link` never hold more of it, together, than that record's `field`. */
+export type ShareOf = { link: string; field: string; except?: string[] }
 /** `repeat:` of a kind: the fields with the first date, the rhythm and an optional last day. */
 export type Repeat = { from: string; every: string; until?: string }
 export type RecordStatus = { id: string; title?: string; done?: boolean }

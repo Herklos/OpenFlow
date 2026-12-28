@@ -1,7 +1,7 @@
 // `openflow run`: with its own host when none is running, else through the inbox.
 import { familyWarnings, independenceNotes } from "../catalog/check.ts"
 import { limitNote } from "../records/limits/limits.ts"
-import { missingRecord } from "../records/inputs.ts"
+import { missingRecord, notOffered } from "../records/inputs.ts"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { problemsOf } from "../def/auto/warnings.ts"
@@ -82,6 +82,9 @@ export const run: Command = async (context, argv) => {
 
   const missing = missingRecord(root, flow.def.inputs, checked.inputs)
   if (missing) throw new CliError(`inputs.${missing.name}: ${missing.message}\nopenflow records ${flow.def.inputs[missing.name]!.kind} lists them`)
+
+  const left = notOffered(root, flow.def.inputs, checked.inputs)
+  if (left) throw new CliError(`record_not_offered: inputs.${left.name}: ${left.message}\nopenflow records ${flow.def.inputs[left.name]!.kind} lists them`)
 
   // Said before anything is spent: the run would end at that step.
   for (const each of withSubflows(flows, flow)) {

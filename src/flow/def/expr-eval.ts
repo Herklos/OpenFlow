@@ -1,8 +1,8 @@
 import type { Json } from "../types.ts"
-import { parseExpression } from "./expr-parse.ts"
+import { parseExpression, parseRow } from "./expr-parse.ts"
 import type { Expr } from "./expr-parse.ts"
 import { ExprError } from "./expr-tokens.ts"
-import { applyFunction } from "./functions/index.ts"
+import { applyFunction, MAX_ITEMS } from "./functions/index.ts"
 
 const MAX_STRING = 4 * 1024 * 1024
 
@@ -103,7 +103,31 @@ function call(fn: string, args: Expr[], scope: Record<string, unknown>): Json {
       return x.slice(typeof start === "number" ? start : 0, typeof end === "number" ? end : undefined)
     }
   }
+  if (fn === "sum_of") return sumOf(x, arg(1), scope)
   return applyFunction(fn, args.map((_, i) => arg(i)), scope)
+}
+
+/**
+ * The keys of a row are the only names. Calls never look a name up, so no key stands for a function, and `member`
+ * reads own data only. The symbols of the scope carry the clock, the zone and the calendar.
+ */
+function sumOf(rows: Json, text: Json, scope: Record<string, unknown>): Json {
+  if (rows === null) return 0
+  if (!Array.isArray(rows)) throw new ExprError("sum_of() needs a list of rows first, such as sum_of(rows, 'qty * price')")
+  if (rows.length > MAX_ITEMS) throw new ExprError(`sum_of() takes at most ${MAX_ITEMS} items, got ${rows.length}`)
+  if (typeof text !== "string" || !text.trim()) throw new ExprError("sum_of() needs the expression of a row as text, such as 'qty * price'")
+  const each = parseRow(text)
+  const carried = Object.fromEntries(Object.getOwnPropertySymbols(scope).map((key) => [key, (scope as Record<symbol, unknown>)[key]]))
+  let total = 0
+  for (const [i, row] of rows.entries()) {
+    if (row === null) continue
+    if (!isObject(row)) throw new ExprError(`sum_of() needs rows that are maps, and item ${i} is not one; for a list of numbers use sum()`)
+    const value = run(each, { ...row, ...carried })
+    if (value === null || value === "") continue
+    if (typeof value !== "number") throw new ExprError(`sum_of() needs a number from each row, and ${JSON.stringify(text.slice(0, 60))} gives ${JSON.stringify(value)?.slice(0, 40)} for item ${i}: number() reads a text`)
+    total += value
+  }
+  return Number.isFinite(total) ? total : null
 }
 
 export function run(node: Expr, scope: Record<string, unknown>): Json {

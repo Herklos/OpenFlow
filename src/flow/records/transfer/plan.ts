@@ -3,9 +3,10 @@ import { equal } from "../../def/expr-eval.ts"
 import { convert } from "../../files/table.ts"
 import type { FieldSpec, Json, KindDef, LoadedKind } from "../../types.ts"
 import type { PlanRow } from "../../web/contract.ts"
-import { checkValue, linksOf } from "../fields.ts"
+import { checkValue, isBlank, linksOf } from "../fields.ts"
 import { readBody, storedBody } from "../format.ts"
 import { limitProblem } from "../limits/limits.ts"
+import { heldBy, shareProblem, type Held, type Holding } from "../limits/share.ts"
 import { linkProblem } from "../links.ts"
 import { listRecords, pickKind, problemText, RecordError, type StoredRecord } from "../store.ts"
 import type { Values } from "../write.ts"
@@ -77,6 +78,7 @@ function typed(def: KindDef, { values }: ImportRow, delimiter: string | undefine
       throw error instanceof Refused ? new Refused(`${label(def, name)}: ${error.message}`) : error
     }
     if (value === null && delimiter !== undefined) continue
+    if (isBlank(spec, value)) value = null
     const wrong = value === null ? undefined : checkValue(spec, value)
     if (wrong) throw new Refused(`${label(def, name)} ${wrong}`)
     out.fields[name] = value
@@ -153,6 +155,31 @@ function updated(job: PlanJob, def: KindDef, record: StoredRecord, read: Read): 
   return changes.length ? { ...at, action: "update", changes, values } : { ...at, action: "same" }
 }
 
+/** `share_of` over the whole import: each accepted row counts for the rows after it, as they will be written. */
+function shareTally(job: PlanJob, def: KindDef): (row: Planned) => Planned {
+  let held: Held | undefined
+  const all = () => (held ??= heldBy(job.root, job.kinds, def))
+  return (row) => {
+    if (row.action !== "create" && row.action !== "update") return row
+    if (!Object.values(def.fields).some((spec) => spec.type !== "link" && spec.share_of)) return row
+    const at = row.action === "update" ? all().records.findIndex((r) => r.id === row.id) : -1
+    const before = all().records[at]
+    const { status, fields = {} } = row.values!
+    const given = Object.entries(fields).map(([name, value]) => [name, value ?? null] as const)
+    const defaults = before ? [] : Object.entries(def.fields).flatMap(([name, spec]) => (spec.type !== "link" && spec.default !== undefined ? [[name, spec.default] as const] : []))
+    const after: Holding = {
+      id: before?.id ?? `row ${row.row}`,
+      status: typeof status === "string" && status ? status : before?.status ?? def.statuses[0]!.id,
+      fields: Object.fromEntries([...defaults, ...Object.entries(before?.fields ?? {}), ...given]),
+    }
+    const wrong = shareProblem(job.root, job.kinds, def, before, after, all)
+    if (wrong) throw new Refused(wrong.message.replace(" Nothing was written.", ""))
+    if (before) all().records[at] = after
+    else all().records.push(after)
+    return row
+  }
+}
+
 /** With `key` (`id`, `title` or a field), a row whose value a record has changes that record instead of making one. */
 export function planImport(job: PlanJob): Planned[] {
   const def = pickKind(job.kinds, job.kind)
@@ -174,13 +201,14 @@ export function planImport(job: PlanJob): Planned[] {
   }
   const seen = new Map<string, number>()
   const standIn = titleStandIn(def, job.rows)
+  const fits = shareTally(job, def)
   return job.rows.map((one): Planned => {
     try {
       const read = typed(def, one, job.delimiter)
-      if (key === undefined) return { ...created(job, def, read, standIn), row: one.row }
+      if (key === undefined) return fits({ ...created(job, def, read, standIn), row: one.row })
       const value = key === "id" ? read.id?.trim().toUpperCase() : key === "title" ? read.title : read.fields[key]
       if (value === undefined || value === null) {
-        if (key === "id") return { ...created(job, def, read, standIn), row: one.row }
+        if (key === "id") return fits({ ...created(job, def, read, standIn), row: one.row })
         throw new Refused(`has no ${label(def, key)}, which --key matches by`)
       }
       const text = valueOf(value)
@@ -190,7 +218,7 @@ export function planImport(job: PlanJob): Planned[] {
       const matching = found.get(text) ?? []
       if (matching.length > 1) throw new Refused(`${matching.map((r) => r.id).join(", ")} all have this ${label(def, key)}`)
       if (!matching.length && key === "id") throw new Refused(`there is no record ${value}: leave the id empty to make a new one`)
-      return { ...(matching[0] ? updated(job, def, matching[0], read) : created(job, def, read, standIn)), row: one.row }
+      return fits({ ...(matching[0] ? updated(job, def, matching[0], read) : created(job, def, read, standIn)), row: one.row })
     } catch (error) {
       if (!(error instanceof Refused) && !(error instanceof RecordError)) throw error
       const title = titleOf(def, one, standIn)

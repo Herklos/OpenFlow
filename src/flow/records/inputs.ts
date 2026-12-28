@@ -3,7 +3,7 @@ import { at, didYouMean, type Problems } from "../def/check.ts"
 import type { InputSpec, Json } from "../types.ts"
 import { loadKinds } from "./kinds.ts"
 import { linkProblem } from "./links.ts"
-import { whereProblem } from "./query.ts"
+import { offered, whereProblem } from "./query.ts"
 import { getRecord } from "./store.ts"
 
 type Specs = Record<string, InputSpec>
@@ -14,8 +14,10 @@ export function checkRecordSpecs(problems: Problems, path: string, specs: Specs,
     if (kind === undefined) continue
     const where = at(path, name)
     const kinds = loadKinds(root)
-    const def = kinds.find((k) => k.name === kind)?.def
-    if (!def) problems.error(at(where, "kind"), `unknown kind "${kind}"${didYouMean(kind, kinds.map((k) => k.name))}: it is defined in .flows/kinds/${kind}.yaml`)
+    const found = kinds.find((k) => k.name === kind)
+    const def = found?.def
+    if (!found) problems.error(at(where, "kind"), `unknown kind "${kind}"${didYouMean(kind, kinds.map((k) => k.name))}: it is defined in .flows/kinds/${kind}.yaml`)
+    else if (!def) problems.error(at(where, "kind"), `kind "${kind}" is invalid: see openflow validate`)
     const wrong = when === undefined || !def ? undefined : whereProblem(when, [def], Object.keys(inputs).filter((other) => inputs !== specs || other !== name))
     if (wrong) problems.error(at(where, "when"), wrong)
   }
@@ -28,6 +30,23 @@ export function missingRecord(root: string, specs: Specs, values: Record<string,
     if (kind === undefined || typeof value !== "string" || value === "") continue
     const message = linkProblem(root, loadKinds(root), kind, value)
     if (message) return { name, message }
+  }
+}
+
+/**
+ * The first value that the `when` of its field leaves out, for what a person starts or answers. `inputs` are those of
+ * the run, which `when` may read.
+ */
+export function notOffered(root: string, specs: Specs, values: Record<string, Json>, inputs: Record<string, Json> = values): { name: string; message: string } | undefined {
+  for (const [name, { kind, when }] of Object.entries(specs)) {
+    const value = values[name]
+    if (kind === undefined || when === undefined || typeof value !== "string" || value === "") continue
+    const def = loadKinds(root).find((k) => k.name === kind)?.def
+    let record: ReturnType<typeof getRecord>
+    try { record = def && getRecord(root, def, value) } catch { continue }
+    // What is not there is `missingRecord`'s to say.
+    if (!record || offered(when, record.record, inputs)) continue
+    return { name, message: `${value} (status ${record.record.status}) is not one to choose here: only a ${kind} where ${when}` }
   }
 }
 

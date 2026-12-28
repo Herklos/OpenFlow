@@ -2,9 +2,10 @@
 // done twice, so that a merge a killed process left half done is run again.
 import { statSync, rmSync } from "node:fs"
 import type { Applied } from "../../run/gestures.ts"
-import type { Json } from "../../types.ts"
+import type { Json, KindDef } from "../../types.ts"
 import { linksOf } from "../fields.ts"
 import { loadKinds } from "../kinds.ts"
+import { overShares } from "../limits/share.ts"
 import { appendLog, changesBetween, logPath, MAX_LOG_BYTES, MAX_NOTE, readLog, type LogEntry } from "../log.ts"
 import { getRecord, kindOfId, readRecordFile, recordPath, RecordError } from "../store.ts"
 import { addNote, updateRecord, type Writer } from "../write.ts"
@@ -54,6 +55,17 @@ function turnLinks(writer: Writer, both: Pair, plan: MergePlanPayload): string[]
 }
 
 /** With the hash of the plan that was shown, nothing is written when the plan is another by now. */
+/** The merged record itself, and the records it takes a share of. */
+function sharedTargets(writer: Writer, def: KindDef, id: string): { kind: string; id: string }[] {
+  const fields = getRecord(writer.root, def, id)?.record.fields ?? {}
+  const linked = Object.values(def.fields).flatMap((spec) => {
+    const link = spec.type !== "link" && spec.share_of ? def.fields[spec.share_of.link] : undefined
+    const value = spec.type !== "link" && spec.share_of ? fields[spec.share_of.link] : undefined
+    return link?.type === "link" && typeof value === "string" ? [{ kind: link.kind, id: value }] : []
+  })
+  return [{ kind: def.name, id }, ...linked]
+}
+
 export function mergeRecords(writer: Writer, keepId: string, goneId: string, expected?: string): Merged {
   const both = pair(writer.root, keepId, goneId)
   const plan = planOf(writer.root, both)
@@ -64,17 +76,22 @@ export function mergeRecords(writer: Writer, keepId: string, goneId: string, exp
   if (size(logPath(writer.root, def.name, keepId)) + size(logPath(writer.root, def.name, goneId)) > MAX_LOG_BYTES - 1024 * 1024) {
     throw new RecordError("history_full", `the two histories do not fit in one: nothing was merged`)
   }
+  // What both took already stays taken.
+  writer = { ...writer, over: true }
   // The values first: were one refused, nothing else has happened.
   const fields = Object.fromEntries(plan.fields.filter((r) => !["title", "status", "body"].includes(r.name) && JSON.stringify(r.stays) !== JSON.stringify(r.keep)).map((r) => [r.name, r.stays]))
   const body = plan.fields.find((r) => r.name === "body" && r.from === "gone")?.stays as string | undefined
   updateRecord(writer, def.name, keepId, { fields, ...(body === undefined ? {} : { body }) })
   moveHistory(writer, both, plan)
   const left = turnLinks(writer, both, plan)
+  const links = plan.links.length - left.length
+  // Two made one may hold more than there is: said, not refused, since both were taken.
+  left.push(...overShares(writer.root, writer.kinds, sharedTargets(writer, def, keepId)))
   noteMerged(writer.root, { from: goneId, into: keepId, at: writer.now.toISOString(), by: writer.by, ...(both.gone.source ? { source: both.gone.source } : {}) })
   addNote(writer, def.name, keepId, `${goneId} was merged into this record.`, { run: `merge-${goneId}`, node: "merged", visit: 1 })
   rmSync(logPath(writer.root, def.name, goneId), { force: true })
   rmSync(recordPath(writer.root, def.name, goneId), { force: true })
-  return { keep: keepId, gone: goneId, links: plan.links.length - left.length, left }
+  return { keep: keepId, gone: goneId, links, left }
 }
 
 export function applyMerge(root: string, keep: string, gone: string, now: Date, expected?: string): Applied {

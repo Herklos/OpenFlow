@@ -84,6 +84,7 @@ function perform(job: RecordJob): Json {
     return { ...(output(record) as Record<string, Json>), created }
   }
   if (node.action === "create") return output(createRecord(writer, node.kind, values, source, job.since ?? 1))
+  if (!id && node.action === "get" && !node.required) return null
   if (!id) throw new RecordError("unknown_record", `"record" is empty: node "${node.id}" needs the id of a record`)
   if (node.action === "note") return output(addNote(writer, node.kind, id, text, source, job.since ?? 1))
   if (node.action === "update" && add) return output(addToRecord(writer, node.kind, id, add, values, { source, since: job.since ?? 1, mark: marked(job), note: (mark) => keep(job, mark) }))

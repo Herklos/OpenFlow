@@ -3,7 +3,7 @@ import { at, didYouMean, type Reader } from "../def/check.ts"
 import { checkExpression, checkTemplate } from "../def/refs.ts"
 import type { NodeContext } from "../def/nodes.ts"
 import type { Json, KindDef, NodeBase, RecordAction, RecordNode } from "../types.ts"
-import { checkValue } from "./fields.ts"
+import { checkValue, isBlank } from "./fields.ts"
 import { loadKinds } from "./kinds.ts"
 import { limitProblem } from "./limits/limits.ts"
 import { MAX_NOTE } from "./log.ts"
@@ -21,7 +21,7 @@ function checkGiven(ctx: NodeContext, path: string, node: RecordNode, def: KindD
   for (const [name, value] of Object.entries(node.fields)) {
     const where = at(at(path, "fields"), name)
     if (!names.includes(name)) ctx.problems.error(where, `kind "${def.name}" has no field "${name}"${didYouMean(name, names)}`)
-    else if (value === null || !literal(value)) continue
+    else if (value === null || !literal(value) || isBlank(def.fields[name], value)) continue
     else if (name === "status" && !def.statuses.some((s) => s.id === value)) ctx.problems.error(where, `not a status of ${def.name}: use ${def.statuses.map((s) => s.id).join(", ")}`)
     else if (def.fields[name]) {
       const wrong = checkValue(def.fields[name], value) ?? limitProblem(def.fields[name], value)

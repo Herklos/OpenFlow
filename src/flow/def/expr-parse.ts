@@ -16,9 +16,23 @@ export type Expr =
 
 const MAX_DEPTH = 100
 
+/** `sum_of` runs its text once for every row: what makes a list or reads the project would multiply that. */
+const NOT_IN_A_ROW = ["sum_of", "range", "matches"]
+const MAX_ROW_TEXT = 1000
+
 const LEVELS = [["||"], ["&&"], ["==", "!="], ["<", "<=", ">", ">=", "in"], ["+", "-"], ["*", "/", "%"]]
 
-export function parseExpression(source: string): Expr {
+/** The text `sum_of` takes: an expression over the keys of one row. */
+export function parseRow(text: string): Expr {
+  if (text.length > MAX_ROW_TEXT) throw new ExprError(`sum_of() takes an expression of at most ${MAX_ROW_TEXT} characters`)
+  try {
+    return parseExpression(text, true)
+  } catch (error) {
+    throw new ExprError(`sum_of(): in ${JSON.stringify(text.slice(0, 60))}: ${(error as Error).message}`)
+  }
+}
+
+export function parseExpression(source: string, row = false): Expr {
   const tokens = tokenize(source)
   const depths = new WeakMap<Expr, number>()
   let pos = 0
@@ -109,9 +123,13 @@ export function parseExpression(source: string): Expr {
       if (token.text === "in") throw new ExprError(`unexpected "in" at ${token.at}`)
       if (!eat("(")) return { type: "name", name: token.text }
       if (!Object.hasOwn(ARITY, token.text)) throw new ExprError(`unknown function "${token.text}"${didYouMean(token.text, Object.keys(ARITY))}`)
+      if (row && NOT_IN_A_ROW.includes(token.text)) throw new ExprError(`${token.text}() cannot be used for each row; work it out before`)
       const args = list(")")
       const [min, max] = ARITY[token.text]!
       if (args.length < min || args.length > max) throw new ExprError(`${token.text}() takes ${min === max ? min : `${min} to ${max}`} argument(s), got ${args.length}`)
+      // A text written out is checked where it is written, not when it first runs.
+      const each = token.text === "sum_of" ? args[1]! : undefined
+      if (each?.type === "lit" && typeof each.value === "string") parseRow(each.value)
       return make({ type: "call", fn: token.text, args }, ...args)
     }
     if (token.text === "(") {

@@ -7,6 +7,7 @@ import { didYouMean } from "../def/check.ts"
 import { renderFile } from "../files/run.ts"
 import { makerOf } from "../catalog/families.ts"
 import { createRecord } from "../records/write.ts"
+import { isBlank } from "../records/fields.ts"
 import { prepareChild } from "../run/exec/flow.ts"
 import { renderValues } from "../run/exec/record.ts"
 import { fail, messageOf, type Outcome } from "../run/exec/outcome.ts"
@@ -243,6 +244,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
     stub: (node, at, scope) => answer(node, at.visit, scope),
     holdDue: true,
     anyRecord: !test.records,
+    noPerson: true,
   }
   engine = new Engine(options)
 
@@ -338,6 +340,8 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
       const names = ["id", "title", "status", "body", ...Object.keys(def.fields)]
       const unknown = wanted.flatMap(Object.keys).find((name) => !names.includes(name))
       if (unknown) trouble ??= `expect.records.${kind}: the kind has no field "${unknown}"${didYouMean(unknown, names)}`
+      // `''` expects an empty field, as it writes one.
+      for (const entry of wanted) for (const name of Object.keys(entry)) if (isBlank(Object.hasOwn(def.fields, name) ? def.fields[name] : undefined, entry[name])) entry[name] = null
       left[kind] = listRecords(root, kind, kinds).records
     }
     live?.done(root, engine.get(TOP)!, events.map((event) => hydrate(root, TOP, event)))
