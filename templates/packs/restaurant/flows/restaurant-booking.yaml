@@ -43,6 +43,7 @@ nodes:
       title: "{{ inputs.guest }}, {{ inputs.party }} on {{ day(inputs.day) }}"
       day: "{{ inputs.day }}"
       service: "{{ inputs.service }}"
+      sitting: "{{ or(nodes.make.output.id, nodes.sitting.output[0].id) }}"
       party: "{{ inputs.party }}"
       guest: "{{ inputs.guest }}"
       phone: "{{ inputs.phone }}"
@@ -65,6 +66,7 @@ nodes:
       status: waiting
       day: "{{ inputs.day }}"
       service: "{{ inputs.service }}"
+      sitting: "{{ or(nodes.make.output.id, nodes.sitting.output[0].id) }}"
       party: "{{ inputs.party }}"
       guest: "{{ inputs.guest }}"
       phone: "{{ inputs.phone }}"

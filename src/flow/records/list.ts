@@ -1,6 +1,6 @@
 // One question to the records, asked the same way by the command line and the web.
 import type { Json, LoadedKind } from "../types.ts"
-import { inputsRead, searchRecords, select, sortProblem, whereProblem } from "./query.ts"
+import { inputsRead, searchRecords, select, stillOpen, sortProblem, whereProblem } from "./query.ts"
 import { listRecords, pickKind, RecordError, type Listed } from "./store.ts"
 
 export type Ask = { kind?: string; where?: string; sort?: string; q?: string; limit?: number; /** What `inputs.<name>` in `where` reads; left out, `where` may not read inputs. */ inputs?: Record<string, Json> }
@@ -15,7 +15,7 @@ export function queryRecords(root: string, kinds: LoadedKind[], ask: Ask): Liste
   if (wrongSort) throw new RecordError("bad_sort", wrongSort)
   const { records, problems } = listRecords(root, ask.kind, kinds)
   // `when` only limits what is offered: with an input it reads still not chosen, everything is.
-  const where = given && ask.where !== undefined && !inputsRead(ask.where).every((name) => given[name] !== undefined && given[name] !== "") ? undefined : ask.where
+  const where = given && ask.where !== undefined && stillOpen(ask.where, given) ? undefined : ask.where
   const found = select(ask.q ? searchRecords(records, ask.q) : records, { where, sort: ask.sort, scope: { inputs: given ?? {} } as never }, defs)
   return { records: ask.limit === undefined ? found : found.slice(0, ask.limit), problems, total: found.length }
 }

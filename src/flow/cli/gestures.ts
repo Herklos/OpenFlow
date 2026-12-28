@@ -1,6 +1,7 @@
 // `decide`, `cancel`, `pause`, `resume`, `retry`. With a host they are gesture files; without one they are applied here.
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, sendGesture } from "../host/inbox.ts"
+import { notOffered } from "../records/inputs.ts"
 import { checkFields } from "../run/exec/human.ts"
 import { readNeeds, readRun } from "../run/index.ts"
 import { resendLine, resends, retryPlan } from "../run/items/resend.ts"
@@ -87,6 +88,9 @@ export const decide: Command = (context, argv) => {
     }))
   const checked = checkFields(need.request.fields, fields, need.request.options.find((o) => o.id === choice))
   if ("problem" in checked) throw new CliError(checked.problem)
+  // Asked here too: with no host the answer is only queued, and the refusal would reach nobody.
+  const left = notOffered(root, need.request.fields, checked.fields, target.inputs)
+  if (left) throw new CliError(`record_not_offered: field "${left.name}": ${left.message}`)
   // The visit makes a late answer stale instead of answering a question not yet asked.
   const gesture: Owned = {
     type: "decide", run: need.run, node: need.node, choice, visit: target.nodes[need.node]!.visit, by: "owner", fields,

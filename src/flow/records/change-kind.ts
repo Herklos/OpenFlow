@@ -95,6 +95,11 @@ export function applyKind(root: string, gesture: KindGesture, now: Date, by = "o
     const records = old ? listRecords(root, name, kinds).records : []
     if (old && old.prefix !== made.def.prefix && records.length) throw new RecordError("prefix_used", `${records.length} record(s) have ids that start with ${old.prefix}-, so the prefix stays`)
     checkMoves(old, made.def, moves)
+    // A `share_of` elsewhere names fields of this kind: renaming one must not leave that kind unreadable.
+    for (const other of draftKinds(root, { name, source })) {
+      if (other.def || other.name === name || !kinds.some((k) => k.name === other.name && k.def)) continue
+      throw new RecordError("invalid_kind", `kind "${other.name}" would no longer load: ${other.problems.map((p) => `${p.path}: ${p.message}`).join("; ")}`)
+    }
     const temp = `${path.slice(0, -".yaml".length)}.${randomBytes(6).toString("hex")}.tmp`
     try { writeFileSync(temp, source, { flag: "wx" }); renameSync(temp, path) } finally { rmSync(temp, { force: true }) }
     let changed = 0

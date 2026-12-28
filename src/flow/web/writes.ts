@@ -3,10 +3,11 @@ import { createHash, randomBytes } from "node:crypto"
 import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
-import { loadConfig, loadFlows, parseDomain } from "../def/index.ts"
+import { checkInputs, loadConfig, loadFlow, loadFlows, parseDomain } from "../def/index.ts"
 import { RECORD_ID } from "../records/fields.ts"
+import { notOffered } from "../records/inputs.ts"
 import { KIND_NAME } from "../records/kinds.ts"
-import { readRun } from "../run/index.ts"
+import { readNeeds, readRun } from "../run/index.ts"
 import { resendMessage, resends, retryPlan } from "../run/items/resend.ts"
 import { isEvalGesture, readEvalGesture } from "../evals/gesture.ts"
 import { gestureResult, hostStatus, sendGesture } from "../host/index.ts"
@@ -173,7 +174,7 @@ export function readGesture(value: unknown): HostGesture {
 const STATUS: Record<string, number> = {
   unknown_run: 404, unknown_flow: 404, unknown_node: 404,
   finished: 409, not_finished: 409, child_run: 409, run_exists: 409, not_reached: 409,
-  invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, out_of_range: 422, invalid_run: 422, no_node: 422,
+  invalid_flow: 422, invalid_inputs: 422, invalid_choice: 422, invalid_fields: 422, out_of_range: 422, record_not_offered: 422, invalid_run: 422, no_node: 422,
   unknown_record: 404, unknown_kind: 404, conflict: 409, linked: 409,
   resends_writes: 409,
   busy: 409, turns_exhausted: 409, not_chat: 422, invalid_text: 422,
@@ -194,8 +195,22 @@ function refuseResend(root: string, gesture: HostGesture) {
   if (writes.length) throw new HttpError(409, "resends_writes", resendMessage(writes), { writes })
 }
 
+function refuseNotOffered(root: string, gesture: HostGesture) {
+  if (gesture.type === "start") {
+    const def = loadFlow(root, loadConfig(root).config, gesture.flow)?.def
+    const left = def && notOffered(root, def.inputs, checkInputs(def, gesture.inputs ?? {}).inputs)
+    if (left) throw new HttpError(422, "record_not_offered", `inputs.${left.name}: ${left.message}`)
+  } else if (gesture.type === "decide") {
+    const need = readNeeds(root).find((n) => n.run === gesture.run && n.node === gesture.node && (gesture.index === undefined || n.index === gesture.index))
+    const left = need && notOffered(root, need.request.fields, (gesture.fields ?? {}) as Record<string, Json>, readRun(root, gesture.run)?.inputs ?? {})
+    if (left) throw new HttpError(422, "record_not_offered", `field "${left.name}": ${left.message}`)
+  }
+}
+
 async function apply(root: string, gesture: HostGesture): Promise<Reply> {
   refuseResend(root, gesture)
+  // With a host it says so itself.
+  if (!hostStatus(root).running) refuseNotOffered(root, gesture)
   // Queued, it would spend money whenever a host next starts.
   if (isEvalGesture(gesture.type) && !(await hostStatus(root)).running) {
     throw new HttpError(409, "no_host", "No host is running to evaluate. Start openflow up, then try again.")

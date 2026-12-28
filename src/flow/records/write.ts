@@ -5,16 +5,17 @@ import { dirname, join } from "node:path"
 import { didYouMean } from "../def/check.ts"
 import { equal } from "../def/expr-eval.ts"
 import type { Json, KindDef, LoadedKind } from "../types.ts"
-import { checkValue, isEmpty, linksOf, RECORD_ID } from "./fields.ts"
+import { checkValue, isBlank, isEmpty, linksOf, RECORD_ID } from "./fields.ts"
 import { forgottenIds } from "./forgotten.ts"
 import { changedFile, newFile, readBody, storedBody, type Source } from "./format.ts"
 import { addProblem, limitProblem } from "./limits/limits.ts"
+import { shareProblem, type Holding } from "./limits/share.ts"
 import { backlinks, linkProblem } from "./links.ts"
 import { followed, mergedLines } from "./merge/merged.ts"
 import { appendLog, changesBetween, logPath, MAX_NOTE, readLog, type LogEntry } from "./log.ts"
 import { fileNames, fit, getRecord, idNumber, kindDir, listRecords, MAX_RECORD_BYTES, pickKind, readRecordFile, recordPath, RecordError, relativeFile, type StoredRecord } from "./store.ts"
 
-export type Writer = { root: string; kinds: LoadedKind[]; by: string; now: Date; /** Kept in the history entries it writes. */ gesture?: string }
+export type Writer = { root: string; kinds: LoadedKind[]; by: string; now: Date; /** Kept in the history entries it writes. */ gesture?: string; /** Set by a merge: what is taken already stays, also past a `share_of`. */ over?: boolean }
 export type Values = { title?: Json; status?: Json; fields?: Record<string, Json>; body?: string }
 
 const bad = (message: string) => new RecordError("invalid_fields", message)
@@ -58,15 +59,24 @@ function checkFieldValues(writer: Writer, def: KindDef, fields: Record<string, J
   }
 }
 
+function checkShares(writer: Writer, def: KindDef, before: Holding | undefined, after: Holding) {
+  const wrong = writer.over ? undefined : shareProblem(writer.root, writer.kinds, def, before, after)
+  if (wrong) throw new RecordError(wrong.code, wrong.message)
+}
+
 /** The id itself, or the one it was merged into. */
 function current(root: string, kind: string, id: string): string {
   return followed(root, id, (one) => !!readRecordFile(recordPath(root, kind, one)))
 }
 
-/** A link given with an id that was merged away is written as the record it went into. */
-function followLinks(writer: Writer, def: KindDef, values: Values): Values {
+/**
+ * `''` empties a field that is no text. A link given with an id that was merged away is written as the record it went
+ * into.
+ */
+function asGiven(writer: Writer, def: KindDef, values: Values): Values {
   const turn = (fields: Record<string, Json>) => Object.fromEntries(Object.entries(fields).map(([name, value]) => {
     const spec = Object.hasOwn(def.fields, name) ? def.fields[name]! : undefined
+    if (isBlank(spec, value)) return [name, null]
     if (spec?.type !== "link" || !writer.kinds.some((k) => k.name === spec.kind && k.def)) return [name, value]
     const one = (id: Json) => (typeof id === "string" && RECORD_ID.test(id) ? current(writer.root, spec.kind, id) : id)
     return [name, Array.isArray(value) ? [...new Set(value.map(one))] : one(value)]
@@ -130,7 +140,7 @@ function read(root: string, def: KindDef, id: string): StoredRecord {
  */
 export function createRecord(writer: Writer, kind: string, values: Values, source?: Source, since = source?.visit ?? 1): StoredRecord {
   const def = pickKind(writer.kinds, kind)
-  values = followLinks(writer, def, values)
+  values = asGiven(writer, def, values)
   if (source) {
     const made = madeBefore(listRecords(writer.root, kind, writer.kinds).records, source, since) ?? mergedAway(writer, def, source, since)
     if (made) return made.source!.visit === source.visit && made.source!.run === source.run ? made : retake(writer, def, made, values)
@@ -150,6 +160,7 @@ export function createRecord(writer: Writer, kind: string, values: Values, sourc
   checkFieldValues(writer, def, { ...given.fields, ...fields })
   const title = checkTitle(isEmpty(given.title) && def.title_field !== "title" ? fields[def.title_field] : given.title)
   const status = isEmpty(given.status) ? def.statuses[0]!.id : checkStatus(def, given.status!)
+  checkShares(writer, def, undefined, { id: "", status, fields })
   const text = newFile({ title, status, now: writer.now.toISOString(), by: writer.by, source, fields, body: values.body ?? "" })
   kindDir(writer.root, kind)
   // A history left without its record keeps its id, so that no record takes over another's past.
@@ -209,7 +220,7 @@ function checkBase(root: string, def: KindDef, id: string, base: string | undefi
 export function updateRecord(writer: Writer, kind: string, id: string, values: Values, base?: string, source?: Source): StoredRecord {
   const def = pickKind(writer.kinds, kind)
   if (id.startsWith(`${def.prefix}-`)) id = current(writer.root, kind, id)
-  values = followLinks(writer, def, values)
+  values = asGiven(writer, def, values)
   checkBase(writer.root, def, id, base, values)
   const record = read(writer.root, def, id)
   const given = separate(values)
@@ -221,6 +232,8 @@ export function updateRecord(writer: Writer, kind: string, id: string, values: V
   const body = values.body === undefined || readBody(storedBody(values.body)) === record.body ? undefined : values.body
   const change = { title: title === record.title ? undefined : title, status: status === record.status ? undefined : status, fields, body }
   if (change.title === undefined && change.status === undefined && body === undefined && !Object.keys(fields).length) return record
+  const next = Object.fromEntries(Object.entries({ ...record.fields, ...fields }).filter(([, value]) => !isEmpty(value)))
+  checkShares(writer, def, record, { id, status: change.status ?? record.status, fields: next })
   const path = recordPath(writer.root, kind, id)
   const onDisk = readRecordFile(path) as { parts: Parameters<typeof changedFile>[0] }
   publishFile(path, changedFile(onDisk.parts, { ...change, now: writer.now.toISOString(), by: writer.by }, def), true)

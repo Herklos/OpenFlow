@@ -6,7 +6,7 @@ cases:
     nodes:
       order: { choice: sent, fields: { message: "Flour 20 kg" } }
     expect:
-      path: [low, mark, groups, order, sent, ordered]
+      path: [low, mark, suppliers, order, sent, ordered]
       outputs: { low: 2 }
       records: { kitchen-stock: [ { id: KSTK-1, status: on-order, ordered: 20 }, { id: KSTK-2, status: stocked }, { id: KSTK-3, status: on-order } ] }
   - name: not now keeps it in stock and does not ask again tomorrow

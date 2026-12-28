@@ -9,18 +9,18 @@ cases:
     expect:
       path: [sitting, last, open, make, taken, room, save]
       outputs: { result: booked TBK-2, places_left: 16 }
-      records: { table-booking: [ { id: TBK-1, type: sitting, places: 20 }, { id: TBK-2, status: booked, party: 4 } ] }
+      records: { table-booking: [ { id: TBK-1, type: sitting, places: 20 }, { id: TBK-2, status: booked, party: 4, sitting: TBK-1 } ] }
   - name: full service goes to the waiting list, cancelled bookings free their places
     now: 2027-03-01T10:00
     inputs: { day: "2027-03-05", service: dinner, party: 4, guest: A guest }
-    records: { table-booking: [ { title: Fri, type: sitting, day: "2027-03-05", service: dinner, places: 10 }, { title: One, day: "2027-03-05", service: dinner, party: 8 }, { title: Gone, day: "2027-03-05", service: dinner, party: 2, status: cancelled } ] }
+    records: { table-booking: [ { title: Fri, type: sitting, day: "2027-03-05", service: dinner, places: 10 }, { title: One, day: "2027-03-05", service: dinner, party: 8, sitting: TBK-1 }, { title: Gone, day: "2027-03-05", service: dinner, party: 2, status: cancelled, sitting: TBK-1 } ] }
     nodes:
       full: { choice: waiting }
     expect:
       path: [sitting, last, taken, room, full, waiting]
       skipped: [open, save]
       outputs: { places_left: 2 }
-      records: { table-booking: [ { id: TBK-4, status: waiting } ] }
+      records: { table-booking: [ { id: TBK-4, status: waiting, sitting: TBK-1 } ] }
   - name: not booked when there is no room and nobody answers otherwise
     now: 2027-03-01T10:00
     inputs: { day: "2027-03-05", party: 3, guest: A guest }
@@ -45,3 +45,10 @@ cases:
     expect:
       outputs: { result: "not booked: that day has passed" }
       skipped: [last, save]
+  - name: the last table can be taken, and a no-show gives its places back
+    now: 2027-03-01T10:00
+    inputs: { day: "2027-03-05", service: dinner, party: 2, guest: A guest }
+    records: { table-booking: [ { title: Fri, type: sitting, day: "2027-03-05", service: dinner, places: 10 }, { title: One, day: "2027-03-05", service: dinner, party: 8, sitting: TBK-1 }, { title: Never came, day: "2027-03-05", service: dinner, party: 4, status: no-show, sitting: TBK-1 } ] }
+    expect:
+      outputs: { result: booked TBK-4, places_left: 0 }
+      records: { table-booking: [ { id: TBK-4, status: booked, party: 2, sitting: TBK-1 } ] }

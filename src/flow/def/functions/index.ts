@@ -115,6 +115,20 @@ function group(items: Json[], key: Json): Json {
   return Object.fromEntries(groups)
 }
 
+/** As `group_by`, kept as a list: `item.key` is the value itself, and nothing and empty text are one group. */
+function groups(items: Json[], key: Json): Json {
+  const found = new Map<string, { key: Json; items: Json[] }>()
+  for (const item of items) {
+    const value = pick(item, key)
+    const one = value === "" ? null : value
+    const name = canonical(one)
+    const group = found.get(name)
+    if (group) group.items.push(item)
+    else found.set(name, { key: one, items: [item] })
+  }
+  return [...found.values()]
+}
+
 const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   sum: ([x]) => finite(numbers("sum", x!).reduce((total, n) => total + n, 0)),
   avg: ([x]) => {
@@ -136,6 +150,7 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   unique: ([x]) => [...new Map(list("unique", x!).map((item) => [canonical(item), item])).values()],
   sort_by: ([x, key = null]) => [...list("sort_by", x!)].sort((a, b) => compare(pick(a, key), pick(b, key))),
   group_by: ([x, key]) => group(list("group_by", x!), key!),
+  groups: ([x, key]) => groups(list("groups", x!), key!),
   range: ([x]) => {
     const n = num("range", x!)
     if (!Number.isInteger(n) || n < 0 || n > MAX_ITEMS) throw new ExprError(`range() takes a whole number from 0 to ${MAX_ITEMS}`)
@@ -154,7 +169,7 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   count: ([x, key, value]) => list("count", x!).filter((item) => equal(pick(item, key!), value!)).length,
   or: (args) => args.find((x) => x !== null && x !== "" && !(Array.isArray(x) && !x.length)) ?? null,
   money: ([x, currency]) => (x === null || x === "" ? null : money(num("money", x!), currency!)),
-  lines: ([x, template]) => lines(list("lines", x!), format(template!), pick),
+  lines: ([x, template], scope) => lines(list("lines", x!), format(template!), pick, zoneOf(scope)),
   md_table: ([x, columns]) => mdTable(list("md_table", x!), columns === undefined ? undefined : list("md_table", columns).map(format)),
   cited: ([x, passages]) => cited(format(x!), list("cited", passages!)),
   values: ([x]) => (isObject(x) ? bounded("values", Object.values(x)) : []),

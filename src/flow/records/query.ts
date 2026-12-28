@@ -37,6 +37,20 @@ export function whereProblem(where: string, defs: KindDef[], inputs?: string[]):
   }
 }
 
+/** An input that `where` reads and that is not chosen yet can not rule a record out. */
+export const stillOpen = (where: string, inputs: Record<string, Json>): boolean =>
+  inputsRead(where).some((name) => inputs[name] === undefined || inputs[name] === "")
+
+/** Whether the `when` of a record field offers this record: one answer for the lists and for the check. */
+export function offered(when: string | undefined, record: StoredRecord, inputs: Record<string, Json>): boolean {
+  if (when === undefined) return true
+  try {
+    return stillOpen(when, inputs) || truthy(evaluate(when, { inputs, record: recordView(record) }))
+  } catch {
+    return false
+  }
+}
+
 export const SORT_KEYS = ["id", "title", "status", "created_at", "updated_at"]
 
 export const sortProblem = (sort: string, defs: KindDef[]): string | undefined => {

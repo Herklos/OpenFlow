@@ -12,20 +12,20 @@ nodes:
     where: "record.status == 'stocked' && record.lowest != null && record.quantity != null && record.quantity <= record.lowest && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
     sort: supplier
   mark: { type: record, action: update, kind: kitchen-stock, record: "{{ item.id }}", for_each: { items: nodes.low.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
-  groups: { type: set, values: { list: "{{ values(group_by(nodes.low.output, 'fields.supplier')) }}" } }
+  suppliers: { type: set, values: { list: "{{ groups(nodes.low.output, 'fields.supplier') }}" } }
   order:
     type: human
-    for_each: { items: nodes.groups.output.list, max_parallel: 20 }
+    for_each: { items: nodes.suppliers.output.list, max_parallel: 20 }
     prompt: |
-      Order from {{ or(item[0].fields.supplier, 'no supplier named') }}. What is left:
-      {{ lines(item, '{id} {title}: left {fields.quantity|not counted} {fields.unit}, usual order {fields.order_quantity|not set}') }}
+      Order from {{ or(item.key, 'no supplier named') }}. What is left:
+      {{ lines(item.items, '{id} {title}: left {fields.quantity|not counted} {fields.unit}, usual order {fields.order_quantity|not set}') }}
       Edit the order, send it yourself, then say so.
     fields:
-      message: { type: string, title: The order, format: multiline, default: "{{ lines(item, '{title}: {fields.order_quantity|how many?} {fields.unit}') }}" }
+      message: { type: string, title: The order, format: multiline, default: "{{ lines(item.items, '{title}: {fields.order_quantity|how many?} {fields.unit}') }}" }
     options:
       - { id: sent, label: I sent this order, requires: [message] }
       - { id: later, label: Not now, recommended: true }
-  sent: { type: set, for_each: { items: nodes.groups.output.list }, values: { ids: "{{ nodes.order.output[index].choice == 'sent' ? join(pluck(item, 'id'), ' ') : '' }}" } }
+  sent: { type: set, for_each: { items: nodes.suppliers.output.list }, values: { ids: "{{ nodes.order.output[index].choice == 'sent' ? join(pluck(item.items, 'id'), ' ') : '' }}" } }
   ordered:
     type: record
     action: update
@@ -64,7 +64,7 @@ nodes:
       asked_on: "{{ null }}"
       chased_on: "{{ null }}"
 edges:
-  - low -> mark -> groups -> order -> sent -> ordered
+  - low -> mark -> suppliers -> order -> sent -> ordered
   - due -> chase -> arrived -> receive
 outputs:
   low: len(nodes.low.output)

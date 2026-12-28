@@ -14,6 +14,13 @@ export const isEmpty = (value: Json | undefined): boolean => value === undefined
 /** Says nothing, for a field the kind does not list: nobody has to look at it. */
 export const isNothing = (value: Json | undefined): boolean => isEmpty(value) || value === "" || (Array.isArray(value) && !value.length)
 
+/** `''` in a link, a number, a yes/no, a date or a choice says nothing: the field is empty. A text keeps it. */
+export function isBlank(spec: FieldSpec | undefined, value: Json | undefined): boolean {
+  if (value !== "" || !spec) return false
+  if (spec.type === "link" || spec.type === "number" || spec.type === "boolean") return true
+  return spec.format === "date" || spec.format === "datetime" || (!!spec.enum && !spec.enum.includes(""))
+}
+
 const linkProblem = (value: Json): string | undefined =>
   typeof value === "string" && RECORD_ID.test(value) ? undefined : "must be a record id such as INV-1"
 

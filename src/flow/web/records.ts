@@ -1,5 +1,4 @@
 // GET /api/flow/kinds, /records and /records/:id.
-import { evaluate, truthy } from "../def/expr-eval.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
 import { RECORD_ID } from "../records/fields.ts"
 import { loadKinds } from "../records/kinds.ts"
@@ -7,7 +6,7 @@ import { backlinks, refsOf } from "../records/links.ts"
 import { historyOf, readLog, type HistoryEntry } from "../records/log.ts"
 import { queryRecords } from "../records/list.ts"
 import { handleMerge } from "../records/merge/web.ts"
-import { inputsRead, recordView } from "../records/query.ts"
+import { offered } from "../records/query.ts"
 import { listRecords, getRecord, kindOfId, RecordError, type StoredRecord } from "../records/store.ts"
 import { fullRun } from "../screens/data.ts"
 import type { Json, InputSpec } from "../types.ts"
@@ -65,7 +64,7 @@ function startable(root: string, kind: string, records: StoredRecord[]): (Record
     const found = specs.find(([, spec]) => spec.kind === kind)
     if (!found) continue
     const given = Object.fromEntries(specs.flatMap(([input, spec]) => (spec.default === undefined ? [] : [[input, spec.default]])))
-    const takes = records.filter((record) => !record.broken && holds(found[1].when, record, given)).map((record) => record.id)
+    const takes = records.filter((record) => !record.broken && offered(found[1].when, record, given)).map((record) => record.id)
     if (takes.length) out.push({ name, input: found[0], takes, ...(def.title ? { title: def.title } : {}), ...(def.description ? { description: def.description } : {}) })
   }
   return out
@@ -77,17 +76,6 @@ export function kindFlows(root: string, name: string, query: URLSearchParams): K
   if (!kinds.some((k) => k.name === name && k.def)) throw new HttpError(404, "unknown_kind", `There is no kind ${name.slice(0, 80)}.`)
   const ids = new Set((query.get("ids") ?? "").split(",").filter(Boolean))
   return { flows: startable(root, name, listRecords(root, name, kinds).records.filter((r) => ids.has(r.id))), at_once: loadConfig(root).config.max_runs }
-}
-
-function holds(when: string | undefined, record: StoredRecord, inputs: Record<string, Json>): boolean {
-  if (when === undefined) return true
-  try {
-    // What is not chosen yet can not rule a flow out.
-    if (inputsRead(when).some((name) => inputs[name] === undefined)) return true
-    return truthy(evaluate(when, { inputs, record: recordView(record) }))
-  } catch {
-    return false
-  }
 }
 
 /** The values a change had before and after, as records, so that their links are named too. */

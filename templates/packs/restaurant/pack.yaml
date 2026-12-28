@@ -1,5 +1,5 @@
 name: restaurant
-version: "1.0.0"
+version: "1.1.0"
 title: Restaurant
 description: Table bookings that cannot oversell a service, kitchen stock and supplier orders you approve, allergen questions answered from the dish record only, daily checks and incidents. Not food safety or legal advice; ranges and allergens are what you wrote.
 field: hospitality

@@ -100,7 +100,7 @@ inputs:
 
 `unit` is otherwise a word after the number (kg, pages). An unknown format, one that does not suit the type, and `items` without `format: list` are errors. Table columns, board card values and `documents` screens take looks too.
 
-`kind: <kind>` on a run input or a human field (with `type: string`) means the value is the id of a record of that kind: `candidate: { type: string, title: Candidate, kind: candidate, when: "record.status == 'interview'", required: true }`. The page then offers a list to pick from, the record's page offers the flows that take it, and a value that names no record is refused when a run starts (also from a subflow or a webhook) or a question is answered. `when`, over `record` and `inputs.<name>` (the other inputs; in a human field the run's inputs), only limits what is offered: a flow still checks the status itself. `GET /api/flow/records?where=…&inputs=<JSON of the values chosen>` applies it; while an input it reads is not chosen, everything of the kind is offered. In `openflow test` a case without `records` may name any id.
+`kind: <kind>` on a run input or a human field (with `type: string`) means the value is the id of a record of that kind: `candidate: { type: string, title: Candidate, kind: candidate, when: "record.status == 'interview'", required: true }`. The page then offers a list to pick from, the record's page offers the flows that take it, and a value that names no record is refused when a run starts (also from a subflow or a webhook) or a question is answered. `when`, over `record` and `inputs.<name>` (the other inputs; in a human field the run's inputs), limits what is offered. A person who starts a run or answers, from the command line or the page, with a record it leaves out is refused with `record_not_offered`; triggers, agents, rules and flows that call flows are not held to it, so a flow that may be started by those still checks the status itself. A kind that does not load is named as such by the flow that uses it. `GET /api/flow/records?where=…&inputs=<JSON of the values chosen>` applies it; while an input it reads is not chosen, everything of the kind is offered. In `openflow test` a case without `records` may name any id.
 
 An empty string given to an optional number, `date`, `datetime` or `kind` run input counts as not given (its default applies). A format does not change which values are valid, with one rule: a `date` (`YYYY-MM-DD`, a real day), `datetime` (ISO 8601 such as `2026-03-01T14:30`, a zone is optional), `email` or `url` (`http` or `https`) given as a run input (also by a subflow node or a trigger), a default, an `enum` value or a human field must be written as one. An optional value may be empty. `items` are suggestions and are not enforced. An agent's output is checked for `date`, `datetime`, `email` and `url` with its schema (an optional field may be empty), so the model is asked again before a record refuses the value; script, `tool` and `http` outputs are not. In the output contract put in an agent's prompt, `format` and `unit` are turned into words in `description` (`due` above would read `YYYY-MM-DD`), so the schema stays plain JSON Schema.
 
@@ -131,6 +131,8 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `sum(list)`, `avg(list)`, `min(list or a, b, ...)`, `max(...)` | nulls are left out; `avg`, `min` and `max` of nothing are `null`; `min` and `max` also take texts |
 | `round(x, places)`, `abs(x)`, `number(text)` | `round` goes half away from zero, 0 to 10 places; `number` of empty text is `null` |
 | `pluck(list, key)`, `where(list, key, value)`, `sort_by(list, key)`, `group_by(list, key)` | `key` may be a dotted path; `group_by` gives a map of lists; `sort_by` without a key sorts the items, nulls last |
+| `sum_of(rows, 'qty * price')` | the sum of an expression over the rows, which names their keys (`fields.party`); rows where it gives nothing are left out, a text is an error (`number()`). The expression reads nothing but the row, and takes no `sum_of`, `range` or `matches` |
+| `groups(list, 'key')` | `[{key, items}]` in the order met, so that under `for_each` there is `item.key`; what has no key is one group, whose `key` is `null` |
 | `unique(list)`, `concat(a, b, ...)`, `range(n)`, `merge(a, b, ...)`, `values(map)` | a later map wins in `merge`; `range(3)` is `[0, 1, 2]` |
 | `replace(text, from, to)`, `slug(text)` | every occurrence; `slug` gives `deja-vu-again` |
 | `or(a, b, ...)` | the first that is not `null`, empty text or an empty list |
@@ -138,7 +140,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `md_table(rows)`, `md_table(rows, columns)` | a list of maps as a Markdown table, for a document |
 | `is_workday(d)`, `add_workdays(d, n)`, `workdays_between(a, b)` | by `calendar:` of the config (else Monday to Friday); `add_workdays` keeps the time of day, and `workdays_between` counts after `a` up to `b`, so it undoes it |
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
-| `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026`, `{name|none}` what to write for an empty one |
+| `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026`, `{starts:time}` as `5 Mar 2026, 14:30` (a day without a time has none), `{name|none}` what to write for an empty one |
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
 | `matches(kind, {email, phone, name})` | the records that may be about that person, see One person in two records |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
@@ -594,7 +596,7 @@ fields:
   order: { type: link, kind: order }          # many: true for a list of ids
 ```
 
-A field is declared like an input, or is a `link` (with a `title` if you like). `id`, `kind`, `title`, `status`, `body`, `created_at`, `updated_at`, `updated_by`, `fields` and `hash` are taken. A new record gets the first status. With `title_field: name`, a record without a `title` takes that field. `deadline: true` on a field with `format: date` or `datetime` says that an open record should not pass that day: the page then shows it as late. `openflow validate` checks kinds, with line numbers.
+A field is declared like an input, or is a `link` (with a `title` if you like). `''` in a link, a number, a yes/no, a date or an enum field is an empty field, in a node, an import and the page; a text keeps `''`. In a node, a template that gives `''` there gives nothing, so the field stays as it is, and a `''` written in the flow empties it. `id`, `kind`, `title`, `status`, `body`, `created_at`, `updated_at`, `updated_by`, `fields` and `hash` are taken. A new record gets the first status. With `title_field: name`, a record without a `title` takes that field. `deadline: true` on a field with `format: date` or `datetime` says that an open record should not pass that day: the page then shows it as late. `openflow validate` checks kinds, with line numbers.
 
 A record is `.flows/records/<kind>/<id>.md`: front matter with `title`, `status`, `created_at`, `updated_at`, `updated_by` and `fields`, then the body in Markdown. Ids are `INV-1`, `INV-2`: the next free number. A change edits only what changed, so key order, comments and the body stay as they were. Links are checked when written, and a record that others link to cannot be deleted. A file edited by hand that no longer fits its kind is listed as a problem with its line and is never repaired in silence; the others are still read. A flow does not get such a record from `get` or `find`. Symbolic links are not followed.
 
@@ -612,7 +614,7 @@ Only the host writes them: through a `record` node, or through the `record` gest
 | --- | --- | --- |
 | `create` | `fields`, `body`, `key` | the record; with `key` also `created` |
 | `update` | `record`, `fields`, `body`, `add` | the record; `fields` are merged, a written `null` removes one, a template that gives nothing changes nothing |
-| `get` | `record`, `required` | the record, or `null` when there is none; with `required: true` a missing one fails with `unknown_record` |
+| `get` | `record`, `required` | the record, or `null` when there is none (an empty id too); with `required: true` a missing one fails with `unknown_record` |
 | `find` | `where`, `sort`, `limit` (100) | a list |
 | `delete` | `record` | `{id, deleted}` |
 | `note` | `record`, `text` | the record; the text is added to its history |
@@ -626,6 +628,18 @@ Only the host writes them: through a `record` node, or through the `record` gest
 fields:
   quantity: { type: number, min: 0 }
 ```
+
+### A share of another record
+
+```yaml
+# .flows/kinds/booking.yaml
+statuses: [booked, waiting, cancelled]
+fields:
+  sitting: { type: link, kind: sitting }     # sitting has `places: { type: number }`
+  party: { type: number, share_of: { link: sitting, field: places, except: [waiting, cancelled] } }
+```
+
+The `party` of all bookings of one sitting, those with a status in `except` left out, never passes the `places` of that sitting. It is checked where a record is written (`create`, `update`, `add`, `record set`, import, the page), under the same lock, so two runs cannot both take the last place; a write past it fails with `out_of_range`, names what is left and writes nothing. A change that lowers or leaves what a record takes is always allowed, also when the total is over; leaving an `except` status takes it again. A linked record without the number sets no limit, and `places` may be lowered below what is taken: then nothing more fits. A record without the link takes no share. `merge` is never refused for it, since both were taken: it says what is over. A record of the kind that cannot be read, or whose share is not a number, stops further takes until it is put right. `link` names a link field (not `many`) of the kind, `field` a number field of the linked kind.
 
 `create` with `key: <field>` (one that `fields` gives, or `title`) looks for a record with the same value, text compared without case or surrounding space. When there is one it is updated as `update` does, with every other field given (a `status` among them too), and `created` is false; the key field stays as written there. Else one is made and `created` is true. An empty key fails the node. When several records have it the oldest is updated and the node's log names the others.
 
