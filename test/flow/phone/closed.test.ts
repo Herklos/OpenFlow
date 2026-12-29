@@ -8,6 +8,7 @@ import { privatePaths } from "../../../src/flow/connect/secrets.ts"
 import { loadConfig } from "../../../src/flow/def/index.ts"
 import { copyProject } from "../../../src/flow/dry/copy.ts"
 import { collect } from "../../../src/flow/ops/archive.ts"
+import plugin from "../../../src/flow/plugin.ts"
 import { leadsInto } from "../../../src/flow/files/real.ts"
 import { startHost } from "../../../src/flow/host/index.ts"
 import { phoneDir, phonePaths } from "../../../src/flow/phone/place.ts"
@@ -60,6 +61,18 @@ test("a link does not lead a file tool into .flows", () => {
   symlinkSync("loop", join(p.root, "loop"))
   for (const path of ["x/phone/phones.json", "x/other/new", "y", "loop/a", ".flows/a"]) assert.ok(leadsInto(join(p.root, path), [flows]), path)
   for (const path of ["a.txt", "new/deep/a.txt", ".flowsy"]) assert.ok(!leadsInto(join(p.root, path), [flows]), path)
+})
+
+test("opencode's file tools are refused the list, and folders that hold it", async () => {
+  const p = project({})
+  p.write("a.txt", "a")
+  let hook!: (e: unknown) => Promise<void>
+  const any = new Proxy({}, { get: () => async () => {} })
+  await (plugin as any).setup({ location: { directory: p.root }, tool: { transform: async () => {}, hook: async (_: string, f: typeof hook) => { hook = f } }, shell: any, permission: any, session: any, agent: any })
+  for (const [tool, input] of [["read", { path: ".flows/state/phone/phones.json" }], ["grep", { pattern: "x", path: ".flows/state" }], ["grep", { pattern: "x", include: ".flows/**" }]] as const) {
+    await assert.rejects(async () => hook({ tool, input }), /private/, JSON.stringify(input))
+  }
+  for (const [tool, input] of [["read", { path: "a.txt" }], ["grep", { pattern: "x" }], ["read", { path: ".flows/config.yaml" }], ["glob", { pattern: "src/state/**" }]] as const) await hook({ tool, input })
 })
 
 test("while phones are on, what commands Tailscale is shut too", () => {

@@ -150,7 +150,10 @@ export default {
       if (!existsSync(flowsDir)) return
       const paths = fileToolPaths(e.input).map((p) => resolve(locationDir, p))
       if (FILE_READ_TOOLS.has(e.tool)) {
-        if (paths.some((p) => leadsInto(p, privatePaths(root)))) throw refusal("protected_path", "This file is private to the person who runs OpenFlow.")
+        // A search looks below its folder, so `.flows/state` is refused with what it holds; elsewhere hidden folders are passed over.
+        const shut = [...privatePaths(root), ...(e.tool === "read" ? [] : [join(flowsDir, "state")])]
+        const { include, glob } = (e.input ?? {}) as Record<string, unknown>
+        if ([include, glob].some((one) => typeof one === "string" && /\.flows\/(\*|state)/.test(one)) || paths.some((p) => leadsInto(p, shut))) throw refusal("protected_path", "This file is private to the person who runs OpenFlow.")
       } else if (writesProtected(locationDir, [flowsDir, join(locationDir, ".flows")], e.tool, e.input) || (FILE_TOOLS.has(e.tool) && paths.some((p) => leadsInto(p, [flowsDir, join(locationDir, ".flows")]))))
         throw refusal("protected_path", ".flows/ changes only through flow_* tools and by people.")
     })

@@ -7,14 +7,15 @@ import { keepDoor } from "../phone/keep.ts"
 import { startFlowWeb } from "../web/server.ts"
 import { CliError, parse, projectConfig, projectRoot, USAGE, version, whole, type Command, type Context } from "./common.ts"
 
+// A closed terminal window too: the address of the phones must not outlive us.
+const ENDS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
+
 const stopped = () => new Promise<void>((resolve) => {
   const done = () => {
-    process.off("SIGINT", done)
-    process.off("SIGTERM", done)
+    for (const name of ENDS) process.off(name, done)
     resolve()
   }
-  process.on("SIGINT", done)
-  process.on("SIGTERM", done)
+  for (const name of ENDS) process.on(name, done)
 })
 
 async function serve(context: Context, argv: string[], name: "up" | "web"): Promise<number> {
@@ -22,6 +23,7 @@ async function serve(context: Context, argv: string[], name: "up" | "web"): Prom
   const args = parse(argv, spec, 0, 0, USAGE[name])
   const root = projectRoot(context.cwd)
   const port = whole(args.text("port"), "--port") ?? projectConfig(root).web.port
+  const signal = stopped()
   let host: Host | undefined
   let door: Awaited<ReturnType<typeof keepDoor>> | undefined
   if (name === "up") {
@@ -32,7 +34,6 @@ async function serve(context: Context, argv: string[], name: "up" | "web"): Prom
     const { config } = loadConfig(root)
     for (const warning of uncovered(root, config, loadFlows(root, config))) context.err(`warning: ${warning}`)
   }
-  const signal = stopped()
   let web: Awaited<ReturnType<typeof startFlowWeb>> | undefined
   try {
     if (!args.flag("no-web")) {

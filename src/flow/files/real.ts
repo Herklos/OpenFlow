@@ -15,13 +15,14 @@ function real(path: string, left = 40): string {
   return real(resolve(dirname(at), to), left - 1)
 }
 
-/** Whether `path` is one of `dirs` or in one. What cannot be followed counts as inside. */
+/** Whether `path` is one of `dirs` or in one. A path that cannot be followed counts as inside. */
 export function leadsInto(path: string, dirs: string[]): boolean {
-  try {
-    const at = real(path)
-    return dirs.some((dir) => {
-      const own = real(dir)
-      return at === own || at.startsWith(own + sep)
-    })
-  } catch { return true }
+  let at: string
+  try { at = real(path) } catch { return true }
+  return dirs.some((dir) => {
+    let own = resolve(dir)
+    // One we may not look at is compared as written.
+    try { own = real(dir) } catch { /* as written */ }
+    return at === own || at.startsWith(own + sep)
+  })
 }

@@ -7,13 +7,13 @@ import { gestureResult, hostStatus, sendGesture } from "../host/index.ts"
 import type { Json } from "../types.ts"
 import { errorReply, HttpError, ok, readJson, SECURITY, sendJson, sendJsonAndDrain, type Reply } from "../web/http.ts"
 import { isLoopbackAddr } from "../../web/remote/host.ts"
-import { closeAddress, openAddress, tailscaleQuick, whose, type Exec } from "./network.ts"
+import { closeAddress, NetworkError, openAddress, tailscaleQuick, whose, type Exec } from "./network.ts"
 import { PAGE } from "./page/index.ts"
 import { checkPasskey, newPasskey, PasskeyError, type Expected } from "./passkey.ts"
 import { pushAddress, pushKey } from "./push.ts"
 import type { Given } from "./ahead.ts"
 import { questions, refusal, setsOff, type PhoneQuestion } from "./questions.ts"
-import { addPhone, changePhones, phoneOf, readPhones, removePhone, takeCode, type Phone, type PhoneState } from "./store.ts"
+import { addPhone, changePhones, phoneOf, readPhones, removePhone, takeCode, usePort, type Phone, type PhoneState } from "./store.ts"
 
 export const COOKIE = "__Host-openflow-phone"
 const ASK_MS = 120_000
@@ -198,6 +198,7 @@ export function createDoor({ root, log = () => {}, now = Date.now, exec = tailsc
   let server: Server | undefined
   let port: number | undefined
   let host: string | undefined
+  let served = false
   let looked = 0
   let said = ""
   const say = (line: string) => { if (line !== said) log(line); said = line }
@@ -222,57 +223,55 @@ export function createDoor({ root, log = () => {}, now = Date.now, exec = tailsc
     server = fresh
     port = (fresh.address() as AddressInfo).port
   }
-  /** The address goes first, so that no other program can take the port while phones still come to it. */
-  const shut = async () => {
+  /** The address goes first: while it may lead here the port is kept, so that no other program can take it. */
+  const shut = async (anyway = false) => {
     const old = server
     if (!old) return
-    try { closeAddress(exec, host!, port!) } catch (e) { log(`phone: the address stays open: ${(e as Error).message}`) }
     changePhones(root, (state) => { if (state.open === process.pid) delete state.open })
+    try { await closeAddress(exec, host!, [port!]) } catch (e) {
+      const { message } = e as Error
+      if (!anyway) throw new NetworkError(`the address is not closed yet: ${message}`)
+      log(`phone: THE ADDRESS IS STILL OPEN AND LEADS TO A PORT THAT NOBODY HOLDS (${message}). Run openflow phone off, or start openflow up again`)
+    }
     server = port = undefined
+    served = false
+    looked = 0
     await new Promise<void>((done) => { old.close(() => done()); old.closeAllConnections() })
   }
-  /** The port is ours before the address leads to it. */
-  const open = async (state: PhoneState) => {
-    await listen()
-    host = state.host!
-    try {
-      // Written first: a host that dies here leaves an address that the next one knows as its own.
-      changePhones(root, (fresh) => { fresh.port = port })
-      openAddress(exec, host, port!, state.port)
-      changePhones(root, (fresh) => { fresh.open = process.pid })
-      say(`phone: https://${host}`)
-    } catch (e) {
-      await shut()
-      changePhones(root, (fresh) => { fresh.port = state.port })
-      throw e
+  /** The port is ours before the address leads to it. A try that failed keeps the port and goes on next time. */
+  const look = async (state: PhoneState) => {
+    if (!server) {
+      await listen()
+      host = state.host!
+      usePort(root, port!)
     }
+    const whom = await whose(exec, host!, port!)
+    if (served && whom === "other") return taken()
+    if (whom !== "ours") await openAddress(exec, host!, port!, state.ports)
+    served = true
+    changePhones(root, (fresh) => { if (fresh.on) fresh.open = process.pid })
+    say(`phone: https://${host}`)
   }
   /** Somebody else's page at our address may have been signed at, so nothing a phone holds counts any more. */
   const taken = async () => {
     changePhones(root, (state) => { state.on = false; state.phones = []; delete state.code })
-    await shut()
     say("phone: THE ADDRESS OF YOUR PHONES LED ELSEWHERE, OR WAS OPEN TO THE INTERNET. It is off now and every phone is removed. See tailscale serve status, and what ran lately; then clear the page's data on the phone and pair again")
+    await shut()
   }
 
   return {
     /** Opens or shuts the door as the command left it, and looks after the address. */
     async tick() {
       const state = readPhones(root)
-      if (server && (!state.on || state.host !== host)) {
-        await shut()
-        looked = 0
-        if (!state.on) say("phone: off")
-      }
-      if (!state.on) looked = 0
-      if (!state.on || (looked && Date.now() - looked < LOOK_MS)) return
-      looked = Date.now()
       try {
-        if (!server) return await open(state)
-        const whom = whose(exec, host!, port!)
-        if (whom === "other") return await taken()
-        if (whom === "nobody") openAddress(exec, host!, port!)
+        if (server && (!state.on || state.host !== host)) {
+          await shut()
+          if (!state.on) say("phone: off")
+        }
+        if (!state.on || (looked && Date.now() - looked < LOOK_MS)) return
+        try { await look(state) } finally { looked = server ? Date.now() : 0 }
       } catch (e) { say(`phone: ${(e as Error).message}`) }
     },
-    close: shut,
+    close: () => shut(true),
   }
 }

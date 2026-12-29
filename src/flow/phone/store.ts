@@ -26,6 +26,8 @@ export type PhoneState = {
   login?: string
   /** The port the door has, or had last: another one each time, so that no program waits on it. */
   port?: number
+  /** Ports the address may still lead to, should a program of ours have died. */
+  ports?: number[]
   /** The process whose door is open and answers at the address. */
   open?: number
   code?: { digest: string; salt: string; expires: number; failures: number }
@@ -89,6 +91,10 @@ const expired = (phone: Phone, now: number) => {
 }
 /** Those that may still be used. */
 export const livePhones = (state: PhoneState, now = Date.now()) => state.phones.filter((phone) => !expired(phone, now))
+
+/** Kept before the address leads there. */
+export const usePort = (root: string, port: number) =>
+  changePhones(root, (state) => { Object.assign(state, { port, ports: [...(state.ports ?? []).slice(-19), port] }) })
 
 export function newCode(root: string, now = Date.now()): string {
   const code = generatePairCode()

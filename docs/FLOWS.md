@@ -1176,7 +1176,9 @@ These stay at the desk: conversations, steps that were cut off, a question with 
 
 A phone that is not used for 30 days is taken out. The list is in `.flows/state/phone/`: sandboxed scripts can neither read nor change it, agents' file tools are refused it, and a backup leaves it out. While it is on, they are kept from the `tailscale` command too where that is possible.
 
-`openflow up` looks every 15 seconds that the address still leads to it. If it leads elsewhere, or was opened to the internet, everything is turned off, every phone is removed, and `up` says so: another page at that address could have had a phone confirm something else than it showed. Clear the page's data on the phone before you pair it again. After `up` was killed (not stopped), start it again or run `openflow phone off`: until then the address leads to a port that nobody holds.
+One project at a time can be reached from a phone.
+
+`openflow up` looks every 15 seconds that the address still leads to it, and to nothing beside it. If it leads elsewhere, or was opened to the internet, everything is turned off, every phone is removed, and `up` says so: another page at that address could have had a phone confirm something else than it showed. Clear the page's data on the phone before you pair it again. After `up` was killed (not stopped), start it again or run `openflow phone off`: until then the address leads to a port that nobody holds.
 
 If you lose a phone, `openflow phone remove` it, and take it out of your Tailscale network. [docs/THREAT_MODEL.md](THREAT_MODEL.md) says what is defended and what is not.
 

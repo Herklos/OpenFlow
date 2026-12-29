@@ -7,7 +7,7 @@ export const phoneDir = (root: string) => join(root, ".flows", "state", "phone")
 export const PHONE_FILES = "*.flows/state/phone/*"
 
 /** What commands Tailscale: who reaches it can point our address at a page of their own. */
-const network = () => ["/run/tailscale", "/Library/Tailscale", "/Applications/Tailscale.app", join(homedir(), "Library/Group Containers/io.tailscale.ipn.macos")]
+const network = () => ["/run/tailscale", "/var/run/tailscaled.socket", "/Library/Tailscale", "/Applications/Tailscale.app", join(homedir(), "Library/Group Containers/io.tailscale.ipn.macos")]
 
 /** Shut to agents, scripts and converters. The folder is made first: a sandbox can only hide what is there when it starts. */
 export function phonePaths(root: string): string[] {

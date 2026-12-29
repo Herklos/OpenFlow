@@ -3,6 +3,7 @@ import { possible } from "../def/auto/due.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
 import { unsafe } from "../rules/effects.ts"
 import { callers, flowMap } from "../rules/judge.ts"
+import { loadRules, type Rule } from "../rules/load.ts"
 import { checkFields } from "../run/exec/human.ts"
 import { readRun } from "../run/index.ts"
 import type { FlowDef, FlowEdge, FlowNode, HumanRequest, Json } from "../types.ts"
@@ -13,11 +14,12 @@ export type Ahead = { effect?: string; then?: string }
 
 const UNKNOWN: Ahead = { then: "OpenFlow cannot tell what this sets off." }
 
-/** Loops too: an answer often sends the work round again. */
-function walk(def: FlowDef, first: FlowEdge[]): FlowNode[] {
-  const asks = new Set(def.nodes.filter((n) => n.type === "human" && !n.on_due).map((n) => n.id))
+/** Up to a question that surely waits for a person: no date, list or rule answers it. Loops too: an answer often sends the work round again. */
+function walk(def: FlowDef, first: FlowEdge[], rules: Rule[]): FlowNode[] {
+  const asks = new Set(def.nodes.filter((n) => n.type === "human" && !n.on_due && !n.for_each && !rules.some((r) => r.flow === def.name && r.node === n.id)).map((n) => n.id))
   const seen = new Set(first.map((e) => e.to))
-  for (const id of seen) if (!asks.has(id)) for (const edge of def.edges) if (edge.from === id) seen.add(edge.to)
+  // A question that cannot be asked fails, and the run goes on from there.
+  for (const id of seen) for (const edge of def.edges) if (edge.from === id && !(asks.has(id) && edge.on === "success")) seen.add(edge.to)
   return def.nodes.filter((n) => seen.has(n.id))
 }
 
@@ -35,6 +37,7 @@ export function ahead(root: string, at: { run: string; node: string }, request: 
   const node = run?.def.nodes.find((n) => n.id === at.node)
   if (!run || !node) return UNKNOWN
   const flows = flowMap(loadFlows(root, loadConfig(root).config))
+  const { rules } = loadRules(root)
   let edges = run.def.edges.filter((e) => e.from === node.id)
   // Only the one answer of a question is known. Of a list, a proposal or an agent that goes on, any way may be taken.
   if (node.type === "human" && !node.for_each && request.kind === "human") {
@@ -43,7 +46,7 @@ export function ahead(root: string, at: { run: string; node: string }, request: 
     const output: Json = { choice: given.choice, note: given.note, fields: checked.fields, by: "you" }
     edges = edges.filter((e) => (e.on === "success" || e.on === "always") && possible(e.when, output, false))
   }
-  const next = [...walk(run.def, edges), ...callers(root, { run }).flatMap((c) => walk(c.def, c.def.edges.filter((e) => e.from === c.node)))]
+  const next = [...walk(run.def, edges, rules), ...callers(root, { run }).flatMap((c) => walk(c.def, c.def.edges.filter((e) => e.from === c.node), rules))]
   const effects: string[] = []
   const names = new Set<string>()
   if (request.call) {
@@ -55,9 +58,15 @@ export function ahead(root: string, at: { run: string; node: string }, request: 
     if (why) effects.push(`This can lead to "${one.id}", which ${why}.`)
     else if (opaque(flows, one)) names.add(one.id)
   }
+  // Its end can start others, whatever they do.
+  const ended = new Set([run.def.name, ...callers(root, { run }).map((c) => c.def.name)])
+  const after = [...flows.values()].filter((f) => f.triggers.some((t) => t.type === "flow" && t.flows.some((name) => ended.has(name)))).map((f) => `"${f.name}"`)
   const listed = [...names].slice(0, 6).map((id) => `"${id}"`).join(", ") + (names.size > 6 ? " and others" : "")
   return {
     ...(effects.length ? { effect: [...new Set(effects)].slice(0, 5).join(" ") } : {}),
-    ...(names.size ? { then: `Programs or agents can go on: ${listed}. OpenFlow cannot tell what they send or change.` } : {}),
+    ...(names.size || after.length ? { then: [
+      ...(names.size ? [`Programs or agents can go on: ${listed}. OpenFlow cannot tell what they send or change.`] : []),
+      ...(after.length ? [`When this run ends, it can start ${after.slice(0, 6).join(", ")}${after.length > 6 ? " and others" : ""}.`] : []),
+    ].join(" ") } : {}),
   }
 }

@@ -6,8 +6,9 @@ import { setup } from "./helpers.ts"
 
 const SEND = 'send: { type: http, url: "http://127.0.0.1:9/x", method: POST }'
 
-async function ahead(nodes: string, edges: string, choice?: string) {
-  const s = await setup({ f: `version: 1\nnodes:\n${nodes.split("\n").map((l) => `  ${l}`).join("\n")}\nedges: ${edges}\n` })
+async function ahead(nodes: string, edges: string, choice?: string, more: { rules?: string; flows?: Record<string, string> } = {}) {
+  const s = await setup({ f: `version: 1\nnodes:\n${nodes.split("\n").map((l) => `  ${l}`).join("\n")}\nedges: ${edges}\n`, ...more.flows })
+  if (more.rules) s.write(".flows/rules.yaml", more.rules)
   s.write("mock.json", JSON.stringify([{ reply: "one" }, { reply: "two" }]))
   s.write(".flows/config.yaml", "version: 1\nproviders: { fake: { type: mock, script: mock.json } }\n")
   const { cookie } = await s.pair()
@@ -42,4 +43,17 @@ test("a program is named, since nobody can tell what it sends", async () => {
 
 test("nothing past the next person is said", async () => {
   assert.deepEqual(await ahead(`ask: { type: human, prompt: "Go on?" }\nnext: { type: human, prompt: "Send?" }\n${SEND}`, "[ask -> next -> send]"), { effect: undefined, then: undefined })
+})
+
+test("a question that no person may get does not end the look", async () => {
+  const ask = 'ask: { type: human, prompt: "Ok?", options: [yes, no] }'
+  const two = 'two: { type: human, prompt: "Send?", options: [send, no] }'
+  assert.match((await ahead(`${ask}\n${two}\n${SEND}`, "[ask -> two -> send]", "yes", { rules: "- { name: r, flow: f, node: two, choose: send, allow_writes: true }\n" })).effect, /"send"/, "a rule answers it")
+  assert.match((await ahead(`${ask}\neach: { type: human, prompt: "Pay?", options: [pay, no], for_each: { items: "[]" } }\n${SEND}`, "[ask -> each -> send]")).effect, /"send"/, "a list may be empty")
+  assert.match((await ahead(`${ask}\ntwo: { type: human, prompt: "Send?", options: [{ id: send, label: Send, when: "false" }] }\n${SEND}`, "[ask -> two, { from: two, to: send, on: always }]")).effect, /"send"/, "it may fail to open")
+})
+
+test("a flow that starts when this run ends is named", async () => {
+  const g = `version: 1\ntriggers: [{ type: flow, flows: [f], on: succeeded }]\nnodes:\n  ${SEND}\nedges: []\n`
+  assert.match((await ahead('ask: { type: human, prompt: "Ok?" }', "[]", undefined, { flows: { g } })).then, /When this run ends, it can start "g"/)
 })

@@ -3,7 +3,7 @@ import { createServer, type AddressInfo } from "node:net"
 import { createInterface } from "node:readline/promises"
 import { hostStatus } from "../../host/index.ts"
 import { closeAddress, openAddress, tailscale, whereAmI, whose, type Exec } from "../../phone/network.ts"
-import { changePhones, CODE_MS, confirmPhone, livePhones, newCode, readPhones, removePhone } from "../../phone/store.ts"
+import { changePhones, CODE_MS, confirmPhone, livePhones, newCode, readPhones, removePhone, usePort } from "../../phone/store.ts"
 import { CliError, parse, projectRoot, USAGE, type Command, type Context } from "../common.ts"
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -45,15 +45,16 @@ const isOpen = (root: string, state = readPhones(root)) => state.open !== undefi
 
 /** Tries the address once, on a port of our own, so that what Tailscale has to say is said here. */
 export async function turnOn(root: string, exec: Exec): Promise<string> {
-  const { host, login } = whereAmI(exec)
+  const { host, login } = await whereAmI(exec)
   const before = readPhones(root)
   if (!before.on || !isOpen(root, before) || before.host !== host) {
     const trial = createServer((socket) => socket.destroy())
     await new Promise<void>((done, fail) => { trial.once("error", fail); trial.listen(0, "127.0.0.1", done) })
     const { port } = trial.address() as AddressInfo
+    usePort(root, port)
     try {
-      openAddress(exec, host, port, before.port)
-      closeAddress(exec, host, port)
+      await openAddress(exec, host, port, before.ports)
+      await closeAddress(exec, host, [port])
     } finally { trial.close() }
   }
   // Passkeys belong to an address: under another name the phones paired before cannot answer.
@@ -65,23 +66,23 @@ export async function turnOn(root: string, exec: Exec): Promise<string> {
   return `on: https://${host}, for the devices of ${login} on your private network${moved ? "\nthis computer has another name now: pair the phones again" : ""}`
 }
 
-export function turnOff(root: string, exec: Exec): void {
-  const { host, port } = readPhones(root)
+export async function turnOff(root: string, exec: Exec): Promise<void> {
+  const { host, ports } = readPhones(root)
   changePhones(root, (state) => { state.on = false; delete state.code })
-  if (host && port) closeAddress(exec, host, port)
+  if (host && ports) await closeAddress(exec, host, ports)
 }
 
 /** A code shown while another program answers at the address would be given to that program. */
-export function mustBeOurs(root: string, exec: Exec): void {
+export async function mustBeOurs(root: string, exec: Exec): Promise<void> {
   const state = readPhones(root)
   if (!state.on) throw new CliError("turn it on first: openflow phone on")
   if (!isOpen(root, state)) throw new CliError("start openflow up in another terminal first, and see what it says about the phone")
-  if (whose(exec, state.host!, state.port!) !== "ours") throw new CliError(`https://${state.host} does not lead to OpenFlow: see tailscale serve status. Nothing was paired`)
+  if (await whose(exec, state.host!, state.port!) !== "ours") throw new CliError(`https://${state.host} does not lead to OpenFlow: see tailscale serve status. Nothing was paired`)
 }
 
 async function add(context: Context, root: string): Promise<number> {
   atDesk()
-  mustBeOurs(root, tailscale)
+  await mustBeOurs(root, tailscale)
   const state = readPhones(root)
   const known = new Set(state.phones.map((p) => p.id))
   const code = newCode(root)
@@ -105,7 +106,7 @@ async function add(context: Context, root: string): Promise<number> {
       context.out("not paired")
       return 1
     }
-    try { mustBeOurs(root, tailscale) } catch (e) {
+    try { await mustBeOurs(root, tailscale) } catch (e) {
       removePhone(root, phone.id)
       throw e
     }
@@ -128,7 +129,7 @@ export const phone: Command = async (context, argv) => {
     return 0
   }
   if (sub === "off" && name === undefined) {
-    turnOff(root, tailscale)
+    await turnOff(root, tailscale)
     context.out("off: no phone can reach this project. The paired phones are kept; openflow phone remove takes one out")
     return 0
   }

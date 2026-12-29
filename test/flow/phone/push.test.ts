@@ -56,7 +56,7 @@ test("a question is told once, with no content, and an address that is gone is d
   assert.equal(readPhones(s.root).phones[0]!.push, undefined)
 })
 
-test("the address on the private network is opened for us alone", () => {
+test("the address on the private network is opened for us alone", async () => {
   const host = "mac.example.ts.net:8443"
   const status = { BackendState: "Running", Self: { DNSName: "mac.example.ts.net.", UserID: 7 }, User: { 7: { LoginName: "owner@example.test" } } }
   let config: any = {}
@@ -69,16 +69,16 @@ test("the address on the private network is opened for us alone", () => {
     config = line.endsWith("off") ? {} : { Web: { [host]: { Handlers: { "/": { Proxy: args.at(-1) } } } } }
     return { ok: true, out: "" }
   }
-  assert.deepEqual(whereAmI(exec), { host, login: "owner@example.test" })
-  openAddress(exec, host, 8791)
+  assert.deepEqual(await whereAmI(exec), { host, login: "owner@example.test" })
+  await openAddress(exec, host, 8791)
   assert.deepEqual(calls, ["serve --bg --https=8443 http://127.0.0.1:8791"])
-  closeAddress(exec, host, 9999)
+  await closeAddress(exec, host, [9999])
   assert.equal(calls.length, 1, "another program's address is left")
-  assert.throws(() => openAddress(exec, host, 9999), /already serves/)
-  closeAddress(exec, host, 8791)
+  await assert.rejects(openAddress(exec, host, 9999), /already serves/)
+  await closeAddress(exec, host, [8791])
   assert.equal(calls[1], "serve --https=8443 off")
   config = { AllowFunnel: { [host]: true } }
-  assert.throws(() => openAddress(exec, host, 8791), /whole internet/)
-  assert.throws(() => whereAmI(() => ({ ok: false, out: "", missing: true })), /not installed/)
-  assert.throws(() => whereAmI(() => ({ ok: true, out: JSON.stringify({ ...status, BackendState: "Stopped" }) })), /not connected/)
+  await assert.rejects(openAddress(exec, host, 8791), /whole internet/)
+  await assert.rejects(whereAmI(() => ({ ok: false, out: "", missing: true })), /not installed/)
+  await assert.rejects(whereAmI(() => ({ ok: true, out: JSON.stringify({ ...status, BackendState: "Stopped" }) })), /not connected/)
 })
