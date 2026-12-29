@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process"
 import { join } from "node:path"
 import { readDenies, sandboxEnv, sandboxStatus, wrapShell } from "../../../sandbox.ts"
-import { secretsPath } from "../../connect/secrets.ts"
+import { privatePaths } from "../../connect/secrets.ts"
 import { killGroup } from "../../providers/process.ts"
 import { sandboxAdvice } from "../../run/exec/script.ts"
 import type { FlowsConfig } from "../../types.ts"
@@ -26,7 +26,7 @@ export async function runProgram(argv: string[], box: Box): Promise<Buffer> {
   let script = `ulimit -f ${OUTPUT_MAX / 512}; exec ${argv.map(q).join(" ")}`
   if (status === "on") {
     const dirs = [box.root, join(box.root, ".flows")]
-    const deny = readDenies(process.env, [...sb.deny_read, secretsPath(box.root)], sb.allow_read).active
+    const deny = readDenies(process.env, [...sb.deny_read, ...privatePaths(box.root)], sb.allow_read).active
     const opts = { network: "deny" as const, env_allow: sb.env_allow }
     script = wrapShell(script, "/bin/sh", dirs, process.platform, deny, opts)
     Object.assign(env, sandboxEnv(dirs, process.platform, deny, opts))

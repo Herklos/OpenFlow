@@ -34,6 +34,8 @@ export type GestureHost = Host & {
   allowance(live: Live): Record<string, unknown>
 }
 
+const PHONE_WAIT_MS = 30_000
+
 const no = (error: string, message: string, field?: string): Applied => ({ ok: false, error, message, ...(field === undefined ? {} : { field }) })
 
 /** Whether the journal of the run already holds what this gesture did. */
@@ -117,6 +119,8 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if (gesture.since !== undefined && gesture.since !== request.since) return no("stale", `"${gesture.node}" asks something else now: read it, then answer`)
   // A second click, or an answer that waited: the agent has asked something else since, with other arguments.
   if (request.kind === "tool" && sentAt !== undefined && sentAt < Date.parse(request.since)) return no("stale", `"${gesture.node}" asks about another call now: read it, then answer`)
+  // A phone was told that its answer counts now or not at all.
+  if (gesture.phone && (sentAt === undefined || host.now().getTime() - sentAt > PHONE_WAIT_MS)) return no("stale", "this answer from a phone came too late: read the question again, then answer")
   const option = request.options.find((o) => o.id === gesture.choice)
   if (!option) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
   const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>, option)
@@ -128,7 +132,7 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if (left) return no("record_not_offered", `field "${left.name}": ${left.message}`, left.name)
   const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
   if (node.type === "chat" && request.chat) return endChat(host, live, node, unit, gesture)
-  host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner", ...(gesture.rule ? { rule: gesture.rule } : {}), ...(request.picking ? { picking: true } : {}) })
+  host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner", ...(gesture.rule ? { rule: gesture.rule } : {}), ...(gesture.phone ? { phone: gesture.phone } : {}), ...(request.picking ? { picking: true } : {}) })
   if (request.kind === "tool") answer(live, { node: gesture.node, visit: state.visit, index: unit.index, attempt: unit.attempts }, gesture.choice === "allow", gesture.note)
   return { ok: true, run: live.id }
 }

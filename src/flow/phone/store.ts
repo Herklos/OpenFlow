@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { acquireLock, LockHeld } from "../../lock.ts"
+import { phoneDir } from "./place.ts"
 import { generatePairCode, normalizePairCode } from "../../web/remote/pairing.ts"
 
 export type Passkey = { id: string; /** SubjectPublicKeyInfo, base64url. */ key: string; alg: -7 | -257; count: number }
@@ -37,9 +38,6 @@ export const CODE_TRIES = 5
 export const UNUSED_MS = 30 * 24 * 60 * 60 * 1000
 const SEEN_EVERY_MS = 60_000
 
-export const phoneDir = (root: string) => join(root, ".flows", "state", "phone")
-/** For rules that deny reading. */
-export const PHONE_STATE = ".flows/state/phone/*"
 const fileOf = (root: string) => join(phoneDir(root), "phones.json")
 
 const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex")

@@ -38,8 +38,8 @@ export function callersOf(flows: Map<string, FlowDef>, name: string, seen = new 
 }
 
 /** Why choosing `choice` can lead to a write, or undefined. */
-export function writeAfter(root: string, flows: Map<string, FlowDef>, def: FlowDef, node: HumanNode, choice: string, callers: Caller[]): string | undefined {
-  for (const next of [...follows(def, node, choice, "rule"), ...callers.flatMap(afterCall)]) {
+export function writeAfter(root: string, flows: Map<string, FlowDef>, def: FlowDef, node: HumanNode, choice: string, callers: Caller[], by = "rule"): string | undefined {
+  for (const next of [...follows(def, node, choice, by), ...callers.flatMap(afterCall)]) {
     const found = unsafe(root, flows, next, new Set())
     if (found) return `leads to "${next.id}", which ${found}`
   }

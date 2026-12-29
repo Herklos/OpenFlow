@@ -7,11 +7,11 @@ import type { FlowDef, FlowNode, HumanNode, Json } from "../../types.ts"
 import { movesBranch } from "./warnings.ts"
 
 /** Whether the edge can be taken when `on_due` answers. Reading anything but the answer, it might. */
-function possible(when: string | undefined, output: Json, unknown: boolean): boolean {
+function possible(when: string | undefined, output: Json, unknown: "nothing" | "fields" | "all"): boolean {
   if (!when) return true
   try {
     // A templated default is not known yet, so a condition on the fields might hold.
-    if (references(when).some((ref) => ref.split(".")[0] !== "output" || (unknown && (ref === "output" || ref.startsWith("output.fields"))))) return true
+    if (references(when).some((ref) => ref.split(".")[0] !== "output" || (unknown === "all" ? ref !== "output.choice" : unknown === "fields" && (ref === "output" || ref.startsWith("output.fields"))))) return true
     return !!evaluate(when, { output })
   } catch {
     return true
@@ -32,10 +32,10 @@ export function risk(root: string, flows: Map<string, FlowDef>, node: FlowNode, 
   }
 }
 
-/** The nodes an answer given by nobody (`on_due`, a rule) would set going by itself: up to the next person. */
+/** The nodes an answer would set going by itself, up to the next person. Of one a person gives only the choice is known. */
 export function follows(def: FlowDef, node: HumanNode, choice = node.on_due!, by = "due"): FlowNode[] {
   const fields = Object.fromEntries(Object.entries(node.fields).flatMap(([name, spec]) => (spec.default === undefined || isTemplated(spec.default) ? [] : [[name, spec.default]])))
-  const unknown = Object.values(node.fields).some((spec) => isTemplated(spec.default))
+  const unknown = by === "you" ? "all" : Object.values(node.fields).some((spec) => isTemplated(spec.default)) ? "fields" : "nothing"
   const output: Json = { choice, note: "", fields, by }
   const first = def.edges.filter((e) => e.from === node.id && (e.on === "success" || e.on === "always") && possible(e.when, output, unknown))
   const asks = new Set(def.nodes.filter((n) => n.type === "human" && !n.on_due).map((n) => n.id))

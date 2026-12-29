@@ -4,7 +4,7 @@ import { checkFields } from "../run/exec/human.ts"
 import { unitKey, type Fold } from "../run/fold.ts"
 import { readRun } from "../run/read.ts"
 import { scopeOf } from "../run/scope.ts"
-import type { FlowDef, HumanNode, LoadedFlow } from "../types.ts"
+import type { FlowDef, HumanNode, LoadedFlow, RunState } from "../types.ts"
 import { writeAfter, type Caller } from "./effects.ts"
 import type { Answerer } from "./answer.ts"
 import { countToday, midnight } from "./log.ts"
@@ -16,7 +16,7 @@ export type JudgeOptions = { root: string; flows: () => LoadedFlow[]; now: () =>
 
 export const flowMap = (flows: LoadedFlow[]) => new Map(flows.flatMap((f): [string, FlowDef][] => (f.def ? [[f.name, f.def]] : [])))
 
-function callers(root: string, fold: Fold): Caller[] {
+export function callers(root: string, fold: { run: Pick<RunState, "parent"> }): Caller[] {
   const found: Caller[] = []
   for (let parent = fold.run.parent; parent; ) {
     const run = readRun(root, parent.run)

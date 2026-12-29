@@ -4,7 +4,7 @@ import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readF
 import { dirname, join, relative, sep } from "node:path"
 import { ensureMap, ensureSeq, edit, root as top } from "../../../apps/openflow/src/edit/model/doc.ts"
 import { gitBin, gitEnv } from "../../root.ts"
-import { secretsPath } from "../connect/secrets.ts"
+import { privatePaths, secretsPath } from "../connect/secrets.ts"
 import { equal } from "../def/expr-eval.ts"
 import { Ledger } from "../limits/ledger.ts"
 import { recordSpent } from "../limits/spent.ts"
@@ -56,7 +56,8 @@ export function copyProject(project: string, config: FlowsConfig): Copy {
     // The secrets of the project itself stay as unreadable as those of the copy.
     const file = join(flows, "config.yaml")
     writeFileSync(file, edit(existsSync(file) ? readFileSync(file, "utf8") : "version: 1\n", (doc) => {
-      ensureSeq(doc, ensureMap(doc, top(doc), "sandbox"), "deny_read").add(secretsPath(project))
+      const denied = ensureSeq(doc, ensureMap(doc, top(doc), "sandbox"), "deny_read")
+      for (const path of privatePaths(project)) denied.add(path)
     }))
     // The server of a dry run is handed what it needs: an installed plugin of an older version would wrap commands twice.
     const plugin = join(root, ".opencode", "plugins", "openflow.js")

@@ -1,5 +1,5 @@
 // The part of WebAuthn this door needs: a new passkey, and a signature that says a person was there. No attestation is asked for.
-import { createHash, createPublicKey, verify, type JsonWebKey } from "node:crypto"
+import { createHash, createPublicKey, verify } from "node:crypto"
 import type { Passkey } from "./store.ts"
 
 export type Expected = { challenge: string; origin: string; rpId: string }
@@ -81,7 +81,7 @@ function keyOf(cose: Cbor): Pick<Passkey, "key" | "alg"> {
     if (!Buffer.isBuffer(value) || (size && value.length !== size)) return refuse("the key of the passkey is not valid")
     return value.toString("base64url")
   }
-  let jwk: JsonWebKey | undefined
+  let jwk: Record<string, string> | undefined
   const alg = cose.get(3)
   if (alg === -7 && cose.get(1) === 2 && cose.get(-1) === 1) jwk = { kty: "EC", crv: "P-256", x: part(-2, 32), y: part(-3, 32) }
   if (alg === -257 && cose.get(1) === 3) jwk = { kty: "RSA", n: part(-1), e: part(-2) }
