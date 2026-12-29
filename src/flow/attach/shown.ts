@@ -76,20 +76,32 @@ const hashed = new Map<string, { stamp: string; sha256?: string }>()
 /** The entries with `changed` set on those that are no longer what was asked about, gone ones too. */
 export function markChanged(root: string, run: string, nodes: Kept, shown: ShownFile[]): ShownFile[] {
   return shown.map((file) => {
-    const real = shownPath(root, run, nodes, file)
-    const stat = real === undefined ? undefined : statOf(real)
-    if (!stat) return file.missing ? file : { ...file, changed: true }
+    const now = lookNow(shownPath(root, run, nodes, file))
+    if (!now) return file.missing ? file : { ...file, changed: true }
     if (file.missing) return { ...file, changed: true }
-    let known = hashed.get(real!)
-    if (known?.stamp !== stat.stamp) {
-      const seen = look(real!)
-      known = { stamp: stat.stamp, sha256: seen?.data && hash(seen.data) }
-      if (hashed.size > 500) hashed.clear()
-      hashed.set(real!, known)
-    }
-    const changed = file.sha256 ? known.sha256 !== file.sha256 : stat.size !== file.size
+    const changed = file.sha256 ? now.sha256 !== file.sha256 : now.size !== file.size
     return changed ? { ...file, changed: true } : file
   })
+}
+
+/** What each file is now: its hash, or its size and times when it is too large for one, or nothing. */
+export const shownNow = (root: string, run: string, nodes: Kept, shown: ShownFile[]): (string | null)[] =>
+  shown.map((file) => {
+    const now = lookNow(shownPath(root, run, nodes, file))
+    return now ? now.sha256 ?? now.stamp : null
+  })
+
+function lookNow(real: string | undefined): { stamp: string; size: number; sha256?: string } | undefined {
+  const stat = real === undefined ? undefined : statOf(real)
+  if (!stat) return
+  let known = hashed.get(real!)
+  if (known?.stamp !== stat.stamp) {
+    const seen = look(real!)
+    known = { stamp: stat.stamp, sha256: seen?.data && hash(seen.data) }
+    if (hashed.size > 500) hashed.clear()
+    hashed.set(real!, known)
+  }
+  return { ...known, size: stat.size }
 }
 
 function statOf(real: string): { stamp: string; size: number } | undefined {

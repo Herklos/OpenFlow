@@ -2,12 +2,14 @@
 import { loadConfig } from "../def/index.ts"
 import { isQuiet } from "../ops/quiet.ts"
 import { createDoor } from "./door.ts"
+import type { Exec } from "./network.ts"
 import { createTeller } from "./push.ts"
 
 const EVERY_MS = 2000
 
-export function keepDoor(root: string, log: (line: string) => void, everyMs = EVERY_MS): { close(): Promise<void> } {
-  const door = createDoor({ root, log })
+/** Resolves once the door is open: no run may go on before, since a script could wait on an address that a stopped host left. */
+export async function keepDoor(root: string, log: (line: string) => void, exec?: Exec, everyMs = EVERY_MS): Promise<{ close(): Promise<void> }> {
+  const door = createDoor({ root, log, exec })
   const teller = createTeller({ root, log, quiet: () => isQuiet(loadConfig(root).config.quiet, new Date()) })
   let closed = false
   let said = ""
@@ -25,6 +27,7 @@ export function keepDoor(root: string, log: (line: string) => void, everyMs = EV
     if (!closed) timer = setTimeout(() => { working = look() }, everyMs)
   }
   let working = look()
+  await working
   return {
     async close() {
       closed = true

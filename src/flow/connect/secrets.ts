@@ -1,7 +1,7 @@
 // Where secrets come from: the environment, else .flows/secrets.env.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { phoneDir } from "../phone/place.ts"
+import { phonePaths } from "../phone/place.ts"
 import type { FlowsConfig } from "../types.ts"
 import { MIN_SECRET, register } from "./mask.ts"
 
@@ -10,7 +10,7 @@ export const SECRETS_FILE = ".flows/secrets.env"
 export const secretsPath = (root: string) => join(root, ".flows", "secrets.env")
 
 /** What no agent, script or converter reads: the secrets, and the keys of the paired phones. */
-export const privatePaths = (root: string) => [secretsPath(root), phoneDir(root)]
+export const privatePaths = (root: string) => [secretsPath(root), ...phonePaths(root)]
 
 /** `NAME=value` lines; `#` starts a comment line; matching quotes around a value are dropped. */
 export function parseEnvFile(text: string): Record<string, string> {

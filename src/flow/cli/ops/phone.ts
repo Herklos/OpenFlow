@@ -1,11 +1,11 @@
 // `phone`: answer questions from a phone. Everything here is done at the desk.
+import { createServer, type AddressInfo } from "node:net"
 import { createInterface } from "node:readline/promises"
 import { hostStatus } from "../../host/index.ts"
-import { closeAddress, openAddress, tailscale, whereAmI, type Exec } from "../../phone/network.ts"
+import { closeAddress, openAddress, tailscale, whereAmI, whose, type Exec } from "../../phone/network.ts"
 import { changePhones, CODE_MS, confirmPhone, livePhones, newCode, readPhones, removePhone } from "../../phone/store.ts"
-import { CliError, parse, projectRoot, USAGE, whole, type Command, type Context } from "../common.ts"
+import { CliError, parse, projectRoot, USAGE, type Command, type Context } from "../common.ts"
 
-const PORT = 8791
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /** Two rows of the code per line, dark on light whatever the terminal. */
@@ -40,14 +40,26 @@ function list(context: Context, root: string, json: boolean): number {
   return 0
 }
 
-export function turnOn(root: string, port: number, exec: Exec): string {
+/** Whether the door of the running host is open. */
+const isOpen = (root: string, state = readPhones(root)) => state.open !== undefined && state.open === hostStatus(root).pid
+
+/** Tries the address once, on a port of our own, so that what Tailscale has to say is said here. */
+export async function turnOn(root: string, exec: Exec): Promise<string> {
   const { host, login } = whereAmI(exec)
   const before = readPhones(root)
-  openAddress(exec, host, port)
+  if (!before.on || !isOpen(root, before) || before.host !== host) {
+    const trial = createServer((socket) => socket.destroy())
+    await new Promise<void>((done, fail) => { trial.once("error", fail); trial.listen(0, "127.0.0.1", done) })
+    const { port } = trial.address() as AddressInfo
+    try {
+      openAddress(exec, host, port, before.port)
+      closeAddress(exec, host, port)
+    } finally { trial.close() }
+  }
   // Passkeys belong to an address: under another name the phones paired before cannot answer.
   const moved = before.host !== undefined && before.host !== host
   changePhones(root, (state) => {
-    Object.assign(state, { on: true, host, login, port })
+    Object.assign(state, { on: true, host, login })
     if (moved) state.phones = []
   })
   return `on: https://${host}, for the devices of ${login} on your private network${moved ? "\nthis computer has another name now: pair the phones again" : ""}`
@@ -59,11 +71,18 @@ export function turnOff(root: string, exec: Exec): void {
   if (host && port) closeAddress(exec, host, port)
 }
 
-async function add(context: Context, root: string): Promise<number> {
-  atDesk()
+/** A code shown while another program answers at the address would be given to that program. */
+export function mustBeOurs(root: string, exec: Exec): void {
   const state = readPhones(root)
   if (!state.on) throw new CliError("turn it on first: openflow phone on")
-  if (!hostStatus(root).running) throw new CliError("start openflow up in another terminal first: it answers the phone")
+  if (!isOpen(root, state)) throw new CliError("start openflow up in another terminal first, and see what it says about the phone")
+  if (whose(exec, state.host!, state.port!) !== "ours") throw new CliError(`https://${state.host} does not lead to OpenFlow: see tailscale serve status. Nothing was paired`)
+}
+
+async function add(context: Context, root: string): Promise<number> {
+  atDesk()
+  mustBeOurs(root, tailscale)
+  const state = readPhones(root)
   const known = new Set(state.phones.map((p) => p.id))
   const code = newCode(root)
   const end = Date.now() + 2 * CODE_MS
@@ -86,6 +105,10 @@ async function add(context: Context, root: string): Promise<number> {
       context.out("not paired")
       return 1
     }
+    try { mustBeOurs(root, tailscale) } catch (e) {
+      removePhone(root, phone.id)
+      throw e
+    }
     if (!confirmPhone(root, phone.id)) throw new CliError("that took too long: try again")
     context.out(`paired: ${phone.name}. Remove it with openflow phone remove ${phone.id}`)
     return 0
@@ -94,14 +117,14 @@ async function add(context: Context, root: string): Promise<number> {
 }
 
 export const phone: Command = async (context, argv) => {
-  const args = parse(argv, { port: "string", json: "boolean" }, 0, 2, USAGE.phone)
+  const args = parse(argv, { json: "boolean" }, 0, 2, USAGE.phone)
   const root = projectRoot(context.cwd)
   const [sub, name] = args.args
   if (sub === undefined) return list(context, root, args.flag("json"))
   if (sub === "on" && name === undefined) {
     atDesk()
-    context.out(turnOn(root, whole(args.text("port"), "--port") ?? readPhones(root).port ?? PORT, tailscale))
-    context.out("next: openflow phone add")
+    context.out(await turnOn(root, tailscale))
+    context.out("next: openflow phone add, while openflow up runs")
     return 0
   }
   if (sub === "off" && name === undefined) {

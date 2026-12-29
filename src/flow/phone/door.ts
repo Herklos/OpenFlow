@@ -1,25 +1,30 @@
 // The small page a paired phone reaches: it lists the questions that wait and takes answers. It shares nothing with the desk page: other port, other keys, no other route.
 import { randomBytes } from "node:crypto"
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
+import type { AddressInfo } from "node:net"
 import { sendShown } from "../attach/web.ts"
 import { gestureResult, hostStatus, sendGesture } from "../host/index.ts"
 import type { Json } from "../types.ts"
 import { errorReply, HttpError, ok, readJson, SECURITY, sendJson, sendJsonAndDrain, type Reply } from "../web/http.ts"
 import { isLoopbackAddr } from "../../web/remote/host.ts"
+import { closeAddress, openAddress, tailscaleQuick, whose, type Exec } from "./network.ts"
 import { PAGE } from "./page/index.ts"
 import { checkPasskey, newPasskey, PasskeyError, type Expected } from "./passkey.ts"
 import { pushAddress, pushKey } from "./push.ts"
-import { questions, refusal, setsOff, type Given, type PhoneQuestion } from "./questions.ts"
+import type { Given } from "./ahead.ts"
+import { questions, refusal, setsOff, type PhoneQuestion } from "./questions.ts"
 import { addPhone, changePhones, phoneOf, readPhones, removePhone, takeCode, type Phone, type PhoneState } from "./store.ts"
 
 export const COOKIE = "__Host-openflow-phone"
 const ASK_MS = 120_000
 const RESULT_MS = 10_000
 const BODY_MAX = 64 * 1024
+/** How often the address is looked at, and tried again after a failure. */
+const LOOK_MS = 15_000
 const COOKIE_AGE_S = 400 * 24 * 3600
 const NAME = /^[^\p{C}]{1,40}$/u
 
-export type DoorOptions = { root: string; log?: (line: string) => void; now?: () => number }
+export type DoorOptions = { root: string; log?: (line: string) => void; now?: () => number; exec?: Exec }
 export type Door = { tick(): Promise<void>; close(): Promise<void> }
 
 type Asked = { phone: string; challenge: string; expires: number; question: PhoneQuestion; given: Given }
@@ -48,7 +53,7 @@ const object = (value: unknown, key: string): Record<string, unknown> => {
   return value as Record<string, unknown>
 }
 
-export function createDoor({ root, log = () => {}, now = Date.now }: DoorOptions): Door {
+export function createDoor({ root, log = () => {}, now = Date.now, exec = tailscaleQuick }: DoorOptions): Door {
   const pairs = new Map<string, { challenge: string; expires: number }>()
   const asks = new Map<string, Asked>()
   const pairing = limiter(10, now)
@@ -111,8 +116,8 @@ export function createDoor({ root, log = () => {}, now = Date.now }: DoorOptions
     const why = refusal(root, question, given)
     if (why) throw new HttpError(422, "refused", `${why[0]!.toUpperCase()}${why.slice(1)}.`)
     const challenge = random()
-    const effect = setsOff(root, question, given)
-    return ok({ ask: keep(asks, { phone: phone.id, challenge, expires: now() + ASK_MS, question, given }), challenge, passkey: phone.passkey.id, ...(effect ? { effect } : {}) })
+    const ahead = setsOff(root, question, given)
+    return ok({ ask: keep(asks, { phone: phone.id, challenge, expires: now() + ASK_MS, question, given }), challenge, passkey: phone.passkey.id, ...ahead })
   }
 
   async function finish(state: PhoneState, phone: Phone, body: Record<string, unknown>): Promise<Reply> {
@@ -192,10 +197,12 @@ export function createDoor({ root, log = () => {}, now = Date.now }: DoorOptions
 
   let server: Server | undefined
   let port: number | undefined
+  let host: string | undefined
+  let looked = 0
   let said = ""
   const say = (line: string) => { if (line !== said) log(line); said = line }
 
-  const open = async (wanted: number) => {
+  const listen = async () => {
     const fresh = createServer({ maxHeaderSize: 16_384 }, (req, res) => {
       handle(req, res).catch((error) => {
         if (!(error instanceof HttpError)) log(`phone: ${req.method} ${req.url?.split("?")[0]}: ${(error as Error).stack ?? error}`)
@@ -210,31 +217,61 @@ export function createDoor({ root, log = () => {}, now = Date.now }: DoorOptions
     fresh.maxConnections = 50
     await new Promise<void>((done, fail) => {
       fresh.once("error", fail)
-      fresh.listen(wanted, "127.0.0.1", () => { fresh.off("error", fail); done() })
+      fresh.listen(0, "127.0.0.1", () => { fresh.off("error", fail); done() })
     })
     server = fresh
-    port = wanted
+    port = (fresh.address() as AddressInfo).port
   }
+  /** The address goes first, so that no other program can take the port while phones still come to it. */
   const shut = async () => {
     const old = server
-    server = undefined
-    port = undefined
     if (!old) return
+    try { closeAddress(exec, host!, port!) } catch (e) { log(`phone: the address stays open: ${(e as Error).message}`) }
+    changePhones(root, (state) => { if (state.open === process.pid) delete state.open })
+    server = port = undefined
     await new Promise<void>((done) => { old.close(() => done()); old.closeAllConnections() })
+  }
+  /** The port is ours before the address leads to it. */
+  const open = async (state: PhoneState) => {
+    await listen()
+    host = state.host!
+    try {
+      // Written first: a host that dies here leaves an address that the next one knows as its own.
+      changePhones(root, (fresh) => { fresh.port = port })
+      openAddress(exec, host, port!, state.port)
+      changePhones(root, (fresh) => { fresh.open = process.pid })
+      say(`phone: https://${host}`)
+    } catch (e) {
+      await shut()
+      changePhones(root, (fresh) => { fresh.port = state.port })
+      throw e
+    }
+  }
+  /** Somebody else's page at our address may have been signed at, so nothing a phone holds counts any more. */
+  const taken = async () => {
+    changePhones(root, (state) => { state.on = false; state.phones = []; delete state.code })
+    await shut()
+    say("phone: THE ADDRESS OF YOUR PHONES LED ELSEWHERE, OR WAS OPEN TO THE INTERNET. It is off now and every phone is removed. See tailscale serve status, and what ran lately; then clear the page's data on the phone and pair again")
   }
 
   return {
-    /** Opens or shuts the door as the command left it. */
+    /** Opens or shuts the door as the command left it, and looks after the address. */
     async tick() {
       const state = readPhones(root)
-      const wanted = state.on ? state.port : undefined
-      if (wanted === port) return
-      await shut()
-      if (wanted === undefined) return say("phone: off")
+      if (server && (!state.on || state.host !== host)) {
+        await shut()
+        looked = 0
+        if (!state.on) say("phone: off")
+      }
+      if (!state.on) looked = 0
+      if (!state.on || (looked && Date.now() - looked < LOOK_MS)) return
+      looked = Date.now()
       try {
-        await open(wanted)
-        say(`phone: https://${state.host}`)
-      } catch (e) { say(`phone: the door did not open: ${(e as Error).message}`) }
+        if (!server) return await open(state)
+        const whom = whose(exec, host!, port!)
+        if (whom === "other") return await taken()
+        if (whom === "nobody") openAddress(exec, host!, port!)
+      } catch (e) { say(`phone: ${(e as Error).message}`) }
     },
     close: shut,
   }

@@ -23,8 +23,10 @@ async function serve(context: Context, argv: string[], name: "up" | "web"): Prom
   const root = projectRoot(context.cwd)
   const port = whole(args.text("port"), "--port") ?? projectConfig(root).web.port
   let host: Host | undefined
+  let door: Awaited<ReturnType<typeof keepDoor>> | undefined
   if (name === "up") {
-    try { host = await startHost({ root, log: context.out }) } catch (e) {
+    try { host = await startHost({ root, log: context.out, first: async () => { if (!args.flag("read-only")) door = await keepDoor(root, context.out) } }) } catch (e) {
+      await door?.close()
       throw e instanceof HostRunning ? new CliError(e.message) : e
     }
     const { config } = loadConfig(root)
@@ -32,7 +34,6 @@ async function serve(context: Context, argv: string[], name: "up" | "web"): Prom
   }
   const signal = stopped()
   let web: Awaited<ReturnType<typeof startFlowWeb>> | undefined
-  const door = host && !args.flag("read-only") ? keepDoor(root, context.out) : undefined
   try {
     if (!args.flag("no-web")) {
       web = await startFlowWeb({ root, port, write: !args.flag("read-only"), version: version(), log: context.out })

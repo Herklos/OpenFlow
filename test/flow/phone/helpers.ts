@@ -1,11 +1,11 @@
 // A phone made of code: its passkey, its cookie, and requests as the private network hands them over.
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from "node:crypto"
 import http from "node:http"
-import { createServer } from "node:net"
 import { after } from "node:test"
 import { startHost, type Host } from "../../../src/flow/host/index.ts"
 import { COOKIE, createDoor } from "../../../src/flow/phone/door.ts"
-import { changePhones, confirmPhone, newCode } from "../../../src/flow/phone/store.ts"
+import type { Exec } from "../../../src/flow/phone/network.ts"
+import { changePhones, confirmPhone, newCode, readPhones } from "../../../src/flow/phone/store.ts"
 import { project } from "../run/helpers.ts"
 
 export { project }
@@ -67,22 +67,32 @@ export class Authenticator {
   }
 }
 
-export const freePort = () => new Promise<number>((done) => {
-  const probe = createServer().listen(0, "127.0.0.1", () => {
-    const { port } = probe.address() as { port: number }
-    probe.close(() => done(port))
-  })
-})
-
 export type Got = { status: number; headers: http.IncomingHttpHeaders; body: string; json: any }
 
+/** Tailscale, as far as we use it. */
+export function network(login = LOGIN) {
+  const net: { config: any; calls: string[]; host: string; exec: Exec; target(): string | undefined } = {
+    config: {}, calls: [],
+    exec: (args) => {
+      const line = args.join(" ")
+      if (line === "status --json") return { ok: true, out: JSON.stringify({ BackendState: "Running", Self: { DNSName: "mac.example.ts.net.", UserID: 7 }, User: { 7: { LoginName: login } } }) }
+      if (line === "serve status --json") return { ok: true, out: JSON.stringify(net.config) }
+      net.calls.push(line)
+      net.config = line.endsWith("off") ? {} : { Web: { [net.host]: { Handlers: { "/": { Proxy: args.at(-1) } } } } }
+      return { ok: true, out: "" }
+    },
+    host: HOST,
+    target: () => net.config.Web?.[net.host]?.Handlers["/"].Proxy,
+  }
+  return net
+}
 export async function setup(flows: Record<string, string> = { offers: FLOW }, now?: () => number) {
   const p = project(flows)
   p.write("offer.txt", "An offer")
-  const port = await freePort()
-  changePhones(p.root, (state) => { Object.assign(state, { on: true, host: HOST, login: LOGIN, port }) })
+  changePhones(p.root, (state) => { Object.assign(state, { on: true, host: HOST, login: LOGIN }) })
   const logs: string[] = []
-  const door = createDoor({ root: p.root, log: (line) => logs.push(line), now })
+  const net = network()
+  const door = createDoor({ root: p.root, log: (line) => logs.push(line), now, exec: net.exec })
   await door.tick()
   let host: Host | undefined
   after(async () => {
@@ -92,7 +102,7 @@ export async function setup(flows: Record<string, string> = { offers: FLOW }, no
   const call = (path: string, { body, cookie, headers = {}, method }: { body?: unknown; cookie?: string; headers?: Record<string, string | undefined>; method?: string } = {}) => new Promise<Got>((done, fail) => {
     const verb = method ?? (body === undefined ? "GET" : "POST")
     const all = { host: HOST, "tailscale-user-login": LOGIN, ...(cookie ? { cookie: `${COOKIE}=${cookie}` } : {}), ...(verb === "GET" ? {} : { origin: `https://${HOST}`, "content-type": "application/json" }), ...headers }
-    const req = http.request({ hostname: "127.0.0.1", port, path, method: verb, headers: Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)) as Record<string, string> }, (res) => {
+    const req = http.request({ hostname: "127.0.0.1", port: readPhones(p.root).port, path, method: verb, headers: Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined)) as Record<string, string> }, (res) => {
       const chunks: Buffer[] = []
       res.on("data", (c) => chunks.push(c))
       res.on("end", () => {
@@ -116,5 +126,5 @@ export async function setup(flows: Record<string, string> = { offers: FLOW }, no
     return { key, cookie, id, number: made.json.number as string }
   }
   const up = async () => (host = await startHost({ root: p.root, schedule: false }))
-  return { ...p, port, door, logs, call, pair, up }
+  return { ...p, get port() { return readPhones(p.root).port! }, net, door, logs, call, pair, up }
 }

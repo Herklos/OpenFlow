@@ -31,6 +31,7 @@ test("a phone pairs, reads a question and answers it with its passkey", { skip: 
   await new Promise<void>((done) => front.listen(0, "127.0.0.1", done))
   after(() => { front.closeAllConnections(); front.close() })
   const host = `phone.localhost:${(front.address() as { port: number }).port}`
+  s.net.host = host
   changePhones(s.root, (state) => { state.host = host })
   await s.door.tick()
 

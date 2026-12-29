@@ -1163,18 +1163,22 @@ Off until you turn it on. A paired phone lists the questions that wait, shows th
 | Command | Does |
 | --- | --- |
 | `openflow phone [--json]` | whether it is on, the address, the paired phones |
-| `openflow phone on [--port n]` | opens `https://<computer>.<network>.ts.net:8443` for the devices of your Tailscale login (8791 is the port behind it). Needs a terminal |
+| `openflow phone on` | lets `openflow up` open `https://<computer>.<network>.ts.net:8443` for the devices of your Tailscale login; the address closes when `up` stops. Needs a terminal |
 | `openflow phone add` | pairs one phone. The code works once, for two minutes. Needs a terminal |
 | `openflow phone remove <name\|id>` | takes a phone out at once |
 | `openflow phone off` | closes the address; the paired phones are kept |
 
-Every answer is confirmed with the phone's fingerprint, face or screen lock, for that question as it was shown: when the question or one of its files has changed, the phone has to read it again. Before you confirm, the page says which step the answer can lead to when that step sends, publishes, deletes or merges. It works this out from the flow, not from what an agent wrote. An answer counts within seconds or not at all, and is refused while no host runs. The journal keeps which phone gave it: `node_decided` has `phone: {id, name}` beside `by: you`.
+Every answer is confirmed with the phone's fingerprint, face or screen lock, for that question as it was shown: when the question or one of its files has changed, the phone has to read it again. Before you confirm, the page says which steps the answer can lead to that send, publish, delete or merge, and names the programs and agents that can go on, of which nobody can tell what they send. It works this out from the flow, not from what an agent wrote. An answer counts within seconds or not at all, and is refused while no host runs. The journal keeps which phone gave it: `node_decided` has `phone: {id, name}` beside `by: you`.
 
 These stay at the desk: conversations, steps that were cut off, a question with `phone: false`, and one with a required field that is not text, a number, a yes/no or a choice and has no proposed value. Other such fields are shown and sent as proposed.
 
 "Notify me when a question waits" on the page asks the phone's browser for notifications. They say "OpenFlow needs you" and nothing of the project; the browser's push service (Google, Mozilla, Apple or Microsoft) learns only that something was sent. `quiet` holds them.
 
-A phone that is not used for 30 days is taken out. The list is in `.flows/state/phone/`: agents and sandboxed scripts can neither read nor change it, and a backup leaves it out. If you lose a phone, `openflow phone remove` it, and take it out of your Tailscale network. [docs/THREAT_MODEL.md](THREAT_MODEL.md) says what is defended and what is not.
+A phone that is not used for 30 days is taken out. The list is in `.flows/state/phone/`: sandboxed scripts can neither read nor change it, agents' file tools are refused it, and a backup leaves it out. While it is on, they are kept from the `tailscale` command too where that is possible.
+
+`openflow up` looks every 15 seconds that the address still leads to it. If it leads elsewhere, or was opened to the internet, everything is turned off, every phone is removed, and `up` says so: another page at that address could have had a phone confirm something else than it showed. Clear the page's data on the phone before you pair it again. After `up` was killed (not stopped), start it again or run `openflow phone off`: until then the address leads to a port that nobody holds.
+
+If you lose a phone, `openflow phone remove` it, and take it out of your Tailscale network. [docs/THREAT_MODEL.md](THREAT_MODEL.md) says what is defended and what is not.
 
 ## Running unattended
 

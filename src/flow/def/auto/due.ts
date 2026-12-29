@@ -7,7 +7,7 @@ import type { FlowDef, FlowNode, HumanNode, Json } from "../../types.ts"
 import { movesBranch } from "./warnings.ts"
 
 /** Whether the edge can be taken when `on_due` answers. Reading anything but the answer, it might. */
-function possible(when: string | undefined, output: Json, unknown: boolean): boolean {
+export function possible(when: string | undefined, output: Json, unknown: boolean): boolean {
   if (!when) return true
   try {
     // A templated default is not known yet, so a condition on the fields might hold.
@@ -32,13 +32,11 @@ export function risk(root: string, flows: Map<string, FlowDef>, node: FlowNode, 
   }
 }
 
-export type Given = { note: string; fields: Record<string, Json> }
-
-/** The nodes an answer of nobody (`on_due`, a rule), or the one `given`, would set going by itself: up to the next person. */
-export function follows(def: FlowDef, node: HumanNode, choice = node.on_due!, by = "due", given?: Given): FlowNode[] {
+/** The nodes an answer given by nobody (`on_due`, a rule) would set going by itself: up to the next person. */
+export function follows(def: FlowDef, node: HumanNode, choice = node.on_due!, by = "due"): FlowNode[] {
   const fields = Object.fromEntries(Object.entries(node.fields).flatMap(([name, spec]) => (spec.default === undefined || isTemplated(spec.default) ? [] : [[name, spec.default]])))
-  const unknown = !given && Object.values(node.fields).some((spec) => isTemplated(spec.default))
-  const output: Json = { choice, note: "", fields, by, ...given }
+  const unknown = Object.values(node.fields).some((spec) => isTemplated(spec.default))
+  const output: Json = { choice, note: "", fields, by }
   const first = def.edges.filter((e) => e.from === node.id && (e.on === "success" || e.on === "always") && possible(e.when, output, unknown))
   const asks = new Set(def.nodes.filter((n) => n.type === "human" && !n.on_due).map((n) => n.id))
   const ids = reachable(def.edges.filter((e) => !asks.has(e.from)), first.map((e) => e.to))

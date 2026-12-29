@@ -161,7 +161,7 @@ async function choose(me, q, option, inputs, note, again) {
     el("h1", { textContent: option.label }),
     el("p", { textContent: q.title || q.step }),
     option.description ? el("p", { className: "quiet", textContent: option.description }) : null,
-    el("div", { className: "card" }, el("h2", { textContent: "What this sets off" }), el("p", { className: begun.effect ? "warn" : "", textContent: begun.effect || "OpenFlow found no step that sends or publishes before the next question." })),
+    el("div", { className: "card" }, el("h2", { textContent: "What this sets off" }), begun.effect ? el("p", { className: "warn", textContent: begun.effect }) : "", begun.then ? el("p", { textContent: begun.then }) : "", begun.effect || begun.then ? "" : el("p", { textContent: "No step that sends, publishes, runs a program or asks an agent comes before the next question." })),
     button("Confirm with my fingerprint", async () => {
       const got = await navigator.credentials.get({ publicKey: { challenge: raw(begun.challenge), allowCredentials: [{ type: "public-key", id: raw(begun.passkey) }], userVerification: "required", timeout: 110000 } })
       const r = got.response

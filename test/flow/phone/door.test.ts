@@ -150,6 +150,8 @@ test("a question whose file changed since it was read is not answered", async ()
   const now = await read()
   assert.notEqual(now.id, before.id)
   assert.equal(now.files[0].changed, true)
+  writeFileSync(join(s.root, "offer.txt"), "A third offer")
+  assert.equal((await s.call("/api/answer/begin", { cookie, body: { question: now.id, choice: "send" } })).status, 409, "read once changed, then changed again")
 })
 
 test("with no host nothing is kept for later, and an answer that waited is refused", async () => {

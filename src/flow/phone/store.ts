@@ -1,5 +1,5 @@
 // The paired phones, under .flows/state/phone/: agents and scripts can neither read nor change it. It holds hashes and public keys, and the key that signs notifications.
-import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto"
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto"
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { acquireLock, LockHeld } from "../../lock.ts"
@@ -24,9 +24,11 @@ export type PhoneState = {
   host?: string
   /** The login the private network must name in every request. */
   login?: string
-  /** The port of the door on this machine. */
+  /** The port the door has, or had last: another one each time, so that no program waits on it. */
   port?: number
-  code?: { digest: string; expires: number; failures: number }
+  /** The process whose door is open and answers at the address. */
+  open?: number
+  code?: { digest: string; salt: string; expires: number; failures: number }
   phones: Phone[]
   vapid?: { public: string; private: string }
   /** Questions a notification went out for. */
@@ -41,6 +43,8 @@ const SEEN_EVERY_MS = 60_000
 const fileOf = (root: string) => join(phoneDir(root), "phones.json")
 
 const hash = (text: string) => createHash("sha256").update(text, "utf8").digest("hex")
+/** Slow on purpose: a code is short, and lives two minutes. */
+const slow = (code: string, salt: string) => scryptSync(code, salt, 32).toString("hex")
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 
 /** Throws on a damaged file, so that nobody is let in by an empty one and no list is written over. */
@@ -88,7 +92,9 @@ export const livePhones = (state: PhoneState, now = Date.now()) => state.phones.
 
 export function newCode(root: string, now = Date.now()): string {
   const code = generatePairCode()
-  changePhones(root, (state) => { state.code = { digest: hash(code.replace("-", "")), expires: now + CODE_MS, failures: 0 } })
+  const salt = randomBytes(16).toString("hex")
+  const digest = slow(code.replace("-", ""), salt)
+  changePhones(root, (state) => { state.code = { digest, salt, expires: now + CODE_MS, failures: 0 } })
   return code
 }
 
@@ -98,7 +104,7 @@ export function takeCode(root: string, given: unknown, now = Date.now()): boolea
   return changePhones(root, (state) => {
     if (!state.code || now >= state.code.expires) { delete state.code; return false }
     const code = normalizePairCode(given)
-    if (code && same(hash(code), state.code.digest)) { delete state.code; return true }
+    if (code && same(slow(code, state.code.salt), state.code.digest)) { delete state.code; return true }
     if (++state.code.failures >= CODE_TRIES) delete state.code
     return false
   })
