@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSy
 import { tmpdir } from "node:os"
 import { isAbsolute, join } from "node:path"
 import { bwrapArgs, credentialReadPaths, opencodeDirs, outsideProject, protectedPaths, readDenies, sandboxEnv, sandboxReadsCheck, sandboxStatus, sandboxUsable, seatbeltProfile, shellEffect, worktreeSandboxEnv, wrapShell, writesProtected, type Rule } from "../src/sandbox.ts"
+import { procArgs } from "../src/sandbox/proc.ts"
 import { tmp, tmpBoard } from "./helpers.ts"
 
 const q0 = (path: string) => `'${path}'`
@@ -117,6 +118,18 @@ test("the wrapper makes the protected paths read-only, drops the PID namespace a
   assert.ok(args.includes(join(dir, ".board")))
   assert.ok(args.includes("--unshare-pid"))
   assert.ok(!args.includes(join(dir, "absent")))
+})
+
+test("a sandboxed command sees its own processes only, and a sandbox works inside it", (t) => {
+  if (process.platform !== "linux" || !sandboxUsable() || !procArgs().length) return t.skip("no sandbox, or no /proc of its own can be made here")
+  const run = (command: string) => spawnSync("/bin/sh", ["-c", wrapShell(command, "/bin/sh", [], "linux")], { encoding: "utf8", env: { ...process.env, ...sandboxEnv([], "linux") }, timeout: 20_000 })
+  const other = spawn("sleep", ["30"], { env: { PATH: process.env.PATH, OB_TEST_OTHER: "marker-of-another-program" }, stdio: "ignore" })
+  try {
+    const seen = run("cat /proc/[0-9]*/environ | tr '\\0' '\\n'; ls -d /proc/[0-9]* | wc -l").stdout
+    assert.doesNotMatch(seen, /marker-of-another-program/)
+    assert.ok(Number(seen.trim().split("\n").at(-1)) < 10, seen.trim().split("\n").at(-1))
+  } finally { other.kill() }
+  for (let i = 0; i < 5; i++) assert.equal(run("bwrap --dev-bind / / --unshare-pid --proc /proc -- echo inner").stdout, "inner\n")
 })
 
 test("a wrapped linux command with several protected dirs runs and splits OB_SB_ARGS", () => {

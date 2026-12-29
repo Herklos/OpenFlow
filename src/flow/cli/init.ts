@@ -107,7 +107,10 @@ const offers = (text: string, name: string) => !!(yaml(text) as { providers?: Do
 /** `text` with `name` defined as a provider and made the default. */
 function withProvider(text: string, template: string, name: string): string {
   let out = text
-  if (!(yaml(out) as { providers?: Doc } | null)?.providers?.[name]) {
+  const given = yaml(out) as { providers?: Doc } | null
+  if (!given?.providers?.[name]) {
+    // A project made for scripts alone has no such block.
+    if (given?.providers === undefined && !/^providers:/m.test(out)) out = `${out}${!out || out.endsWith("\n") ? "" : "\n"}providers:\n`
     const own = commented(name).exec(out)?.[0]
     const block = (own ?? commented(name).exec(template)?.[0])?.replace(/^  # /gm, "  ") ?? (name === "opencode" || name === "mock" ? `  ${name}:\n    type: ${name}\n` : undefined)
     if (!block || (!own && !/^providers:[ \t]*$/m.test(out))) throw new CliError(`add providers.${name} to .flows/config.yaml by hand, then run this again`)

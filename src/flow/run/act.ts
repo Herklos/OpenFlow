@@ -125,7 +125,10 @@ export function act(host: Host, live: Live, action: Action) {
   if (action.t === "skip") return host.emit(live, "node_skipped", { node: node.id })
   if (action.t === "start_node") {
     const now = host.now().toISOString()
-    return host.emit(live, "node_started", { node: node.id, visit: state.visit + 1, now, ...expand(host, live, node, now) })
+    const { accepted } = live.fold.nodes[node.id]!
+    host.emit(live, "node_started", { node: node.id, visit: state.visit + 1, now, ...expand(host, live, node, now) })
+    if (accepted !== undefined) host.emit(live, "node_finished", { node: node.id, visit: state.visit, status: "succeeded", output: accepted, accepted: true })
+    return
   }
   if (action.t === "node_done" && isProposing(node) && !live.fold.nodes[node.id]!.invalid) {
     const trees = live.fold.nodes[node.id]!.worktrees

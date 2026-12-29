@@ -114,6 +114,24 @@ test("an answer for a step or a choice that is not there is refused before anyth
   assert.deepEqual(p.asked, [])
 })
 
+test("steps of the same name in two called flows are answered apart, by the path the output prints", async (t) => {
+  const low = (options: string) => `version: 1\nnodes:\n  approve: { type: human, prompt: "Go?", options: [${options}] }\noutputs: { said: nodes.approve.output.choice }\n`
+  const p = await place(t, {
+    top: "version: 1\nnodes:\n  spec: { type: flow, flow: a }\n  build: { type: flow, flow: b }\nedges: [ spec -> build ]\noutputs: { a: nodes.spec.output.said, b: nodes.build.output.said }\n",
+    a: low("{ id: accept, recommended: true }, { id: change }"), b: low("{ id: merge, recommended: true }, { id: drop }, { id: change }"),
+  })
+  const { report, err } = await p.dry(["top", "--answer", "spec/approve=change", "--answer", "build/approve=drop"])
+  assert.equal(report.status, "succeeded", err)
+  assert.deepEqual(report.outputs, { a: "change", b: "drop" })
+  assert.deepEqual(report.chosen.map((c) => [c.node, c.choice, c.given]), [["spec/approve", "change", true], ["build/approve", "drop", true]])
+  assert.deepEqual((await p.dry(["top", "--answer", "approve=change"])).report.outputs, { a: "change", b: "change" })
+  assert.deepEqual((await p.dry(["top", "--answer", "approve=merge", "--answer", "spec/approve=change"])).report.outputs, { a: "change", b: "merge" })
+  const unclear = await p.dry(["top", "--answer", "approve=drop"])
+  assert.equal(unclear.code, 1)
+  assert.match(unclear.err, /it names spec\/approve and build\/approve, and "drop" is no choice of spec\/approve \(accept, change\)\. Name one step: --answer build\/approve=/)
+  assert.match((await p.dry(["top", "--answer", "spec.approve=change"])).err, /no step "spec\.approve" in .*spec\/approve/)
+})
+
 test("a script writes only in the copy and reaches no network; one without a sandbox is not run", { skip: !boxed && "sandbox not usable" }, async (t) => {
   const outside = realpathSync(mkdtempSync(join(tmpdir(), "dry-out-")))
   t.after(() => rmSync(outside, { recursive: true, force: true }))
@@ -175,7 +193,7 @@ edges: [ read -> add -> post ]
   }, { config })
   const { report, err } = await p.dry(["top"])
   assert.equal(report.status, "succeeded", err + JSON.stringify(report))
-  assert.deepEqual(report.sent.map((s) => [s.node, s.what, s.body]), [["add", "add_note on notes", { title: "kept" }], ["post", `DELETE ${p.url}/all`, undefined]])
+  assert.deepEqual(report.sent.map((s) => [s.node, s.what, s.body]), [["below/add", "add_note on notes", { title: "kept" }], ["below/post", `DELETE ${p.url}/all`, undefined]])
   assert.deepEqual(p.asked, [])
   const called = existsSync(seen) ? readFileSync(seen, "utf8") : ""
   assert.doesNotMatch(called, /add_note/)

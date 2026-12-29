@@ -30,6 +30,15 @@ export function retryPlan(run: RunState, node?: string): RetryPlan {
   return { reset, forced: targets.filter((id) => !downstream.has(id)) }
 }
 
+/** The step whose refused answer a person can take: a read-only agent that answered while files of the checkout changed. */
+export function acceptable(run: RunState, name = run.error?.node): { accept: string } | { error: string } {
+  const node = run.def.nodes.find((n) => n.id === name)
+  const last = name === undefined ? undefined : run.nodes[name]
+  if (!node || last?.error?.code !== "wrote_files" || last.output === undefined || last.output === null) return { error: `${name === undefined ? `run ${run.id}` : `"${name}"`} has no refused answer to accept: only a read-only step that failed since files changed while it ran has one` }
+  if (node.for_each || (node.type === "agent" && (node.artifacts || node.proposals))) return { error: `"${node.id}" has several answers or files to collect: retry it` }
+  return { accept: node.id }
+}
+
 export type Resend = { run: string; node: string; index?: number; request: string }
 
 const request = (node: FlowNode) => node.type === "http" ? `${node.method} ${node.connection ? `${node.connection} ` : ""}${node.url}` : node.type === "tool" ? `${node.connection} ${node.tool}` : node.type === "agent" && node.connections ? `whatever its agent writes through ${node.connections.map((c) => c.name).join(", ")}` : node.type

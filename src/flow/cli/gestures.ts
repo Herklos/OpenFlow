@@ -1,10 +1,12 @@
 // `decide`, `cancel`, `pause`, `resume`, `retry`. With a host they are gesture files; without one they are applied here.
+import { isDeepStrictEqual } from "node:util"
+import { loadFlow } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, sendGesture } from "../host/inbox.ts"
 import { notOffered } from "../records/inputs.ts"
 import { checkFields } from "../run/exec/human.ts"
 import { readNeeds, readRun } from "../run/index.ts"
-import { resendLine, resends, retryPlan } from "../run/items/resend.ts"
+import { resendLine, resends, retryPlan, acceptable } from "../run/items/resend.ts"
 import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { failedChats } from "../talk/gesture.ts"
@@ -117,10 +119,16 @@ function refusal(run: RunState, type: Control, node?: string): string | undefine
   if (type === "resume" && run.status !== "paused") return `run ${run.id} is not paused (it is ${run.status})`
 }
 
+/** A run keeps the definition it was started with. */
+function changed(root: string, run: RunState): boolean {
+  const def = loadFlow(root, projectConfig(root), run.flow)?.def
+  return !!def && !isDeepStrictEqual(JSON.parse(JSON.stringify(def)), JSON.parse(JSON.stringify(run.def)))
+}
+
 const DONE: Record<Control, string> = { cancel: "cancelled", pause: "paused", resume: "resumed", retry: "retrying" }
 
 const control = (type: Control): Command => async (context, argv) => {
-  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}), ...(type === "retry" ? { all: "boolean" as const, yes: "boolean" as const } : {}) }
+  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}), ...(type === "retry" ? { all: "boolean" as const, yes: "boolean" as const, accept: "boolean" as const } : {}) }
   const args = parse(argv, spec, 1, type === "retry" ? 2 : 1, USAGE[type])
   const root = projectRoot(context.cwd)
   const [ref, node] = args.args as [string, string | undefined]
@@ -130,6 +138,9 @@ const control = (type: Control): Command => async (context, argv) => {
   const note = type === "cancel" ? args.text("note") : undefined
   const all = type === "retry" && args.flag("all")
   const yes = type === "retry" && args.flag("yes")
+  const accept = type === "retry" && args.flag("accept")
+  const taken = accept ? acceptable(run, node) : undefined
+  if (taken && "error" in taken) throw new CliError(taken.error)
   if (type === "retry" && ["succeeded", "failed", "cancelled"].includes(run.status)) {
     const plan = retryPlan(run, node)
     const writes = "error" in plan ? [] : resends((id) => readRun(root, id), run, plan.reset, all)
@@ -138,8 +149,9 @@ const control = (type: Control): Command => async (context, argv) => {
       if (!yes) throw new CliError("nothing was retried. Check what the service did with these, then repeat with --yes to send them again")
     }
   }
-  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(all ? { all: true } : {}), ...(yes ? { resend: true } : {}) } as Owned
-  const done = `${run.id} ${DONE[type]}`
+  if (type === "retry" && changed(root, run)) context.err(`${run.flow} has changed since ${run.id} was started, and a retry goes on with the flow, the prompts and the models as they were then. openflow run ${run.flow} takes the new ones`)
+  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(all ? { all: true } : {}), ...(yes ? { resend: true } : {}), ...(accept ? { accept: true } : {}) } as Owned
+  const done = `${run.id} ${DONE[type]}${accept ? ", with the answer that was refused" : ""}`
   const detach = args.flag("detach")
   if (type === "resume" || type === "retry") return move(context, root, run, gesture, done, detach)
   if (!detach && !hostStatus(root).running) {

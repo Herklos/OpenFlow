@@ -56,6 +56,8 @@ export type NodeMeta = {
   once?: string[]
   /** The first visit since a loop sent the work back: what earlier visits created is not taken over. */
   since?: number
+  /** After a retry that accepts it: the answer that was refused since files changed meanwhile. */
+  accepted?: Json
   /** Proposals: `order[0]` is the unit that is `A`. */
   order?: number[]
   /** The worktree of the proposal the last visit picked: the next visit starts from its branch. */
@@ -243,6 +245,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       if (d.all) delete m.previous
       else remember(m, run.nodes[id]!.visit, run.nodes[id]!.children)
     }
+    if (d.accept) fold.nodes[d.accept]!.accepted = fold.nodes[d.accept]!.units[""]?.output
     resetNodes(fold, d.reset, ts)
     for (const edge of run.def.edges) if (d.reset.includes(edge.from)) run.edges[edge.id]!.loops = 0
     fold.forced = [...d.forced]
@@ -263,6 +266,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     meta.now = d.now ?? ts // not in journals before 0.16
     meta.once = d.once
     meta.order = d.order
+    delete meta.accepted
     delete meta.held
     delete meta.told
     delete node.proposals

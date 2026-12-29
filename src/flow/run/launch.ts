@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto"
 import { resolve } from "node:path"
 import { authorsOf, levelOf } from "../catalog/independence.ts"
 import { ConnectError } from "../connect/error.ts"
+import { placeOf } from "../dry/place.ts"
 import { journalHooks } from "../gateway/asks.ts"
 import { renderTemplate } from "../def/index.ts"
 import { convertFile, converts } from "../files/convert/node.ts"
@@ -76,7 +77,7 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
   host.emit(live, "attempt_started", { ...at, model, worktree, ...(item === undefined ? {} : { item }) })
   const stubbed = host.options.stub?.(node, at, scope)
   if (stubbed) return finishAttempt(host, live, at, stubbed)
-  const instead = host.options.dry?.instead(node, scope, at.index)
+  const instead = host.options.dry?.instead(node, scope, placeOf(host, live, at))
   if (instead) return finishAttempt(host, live, at, instead)
 
   if (node.type === "set") return finishAttempt(host, live, at, runSet(node, scope))
@@ -125,7 +126,7 @@ function proposalTree(root: string, config: FlowsConfig, run: string, node: Flow
 
 function startCall(host: Host, live: Live, node: HttpNode | ToolNode, at: Position) {
   const { root, killGraceMs } = host.options
-  const base = { root, config: host.options.config(), run: live.id, visit: at.visit, index: at.index, scope: scopeOf(live.fold, node.id, at.index), ...(host.options.dry ? { withhold: host.options.dry.withhold(node, at.index) } : {}) }
+  const base = { root, config: host.options.config(), run: live.id, visit: at.visit, index: at.index, scope: scopeOf(live.fold, node.id, at.index), ...(host.options.dry ? { withhold: host.options.dry.withhold(node, placeOf(host, live, at)) } : {}) }
   host.start(live, at, (signal) => {
     const sending = () => {
       if (signal.aborted) throw new ConnectError("aborted", "stopped before anything was sent")

@@ -165,7 +165,7 @@ function commit() {
   }
   rmSync(DRAFT, { recursive: true, force: true })
   git(["add", "--force", "--", ...all.map((path) => `.flows/${path}`)])
-  if (exec("git", ["diff", "--cached", "--quiet"], process.cwd()).code !== 0) git(["commit", "-q", "-m", env.MESSAGE || "flow: add"])
+  if (exec("git", ["diff", "--cached", "--quiet"], process.cwd()).code !== 0) git(["commit", "-q", "-m", (env.MESSAGE || "flow: add").split("\n")[0].trim()])
   const range = `${env.BASE}..HEAD`
   if (!committed(range).length) refuse("there is nothing to commit")
   return { commit: git(["rev-parse", "HEAD"]).trim(), diff: cut(git(["diff", "--stat", "-p", range]).trim(), 12_000) }

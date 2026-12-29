@@ -10,7 +10,7 @@ import { applyKind } from "../records/change-kind.ts"
 import { applyRecord } from "../records/gesture.ts"
 import { applyImport } from "../records/transfer/apply.ts"
 import { endChat, retryChats, say } from "../talk/gesture.ts"
-import { resendMessage, resends, retryPlan } from "./items/resend.ts"
+import { resendMessage, resends, retryPlan, acceptable } from "./items/resend.ts"
 import type { FlowDef, Gesture, Json, RunState } from "../types.ts"
 import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
@@ -167,8 +167,10 @@ function retry(host: GestureHost, gesture: Extract<Gesture, { type: "retry" }>):
   if ("error" in plan) return no(plan.error, plan.message)
   const again = gesture.resend ? [] : resends((id) => host.lookup(id), run, plan.reset, !!gesture.all)
   if (again.length) return { ok: false, error: "resends_writes", message: resendMessage(again), data: again }
+  const accept = gesture.accept ? acceptable(run, gesture.node) : undefined
+  if (accept && "error" in accept) return no("nothing_to_accept", accept.error)
   const live = host.reopen(run.id)
   if (!live) return no("unknown_run", `no run ${gesture.run}`)
-  host.emit(live, "run_retried", { node: gesture.node, reset: plan.reset, forced: plan.forced, ...(gesture.all ? { all: true } : {}) })
+  host.emit(live, "run_retried", { node: gesture.node, reset: plan.reset, forced: plan.forced, ...(gesture.all ? { all: true } : {}), ...accept })
   return { ok: true, run: run.id }
 }

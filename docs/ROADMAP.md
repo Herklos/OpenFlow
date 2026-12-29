@@ -25,11 +25,12 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | C. macOS | Sandbox, service, file watching, opencode sessions, converters | the flow tests on a Mac, a LaunchAgent that is really loaded, `pdftotext` and `pandoc` where Homebrew puts them | a Mac session |
 | F. Files to Claude directly | A PDF or a picture reaches the Claude provider that does not go through opencode | its input as a stream of messages; until then `attach` works through opencode, and `unsupported: skip` names what was left out | A to check it |
 | K. Phone (0.23): built, not tried | A question is answered from a phone | `openflow phone` works with a simulated phone and in Chrome. Left: a real Android phone, an iPhone, macOS and a real Tailscale network | a phone, a Mac session |
+| Y. A called flow goes on | `retry` on a run whose called flow failed goes on in that flow, at the step that failed, and pays for no step twice | the child run is retried in place, with `--accept` and the listed writes; a new child only with `--all` or when its inputs changed | |
 | L. More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | packs as before | |
 
-Order: L needs no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
+Order: Y, then L: they need no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
 
-Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built since, not released: U (a dry run) and X (loose ends of 0.22).
+Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built since, not released: U (a dry run), X (loose ends of 0.22), K (the phone) and the fixes of the first feature OpenFlow built for itself (below).
 
 ## What using it showed
 
@@ -87,6 +88,17 @@ A fourth time in 0.20, with a real model and with six new trades. Fixed in 0.20.
 | A call stopped midway reported no cost | A cap took it for free | It counts at an estimate, named as such |
 | A question about two contacts was answered after one was joined with a third | Two people were joined that nobody had compared | The pair is left, and asked again |
 | A record made late, with a run due weeks before its date | Nothing started for it | It starts as long as the date is ahead |
+
+A fifth time after 0.22: OpenFlow began to build one of its own features with its own flows, with Grok, for 5 dollars. The flow caught each fault of the builder by itself; the feature is not finished yet. Fixed since, not released.
+
+| Problem | Effect | Fix |
+| --- | --- | --- |
+| A step cancelled from elsewhere, or a dry run that was stopped, lost its cost | A daily cap of $4.80 let $4.94 through and showed $2.19 | Counted also when the program that ran it ends |
+| OpenBoard's plugin, in the same project, started agents of its own | Paid work nobody asked for, and its log failed read-only steps | Its runner stays off, its log is no change, and a refused answer can be accepted |
+| A sandbox inside the sandbox hung | A check stood still for 7 minutes | A `/proc` of its own; root also no longer sees the keys of other programs |
+| Two called flows had a step of the same name | A dry run could not be told which one was answered | The path of the step |
+| A builder that said "this cannot be done" was tested and reviewed | Two paid reviews of nothing | `BLOCKED:` goes to a person |
+| The task splitter read the project though the specification was in its prompt | $0.58 for one answer | `access: none` |
 
 ## The plan by area
 

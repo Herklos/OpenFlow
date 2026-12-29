@@ -10,8 +10,9 @@ nodes:
     flow: decision-record
     inputs: { kind: specification, dir: docs/specs, request: "{{ inputs.request }}" }
   split:
+    # The specification is in the prompt: with files to read, it would read its way into the whole project first.
     type: agent
-    access: read
+    access: none
     model: writer
     skills: [plan]
     session: continue

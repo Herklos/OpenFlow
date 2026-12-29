@@ -58,6 +58,33 @@ test("a read node that changes files fails once with wrote_files, naming them, a
   assert.equal(p.git("status", "--porcelain", "kept.txt"), "M kept.txt")
 })
 
+test("the log of OpenBoard in the same project is not a change; its other files are", async () => {
+  const quiet = repo()
+  assert.equal((await ran(quiet, () => { quiet.write(".board/log/events.ndjson", "{}"); quiet.write(".board/log/plugin-sandbox.json", "{}") })).status, "succeeded")
+  const card = repo()
+  assert.match((await ran(card, () => card.write(".board/config.yaml", "x"))).error!.message, /\.board\/config\.yaml/)
+})
+
+test("a refused answer can be accepted, which asks no model again; nothing else can", async () => {
+  const p = repo(`version: 1\nnodes:\n  look: ${agent("access: read")}\n  after: { type: set, values: { got: "{{ nodes.look.output.text }}" } }\nedges: [ look -> after ]\noutputs: { got: nodes.after.output.got }\n`)
+  p.fake.script = (r) => { writeFileSync(join(r.cwd, "made.txt"), "x"); return "the answer" }
+  const e = await p.engine()
+  const id = await start(e, "f")
+  assert.equal((await finished(e, id)).status, "failed")
+  assert.ok((await e.apply({ type: "retry", run: id, accept: true })).ok)
+  const done = await finished(e, id)
+  assert.equal(done.status, "succeeded")
+  assert.deepEqual(done.outputs, { got: "the answer" })
+  assert.equal(p.fake.calls.length, 1)
+  const again = await e.apply({ type: "retry", run: id, node: "after", accept: true })
+  assert.ok(!again.ok)
+  assert.equal(again.error, "nothing_to_accept")
+  // A later retry without it asks again.
+  p.fake.script = () => "another"
+  assert.ok((await e.apply({ type: "retry", run: id, node: "look" })).ok)
+  assert.deepEqual((await finished(e, id)).outputs, { got: "another" })
+})
+
 test("a commit counts, and so does a revert to HEAD", async () => {
   const committed = repo()
   const run = await ran(committed, () => committed.git("commit", "-qam", "sneaky"))

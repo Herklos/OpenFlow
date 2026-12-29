@@ -1,4 +1,5 @@
 // The run's side of a grant: what goes into the journal, and the questions about writes.
+import { placeOf } from "../dry/place.ts"
 import { jobKey, type Host, type Live, type Position } from "../run/live.ts"
 import type { HumanRequest, Json } from "../types.ts"
 import type { GrantJournal, ToolCall } from "./grant.ts"
@@ -29,9 +30,8 @@ export function journalHooks(host: Host, live: Live, at: Position, signal: Abort
     host.emit(live, type, { ...at, ...data })
   }
   const dry = host.options.dry
-  const declared = live.fold.run.def.nodes.find((n) => n.id === at.node)
   return {
-    ...(dry && declared ? { withheld: (call) => dry.noteCall(declared, `${call.tool} on ${call.connection}`, call.arguments, at.index) } : {}),
+    ...(dry ? { withheld: (call) => dry.noteCall(placeOf(host, live, at), `${call.tool} on ${call.connection}`, call.arguments) } : {}),
     sending: (call: ToolCall) => write("write_sent", call),
     called: (call) => { if (current()) host.emit(live, "tool_called", { ...at, ...call }) },
     ask(call, gone) {

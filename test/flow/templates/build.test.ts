@@ -22,6 +22,14 @@ test("build-task: test, review, approval and merge of the reviewed commit", asyn
   assert.equal(fake.calls.filter((c) => c.node === "review").length, 1)
 })
 
+test("build-task: a commit is named by the first line of the task, and by its round when there are more", async () => {
+  const project = repo()
+  const { engine } = await open(project, { build: changing, review: rejectFirst(1) })
+  const { run } = await drive(engine, "build-task", { task: "\n  Add feature.txt\nIt says good.\n", check }, { approve: ["keep"] })
+  succeeded(run)
+  assert.deepEqual(project.git("log", "--format=%B%x00", "--no-merges", `main..${run.outputs!.branch}`).split("\0").map((m) => m.trim()).filter(Boolean), ["Add feature.txt (round 2)", "Add feature.txt"])
+})
+
 test("build-task: a failing check and a rejection both send the builder back", async () => {
   const project = repo()
   const { engine, fake } = await open(project, {
