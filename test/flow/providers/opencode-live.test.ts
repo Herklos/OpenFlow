@@ -173,7 +173,7 @@ test("live: access.files reads what the list names and nothing else, also by ..,
   for (const path of ["private.txt", "notes/sub/two.md", "data/../private.txt", `${root}/private.txt`, `${root}/data/../private.txt`, "data/link.txt", "data/linked/x.txt", "data/linked", "alias.txt", ".flows/secrets.env", "data/../.flows/secrets.env", "/etc/hostname", "../outside", "."]) {
     const reply = await call("read", { path })
     assert.doesNotMatch(reply, /hidden|private\.txt\n/, path)
-    assert.match(reply, /RESULT:.*([Dd]enied|[Bb]locked|reject|permission|not allowed|prevent)/s, `${path}: ${reply}`)
+    assert.match(reply, /RESULT:.*([Dd]enied|[Bb]locked|reject|permission|not allowed|prevent|protected_path)/s, `${path}: ${reply}`)
   }
   // The model asks for them although it was not offered them.
   for (const [tool, args] of [["shell", { command: "cat private.txt" }], ["grep", { pattern: "hidden" }], ["glob", { pattern: "**/*.txt" }], ["write", { path: "data/new.txt", content: "x" }], ["flow_start", { flow: "demo" }]] as const) {
