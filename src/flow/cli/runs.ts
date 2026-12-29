@@ -18,11 +18,11 @@ import { usd } from "../limits/price.ts"
 import { tableLines } from "../files/table/field.ts"
 import { shownLines } from "./artifacts/shown.ts"
 import { suspendedNeeds } from "./providers/suspended.ts"
-import { clean, CliError, filled, findRun, headline, oneLine, questionLines, parse, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
+import { clean, CliError, filled, findRun, headline, oneLine, questionLines, parse, projectConfig, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
 import { heldWords } from "../run/state/held.ts"
-import { acceptable } from "../run/items/resend.ts"
+import { acceptable } from "../run/items/onward.ts"
 
 export const runs: Command = (context, argv) => {
   const args = parse(argv, { flow: "string", status: "string", json: "boolean" }, 0, 0, USAGE.runs)
@@ -76,7 +76,7 @@ function ways(root: string, run: RunState, needs: NeedItem[]): string[] {
   const retry = `openflow retry ${run.parent?.run ?? run.id}`
   if (run.status === "failed" || run.status === "cancelled") {
     if (failed) out.push(logOf(run.id, failed, run.nodes[failed]?.failed?.[0]?.index))
-    if (failed && !run.parent && "accept" in acceptable(run)) out.push(`${retry} --accept   # takes the answer it gave`)
+    if (failed && !run.parent && "accept" in acceptable({ root, config: projectConfig(root), read: (id) => readRun(root, id) }, run)) out.push(`${retry} --accept   # takes the answer it gave`)
     out.push(retry)
   } else if (run.waits_for) out.push(`openflow status ${run.waits_for}`)
   else if (run.status === "succeeded" && Object.values(run.nodes).some((n) => n.failed?.length)) {

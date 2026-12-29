@@ -191,7 +191,7 @@ function refuseResend(root: string, gesture: HostGesture) {
   if (run && !["succeeded", "failed", "cancelled"].includes(run.status)) return
   const plan = run && retryPlan(run, gesture.node)
   if (!run || !plan || "error" in plan) return
-  const writes = resends((id) => readRun(root, id), run, plan.reset, !!gesture.all)
+  const writes = resends({ root, config: loadConfig(root).config, read: (id) => readRun(root, id) }, run, plan.reset, !!gesture.all)
   if (writes.length) throw new HttpError(409, "resends_writes", resendMessage(writes), { writes })
 }
 

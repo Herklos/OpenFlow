@@ -10,7 +10,8 @@ import { applyKind } from "../records/change-kind.ts"
 import { applyRecord } from "../records/gesture.ts"
 import { applyImport } from "../records/transfer/apply.ts"
 import { endChat, retryChats, say } from "../talk/gesture.ts"
-import { resendMessage, resends, retryPlan, acceptable } from "./items/resend.ts"
+import { retried } from "./items/onward.ts"
+import { resendMessage, resends, retryPlan } from "./items/resend.ts"
 import type { FlowDef, Gesture, Json, RunState } from "../types.ts"
 import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
@@ -28,7 +29,6 @@ export type Applied = { ok: true; run?: string; data?: Json } | { ok: false; err
 
 export type GestureHost = Host & {
   live(id: string): Live | undefined
-  reopen(id: string): Live | undefined
   children(id: string): Live[]
   /** What `run_resumed` records so that budgets count from now. */
   allowance(live: Live): Record<string, unknown>
@@ -165,12 +165,13 @@ function retry(host: GestureHost, gesture: Extract<Gesture, { type: "retry" }>):
   if (run.parent) return no("child_run", `retry the parent run ${run.parent.run}`)
   const plan = retryPlan(run, gesture.node)
   if ("error" in plan) return no(plan.error, plan.message)
-  const again = gesture.resend ? [] : resends((id) => host.lookup(id), run, plan.reset, !!gesture.all)
+  const world = { root: host.options.root, config: host.options.config(), read: (id: string) => host.lookup(id) }
+  const again = gesture.resend ? [] : resends(world, run, plan.reset, !!gesture.all)
   if (again.length) return { ok: false, error: "resends_writes", message: resendMessage(again), data: again }
-  const accept = gesture.accept ? acceptable(run, gesture.node) : undefined
-  if (accept && "error" in accept) return no("nothing_to_accept", accept.error)
+  const data = retried(world, run, gesture)
+  if ("error" in data) return no(data.error, data.message)
   const live = host.reopen(run.id)
   if (!live) return no("unknown_run", `no run ${gesture.run}`)
-  host.emit(live, "run_retried", { node: gesture.node, reset: plan.reset, forced: plan.forced, ...(gesture.all ? { all: true } : {}), ...accept })
+  host.emit(live, "run_retried", data)
   return { ok: true, run: run.id }
 }

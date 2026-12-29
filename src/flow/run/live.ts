@@ -51,6 +51,8 @@ export type Host = {
   emit(live: Live, type: string, data: Record<string, unknown>): void
   create(id: string, data: Record<string, unknown>): Live
   lookup(id: string): RunState | undefined
+  /** A run that has ended, held again so that it can go on. */
+  reopen(id: string): Live | undefined
   /** With `else: skip`: the run that keeps one of this flow and value from being started. */
   busy(flow: string, queue: RunState["queue"], parent?: RunState["parent"]): string | undefined
   /** Pauses the run tree instead of starting an agent attempt: a budget is used up, or its providers are suspended. */

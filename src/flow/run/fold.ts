@@ -58,6 +58,8 @@ export type NodeMeta = {
   since?: number
   /** After a retry that accepts it: the answer that was refused since files changed meanwhile. */
   accepted?: Json
+  /** After a retry: the called runs to take up where they stopped, by the key of the item that called them. */
+  onward?: Record<string, { run: string; item?: Json; accept?: true }>
   /** Proposals: `order[0]` is the unit that is `A`. */
   order?: number[]
   /** The worktree of the proposal the last visit picked: the next visit starts from its branch. */
@@ -245,7 +247,11 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       if (d.all) delete m.previous
       else remember(m, run.nodes[id]!.visit, run.nodes[id]!.children)
     }
-    if (d.accept) fold.nodes[d.accept]!.accepted = fold.nodes[d.accept]!.units[""]?.output
+    for (const id of d.reset as string[]) {
+      const m = fold.nodes[id], runs = d.onward?.[id] as Record<string, string> | undefined
+      if (m) m.onward = runs && Object.fromEntries(Object.entries(runs).map(([key, child]) => [key, { run: child, ...(key ? { item: m.items?.[Number(key)] } : {}), ...(d.accept === id ? { accept: true } : {}) }]))
+      if (m && d.accept === id && !runs) m.accepted = m.units[""]?.output
+    }
     resetNodes(fold, d.reset, ts)
     for (const edge of run.def.edges) if (d.reset.includes(edge.from)) run.edges[edge.id]!.loops = 0
     fold.forced = [...d.forced]
@@ -333,7 +339,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "child_started" && node && current && unit) {
     unit.child = d.run
     node.children[d.index ?? 0] = d.run
-    fold.children.push(d.run)
+    if (!fold.children.includes(d.run)) fold.children.push(d.run)
+    delete meta!.onward?.[unitKey(d.index)]
   } else if (event.type === "write_sent" && current && unit) {
     unit.sent = true
     node.sent ??= []
@@ -377,6 +384,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
         const m = fold.nodes[id]
         if (!m) continue
         delete m.previous
+        delete m.onward
         m.since = run.nodes[id]!.visit + 1
       }
       const target = run.def.edges.find((e) => e.id === d.loop.edge)!.to

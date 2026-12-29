@@ -9,6 +9,7 @@
 - `openflow records check` warns of a record that others take more of than it holds (`share_of`).
 - `openflow retry <run> --accept`: takes the answer of a read-only step that was refused since files changed while it ran, without asking the model again.
 - A dry run names the steps whose models it will pay for, before it starts. `--answer spec/approve=...` answers one of two steps that have the same name in different called flows.
+- `openflow retry` goes on inside a called flow that failed or was cancelled, at the step where it stopped, and pays for no finished step twice. `--all` starts it again, and so does a change of the called flow.
 - `openflow retry` says when the flow, a prompt or a model has changed since the run was started: a retry goes on with the old ones.
 - `openflow init --provider` works on a config that has no `providers:` yet.
 - `build-task`: a builder that says `BLOCKED:` and why goes to a person, and nothing is tested or reviewed.
