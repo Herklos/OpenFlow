@@ -6,14 +6,19 @@ import { setup } from "./helpers.ts"
 
 const SEND = 'send: { type: http, url: "http://127.0.0.1:9/x", method: POST }'
 
-async function ahead(nodes: string, edges: string, choice?: string, more: { rules?: string; flows?: Record<string, string> } = {}) {
+async function ahead(nodes: string, edges: string, choice?: string, more: { rules?: string; flows?: Record<string, string>; /** The desk answers this one first. */ first?: { node: string; choice: string } } = {}) {
   const s = await setup({ f: `version: 1\nnodes:\n${nodes.split("\n").map((l) => `  ${l}`).join("\n")}\nedges: ${edges}\n`, ...more.flows })
   if (more.rules) s.write(".flows/rules.yaml", more.rules)
   s.write("mock.json", JSON.stringify([{ reply: "one" }, { reply: "two" }]))
   s.write(".flows/config.yaml", "version: 1\nproviders: { fake: { type: mock, script: mock.json } }\n")
   const { cookie } = await s.pair()
   const { engine } = await s.up()
-  await engine.idle(await start(engine, "f"))
+  const run = await start(engine, "f")
+  await engine.idle(run)
+  if (more.first) {
+    await engine.apply({ type: "decide", run, ...more.first, by: "you" })
+    await engine.idle(run)
+  }
   const [q] = (await s.call("/api/questions", { cookie })).json.questions
   const { json, status } = await s.call("/api/answer/begin", { cookie, body: { question: q.id, choice: choice ?? q.options[0].id } })
   assert.equal(status, 200, JSON.stringify(json))
@@ -55,5 +60,14 @@ test("a question that no person may get does not end the look", async () => {
 
 test("a flow that starts when this run ends is named", async () => {
   const g = `version: 1\ntriggers: [{ type: flow, flows: [f], on: succeeded }]\nnodes:\n  ${SEND}\nedges: []\n`
-  assert.match((await ahead('ask: { type: human, prompt: "Ok?" }', "[]", undefined, { flows: { g } })).then, /When this run ends, it can start "g"/)
+  assert.match((await ahead('ask: { type: human, prompt: "Ok?" }', "[]", undefined, { flows: { g } })).then, /can start "g"/)
+  const files = `version: 1\ntriggers: [{ type: files, paths: ["out/*.txt"], on: added }]\nnodes:\n  ${SEND}\nedges: []\n`
+  assert.match((await ahead('ask: { type: human, prompt: "Ok?" }\nw: { type: file, action: write, path: out/a.txt, content: a }', "[ask -> w]", undefined, { flows: { g: files } })).then, /can start "g"/)
+  assert.equal((await ahead('ask: { type: human, prompt: "Ok?" }', "[]", undefined, { flows: { g: files } })).then, undefined)
+})
+
+test("an edge taken when a loop is used up", async () => {
+  const nodes = `work: { type: human, prompt: "Work?", options: [go] }\nask: { type: human, prompt: "Good?", options: [yes, no] }\n${SEND}`
+  const edges = `[work -> ask, { from: ask, to: work, when: "output.choice == 'no'", loop: 1 }, { from: ask, to: send, on: exhausted }]`
+  assert.match((await ahead(nodes, edges, "no", { first: { node: "work", choice: "go" } })).effect, /"send"/)
 })

@@ -227,7 +227,8 @@ export function createDoor({ root, log = () => {}, now = Date.now, exec = tailsc
   const shut = async (anyway = false) => {
     const old = server
     if (!old) return
-    changePhones(root, (state) => { if (state.open === process.pid) delete state.open })
+    // A list that cannot be read or written does not keep the address open.
+    try { changePhones(root, (state) => { if (state.open === process.pid) delete state.open }) } catch (e) { log(`phone: ${(e as Error).message}`) }
     try { await closeAddress(exec, host!, [port!]) } catch (e) {
       const { message } = e as Error
       if (!anyway) throw new NetworkError(`the address is not closed yet: ${message}`)

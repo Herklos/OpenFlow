@@ -23,6 +23,15 @@ function walk(def: FlowDef, first: FlowEdge[], rules: Rule[]): FlowNode[] {
   return def.nodes.filter((n) => seen.has(n.id))
 }
 
+/** What a step makes that another flow can wait for: files, or records of a kind. */
+function makes(flows: Map<string, FlowDef>, node: FlowNode, seen = new Set<string>()): string[] {
+  if (node.type === "file") return node.action === "read" || node.action === "list" ? [] : ["files"]
+  if (node.type === "record") return [node.kind]
+  if (node.type !== "flow" || seen.has(node.flow)) return []
+  seen.add(node.flow)
+  return (flows.get(node.flow)?.nodes ?? []).flatMap((child) => makes(flows, child, seen))
+}
+
 /** A program or an agent does what it was told, which cannot be read off the flow. */
 function opaque(flows: Map<string, FlowDef>, node: FlowNode, seen = new Set<string>()): boolean {
   if (node.type === "script" || node.type === "agent" || node.type === "chat") return true
@@ -44,7 +53,7 @@ export function ahead(root: string, at: { run: string; node: string }, request: 
     const checked = checkFields(request.fields, given.fields)
     if ("problem" in checked) return UNKNOWN
     const output: Json = { choice: given.choice, note: given.note, fields: checked.fields, by: "you" }
-    edges = edges.filter((e) => (e.on === "success" || e.on === "always") && possible(e.when, output, false))
+    edges = edges.filter((e) => e.on !== "failure" && possible(e.when, output, false))
   }
   const next = [...walk(run.def, edges, rules), ...callers(root, { run }).flatMap((c) => walk(c.def, c.def.edges.filter((e) => e.from === c.node), rules))]
   const effects: string[] = []
@@ -58,15 +67,16 @@ export function ahead(root: string, at: { run: string; node: string }, request: 
     if (why) effects.push(`This can lead to "${one.id}", which ${why}.`)
     else if (opaque(flows, one)) names.add(one.id)
   }
-  // Its end can start others, whatever they do.
+  // What it makes, or its end, can start others, whatever they do.
+  const made = new Set(next.flatMap((one) => makes(flows, one)))
   const ended = new Set([run.def.name, ...callers(root, { run }).map((c) => c.def.name)])
-  const after = [...flows.values()].filter((f) => f.triggers.some((t) => t.type === "flow" && t.flows.some((name) => ended.has(name)))).map((f) => `"${f.name}"`)
+  const after = [...flows.values()].filter((f) => f.triggers.some((t) => (t.type === "flow" && t.flows.some((name) => ended.has(name))) || (t.type === "files" && made.has("files")) || (t.type === "occurrence" && made.has(t.kind)))).map((f) => `"${f.name}"`)
   const listed = [...names].slice(0, 6).map((id) => `"${id}"`).join(", ") + (names.size > 6 ? " and others" : "")
   return {
     ...(effects.length ? { effect: [...new Set(effects)].slice(0, 5).join(" ") } : {}),
     ...(names.size || after.length ? { then: [
       ...(names.size ? [`Programs or agents can go on: ${listed}. OpenFlow cannot tell what they send or change.`] : []),
-      ...(after.length ? [`When this run ends, it can start ${after.slice(0, 6).join(", ")}${after.length > 6 ? " and others" : ""}.`] : []),
+      ...(after.length ? [`This run, or its end, can start ${after.slice(0, 6).join(", ")}${after.length > 6 ? " and others" : ""}.`] : []),
     ].join(" ") } : {}),
   }
 }

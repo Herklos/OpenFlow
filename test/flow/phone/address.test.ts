@@ -185,8 +185,8 @@ test("off closes an address that an earlier door left, and says when it cannot",
   assert.equal(net.target(), undefined)
 })
 
-test("a closed terminal and an early Ctrl+C close the address", async () => {
-  for (const [name, when] of [["SIGHUP", "running, Ctrl"], ["SIGINT", "phone: https"]] as const) {
+test("a closed terminal, an early and a double Ctrl+C close the address", async () => {
+  for (const [name, when, twice] of [["SIGHUP", "running, Ctrl"], ["SIGINT", "phone: https"], ["SIGINT", "running, Ctrl", true]] as const) {
     const p = project({})
     const net = network()
     await turnOn(p.root, net.exec)
@@ -209,6 +209,7 @@ else fs.writeFileSync(file, args.at(-1) === "off" ? "{}" : JSON.stringify({ Web:
     assert.match(readFileSync(join(p.root, "serve.json"), "utf8"), /127\.0\.0\.1/)
     const ended = new Promise((done) => child.once("exit", done))
     child.kill(name)
+    if (twice) setTimeout(() => child.kill(name), 30)
     await ended
     assert.equal(readFileSync(join(p.root, "serve.json"), "utf8"), "{}", name)
   }

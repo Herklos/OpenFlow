@@ -69,10 +69,10 @@ test("opencode's file tools are refused the list, and folders that hold it", asy
   let hook!: (e: unknown) => Promise<void>
   const any = new Proxy({}, { get: () => async () => {} })
   await (plugin as any).setup({ location: { directory: p.root }, tool: { transform: async () => {}, hook: async (_: string, f: typeof hook) => { hook = f } }, shell: any, permission: any, session: any, agent: any })
-  for (const [tool, input] of [["read", { path: ".flows/state/phone/phones.json" }], ["grep", { pattern: "x", path: ".flows/state" }], ["grep", { pattern: "x", include: ".flows/**" }]] as const) {
+  for (const [tool, input] of [["read", { path: ".flows/state/phone/phones.json" }], ["grep", { pattern: "x", path: ".flows/state" }], ["grep", { pattern: "x", include: ".flows/**" }], ["grep", { pattern: "x", path: ".flows" }], ["grep", { pattern: "x", include: "**/phones.json" }]] as const) {
     await assert.rejects(async () => hook({ tool, input }), /private/, JSON.stringify(input))
   }
-  for (const [tool, input] of [["read", { path: "a.txt" }], ["grep", { pattern: "x" }], ["read", { path: ".flows/config.yaml" }], ["glob", { pattern: "src/state/**" }]] as const) await hook({ tool, input })
+  for (const [tool, input] of [["read", { path: "a.txt" }], ["grep", { pattern: "x" }], ["read", { path: ".flows/config.yaml" }], ["glob", { pattern: "src/state/**" }], ["grep", { pattern: "x", path: ".flows/flows" }], ["grep", { pattern: "x", path: "." }]] as const) await hook({ tool, input })
 })
 
 test("while phones are on, what commands Tailscale is shut too", () => {

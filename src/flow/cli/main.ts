@@ -141,7 +141,7 @@ async function main(context: Context, argv: string[]): Promise<number> {
   }
 }
 
-process.stdout.on("error", (e: NodeJS.ErrnoException) => { if (e.code === "EPIPE") process.exit(0) })
+process.stdout.on("error", (e: NodeJS.ErrnoException) => { if (e.code === "EPIPE" && !process.emit("SIGTERM")) process.exit(0) })
 const context: Context = { cwd: process.cwd(), out: (line) => process.stdout.write(`${line}\n`), err: (line) => process.stderr.write(`${line}\n`) }
 // Scripts that check flows call the CLI that runs them: node "$OPENFLOW_CLI" validate.
 process.env.OPENFLOW_CLI = process.argv[1]
