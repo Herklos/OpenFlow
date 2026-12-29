@@ -576,7 +576,7 @@ The limits of each protection are in [docs/FLOWS.md](docs/FLOWS.md).
 
 OpenFlow is young, and its format can still change before 1.0. The engine, the page, the built-in flows and the packs are tested on Linux with stand-in models. With real xAI models (Grok 4.7 and 4.3) it read invoices and scans, answered support mail, wrote a specification and built, reviewed and merged a small change; [docs/REAL-MODELS.md](docs/REAL-MODELS.md) says what each cost. Models of other makers, and use on macOS, have not been confirmed yet.
 
-One instance serves one person on one machine. Phone access and several users are planned in [docs/ROADMAP.md](docs/ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md) says what each version brought.
+One instance serves one person on one machine; that person can answer from a paired phone (`openflow phone`, see [docs/FLOWS.md](docs/FLOWS.md)). Several users are planned in [docs/ROADMAP.md](docs/ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md) says what each version brought.
 
 ## Development
 

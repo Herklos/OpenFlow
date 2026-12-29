@@ -24,7 +24,7 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | B. OpenFlow builds OpenFlow | One feature from idea to merge by its own flows, author and reviewer of two makers | the software templates, `independent_of`, `proposals` for the design step | A, for a second maker |
 | C. macOS | Sandbox, service, file watching, opencode sessions, converters | the flow tests on a Mac, a LaunchAgent that is really loaded, `pdftotext` and `pandoc` where Homebrew puts them | a Mac session |
 | F. Files to Claude directly | A PDF or a picture reaches the Claude provider that does not go through opencode | its input as a stream of messages; until then `attach` works through opencode, and `unsupported: skip` names what was left out | A to check it |
-| K. Phone (0.23) | A question is answered from a phone | pairing with a code shown on the desk, one key per device that can be taken back, push without content, a tunnel that the user chooses; a safety review before it is on by default | the threat model |
+| K. Phone (0.23): built, not tried | A question is answered from a phone | `openflow phone` works with a simulated phone and in Chrome. Left: a real Android phone, an iPhone, macOS and a real Tailscale network | a phone, a Mac session |
 | L. More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | packs as before | |
 
 Order: L needs no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.

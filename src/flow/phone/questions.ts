@@ -69,9 +69,11 @@ export const questions = (root: string): PhoneQuestion[] =>
 
 export type Given = { choice: string; note: string; fields: Record<string, Json> }
 
+const need = (root: string, q: PhoneQuestion) => readNeeds(root).find((n) => n.run === q.run && n.node === q.node && n.index === q.index)
+
 /** Why an answer cannot be taken, or undefined. The host checks again. */
 export function refusal(root: string, question: PhoneQuestion, given: Given): string | undefined {
-  const request = readNeeds(root).find((n) => n.run === question.run && n.node === question.node && n.index === question.index)?.request
+  const request = need(root, question)?.request
   const option = request?.options.find((o) => o.id === given.choice)
   if (!request || !option) return "this choice is not offered"
   for (const name of Object.keys(given.fields)) if (question.fields!.find((f) => f.name === name)?.fixed) return `"${name}" is changed at the desk`
@@ -80,12 +82,14 @@ export function refusal(root: string, question: PhoneQuestion, given: Given): st
 }
 
 /** Worked out from the flow, not from what an agent wrote: what choosing this can send or change before the next question. */
-export function setsOff(root: string, question: PhoneQuestion, choice: string): string | undefined {
+export function setsOff(root: string, question: PhoneQuestion, { choice, note, fields }: Given): string | undefined {
   if (question.call) return choice === "allow" ? `This sends the call to "${question.call.connection}" as shown.` : undefined
   const run = readRun(root, question.run)
   const node = run?.def.nodes.find((n) => n.id === question.node)
-  if (!run || node?.type !== "human") return
+  const request = need(root, question)?.request
+  const checked = request && checkFields(request.fields, fields)
+  if (!run || node?.type !== "human" || !checked || "problem" in checked) return
   const flows = flowMap(loadFlows(root, loadConfig(root).config))
-  const write = writeAfter(root, flows, run.def, node, choice, callers(root, { run }), "you")
-  return write && `This ${write}.`
+  const write = writeAfter(root, flows, run.def, node, choice, callers(root, { run }), "you", { note, fields: checked.fields })
+  return write && `This can ${write.replace(/^leads/, "lead")}.`
 }

@@ -111,7 +111,7 @@ export function createDoor({ root, log = () => {}, now = Date.now }: DoorOptions
     const why = refusal(root, question, given)
     if (why) throw new HttpError(422, "refused", `${why[0]!.toUpperCase()}${why.slice(1)}.`)
     const challenge = random()
-    const effect = setsOff(root, question, given.choice)
+    const effect = setsOff(root, question, given)
     return ok({ ask: keep(asks, { phone: phone.id, challenge, expires: now() + ASK_MS, question, given }), challenge, passkey: phone.passkey.id, ...(effect ? { effect } : {}) })
   }
 

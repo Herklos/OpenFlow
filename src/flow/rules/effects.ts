@@ -1,5 +1,5 @@
 // What an answer sets going without a person: a rule needs `allow_writes` for anything that reaches outside.
-import { follows, risk } from "../def/auto/due.ts"
+import { follows, risk, type Given } from "../def/auto/due.ts"
 import { reachable } from "../def/graph.ts"
 import type { FlowDef, FlowNode, HumanNode } from "../types.ts"
 
@@ -38,8 +38,8 @@ export function callersOf(flows: Map<string, FlowDef>, name: string, seen = new 
 }
 
 /** Why choosing `choice` can lead to a write, or undefined. */
-export function writeAfter(root: string, flows: Map<string, FlowDef>, def: FlowDef, node: HumanNode, choice: string, callers: Caller[], by = "rule"): string | undefined {
-  for (const next of [...follows(def, node, choice, by), ...callers.flatMap(afterCall)]) {
+export function writeAfter(root: string, flows: Map<string, FlowDef>, def: FlowDef, node: HumanNode, choice: string, callers: Caller[], by = "rule", given?: Given): string | undefined {
+  for (const next of [...follows(def, node, choice, by, given), ...callers.flatMap(afterCall)]) {
     const found = unsafe(root, flows, next, new Set())
     if (found) return `leads to "${next.id}", which ${found}`
   }

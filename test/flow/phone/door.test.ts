@@ -99,9 +99,9 @@ test("an answer is confirmed with the passkey and says which phone gave it", asy
   const refused = await s.call("/api/answer/begin", { cookie, body: { question: questions[0].id, choice: "drop" } })
   assert.equal(refused.status, 422)
   assert.match(refused.json.message, /needs the field "why"/)
-  // The write hangs on a field the person can change, so it is said whatever the field holds now.
-  const send = await s.call("/api/answer/begin", { cookie, body: { question: questions[0].id, choice: "send" } })
-  assert.match(send.json.effect, /leads to "send", which writes \(POST\)/)
+  const effect = async (fields: Record<string, unknown>) => (await s.call("/api/answer/begin", { cookie, body: { question: questions[0].id, choice: "send", fields } })).json.effect
+  assert.match(await effect({ amount: 1001 }), /can lead to "send", which writes \(POST\)/)
+  assert.equal(await effect({}), undefined)
   const begun = await s.call("/api/answer/begin", { cookie, body: { question: questions[0].id, choice: "drop", note: "no", fields: { why: "too much" } } })
   assert.equal(begun.status, 200, begun.body)
   const done = await s.call("/api/answer/finish", { cookie, body: { ask: begun.json.ask, credential: key.get(begun.json.challenge) } })

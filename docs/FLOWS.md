@@ -183,6 +183,7 @@ A `human` node also takes:
 | `due` | a duration from the question (`2d`, or `2wd` in working days) or a date, as written or from a template (`"{{ item.urgent ? '4h' : '2d' }}"`); a plain date is due when that day is over |
 | `remind` | a duration (`4h`, `1wd`) or a date; sends one more `needs` notification with `reminder: true` |
 | `on_due` | the option taken by itself when `due` passes, with `by: due` and the fields' defaults. Without it the question stays open and is shown as late |
+| `phone` | `false` keeps the question at the desk: a paired phone is told only that one waits, and in which step (see Answering from a phone) |
 
 A field's `default` may be a template, rendered when the question is asked, so the person edits a proposed value instead of typing it again: `amount: { type: number, default: "{{ nodes.read.output.amount }}" }`. A value that does not fit the field (wrong type, format or `enum`), is empty or cannot be computed is left out, and the question still opens. `on_due` does not accept a templated default as filling a `required` field.
 
@@ -1150,6 +1151,30 @@ quiet: "22:00-07:00"
 At `at` each day (or at the next start of a host, when none ran then) the target gets `{id, event: "digest", at, since, project, waiting, failed, spent: {cost_usd, tokens}, over?, rules, text, hint}`: what waits and what of it is late, and since the last digest the runs that failed, the answers of rules and the spend (of attempts that were cut off or stopped late and of evaluations too), and the caps that will be passed by midnight. `text` says it in words. No prompts, inputs or outputs. With nothing to say nothing is sent; `flows` limits it. A target seen for the first time gets its first digest the next time `at` comes. `openflow digest [--days n] [--json]` prints it without sending.
 
 The web page reads and changes `quiet`, the digest entries, `knowledge` and `calendar` (`{days, holidays, hours}`, `null` removes it) through `GET/POST /api/flow/config`, keeping comments and checking the text as reading the file does; a save with a stale `base` is refused. A digest entry from the page takes `on`, `at` and `url`; a command is only written by hand, and command entries stay as they are. `knowledge_files` names the sources kept in `.flows/knowledge/`; a save does not copy them into the config. `converters` is shown and never taken: a converter is a command.
+
+## Answering from a phone
+
+Off until you turn it on. A paired phone lists the questions that wait, shows their text, files and fields, and answers them; it does nothing else. It reaches your computer through [Tailscale](https://tailscale.com), a private network between your own devices: nothing is opened to the internet, and an address opened to everyone (Funnel) is refused.
+
+1. Install Tailscale on the computer and on the phone, with the same account, and turn on MagicDNS and HTTPS certificates for your network.
+2. `openflow phone on`, then keep `openflow up` running.
+3. `openflow phone add` shows a code to scan with the phone. The phone asks for your fingerprint, face or screen lock and shows a number; say yes at the desk if it is the same.
+
+| Command | Does |
+| --- | --- |
+| `openflow phone [--json]` | whether it is on, the address, the paired phones |
+| `openflow phone on [--port n]` | opens `https://<computer>.<network>.ts.net:8443` for the devices of your Tailscale login (8791 is the port behind it). Needs a terminal |
+| `openflow phone add` | pairs one phone. The code works once, for two minutes. Needs a terminal |
+| `openflow phone remove <name\|id>` | takes a phone out at once |
+| `openflow phone off` | closes the address; the paired phones are kept |
+
+Every answer is confirmed with the phone's fingerprint, face or screen lock, for that question as it was shown: when the question or one of its files has changed, the phone has to read it again. Before you confirm, the page says which step the answer can lead to when that step sends, publishes, deletes or merges. It works this out from the flow, not from what an agent wrote. An answer counts within seconds or not at all, and is refused while no host runs. The journal keeps which phone gave it: `node_decided` has `phone: {id, name}` beside `by: you`.
+
+These stay at the desk: conversations, steps that were cut off, a question with `phone: false`, and one with a required field that is not text, a number, a yes/no or a choice and has no proposed value. Other such fields are shown and sent as proposed.
+
+"Notify me when a question waits" on the page asks the phone's browser for notifications. They say "OpenFlow needs you" and nothing of the project; the browser's push service (Google, Mozilla, Apple or Microsoft) learns only that something was sent. `quiet` holds them.
+
+A phone that is not used for 30 days is taken out. The list is in `.flows/state/phone/`: agents and sandboxed scripts can neither read nor change it, and a backup leaves it out. If you lose a phone, `openflow phone remove` it, and take it out of your Tailscale network. [docs/THREAT_MODEL.md](THREAT_MODEL.md) says what is defended and what is not.
 
 ## Running unattended
 

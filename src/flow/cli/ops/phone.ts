@@ -1,6 +1,5 @@
 // `phone`: answer questions from a phone. Everything here is done at the desk.
 import { createInterface } from "node:readline/promises"
-import { encodeQr } from "../../../../apps/openboard/src/settings/devices/qr.ts"
 import { hostStatus } from "../../host/index.ts"
 import { closeAddress, openAddress, tailscale, whereAmI, type Exec } from "../../phone/network.ts"
 import { changePhones, CODE_MS, confirmPhone, livePhones, newCode, readPhones, removePhone } from "../../phone/store.ts"
@@ -10,7 +9,8 @@ const PORT = 8791
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /** Two rows of the code per line, dark on light whatever the terminal. */
-export function drawQr(text: string): string[] {
+export async function drawQr(text: string): Promise<string[]> {
+  const { encodeQr } = await import("../../../../apps/openboard/src/settings/devices/qr.ts")
   const { size, modules } = encodeQr(text)
   const dark = (y: number, x: number) => modules[y]?.[x] ?? false
   const lines: string[] = []
@@ -67,7 +67,7 @@ async function add(context: Context, root: string): Promise<number> {
   const known = new Set(state.phones.map((p) => p.id))
   const code = newCode(root)
   const end = Date.now() + 2 * CODE_MS
-  for (const line of drawQr(`https://${state.host}/#pair=${code}`)) context.out(line)
+  for (const line of await drawQr(`https://${state.host}/#pair=${code}`)) context.out(line)
   context.out(`scan this with the phone, with Tailscale on, or open https://${state.host} and type ${code}`)
   context.out("the code works once, for 2 minutes; Ctrl+C gives up")
   while (Date.now() < end) {
