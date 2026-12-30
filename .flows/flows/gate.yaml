@@ -31,5 +31,5 @@ nodes:
     type: script
     for_each: { items: nodes.folders.output, max_parallel: 3 }
     env: { PART: "{{ item }}" }
-    run: node --test --test-concurrency=2 "test/flow/$PART/**/*.test.ts"
+    run: node --import ./test/setup.ts --test --test-concurrency=2 "test/flow/$PART/**/*.test.ts"
 edges: [ folders -> tests ]
