@@ -1,19 +1,20 @@
 // `http` nodes: build the request from templates and the connection, send it once, judge the answer.
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { filesToSend, type Outgoing } from "../../attach/send.ts"
+import { answerText, parseAnswer } from "../../connect/answer.ts"
 import { ConnectError } from "../../connect/error.ts"
-import { mask, maskBytes, maskData } from "../../connect/mask.ts"
+import { mask, maskData } from "../../connect/mask.ts"
 import { isWrite } from "../../connect/nodes.ts"
 import { open, place, readBody, type Exchange } from "../../connect/request.ts"
 import { secretStates } from "../../connect/secrets.ts"
 import { addQuery, buildUrl, renderSecret, renderUrl } from "../../connect/template.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { FileError } from "../../files/paths.ts"
-import type { Artifact, Connection, FlowsConfig, HttpNode, Json } from "../../types.ts"
-import { mimeOf } from "../artifacts/types.ts"
-import { nodeDir, runDir } from "../journal.ts"
+import type { Connection, FlowsConfig, HttpNode, Json } from "../../types.ts"
+import { nodeDir } from "../journal.ts"
 import { textOf, type Scope } from "../scope.ts"
+import { keepFile, namedFile, safeName } from "./kept.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
 
 export type ConnectJob<Node> = {
@@ -85,7 +86,8 @@ export function prepare(job: Pick<ConnectJob<HttpNode>, "root" | "config" | "nod
   return { url, headers, body, connection, sent, fields, whole }
 }
 
-const UPLOAD_MAX = 50 * 1024 * 1024
+/** Files a step sends together, and one that it keeps. */
+const FILES_MAX = 50 * 1024 * 1024
 
 /** The body with its files, and what to say of them. */
 function upload(job: ConnectJob<HttpNode>, ready: ReturnType<typeof prepare>): { body?: Exchange["body"]; said: string } {
@@ -94,7 +96,7 @@ function upload(job: ConnectJob<HttpNode>, ready: ReturnType<typeof prepare>): {
   const said = (files: Outgoing[]) => (files.length ? `, ${files.map((f) => `${f.name} (${f.data.length} bytes)`).join(", ")}` : ", no file")
   try {
     if (whole !== undefined) {
-      const files = filesToSend(from, whole, "body_file", UPLOAD_MAX)
+      const files = filesToSend(from, whole, "body_file", FILES_MAX)
       if (files.length !== 1) throw new ConnectError("invalid_attachment", `\`body_file\` names ${files.length ? `${files.length} files` : "no file"}: it is one`, false)
       headers["content-type"] ||= files[0]!.type
       return { body: new Uint8Array(files[0]!.data), said: said(files) }
@@ -102,8 +104,8 @@ function upload(job: ConnectJob<HttpNode>, ready: ReturnType<typeof prepare>): {
     if (!sent) return { body, said: "" }
     const form = new FormData()
     for (const [name, value] of Object.entries(fields)) for (const one of Array.isArray(value) ? value : [value]) form.append(name, textOf(one))
-    const all = Object.entries(sent).flatMap(([name, value]) => filesToSend(from, value, `files.${name}`, UPLOAD_MAX).map((file) => ({ name, file })))
-    if (all.reduce((sum, { file }) => sum + file.data.length, 0) > UPLOAD_MAX) throw new ConnectError("too_large", `the files are over ${UPLOAD_MAX / 1024 / 1024} MB together`, false)
+    const all = Object.entries(sent).flatMap(([name, value]) => filesToSend(from, value, `files.${name}`, FILES_MAX).map((file) => ({ name, file })))
+    if (all.reduce((sum, { file }) => sum + file.data.length, 0) > FILES_MAX) throw new ConnectError("too_large", `the files are over ${FILES_MAX / 1024 / 1024} MB together`, false)
     for (const { name, file } of all) form.append(name, new Blob([new Uint8Array(file.data)], { type: file.type }), file.name)
     return { body: form, said: said(all.map(({ file }) => file)) }
   } catch (e) {
@@ -112,32 +114,18 @@ function upload(job: ConnectJob<HttpNode>, ready: ReturnType<typeof prepare>): {
   }
 }
 
-const fileName = (disposition: string | null, url: URL): string => {
-  const named = /filename="?([^";]+)"?/i.exec(disposition ?? "")?.[1]
-  const last = named ?? url.pathname.split("/").filter(Boolean).at(-1) ?? ""
-  return last.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^[._]+/, "").slice(-100) || "body"
-}
+const fileName = (response: Response, url: URL): string =>
+  safeName(namedFile(response.headers.get("content-disposition")) ?? url.pathname.split("/").filter(Boolean).at(-1) ?? "") || "body"
 
-/** Kept where `artifacts` keeps its files, so it is listed, served and copied like them. */
-function saveFile(job: ConnectJob<HttpNode>, response: Response, url: URL, bytes: Buffer): { value: Json; artifact: Artifact } {
-  const prefix = job.index === undefined ? `${job.visit}` : `${job.visit}.${job.index}`
-  const name = fileName(response.headers.get("content-disposition"), url)
-  const path = `files/${job.node.id}/${prefix}/${name}`
-  mkdirSync(join(runDir(job.root, job.run), "files", job.node.id, prefix), { recursive: true })
-  const content = maskBytes(bytes)
-  writeFileSync(join(runDir(job.root, job.run), path), content)
-  const type = response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream"
-  const known = mimeOf(name)
-  const artifact: Artifact = { name, path, size: content.length, type: known === "application/octet-stream" ? type : known, visit: job.visit, ...(job.index === undefined ? {} : { index: job.index }) }
-  return { value: { name, path, size: content.length, type }, artifact }
-}
-
-function parseBody(job: ConnectJob<HttpNode>, response: Response, bytes: Buffer): Json {
-  const text = bytes.toString("utf8")
-  if (job.node.output_as === "text") return text
+/** Undefined for bytes that are no text: those are kept as a file. */
+function parseBody(job: ConnectJob<HttpNode>, response: Response, bytes: Buffer): Json | undefined {
+  const type = response.headers.get("content-type")
+  const text = answerText(bytes, type)
+  if (job.node.output_as === "text") return text ?? bytes.toString("utf8")
+  if (text === undefined) return
   if (!text.trim()) return null
-  try { return JSON.parse(text) as Json } catch {
-    if (/json/i.test(response.headers.get("content-type") ?? "")) throw new ConnectError("invalid_output", "the answer says it is JSON and is not")
+  try { return parseAnswer(text) } catch {
+    if (/json/i.test(type ?? "")) throw new ConnectError("invalid_output", "the answer says it is JSON and is not")
     return text
   }
 }
@@ -159,7 +147,7 @@ async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (li
   const { response } = opened
   let bytes: Buffer
   try {
-    bytes = await readBody(response)
+    bytes = await readBody(response, node.output_as === "file" ? FILES_MAX : undefined)
   } catch (e) {
     throw opened.fail(e)
   }
@@ -168,11 +156,12 @@ async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (li
   const ok = node.ok_status ? node.ok_status.includes(response.status) : response.status >= 200 && response.status < 300
   // Masked here, before anything is cut: a cut through a value would leave half of it.
   const reply = Object.fromEntries([...response.headers].filter(([name]) => name !== "set-cookie"))
-  const output = (value: Json): Json => maskData({ status: response.status, headers: reply, body: value })
+  const output = (value: Json): Json => maskData({ status: response.status, body: value, headers: reply })
   if (!ok) {
-    const excerpt = mask(bytes.toString("utf8")).replace(/\s+/g, " ").trim().slice(0, 300)
-    let parsed: Json = bytes.toString("utf8").slice(0, 64 * 1024)
-    try { parsed = JSON.parse(bytes.toString("utf8")) as Json } catch { /* text */ }
+    const said = answerText(bytes, response.headers.get("content-type")) ?? ""
+    const excerpt = mask(said).replace(/\s+/g, " ").trim().slice(0, 300)
+    let parsed: Json = said.slice(0, 64 * 1024)
+    try { parsed = parseAnswer(said) } catch { /* text */ }
     const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null
     const why = location ? `: it redirects to ${new URL(location, url).origin}, and a write is not sent twice` : excerpt ? `: ${excerpt}` : ""
     const busy = [408, 425, 429].includes(response.status) || response.status >= 500
@@ -181,8 +170,10 @@ async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (li
     if (after !== undefined) outcome.error!.retry_after_ms = after
     return { ...outcome, output: output(parsed) }
   }
-  const file = node.output_as === "file" ? saveFile(job, response, opened.url, bytes) : undefined
-  const value = file ? file.value : node.method === "HEAD" ? null : parseBody(job, response, bytes)
+  const read = node.method === "HEAD" ? null : node.output_as === "file" ? undefined : parseBody(job, response, bytes)
+  const file = read === undefined ? keepFile(job, fileName(response, opened.url), response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream", bytes) : undefined
+  if (file && node.output_as !== "file") log(`the answer is no text: kept as ${file.value.path}`)
+  const value = file ? file.value : read!
   const problems = node.output ? validateOutput(node.output, value) : []
   if (problems.length) return { ...fail("invalid_output", problems.join("; "), !write), output: output(value) }
   return { status: "succeeded", output: output(value), ...(file ? { artifacts: [file.artifact] } : {}) }

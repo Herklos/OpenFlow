@@ -42,7 +42,7 @@ test("connections, call, doctor and test from the command line", (t) => {
   assert.match(tools.out, /echo +\[read\][\s\S]*text: string \(required\)[\s\S]*add_note +\[write\]/, tools.err)
   const reached = made.cli(["connections", "test"], env)
   assert.equal(reached.code, 1)
-  assert.match(reached.out, /ok +notes: revision 2026-07-28, 6 tools\nfail +api: secret "other"/)
+  assert.match(reached.out, /ok +notes: revision 2026-07-28, 7 tools\nfail +api: secret "other"/)
 
   const read = made.cli(["call", "notes", "echo", "text=12", "n=12"], env)
   assert.deepEqual(JSON.parse(read.out), { args: { text: "12", n: 12 } }, read.err)

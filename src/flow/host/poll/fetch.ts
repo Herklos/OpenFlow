@@ -2,6 +2,7 @@
 import { ConnectError } from "../../connect/error.ts"
 import { maskData } from "../../connect/mask.ts"
 import { connectMcp } from "../../connect/mcp/client.ts"
+import { answerText, parseAnswer } from "../../connect/answer.ts"
 import { open, readBody } from "../../connect/request.ts"
 import { renderTemplate } from "../../def/index.ts"
 import { prepare } from "../../run/exec/http.ts"
@@ -41,7 +42,7 @@ async function viaGet(root: string, config: FlowsConfig, trigger: Question, sign
   opened.done()
   const { status } = opened.response
   if (status < 200 || status >= 300) throw new ConnectError("http_status", `GET ${url.origin}${url.pathname} answered ${status}`)
-  try { return JSON.parse(bytes.toString("utf8")) as Json } catch { throw new ConnectError("invalid_output", `GET ${url.origin}${url.pathname} did not answer with JSON`) }
+  try { return parseAnswer(answerText(bytes, opened.response.headers.get("content-type")) ?? "") } catch { throw new ConnectError("invalid_output", `GET ${url.origin}${url.pathname} did not answer with JSON`) }
 }
 
 export async function ask(root: string, config: FlowsConfig, trigger: Question, signal: AbortSignal, scope: Scope = {}): Promise<Json> {

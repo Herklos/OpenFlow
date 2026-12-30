@@ -1,6 +1,7 @@
 // What both transports and both revisions of the Model Context Protocol share.
 import { isObject } from "../../def/expr-eval.ts"
 import type { Json } from "../../types.ts"
+import { parseAnswer } from "../answer.ts"
 import { ConnectError } from "../error.ts"
 
 export const REVISION = "2026-07-28"
@@ -23,7 +24,7 @@ export const meta = (): Record<string, Json> => ({
 
 export function readMessage(text: string): Message {
   let value: unknown
-  try { value = JSON.parse(text) } catch { /* refused below */ }
+  try { value = parseAnswer(text) } catch { /* refused below */ }
   const message = value as Message
   if (!value || typeof value !== "object" || Array.isArray(value) || message.jsonrpc !== "2.0") {
     throw new ConnectError("mcp_protocol", "the server sent something that is not a JSON-RPC message (a stdio server must write its own logs to stderr)", false)

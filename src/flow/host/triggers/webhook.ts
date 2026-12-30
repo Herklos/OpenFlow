@@ -8,6 +8,7 @@ import { HttpError, type Reply } from "../../web/http.ts"
 import { renderInputs } from "../flow-trigger.ts"
 import { newId, sendGesture } from "../inbox.ts"
 import { hasJournal, stateFile } from "../state.ts"
+import { parseAnswer } from "../../connect/answer.ts"
 import { secretValue } from "../../connect/secrets.ts"
 
 const MAX_BODY = 1024 * 1024
@@ -64,7 +65,7 @@ export async function handleHook(root: string, req: IncomingMessage, name: strin
   if (!options.write) throw new HttpError(403, "read_only", "This server is read-only: start it without --read-only to accept hooks.")
 
   let payload: Json
-  try { payload = JSON.parse(body.toString("utf8")) as Json } catch { throw new HttpError(400, "invalid_json", "The body is not JSON.") }
+  try { payload = parseAnswer(body.toString("utf8")) } catch { throw new HttpError(400, "invalid_json", "The body is not JSON.") }
   let inputs: Record<string, Json>
   try { inputs = renderInputs(trigger!.inputs, { request: { body: payload, query: Object.fromEntries(query) } }) } catch (e) {
     throw new HttpError(400, "invalid_inputs", (e as Error).message)

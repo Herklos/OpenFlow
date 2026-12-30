@@ -7,6 +7,7 @@ import { readDenies, sandboxEnv, sandboxUsable, wrapShell } from "../../../sandb
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import type { FlowsConfig, Json, ScriptNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
+import { parseAnswer } from "../../connect/answer.ts"
 import { byteMask, mask, maskCut } from "../../connect/mask.ts"
 import { privatePaths, secretStates, standInSecrets } from "../../connect/secrets.ts"
 import { renderSecret } from "../../connect/template.ts"
@@ -191,7 +192,7 @@ function judge(node: ScriptNode, code: number | null, sig: string | null, stdout
   if (node.output_as !== "json") return { status: "succeeded", output: text, exit_code }
   if (stdout.dropped) return { ...fail("output_too_large", "stdout is too large to parse as JSON"), exit_code }
   let value: Json
-  try { value = JSON.parse(stdout.text().trim()) as Json } catch { return { ...fail("invalid_output", "stdout is not JSON"), exit_code } }
+  try { value = parseAnswer(stdout.text().trim()) } catch { return { ...fail("invalid_output", "stdout is not JSON"), exit_code } }
   const problems = node.output ? validateOutput(node.output, value) : []
   if (problems.length) return { ...fail("invalid_output", problems.join("; ")), output: value, exit_code }
   return { status: "succeeded", output: value, exit_code }

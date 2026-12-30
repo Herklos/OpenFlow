@@ -9,3 +9,6 @@ const TYPES: Record<string, string> = {
 }
 
 export const mimeOf = (name: string) => TYPES[extname(name).toLowerCase()] ?? "application/octet-stream"
+
+/** The ending of a file of this type, with its dot; none for a type that is not known. */
+export const extensionOf = (type: string) => Object.entries(TYPES).find(([, known]) => known === type.split(";")[0]!.trim().toLowerCase())?.[0] ?? ""

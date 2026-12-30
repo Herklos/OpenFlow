@@ -1,6 +1,7 @@
 // What the grants of a node come to: the tools the agent is shown, and how each is called.
 import { ConnectError } from "../connect/error.ts"
 import { connectMcp, type McpConnection, type Tool } from "../connect/mcp/client.ts"
+import { answerText, parseAnswer } from "../connect/answer.ts"
 import { open, place, readBody } from "../connect/request.ts"
 import { askTools } from "../connect/reach.ts"
 import { secretStates } from "../connect/secrets.ts"
@@ -78,11 +79,13 @@ function httpTool(root: string, config: FlowsConfig, connection: Connection & { 
       sending?.()
       const opened = await open({ url, method: tool.method, headers, body: inBody ? JSON.stringify(rest) : undefined, signal, timeoutMs: connection.timeout_ms ?? TIMEOUT, pinned: true })
       const { status } = opened.response
-      let text: string
-      try { text = (await readBody(opened.response)).toString("utf8") } catch (e) { throw opened.fail(e) }
+      let bytes: Buffer
+      try { bytes = await readBody(opened.response) } catch (e) { throw opened.fail(e) }
       opened.done()
+      const type = opened.response.headers.get("content-type")
+      const text = answerText(bytes, type) ?? `(${bytes.length} bytes of ${type ?? "a file"}, which is no text)`
       let body: Json = text
-      try { body = JSON.parse(text) as Json } catch { /* text */ }
+      try { body = parseAnswer(text) } catch { /* text */ }
       const failed = status < 200 || status >= 300
       return { output: failed ? { error: `${tool.method} ${place(url)} answered ${status}`, body } : body, failed }
     },
