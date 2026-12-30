@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test, type TestContext } from "node:test"
 import { gestureResult, HostRunning, hostStatus, sendGesture, startHost } from "../../../src/flow/host/index.ts"
-import { checkGesture, drainInbox, pruneInbox, resultsDir, writeGesture } from "../../../src/flow/host/inbox.ts"
+import { checkGesture, drainInbox, newId, pruneInbox, resultsDir, writeGesture } from "../../../src/flow/host/inbox.ts"
 import { pruneRuns } from "../../../src/flow/host/prune.ts"
 import { Triggers } from "../../../src/flow/host/triggers.ts"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
@@ -54,7 +54,7 @@ test("one host at a time; it applies the inbox, reloads flows and answers each g
 
   p.write(".flows/flows/late.yaml", ASK)
   const sent = sendGesture(p.root, { type: "start", flow: "late", inputs: {} })
-  assert.match(sent.run!, /^r-\d{8}-\d{6}-[0-9a-f]{4}$/)
+  assert.match(sent.run!, /^r-\d{8}-\d{6}-[0-9a-f]{8}$/)
   assert.deepEqual(await gestureResult(p.root, sent.id, 10_000), { ok: true, run: sent.run })
   await until(() => readRun(p.root, sent.run!)?.status === "waiting")
   const bad = sendGesture(p.root, { type: "decide", run: sent.run!, node: "a", choice: "nope" })
@@ -65,6 +65,11 @@ test("one host at a time; it applies the inbox, reloads flows and answers each g
 
   await host.close()
   assert.deepEqual(hostStatus(p.root), { running: false })
+})
+
+test("two starts of a burst do not get the same run", () => {
+  const now = new Date()
+  assert.equal(new Set(Array.from({ length: 400 }, () => newId(now))).size, 400)
 })
 
 test("a gesture already answered is not applied again, and results expire", async (t) => {

@@ -11,6 +11,8 @@
 - `review-branch`: the check and a review of a branch someone else wrote, read by a person before it is merged. `build-task` takes `repository` and `from`.
 
 ### Fixed
+- When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
+- The agent tool `flow_status` said that a run a trigger had started did not exist.
 - Two runs that start in the same second no longer take the same id. They shared a journal, and the host could stop.
 - The flow editor keeps `unsupported: skip` when the files of an agent step are typed, and a comma inside `{{ }}` or `{a,b}` no longer cuts an entry in two. A comma typed at the end of a list stays.
 

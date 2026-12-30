@@ -78,6 +78,9 @@ test("gestures written by the tools drive a real run", async (t) => {
   await take(inbox().sort().at(-1)!)
   assert.equal((await use("flow_runs")).runs[0].status, "succeeded")
   await assert.rejects(use("flow_status", { run: "../x" }), /unknown_run/)
+  // The id of a run of an earlier version.
+  await engine.apply({ type: "start", flow: "demo", inputs: {}, run: "r-20260102-030405-abcd" })
+  assert.equal((await use("flow_status", { run: "r-20260102-030405-abcd" })).id, "r-20260102-030405-abcd")
 })
 
 test("a node's session and its subagents cannot decide or cancel", async (t) => {
