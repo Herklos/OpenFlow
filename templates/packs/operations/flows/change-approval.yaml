@@ -54,6 +54,7 @@ nodes:
   approve:
     type: human
     assignee: "{{ nodes.asset.output.fields.owner }}"
+    except: "{{ inputs.requester }}, {{ run.by }}"
     due: "{{ inputs.window }}"
     prompt: |
       {{ nodes.save.output.id }} on {{ nodes.asset.output.title }} ({{ nodes.asset.output.fields.criticality }} criticality), asked by {{ or(inputs.requester, 'not said') }}.

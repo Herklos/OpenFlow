@@ -19,6 +19,7 @@ nodes:
         points: { type: string, format: markdown }
   decide:
     type: human
+    except: "{{ nodes.case.output.fields.decided_by }}"
     due: 7d
     prompt: |
       Appeal against {{ inputs.case }} ({{ nodes.case.output.title }}), decided by {{ or(nodes.case.output.fields.decided_by, 'unknown') }}. It should be heard by someone else.

@@ -33,6 +33,7 @@ nodes:
     body: "{{ inputs.item }}\n\nWhy: {{ inputs.reason }}"
   approve:
     type: human
+    except: "{{ inputs.requester }}, {{ run.by }}"
     prompt: |
       {{ nodes.save.output.id }} from {{ inputs.requester }}: {{ nodes.save.output.title }}
       Budget {{ money(inputs.budget, 'EUR') }}, needed by {{ is_date(inputs.needed_by) ? day(inputs.needed_by) : or(inputs.needed_by, 'no date') }}

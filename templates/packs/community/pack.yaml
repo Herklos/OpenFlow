@@ -1,5 +1,5 @@
 name: community
-version: "1.1.1"
+version: "1.1.2"
 title: Community
 description: Welcome members, handle reports about their conduct and put together the newsletter. A person decides every moderation case and sends every message.
 field: community

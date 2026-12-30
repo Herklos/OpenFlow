@@ -15,6 +15,8 @@
 - `prompt.md` of a run, and `openflow log --prompt`, start with the role and the `system` text the model was given.
 
 ### Changed
+- With `people` in the config, a question whose `assignee` turns out empty is for those with `manage: true`, no longer for everybody: an approval by the owner of a record without one could be given by whoever asked for it. Write `anyone` to ask everybody. Without `people` nothing changes, and questions already open keep who they are for.
+- Who asks for a change (`operations`) or a purchase (`procurement`), or starts that run, cannot approve it, and an appeal (`community`) is not for the person who decided, when `people` names them.
 - A list that calls a flow for each item no longer slows down as it grows: 1,000 called runs that took 35 seconds take 7.
 - `Go to` on the page finds records too: by title, by id, or by anything written in them.
 - A long flow says how many steps it has while some are out of sight (`Show all 8 steps`), and one press then shows them all.

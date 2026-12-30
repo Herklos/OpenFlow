@@ -3,10 +3,10 @@ import { at, knownKeys, Reader, type Problems } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import type { NodeContext } from "../def/nodes.ts"
 import type { FlowsConfig, HumanOption, Json, Person } from "../types.ts"
-import { answerers, named } from "./may.ts"
+import { ANYONE, answerers, named } from "./may.ts"
 
 /** Names OpenFlow writes itself where it says who answered. */
-const TAKEN = new Set(["owner", "you", "owner_agent", "rule", "due", "gateway", "agent", "person"])
+const TAKEN = new Set(["owner", "you", "owner_agent", "rule", "due", "gateway", "agent", "person", ANYONE])
 
 export function parsePeople(problems: Problems, raw: Json | undefined): FlowsConfig["people"] {
   if (raw === undefined) return
@@ -36,7 +36,8 @@ export function checkPeople(ctx: NodeContext, path: string, reader: Reader, opti
     const value = reader.string(key)
     return value?.includes("{{") ? undefined : value
   }
-  const [assignee, except] = [text("assignee"), text("except")]
+  const [whom, except] = [text("assignee"), text("except")]
+  const assignee = whom?.trim().toLowerCase() === ANYONE ? undefined : whom
   if (people) {
     for (const [key, value] of [["assignee", assignee], ["except", except]] as const) {
       for (const part of value?.split(",").map((one) => one.trim()).filter(Boolean) ?? []) {

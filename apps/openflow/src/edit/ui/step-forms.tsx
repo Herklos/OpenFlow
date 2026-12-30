@@ -53,7 +53,7 @@ function choicesOf(bound: Bound): { id: string; label: string }[] {
   return node?.type === "human" ? node.options : []
 }
 
-const WHO = "A person or a group of .flows/config.yaml, who alone may then answer. Any other name is only shown. Several with commas."
+const WHO = "A person or a group of .flows/config.yaml, who alone may then answer. With people there, a name nobody has, or none, leaves it to those who manage; anyone asks everybody. Several with commas."
 
 export function HumanForm({ bound }: { bound: Bound }) {
   const asks = bound.get(["fields"])
