@@ -13,6 +13,7 @@ import { loadRules, RULES_FILE } from "../rules/load.ts"
 import { roleRows } from "../roles/list.ts"
 import { roleFile } from "../roles/load.ts"
 import { listRuns } from "../run/index.ts"
+import { runIds } from "../run/read.ts"
 import { costText, flowCosts } from "../stats/cost.ts"
 import { cronWords } from "../host/cron-words.ts"
 import { summaries } from "../web/reads.ts"
@@ -145,7 +146,10 @@ export const show: Command = (context, argv) => {
   const [ref, node] = args.args as [string, string | undefined]
   if (node !== undefined) return showFiles(context, root, ref, node, whole(args.text("index"), "--index"), args.flag("json"))
   if (args.text("index") !== undefined) throw new CliError("--index goes with a run and a node: openflow show <run> <node> --index n")
-  const flow = pickFlow(loadFlows(root, projectConfig(root)), args.args[0]!)
+  const flows = loadFlows(root, projectConfig(root))
+  // `status` is what shows a run; an id alone is an easy slip.
+  if (!flows.some((f) => f.name === ref) && (ref === "last" || runIds(root).includes(ref))) throw new CliError(`${ref} is a run, not a flow: openflow status ${ref}`)
+  const flow = pickFlow(flows, ref)
   if (!flow.def) throw new CliError(`${flow.name} is invalid: openflow validate ${flow.name}`)
   const def = flow.def
   const cost = flowCosts(listRuns(root)).get(flow.name)

@@ -1,5 +1,6 @@
 import type { FlowDef, InputSpec, Json, OutputSchema, Problem } from "../types.ts"
 import { equal, isObject } from "./expr-eval.ts"
+import { didYouMean } from "./functions/suggest.ts"
 import { limitProblem } from "../records/limits/limits.ts"
 import { formatProblem } from "./value/look.ts"
 
@@ -44,7 +45,7 @@ export function checkInputs(def: Pick<FlowDef, "inputs">, raw: Record<string, Js
   const inputs: [string, Json][] = []
   const problems: Problem[] = []
   const fail = (name: string, message: string) => problems.push({ path: `inputs.${name}`, message, severity: "error" })
-  for (const name of Object.keys(raw)) if (!Object.hasOwn(def.inputs, name)) fail(name, "unknown input")
+  for (const name of Object.keys(raw)) if (!Object.hasOwn(def.inputs, name)) fail(name, `unknown input${didYouMean(name, Object.keys(def.inputs))}`)
   for (const [name, spec] of Object.entries(def.inputs)) {
     let value = Object.hasOwn(raw, name) ? raw[name] : undefined
     // What an empty box or a template that found nothing gives, where "" could only be refused.

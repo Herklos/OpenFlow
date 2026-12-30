@@ -415,6 +415,7 @@ In every pack a person decides before money moves, a message goes out or somethi
 | Give a person a key to sign in with | `openflow people key <id>` |
 | Answer | `openflow decide <run> <choice>` (`--note "why"`, `--field amount=12`) |
 | Talk with an agent of a `chat` node | `openflow talk <run>` |
+| See how the project stands | `openflow status` |
 | See the runs, or one of them | `openflow runs`, `openflow status <run>` |
 | Read what a step did | `openflow log <run> <node>` (`--prompt`, `--output`) |
 | Stop, go on, try again | `openflow pause`, `resume`, `cancel` or `retry <run>` |

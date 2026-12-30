@@ -24,10 +24,10 @@ export function checkExpression(ctx: RefContext, path: string, expression: strin
     ctx.refs?.push({ path, ref })
     const [root = "", name, field] = ref.split(".")
     if (root === "inputs") {
-      if (name !== undefined && !Object.hasOwn(ctx.inputs, name)) ctx.problems.error(path, `unknown input "${name}"`)
+      if (name !== undefined && !Object.hasOwn(ctx.inputs, name)) ctx.problems.error(path, `unknown input "${name}"${didYouMean(name, Object.keys(ctx.inputs))}`)
     } else if (root === "nodes") {
       if (name === undefined) continue
-      if (!ctx.nodes.has(name)) ctx.problems.error(path, `unknown node "${name}"`)
+      if (!ctx.nodes.has(name)) ctx.problems.error(path, `unknown node "${name}"${didYouMean(name, [...ctx.nodes])}`)
       else if (field !== undefined && !NODE_FIELDS.includes(field)) ctx.problems.error(path, `a node has no "${field}"; use ${NODE_FIELDS.join(", ")}`)
     } else if (root === "item" || root === "index") {
       if (!allowed.item) ctx.problems.error(path, `"${root}" exists only under for_each`)

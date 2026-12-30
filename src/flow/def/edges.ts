@@ -1,5 +1,5 @@
 import type { EdgeOn, FlowEdge, FlowNode, Json } from "../types.ts"
-import { at, knownKeys, type Problems, Reader } from "./check.ts"
+import { at, didYouMean, knownKeys, type Problems, Reader } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { findCycle, reachable, startNodes } from "./graph.ts"
 import { checkExpression, type RefContext } from "./refs.ts"
@@ -18,7 +18,7 @@ export function parseEdges(ctx: RefContext, raw: Json | undefined): FlowEdge[] {
     let known = true
     for (const id of [from, to]) {
       if (!ctx.nodes.has(id)) {
-        problems.error(path, `edge to unknown node "${id}"`)
+        problems.error(path, `edge to unknown node "${id}"${didYouMean(id, [...ctx.nodes])}`)
         known = false
       }
     }
@@ -101,7 +101,7 @@ export function checkStructure(problems: Problems, nodes: FlowNode[], edges: Flo
   for (const node of nodes) {
     if ("worktree_of" in node && node.worktree_of !== undefined) {
       const path = `nodes.${node.id}.worktree_of`
-      if (!byId.has(node.worktree_of)) problems.error(path, `unknown node "${node.worktree_of}"`)
+      if (!byId.has(node.worktree_of)) problems.error(path, `unknown node "${node.worktree_of}"${didYouMean(node.worktree_of, [...byId.keys()])}`)
       else if (!isolated(node.worktree_of, new Set([node.id]))) problems.error(path, `"${node.worktree_of}" has no worktree`)
       if (ownsTree(node)) problems.error(path, `cannot be combined with ${"worktree" in node && node.worktree ? "`worktree`" : "isolation: worktree"}`)
     }
@@ -116,7 +116,7 @@ export function checkStructure(problems: Problems, nodes: FlowNode[], edges: Flo
     if (node.type !== "agent") continue
     for (const other of node.independent_of) {
       const path = `nodes.${node.id}.independent_of`
-      if (!byId.has(other)) problems.error(path, `unknown node "${other}"`)
+      if (!byId.has(other)) problems.error(path, `unknown node "${other}"${didYouMean(other, [...byId.keys()])}`)
       else if (other === node.id || byId.get(other)!.type !== "agent") problems.error(path, `"${other}" must be another agent node`)
     }
   }

@@ -1,6 +1,6 @@
 // The flow key `one_at_a_time`: a value of the inputs, and what a second run with it does.
 import type { FlowDef, Json } from "../../types.ts"
-import { at, knownKeys, Reader } from "../check.ts"
+import { at, didYouMean, knownKeys, Reader } from "../check.ts"
 import { isObject } from "../expr-eval.ts"
 import type { RefContext } from "../refs.ts"
 import { segments } from "../template.ts"
@@ -20,7 +20,7 @@ export function parseOneAtATime(ctx: RefContext, raw: Json | undefined): FlowDef
     for (const part of segments(key)) {
       if (!("expr" in part)) continue
       checkScoped(ctx, where, part.expr, "inputs")
-      for (const name of part.expr.match(/(?<=\binputs\.)[A-Za-z0-9_-]+/g) ?? []) if (!Object.hasOwn(ctx.inputs, name)) ctx.problems.error(where, `unknown input "${name}"`)
+      for (const name of part.expr.match(/(?<=\binputs\.)[A-Za-z0-9_-]+/g) ?? []) if (!Object.hasOwn(ctx.inputs, name)) ctx.problems.error(where, `unknown input "${name}"${didYouMean(name, Object.keys(ctx.inputs))}`)
     }
   } catch (e) {
     ctx.problems.error(where, (e as Error).message)

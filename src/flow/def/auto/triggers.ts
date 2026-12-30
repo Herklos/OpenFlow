@@ -56,7 +56,7 @@ export function checkEventInputs(ctx: RefContext, path: string, inputs: Record<s
   for (const [name, value] of Object.entries(inputs)) {
     const where = at(path, `inputs.${name}`)
     const spec = Object.hasOwn(ctx.inputs, name) ? ctx.inputs[name]! : undefined
-    if (!spec) ctx.problems.error(where, "unknown input")
+    if (!spec) ctx.problems.error(where, `unknown input${didYouMean(name, Object.keys(ctx.inputs))}`)
     else if (!walk(where, value) && value !== null) {
       const unfit = formatProblem(spec, value)
       if (typeof value !== "string" && !matchesType(spec.type, value)) ctx.problems.error(where, `expected ${spec.type}`)

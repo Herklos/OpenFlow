@@ -82,6 +82,48 @@ test("inputs as name=value, the usage of a flow, and suggestions", (t) => {
   assert.doesNotMatch(help.out, /openflow up/)
 })
 
+test("a misspelled name is met with the right one, where it is run and where it is written", (t) => {
+  const p = project(t, { review: REVIEW })
+  assert.match(p.cli(["run", "review", "isue=crash"]).err, /inputs\.isue: unknown input, did you mean "issue"\?/)
+  p.write(".flows/flows/slip.yaml", `version: 1
+inputs: { amount: { type: number } }
+nodes:
+  first: { type: set, values: { x: "{{ inputs.amuont }}" } }
+  second: { type: set, values: { x: "{{ nodes.frist.output.x }}" } }
+  third: { type: flow, flow: review, inputs: { issue: x, rouns: 2 } }
+edges: [first -> secnd]
+`)
+  const said = p.cli(["validate", "slip"]).out
+  for (const line of [/unknown input "amuont", did you mean "amount"\?/, /unknown node "frist", did you mean "first"\?/, /has no input "rouns", did you mean "rounds"\?/, /unknown node "secnd", did you mean "second"\?/]) assert.match(said, line)
+})
+
+test("status without a run says how the project stands, runs takes a limit, and show knows a run from a flow", (t) => {
+  const p = project(t, { review: REVIEW, many: `version: 1\nnodes:\n  each: { type: flow, flow: one, for_each: { items: "range(5)" } }\n`, one: "version: 1\nnodes:\n  a: { type: set, values: { x: 1 } }\n" })
+  assert.equal(p.cli(["status"]).out, "host: not running\nno runs yet: openflow list shows the flows\n")
+  const many = runIdOf(p.cli(["run", "many"]).out)
+  const waiting = runIdOf(p.cli(["run", "review", "issue=crash"]).out)
+  const status = p.cli(["status"])
+  assert.equal(status.code, 0)
+  assert.match(status.out, /^host: not running, so nothing moves: openflow up starts it\nneeds you:\n/)
+  assert.match(status.out, new RegExp(`needs you:\\n {2}${waiting} {2}review {2}ask: First line\\nopen:\\n {2}${waiting} {2}waiting .*\\nended last:\\n {2}${many} {2}succeeded {2}many .* ago\\nnext:\\n {2}openflow needs`))
+  const json = JSON.parse(p.cli(["status", "--json"]).out)
+  assert.deepEqual([json.host.running, json.open.map((r: { id: string }) => r.id), json.needs.length, json.ended.map((r: { id: string }) => r.id), json.total], [false, [waiting], 1, [many], 2])
+
+  assert.equal(p.cli(["runs"]).out.trim().split("\n").length, 7)
+  assert.equal(p.cli(["runs", "--limit", "2"]).out.trim().split("\n").length, 2)
+  assert.equal(JSON.parse(p.cli(["runs", "--limit", "1", "--json"]).out).runs.length, 1)
+  assert.match(p.cli(["runs", "--limit", "few"]).err, /--limit takes a number/)
+  // A list that called many runs names a few on its line.
+  assert.match(p.cli(["status", many]).out, /5\/5 items {2}runs r-\S+ r-\S+ r-\S+ and 2 more \(--json has them all\)/)
+  assert.match(p.cli(["show", many]).err, new RegExp(`${many} is a run, not a flow: openflow status ${many}`))
+})
+
+test("the model a mock stands in for is not shown as the one that answered", (t) => {
+  const p = project(t, { f: "version: 1\nnodes:\n  a: { type: agent, provider: mock, model: acme/large, prompt: hi }\n" })
+  const id = runIdOf(p.cli(["run", "f"]).out)
+  assert.match(p.cli(["status", id]).out, /a +succeeded .*mock, asked as acme\/large/)
+})
+
 test("runs are named by prefix, suffix or last, and status, needs and log say more", (t) => {
   const p = project(t, { review: REVIEW })
   const id = runIdOf(p.cli(["run", "review", "issue=crash"]).out)

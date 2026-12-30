@@ -23,20 +23,22 @@ import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, filled, findRun, headline, oneLine, questionLines, parse, projectConfig, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
+import { projectStatus } from "./ops/project.ts"
 import { awaitsWords, heldWords } from "../run/state/held.ts"
 import { acceptable } from "../run/items/onward.ts"
 
 export const runs: Command = (context, argv) => {
-  const args = parse(argv, { flow: "string", status: "string", json: "boolean" }, 0, 0, USAGE.runs)
+  const args = parse(argv, { flow: "string", status: "string", limit: "string", json: "boolean" }, 0, 0, USAGE.runs)
+  const limit = whole(args.text("limit"), "--limit")
   const root = projectRoot(context.cwd)
   const wanted = (r: { flow: string; status: string }) => (!args.text("flow") || r.flow === args.text("flow")) && (!args.text("status") || r.status === args.text("status"))
   if (args.flag("json")) {
-    context.out(JSON.stringify({ runs: createRunIndex(root).list().filter(wanted) }, null, 2))
+    context.out(JSON.stringify({ runs: createRunIndex(root).list().filter(wanted).slice(0, limit) }, null, 2))
     return 0
   }
   const found = listRuns(root).filter(wanted)
   if (!found.length) context.out("no runs")
-  for (const r of found) context.out(`${r.id}  ${r.status.padEnd(9)}  ${r.flow}  ${oneLine(r.title ?? "", 80)}`.trimEnd() + (r.waits_for ? `  (waits for ${r.waits_for}: one at a time)` : ""))
+  for (const r of found.slice(0, limit)) context.out(`${r.id}  ${r.status.padEnd(9)}  ${r.flow}  ${oneLine(r.title ?? "", 80)}`.trimEnd() + (r.waits_for ? `  (waits for ${r.waits_for}: one at a time)` : ""))
   return 0
 }
 
@@ -68,9 +70,9 @@ function tried(node: NodeState, live: Usage[]): string {
 }
 
 /** Duration, model, tokens and cost, over all attempts of the node, then `tried` when this visit was tried again. `below`: what the subflows of a flow node used, and a running attempt. `live`: that attempt alone. */
-function figures(node: NodeState, below: Usage[], live: Usage[]): string {
+function figures(node: NodeState, below: Usage[], live: Usage[], mock: boolean): string {
   if (!node.started_at) return ""
-  return [took(node.started_at, node.ended_at), node.model ?? "", node.independence ? "(another model of the same maker)" : "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ") + tried(node, live)
+  return [took(node.started_at, node.ended_at), node.model ? `${mock ? "mock, asked as " : ""}${node.model}` : "", node.independence ? "(another model of the same maker)" : "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ") + tried(node, live)
 }
 
 const logOf = (run: string, node: string, index?: number) => `openflow log ${run} ${node}${index === undefined ? "" : ` --index ${index}`}`
@@ -100,9 +102,13 @@ function ways(root: string, run: RunState, needs: NeedItem[]): string[] {
   return out
 }
 
+/** Called runs named on the line of a step. */
+const CHILDREN = 3
+
 export const status: Command = (context, argv) => {
-  const args = parse(argv, { json: "boolean" }, 1, 1, USAGE.status)
+  const args = parse(argv, { json: "boolean" }, 0, 1, USAGE.status)
   const root = projectRoot(context.cwd)
+  if (!args.args.length) return projectStatus(context, root, args.flag("json"))
   const run = findRun(root, args.args[0]!)
   if (args.flag("json")) {
     const tree = new Set(treeOf(root, run.id).map((r) => r.id))
@@ -113,6 +119,9 @@ export const status: Command = (context, argv) => {
   context.out(`${run.id}  ${run.flow}  ${run.status}${run.title ? `  ${oneLine(run.title)}` : ""}`)
   if (run.held) context.out(`  queued: ${heldWords(run.held)}`)
   if (run.waits_for) context.out(`  queued: waits for ${run.waits_for}, which has the same value "${oneLine(run.queue?.key ?? "", 100)}" (one_at_a_time)`)
+  const { providers } = projectConfig(root)
+  /** The mock provider answers whatever model is asked for: its name alone would say that it was used. */
+  const mocked = (id: string) => { const at = run.def.nodes.find((n) => n.id === id); return !!at && "provider" in at && providers[at.provider]?.type === "mock" }
   const summaries = createRunIndex(root).list()
   const own = summaries.find((s) => s.id === run.id)
   const total = [took(run.first_started_at ?? run.started_at, run.ended_at), spent([own?.usage_total ?? run.usage, ...Object.values(run.nodes).flatMap((n) => soFar(root, run.id, n))])].filter(Boolean).join("  ")
@@ -120,9 +129,9 @@ export const status: Command = (context, argv) => {
   for (const node of Object.values(run.nodes)) {
     const items = node.items ? `  ${node.items.done}/${node.items.total} items${node.items.skipped ? `, ${node.items.skipped} skipped` : ""}` : ""
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
-    const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
+    const children = node.children.length ? `  runs ${node.children.slice(0, CHILDREN).join(" ")}${node.children.length > CHILDREN ? ` and ${node.children.length - CHILDREN} more (--json has them all)` : ""}` : ""
     const live = soFar(root, run.id, node)
-    const detail = figures(node, [...summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total), ...live], live)
+    const detail = figures(node, [...summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total), ...live], live, mocked(node.id))
     context.out(`  ${node.id.padEnd(16)} ${node.held?.why === "paused" ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}${node.held && node.held.why !== "paused" ? `  (${heldWords(node.held)})` : ""}${node.awaits ? `  (${oneLine(awaitsWords(node.awaits), 600)})` : ""}`)
     for (const line of [...failedItems(run.id, node), ...proposalLines(node)]) context.out(`      ${line}`)
   }

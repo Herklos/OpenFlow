@@ -4,6 +4,7 @@
 
 ### Added
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
+- `openflow status` without a run says how the project stands: the host, what needs you, what is open and what ended last. `openflow runs --limit n`.
 
 ### Fixed
 - `sum`, `avg`, `sum_of`, `totals` and the figures of a screen add decimals as they are written: `sum([0.1, 0.2])` is `0.3`, so the two sides of an account can be compared. `totals` keeps the three decimals of currencies that have them.
@@ -14,6 +15,7 @@
 - A list that calls a flow for each item no longer slows down as it grows: 1,000 called runs that took 35 seconds take 7.
 - `Go to` on the page finds records too: by title, by id, or by anything written in them.
 - A long flow says how many steps it has while some are out of sight (`Show all 8 steps`), and one press then shows them all.
+- A misspelled input or step name is met with the one that is close, in `validate` and `run`. `openflow show <run>` points to `status`; `status` names three of the runs a list called, not all; and it says when the mock provider answered in place of a model.
 
 ## 0.24.0 - 2026-12-30
 

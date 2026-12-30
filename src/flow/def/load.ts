@@ -4,6 +4,7 @@ import { holdingKinds } from "../records/kinds.ts"
 import { zoneFlows } from "../time/domains.ts"
 import type { FlowsConfig, LoadedFlow, SubflowNode } from "../types.ts"
 import { dueProblems } from "./auto/due.ts"
+import { didYouMean } from "./functions/suggest.ts"
 import { findCycle } from "./graph.ts"
 import { parseSource, type Parsed } from "./parse.ts"
 
@@ -20,7 +21,7 @@ function crossCheck(root: string, all: Map<string, Parsed>): void {
       if (cycle?.includes(name)) report(`nodes.${node.id}.flow`, `subflow cycle: ${cycle.join(" -> ")}`)
       if (!target.inputs) continue
       for (const key of Object.keys(node.inputs)) {
-        if (!Object.hasOwn(target.inputs, key)) report(`nodes.${node.id}.inputs.${key}`, `flow "${node.flow}" has no input "${key}"`)
+        if (!Object.hasOwn(target.inputs, key)) report(`nodes.${node.id}.inputs.${key}`, `flow "${node.flow}" has no input "${key}"${didYouMean(key, Object.keys(target.inputs))}`)
       }
       for (const [key, spec] of Object.entries(target.inputs)) {
         if (spec.required && spec.default === undefined && !Object.hasOwn(node.inputs, key)) {
@@ -32,7 +33,7 @@ function crossCheck(root: string, all: Map<string, Parsed>): void {
   for (const { flow } of all.values()) {
     for (const [i, trigger] of (flow.def?.triggers ?? []).entries()) {
       if (trigger.type !== "flow") continue
-      for (const name of trigger.flows.filter((name) => !all.has(name))) flow.problems.push({ path: `triggers.${i}.flows`, message: `unknown flow "${name}"`, severity: "error" })
+      for (const name of trigger.flows.filter((name) => !all.has(name))) flow.problems.push({ path: `triggers.${i}.flows`, message: `unknown flow "${name}"${didYouMean(name, [...all.keys()])}`, severity: "error" })
     }
   }
   const defs = new Map([...all].flatMap(([name, { flow }]) => (flow.def ? [[name, flow.def] as const] : [])))

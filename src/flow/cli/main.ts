@@ -49,7 +49,7 @@ const COMMANDS: Record<string, Entry> = {
   run: { run, usage: USAGE.run, summary: "Start a run and follow it to its end or to a question." },
   roles: { run: roles, usage: USAGE.roles, summary: "The roles agents can take, and the flows that use them." },
   runs: { run: runs, usage: USAGE.runs, summary: "The runs, newest first." },
-  status: { run: status, usage: USAGE.status, summary: "One run: its nodes, what they cost and what can be done." },
+  status: { run: status, usage: USAGE.status, summary: "One run: its nodes, what they cost and what can be done; with no run, how the project stands." },
   log: { run: log, usage: USAGE.log, summary: "The log, prompt or output of a node." },
   files: { run: files, usage: USAGE.files, summary: "The files a run kept, and a copy of them." },
   needs: { run: needs, usage: USAGE.needs, summary: "What waits for a person." },
