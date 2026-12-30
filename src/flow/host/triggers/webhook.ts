@@ -50,11 +50,14 @@ export async function handleHook(root: string, req: IncomingMessage, name: strin
   const body = await readBody(req)
 
   const config = loadConfig(root).config
-  const def = loadFlows(root, config).find((flow) => flow.name === name)?.def
+  const flow = loadFlows(root, config).find((each) => each.name === name)
+  const def = flow?.def
   const trigger = def?.triggers.find((t): t is WebhookTrigger => t.type === "webhook")
   const secret = trigger ? secretValue(root, config, trigger.secret) : undefined
   if (!proven(req, body, secret ?? NOBODY) || !secret) {
-    const why = trigger && !secret ? `the variable of secret "${trigger.secret}" is not set` : "no webhook of that name takes this signature"
+    // Only the log says which: the caller learns nothing about the flows.
+    const why = !flow ? "no flow has that name" : !def ? `the flow has errors: openflow validate ${name}` : !trigger ? "the flow has no webhook trigger"
+      : !secret ? `the variable of secret "${trigger.secret}" is not set` : "the signature or token does not fit its secret"
     options.log?.(`hook ${JSON.stringify(name.slice(0, 60))} refused: ${why}`)
     throw new HttpError(401, "unauthorized", "No hook accepts this request.")
   }

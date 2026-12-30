@@ -70,9 +70,10 @@ const SECRET = "s3cret-for-the-test"
 
 test("a hook takes a signed or bearer call, once per delivery", async (t) => {
   process.env.OPENFLOW_TEST_HOOK = SECRET
-  const p = project(t, { f: HOOK, quiet: "version: 1\nnodes:\n  a: { type: set, values: {} }\n" }, `${CONFIG}secrets: { hook: { env: OPENFLOW_TEST_HOOK } }\n`)
+  const p = project(t, { f: HOOK, quiet: "version: 1\nnodes:\n  a: { type: set, values: {} }\n", broken: HOOK.replace("type: set", "type: sett") }, `${CONFIG}secrets: { hook: { env: OPENFLOW_TEST_HOOK } }\n`)
   await p.host()
-  let web = await startFlowWeb({ root: p.root, write: true })
+  const told: string[] = []
+  let web = await startFlowWeb({ root: p.root, write: true, log: (line) => told.push(line) })
   t.after(() => web.close())
   const body = JSON.stringify({ title: "Broken printer" })
   const sign = (text: string) => ({ "x-openflow-signature": `sha256=${createHmac("sha256", SECRET).update(text).digest("hex")}` })
@@ -87,6 +88,9 @@ test("a hook takes a signed or bearer call, once per delivery", async (t) => {
   assert.equal(wrong.status, 401)
   assert.deepEqual(unknown, wrong)
   assert.deepEqual(plain, wrong)
+  assert.deepEqual(await call("broken", sign(body)), wrong)
+  // The log says why, and the caller learns nothing of it.
+  assert.deepEqual(told.map((line) => line.split("refused: ")[1]), ["the signature or token does not fit its secret", "no flow has that name", "the flow has no webhook trigger", "the flow has errors: openflow validate broken"])
   assert.equal((await call("f", { authorization: "Bearer nope" })).status, 401)
   assert.equal((await call("f", sign(body), body, "text/plain")).status, 415)
   assert.equal((await call("f", sign("x".repeat(1024 * 1024 + 1)), "x".repeat(1024 * 1024 + 1))).status, 413)
