@@ -20,7 +20,7 @@ export function Occurrence({ bound, i, trigger }: { bound: Bound; i: number; tri
         <div className="of-ed-labelled"><span>For each date of</span><Select label="For each date of" value={chosen} options={options} onChange={(v) => bound.set(["triggers", i, "kind"], v)} /></div>
         <div className="of-ed-labelled"><span>How long before</span><Input label="How long before" mono placeholder="On the day" value={asText(trigger.before)} onChange={(v) => bound.set(["triggers", i, "before"], v || undefined)} /></div>
       </div>
-      <p className="of-ed-hint">{found.data && !repeating.length ? "No kind of record repeats yet. In the editor of a kind, turn on: Its date comes back." : "Such as 3d, 2wd for working days, or 12h. Finished records start nothing."}</p>
+      <p className="of-ed-hint">{found.data && !repeating.length ? "No kind of record repeats yet. In the editor of a kind, turn on: Its date comes back." : "Such as 3d, 2wd for working days, 4wh for working hours, or 12h. Finished records start nothing."}</p>
       <PairsEditor bound={bound} path={["triggers", i, "inputs"]} title="Inputs it gets" add="Add an input" empty="None. A value can use {{ record.id }} and {{ occurrence }}, the date." base="input" initial="{{ record.id }}" />
     </>
   )

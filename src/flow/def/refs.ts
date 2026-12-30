@@ -6,7 +6,7 @@ import { references } from "./expr-parse.ts"
 import { segments, unsafePlaceholders } from "./template.ts"
 
 /** What an expression may read where it is written. */
-export type Allowed = { item?: boolean; edge?: boolean; record?: boolean; secret?: boolean; /** What a `wait` looks at. */ event?: "result" | "file" }
+export type Allowed = { item?: boolean; edge?: boolean; record?: boolean; secret?: boolean; /** What a `wait` looks at. */ event?: "result" | "file"; /** Names of this place alone, such as `body` under `pages`. */ local?: readonly string[] }
 /** `refs` collects what was read, to check it against the output schemas once every node is parsed. */
 export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; /** Keys some set node saves. */ saved?: Set<string>; refs?: { path: string; ref: string }[] }
 
@@ -23,6 +23,7 @@ export function checkExpression(ctx: RefContext, path: string, expression: strin
   for (const ref of found) {
     ctx.refs?.push({ path, ref })
     const [root = "", name, field] = ref.split(".")
+    if (allowed.local?.includes(root)) continue
     if (root === "inputs") {
       if (name !== undefined && !Object.hasOwn(ctx.inputs, name)) ctx.problems.error(path, `unknown input "${name}"${didYouMean(name, Object.keys(ctx.inputs))}`)
     } else if (root === "nodes") {
@@ -86,7 +87,7 @@ function shapeOf(node: FlowNode): Shape {
   else if (node.type === "chat") shape = { type: "object", properties: { ...node.output?.properties, ...fields(["choice", "turns"]) } }
   else if (node.type === "record") shape = recordShape(node.action)
   else if (node.type === "search") shape = { type: "array", items: { type: "object", properties: fields(["address", "source", "title", "text", "score"]) } }
-  else if (node.type === "http") shape = { type: "object", properties: { ...fields(["status", "headers"]), body: node.output ?? {} } }
+  else if (node.type === "http") shape = { type: "object", properties: { ...fields(["status", "headers", ...(node.pages ? ["pages"] : [])]), body: node.output ?? {} } }
   else if (node.type === "tool") shape = node.output ?? {}
   else if (node.type === "wait" && node.for) shape = { type: "object", properties: { arrived: {}, ...("record" in node.for ? { record: recordShape("get") } : fields(["check" in node.for ? "result" : "file"])) } }
   return node.for_each ? { type: "array", items: shape } : shape

@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: an approved list is written and the dataset points at it
+    inputs: { url: "https://example.com/orders", name: Open Orders, dataset: DSET-1 }
+    records:
+      dataset: [ { title: Orders } ]
+    nodes:
+      fetch: { output: { body: [ { id: 1, total: 5 } ] } }
+      approve: { choice: write }
+    expect:
+      path: [target, fetch, existing, approve, write, point]
+      outputs: { file: data/raw/open-orders.csv }
+  - name: without a dataset only the file is written
+    inputs: { url: "https://example.com/orders", name: orders }
+    nodes:
+      approve: { choice: write }
+    expect:
+      path: [target, fetch, existing, approve, write]
+      skipped: [point]
+  - name: nothing is written unless a person says so
+    inputs: { url: "https://example.com/orders", name: orders }
+    expect:
+      skipped: [write, point]

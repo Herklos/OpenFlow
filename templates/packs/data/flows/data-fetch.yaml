@@ -1,0 +1,54 @@
+version: 1
+title: Fetch a list from the web
+description: >-
+  Read a list of records with GET and, after a person approves it, write it to data/raw/ as a CSV file.
+  The list is `items`, `results` or `data` of a JSON answer, else the answer itself.
+  Further pages are read from `next` in the answer, else from the Link header, up to 100 pages and 10,000 records.
+inputs:
+  url: { type: string, title: Address of the list, format: url, required: true }
+  name: { type: string, title: File name without ending, required: true }
+  dataset: { type: string, title: Dataset, kind: dataset, default: "", description: "Its file is set to the one written" }
+nodes:
+  target:
+    type: set
+    values: { file: "data/raw/{{ or(slug(inputs.name), 'list') }}.csv" }
+  fetch:
+    type: http
+    url: "{{ inputs.url }}"
+    retry: { max: 2 }
+    pages:
+      items: "contains(keys(body), 'items') ? body.items : contains(keys(body), 'results') ? body.results : contains(keys(body), 'data') ? body.data : body"
+      next: "or(body.next, link)"
+  existing:
+    type: file
+    action: list
+    path: data/raw
+  approve:
+    type: human
+    prompt: |
+      From {{ inputs.url }}. Rows: {{ len(nodes.fetch.output.body) }}. Pages read: {{ nodes.fetch.output.pages }}.
+      {{ count(nodes.existing.output, 'path', nodes.target.output.file) > 0 ? 'This replaces the file' : 'This makes the file' }} {{ nodes.target.output.file }}.
+
+      The first five:
+
+      {{ md_table(slice(nodes.fetch.output.body, 0, 5)) }}
+    options:
+      - { id: write, label: Write the file }
+      - { id: keep, label: Keep things as they are, recommended: true }
+  write:
+    type: file
+    action: write
+    path: "{{ nodes.target.output.file }}"
+    content: "{{ nodes.fetch.output.body }}"
+  point:
+    type: record
+    action: update
+    kind: dataset
+    record: "{{ inputs.dataset }}"
+    fields: { file: "{{ nodes.target.output.file }}" }
+edges:
+  - target -> fetch -> existing -> approve
+  - { from: approve, to: write, when: "output.choice == 'write'" }
+  - { from: write, to: point, when: "inputs.dataset != ''" }
+outputs:
+  file: "{{ nodes.write.output.path }}"
