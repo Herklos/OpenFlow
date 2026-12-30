@@ -76,7 +76,7 @@ export const FUNCTIONS = [
   "split(text, separator)", "replace(text, from, to)", "trim(text)", "slug(text)",
 ]
 
-export const FILE_ACTIONS = ["read", "write", "append", "list", "move"] as const
+export const FILE_ACTIONS = ["read", "write", "append", "list", "move", "copy"] as const
 /** The keys a file action takes. The others would be refused. */
 const FILE_USES: Record<string, string[]> = {
   read: ["path", "glob", "format", "columns", "header", "delimiter", "output"],
@@ -84,6 +84,7 @@ const FILE_USES: Record<string, string[]> = {
   append: ["path", "format", "content", "columns", "header", "delimiter"],
   list: ["path", "glob"],
   move: ["path", "glob", "to"],
+  copy: ["path", "glob", "to"],
 }
 export const fileUses = (action: string, key: string): boolean => (FILE_USES[action] ?? []).includes(key)
 export const fileUnused = (action: string): string[] => ["path", "glob", "format", "content", "to", "columns", "header", "delimiter", "output"].filter((key) => !fileUses(action, key))

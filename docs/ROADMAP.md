@@ -22,12 +22,12 @@ Forty tasks of accounting, support, development, operations, product and project
 | --- | --- | --- | --- |
 | 1 | Waiting for something outside | A run waits for a reply, a payment, a finished build or a resolved alert, with a time limit. A flow starts when a record changes, such as a card moved to Approved | built in 0.23 |
 | 2 | Work on a chosen branch or another repository | A worktree from any branch or repository, and a named secret for a script | built, not released |
-| 3 | Sending files | An upload in a web request, an attachment to a mail draft | next |
-| 4 | More than one person | Each answers their own questions, and some approvals need two | |
+| 3 | Sending files | An upload in a web request, an attachment to a mail draft, copying a file | built, not released |
+| 4 | More than one person | Each answers their own questions, and some approvals need two | next |
 
 Left out for now, since the work stays free of outside services: sign-ins that renew themselves (OAuth) with ready-made connections for mail, calendar and code hosts; webhooks in the form each service sends them; and office files as people have them (writing Excel, filling in a Word or Excel template, XML as data, encodings and date formats).
 
-Beside them, packs that need no outside service: accounting (expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), operations (an alert opens an incident, repeats are grouped, resolved closes it) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, copying a file, reading all the pages of a list, two alerts that say the same.
+Beside them, packs that need no outside service: accounting (expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), operations (an alert opens an incident, repeats are grouped, resolved closes it) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, reading all the pages of a list, two alerts that say the same.
 
 The phone (K below) is built and goes into a release once it was tried on a real one. Releases before that leave it out.
 

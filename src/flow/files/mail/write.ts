@@ -1,9 +1,10 @@
 // A draft as an .eml file, for a person or a program to send. Nothing is sent from here.
 import { isObject } from "../../def/expr-eval.ts"
+import type { Outgoing } from "../../attach/send.ts"
 import type { Json } from "../../types.ts"
 import { FileError } from "../paths.ts"
 
-const KEYS = ["from", "to", "cc", "subject", "text", "html", "date", "message_id", "in_reply_to"]
+const KEYS = ["from", "to", "cc", "subject", "text", "html", "date", "message_id", "in_reply_to", "attachments"]
 const bad = (message: string) => new FileError("invalid_file", message)
 
 /** A line break in a header would let a value add headers of its own. */
@@ -52,7 +53,15 @@ function part(type: string, text: string): string {
 
 const id = (name: string, value: Json) => `<${line(name, value).replace(/^<|>$/g, "")}>`
 
-export function writeEml(content: Json, now = new Date()): string {
+/** The name in ASCII for old programs, and whole for the others. */
+function attached({ name, type, data }: Outgoing): string {
+  const plain = name.normalize("NFKD").replace(/[^\x20-\x7e]/g, "").replace(/["\\]/g, "_") || "file"
+  const whole = plain === name ? "" : `; filename*=utf-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`
+  return `Content-Type: ${type}\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename="${plain}"${whole}\r\n\r\n${data.toString("base64").replace(/.{76}/g, "$&\r\n")}`
+}
+
+/** `files`: what `attachments` names, read by the caller. */
+export function writeEml(content: Json, now = new Date(), files: Outgoing[] = []): string {
   if (!isObject(content)) throw bad("`content` of an .eml file must be a map such as {to, subject, text}")
   const extra = Object.keys(content).find((key) => !KEYS.includes(key))
   if (extra !== undefined) throw bad(`a mail has no "${extra}": give ${KEYS.join(", ")}`)
@@ -69,11 +78,18 @@ export function writeEml(content: Json, now = new Date()): string {
   if (given("in_reply_to")) headers.push(`In-Reply-To: ${id("in_reply_to", content.in_reply_to!)}`, `References: ${id("in_reply_to", content.in_reply_to!)}`)
   headers.push("MIME-Version: 1.0")
   const text = typeof content.text === "string" ? content.text : content.text === undefined || content.text === null ? "" : JSON.stringify(content.text, null, 2)
-  if (!given("html")) return `${headers.join("\r\n")}\r\n${part("text/plain", text)}\r\n`
+  const whole = (type: string, body: string) => {
+    if (!files.length) return `${headers.join("\r\n")}\r\n${type}${body}\r\n`
+    // Neither text nor base64 holds this by chance: `=_` is not in the one, and the other is asked.
+    const boundary = `=_openflow_${Buffer.byteLength(text).toString(36)}_mix`
+    if (body.includes(boundary)) throw bad("the mail holds its own part separator")
+    const parts = [`${type}${body}`, ...files.map(attached)].map((one) => `--${boundary}\r\n${one}\r\n`)
+    return `${headers.join("\r\n")}\r\nContent-Type: multipart/mixed; boundary="${boundary}"\r\n\r\n${parts.join("")}--${boundary}--\r\n`
+  }
+  if (!given("html")) return whole("", part("text/plain", text))
   const html = typeof content.html === "string" ? content.html : JSON.stringify(content.html)
   // `=_` cannot occur in base64 or in plain ASCII that a person writes by chance.
   const boundary = `=_openflow_${Buffer.from(text + html).length.toString(36)}_alt`
   if (text.includes(boundary) || html.includes(boundary)) throw bad("the mail holds its own part separator")
-  headers.push(`Content-Type: multipart/alternative; boundary="${boundary}"`)
-  return `${headers.join("\r\n")}\r\n\r\n--${boundary}\r\n${part("text/plain", text)}\r\n--${boundary}\r\n${part("text/html", html)}\r\n--${boundary}--\r\n`
+  return whole(`Content-Type: multipart/alternative; boundary="${boundary}"\r\n\r\n`, `--${boundary}\r\n${part("text/plain", text)}\r\n--${boundary}\r\n${part("text/html", html)}\r\n--${boundary}--`)
 }

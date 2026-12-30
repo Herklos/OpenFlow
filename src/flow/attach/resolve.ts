@@ -19,10 +19,10 @@ export type AttachJob = { root: string; /** Where the node works. */ cwd: string
 /** A file an entry names. `real` is set where it could be looked up, else `error` says why not. */
 export type Named = { path: string; name: string; kept?: true; real?: string; error?: FileError }
 
-/** What one value of `attach` or `show` names: a path, a kept file or a list of them. `key` names it in errors. */
-export function namedFiles(job: AttachJob, value: Json, key = "attach"): Named[] {
+/** What one value of `attach` or `show` names: a path, a kept file or a list of them. `key` names it in errors. `rename`: a `{path, name}` gives a file of the project another name too. */
+export function namedFiles(job: AttachJob, value: Json, key = "attach", rename = false): Named[] {
   if (value === null || value === "") return []
-  if (Array.isArray(value)) return value.flatMap((entry) => namedFiles(job, entry, key))
+  if (Array.isArray(value)) return value.flatMap((entry) => namedFiles(job, entry, key, rename))
   const kept = (path: string): Named | undefined => {
     try {
       const own = keptFile(job.root, job.run, job.scope.nodes as Kept, path)
@@ -35,8 +35,8 @@ export function namedFiles(job: AttachJob, value: Json, key = "attach"): Named[]
   if (typeof value === "object" && typeof value.path === "string") {
     // A saved attachment keeps the name the mail gave it.
     const own = kept(value.path)
-    if (!own) return namedFiles(job, value.path, key)
-    return [typeof value.name === "string" && value.name ? { ...own, name: value.name } : own]
+    const name = typeof value.name === "string" && value.name ? { name: value.name } : {}
+    return own ? [{ ...own, ...name }] : namedFiles(job, value.path, key).map((file) => (rename ? { ...file, ...name } : file))
   }
   if (typeof value !== "string") {
     const shown = JSON.stringify(value)?.slice(0, 80) ?? String(value)

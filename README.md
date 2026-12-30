@@ -187,7 +187,7 @@ edges:
 | `flow` | runs another flow |
 | `set` | computes values, and can keep them for later runs |
 | `wait` | waits for a duration, until a date, or until something happens: a record is paid, a build has ended, a reply is there |
-| `file` | reads, writes, lists or moves files: text, CSV, JSON, mail, PDF, Word, Excel |
+| `file` | reads, writes, lists, moves or copies files: text, CSV, JSON, mail, PDF, Word, Excel |
 | `record` | creates, finds or changes records such as tickets and invoices |
 | `search` | searches your documents, records or past runs by words |
 | `http` | calls a web service |

@@ -11,7 +11,7 @@ import { asText, CheckList, ChoiceSetting, ListSetting, LongSetting, More, Numbe
 import { ShapeEditor } from "../lists"
 import { BodySetting } from "./parts"
 
-const ACTIONS: Record<(typeof FILE_ACTIONS)[number], string> = { read: "Read", write: "Write, replacing what is there", append: "Add at the end", list: "List", move: "Move" }
+const ACTIONS: Record<(typeof FILE_ACTIONS)[number], string> = { read: "Read", write: "Write, replacing what is there", append: "Add at the end", list: "List", move: "Move", copy: "Copy" }
 const READ_FORMATS = [{ value: "pdf", label: "PDF" }, { value: "docx", label: "Word document" }, { value: "odt", label: "OpenDocument text" }, { value: "xlsx", label: "Excel workbook" }, { value: "image", label: "Picture" }, { value: "eml", label: "Email" }, { value: "ics", label: "Calendar" }]
 const WRITE_FORMATS = [{ value: "docx", label: "Word document, from Markdown" }, { value: "pdf", label: "PDF, from Markdown" }, { value: "html", label: "Web page, from Markdown" }, { value: "eml", label: "Email, saved and not sent" }, { value: "ics", label: "Calendar" }]
 const FORMATS = [{ value: "", label: "By the name of the file" }, { value: "text", label: "Text" }, { value: "markdown", label: "Markdown" }, { value: "csv", label: "Table (CSV)" }, { value: "json", label: "JSON" }, { value: "yaml", label: "YAML" }]
@@ -40,8 +40,8 @@ export function FileForm({ bound }: { bound: Bound }) {
       {several
         ? <LongSetting bound={only("glob")} path={["glob"]} label="Pattern" rows={2} mono refs={refs} hint="Such as inbox/*.csv. * is any name, ** any folder." />
         : <LongSetting bound={only("path")} path={["path"]} label={action === "list" ? "Folder" : "File"} rows={2} mono refs={refs} hint="From the project folder." />}
-      {fileUses(action, "to") ? <LongSetting bound={bound} path={["to"]} label="Move to" rows={2} mono refs={refs} hint="A folder ends with a slash, such as done/. A file that is there is never replaced." /> : null}
-      {fileUses(action, "content") ? <BodySetting bound={bound} path={["content"]} label="Content" hint="Text, or a value from an earlier step such as {{ nodes.rows.output }}." /> : null}
+      {fileUses(action, "to") ? <LongSetting bound={bound} path={["to"]} label={action === "copy" ? "Copy to" : "Move to"} rows={2} mono refs={refs} hint="A folder ends with a slash, such as done/. A file that is there is never replaced." /> : null}
+      {fileUses(action, "content") ? <BodySetting bound={bound} path={["content"]} label="Content" hint="Text, or a value from an earlier step such as {{ nodes.rows.output }}. A mail takes to, subject, text and attachments." /> : null}
       {fileUses(action, "format") ? <ChoiceSetting bound={bound} path={["format"]} label="Kind of file" options={[...FORMATS, ...(action === "read" ? READ_FORMATS : action === "write" ? WRITE_FORMATS : [])]} /> : null}
       {action === "write" && ["docx", "pdf", "html"].includes(document) ? <TextSetting bound={bound} path={["template"]} label="Take its look from" placeholder={document === "html" ? "templates/letter.css" : "templates/letter.docx"} hint={document === "html" ? "A stylesheet in the project." : "A Word document in the project whose styles are used."} mono /> : null}
       {table && action === "read" ? <ListSetting bound={bound} path={["columns"]} label="Columns to read" hint="Names, separated by commas. Empty reads all. Types are set in the YAML tab." /> : null}

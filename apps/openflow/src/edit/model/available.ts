@@ -14,7 +14,7 @@ function outputsOf(raw: Record<string, Plain>): string[] {
   // A search gives a list, so it has no fields of its own; a deletion is not promised anything.
   if (raw.type === "record") return raw.action === "create" || raw.action === "update" || raw.action === "get" || raw.action === "note" ? ["id", "title", "status"] : []
   if (raw.type === "chat") return ["choice", "turns", ...properties(raw.output).map(([name]) => name)]
-  if (raw.type === "file" && (raw.action === "write" || raw.action === "append" || raw.action === "move")) return ["path"]
+  if (raw.type === "file" && (raw.action === "write" || raw.action === "append" || raw.action === "move" || raw.action === "copy")) return ["path"]
   if (raw.type === "search") return []
   if (isRaw(raw.output)) return properties(raw.output).map(([name]) => name)
   if (raw.type === "agent") return ["text"]

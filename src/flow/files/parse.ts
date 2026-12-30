@@ -11,7 +11,7 @@ import { LANG, LANG_HINT, READ_DOCS, WRITE_DOCS } from "./convert/programs.ts"
 import { columns } from "./table/columns.ts"
 
 export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template", "required", "lang", "ocr"]
-const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move"]
+const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move", "copy"]
 // A format read or written by code of its own lives in a subfolder of files/ and is listed here and in EXTENSIONS.
 const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "pdf", "docx", "xlsx", "odt", "image", "html", "eml", "ics"]
 const BINARY: readonly FileFormat[] = [...READ_DOCS, "image"]
@@ -23,6 +23,7 @@ const USED: Record<FileAction, string[]> = {
   append: ["format", "content", "columns", "header", "delimiter"],
   list: ["glob"],
   move: ["glob", "to"],
+  copy: ["glob", "to"],
 }
 const EXTENSIONS: Record<string, FileFormat> = { csv: "csv", tsv: "csv", json: "json", yaml: "yaml", yml: "yaml", md: "markdown", markdown: "markdown", pdf: "pdf", docx: "docx", xlsx: "xlsx", odt: "odt", png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", eml: "eml", ics: "ics" }
 
@@ -63,7 +64,7 @@ export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, 
       if (!["action", "path", "worktree_of", "required"].includes(key) && reader.get(key) !== undefined && !USED[action].includes(key)) problems.error(at(path, key), `\`${action}\` does not use "${key}"`)
     }
     if ((action === "write" || action === "append") && !Object.hasOwn(reader.value, "content")) problems.error(at(path, "content"), `\`${action}\` needs \`content\``)
-    if (action === "move" && reader.get("to") === undefined) problems.error(at(path, "to"), "`move` needs `to`: the new path, or a folder ending in /")
+    if ((action === "move" || action === "copy") && reader.get("to") === undefined) problems.error(at(path, "to"), `\`${action}\` needs \`to\`: the new path, or a folder ending in /`)
     const both = USED[action].includes("glob")
     if (reader.get("path") === undefined && !(both && reader.get("glob") !== undefined)) problems.error(at(path, "path"), both ? `\`${action}\` needs \`path\` or \`glob\`` : `\`${action}\` needs \`path\``)
     if (reader.get("path") !== undefined && reader.get("glob") !== undefined) problems.error(at(path, "glob"), "give `path` or `glob`, not both")
@@ -75,7 +76,7 @@ export function parseFileNode(ctx: NodeContext, reader: Reader, base: NodeBase, 
     if (text === undefined) continue
     checkTemplate(ctx, at(path, key), text, { item })
     if (text.includes("{{")) continue
-    const wrong = key === "glob" ? globProblem(text) : pathProblem(text.replace(/\/+$/, "") || ".", writes && key !== "template" && (key === "to" || action !== "move" || key === "path"))
+    const wrong = key === "glob" ? globProblem(text) : pathProblem(text.replace(/\/+$/, "") || ".", key === "to" || (writes && key === "path"))
     if (wrong) problems.error(at(path, key), wrong)
   }
   if (content !== undefined) checkTemplate(ctx, at(path, "content"), content, { item })
@@ -124,7 +125,9 @@ export function fileShape(node: FileNode): Shape {
   const format = node.format ?? (templated ? undefined : formatOf((node.path ?? node.glob)!))
   if (node.action === "read") return node.glob === undefined ? contentShape(node, format) : { type: "array", items: { type: "object", properties: { path: { type: "string" }, name: { type: "string" }, content: contentShape(node, format) } } }
   if (node.action === "list") return { type: "array", items: object("path", "name", "size", "modified") }
-  if (node.action === "move") return node.glob === undefined ? object("from", "path") : { type: "array", items: object("from", "path") }
+  // A path made of a value may name several.
+  if (node.action === "copy" && templated) return {}
+  if (node.action === "move" || node.action === "copy") return node.glob === undefined ? object("from", "path") : { type: "array", items: object("from", "path") }
   return object("path", "bytes", "rows")
 }
 
@@ -132,7 +135,7 @@ export function fileShape(node: FileNode): Shape {
 export function fileDefault(node: FileNode): Json {
   if (node.action === "list" || node.glob !== undefined) return []
   const path = node.path ?? ""
-  if (node.action === "move") return { from: path, path: node.to ?? "" }
+  if (node.action === "move" || node.action === "copy") return { from: path, path: node.to ?? "" }
   if (node.action !== "read") return { path, bytes: 0, rows: 0 }
   const format = node.format ?? formatOf(path)
   if (format === "xlsx") return { sheets: [] }

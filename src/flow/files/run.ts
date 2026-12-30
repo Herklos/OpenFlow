@@ -4,6 +4,8 @@ import { isUtf8 } from "node:buffer"
 import { createHash, randomBytes } from "node:crypto"
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { basename, dirname, join, relative, sep } from "node:path"
+import { filesToSend } from "../attach/send.ts"
+import { isObject } from "../def/expr-eval.ts"
 import { evaluate, renderTemplate, validateOutput } from "../def/index.ts"
 import { segments } from "../def/template.ts"
 import { findFiles, globProblem, literal } from "../run/artifacts/glob.ts"
@@ -15,6 +17,8 @@ import { nodeDir } from "../run/journal.ts"
 import { textOf, type Scope } from "../run/scope.ts"
 import type { Artifact, FileNode, Json } from "../types.ts"
 import { decode, encode, encodeCsv } from "./content.ts"
+import { copyFiles } from "./copy.ts"
+import { writeEml } from "./mail/write.ts"
 import { readMail } from "./mail/save.ts"
 import { formatOf } from "./parse.ts"
 import { FileError, resolveIn } from "./paths.ts"
@@ -164,6 +168,7 @@ function perform(job: FileJob, base: string, saved: Artifact[]): Json {
   const given = renderFile(node, job.scope)
   const { path, glob, content } = given
   if (node.action === "move") return move(job, base, given)
+  if (node.action === "copy") return copyFiles(job, base, given)
   if (node.action === "list") {
     const folder = path?.replace(/\/+$/, "")
     const top = folder === "" || folder === "."
@@ -195,11 +200,17 @@ function perform(job: FileJob, base: string, saved: Artifact[]): Json {
   if (node.action === "append") return append(job, base, path!, content)
   const target = resolveIn(base, path!, true)
   if (isFolder(target)) throw new FileError("not_a_file", `"${path}" is a folder`)
-  const out = encode(node, node.format ?? formatOf(path!), content, path!)
-  if (Buffer.byteLength(out.text) > FILE_MAX) throw new FileError("too_large", `"${path}" would be larger than 10 MB`)
+  const format = node.format ?? formatOf(path!)
+  const out: { text: string; rows?: number } = format === "eml" ? { text: writeEml(content, undefined, mailFiles(job, base, content)) } : encode(node, format, content, path!)
+  if (format !== "eml" && Buffer.byteLength(out.text) > FILE_MAX) throw new FileError("too_large", `"${path}" would be larger than 10 MB`)
   replace(target, out.text)
   return { path: path!, bytes: Buffer.byteLength(out.text), ...(out.rows === undefined ? {} : { rows: out.rows }) }
 }
+
+const MAIL_MAX = 20 * 1024 * 1024
+
+const mailFiles = (job: FileJob, base: string, content: Json) =>
+  isObject(content) && content.attachments !== undefined ? filesToSend({ root: job.root, cwd: base, run: job.run, scope: job.scope }, content.attachments, "attachments", MAIL_MAX) : []
 
 const ABSENT = ["not_found", "no_converter", "sandbox_unavailable"]
 

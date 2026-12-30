@@ -10,7 +10,7 @@ export type Exchange = {
   url: URL
   method: string
   headers: Record<string, string>
-  body?: string
+  body?: string | FormData | Uint8Array<ArrayBuffer>
   signal: AbortSignal
   timeoutMs: number
   /** With a connection: a redirect off the origin is refused. Without one it is followed bare. */

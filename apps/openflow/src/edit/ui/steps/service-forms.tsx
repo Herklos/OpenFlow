@@ -6,7 +6,7 @@ import { references } from "../../model/available.ts"
 import { isRaw } from "../../model/doc.ts"
 import { METHODS } from "../../model/steps.ts"
 import { CommonSettings } from "../common-settings"
-import { asText, ChoiceSetting, LongSetting, More, type Bound } from "../controls"
+import { asText, ChoiceSetting, LongSetting, More, TextSetting, type Bound } from "../controls"
 import { PairsEditor, ShapeEditor } from "../lists"
 import { BodySetting, CodesSetting, Pick, TypedSetting, Unapproved } from "./parts"
 
@@ -32,10 +32,12 @@ export function HttpForm({ bound }: { bound: Bound }) {
       <Unapproved bound={bound} />
       <PairsEditor bound={bound} path={["query"]} title="Query" add="Add a query value" empty="None." />
       <BodySetting bound={bound} path={["body"]} label="Body" hint="Fields as YAML or JSON, or plain text." />
+      <PairsEditor bound={bound} path={["files"]} title="Files to send" add="Add a file" empty="None. The name is the field of the form, the value a path or a file of an earlier step." base="file" />
       <ChoiceSetting bound={bound} path={["output_as"]} label="Read the reply as" fallback="json" options={[{ value: "json", label: "JSON" }, { value: "text", label: "Text" }, { value: "file", label: "A file of the run" }]} />
       {json ? <ShapeEditor bound={bound} path={["output"]} title="Check the reply body" /> : null}
       <More>
         <PairsEditor bound={bound} path={["headers"]} title="Headers" add="Add a header" empty="Only those of the connection." base="x-name" />
+        <TextSetting bound={bound} path={["body_file"]} label="Send one file as the body" placeholder="{{ nodes.report.artifacts }}" hint="In place of a body and a form." mono />
         <CodesSetting bound={bound} path={["ok_status"]} label="Status codes that count as success" hint="Such as 200, 404. Empty means any 2xx." />
         <CommonSettings bound={bound} refs={refs} />
       </More>

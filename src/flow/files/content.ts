@@ -4,7 +4,6 @@ import { isObject } from "../def/expr-eval.ts"
 import type { FileColumn, FileFormat, FileNode, Json } from "../types.ts"
 import { readIcs, writeIcs } from "./calendar/ics.ts"
 import { csvLine, stripBom } from "./csv.ts"
-import { writeEml } from "./mail/write.ts"
 import { FileError } from "./paths.ts"
 import { convert, readTable } from "./table.ts"
 import { xmlProblem } from "./xml.ts"
@@ -69,7 +68,6 @@ export function encodeCsv(node: FileNode, content: Json, name: string, before?: 
 export function encode(node: FileNode, format: FileFormat, content: Json, name: string): { text: string; rows?: number } {
   if (format === "csv") return encodeCsv(node, content, name)
   if (format === "ics") return { text: writeIcs(content) }
-  if (format === "eml") return { text: writeEml(content) }
   if (format === "json") return { text: `${JSON.stringify(content, null, 2)}\n` }
   if (format === "yaml") return { text: stringify(content) }
   if (format === "markdown" && isObject(content) && typeof content.body === "string") {

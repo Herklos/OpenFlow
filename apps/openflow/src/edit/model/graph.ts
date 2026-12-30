@@ -58,7 +58,7 @@ function flowNode({ id, effective: raw }: Entry): FlowNode {
   if (type === "flow") return { ...base, type, flow: text(raw.flow), inputs: map(raw.inputs) }
   if (type === "wait" && raw.for !== undefined) return { ...base, type, for: waitFor(raw.for) }
   if (type === "wait") return raw.until === undefined ? { ...base, type, duration_ms: millis(raw) } : { ...base, type, until: String(raw.until) }
-  if (type === "http") return { ...base, type, connection: text(raw.connection) || undefined, method: text(raw.method, "GET") as "GET", url: text(raw.url), query: map(raw.query), headers: map(raw.headers), body: raw.body, output_as: raw.output_as === "file" || raw.output_as === "text" ? raw.output_as : "json" }
+  if (type === "http") return { ...base, type, connection: text(raw.connection) || undefined, method: text(raw.method, "GET") as "GET", url: text(raw.url), query: map(raw.query), headers: map(raw.headers), body: raw.body, files: isRaw(raw.files) ? map(raw.files) : undefined, body_file: text(raw.body_file) || undefined, output_as: raw.output_as === "file" || raw.output_as === "text" ? raw.output_as : "json" }
   if (type === "tool") return { ...base, type, connection: text(raw.connection), tool: text(raw.tool), arguments: map(raw.arguments), effect: raw.effect === "read" ? "read" : "write" }
   if (type === "record") return { ...base, type, action: text(raw.action, "find") as "find", kind: text(raw.kind), fields: map(raw.fields), where: text(raw.where) || undefined }
   if (type === "search") return { ...base, type, in: typeof raw.in === "string" ? [raw.in] : list(raw.in), query: text(raw.query) }

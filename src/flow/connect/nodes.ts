@@ -8,7 +8,7 @@ import { outputSchema } from "../def/spec.ts"
 import { segments } from "../def/template.ts"
 import type { HttpNode, Json, NodeBase, ToolNode } from "../types.ts"
 
-export const HTTP_KEYS = ["connection", "method", "url", "query", "headers", "body", "output_as", "output", "ok_status"]
+export const HTTP_KEYS = ["connection", "method", "url", "query", "headers", "body", "files", "body_file", "output_as", "output", "ok_status"]
 export const TOOL_KEYS = ["connection", "tool", "arguments", "effect", "output"]
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const
@@ -104,6 +104,18 @@ export function parseConnectNode(ctx: NodeContext, type: "http" | "tool", reader
     if (method === "GET" || method === "HEAD") problems.error(at(path, "body"), `a ${method} request has no body`)
     node.body = template("body", body)
   }
+  const files = reader.object("files")
+  const whole = reader.string("body_file")
+  if (files) {
+    if (!Object.keys(files).length) problems.error(at(path, "files"), "names no file: give a map such as {file: \"{{ nodes.report.artifacts }}\"}")
+    if (body !== undefined && !isObject(body)) problems.error(at(path, "body"), "goes with `files` as the other fields of the form, so it must be a map")
+    node.files = template("files", files)
+  }
+  if (whole !== undefined) {
+    if (body !== undefined || files) problems.error(at(path, "body_file"), "is the whole body: leave out `body` and `files`")
+    node.body_file = template("body_file", whole)
+  }
+  if ((files || whole !== undefined) && (method === "GET" || method === "HEAD")) problems.error(at(path, files ? "files" : "body_file"), `a ${method} request has no body`)
   const ok = reader.get("ok_status")
   if (ok !== undefined) {
     if (Array.isArray(ok) && ok.length && ok.every((code) => Number.isInteger(code) && (code as number) >= 100 && (code as number) <= 599)) node.ok_status = ok as number[]

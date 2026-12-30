@@ -6,6 +6,8 @@
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `worktree` on an agent or script step: work that starts from a branch, tag or commit you name (`from`), or on a branch that is there (`branch`), in this repository or in another one named under `repositories:` in the config. The page has it under "Works in".
 - A script can have a named secret: `env: { TOKEN: "${{ secret.deploy }}" }`. It is masked in what the run keeps, and a dry run gives a made-up one.
+- An `http` step sends files: `files` as a form, `body_file` as the whole body. A mail draft takes `attachments`. Both name a file of the project or one the run keeps.
+- `action: copy` for files, also to put the attachments of a mail where they belong.
 - `review-branch`: the check and a review of a branch someone else wrote, read by a person before it is merged. `build-task` takes `repository` and `from`.
 
 ## 0.23.0 - 2026-12-30
