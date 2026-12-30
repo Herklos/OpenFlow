@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useRef, useState } from "preact/hooks"
 
 export type PickOption = { id: string; label: string; meta?: string; draft?: boolean; progress?: number }
 
@@ -43,6 +43,11 @@ export function PickList(props: {
   )
 }
 
+/** The menu hangs from the right edge of its button, which can be at the left of the page when the filters wrap. */
+const keepInside = (menu: HTMLElement | null) => {
+  if (menu) menu.style.right = `${Math.min(0, menu.getBoundingClientRect().left - 8)}px`
+}
+
 export function PickMenu(props: {
   name: string
   label: string
@@ -69,26 +74,11 @@ export function PickMenu(props: {
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
   }, [props.open])
-  const menu = useRef<HTMLDivElement>(null)
-  // The menu hangs from the right edge of its button, which can be at the left of the page when the filters wrap.
-  useLayoutEffect(() => {
-    if (!props.open) return
-    const place = () => {
-      const node = menu.current
-      if (!node) return
-      node.style.right = ""
-      const out = 8 - node.getBoundingClientRect().left
-      if (out > 0) node.style.right = `${-out}px`
-    }
-    place()
-    window.addEventListener("resize", place)
-    return () => window.removeEventListener("resize", place)
-  }, [props.open])
   return (
     <div class="pick">
       <button type="button" class="board-filter" data-filter={props.name} aria-expanded={props.open ? "true" : "false"} aria-haspopup="dialog" onClick={() => props.open ? props.onClose() : props.onOpen()}>{props.label}</button>
       {props.open ? (
-        <div class="pick-menu" ref={menu} role="dialog" aria-label={props.label}>
+        <div class="pick-menu" ref={keepInside} role="dialog" aria-label={props.label}>
           <PickList name={props.name} search={props.search} options={props.options} draft={draft} toggle={props.toggle ? { label: props.toggle.label, on: toggleOn } : undefined} onToggle={setToggleOn} onDraft={setDraft} onClear={() => { setDraft([]); setToggleOn(false) }} onApply={props.onApply} />
         </div>
       ) : null}
