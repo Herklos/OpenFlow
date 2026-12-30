@@ -216,8 +216,13 @@ globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
   return new Response("{}", { status: 200, headers: { "content-type": "application/json" } })
 }) as typeof fetch
 
-function flush(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 40))
+const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 40))
+
+/** What a request fills in can come later than one flush on a slow machine. */
+async function shown(root: Node, words: string): Promise<void> {
+  const until = Date.now() + 10_000
+  do await flush()
+  while (!root.textContent.includes(words) && Date.now() < until)
 }
 
 function changesOf(body: string | undefined): { key: string; value: unknown }[] {
@@ -511,7 +516,7 @@ test("an inherited role chain shows in the switch dialog and is kept by Make def
     onClose: () => {},
     onDone: () => {},
   }), root)
-  await flush()
+  await shown(root, "gemini-2.5-pro")
   let fallbacks = ""
   walk(root, (node) => { if (node.getAttribute?.("aria-label") === "Fallbacks") fallbacks = node.textContent })
   assert.match(fallbacks, /gemini-2\.5-pro/)
@@ -555,7 +560,7 @@ test("Show all keeps keyboard focus inside the switch dialog", async () => {
     onClose: () => {},
     onDone: () => {},
   }), root)
-  await flush()
+  await shown(root, "Show all")
   let more: Node | undefined
   walk(root, (node) => { if (node.nodeName === "BUTTON" && node.textContent.includes("Show all")) more = node })
   assert.ok(more)
