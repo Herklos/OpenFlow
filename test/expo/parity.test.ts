@@ -161,7 +161,8 @@ const EXPO_OVERFLOW = `(() => {
   };
 })()`
 
-test("Expo / matches Preact / across all ported screens, 1440/820/390, dark+light, and interactive flows", { skip: chromeSkip(findChrome(), process.env), timeout: 240_000 }, async () => {
+// Every wait inside gives up after 20 seconds and says for what. The whole takes about 160 seconds on Linux at GitHub, and more than 240 on macOS.
+test("Expo / matches Preact / across all ported screens, 1440/820/390, dark+light, and interactive flows", { skip: chromeSkip(findChrome(), process.env), timeout: 540_000 }, async () => {
   built()
   const browser = findChrome()
   assert.ok(browser)
