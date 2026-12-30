@@ -9,6 +9,7 @@ screens:
   - { id: demand, type: records, title: Most asked, kind: idea, view: table, columns: [status, mentions, weeks, quarter], where: "record.status != 'shipped' && record.status != 'declined'" }
   - { id: feedback, type: records, title: Feedback, kind: feedback, view: board }
   - { id: briefs, type: records, title: Briefs, kind: brief, view: table, columns: [status, idea, metric, target, review_on] }
+  - { id: tasks, type: records, title: Tasks, kind: task, view: board }
   - { id: checks, type: records, title: Outcome checks, kind: brief, view: calendar, date_field: review_on }
   - { id: add, type: form, title: Add feedback, flow: feedback-triage, submit: File it }
   - { id: needs, type: needs }

@@ -2,11 +2,15 @@
 import { createHash } from "node:crypto"
 import { existsSync, lstatSync, readFileSync, rmdirSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { parse as yaml } from "yaml"
 import { applyPlan, type Plan } from "../../install.ts"
 import { packageRoot } from "../cli/common.ts"
+import { loadKinds } from "../records/kinds.ts"
+import type { KindDef } from "../types.ts"
 import { LOCK, lockText, readLock, type Installed, type Lock } from "./lock.ts"
 import { PackError, type Pack } from "./manifest.ts"
 import type { Source } from "./source.ts"
+import { writtenFields } from "./summary.ts"
 
 export type Changes = {
   writes: { path: string; data: Buffer; how: "create" | "replace" | "new" }[]
@@ -41,18 +45,50 @@ const stateOf = (root: string, { writes, deletes }: Changes) =>
 /** Someone may be asked between planning and writing: what changed meanwhile would be lost. */
 const planned = (root: string, changes: Changes): Changes => ({ ...changes, seen: stateOf(root, changes) })
 
+/** The kinds that a shipped kind links to. */
+function linkedKinds(source: string): string[] {
+  const { fields = {} } = yaml(source) as { fields?: Record<string, { type?: string; kind?: string }> }
+  return Object.values(fields).flatMap(({ type, kind }) => (type === "link" && kind ? [kind] : []))
+}
+
+/** What to say of a kind the project has already: nothing, unless the pack writes fields it does not have. */
+function lacking(own: KindDef, pack: Pack): string | undefined {
+  const missing = [...writtenFields(pack, own.name)].filter(([name]) => name !== "title" && name !== "status" && !Object.hasOwn(own.fields, name))
+  if (!missing.length) return
+  const flows = [...new Set(missing.flatMap(([, by]) => by))]
+  const [which, rest] = flows.length > 1 ? ["flows", "those flows do"] : ["flow", "that flow does"]
+  return `your own kind; it lacks ${missing.map(([name]) => name).join(", ")}, which the ${which} ${flows.join(", ")} write${flows.length > 1 ? "" : "s"}: ${rest} not run until you add ${missing.length > 1 ? "them" : "it"}`
+}
+
 /**
- * A built-in kind that the pack links to is written when the project has none of that name. It belongs to the project,
- * not to the pack: no lock holds it, so updating or removing a pack never touches it.
+ * A built-in kind that the pack links to is written when the project has none of that name, and with it the built-in
+ * kinds it links to itself. It belongs to the project, not to the pack: no lock holds it, so updating or removing a
+ * pack never touches it.
  */
-function neededKinds(root: string, pack: Pack): Changes["writes"] {
-  return pack.manifest.needs_kinds.flatMap((name) => {
+function needKinds(root: string, pack: Pack, changes: Changes) {
+  if (!pack.manifest.needs_kinds.length) return
+  const have = loadKinds(root)
+  const names = new Set(pack.manifest.needs_kinds)
+  // A set goes on with what is added while it is read.
+  for (const name of names) {
     const path = `kinds/${name}.yaml`
-    if (pack.files.has(path) || current(root, path) !== undefined) return []
+    if (pack.files.has(path)) continue
+    if (current(root, path) !== undefined) {
+      const own = have.find((kind) => kind.name === name)?.def
+      const why = own && lacking(own, pack)
+      if (why) changes.kept.push({ path, why })
+      continue
+    }
     const builtin = join(packageRoot(), "templates", "kinds", `${name}.yaml`)
     if (!existsSync(builtin)) throw new PackError(`the pack needs the kind "${name}", which this openflow does not have: update openflow`)
-    return [{ path, data: readFileSync(builtin), how: "create" as const }]
-  })
+    const data = readFileSync(builtin)
+    const text = data.toString("utf8")
+    const { prefix } = yaml(text) as { prefix: string }
+    const taken = have.find((kind) => kind.def?.prefix === prefix)
+    if (taken) throw new PackError(`the pack needs the kind "${name}", whose records have the prefix ${prefix}, and your kind "${taken.name}" has that prefix: write .flows/${path} yourself with another prefix, then run this again`)
+    changes.writes.push({ path, data, how: "create" })
+    for (const linked of linkedKinds(text)) names.add(linked)
+  }
 }
 
 const others = (lock: Lock, name: string) => [...lock].filter(([other]) => other !== name)
@@ -75,7 +111,7 @@ export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, re
       } else changes.conflicts.push({ path, why: owner ? `installed by the pack ${owner}, with other content` : "is already there, with other content" })
     }
   }
-  changes.writes.push(...neededKinds(root, pack))
+  needKinds(root, pack, changes)
   const unused = replace.filter((path) => !replaced.has(path))
   if (unused.length) throw new PackError(`--replace ${unused[0]}: that file is not in conflict`)
   changes.lock.set(name, { version, title, source, ...from(pack), files })
@@ -116,7 +152,7 @@ export function planUpdate(root: string, lock: Lock, name: string, pack: Pack, s
     if (hashOf(have) === was) changes.deletes.push(path)
     else changes.kept.push({ path, why: "no longer in the pack; you changed it, so it stays" })
   }
-  changes.writes.push(...neededKinds(root, pack))
+  needKinds(root, pack, changes)
   const { version, title } = pack.manifest
   changes.lock.set(name, { version, title, source, ...from(pack), files })
   return planned(root, changes)

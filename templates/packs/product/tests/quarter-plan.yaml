@@ -8,11 +8,51 @@ cases:
       adopt: { choice: adopt }
     expect:
       path: [ideas, briefs, draft, picked, unsized, totals, adopt, planned]
-      outputs: { choice: adopt }
+      skipped: [milestone, tasks]
+      outputs: { choice: adopt, milestone: null }
+      records: { idea: [ { id: IDEA-1, status: planned, quarter: 2027-Q1, milestone: '' } ], milestone: [], task: [] }
+  - name: with the plan a milestone and the first tasks are made, as the person corrected them
+    inputs: { quarter: 2027-Q1, capacity: 10, goals: Keep customers }
+    records: { idea: [ { title: Export, weeks: 4 }, { title: Dark mode } ] }
+    nodes:
+      draft: { output: { plan: "# Q1", committed: [IDEA-1], stretch: [], first_tasks: [ { title: Ask five customers, idea: IDEA-1 } ] } }
+      adopt: { choice: start, fields: { due: 2027-03-31, owner: Ann, tasks: [ { title: Ask three customers, done_when: Three answers are filed, idea: IDEA-1 }, { title: Plan the test } ] } }
+    expect:
+      path: [adopt, milestone, tasks, planned]
+      outputs: { choice: start, milestone: MIL-1 }
+      records:
+        milestone: [ { id: MIL-1, title: Product plan 2027-Q1, status: planned, due: 2027-03-31, owner: Ann, done_when: Keep customers, body: "# Q1" } ]
+        task:
+          - { title: Ask three customers, status: open, milestone: MIL-1, owner: Ann, done_when: Three answers are filed, body: For IDEA-1. }
+          - { title: Plan the test, status: open, milestone: MIL-1 }
+        idea: [ { id: IDEA-1, status: planned, milestone: MIL-1 }, { id: IDEA-2, status: open } ]
+  - name: the drafted tasks are made when the person leaves them
+    inputs: { quarter: 2027-Q1, capacity: 10, goals: Keep customers }
+    records: { idea: [ { title: Export, weeks: 4 } ] }
+    nodes:
+      draft: { output: { plan: "# Q1", committed: [IDEA-1], stretch: [], first_tasks: [ { title: Ask five customers, idea: IDEA-1 } ] } }
+      adopt: { choice: start, fields: { due: 2027-03-31 } }
+    expect:
+      records: { task: [ { title: Ask five customers, milestone: MIL-1, body: For IDEA-1. } ] }
+  - name: a plan without first tasks still gives the milestone
+    inputs: { quarter: 2027-Q1, capacity: 10, goals: Keep customers }
+    records: { idea: [ { title: Export, weeks: 4 } ] }
+    nodes:
+      draft: { output: { plan: "# Q1", committed: [IDEA-1], stretch: [] } }
+      adopt: { choice: start, fields: { due: 2027-03-31 } }
+    expect:
+      path: [adopt, milestone, tasks, planned]
+      records: { milestone: [ { id: MIL-1 } ], task: [], idea: [ { id: IDEA-1, status: planned, milestone: MIL-1 } ] }
   - name: nothing to plan without ideas
     inputs: { quarter: 2027-Q1, capacity: 10, goals: Grow }
     expect:
       skipped: [draft, adopt]
+  - name: a plan that is discarded makes nothing
+    inputs: { quarter: 2027-Q1, capacity: 10, goals: Grow }
+    records: { idea: [ { title: Export } ] }
+    expect:
+      skipped: [milestone, tasks, planned]
+      records: { milestone: [], task: [] }
   - name: redrafting stops after three rounds
     inputs: { quarter: 2027-Q1, capacity: 10, goals: Grow }
     records: { idea: [ { title: Export } ] }

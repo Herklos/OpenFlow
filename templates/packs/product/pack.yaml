@@ -1,7 +1,8 @@
 name: product
-version: "1.0.0"
+version: "1.1.0"
 title: Product
 description: Collect feedback under the problems it points to, write evidence-based briefs, plan a quarter within capacity and check outcomes. A person decides what is built.
 field: product
+needs_kinds: [milestone, task]
 needs:
   models: [writer]

@@ -36,7 +36,18 @@ needs:                   # each optional; names only
   scripts: []            # programs on PATH, or files of .flows/scripts/ the project provides
 ```
 
-`needs_kinds` names kind files that openflow ships (`contact`: name, organisation, email, phone, address, language, kept `1095d`). `init --pack`, `add` and `packs update` write `.flows/kinds/contact.yaml` when the project has no kind of that name, once. From then on it is the project's: no pack owns it, and removing a pack leaves it. A pack links to it with an optional field (`person: { type: link, kind: contact }`).
+`needs_kinds` names kind files that openflow ships, so that packs hand each other the same records:
+
+| Kind | Ids | Holds | Statuses |
+| --- | --- | --- | --- |
+| `contact` | `CON-1` | name, organisation, email, phone, address, language, kept `1095d` | active, inactive |
+| `project` | `PROJ-1` | `goal`, `owner`, `starts`, `ends`, `budget` in the `currency` of the record (else EUR), `budget_hours` | planned, active, on_hold, closed, dropped |
+| `milestone` | `MIL-1` | `project`, `owner`, `due` (a deadline), `done_when` (what is true once it is reached), `reached_on` | planned, active, reached, dropped |
+| `task` | `TASK-1` | `project`, `milestone`, `owner`, `due` (a deadline), `priority`, `done_when`, `estimate` in hours, `needs` (tasks that must be done first), `waits_for` (in words, when it is blocked), `done_on`, `result`; the body says what to do when the title is not enough | open, doing, blocked, done, dropped |
+
+`init --pack`, `add` and `packs update` write such a file to `.flows/kinds/` when the project has no kind of that name, once. From then on it is the project's: no pack owns it, and removing a pack leaves it. A shipped kind brings the shipped kinds it links to: `needs_kinds: [task]` also writes `milestone` and `project`. A pack links to one with an optional field (`person: { type: link, kind: contact }`).
+
+A project that has a kind of that name keeps its own, and nothing is added to it. When that kind lacks a field that a flow of the pack writes, `add` and `packs update` say which field and which flow before they ask. The pack is installed all the same, but that flow is not valid and does not run until you add the field to your kind; the other flows work. When another kind of the project already has the prefix of a kind that would be written, nothing is installed and the message names both.
 
 ## Rules
 

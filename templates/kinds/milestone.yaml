@@ -1,0 +1,16 @@
+# A point that a project, or work without one, wants to reach by a day. It is yours: change it as you like.
+version: 1
+name: milestone
+title: Milestones
+prefix: MIL
+statuses:
+  - { id: planned }
+  - { id: active }
+  - { id: reached, done: true }
+  - { id: dropped, done: true }
+fields:
+  project: { type: link, kind: project }
+  owner: { type: string }
+  due: { type: string, format: date, deadline: true }
+  done_when: { type: string, title: True once it is reached, format: multiline }
+  reached_on: { type: string, title: Reached on, format: date }

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Packs share records for a `project`, a `milestone` and a `task`, as they do for a `contact`: `needs_kinds` writes them once, with the kinds they link to, and then they are the project's. A kind of your own with such a name stays, and `openflow add` and `packs update` say which fields it lacks and for which flow. In the `product` pack, adopting a quarter's plan can make its milestone and first tasks in the same answer.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `openflow status` without a run says how the project stands: the host, what needs you, what is open and what ended last. `openflow runs --limit n`.
 - `docs/THREAT_MODEL.md` covers OpenFlow: what threatens a project, what stops it, which test shows it, and what is not defended.
