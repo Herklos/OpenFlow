@@ -14,27 +14,32 @@ function Refused({ start, title }: { start: RefusedStart; title: string }) {
   const flow = useFlow()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const begin = async () => {
+  const act = async (send: () => Promise<unknown>, done: string) => {
     setBusy(true)
     setError("")
     try {
-      await flow.client.gesture({ type: "start", flow: start.flow, inputs: start.inputs, trigger: "manual" })
-      flow.say(`Started ${title}.`)
+      await send()
+      flow.say(done)
       flow.refresh()
     } catch (problem) {
       setError((problem as ApiError).message)
     }
     setBusy(false)
   }
+  const begin = () => act(() => flow.client.gesture({ type: "start", flow: start.flow, inputs: start.inputs, trigger: "manual" }), `Started ${title}.`)
+  const leave = () => act(() => flow.client.post("/refused/leave", { flow: start.flow, at: start.at }), `${title} is not started.`)
   return (
     <li className="of-stopped">
       <div>
         <p className="title">{title}{start.record ? ` for ${start.record}` : ""} <StateWord mark="failed" word="Not started" /></p>
         <p>Flows started each other too many times: {start.why}. If they go round in a circle, change one of them. If the work is as it should be, start it here and it goes on.</p>
-        <p className="more"><TextLink href={`/run?id=${encodeURIComponent(start.after)}`}>The run before it</TextLink> ended this chain on {dateText(start.at, "datetime")}. This note goes after a week.</p>
+        <p className="more"><TextLink href={`/run?id=${encodeURIComponent(start.after)}`}>The run before it</TextLink> ended this chain on {dateText(start.at, "datetime")}. This note goes after a week, or when you leave it.</p>
         {error ? <p className="wrong" role="alert">{error}</p> : null}
       </div>
-      <Button busy={busy} disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void begin() }}>Start it</Button>
+      <div className="of-actions">
+        <Button busy={busy} disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void begin() }}>Start it</Button>
+        <Button kind="quiet" disabled={busy || Boolean(flow.locked)} title={flow.locked || undefined} onPress={() => { void leave() }}>Leave it</Button>
+      </div>
     </li>
   )
 }

@@ -7,7 +7,8 @@ import { loadConfig, parseFlow } from "../../../src/flow/def/index.ts"
 import { recordWords } from "../../../src/flow/def/auto/words.ts"
 import { loadKinds } from "../../../src/flow/records/kinds.ts"
 import { createRecord, updateRecord } from "../../../src/flow/records/write.ts"
-import { refusedStarts } from "../../../src/flow/host/triggers/refused.ts"
+import { startFlowWeb } from "../../../src/flow/web/server.ts"
+import { keepRefused, refusedStarts } from "../../../src/flow/host/triggers/refused.ts"
 import { MAIN } from "../cli/helpers.ts"
 import { project, run, settle, until } from "../host/helpers.ts"
 
@@ -150,6 +151,25 @@ test("a refused start is listed with its command until the flow is started", asy
   await settle()
   assert.deepEqual(refusedStarts(p.root), [])
   assert.doesNotMatch(cli("needs"), /not started/)
+})
+
+test("a refused start that is not wanted leaves the list, from the terminal and on the page", async (t) => {
+  const p = project(t, { b: flow(APPROVED) })
+  const start = (at: string) => keepRefused(p.root, { flow: "b", inputs: { story: at }, why: "x", at, after: "r-1" })
+  const [first, second] = [new Date(Date.now() - 2000).toISOString(), new Date(Date.now() - 1000).toISOString()]
+  start(first)
+  start(second)
+  const web = await startFlowWeb({ root: p.root, write: true, version: "1" })
+  t.after(() => web.close())
+  const leave = (body: object) => fetch(`http://127.0.0.1:${web.port}/api/flow/refused/leave`, { method: "POST", body: JSON.stringify(body), headers: { authorization: `Bearer ${web.token}`, origin: `http://127.0.0.1:${web.port}`, "content-type": "application/json" } })
+  assert.equal((await leave({ flow: "b", at: first })).status, 200)
+  assert.equal((await leave({ flow: "b", at: first })).status, 404)
+  assert.deepEqual(refusedStarts(p.root).map((one) => one.at), [second])
+  const cli = (...args: string[]) => spawnSync(process.execPath, [MAIN, ...args], { cwd: p.root, encoding: "utf8" })
+  assert.match(cli("needs").stdout, /not wanted: openflow needs --leave b/)
+  assert.equal(cli("needs", "--leave", "b").stdout, "one refused start of b no longer listed\n")
+  assert.equal(cli("needs", "--leave", "b").status, 1)
+  assert.equal(cli("needs", "--nope").stderr.split("\n")[0], "openflow: Unknown option '--nope'")
 })
 
 test("mistakes are found, and it is said in words", async (t) => {

@@ -3,7 +3,7 @@ import { closeSync, fstatSync, openSync, readdirSync, readFileSync, readSync } f
 import { join } from "node:path"
 import { hostStatus } from "../host/index.ts"
 import { pollProblems } from "../host/poll/problems.ts"
-import { refusedStarts } from "../host/triggers/refused.ts"
+import { leaveRefused, refusedStarts } from "../host/triggers/refused.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
 import { proposalLines, unitName } from "../run/proposals/words.ts"
 import { runDir } from "../run/journal.ts"
@@ -158,8 +158,15 @@ const neededFor = (need: NeedItem, field: string) => {
 }
 
 export const needs: Command = (context, argv) => {
-  const args = parse(argv, { json: "boolean", mine: "boolean" }, 0, 0, USAGE.needs)
+  const args = parse(argv, { json: "boolean", mine: "boolean", leave: "string" }, 0, 0, USAGE.needs)
   const root = projectRoot(context.cwd)
+  const left = args.text("leave")
+  if (left !== undefined) {
+    const count = leaveRefused(root, left)
+    if (!count) throw new CliError(`no start of "${left}" was refused`)
+    context.out(`${count === 1 ? "one refused start" : `${count} refused starts`} of ${left} no longer listed`)
+    return 0
+  }
   const { people } = projectConfig(root)
   const me = whoTypes(root, people)
   if (args.flag("mine") && !me) throw new CliError(people ? "OpenFlow does not know who you are: openflow people says how" : "--mine needs `people` in .flows/config.yaml")

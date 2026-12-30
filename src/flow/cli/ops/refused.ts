@@ -13,4 +13,4 @@ export function startCommand({ flow, inputs }: RefusedStart): string {
 }
 
 export const refusedNeeds = (root: string): string[] => refusedStarts(root).map((one) =>
-  `${one.flow} was not started${one.record ? ` for ${one.record}` : ""} after ${one.after}: ${one.why}\n  > ${startCommand(one)}`)
+  `${one.flow} was not started${one.record ? ` for ${one.record}` : ""} after ${one.after}: ${one.why}\n  > ${startCommand(one)}\n  not wanted: openflow needs --leave ${one.flow}`)

@@ -95,4 +95,4 @@ Flows can hand work to each other for as long as it moves on, and are stopped wh
 
 A chain begins with a run that no other run set off, and a record that a person changes starts a new one. `cause` holds `run`, `depth`, `root` (the first run, where that is another one) and `records` (what the chain was started for).
 
-A refused start is work that stops, so it is not only in the log: `openflow needs`, `openflow status` and the page show the flow, the record and the command that starts it by hand, which begins a new chain. It goes from there once the flow has run with the same inputs, or after a week. `.flows/state/refused.json` holds the newest 50.
+A refused start is work that stops, so it is not only in the log: `openflow needs`, `openflow status` and the page show the flow, the record and the command that starts it by hand, which begins a new chain. `openflow needs --leave <flow>`, or **Leave it** on the page, takes it off the list. It goes from there once the flow has run with the same inputs, or after a week. `.flows/state/refused.json` holds the newest 50.

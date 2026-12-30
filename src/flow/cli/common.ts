@@ -28,7 +28,7 @@ export const USAGE = {
   runs: "runs [--flow <name>] [--status <status>] [--limit n] [--json]",
   status: "status [run] [--json]",
   log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",
-  needs: "needs [--mine] [--json]",
+  needs: "needs [--mine] [--json] | needs --leave <flow>",
   files: "files <run> [--copy dir] [--json]",
   kinds: "kinds [--json]",
   records: "records [kind] [--where expr] [--sort [-]field] [--limit n] [--json] | records check [kind] | records import <file.csv|json> --kind k [--map \"Column=field\"]... [--key field] [--dry-run] [--skip-invalid] | records export [kind] [--where expr] [--format csv|json] | records due-to-delete [--json] | records purge [--yes] | records forget <id> [--yes] [--cases] [--cancel] [--linked] | records duplicates [--ignore a b] [kind] [--json] | records merge <keep> <gone> [--yes] | records about <text> [--out file.json]",
@@ -78,7 +78,8 @@ export function parse(argv: string[], spec: Spec, min: number, max: number, usag
   const options = Object.fromEntries(Object.entries(spec).map(([name, kind]) => [name, { ...(kind === "list" ? { type: "string" as const, multiple: true } : { type: kind }), ...(short[name] ? { short: short[name] } : {}) }]))
   let parsed
   try { parsed = parseArgs({ args: argv, options, allowPositionals: true }) } catch (e) {
-    throw new CliError(`${(e as Error).message}\nusage: openflow ${usage}`)
+    // Node adds how to pass a positional that starts with a dash: advice for another case.
+    throw new CliError(`${(e as Error).message.replace(/\. To specify a positional argument.*$/s, "")}\nusage: openflow ${usage}`)
   }
   if (parsed.positionals.length < min || parsed.positionals.length > max) throw new CliError(`usage: openflow ${usage}`)
   const values = parsed.values as Record<string, unknown>
