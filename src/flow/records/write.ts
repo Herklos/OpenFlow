@@ -13,6 +13,7 @@ import { addProblem, limitProblem } from "./limits/limits.ts"
 import { shareProblem, type Holding } from "./limits/share.ts"
 import { backlinks, linkProblem } from "./links.ts"
 import { followed, mergedLines } from "./merge/merged.ts"
+import { select } from "./query.ts"
 import { appendLog, changesBetween, logPath, MAX_NOTE, readLog, type LogEntry } from "./log.ts"
 import { fileNames, fit, getRecord, idNumber, kindDir, listRecords, MAX_RECORD_BYTES, pickKind, readRecordFile, recordPath, RecordError, relativeFile, type StoredRecord } from "./store.ts"
 
@@ -121,6 +122,12 @@ function mergedAway(writer: Writer, def: KindDef, at: Source, since: number): St
   return into && { ...into, source: made.source }
 }
 
+/** What an earlier visit joined through `where`, which may not fit it any more: only its history says so. */
+function joinedBefore(writer: Writer, kind: string, records: StoredRecord[], at: Source, since: number): StoredRecord | undefined {
+  const joins = records.flatMap((record) => readLog(writer.root, kind, record.id).entries.flatMap(({ type, source }) => (type === "joined" ? [{ record, source }] : [])))
+  return madeBefore(joins, at, since)?.record
+}
+
 /** A record made again takes the new values. A title that came from `title_field` follows it. */
 function retake(writer: Writer, def: KindDef, made: StoredRecord, values: Values): StoredRecord {
   const given = separate(values)
@@ -181,19 +188,24 @@ const comparable = (value: Json) => (typeof value === "string" ? value.trim().to
 
 /**
  * `create` with `key`: the oldest record with the same value of that field is updated, else one is made. Text is compared
- * without case or surrounding space, and the key field itself is left as the record has it. `others` have it too.
+ * without case or surrounding space, and the key field itself is left as the record has it. `others` have it too. With
+ * `only`, a record has to fit its `where` to be taken, and which one was is noted in its history.
  */
-export function upsertRecord(writer: Writer, kind: string, key: string, values: Values, source: Source, since = source.visit): { record: StoredRecord; created: boolean; others: string[] } {
+export function upsertRecord(writer: Writer, kind: string, key: string, values: Values, source: Source, since = source.visit, only?: { where: string; scope: Record<string, Json> }): { record: StoredRecord; created: boolean; others: string[] } {
   const def = pickKind(writer.kinds, kind)
   const value = values.fields?.[key] ?? null
   if (isEmpty(value) || comparable(value) === "") throw bad(`key "${key}" is empty here, so no record can be found by it: give it a value, or leave \`key\` out`)
   const records = listRecords(writer.root, kind, writer.kinds).records
   const made = madeBefore(records, source, since) ?? mergedAway(writer, def, source, since)
   if (made) return { record: createRecord(writer, kind, values, source, since), created: true, others: [] }
-  const [first, ...rest] = records.filter((r) => equal(comparable((key === "title" ? r.title : r.fields[key]) ?? null), comparable(value)))
+  const joined = only && joinedBefore(writer, kind, records, source, since)
+  const same = joined ? [joined] : records.filter((r) => equal(comparable((key === "title" ? r.title : r.fields[key]) ?? null), comparable(value)))
+  const [first, ...rest] = joined || !only ? same : select(same, only, [def])
   if (!first) return { record: createRecord(writer, kind, values, source, since), created: true, others: [] }
   if (first.broken) throw new RecordError("invalid_record", `${relativeFile(def.name, first.id)} has this ${key} and does not fit its kind: repair it first (openflow records check)`)
   const { [key]: _, ...fields } = values.fields!
+  // Before the write: what it changes may be what makes the record no longer fit.
+  if (only && !joined) logChange(writer, kind, first.id, { type: "joined", source })
   return { record: updateRecord(writer, kind, first.id, { ...values, fields }), created: false, others: rest.map((r) => r.id) }
 }
 

@@ -151,6 +151,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `groups(list, 'key')` | `[{key, items}]` in the order met, so that under `for_each` there is `item.key`; what has no key is one group, whose `key` is `null` |
 | `unique(list)`, `concat(a, b, ...)`, `range(n)`, `merge(a, b, ...)`, `values(map)` | a later map wins in `merge`; `range(3)` is `[0, 1, 2]` |
 | `replace(text, from, to)`, `slug(text)` | every occurrence; `slug` gives `deja-vu-again` |
+| `gist(text)` | what a message says without what differs each time, so that two alerts that say the same can be told: `Disk 91% full on db-1 at 11:02` gives `disk full on db-1 at`. Lower case, accents off; dates, times, durations, numbers (also with a unit or `%`), UUIDs and hexadecimal strings of 8 or more with a digit are dropped; punctuation becomes a space. Names with a digit (`db-1`, `http2`) and IP addresses stay. At most 200 characters, from the first 10,000; nothing gives `''` |
 | `or(a, b, ...)` | the first that is not `null`, empty text or an empty list |
 | `difference(a, b)`, `count(list, key, value)` | the items of `a` that are not in `b`; how many items have that value |
 | `md_table(rows)`, `md_table(rows, columns)` | a list of maps as a Markdown table, for a document |

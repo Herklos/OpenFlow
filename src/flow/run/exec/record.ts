@@ -79,7 +79,7 @@ function perform(job: RecordJob): Json {
   }
   const source = { run: job.run, node: node.id, index: job.index, visit: job.visit, ...(job.via ? { via: job.via } : {}) }
   if (node.action === "create" && node.key !== undefined) {
-    const { record, created, others } = upsertRecord(writer, node.kind, node.key, values, source, job.since ?? 1)
+    const { record, created, others } = upsertRecord(writer, node.kind, node.key, values, source, job.since ?? 1, node.where === undefined ? undefined : { where: node.where, scope })
     note(job, others.length ? [`updated ${record.id}; ${others.join(", ")} have the same ${node.key} too`] : [])
     return { ...(recordOutput(record) as Record<string, Json>), created }
   }

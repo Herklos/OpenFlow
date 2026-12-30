@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- A `record` node with `create` and `key` takes `where`, so that a repeat joins the record that is still open and leaves a closed one alone. The function `gist(text)` gives what a message says without its dates, times and numbers, to compare alerts.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `openflow status` without a run says how the project stands: the host, what needs you, what is open and what ended last. `openflow runs --limit n`.
 - `docs/THREAT_MODEL.md` covers OpenFlow: what threatens a project, what stops it, which test shows it, and what is not defended.

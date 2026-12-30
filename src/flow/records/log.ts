@@ -12,8 +12,11 @@ const MAX_WARNINGS = 20
 
 export type Changes = Record<string, [Json, Json]>
 export type HistoryEntry = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Changes; text?: string; /** The record it was on, before a merge. */ from?: string }
-/** `source` is the node that wrote a note, so that running it again does not write it twice. */
-export type LogEntry = HistoryEntry & { source?: Source; /** The gesture that wrote it, so that it is not applied twice. */ gesture?: string }
+/**
+ * `source` is the node that wrote a note, so that running it again does not write it twice. `joined` is no part of the
+ * history shown: a `create` with `where` took this record, and finds it again when it runs again.
+ */
+export type LogEntry = Omit<HistoryEntry, "type"> & { type: HistoryEntry["type"] | "joined"; source?: Source; /** The gesture that wrote it, so that it is not applied twice. */ gesture?: string }
 
 export const logPath = (root: string, kind: string, id: string) => `${recordPath(root, kind, id).slice(0, -".md".length)}${LOG_SUFFIX}`
 
@@ -49,7 +52,7 @@ function entryOf(line: string): LogEntry | undefined {
   let value: unknown
   try { value = JSON.parse(line) } catch { return }
   if (!isObject(value) || typeof value.at !== "string" || typeof value.by !== "string") return
-  if (value.type !== "created" && value.type !== "changed" && value.type !== "note") return
+  if (value.type !== "created" && value.type !== "changed" && value.type !== "note" && value.type !== "joined") return
   if (value.text !== undefined && typeof value.text !== "string") return
   if (value.changes !== undefined && !(isObject(value.changes) && Object.values(value.changes).every((pair) => Array.isArray(pair) && pair.length === 2))) return
   return value as unknown as LogEntry
@@ -107,7 +110,7 @@ export function changesBetween(before: StoredRecord, after: StoredRecord): Chang
  * edited by hand), the front matter does.
  */
 export function historyOf(record: StoredRecord, entries: LogEntry[]): HistoryEntry[] {
-  const all: HistoryEntry[] = entries.map(({ source, gesture, ...entry }) => entry)
+  const all = entries.flatMap(({ source, gesture, type, ...entry }): HistoryEntry[] => (type === "joined" ? [] : [{ ...entry, type }]))
   if (record.created_at && !all.some((e) => e.type === "created")) {
     all.unshift({ at: record.created_at, by: record.updated_at === record.created_at ? record.updated_by : "", type: "created" })
   }
