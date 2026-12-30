@@ -1,5 +1,7 @@
 # Desktop surfaces (OB16)
 
+OpenCode's plugin package 2.6 no longer has `@opencode/plugin/gui`; 2.7 has a `gui-experimental` part of another shape. `clients/gui` is written for 2.5, so the package stays at 2.5 here, and whether the panel still loads in a desktop app of 2.6 or later was not tried.
+
 Measured by `spikes/tests/t28_desktop_surfaces.mjs` against the installed `@opencode/plugin` 2.5.0 (`node_modules/@opencode/plugin`). The spike reads `dist/gui/*.d.ts` and loads `dist/gui/registries.js`. It does not start opencode and it does not open OpenCode Desktop.
 
 The package entry `@opencode/plugin/gui` did not evaluate in Node: `solid-js` does not export `./store` to Node (`reactive.js` imports it). `registries.js` did load. Its keys: CodeBlock, CodeBlockAction, Command, ComposerPill, LinkHandler, MenuItem, Panel, Server, SettingsPage, Slot, Style, Theme, TitlebarItem.

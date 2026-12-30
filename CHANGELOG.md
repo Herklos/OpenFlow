@@ -9,6 +9,7 @@
 - `openflow add <git address>#v1.2` takes a pack from a tag, branch or commit, `openflow packs update <name> --to v1.3` moves it, and `packs.lock` keeps the commit the files came from. `openflow packs update --diff` shows the lines that would change.
 - A page without a valid key has a field for it, says when the key was replaced, and tells how to get one. **Settings > You** has "Sign out". A page opened through a tunnel with another port says which port to use, where it showed raw data.
 - A refused start that is not wanted can be taken off the list: "Leave it" on the page, `openflow needs --leave <flow>` in the terminal.
+- The tests also run on Node 26.
 
 ### Fixed
 - By keyboard: Escape in the panel beside a graph goes back to its step instead of losing its place, and in a field it leaves the field first. On the graph itself the arrows go to its steps and Enter opens one, as its label says; with Shift they move the picture.
@@ -31,6 +32,7 @@
 - Pictures and files in the answer of a `tool` step were dropped, and the step succeeded with an empty text. They are kept with the run and named in `files` and `links`.
 - The result of a conversation could only be accepted or dropped once the agent had given its last reply. What the person says about a result now has it written again.
 - `openflow talk` on a conversation that has ended prints it, where it refused; `openflow log` had the agent's side alone and now names it.
+- The development server of Expo uses `ws` 8.23.4, without the memory fault of GHSA-rx28-c24h-x234. It was never part of the built page.
 
 ### Changed
 - With `people` in the config, a question whose `assignee` turns out empty is for those with `manage: true`, no longer for everybody: an approval by the owner of a record without one could be given by whoever asked for it. Write `anyone` to ask everybody. Without `people` nothing changes, and questions already open keep who they are for.
