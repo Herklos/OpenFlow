@@ -28,7 +28,7 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 | Type | Keys | Shows |
 | --- | --- | --- |
 | `board` | `columns: [{id, title, status, nodes, when}]`, `card: [{title, value, format, unit}]` | one card per run, at most 50 sent per column, with the exact count. `card` adds at most 6 values to each card |
-| `graph` | `flow` | a domain: the flows, their subflow calls and flow triggers, with run counts. A flow, or with `flow:`, its nodes and edges |
+| `graph` | `flow` | a domain: the flows, their subflow calls, their flow triggers and the records they hand on (`via task`: one flow writes a `task`, another has a `record` trigger on it), with run counts. A step that gives a status the trigger does not ask for draws no line. A flow, or with `flow:`, its nodes and edges |
 | `timeline` | `days` (7) | runs that are still going or ended in the window, at most 200 |
 | `table` | `columns: [{title, value, format, unit}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
 | `needs` | | decisions, writes an agent asks to make, interrupted nodes and runs paused over their budget, in child runs too |

@@ -31,6 +31,7 @@
 - A list that calls a flow for each item no longer slows down as it grows: 1,000 called runs that took 35 seconds take 7.
 - `Go to` on the page finds records too: by title, by id, or by anything written in them.
 - A long flow says how many steps it has while some are out of sight (`Show all 8 steps`), and one press then shows them all.
+- The map of a domain also joins flows that hand each other records: one writes a kind, the other starts from it. It drew them as if they had nothing to do with each other.
 - A misspelled input or step name is met with the one that is close, in `validate` and `run`. `openflow show <run>` points to `status`; `status` names three of the runs a list called, not all; and it says when the mock provider answered in place of a model.
 - The reference is one page for each subject (`docs/flows/`), found from `docs/FLOWS.md`.
 - Two libraries used to build the page, `cross-spawn` and `node-forge`, are at versions without their known holes. What `npm audit` still names is read when the page is built, or not at all, and is not in what you install.

@@ -1,6 +1,7 @@
 import type { LoadedFlow, Screen } from "../types.ts"
 import type { DomainGraphEdge, DomainGraphNode, FlowGraphNode } from "../web/contract.ts"
 import { cut, DONE, type Report, type ScreenData } from "./data.ts"
+import { handings } from "./handing.ts"
 
 function flowGraph(data: ScreenData, name: string, report: Report) {
   const def = data.flows.find((flow) => flow.name === name)?.def
@@ -38,16 +39,19 @@ function domainGraph(data: ScreenData, scope: ReadonlySet<string>) {
       edges.set(`${link.kind}:${link.from}>${link.to}`, { ...link, count: 0 })
     }
   }
+  for (const { from, to, records } of handings(data.flows)) {
+    if (scope.has(from) || scope.has(to)) edges.set(`record:${from}>${to}`, { from, to, kind: "record", records, count: 0 })
+  }
   for (const run of data.runs) {
     const parent = run.parent && data.byId.get(run.parent.run)
     if (parent) {
       const edge = edges.get(`call:${parent.flow}>${run.flow}`)
       if (edge) edge.count++
     }
-    if (run.trigger !== "flow") continue
+    if (run.trigger !== "flow" && run.trigger !== "record") continue
     const cause = data.run(run.id)?.cause
     const source = cause && data.byId.get(cause.run)
-    const edge = source && edges.get(`trigger:${source.flow}>${run.flow}`)
+    const edge = source && edges.get(`${run.trigger === "flow" ? "trigger" : "record"}:${source.flow}>${run.flow}`)
     if (edge) edge.count++
   }
   const names = new Set([...scope, ...[...edges.values()].flatMap((edge) => [edge.from, edge.to])])

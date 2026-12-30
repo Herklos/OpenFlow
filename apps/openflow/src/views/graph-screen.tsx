@@ -1,4 +1,4 @@
-// A flow's stage, or a domain drawn the same way: flows as stops, calls and triggers as track.
+// A flow's stage, or a domain drawn the same way: flows as stops; calls, triggers and records handed on as track.
 import { useMemo } from "react"
 import { useRouter } from "expo-router"
 import { useViewport } from "../../../openboard/src/theme"

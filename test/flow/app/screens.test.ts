@@ -67,6 +67,7 @@ test("track says what connects two flows in a few letters", () => {
   assert.equal(linkText({ from: "a", to: "b", kind: "call", count: 3 }), "calls 3x")
   assert.equal(linkText({ from: "a", to: "b", kind: "trigger", on: "failed", count: 0 }), "on fail")
   assert.equal(linkText({ from: "a", to: "b", kind: "trigger", on: "finished", count: 1 }), "then 1x")
+  assert.equal(linkText({ from: "a", to: "b", kind: "record", records: ["task", "story"], count: 2 }), "via task, story 2x")
 })
 
 test("flows nothing links to are stacked under the drawing on a narrow screen", () => {

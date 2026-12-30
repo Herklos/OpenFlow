@@ -185,3 +185,29 @@ test("domains and screens are served, and a domain file change announces `flows`
   await until(() => events.includes("event: flows"))
   req.destroy()
 })
+
+test("the map joins flows that hand each other records, where the status can fit", () => {
+  const step = (fields: string, action = "update") => `  a: { type: record, action: ${action}, kind: task, ${action === "create" ? "" : 'record: TASK-1, '}fields: ${fields} }\n`
+  const on = (trigger: string) => `triggers: [ { type: record, kind: task, ${trigger} } ]\n`
+  const p = project({
+    plan: `version: 1\nnodes:\n${step("{ title: One }", "create")}`,
+    ready: `version: 1\nnodes:\n${step("{ status: ready }")}`,
+    work: `version: 1\nnodes:\n${step("{ status: done }")}${on("when: record.status == 'ready'")}`,
+    told: `version: 1\nnodes:\n${step("{ n: 1 }")}${on("on: changed")}`,
+    fresh: `version: 1\nnodes:\n  a: { type: set, values: {} }\n${on("on: created")}`,
+    any: `version: 1\nnodes:\n  a: { type: set, values: {} }\n${on("when: \"record.status == 'done' || record.n > 3\"")}`,
+  })
+  p.write(".flows/kinds/task.yaml", "version: 1\nprefix: TASK\nstatuses: [draft, ready, done]\nfields: { n: { type: number } }\n")
+  p.write(".flows/domains/team.yaml", "version: 1\nflows: [plan, ready, work, told, fresh, any]\n")
+  const run = (id: string, flow: string, trigger: string, cause?: string) => ({ id, flow, trigger, status: "succeeded", created_at: "2026-01-01T00:00:00Z", cause })
+  const d = data(p.root, [run("r-1", "ready", "manual"), run("r-2", "work", "record", "r-1")] as unknown as RunSummary[])
+  const map = show<"graph">({ ...d, run: (id: string) => (id === "r-2" ? { cause: { run: "r-1", depth: 1 } } : undefined) } as ScreenData, "graph")
+  assert.ok(map.level === "domain")
+  assert.ok(map.edges.every((e) => e.kind === "record" && e.records!.join() === "task"))
+  assert.deepEqual(map.edges.map((e) => `${e.from} ${e.to} ${e.count}`).sort(), [
+    "plan any 0", "plan fresh 0", "plan told 0", "plan work 0",
+    "ready any 0", "ready told 0", "ready work 1",
+    "told any 0", "told work 0",
+    "work any 0", "work told 0",
+  ])
+})

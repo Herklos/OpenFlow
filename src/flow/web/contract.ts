@@ -259,7 +259,8 @@ export type FlowGraphNode = { id: string; type: FlowNode["type"]; title?: string
 export type FlowGraphEdge = { id: string; from: string; to: string; on: string; when?: string; label?: string; loop?: number }
 /** `external`: called or triggered by a flow of the screen without belonging to it. */
 export type DomainGraphNode = { id: string; title?: string; valid: boolean; external: boolean; runs: RunCounts & { succeeded: number; failed: number } }
-export type DomainGraphEdge = { from: string; to: string; kind: "call" | "trigger"; on?: string; count: number }
+/** `record`: `from` writes records of these kinds, and `to` starts from them. */
+export type DomainGraphEdge = { from: string; to: string; kind: "call" | "trigger" | "record"; on?: string; records?: string[]; count: number }
 export type ConnectorState = "ok" | "missing" | "problem"
 export type ConnectorKind = "provider" | "command" | "skill" | "script" | "prompt" | "subflow" | "trigger" | "notify" | "connection"
 export type ConnectionState = "ok" | "unchecked" | "missing" | "failed"

@@ -119,7 +119,7 @@ export function domainLinks(names: string[], edges: DomainGraphEdge[]): Link[] {
 }
 
 export function linkText(edge: DomainGraphEdge): string {
-  const what = edge.kind === "call" ? "calls" : edge.on === "succeeded" ? "on pass" : edge.on === "failed" ? "on fail" : "then"
+  const what = edge.kind === "call" ? "calls" : edge.kind === "record" ? `via ${(edge.records ?? []).join(", ")}` : edge.on === "succeeded" ? "on pass" : edge.on === "failed" ? "on fail" : "then"
   // Short, so it fits the track between two stops.
   return edge.count ? `${what} ${edge.count}x` : what
 }
