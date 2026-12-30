@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.23.0 - 2026-12-30
 
 ### Added
 - `wait` with `for`: a run waits until a record fits (`record`), a service says so (`check`) or a file is there (`files`), found by a key, and `up_to` says for how long. It lasts over a restart, and what came first counts.
@@ -9,7 +9,6 @@
 - `openflow status` says when a step was tried more than once in its current visit, with the time, tokens and cost of the last attempt.
 - `openflow run <flow> --dry`: the flow runs in a private copy of the project, reads for real, and lists what it would send, change and wait for. Nothing is sent. `--answer step=value` stands in for a step or a person (`spec/approve=...` when two called flows have a step of the same name), and `--json` prints the report. It names the steps whose models it will pay for before it starts, and counts what it cost also when it is stopped.
 - `doc_text(output)`: what a `file` node read, whatever the format, as text for a prompt. The packs use it.
-- `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `unit_from: currency` on a money field of a kind: each record in its own currency, and one total for each. `totals()` does the same in a flow, and `validate` says where it is missing.
 - `xml()`, and `{name:xml}` in `lines()`, for values inside XML.
 - `openflow records check` warns of a record that others take more of than it holds (`share_of`).

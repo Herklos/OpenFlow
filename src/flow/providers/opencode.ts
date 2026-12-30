@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import { isolatedSessionConfig } from "../../sandbox.ts"
 import { withGatewayPlugin } from "../gateway/inject.ts"
-import { PHONE_FILES } from "../phone/place.ts"
 import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, type AgentResult, type ProviderConfig } from "../types.ts"
 import { cancelled, clean, fromValue, nodeSecrets } from "./errors.ts"
 import { call, HttpError, subscribe, type Target } from "./http.ts"
@@ -38,10 +37,10 @@ function rules(request: AgentRequest, dry: boolean) {
   // Shell writes are not covered by this; the engine's tree check is.
   const denied = request.readonly ? [{ action: "edit", resource: "*", effect: "deny" as const }] : []
   // Last, so that no allow above gives it back. It covers the read tool, sandbox or not.
-  const secrets = ["*.flows/secrets.env", PHONE_FILES].map((resource) => ({ action: "read", resource, effect: "deny" as const }))
+  const secrets = { action: "read", resource: "*.flows/secrets.env", effect: "deny" as const }
   // With every action denied opencode leaves the tools out of the call, which also makes it cheaper.
   const none = request.toolless ? [{ action: "*", resource: "*", effect: "deny" as const }] : []
-  return [...(dry ? dryRules(request) : []), ...(isolated?.permissions ?? []), ...denied, ...onlyReading(request.reads), ...secrets, ...none]
+  return [...(dry ? dryRules(request) : []), ...(isolated?.permissions ?? []), ...denied, ...onlyReading(request.reads), secrets, ...none]
 }
 
 // What an attached server gets besides the node's variables: our own environment is not sent to it.

@@ -258,9 +258,9 @@ export function shellEffect(rules: Rule[], command: string): Rule["effect"] | un
   return parts.map((p) => effectOf(rules, p)).every((e) => e === "allow") ? "allow" : "ask"
 }
 
-export const FILE_TOOLS = new Set(["edit", "write", "patch", "apply_patch", "multiedit"])
+const FILE_TOOLS = new Set(["edit", "write", "patch", "apply_patch", "multiedit"])
 
-export function fileToolPaths(input: unknown): string[] {
+function fileToolPaths(input: unknown): string[] {
   const o = (input ?? {}) as Record<string, unknown>
   const paths = [o.path, o.filePath, o.file_path].filter((v): v is string => typeof v === "string")
   for (const v of Object.values(o)) if (typeof v === "string") for (const m of v.matchAll(/^(?:\*\*\* \w+ File: |\+\+\+ b\/)(.+)$/gm)) paths.push(m[1]!)

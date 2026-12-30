@@ -30,7 +30,6 @@ export type ShownFile = {
   /** Set by readers: the file is no longer the one hashed. */
   changed?: boolean
 }
-export type PhoneRef = { id: string; name: string }
 export type HumanRequest = { shown?: ShownFile[]; /** Files `show` named beyond those listed. */ shown_more?: number; prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; /** Names of `fields` that may have been read wrong. */ uncertain?: string[]; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json>; writes?: boolean; description?: string }; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn; /** The person picks one of the proposals: the options are their ids. */ picking?: boolean }
 /** Set on the question of a `chat` node: it is the person's turn. `prompt` is what to read. */
 export type ChatTurn = {
@@ -157,7 +156,7 @@ export type FlowEvent = { seq: number; ts: string; type: string; data: Record<st
 // ---- owner gestures: files in .flows/inbox/, applied by the process that holds .flows/.lock ----------------
 export type Gesture =
   | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" | "webhook" }
-  | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string; /** `since` of the question that was read. When it asks something else by now, the answer is refused. */ since?: string; /** Also every other item of the node that asks the same. */ all?: boolean; /** The rule of rules.yaml that answered. Only the host sets it: the inbox refuses it. */ rule?: string; /** The paired phone the answer came from. It is refused when it has waited. */ phone?: PhoneRef }
+  | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string; /** `since` of the question that was read. When it asks something else by now, the answer is refused. */ since?: string; /** Also every other item of the node that asks the same. */ all?: boolean; /** The rule of rules.yaml that answered. Only the host sets it: the inbox refuses it. */ rule?: string }
   | { type: "cancel"; run: string; note?: string }
   | { type: "pause"; run: string }
   | { type: "resume"; run: string }

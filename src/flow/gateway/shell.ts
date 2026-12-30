@@ -3,7 +3,7 @@ import { existsSync, lstatSync, realpathSync } from "node:fs"
 import { dirname, join, resolve, sep } from "node:path"
 import { boardRoot } from "../../root.ts"
 import { effectiveSandboxDirs, ENV_NAME, protectedPaths, readDenies, sandboxEnv, sandboxStatus, shellEffect, wrapShell, type Rule, type SandboxOptions } from "../../sandbox.ts"
-import { privatePaths } from "../connect/secrets.ts"
+import { secretsPath } from "../connect/secrets.ts"
 import { loadConfig } from "../def/index.ts"
 
 const refusal = (message: string) => new Error(JSON.stringify({ error: "sandbox_unavailable", message }))
@@ -43,7 +43,7 @@ export async function shellHooks(ctx: any, dry?: string): Promise<void> {
     if (dry) e.env.TMPDIR = dry
     for (const k of Object.keys(e.env)) if (k === "OPENCODE" || k.startsWith("OPENCODE_") || k.startsWith("OB_SB_")) e.env[k] = undefined
     const dirs = effectiveSandboxDirs([flowsDir, ...protectedPaths(root, process.env)])
-    const denied = effectiveSandboxDirs(readDenies(process.env, [...loaded.deny_read, ...privatePaths(root)], loaded.allow_read).active)
+    const denied = effectiveSandboxDirs(readDenies(process.env, [...loaded.deny_read, secretsPath(root)], loaded.allow_read).active)
     const command = e.command
     Object.assign(e.env, sandboxEnv(dirs, process.platform, denied, loaded))
     e.command = wrapShell(command, e.shell || "/bin/bash", dirs, process.platform, denied, loaded)

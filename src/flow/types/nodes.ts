@@ -169,8 +169,6 @@ export type HumanNode = NodeBase & {
   remind?: string
   /** Taken by itself when `due` passes. Without it a request stays open and is shown as late. */
   on_due?: string
-  /** The question is answered at the desk only. */
-  phone?: false
 }
 
 /** A person and an agent talk until the person ends it with one of `options`. With `output`, the agent then writes it and the person confirms. */

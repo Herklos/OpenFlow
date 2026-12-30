@@ -1,7 +1,6 @@
 // Prints the node transitions of a run and its subflows until it ends or needs a person. Reads only the journals.
 import { limitNote } from "../records/limits/limits.ts"
 import { createInterface } from "node:readline/promises"
-import { isObject } from "../def/expr-eval.ts"
 import { loadConfig } from "../def/index.ts"
 import { listRuns, readEvents, readNeeds, readRun } from "../run/index.ts"
 import { tableToCsv } from "../files/table/field.ts"
@@ -76,7 +75,7 @@ function describe(type: string, data: any): string | undefined {
   if (type === "node_waiting" && data.awaits) return `${at} ${oneLine(awaitsWords({ what: data.awaits, until: data.until }))}`
   if (type === "node_waiting" && data.problem) return `${at} cannot look for what it waits for: ${oneLine(data.problem, 500)}`
   if (type === "node_waiting" && data.until) return `${at} waits until ${data.until}`
-  if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}${data.by === "due" ? " (the due date passed)" : data.rule ? ` (by rule ${oneLine(data.rule)})` : isObject(data.phone) ? ` (from ${oneLine(data.phone.name)})` : ""}`
+  if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}${data.by === "due" ? " (the due date passed)" : data.rule ? ` (by rule ${oneLine(data.rule)})` : ""}`
   if (type === "attempt_finished" && data.status === "failed") return (data.error as { code?: string } | undefined)?.code === "over_budget" ? `${at} attempt ${data.attempt} stopped by a cap${why}` : `${at} attempt ${data.attempt} failed${why}`
   if (type === "run_paused") return `run paused${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
   if (type === "run_resumed") return "run resumed"
