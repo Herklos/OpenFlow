@@ -3,7 +3,7 @@
 import { Link, type Href } from "expo-router"
 import type { DashboardBlock } from "../../../../../src/flow/types.ts"
 import { Empty } from "../../ui/banner"
-import { kindTitle, type RecordsData } from "../model/records.ts"
+import { cutText, kindTitle, type RecordsData } from "../model/records.ts"
 import { RecordBoard } from "./record-board"
 import { RecordCalendar } from "./record-calendar"
 import { RecordTable } from "./record-table"
@@ -32,7 +32,7 @@ export function RecordsView({ data, month, embedded, more }: { data: RecordsData
     <>
       {body}
       {more && limit && data.records.length > limit ? <p className="of-block-more"><Link href={more} className="of-link">See all {name}</Link></p> : null}
-      {data.total > new Set(data.records.map((r) => r.id)).size && !(data.view === "calendar" && data.kind.repeat) ? <p className="of-note of-rec-more">The newest {data.records.length} of {data.total} are shown.</p> : null}
+      {cutText(data) ? <p className="of-note of-rec-more">{cutText(data)}</p> : null}
     </>
   )
 }

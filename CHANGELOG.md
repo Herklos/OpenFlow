@@ -5,6 +5,11 @@
 ### Added
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 
+### Fixed
+- `sum`, `avg`, `sum_of`, `totals` and the figures of a screen add decimals as they are written: `sum([0.1, 0.2])` is `0.3`, so the two sides of an account can be compared. `totals` keeps the three decimals of currencies that have them.
+- A kind with more than 1,000 records showed its oldest and called them the newest. The page now has the newest, a board the newest 100 of each column with the true count, and a calendar every record of the weeks shown.
+- `prompt.md` of a run, and `openflow log --prompt`, start with the role and the `system` text the model was given.
+
 ## 0.24.0 - 2026-12-30
 
 ### Added

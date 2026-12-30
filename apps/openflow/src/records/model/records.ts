@@ -12,7 +12,7 @@ export type Refs = Record<string, RecordRef>
 /** A record in a list, without its text. */
 export type RecordRow = RecordsPayload["records"][number] & { /** In a calendar, a row for each date of a record that repeats. */ occurrence?: string }
 /** What every record view draws, from the records page or from a screen. `counts` has the size of columns that were cut. */
-export type RecordsData = { kind: KindDef; view: RecordView; group_by: string; date_field?: string; /** The date a record lasts to. */ until_field?: string; columns: string[]; records: RecordRow[]; total: number; refs: Refs; counts?: Record<string, number>; hidden?: number }
+export type RecordsData = { kind: KindDef; view: RecordView; group_by: string; date_field?: string; /** The date a record lasts to. */ until_field?: string; columns: string[]; records: RecordRow[]; total: number; /** Why some are left out. */ cut?: RecordsPayload["cut"]; refs: Refs; counts?: Record<string, number>; hidden?: number }
 
 /** A screen names its values by column; the views read them as fields of a record. */
 export function fromScreen(screen: Extract<ScreenPayload, { type: "records" }>): RecordsData {
@@ -20,7 +20,7 @@ export function fromScreen(screen: Extract<ScreenPayload, { type: "records" }>):
   const values = new Map(groups?.map((g) => [g.id, g.value]))
   const placed = by !== "status" && screen.view !== "table"
   return {
-    kind: { version: 1, prefix: "", ...kind }, view: screen.view, group_by: by, date_field, until_field, columns: screen.columns.map((c) => c.id), total: screen.total, refs: screen.refs, hidden: screen.hidden,
+    kind: { version: 1, prefix: "", ...kind }, view: screen.view, group_by: by, date_field, until_field, columns: screen.columns.map((c) => c.id), total: screen.total, cut: screen.cut, refs: screen.refs, hidden: screen.hidden,
     records: screen.rows.map(({ values: fields, group, date, until, parent, ...row }) => ({
       ...row, kind: kind.name, created_at: "",
       fields: {
@@ -33,6 +33,14 @@ export function fromScreen(screen: Extract<ScreenPayload, { type: "records" }>):
     })),
     counts: groups && Object.fromEntries(groups.map((g) => [columnId(g.value === "" ? null : g.value), g.count])),
   }
+}
+
+/** What the view leaves out, in words. A cut column of a board says so itself. */
+export function cutText({ cut, records, total, kind }: Pick<RecordsData, "cut" | "records" | "total" | "kind">): string {
+  const shown = new Set(records.map((record) => record.id)).size
+  if (cut === "newest") return `The newest ${shown} of ${total} are shown.`
+  if (cut === "month") return `${shown} of ${total} ${kindTitle(kind).toLowerCase()} have a date in these weeks.`
+  return ""
 }
 type LinkSpec = Extract<FieldSpec, { type: "link" }>
 

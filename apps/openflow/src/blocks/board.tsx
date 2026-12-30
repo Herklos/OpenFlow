@@ -57,7 +57,7 @@ export function Board<T>({ columns, keyOf, card, opensOn, onMove }: {
                 {column.cards.map((item) => <Fragment key={keyOf(item)}>{card(item, column, drag(keyOf(item), column.id))}</Fragment>)}
               </ul>
             ) : only ? <p className="none">Nothing here.</p> : null}
-            {column.count > column.cards.length ? <p className="none">The newest {column.cards.length} of {column.count} are shown.</p> : null}
+            {column.count > column.cards.length ? <p className="none">{column.cards.length ? `The newest ${column.cards.length} of ${column.count} are shown.` : `${column.count} not shown.`}</p> : null}
           </section>
         ))}
       </div>

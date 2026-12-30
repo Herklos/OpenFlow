@@ -12,10 +12,7 @@ import { problemText, type StoredRecord } from "../records/store.ts"
 import type { Json, KindDef, Repeat, Screen } from "../types.ts"
 import type { RecordGroup, RecordRow } from "../web/contract.ts"
 import { cut, type Report, type ScreenData } from "./data.ts"
-
-const ROWS_MAX = 1000
-/** Cards sent per column of a board; `count` has them all. */
-const CARDS_MAX = 100
+import { newest, newestOfEach, ofWeeks, SHOWN_MAX } from "./shown.ts"
 
 type RecordsScreen = Screen & { type: "records" }
 
@@ -92,23 +89,21 @@ export function records(data: ScreenData, screen: RecordsScreen, report: Report,
   const dateField = screen.view === "calendar" ? screen.date_field ?? "created_at" : undefined
   const groups = screen.view === "board" ? groupsOf(def, groupBy!, found.records) : undefined
   const ids = new Set(found.records.map((r) => r.id))
-  const taken = new Map<string, number>()
+  const range = weeks(month ?? dayOf(data.now).slice(0, 7))
+  const shown = groupBy && screen.view === "board" ? newestOfEach(found.records, (record) => groupId(valueOf(record, groupBy)))
+    : dateField ? ofWeeks(def, found.records, dateField, screen.until, range)
+    : newest(found.records)
   const rows: RecordRow[] = []
-  let range: { from: string; to: string } | undefined
   const budget = { left: OCCURRENCES_MAX }
-  for (const record of found.records) {
-    if (rows.length >= ROWS_MAX) break
+  for (const record of shown.records) {
+    // One record can have many dates in a month.
+    if (rows.length >= SHOWN_MAX) break
     const row: RecordRow = {
       id: record.id, title: cut(record.title), status: record.status, updated_at: record.updated_at, updated_by: record.updated_by, hash: record.hash,
       values: Object.fromEntries(names.map((name) => [name, short(valueOf(record, name))])),
     }
     if (record.broken) row.broken = true
-    if (screen.view === "board") {
-      row.group = groupId(valueOf(record, groupBy!))
-      const n = taken.get(row.group) ?? 0
-      if (n >= CARDS_MAX) continue
-      taken.set(row.group, n + 1)
-    }
+    if (screen.view === "board") row.group = groupId(valueOf(record, groupBy!))
     if (dateField) {
       const date = valueOf(record, dateField)
       if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}/.test(date)) row.date = date
@@ -120,11 +115,11 @@ export function records(data: ScreenData, screen: RecordsScreen, report: Report,
       const parent = valueOf(record, groupBy!)
       if (typeof parent === "string" && ids.has(parent) && parent !== record.id) row.parent = parent
     }
-    if (def.repeat && dateField === def.repeat.from && row.date) repeated(rows, row, record, def.repeat, screen.until, range ??= weeks(month ?? dayOf(data.now).slice(0, 7)), budget, report)
+    if (def.repeat && dateField === def.repeat.from && row.date) repeated(rows, row, record, def.repeat, screen.until, range, budget, report)
     else rows.push(row)
   }
   return {
-    ...empty, kind, total: found.total, rows, refs: refsOf(data.root, kinds, found.records.slice(0, ROWS_MAX)),
+    ...empty, kind, total: found.total, ...(shown.cut ? { cut: shown.cut } : {}), rows, refs: refsOf(data.root, kinds, shown.records),
     columns: names.map((name) => ({ id: name, title: `${name[0]!.toUpperCase()}${name.slice(1).replace(/_/g, " ")}` })),
     ...(groupBy ? { group_by: groupBy } : {}), ...(dateField ? { date_field: dateField } : {}), ...(dateField && screen.until ? { until_field: screen.until } : {}), ...(groups ? { groups } : {}),
   }

@@ -21,7 +21,7 @@ import { KindEditScreen } from "../kind-edit/kind-editor"
 import { RecordProblems } from "./record-problems"
 import { useDebounced } from "./link-picker"
 import { ColumnPicker } from "./list/column-picker"
-import { dateField, kindTitle, kindWord, selfLink, tableColumns } from "./model/records.ts"
+import { columnId, dateField, kindTitle, kindWord, selfLink, tableColumns } from "./model/records.ts"
 import { eachDate, repeatsOn } from "./model/repeats.ts"
 import { Duplicates } from "./merge/duplicates"
 import { NewRecord } from "./new-record"
@@ -43,9 +43,11 @@ function KindScreen({ kind }: { kind: KindDef }) {
   useEffect(() => { if (typed !== q) router.setParams({ q: typed || undefined }) }, [typed])
   const [picking, setPicking] = useState(false)
   const [adding, setAdding] = useState(false)
+  const month = isMonth(params.month) ? params.month : undefined
+  const date = dateField(kind)
   const asked = useAskedFilters()
   const where = askedWhere(kind, asked)
-  const found = useResource<RecordsPayload>(flow.client, `/records${query({ kind: kind.name, q, where })}`, recordsKey(flow.live))
+  const found = useResource<RecordsPayload>(flow.client, `/records${query({ kind: kind.name, q, where, view, ...(view === "calendar" ? { date, month: month ?? monthOf(localDay(new Date())) } : {}) })}`, recordsKey(flow.live))
   // While only the search changes, the last answer stays up so the page does not blink.
   const last = useRef<RecordsPayload>(undefined)
   if (found.data) last.current = found.data
@@ -54,8 +56,6 @@ function KindScreen({ kind }: { kind: KindDef }) {
   const panel = useFilterPanel()
   const cols = tableColumns(kind, data?.records ?? [], params.cols?.split(","))
   const title = kindTitle(kind)
-  const month = isMonth(params.month) ? params.month : undefined
-  const date = dateField(kind)
   // The list has a record once. A calendar has it on each of its dates.
   const rows = view === "calendar" && date && repeatsOn(kind, date) ? eachDate(kind, data?.records ?? [], month ?? monthOf(localDay(new Date()))) : data?.records ?? []
   const add = <Button kind="primary" disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setAdding(true)}>New {kindWord(kind.name)}</Button>
@@ -80,18 +80,18 @@ function KindScreen({ kind }: { kind: KindDef }) {
       {found.error ? <LoadError error={found.error} /> : null}
       {data ? <RecordProblems kind={kind} problems={data.problems} /> : null}
       {!data && !found.error ? <div className="of-view-scroll"><div className="of-column"><Loading lines={5} /></div></div> : null}
-      {data && !data.records.length ? (
+      {data && !data.total ? (
         <div className="of-view-scroll"><div className="of-column">
           {q ? <Empty title="Nothing matches" body="Try other words." action={<Button onPress={() => setText("")}>Clear the search</Button>} />
             : where ? <Empty title={`No ${title.toLowerCase()} match the filters`} action={<Button onPress={filters.clear}>Clear the filters</Button>} />
             : <Empty title={`No ${title.toLowerCase()} yet`} body="Add the first one here, import a file, or let a flow write them." action={add} />}
         </div></div>
       ) : null}
-      {data?.records.length ? (
+      {data?.total ? (
         <RecordsView
           key={`${kind.name} ${view}`}
           month={month}
-          data={{ kind, view, group_by: view === "tree" ? selfLink(kind) ?? "status" : "status", date_field: date, columns: view === "table" ? cols.shown : tableColumns(kind, data.records).shown.slice(0, 5), records: rows, total: data.total, refs: data.refs }}
+          data={{ kind, view, group_by: view === "tree" ? selfLink(kind) ?? "status" : "status", date_field: date, columns: view === "table" ? cols.shown : tableColumns(kind, data.records).shown.slice(0, 5), records: rows, total: data.total, cut: data.cut, counts: data.counts && Object.fromEntries(Object.entries(data.counts).map(([id, n]) => [columnId(id), n])), refs: data.refs }}
         />
       ) : null}
       <ColumnPicker kind={kind} open={picking} all={cols.all} shown={cols.shown} onChange={(next) => router.setParams({ cols: next.join(",") || undefined })} onClose={() => setPicking(false)} />

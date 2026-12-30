@@ -8,8 +8,10 @@ import { queryRecords } from "../records/list.ts"
 import { handleMerge } from "../records/merge/web.ts"
 import { offered } from "../records/query.ts"
 import { listRecords, getRecord, kindOfId, RecordError, type StoredRecord } from "../records/store.ts"
+import { weeks } from "../screens/calendar.ts"
 import { fullRun } from "../screens/data.ts"
-import type { Json, InputSpec } from "../types.ts"
+import { newest, newestOfEach, ofWeeks, type Shown } from "../screens/shown.ts"
+import type { Json, InputSpec, KindDef } from "../types.ts"
 import type { KindFlowsPayload, KindsPayload, RecordFlow, RecordsPayload, RecordPayload, RecordRun } from "./contract.ts"
 import { HttpError, ok, type Reply } from "./http.ts"
 import type { RunIndex } from "./runs.ts"
@@ -33,12 +35,37 @@ function inputsOf(text: string | undefined): Record<string, Json> {
   }
 }
 
+const countBy = (values: string[]): Record<string, number> => {
+  const counts = new Map<string, number>()
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+  return Object.fromEntries(counts)
+}
+
+function fitting(def: KindDef, records: StoredRecord[], query: URLSearchParams): Shown {
+  const [date, month] = [query.get("date"), query.get("month")]
+  if (records.length <= LIST_MAX) return { records }
+  if (query.get("view") === "board") return newestOfEach(records, (record) => record.status)
+  if (query.get("view") === "calendar" && date && month) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, "invalid_query", "month is YYYY-MM.")
+    return ofWeeks(def, records, date, undefined, weeks(month))
+  }
+  return newest(records)
+}
+
 function list(root: string, query: URLSearchParams): RecordsPayload {
   const text = (name: string) => query.get(name) || undefined
+  const kinds = loadKinds(root)
   const asked = Number(query.get("limit") ?? LIST_MAX)
   const limit = Number.isSafeInteger(asked) && asked > 0 ? Math.min(asked, LIST_MAX * 10) : LIST_MAX
-  const found = queryRecords(root, loadKinds(root), { kind: text("kind"), where: text("where"), q: text("q"), sort: text("sort"), limit, inputs: inputsOf(text("inputs")) })
-  return { records: found.records.map(view).map(({ body, ...record }) => record), total: found.total, refs: refsOf(root, loadKinds(root), found.records), problems: found.problems }
+  const def = kinds.find((kind) => kind.name === text("kind"))?.def
+  // A page asks for no order and no number: it gets what its view shows of a long list.
+  const whole = def !== undefined && !text("sort") && !text("limit")
+  const found = queryRecords(root, kinds, { kind: text("kind"), where: text("where"), q: text("q"), sort: text("sort"), limit: whole ? undefined : limit, inputs: inputsOf(text("inputs")) })
+  const shown = whole ? fitting(def, found.records, query) : { records: found.records }
+  return {
+    records: shown.records.map(view).map(({ body, ...record }) => record), total: found.total, refs: refsOf(root, kinds, shown.records), problems: found.problems,
+    ...(shown.cut ? { cut: shown.cut, counts: countBy(found.records.map((record) => record.status)) } : {}),
+  }
 }
 
 const wroteIt = (output: unknown, id: string): boolean =>

@@ -164,8 +164,10 @@ export type { DuplicatesPayload, LikePayload, MergePlanPayload } from "../record
 /** What a link field points at. `missing` when that record is gone. */
 export type RecordRef = { id: string; title?: string; status?: string; missing?: boolean }
 export type RecordProblemItem = Problem & { file: string; kind: string; id?: string }
-/** GET /api/flow/records?kind=&where=&q=&sort=&limit= : without bodies; `total` counts what matches. */
-export type RecordsPayload = { records: (Omit<FlowRecord, "body"> & { broken?: boolean })[]; total: number; refs: Record<string, RecordRef>; problems: RecordProblemItem[] }
+/** Why some records are not among those sent: only the newest, the newest of each column, or those of the weeks shown. */
+export type Cut = "newest" | "columns" | "month"
+/** GET /api/flow/records?kind=&where=&q=&sort=&limit= : without bodies; `total` counts what matches. With neither `sort` nor `limit`, a long list is cut for `view=board`, or for `view=calendar&date=&month=`; `counts` then has every record by status. */
+export type RecordsPayload = { records: (Omit<FlowRecord, "body"> & { broken?: boolean })[]; total: number; cut?: Cut; counts?: Record<string, number>; refs: Record<string, RecordRef>; problems: RecordProblemItem[] }
 export type RecordRun = { id: string; flow: string; title?: string; status: RunStatus; created_at: string }
 /** `by` is `owner`, a run id, or empty when the record is older than its history. `flow` is the flow of that run. */
 export type RecordHistoryItem = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Record<string, [Json, Json]>; text?: string; flow?: string; /** The record it was on, before a merge. */ from?: string }
@@ -295,7 +297,7 @@ export type ScreenPayload = ScreenBase & (
   | { type: "table"; columns: ValueHead[]; total: number; rows: { run: string; flow: string; title?: string; status: RunStatus; cells: TableCell[] }[] }
   | { type: "needs"; needs: ScreenNeed[] }
   | { type: "records"; view: RecordView; kind: { name: string; title: string; title_field: string; statuses: RecordStatus[]; fields: Record<string, FieldSpec>; repeat?: Repeat }; group_by?: string; date_field?: string; until_field?: string
-      columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; rows: RecordRow[]; refs: Record<string, RecordRef>
+      columns: { id: string; title: string }[]; groups?: RecordGroup[]; total: number; cut?: Cut; rows: RecordRow[]; refs: Record<string, RecordRef>
       /** Nothing matches the screen's `where`, and this many records of the kind exist. */
       hidden?: number }
   | { type: "figures"; kind: { name: string; title: string }; total: number; figures: FigureValue[]

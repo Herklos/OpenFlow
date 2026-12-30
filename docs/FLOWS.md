@@ -819,7 +819,7 @@ A node writes its note once for a run, node and item (the entry keeps them as `s
 
 A kind is made and changed on the page, under Records. `GET /api/flow/kinds/:name` gives the file with its `hash`, how many records hold each status and field, and which flows and domains use those names. `POST .../validate` takes a `source` and says what is wrong with it, also what it would break elsewhere. `PUT` saves it with `base_hash` (left out for a new kind; `409 kind_changed` when the file moved on) and `moves: {statuses: {old: new}, fields: {old: new}}`: records with an old name get the new one, each with a line in its history. Flows and domains are not changed. The prefix stays while there are records.
 
-`GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more) and `GET /api/flow/records/:id` (with what links to it, the runs that wrote it, and `history`: the newest 100 entries of `history_total`, newest first). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
+`GET /api/flow/kinds`, `GET /api/flow/records?kind=&where=&q=&sort=&limit=` (without bodies, 1000 unless `limit` says more; with neither `sort` nor `limit` those are the newest of the kind, with `view=board` the newest 100 of each status, and with `view=calendar&date=<field>&month=YYYY-MM` those of the weeks shown: `cut` then says which, and `counts` has all of them by status) and `GET /api/flow/records/:id` (with what links to it, the runs that wrote it, and `history`: the newest 100 entries of `history_total`, newest first). Changes are the `record` gesture on `POST /api/flow/gesture`; moving a card is an `update` with a new `status`.
 
 ### Import and export
 
@@ -1088,7 +1088,7 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 | `timeline` | `days` (7) | runs that are still going or ended in the window, at most 200 |
 | `table` | `columns: [{title, value, format, unit}]` | the newest 100 runs, one expression per cell, cut to 200 characters |
 | `needs` | | decisions, writes an agent asks to make, interrupted nodes and runs paused over their budget, in child runs too |
-| `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, at most 1000 rows. A board groups by `group_by` (`status`), at most 100 rows a column; a calendar uses `date_field` (`created_at`), and with `until: <date field>` a record spans the days up to it (a stay, a lease); a tree hangs on a link to the same kind |
+| `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, the newest 1000 of a longer list. A board groups by `group_by` (`status`), with the newest 100 of a column and the count of all; a calendar has every record of the weeks shown and uses `date_field` (`created_at`), and with `until: <date field>` a record spans the days up to it (a stay, a lease); a tree hangs on a link to the same kind |
 | `figures` | `kind`, `where`, `figures`, `by`, `measure` | sums and counts over the records of a kind, and a bar per group or period |
 | `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |
 | `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow |
