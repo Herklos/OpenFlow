@@ -40,7 +40,7 @@ export function checkPeople(ctx: NodeContext, path: string, reader: Reader, opti
   if (people) {
     for (const [key, value] of [["assignee", assignee], ["except", except]] as const) {
       for (const part of value?.split(",").map((one) => one.trim()).filter(Boolean) ?? []) {
-        if (!named(people, part).length) ctx.problems.warn(at(path, key), `"${part}" is nobody in \`people\` of .flows/config.yaml, so ${key === "assignee" ? "anyone may answer" : "it keeps nobody out"}`)
+        if (!named(people, part).length) ctx.problems.warn(at(path, key), `"${part}" is nobody in \`people\` of .flows/config.yaml, so ${key === "except" ? "it keeps nobody out" : named(people, value).length ? "only the others may answer" : "only those with `manage: true` may answer"}`)
       }
     }
   }

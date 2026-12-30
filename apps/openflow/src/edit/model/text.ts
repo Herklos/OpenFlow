@@ -32,6 +32,10 @@ export function match(a: string[], b: string[], key: (line: string) => string = 
   return pairs
 }
 
+/** The entries of a list typed with commas. One inside `{{ }}` or a pattern such as `{a,b}` belongs to its entry. */
+export const splitList = (text: string): string[] =>
+  (text.match(/(?:\{\{.*?\}\}|\{[^{}]*\}|[^,])+/g) ?? []).map((one) => one.trim()).filter(Boolean)
+
 const bare = (line: string) => line.replace(/\s+/g, "")
 
 /**

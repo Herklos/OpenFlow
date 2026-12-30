@@ -2,7 +2,6 @@
 import { applyMerge } from "../records/merge/apply.ts"
 import { applyDistinct } from "../records/merge/people.ts"
 import { missingRecord, notOffered, recordTitle } from "../records/inputs.ts"
-import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { applyEvalAdd } from "../evals/add.ts"
 import { applyForget } from "../privacy/forget.ts"
@@ -21,7 +20,7 @@ import { counted, refused, approvalsOf } from "../people/may.ts"
 import { answer } from "../gateway/asks.ts"
 import { journalPath } from "./journal.ts"
 import { readEvents } from "./read.ts"
-import { newRunId, type Host, type Live } from "./live.ts"
+import { freeRunId, type Host, type Live } from "./live.ts"
 
 /** What only the host adds to a start: a gesture from the inbox cannot carry these. */
 export type HostStart = Omit<Extract<Gesture, { type: "start" }>, "trigger"> & { trigger?: RunState["trigger"]; cause?: RunState["cause"] }
@@ -87,7 +86,7 @@ function titleOf(root: string, { def, inputs }: { def: FlowDef; inputs: Record<s
 
 function start(host: GestureHost, gesture: HostStart): Applied {
   const { root } = host.options
-  const id = gesture.run ?? newRunId(host.now(), randomBytes(2).toString("hex"))
+  const id = gesture.run ?? freeRunId(root, host.now())
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id)) return no("invalid_run", `not a run id: ${id}`)
   // The same gesture may arrive twice from the inbox.
   if (existsSync(journalPath(root, id))) return host.lookup(id)?.flow === gesture.flow ? { ok: true, run: id } : no("run_exists", `run ${id} already exists`)

@@ -1,5 +1,4 @@
 // Starts one attempt of one node: journals it, then does the work.
-import { randomBytes } from "node:crypto"
 import { resolve } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import { authorsOf, levelOf } from "../catalog/independence.ts"
@@ -28,7 +27,7 @@ import { runTool } from "./exec/tool.ts"
 import { ensureTree, planWorktree, takeChosen } from "./exec/worktree.ts"
 import { TERMINAL, unitKey, type Fold, type NodeMeta, type Worktree } from "./fold.ts"
 import { retried } from "./items/onward.ts"
-import { newRunId, type Host, type Live, type Position } from "./live.ts"
+import { freeRunId, type Host, type Live, type Position } from "./live.ts"
 import { scopeOf, textOf, type Scope } from "./scope.ts"
 import { ownsTree } from "../trees/parse.ts"
 import { upTo, waitUntil } from "./state/due.ts"
@@ -121,7 +120,7 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
   }
   if (node.type === "flow") {
     if (goOn(host, live, at, meta.onward?.[unitKey(index)], item)) return
-    const id = newRunId(host.now(), randomBytes(2).toString("hex"))
+    const id = freeRunId(root, host.now())
     host.emit(live, "child_started", { ...at, run: id })
     try {
       return createChild(host, live, node, at, id)
