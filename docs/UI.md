@@ -119,7 +119,7 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - `screens/run/cost-table` and `screens/run/attempts`: what each step cost, and what became of each attempt. An error says what it means first, then what the service said, then where to go.
 - `edit/ui/steps`: one form per step type, made of the settings controls. A new step type is a form here and an entry in `edit/model/steps.ts`.
 
-**Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, runs and actions (Run a flow, Create a flow, switch theme).
+**Go to** (`⌘K` or `Ctrl K`). One field that finds domains and their screens, flows, records (by title, id or anything written in them, six at most), runs and actions (Run a flow, Create a flow, switch theme).
 
 ## Behaviour
 

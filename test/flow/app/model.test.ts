@@ -12,7 +12,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { loadConfig, loadFlow } from "../../../src/flow/def/index.ts"
 import { byDay } from "../../../apps/openflow/src/model/groups.ts"
-import { findEntries } from "../../../apps/openflow/src/model/goto.ts"
+import { findEntries, withRecords } from "../../../apps/openflow/src/model/goto.ts"
 import { nameFromTitle, nameProblem, newFlowSource } from "../../../apps/openflow/src/model/new-flow.ts"
 
 const specs: Record<string, InputSpec> = {
@@ -103,6 +103,10 @@ test("go to finds by every word and puts actions first", () => {
   assert.deepEqual(findEntries(entries, "bug fix").map((e) => e.id), ["r", "f"])
   assert.deepEqual(findEntries(entries, "zzz"), [])
   assert.equal(findEntries(entries, "").length, 3)
+  // A record found by its title goes before one that only mentions the word, and both stand before the runs.
+  const record = (id: string, label: string) => ({ id, label, group: "Records" as const })
+  const all = withRecords([{ id: "run", label: "Acme", group: "Runs" }], [record("1", "Letter"), record("2", "To Acme"), record("3", "Acme")], "acme", 2)
+  assert.deepEqual(all.map((e) => e.id), ["3", "2", "run"])
 })
 
 test("a new flow has a safe name and a source the parser accepts", () => {

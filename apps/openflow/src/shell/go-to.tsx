@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "expo-router"
 import { useTheme, useViewport } from "../../../openboard/src/theme"
-import type { DomainsPayload, FlowsPayload, RunsPayload } from "../../../../src/flow/web/contract.ts"
-import type { KindsPayload } from "../../../../src/flow/web/contract.ts"
+import type { DomainsPayload, FlowsPayload, KindsPayload, RecordsPayload, RunsPayload } from "../../../../src/flow/web/contract.ts"
+import { query as asked } from "../api/client.ts"
 import { useFlow } from "../api/live.tsx"
 import { useResource } from "../api/use-resource.ts"
-import { findEntries, type Entry } from "../model/goto.ts"
+import { findEntries, withRecords, type Entry } from "../model/goto.ts"
 import { dayLabel, clock, sortByTitle } from "../model/groups.ts"
 import { statusLook } from "../model/status.ts"
+import { useDebounced } from "../records/link-picker"
+import { kindTitle, recordHref, statusTitle } from "../records/model/records.ts"
 import { Dialog } from "../ui/dialog"
 import { domainHref } from "../views/model/screens.ts"
 import { useShell } from "./context.ts"
@@ -23,7 +25,11 @@ function Finder({ onClose }: { onClose: () => void }) {
   const domains = useResource<DomainsPayload>(flow.client, "/domains", "")
   const kinds = useResource<KindsPayload>(flow.client, "/kinds", "").data?.kinds ?? []
   const [query, setQuery] = useState("")
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState("")
+  const typed = query.trim()
+  const wanted = useDebounced(typed, 200)
+  const records = useResource<RecordsPayload>(flow.client, kinds.length && wanted.length > 1 ? `/records${asked({ q: wanted, sort: "-id", limit: 200 })}` : null, "")
+  const searching = Boolean(kinds.length) && typed.length > 1 && (typed !== wanted || records.loading)
   const actions = new Map<string, () => void>()
   const entries: Entry[] = []
   const add = (entry: Entry, run: () => void) => { entries.push(entry); actions.set(entry.id, run) }
@@ -52,8 +58,14 @@ function Finder({ onClose }: { onClose: () => void }) {
     const file = title === run.flow ? "" : `${run.flow}, `
     add({ id: `run:${run.id}`, group: "Runs", label: title, detail: `${file}${statusLook(run.status).label}, ${dayLabel(run.created_at, Date.now())} ${clock(run.created_at)}, ${run.id}` }, () => router.push(`/run?id=${encodeURIComponent(run.id)}`))
   }
-  const found = findEntries(entries, query, 14)
-  const active = Math.min(at, Math.max(0, found.length - 1))
+  const stored = (typed === wanted ? records.data?.records ?? [] : []).map((record): Entry => {
+    const kind = kinds.find((k) => k.name === record.kind)?.def
+    actions.set(`record:${record.id}`, () => router.push(recordHref(record.id)))
+    return { id: `record:${record.id}`, group: "Records", label: record.title || record.id, detail: [kind ? kindTitle(kind) : record.kind, kind ? statusTitle(kind, record.status) : record.status, record.id].join(", ") }
+  })
+  const found = withRecords(findEntries(entries, query, stored.length ? 10 : 14), stored, query)
+  // Held by what it is, not by its place: the records arrive a moment later than the rest.
+  const active = Math.max(0, found.findIndex((entry) => entry.id === at))
   const choose = (entry: Entry | undefined) => {
     if (!entry) return
     onClose()
@@ -69,28 +81,28 @@ function Finder({ onClose }: { onClose: () => void }) {
         aria-expanded="true"
         aria-controls="goto-list"
         aria-activedescendant={found.length ? `goto-${active}` : undefined}
-        aria-label="Go to a flow, a run or an action"
-        placeholder={domains.data?.domains.length ? "Flow, domain, run or action" : "Flow, run or action"}
+        aria-label={kinds.length ? "Go to a flow, a record, a run or an action" : "Go to a flow, a run or an action"}
+        placeholder={["Flow", domains.data?.domains.length ? "domain" : "", kinds.length ? "record" : "", "run or action"].filter(Boolean).join(", ")}
         value={query}
         autoFocus={!isPhone}
-        onChange={(e) => { setQuery(e.target.value); setAt(0) }}
+        onChange={(e) => { setQuery(e.target.value); setAt("") }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault()
-            setAt((active + (e.key === "ArrowDown" ? 1 : found.length - 1)) % Math.max(1, found.length))
+            setAt(found[(active + (e.key === "ArrowDown" ? 1 : found.length - 1)) % Math.max(1, found.length)]?.id ?? "")
           } else if (e.key === "Enter") { e.preventDefault(); choose(found[active]) }
         }}
       />
       <ul id="goto-list" role="listbox" aria-label="Results">
         {found.map((entry, i) => (
-          <li key={entry.id} id={`goto-${i}`} role="option" aria-selected={i === active} className={found[i - 1]?.group === entry.group ? undefined : "first"} onPointerMove={() => setAt(i)} onClick={() => choose(entry)}>
+          <li key={entry.id} id={`goto-${i}`} role="option" aria-selected={i === active} className={found[i - 1]?.group === entry.group ? undefined : "first"} onPointerMove={() => setAt(entry.id)} onClick={() => choose(entry)}>
             <span className="label">{entry.label}</span>
             <span className="detail">{entry.detail ?? ""}</span>
             <span className="group">{found[i - 1]?.group === entry.group ? "" : entry.group}</span>
           </li>
         ))}
       </ul>
-      {!found.length ? <p className="of-goto-none" role="status">Nothing matches. Try part of a flow name.</p> : null}
+      {!found.length ? <p className="of-goto-none" role="status">{searching ? "Looking in the records…" : "Nothing matches. Try part of a name."}</p> : null}
     </div>
   )
 }
