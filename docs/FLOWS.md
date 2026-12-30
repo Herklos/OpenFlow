@@ -260,7 +260,7 @@ approve:
     - reject                      # one is enough
 ```
 
-- `assignee` holds an id, a name or a group, in capitals or not; also from a template. Only those may then answer, or speak in a `chat`. A name that nobody in `people` has is only shown, and `validate` says so.
+- `assignee` holds an id, a name or a group, in capitals or not; also from a template. Only those may then answer, or speak in a `chat`. A name that nobody in `people` has lets nobody in, and `validate` says so where it can read it. When that leaves nobody, or `except` takes out the only one asked, those with `manage: true` may answer, unless `except` names them too. An `assignee` that turns out empty asks anyone.
 - `except` keeps people out. `run.by` is the id of the person who started the run (or the run that called it), and null when a trigger did, or when it is not known who. A field such as `{{ inputs.submitted_by }}` does the same for what came in as a record.
 - With `approvals: 2` the first yes leaves the question open and shows who gave it. It counts for the values that were approved: when the next person changes a field, the approvals start again from theirs. One answer that needs no more people ends the question at once. The output has `approvals: [{by, at, note}]` beside `by`, the last of them. A rule, a due date and the owner agent cannot give such an answer.
 - Several people are told of a question by its notification, which names the `assignee`.

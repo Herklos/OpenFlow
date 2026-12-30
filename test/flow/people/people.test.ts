@@ -86,8 +86,8 @@ test("who asked does not approve, and the run knows who started it", async () =>
   assert.ok(own.ok)
   assert.equal(error(await ask(e, own.run!, "ben", "approve")), "not_yours")
   assert.equal(error(await ask(e, own.run!, "cam", "approve")), "ok")
-  // A name that nobody has is only shown.
-  assert.equal(error(await ask(e, await start(e, "plain"), undefined, "approve")), "ok")
+  // A name that nobody has does not open the question to everybody.
+  assert.equal(error(await ask(e, await start(e, "plain"), undefined, "approve")), "sign_in")
 })
 
 test("without people a name is a label, and two people cannot be told apart", async () => {
@@ -121,6 +121,24 @@ test("what a flow or the config gets wrong is said", () => {
   assert.deepEqual(problems.map((x) => x.path).sort(), ["people.Ben", "people.ana", "people.ben.admin", "people.ben.login", "people.owner"])
   const found = loadFlows(p.root, config)[0]!.problems.map((x) => `${x.severity} ${x.path}`)
   assert.deepEqual(found.sort(), ["error nodes.a.on_due", "warning nodes.a.assignee", "warning nodes.a.options.0.approvals"])
+})
+
+test("a name that nobody has lets nobody in but those who manage", async () => {
+  const flow = (who: string) => `version: 1\nnodes:\n  approve: { type: human, prompt: ok?, ${who} }\n`
+  const p = project({ typo: flow("assignee: finnance"), given: flow("assignee: '{{ inputs.who }}'").replace("nodes:", "inputs: { who: string }\nnodes:"), alone: flow("assignee: sales, except: cam"), nobody: flow("assignee: sales, except: 'cam, ben'") }, PEOPLE)
+  const warned = loadFlows(p.root, loadConfig(p.root).config).find((f) => f.name === "typo")!.problems
+  assert.match(warned[0]!.message, /only those with `manage: true` may answer/)
+  const e = await p.engine()
+  for (const [name, inputs] of [["typo", {}], ["given", { who: "finnance" }], ["alone", {}]] as const) {
+    const run = await start(e, name, inputs)
+    assert.equal(error(await ask(e, run, "ana", "approve")), "not_yours", name)
+    assert.equal(error(await ask(e, run, "cam", "approve")), "not_yours", name)
+    assert.equal(error(await ask(e, run, "ben", "approve")), "ok", name)
+  }
+  const free = await start(e, "given", { who: "" })
+  assert.equal(error(await ask(e, free, "cam", "approve")), "ok")
+  const shut = await ask(e, await start(e, "nobody"), "ben", "approve")
+  assert.match(shut.ok ? "" : shut.message, /nobody may answer this: it is for "sales", not for "cam, ben"/)
 })
 
 test("a key opens the page as its person, who changes only what they may", async () => {
