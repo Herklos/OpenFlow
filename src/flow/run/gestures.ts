@@ -16,7 +16,7 @@ import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
 import { prepareFlow } from "./exec/flow.ts"
 import { TERMINAL, unitKey, type Unit } from "./fold.ts"
-import { counted, nameOf, refused, approvalsOf } from "../people/may.ts"
+import { counted, nameOf, refused, approvalsOf, unattended } from "../people/may.ts"
 import { answer } from "../gateway/asks.ts"
 import { journalPath } from "./journal.ts"
 import { readEvents } from "./read.ts"
@@ -128,7 +128,8 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   const by = gesture.by ?? "owner"
   // A test case and a dry run answer for everybody.
   const all = host.options.noPerson || !!host.options.dry
-  const not = all ? undefined : refused(people, request, by, option)
+  const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
+  const not = all ? undefined : refused(people, request, by, option) ?? unattended(node.type === "human" ? node.options.find((o) => o.id === option.id) : undefined, by)
   if (not) return no(not.error, not.message)
   const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>, option)
   if ("problem" in checked) return no("invalid_fields", checked.problem)
@@ -137,7 +138,6 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   // A rule and a due date are not a person choosing.
   const left = by === "owner" || by === "you" || Object.hasOwn(people ?? {}, by) ? notOffered(host.options.root, request.fields, checked.fields, live.fold.run.inputs) : undefined
   if (left) return no("record_not_offered", `field "${left.name}": ${left.message}`, left.name)
-  const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
   if (node.type === "chat" && request.chat) return endChat(host, live, node, unit, gesture)
   const needed = all ? 1 : approvalsOf(option)
   const approvals = needed > 1 ? counted(request, { by, at: host.now().toISOString(), choice: option.id, note: gesture.note ?? "", fields: checked.fields }) : undefined

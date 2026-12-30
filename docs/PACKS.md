@@ -46,6 +46,7 @@ needs:                   # each optional; names only
 - All packs share one project with the software templates. Flow, domain and prompt names must be unique across them (prefix prompts with the pack name), and so must kind names and record id prefixes. Taken prompts: `build.md`, `review.md`.
 - No script and no connection where records, `set` and expressions do. Name models by role: `writer`, `reviewer`. `independent_of` is refused when both roles are of one vendor, so use it only when the flow is worthless without it.
 - A person decides before money moves, a message reaches a customer, or something is published. Give the question a `recommended` option that does nothing: it is also what a test answers by default.
+- A pack that wants two people writes `approvals: { of: 2, alone: true }`: `approvals: 2` warns where no people are named (see [More than one person](flows/people.md#more-than-one-person)).
 - A flow does not pay or send. Leave one comment where an `http` or `tool` node would.
 - A pack cannot write `config.yaml`, records, or folders outside `.flows/`. Say in the flow's description what folder it watches. Triggers start only under `openflow up`, and `add` lists them.
 
