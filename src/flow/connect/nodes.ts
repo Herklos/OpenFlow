@@ -7,8 +7,9 @@ import { checkTemplate } from "../def/refs.ts"
 import { outputSchema } from "../def/spec.ts"
 import { segments } from "../def/template.ts"
 import type { HttpNode, Json, NodeBase, ToolNode } from "../types.ts"
+import { readPages } from "./pages.ts"
 
-export const HTTP_KEYS = ["connection", "method", "url", "query", "headers", "body", "files", "body_file", "output_as", "output", "ok_status"]
+export const HTTP_KEYS = ["connection", "method", "url", "query", "headers", "body", "files", "body_file", "output_as", "output", "ok_status", "pages"]
 export const TOOL_KEYS = ["connection", "tool", "arguments", "effect", "output"]
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] as const
@@ -121,5 +122,6 @@ export function parseConnectNode(ctx: NodeContext, type: "http" | "tool", reader
     if (Array.isArray(ok) && ok.length && ok.every((code) => Number.isInteger(code) && (code as number) >= 100 && (code as number) <= 599)) node.ok_status = ok as number[]
     else problems.error(at(path, "ok_status"), "must be a non-empty list of http status codes")
   }
+  readPages(ctx, reader, node, item)
   return settle(node)
 }
