@@ -3,12 +3,16 @@
 ## 0.24.0 - 2026-12-30
 
 ### Added
-- More than one person: `people:` in the config, with groups. `assignee` then says who alone may answer, `except` who may not (such as `{{ run.by }}`, who started the run), and `approvals: 2` on an option takes two different people. `openflow people key <id>` makes a key that opens the page as that person; only those with `manage: true` change flows and settings there. Without `people` nothing changes.
+- More than one person: `people:` in the config, with groups. `assignee` then says who alone may answer, `except` who may not (such as `{{ run.by }}`, who started the run), and `approvals: 2` on an option takes two different people. `openflow people key <id>` makes a key that opens the page as that person; only those with `manage: true` change flows and settings there, and they answer where the names leave nobody. Without `people` nothing changes.
 - `worktree` on an agent or script step: work that starts from a branch, tag or commit you name (`from`), or on a branch that is there (`branch`), in this repository or in another one named under `repositories:` in the config. The page has it under "Works in".
 - A script can have a named secret: `env: { TOKEN: "${{ secret.deploy }}" }`. It is masked in what the run keeps, and a dry run gives a made-up one.
 - An `http` step sends files: `files` as a form, `body_file` as the whole body. A mail draft takes `attachments`. Both name a file of the project or one the run keeps.
 - `action: copy` for files, also to put the attachments of a mail where they belong.
 - `review-branch`: the check and a review of a branch someone else wrote, read by a person before it is merged. `build-task` takes `repository` and `from`.
+
+### Fixed
+- Two runs that start in the same second no longer take the same id. They shared a journal, and the host could stop.
+- The flow editor keeps `unsupported: skip` when the files of an agent step are typed, and a comma inside `{{ }}` or `{a,b}` no longer cuts an entry in two.
 
 ## 0.23.0 - 2026-12-30
 
