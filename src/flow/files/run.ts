@@ -91,7 +91,8 @@ function append(job: FileJob, base: string, name: string, content: Json): Json {
   let rows: number | undefined
   if (format === "csv") ({ text: chunk, rows } = encodeCsv(node, content, name, before))
   else {
-    chunk = encode(node, format, content, name).text
+    // A part of a file is not held to be whole XML.
+    chunk = encode(node, format, content, "").text
     if (chunk && !chunk.endsWith("\n")) chunk += "\n"
   }
   if (chunk && before && !before.endsWith("\n")) chunk = `\n${chunk}`

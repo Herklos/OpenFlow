@@ -93,3 +93,9 @@ test("what saving does to the records", () => {
   assert.ok(quiet(back, {}))
   assert.equal(movesOf(back, {}), undefined)
 })
+
+test("the field that says a currency is followed when it is renamed, and let go when it is removed", () => {
+  const source = "fields:\n  amount: { type: number, format: money, unit: EUR, unit_from: currency }\n  currency: { type: string }\n"
+  assert.match(renameField(source, "currency", "coin"), /unit_from: coin/)
+  assert.doesNotMatch(removeField(source, "currency"), /unit_from/)
+})

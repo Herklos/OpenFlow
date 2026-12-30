@@ -15,7 +15,7 @@ fields:
   supplier: { type: link, kind: supplier }
   email: { type: string, title: Customer email, personal: true }
   number: { type: string, title: Invoice number }
-  amount: { type: number, format: money, unit: EUR }
+  amount: { type: number, format: money, unit: EUR, unit_from: currency }
   currency: { type: string, title: Currency on the invoice }
   date: { type: string, format: date }
   due: { type: string, format: date, deadline: true }

@@ -6,6 +6,7 @@ import { queryRecords } from "../records/list.ts"
 import { recordView, select } from "../records/query.ts"
 import { problemText, type StoredRecord } from "../records/store.ts"
 import type { Json, KindDef, Look, Measure, Period, Screen } from "../types.ts"
+import { byUnit, notIn } from "../def/value/unit.ts"
 import type { FigureGroup, FigureValue } from "../web/contract.ts"
 import { cut, type Report, type ScreenData } from "./data.ts"
 import { dayOf } from "./metrics.ts"
@@ -53,6 +54,14 @@ function lookOf(def: KindDef, { as, of }: Measure): Look {
   if (!spec || spec.type === "link") return {}
   return { ...(spec.format ? { format: spec.format } : {}), ...(spec.unit ? { unit: spec.unit } : {}) }
 }
+
+/** The records by unit, for a measure that has units of its own in each record. */
+function apart(def: KindDef, records: StoredRecord[], { as, of }: Measure) {
+  const spec = of === undefined || as === "count" ? undefined : def.fields[of]
+  return spec && spec.type !== "link" && spec.unit_from ? byUnit(def, of!, records) : undefined
+}
+
+const withUnit = ({ unit: _, ...look }: Look, unit: string | undefined): Look => ({ ...look, ...(unit ? { unit } : {}) })
 
 const measureTitle = (def: KindDef, { as, of }: Measure): string => {
   if (as === "count" || of === undefined) return "Count"
@@ -188,7 +197,11 @@ export function figures(data: ScreenData, screen: FiguresScreen, report: Report)
         return []
       }
     }
-    return [{ title: figure.title, value: measured(def, records, figure), look: lookOf(def, figure) }]
+    const look = lookOf(def, figure)
+    const split = apart(def, records, figure)
+    if (!split) return [{ title: figure.title, value: measured(def, records, figure), look }]
+    if (split.length === 1) return [{ title: figure.title, value: measured(def, records, figure), look: withUnit(look, split[0]!.unit) }]
+    return [{ title: figure.title, value: null, look, amounts: split.map((one) => ({ value: measured(def, one.records, figure), ...(one.unit ? { unit: one.unit } : {}) })) }]
   })
   const out = { ...empty, kind, total: found.total, figures: values }
   if (!screen.by) return out
@@ -196,15 +209,22 @@ export function figures(data: ScreenData, screen: FiguresScreen, report: Report)
   const { field } = screen.by
   const every = screen.by.every ?? (isDateField(def, field) ? "month" : undefined)
   const title = field === "title" ? "Record" : field === "created_at" ? "Created" : field === "updated_at" ? "Updated" : fieldTitle(def, field)
-  const split = every ? periods(def, found.records, field, every) : { buckets: categories(data, def, found.records, field, screen.measure), undated: 0, earlier: 0 }
+  // Bars of unlike units cannot be compared, so the first unit is drawn and the others are counted.
+  const [main, ...others] = apart(def, found.records, screen.measure) ?? []
+  const left = new Set(others.flatMap((one) => one.records))
+  const drawn = found.records.filter((record) => !left.has(record))
+  const spec = screen.measure.of === undefined ? undefined : def.fields[screen.measure.of]
+  const only = others.length && spec && spec.type !== "link" ? notIn(spec.unit_from!, others.map((one) => one.unit ?? "")) : undefined
+  const look = lookOf(def, screen.measure)
+  const split = every ? periods(def, drawn, field, every) : { buckets: categories(data, def, drawn, field, screen.measure), undated: 0, earlier: 0 }
   const groups: FigureGroup[] = split.buckets.map((bucket) => {
     const value = measured(def, bucket.records, screen.measure)
-    const where = bucket.where === undefined ? undefined : both(screen.where, bucket.where)
+    const where = bucket.where === undefined ? undefined : both(screen.where, bucket.where, only)
     return { id: bucket.id, title: bucket.title, value: typeof value === "number" ? value : null, count: bucket.records.length, ...(where ? { where } : {}) }
   })
   return {
     ...out, groups,
-    by: { title, ...(every ? { every } : {}), ...(split.undated ? { undated: split.undated } : {}), ...(split.earlier ? { earlier: split.earlier } : {}) },
-    measure: { title: measureTitle(def, screen.measure), look: lookOf(def, screen.measure) },
+    by: { title, ...(every ? { every } : {}), ...(split.undated ? { undated: split.undated } : {}), ...(split.earlier ? { earlier: split.earlier } : {}), ...(others.length ? { others: others.map((one) => ({ ...(one.unit ? { unit: one.unit } : {}), count: one.records.length })) } : {}) },
+    measure: { title: measureTitle(def, screen.measure), look: main ? withUnit(look, main.unit) : look },
   }
 }

@@ -89,6 +89,7 @@ test("a written mail reads back, and a value cannot add a header", () => {
   assert.equal(read.text, "Hello\nZoë")
   assert.equal(read.html, "<p>Hello</p>")
   assert.equal(read.in_reply_to, "m-1@example.test")
+  assert.deepEqual(read.references, ["m-1@example.test"])
   assert.equal(read.date, "2026-03-05T08:00:00Z")
   assert.throws(() => writeEml({ to: "a@example.test", subject: "x\r\nBcc: other@example.test" }), /line break/)
   assert.throws(() => writeEml({ to: "a@example.test", bcc: "x" }), /no "bcc"/)

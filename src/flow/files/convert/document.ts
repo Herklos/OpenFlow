@@ -9,11 +9,12 @@ import { sniffImage } from "./image.ts"
 import { readScan } from "./ocr.ts"
 import { convertWith, withScratch } from "./pipeline.ts"
 import { stepsFor, type ReadDoc } from "./programs.ts"
+import { inOrder, sheetNames } from "./sheets.ts"
 
 export type ReadJob = { root: string; config: FlowsConfig; signal: AbortSignal; path: string; name: string; /** Read the text of a scan. `pages` is where the pages of a PDF are kept. */ ocr?: { lang?: string; pages: string } }
 
 /** The first row names the columns; a name that is missing or given twice gets the number of its column. */
-function sheet(name: string, text: string): Json {
+function sheet(name: string, text: string) {
   const { rows } = parseCsv(text, ",")
   const width = rows.reduce((most, row) => Math.max(most, row.length), 0)
   const columns: string[] = []
@@ -46,11 +47,13 @@ export async function readDocument(job: ReadJob, format: ReadDoc | "image"): Pro
   }
   const found = stepsFor(job.config, format)
   if ("missing" in found) return unread(format, `cannot read "${job.name}": ${found.missing}`)
+  let names: string[] = []
   let outputs: Awaited<ReturnType<typeof convertWith>>
   try {
     outputs = await withScratch(async (scratch) => {
       const file = join(scratch, `in.${format}`)
       copyFileSync(job.path, file)
+      if (format === "xlsx") names = sheetNames(readFileSync(file))
       return convertWith(found.steps, { root: job.root, config: job.config, scratch, signal: job.signal }, { file })
     })
   } catch (error) {
@@ -59,7 +62,8 @@ export async function readDocument(job: ReadJob, format: ReadDoc | "image"): Pro
   }
   if (format === "xlsx") {
     // soffice names each sheet's file `in-<sheet>.csv`.
-    return { sheets: outputs.map((o) => sheet(extname(o.name) ? o.name.replace(/^in-|\.csv$/g, "") : "Sheet1", o.data.toString("utf8"))) }
+    const sheets = outputs.map((o) => sheet(extname(o.name) ? o.name.replace(/^in-|\.csv$/g, "") : "Sheet1", o.data.toString("utf8")))
+    return { sheets: inOrder(sheets, names) }
   }
   const text = outputs[0]!.data.toString("utf8").replace(/\f/g, "\n").trim()
   if (text !== "" || format !== "pdf") return { text, scanned: text === "" }

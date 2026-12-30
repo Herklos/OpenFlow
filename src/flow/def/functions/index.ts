@@ -8,7 +8,7 @@ import { ExprError } from "../expr-tokens.ts"
 import { isZone, zoneOf, zoneProblem } from "../../time/zone.ts"
 import { clockOf } from "./clock.ts"
 import { matches } from "./matches.ts"
-import { lines, docText, mdTable, money } from "./text.ts"
+import { lines, docText, mdTable, money, totals, xmlText } from "./text.ts"
 import { addDays, addMonths, dayFor, dayOf, dayText, daysBetween, formatDate, readWhen, timeText } from "./dates.ts"
 
 export const MAX_ITEMS = 10_000
@@ -169,6 +169,8 @@ const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
   count: ([x, key, value]) => list("count", x!).filter((item) => equal(pick(item, key!), value!)).length,
   or: (args) => args.find((x) => x !== null && x !== "" && !(Array.isArray(x) && !x.length)) ?? null,
   money: ([x, currency]) => (x === null || x === "" ? null : money(num("money", x!), currency!)),
+  xml: ([x]) => (x === null ? "" : xmlText(x!)),
+  totals: ([x, amount, currency, instead = null]) => totals(list("totals", x!), (item) => pick(item, amount!), (item) => pick(item, currency!), instead === null ? "" : format(instead)),
   lines: ([x, template], scope) => lines(list("lines", x!), format(template!), pick, zoneOf(scope)),
   md_table: ([x, columns]) => mdTable(list("md_table", x!), columns === undefined ? undefined : list("md_table", columns).map(format)),
   doc_text: ([x, scan]) => docText(x!, scan === undefined ? undefined : format(scan)),

@@ -1,6 +1,7 @@
 // What the record views work out before they draw: columns, branches, days and moves. Pure.
 import type { FieldSpec, Gesture, InputSpec, Json, KindDef, RecordView } from "../../../../../src/flow/types.ts"
 import type { RecordRef, RecordsPayload, ScreenPayload } from "../../../../../src/flow/web/contract.ts"
+import { byUnit } from "../../../../../src/flow/def/value/unit.ts"
 import { plainName, valueText } from "../../data/format.ts"
 import { localDay } from "../../views/model/calendar.ts"
 import type { Stay } from "../../views/model/stays.ts"
@@ -92,12 +93,13 @@ export const isMoney = (kind: KindDef, name: string): boolean => {
   return Boolean(spec && !isLink(spec) && spec.type === "number" && spec.format === "money")
 }
 
-/** The sum of a money field, in its own words. Nothing when no record has one. */
+/** The sum of a money field, in its own words, one for each currency. Nothing when no record has one. */
 export function totalText(kind: KindDef, name: string, records: RecordRow[]): string | undefined {
-  const values = records.map((record) => fieldValue(record, name)).filter((value) => typeof value === "number")
-  if (!values.length) return
-  const sum = Math.round(values.reduce((a, b) => a + b, 0) * 100) / 100
-  return valueText(sum, fieldSpec(kind, name) as InputSpec).replace(/\.00(?!\d)/, "")
+  if (!records.some((record) => typeof fieldValue(record, name) === "number")) return
+  return byUnit(kind, name, records).map((one) => {
+    const sum = one.records.reduce((all, record) => { const value = fieldValue(record, name); return all + (typeof value === "number" ? value : 0) }, 0)
+    return valueText(Math.round(sum * 100) / 100, { ...fieldSpec(kind, name) as InputSpec, unit: one.unit }).replace(/\.00(?!\d)/, "")
+  }).join(" and ")
 }
 
 const DAY = 86_400_000

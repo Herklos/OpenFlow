@@ -5,6 +5,7 @@ import { addresses, decodeBytes, header, parameters, quotedPrintable, splitPart,
 const DEPTH_MAX = 20
 const PARTS_MAX = 500
 const NAME_MAX = 120
+const REFERENCES_MAX = 200
 
 export type Attachment = { name: string; type: string; data: Buffer }
 export type Mail = {
@@ -15,6 +16,8 @@ export type Mail = {
   date: string | null
   message_id: string | null
   in_reply_to: string | null
+  /** The messages before it, the first one first. */
+  references: string[]
   text: string
   html?: string
   attachments: Attachment[]
@@ -132,6 +135,7 @@ export function readEml(source: Buffer): Mail {
     date: dateOf(header(top.headers, "date")),
     message_id: idOf(header(top.headers, "message-id")),
     in_reply_to: idOf(header(top.headers, "in-reply-to")),
+    references: [...header(top.headers, "references").matchAll(/<([^<>\s]+)>/g)].slice(0, REFERENCES_MAX).map((one) => one[1]!),
     text: found.plain.length ? found.plain.join("\n") : html === undefined ? "" : htmlText(html),
     ...(html === undefined ? {} : { html }),
     attachments: found.attachments,

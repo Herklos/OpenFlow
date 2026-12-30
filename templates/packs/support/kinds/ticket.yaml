@@ -18,4 +18,5 @@ fields:
   priority: { type: string, enum: [low, normal, high, urgent], default: normal }
   summary: { type: string }
   reply_by: { type: string, title: Reply by, format: date, deadline: true }
+  mails: { type: json, title: Ids of its mails, personal: true }
   reply: { type: string, title: Last reply sent, format: multiline, personal: true }

@@ -7,9 +7,15 @@
 - `openflow run <flow> --dry`: the flow runs in a private copy of the project, reads for real, and lists what it would send, change and wait for. Nothing is sent. `--answer step=value` stands in for a step or a person (`spec/approve=...` when two called flows have a step of the same name), and `--json` prints the report. It names the steps whose models it will pay for before it starts, and counts what it cost also when it is stopped.
 - `doc_text(output)`: what a `file` node read, whatever the format, as text for a prompt. The packs use it.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
+- `unit_from: currency` on a money field of a kind: each record in its own currency, and one total for each. `totals()` does the same in a flow, and `validate` says where it is missing.
+- `xml()`, and `{name:xml}` in `lines()`, for values inside XML.
 - `openflow records check` warns of a record that others take more of than it holds (`share_of`).
 
 ### Fixed
+- Totals no longer add amounts in different currencies together. The finance and procurement packs say the currency of each amount, and so does the monthly summary.
+- A customer's answer by mail goes under its ticket instead of opening a second one (`ticket-followup` in the support pack), found by the mails it answers, or by a ticket number in the subject when it comes from the address of the ticket.
+- The sheets of a workbook come in their own order, with their full names.
+- A file named `.xml` that would not be valid XML, such as a payment file with a bare `&` in a name, is not written: the step says which line, and how to write it.
 - `openflow run` handed to the host of another command carries its run on when that host stops.
 - `openflow stats` counts what a stopped item of a `for_each` had spent.
 - At the level `maker`, a review is held against the last model of every item of a `for_each`, not only of the last one.

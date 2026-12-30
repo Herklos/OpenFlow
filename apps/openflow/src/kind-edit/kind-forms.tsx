@@ -150,13 +150,14 @@ function AmountField({ editor, path, label, placeholder, hint }: { editor: FileE
   return <CommitField plain label={label} hint={hint} placeholder={placeholder} value={textAt(editor, path)} problems={wrong ? [{ path: "", message: wrong, severity: "error" }] : problemsAt(editor, path)} onCommit={commit} />
 }
 
-const FIELD_KEYS = ["title", "description", "type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "required", "personal", "min", "max", "share_of"]
+const FIELD_KEYS = ["title", "description", "type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "required", "personal", "min", "max", "share_of", "unit_from"]
 
 export function FieldForm({ editor, payload, field, kinds, onRename }: Common & { field: Field; kinds: KindsPayload["kinds"] }) {
   const { name, spec } = field
   const at = ["fields", name]
   const shape = shapeOf(spec)
   const count = payload.used.fields[name] ?? 0
+  const texts = fieldsOf(editor.data).filter((f) => f.name !== name && ["text", "choice"].includes(shapeOf(f.spec) ?? ""))
   const [wrong, setWrong] = useState("")
   const flag = (key: string, next: boolean) => { write(editor, [...at, key], next || undefined); editor.seal() }
   const commit = (next: string) => {
@@ -180,6 +181,10 @@ export function FieldForm({ editor, payload, field, kinds, onRename }: Common & 
       {shape === "list" ? <Choices editor={editor} path={[...at, "items"]} label="Words to pick from (optional)" value={spec.items} /> : null}
       {shape === "money" ? <TextField editor={editor} path={[...at, "unit"]} label="Currency" placeholder="EUR" /> : null}
       {shape === "number" ? <TextField editor={editor} path={[...at, "unit"]} label="Unit" placeholder="kg, hours" /> : null}
+      {(shape === "money" || shape === "number") && (texts.length || spec.unit_from) ? (
+        <Choose label={shape === "money" ? "The currency is in" : "The unit is in"} hint="For records in different ones. Totals then keep them apart, and the one above stands where the record says none." value={asText(spec.unit_from)} problems={problemsAt(editor, [...at, "unit_from"])}
+          options={[{ value: "", label: "Always the one above" }, ...texts.map((f) => ({ value: f.name, label: titleOf(f) }))]} onChange={(next) => { write(editor, [...at, "unit_from"], next || undefined); editor.seal() }} />
+      ) : null}
       {shape === "link" ? (
         <>
           <Choose label="Of the kind" value={asText(spec.kind)} problems={problemsAt(editor, [...at, "kind"])} options={kinds.map((k) => ({ value: k.name, label: k.def?.title ?? k.name }))} onChange={(next) => { write(editor, [...at, "kind"], next); editor.seal() }} />

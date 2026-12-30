@@ -6,6 +6,7 @@ import { setMatcher } from "../def/functions/matches.ts"
 import { at, didYouMean, ID, knownKeys, Problems, Reader, readFlowFile, readYaml } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { inputSpecs } from "../def/spec.ts"
+import { checkUnits } from "../def/value/unit.ts"
 import type { FieldSpec, Json, KindDef, LoadedKind, RecordStatus, Repeat } from "../types.ts"
 import { RESERVED } from "./fields.ts"
 import { matchRecords } from "./merge/match.ts"
@@ -52,9 +53,11 @@ function field(problems: Problems, name: string, raw: Json): FieldSpec {
   if (RESERVED.includes(name)) problems.error(where, `"${name}" is a name every record has already; choose another`)
   if (!isObject(raw)) return inputSpecs(problems, "fields", { [name]: raw })[name]!
   if (raw.type !== "link") {
-    const { deadline, share_of: share, ...rest } = raw
+    const { deadline, share_of: share, unit_from: from, ...rest } = raw
     const spec: FieldSpec = inputSpecs(problems, "fields", { [name]: rest })[name]!
     if (share !== undefined) spec.share_of = shareOf(problems, at(where, "share_of"), spec.type, share)
+    if (typeof from === "string") spec.unit_from = from
+    else if (from !== undefined) problems.error(at(where, "unit_from"), "names the text field that holds the unit, such as currency")
     if (deadline === undefined) return spec
     if (typeof deadline !== "boolean") problems.error(at(where, "deadline"), "must be true or false")
     else if (deadline && spec.format !== "date" && spec.format !== "datetime") problems.error(at(where, "deadline"), "only goes with `format: date` or `datetime`")
@@ -119,6 +122,7 @@ function build(problems: Problems, raw: Record<string, Json>, name: string): Kin
   const description = top.string("description")
   if (description !== undefined) def.description = description
   checkShares(problems, def)
+  checkUnits(problems, def)
   personalParts(problems, top, def)
   retention(problems, top, def)
   repeatOfKind(problems, top.get("repeat"), def)

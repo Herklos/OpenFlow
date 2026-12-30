@@ -23,6 +23,9 @@ export function figureText(value: number | string | null, look: Look): string {
   return look.unit ? `${number(value)} ${look.unit}` : number(value)
 }
 
+/** An amount for each unit: they are never added together. */
+const said = ({ value, look, amounts }: Figures["figures"][number]) => amounts?.map((one) => figureText(one.value, { ...look, unit: one.unit })).join(" and ") ?? figureText(value, look)
+
 const pad = (rows: [string, string][]): string[] => {
   const wide = Math.max(0, ...rows.map(([name]) => name.length))
   return rows.map(([name, rest]) => `${name.padEnd(wide)}  ${rest}`)
@@ -30,7 +33,7 @@ const pad = (rows: [string, string][]): string[] => {
 
 export function renderFigures(payload: Figures, width: number): string[] {
   if (!payload.total) return [payload.hidden ? `no ${payload.kind.name} matches this screen (${payload.hidden} do not)` : `no ${payload.kind.name} records yet`]
-  const out = pad(payload.figures.map((f): [string, string] => [oneLine(f.title, 40), figureText(f.value, f.look)]))
+  const out = pad(payload.figures.map((f): [string, string] => [oneLine(f.title, 40), said(f)]))
   const { by, measure, groups } = payload
   if (!by || !measure || !groups) return out
   out.push("", `${measure.title} by ${by.title.toLowerCase()}`)
@@ -42,6 +45,7 @@ export function renderFigures(payload: Figures, width: number): string[] {
     const size = group.value && most ? Math.max(1, Math.round((Math.abs(group.value) / most) * room)) : 0
     out.push(`${oneLine(group.title, 30).padEnd(names)}  ${"#".repeat(size).padEnd(room)}  ${texts[i]}`)
   })
+  for (const { unit, count } of by.others ?? []) out.push(`${count} in ${unit ?? "no unit"} not shown`)
   if (by.earlier) out.push(`${by.earlier} from earlier periods not shown`)
   if (by.undated) out.push(`${by.undated} without a date`)
   return out

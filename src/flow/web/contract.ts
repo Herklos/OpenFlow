@@ -276,7 +276,7 @@ export type CalendarItem = { run: string; flow: string; title?: string; status: 
 /** What a schedule will start. */
 export type CalendarPlan = { flow: string; day: string; at: string }
 /** `value` is `null` for an average, smallest or largest of nothing, and a date for those of a date field. */
-export type FigureValue = { title: string; value: number | string | null; look: Look }
+export type FigureValue = { title: string; value: number | string | null; look: Look; /** One for each unit when the records have several (`unit_from`); `value` is then `null`. */ amounts?: { value: number | string | null; unit?: string }[] }
 /** `where` selects the group's records; "Other" and groups of date and time fields have none. */
 export type FigureGroup = { id: string; title: string; value: number | null; count: number; where?: string }
 export type MetricFigures = { total: number; succeeded: number; failed: number; cancelled: number; success_rate: number | null; median_duration_ms: number | null; cost_usd: number }
@@ -296,7 +296,7 @@ export type ScreenPayload = ScreenBase & (
       hidden?: number }
   | { type: "figures"; kind: { name: string; title: string }; total: number; figures: FigureValue[]
       /** `undated`: records without the date. `earlier`: records before the periods shown. */
-      by?: { title: string; every?: Period; undated?: number; earlier?: number }; measure?: { title: string; look: Look }; groups?: FigureGroup[]
+      by?: { title: string; every?: Period; undated?: number; earlier?: number; /** Records in another unit than the groups show. */ others?: { unit?: string; count: number }[] }; measure?: { title: string; look: Look }; groups?: FigureGroup[]
       /** Nothing matches the screen's `where`, and this many records of the kind exist. */
       hidden?: number }
   | { type: "connectors"; items: { flow: string; title?: string; state: ConnectorState; note?: string; items: ConnectorItem[] }[] }

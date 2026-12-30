@@ -7,3 +7,14 @@ cases:
     expect:
       path: [period, invoices, month, figures, write]
       outputs: { summary: "# February" }
+  - name: dollars and euros are never added together
+    now: 2026-03-01T08:00
+    records:
+      invoice:
+        - { title: A, amount: 100, currency: USD, date: "2026-02-03", status: approved }
+        - { title: B, amount: 100, currency: EUR, date: "2026-02-04", status: approved }
+        - { title: C, amount: 0.5, date: "2026-02-05", status: approved }
+    nodes:
+      write: { output: { text: x } }
+    expect:
+      outputs: { to_pay: [ { currency: USD, amount: 100, count: 1 }, { currency: EUR, amount: 100.5, count: 2 } ] }

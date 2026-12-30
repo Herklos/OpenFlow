@@ -3,6 +3,8 @@ title: Draft and approve a reply
 description: Draft the reply to a ticket from the help pages and solved tickets, and have it checked. A person decides; nothing reaches the customer without one.
 inputs:
   ticket: { type: string, title: Ticket, kind: ticket, required: true }
+# A customer who writes again before the first reply was sent gets the second drafted after it.
+one_at_a_time: "{{ inputs.ticket }}"
 nodes:
   get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}", required: true }
   pages: { type: record, action: find, kind: help-page, where: "record.status == 'published'", limit: 30 }
@@ -46,6 +48,7 @@ nodes:
       Check: {{ nodes.check.output.verdict }}. {{ nodes.check.output.notes }}
       {{ nodes.draft.output.unsure }}
       {{ nodes.get.output.fields.category == 'refund' ? 'REFUND asked: decide on it yourself. This flow refunds nothing.' : '' }}
+      Answer their mail, or put [{{ inputs.ticket }}] in the subject: then what they write back comes to this ticket.
       Send it yourself, then say what you did, with the reply as you sent it.
     fields:
       reply: { type: string, title: The reply as sent, format: multiline, default: "{{ nodes.draft.output.reply }}" }

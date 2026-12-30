@@ -1,20 +1,46 @@
 version: 1
 title: Take in a support mail
-description: Read a mail saved as .eml and open a ticket from it. Put mails in inbox/support/. Attachments are kept with the run and named on the ticket.
+description: Read a mail saved as .eml. An answer goes under the ticket it belongs to; any other mail opens a new one. Put mails in inbox/support/. Attachments are kept with the run and named on the ticket.
 inputs:
   path: { type: string, title: Mail file, required: true }
 triggers:
   - { type: files, paths: ["inbox/support/*.eml"], inputs: { path: "{{ file.path }}" } }
 nodes:
   mail: { type: file, action: read, path: "{{ inputs.path }}", format: eml }
+  about:
+    type: set
+    values:
+      before: "{{ unique(concat(nodes.mail.output.references, nodes.mail.output.in_reply_to ? [nodes.mail.output.in_reply_to] : [])) }}"
+      text: "{{ nodes.mail.output.text }}{{ len(nodes.mail.output.attachments) > 0 ? '\n\nAttachments, kept with run ' + run.id + ': ' + join(pluck(nodes.mail.output.attachments, 'name'), ', ') : '' }}"
+      address: "{{ lower(or(nodes.mail.output.from.address, '')) }}"
+  # The ticket it answers: one whose mails it names, or the one in its subject, such as [TCK-7]. Anybody can write a
+  # number in a subject, so that counts only from the address of the ticket.
+  known:
+    type: record
+    action: find
+    kind: ticket
+    where: "len(difference(nodes.about.output.before, record.mails)) < len(nodes.about.output.before) || (nodes.about.output.address != '' && lower(or(record.email, '')) == nodes.about.output.address && contains(upper(or(nodes.mail.output.subject, '')), '[' + record.id + ']'))"
+    sort: -updated_at
+    limit: 1
+  answer:
+    type: flow
+    flow: ticket-followup
+    inputs:
+      ticket: "{{ nodes.known.output[0].id }}"
+      message: "{{ nodes.about.output.text }}"
+      sender: "{{ or(nodes.mail.output.from.address, nodes.mail.output.from.name, '') }}"
+      message_id: "{{ or(nodes.mail.output.message_id, '') }}"
   triage:
     type: flow
     flow: ticket-triage
     inputs:
-      message: "Subject: {{ or(nodes.mail.output.subject, 'none') }}\n\n{{ nodes.mail.output.text }}{{ len(nodes.mail.output.attachments) > 0 ? '\n\nAttachments, kept with run ' + run.id + ': ' + join(pluck(nodes.mail.output.attachments, 'name'), ', ') : '' }}"
+      message: "Subject: {{ or(nodes.mail.output.subject, 'none') }}\n\n{{ nodes.about.output.text }}"
       customer: "{{ or(nodes.mail.output.from.name, '') }}"
       email: "{{ or(nodes.mail.output.from.address, '') }}"
+      message_id: "{{ or(nodes.mail.output.message_id, '') }}"
 edges:
-  - mail -> triage
+  - mail -> about -> known
+  - { from: known, to: answer, when: "len(output) > 0" }
+  - { from: known, to: triage, when: "len(output) == 0" }
 outputs:
-  ticket: nodes.triage.output.ticket
+  ticket: or(nodes.answer.output.ticket, nodes.triage.output.ticket)

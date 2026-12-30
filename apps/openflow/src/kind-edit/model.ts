@@ -27,7 +27,7 @@ export const SHAPES = [
   { id: "long", name: "Long text", hint: "Several lines", spec: { type: "string", format: "multiline" } },
   { id: "choice", name: "One of a list", hint: "Picked from words you set", spec: { type: "string", enum: ["First", "Second"] } },
   { id: "number", name: "Number", hint: "With a unit if you like", spec: { type: "number" } },
-  { id: "money", name: "Money", hint: "An amount in one currency", spec: { type: "number", format: "money", unit: "EUR" } },
+  { id: "money", name: "Money", hint: "An amount in a currency", spec: { type: "number", format: "money", unit: "EUR" } },
   { id: "percent", name: "Percent", spec: { type: "number", format: "percent" } },
   { id: "date", name: "Date", hint: "It can be a deadline", spec: { type: "string", format: "date" } },
   { id: "datetime", name: "Date and time", spec: { type: "string", format: "datetime" } },
@@ -47,7 +47,7 @@ export function shapeOf(spec: Raw): ShapeId | undefined {
 export const shapeName = (spec: Raw): string => SHAPES.find((s) => s.id === shapeOf(spec))?.name ?? [spec.type, spec.format].filter(Boolean).join(", ")
 
 /** What says how a value looks. It goes when the field comes to hold something else; the title and the rest stay. */
-const LOOK = ["type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "when", "min", "max", "share_of"]
+const LOOK = ["type", "format", "unit", "enum", "items", "kind", "many", "deadline", "default", "when", "min", "max", "share_of", "unit_from"]
 
 export function setShape(source: string, name: string, before: Raw, id: ShapeId): string {
   if (shapeOf(before) === id) return source
@@ -89,7 +89,10 @@ export const moveField = (source: string, from: number, to: number): string => e
 
 export const removeField = (source: string, name: string): string => {
   const out = edit(source, (doc) => { fieldMap(doc)?.delete(name) })
-  return edit(out, (doc) => { if (root(doc).get("title_field") === name) root(doc).delete("title_field") })
+  return edit(out, (doc) => {
+    if (root(doc).get("title_field") === name) root(doc).delete("title_field")
+    for (const other of fieldMap(doc)?.items ?? []) if (isMap(other.value) && other.value.get("unit_from") === name) other.value.delete("unit_from")
+  })
 }
 
 /** The name in files, not the title. The field that gives records their title is followed. */
@@ -105,6 +108,7 @@ export const renameField = (source: string, from: string, to: string): string =>
   for (const other of map!.items) {
     const share = isMap(other.value) ? other.value.get("share_of", true) : undefined
     if (isMap(share) && share.get("link") === from) share.set("link", to)
+    if (isMap(other.value) && other.value.get("unit_from") === from) other.value.set("unit_from", to)
   }
 })
 

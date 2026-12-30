@@ -8,7 +8,7 @@ statuses:
 fields:
   request: { type: link, kind: purchase-request }
   vendor: { type: string }
-  total: { type: number, format: money, unit: EUR }
+  total: { type: number, format: money, unit: EUR, unit_from: currency }
   currency: { type: string }
   lead_days: { type: number, title: Delivery in days }
   valid_until: { type: string, title: Valid until, format: date }

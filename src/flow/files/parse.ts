@@ -113,7 +113,7 @@ function contentShape(node: FileNode, format: FileFormat | undefined): Shape {
   if (format === "xlsx") return { type: "object", properties: { sheets: { type: "array", items: { type: "object", properties: { name: { type: "string" }, columns: { type: "array" }, rows: { type: "array" } } } }, text: { type: "string" }, scanned: { type: "boolean" }, reason: { type: "string" } } }
   if (format === "image") return object("path", "name", "size", "type", "width", "height", "text", "scanned", "ocr", "reason")
   if (format && BINARY.includes(format)) return { type: "object", properties: { text: { type: "string" }, scanned: { type: "boolean" }, ocr: { type: "boolean" }, reason: { type: "string" } } }
-  if (format === "eml") return object("from", "to", "cc", "subject", "date", "message_id", "in_reply_to", "text", "html", "attachments")
+  if (format === "eml") return object("from", "to", "cc", "subject", "date", "message_id", "in_reply_to", "references", "text", "html", "attachments")
   if (format === "ics") return { type: "array", items: object("id", "title", "start", "end", "all_day", "zone", "location", "description", "status", "repeats") }
   return node.output ?? {}
 }
@@ -137,6 +137,6 @@ export function fileDefault(node: FileNode): Json {
   const format = node.format ?? formatOf(path)
   if (format === "xlsx") return { sheets: [] }
   if (isReadDoc(format)) return { text: "", scanned: false }
-  if (format === "eml") return { from: null, to: [], cc: [], subject: "", date: null, message_id: null, in_reply_to: null, text: "", attachments: [] }
+  if (format === "eml") return { from: null, to: [], cc: [], subject: "", date: null, message_id: null, in_reply_to: null, references: [], text: "", attachments: [] }
   return format === "csv" || format === "ics" ? [] : format === "markdown" ? { front: {}, body: "" } : format === "text" ? "" : null
 }

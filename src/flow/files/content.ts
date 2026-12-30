@@ -7,6 +7,7 @@ import { csvLine, stripBom } from "./csv.ts"
 import { writeEml } from "./mail/write.ts"
 import { FileError } from "./paths.ts"
 import { convert, readTable } from "./table.ts"
+import { xmlProblem } from "./xml.ts"
 
 const bad = (message: string) => new FileError("invalid_file", message)
 
@@ -75,5 +76,8 @@ export function encode(node: FileNode, format: FileFormat, content: Json, name: 
     const front = isObject(content.front) && Object.keys(content.front).length ? `---\n${stringify(content.front)}---\n\n` : ""
     return { text: front + content.body }
   }
-  return { text: asText(content) }
+  const text = asText(content)
+  const wrong = /\.xml$/i.test(name) ? xmlProblem(text) : undefined
+  if (wrong) throw bad(`${name} would not be valid XML, ${wrong}`)
+  return { text }
 }

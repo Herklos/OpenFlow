@@ -141,7 +141,9 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `is_workday(d)`, `add_workdays(d, n)`, `workdays_between(a, b)` | by `calendar:` of the config (else Monday to Friday); `add_workdays` keeps the time of day, and `workdays_between` counts after `a` up to `b`, so it undoes it |
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
 | `doc_text(output)`, `doc_text(output, 'words for a scan')` | what a `file` node read, whatever the format, as text for a prompt: the text of a document, a mail with its headers, a table in Markdown, a page with its front matter, the files of a `glob` under their paths. A scan nobody read gives `See the attached file.`, or the words given |
-| `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026`, `{starts:time}` as `5 Mar 2026, 14:30` (a day without a time has none), `{name|none}` what to write for an empty one |
+| `totals(list, 'fields.amount', 'fields.currency', 'EUR')` | the sum in each currency, as `[{currency, amount, count}]`: amounts in two currencies are never added together. The last word is the currency of an item that names none. `lines(totals(...), '{amount:money currency}')` writes them |
+| `xml(x)` | a value to put inside XML, with `&`, `<`, `>` and quotes written as XML wants them |
+| `lines(list, 'text with {name}')` | one line of text per item: `{name}` is a key of the item (a dotted path), `{.}` the item, `{price:money EUR}` an amount (`{price:money currency}` takes the code from a key), `{due:date}` a day as `5 Mar 2026`, `{starts:time}` as `5 Mar 2026, 14:30` (a day without a time has none), `{name:xml}` a value inside XML, `{name|none}` what to write for an empty one |
 | `cited(text, passages)` | the addresses a text names that are not among the passages, see Knowledge |
 | `matches(kind, {email, phone, name})` | the records that may be about that person, see One person in two records |
 | `today()`, `now()`, `date(x)`, `is_date(x)` | `2026-03-05`, `2026-03-05T09:00:00+01:00`, the day of a date or datetime, and whether text is one (check what an agent gives before a date field takes it) |
@@ -521,7 +523,8 @@ A `file` node reads and changes files, with no model.
 
 `format` is `text`, `json`, `yaml`, `csv`, `markdown`, `eml` or `ics`, or a document format (below), guessed from the name (`.csv`, `.tsv`, `.json`, `.yaml`, `.yml`, `.md`, `.eml`, `.ics`; else text). Bytes that are not UTF-8 text fail a text format with `not_text`. Reading gives text as a string, JSON and YAML as their value (checked against `output` when given, which also types later expressions), Markdown as `{front, body}`, and CSV as a list of maps. `content` is a template or a value: a list of maps or lists for CSV, `{front, body}` or text for Markdown.
 
-- **`eml`** reads as `{from, to, cc, subject, date, message_id, in_reply_to, text, html?, attachments}`: `from` is `{name, address}` (or null), `to` and `cc` lists of them, `date` in UTC. Without a plain part `text` is the HTML without its tags. Attachments are kept with the run, listed among the node's artifacts, and given as `{name, type, size, path}`, `path` under the run folder, the name cleaned of folders. More than 20 levels or 500 parts fail. Writing takes `{to, subject, text, html?, from?, cc?, date?, message_id?, in_reply_to?}`, with no attachments, and sends nothing.
+- A file named `.xml` is checked before it is written: a bare `&`, or a tag that is not closed, fails the node with `invalid_file` and the line, and writes nothing. Write values into it with `xml(value)`, or `{name:xml}` in `lines()`.
+- **`eml`** reads as `{from, to, cc, subject, date, message_id, in_reply_to, references, text, html?, attachments}`: `from` is `{name, address}` (or null), `to` and `cc` lists of them, `date` in UTC, `references` the ids of the messages before it. Without a plain part `text` is the HTML without its tags. Attachments are kept with the run, listed among the node's artifacts, and given as `{name, type, size, path}`, `path` under the run folder, the name cleaned of folders. More than 20 levels or 500 parts fail. Writing takes `{to, subject, text, html?, from?, cc?, date?, message_id?, in_reply_to?}`, with no attachments, and sends nothing.
 - **`ics`** reads as a list of `{id, title, start, end, all_day, zone?, location?, description?, status?, repeats?}`. A time is UTC (`...Z`), has the offset of its `zone`, or has neither (floating, or a zone this machine does not know). `end` of whole days is the last day. A repeating event is given once, with its rule in `repeats`. Writing takes such a list (`id`, `title`, `start` required); a time with an offset or a `zone` is written as UTC.
 - Paths and globs are relative to the project, or with `worktree_of: <node>` to that node's worktree, which is what a script with `worktree_of` sees. A glob takes `*`, `**`, `?`, `[...]` and `{a,b}`, which may hold folders (`{docs,notes/old}/*.md`). A value inside a glob matches only itself. `write` and `append` create folders and replace the file in one step. `move` with a `to` that ends in `/` (or is a folder, or with `glob`) moves into it, and never replaces a file.
 - `read` also takes, by the `path` its artifact list gives, a file the run itself keeps, or one kept by a run that called it (a subflow is given the `path` in its `inputs`): `path: "{{ nodes.mail.output.attachments[0].path }}"` reads a saved attachment. Nothing else under `.flows/runs` is opened, and none of it is written or moved.
@@ -544,7 +547,7 @@ A `file` node reads and changes files, with no model.
 | --- | --- | --- |
 | `pdf` | `{text, scanned}` | `pdftotext` |
 | `docx`, `odt` | `{text, scanned}` | `pandoc`, else `soffice` |
-| `xlsx` | `{sheets: [{name, columns, rows}]}`; the first row names the columns, cells are text | `soffice` |
+| `xlsx` | `{sheets: [{name, columns, rows}]}`; in the order of the workbook; the first row names the columns, cells are text | `soffice` |
 | `image` | `{path, name, size, type, width, height, text, scanned: true}`; `text` is empty unless scans are read | none, or `tesseract` |
 
 - A scan without text gives `{text: "", scanned: true}`: hand the file to an agent with `attach`, or have it read (below).
@@ -662,6 +665,16 @@ Only the host writes them: through a `record` node, or through the `record` gest
 fields:
   quantity: { type: number, min: 0 }
 ```
+
+### An amount in the currency of its record
+
+```yaml
+fields:
+  amount: { type: number, format: money, unit: EUR, unit_from: currency }
+  currency: { type: string }
+```
+
+`unit_from` on a number field names a text field of the same kind that says the unit; `unit` stands where that is empty. Each record is then shown in its own currency, and totals (figures screens, tables, boards) give one amount for each: `€100.00 and US$100.00`. `usd` counts as USD and `€` as EUR. The bars of a figures screen show one unit, the field's own where a record has it, else the most used, and say how many records are in others. `validate` warns about a money field beside a field named `currency` when `unit_from` is missing. In a flow, `totals()` does the same.
 
 ### A share of another record
 
@@ -1014,7 +1027,7 @@ screens:
 
 `by` draws the bars: `status`, `title` (one bar per record), a field that is not long text, a list or data, or `{ field, every: week | month | quarter | year }` for a date; a date field named alone is by month. Weeks start on Monday. Periods between the first and the last with no records are there with zero; only the latest 60 are sent (`by.earlier` counts the records before them, `by.undated` those without a date). Other groups follow the order of the statuses or choices, else the largest first, records without the value last; a group exists only when it has records, and after 20 the rest is one group "Other". `measure` (`of`, `as`, numbers only) says what each group shows, by default the count.
 
-The payload is `{ type: "figures", kind: { name, title }, total, figures: [{ title, value, look }], by?: { title, every?, undated?, earlier? }, measure?: { title, look }, groups?: [{ id, title, value, count, where? }], hidden? }`. A group's `where` selects its records; "Other" and periods of a time field have none. `hidden` is the number of records when the screen's `where` leaves none. `openflow board <domain|flow> <screen>` prints a figures screen.
+The payload is `{ type: "figures", kind: { name, title }, total, figures: [{ title, value, look, amounts?: [{ value, unit? }] }], by?: { title, every?, undated?, earlier?, others?: [{ unit?, count }] }, measure?: { title, look }, groups?: [{ id, title, value, count, where? }], hidden? }`. A group's `where` selects its records; "Other" and periods of a time field have none. `amounts` is there when the records have several units (`unit_from`), and `value` is then `null`; `others` counts the records whose unit the groups do not show. `hidden` is the number of records when the screen's `where` leaves none. `openflow board <domain|flow> <screen>` prints a figures screen.
 
 **form**: `flow` is required in a domain with more than one flow; a flow's own form needs none.
 

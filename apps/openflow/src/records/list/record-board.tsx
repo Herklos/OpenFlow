@@ -73,7 +73,7 @@ export function RecordBoard({ data, limit }: { data: RecordsData; limit?: number
               <p className="id">{record.id}</p>
               {fields.length ? (
                 <dl>
-                  {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} compact /><Late kind={kind} record={record} name={name} /></dd></div>)}
+                  {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} fields={record.fields} refs={refs} compact /><Late kind={kind} record={record} name={name} /></dd></div>)}
                 </dl>
               ) : null}
               {moves && columns.length > 1 ? (

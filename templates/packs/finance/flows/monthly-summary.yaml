@@ -14,15 +14,16 @@ nodes:
     action: find
     kind: invoice
     limit: 10000
+  # One total for each currency. The last word of each is the currency of an invoice that names none.
   figures:
     type: set
     values:
       month: "{{ nodes.period.output.month }}"
-      dated_in_month_to_pay: "{{ round(sum(pluck(where(nodes.month.output, 'fields.direction', 'to_pay'), 'fields.amount')), 2) }}"
-      dated_in_month_to_collect: "{{ round(sum(pluck(where(nodes.month.output, 'fields.direction', 'to_collect'), 'fields.amount')), 2) }}"
-      to_pay: "{{ round(sum(pluck(where(where(nodes.invoices.output, 'fields.direction', 'to_pay'), 'status', 'approved'), 'fields.amount')), 2) }}"
-      paid_all_time: "{{ round(sum(pluck(where(where(nodes.invoices.output, 'fields.direction', 'to_pay'), 'status', 'paid'), 'fields.amount')), 2) }}"
-      owed_to_us: "{{ round(sum(pluck(where(where(nodes.invoices.output, 'fields.direction', 'to_collect'), 'status', 'sent'), 'fields.amount')), 2) }}"
+      dated_in_month_to_pay: "{{ totals(where(nodes.month.output, 'fields.direction', 'to_pay'), 'fields.amount', 'fields.currency', 'EUR') }}"
+      dated_in_month_to_collect: "{{ totals(where(nodes.month.output, 'fields.direction', 'to_collect'), 'fields.amount', 'fields.currency', 'EUR') }}"
+      to_pay: "{{ totals(where(where(nodes.invoices.output, 'fields.direction', 'to_pay'), 'status', 'approved'), 'fields.amount', 'fields.currency', 'EUR') }}"
+      paid_all_time: "{{ totals(where(where(nodes.invoices.output, 'fields.direction', 'to_pay'), 'status', 'paid'), 'fields.amount', 'fields.currency', 'EUR') }}"
+      owed_to_us: "{{ totals(where(where(nodes.invoices.output, 'fields.direction', 'to_collect'), 'status', 'sent'), 'fields.amount', 'fields.currency', 'EUR') }}"
       waiting_for_a_decision: "{{ pluck(where(nodes.invoices.output, 'status', 'received'), 'title') }}"
   month:
     type: record
@@ -39,3 +40,4 @@ edges:
   - period -> invoices -> month -> figures -> write
 outputs:
   summary: nodes.write.output.text
+  to_pay: nodes.figures.output.to_pay

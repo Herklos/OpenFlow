@@ -1,5 +1,6 @@
 // Values written out for a person: an amount, and one line of text per item of a list.
 import type { Json } from "../../types.ts"
+import { currencyOf } from "../value/unit.ts"
 import { format, isObject } from "../expr-eval.ts"
 import { ExprError } from "../expr-tokens.ts"
 import { formatDate, parseWhen } from "./dates.ts"
@@ -16,7 +17,26 @@ export function money(amount: number, currency: Json): string {
   return code || given ? `${text} ${code || given.slice(0, 20)}` : text
 }
 
-const PLACEHOLDER = /\{(\.|[A-Za-z_][A-Za-z0-9_.-]*)(?::(date|time|money(?: +[A-Za-z_][A-Za-z0-9_.-]*)?))?(?:\|([^{}|\r\n]*))?\}/g
+const MARKS: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }
+
+/** A value inside XML, in an element or an attribute. Characters that XML cannot hold at all are left out. */
+export const xmlText = (value: Json): string => format(value).toWellFormed().replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "").replace(/[&<>"']/g, (mark) => MARKS[mark]!)
+
+/** The sum of the amounts in each currency, in the order they come: unlike ones are never added together. */
+export function totals(items: Json[], amount: (item: Json) => Json, currency: (item: Json) => Json, instead: string): Json[] {
+  const found = new Map<string, { sum: number; count: number }>()
+  for (const item of items) {
+    const value = amount(item)
+    if (value === null || value === "") continue
+    if (typeof value !== "number") throw new ExprError(`totals() needs numbers to add, got ${JSON.stringify(value).slice(0, 60)}`)
+    const code = currencyOf(currency(item)) || instead
+    const one = found.get(code) ?? { sum: 0, count: 0 }
+    found.set(code, { sum: one.sum + value, count: one.count + 1 })
+  }
+  return [...found].map(([code, { sum, count }]) => ({ currency: code, amount: Math.round(sum * 100) / 100, count }))
+}
+
+const PLACEHOLDER = /\{(\.|[A-Za-z_][A-Za-z0-9_.-]*)(?::(date|time|xml|money(?: +[A-Za-z_][A-Za-z0-9_.-]*)?))?(?:\|([^{}|\r\n]*))?\}/g
 
 /** What cannot be read as asked is written as it is: a list of an agent's answers must not fail a node. */
 function written(value: Json, how: string | undefined, read: (key: string) => Json, zone: string | undefined): string {
@@ -25,6 +45,7 @@ function written(value: Json, how: string | undefined, read: (key: string) => Js
     // A day without a time has none to show.
     return when ? formatDate(when, how === "time" && !when.dateOnly ? "d MMM yyyy, HH:mm" : "d MMM yyyy") : format(value)
   }
+  if (how === "xml") return xmlText(value)
   if (how === undefined || typeof value !== "number") return format(value)
   // `money EUR` is a code, `money currency` a key of the item.
   const unit = how.slice(5).trim()

@@ -47,3 +47,8 @@ test("a dashboard block keeps the latest periods and the first groups", () => {
   assert.equal(across.screen.type === "figures" && across.screen.groups!.at(-1)!.id, "g7")
   assert.equal(trimScreen(screen()).cut, false)
 })
+
+test("amounts in several currencies are said one by one, and the bars say which they leave out", () => {
+  assert.equal(figureItems(screen({ figures: [{ title: "Open", value: null, look: EUR, amounts: [{ value: 100, unit: "EUR" }, { value: 20.5, unit: "USD" }] }] }))[0]!.value, "€100 and US$20.50")
+  assert.deepEqual(leftOut(screen({ by: { title: "Status", others: [{ unit: "USD", count: 2 }] } })), ["2 records in USD are not in the bars."])
+})

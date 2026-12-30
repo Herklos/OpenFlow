@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: an answer opens the ticket again and is kept under it
+    now: 2026-03-02T09:00
+    inputs: { ticket: TCK-1, message: It still fails, sender: ana@example.test, message_id: m2@example.test }
+    records: { ticket: [ { title: Cannot log in, status: waiting, email: ana@example.test, mails: [ m1@example.test ] } ] }
+    nodes:
+      reply: { output: { choice: sent } }
+    expect:
+      path: [get, add, reply]
+      outputs: { ticket: TCK-1 }
+      records: { ticket: [ { id: TCK-1, status: new, reply_by: "2026-03-04", mails: [ m1@example.test, m2@example.test ] } ] }
+  - name: an escalated ticket stays escalated
+    inputs: { ticket: TCK-1, message: Hello? }
+    records: { ticket: [ { title: Cannot log in, status: escalated } ] }
+    nodes:
+      reply: { output: { choice: sent } }
+    expect:
+      records: { ticket: [ { id: TCK-1, status: escalated } ] }

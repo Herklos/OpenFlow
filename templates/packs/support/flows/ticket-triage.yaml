@@ -5,6 +5,7 @@ inputs:
   message: { type: string, title: What the customer wrote, format: multiline, required: true, personal: true }
   customer: { type: string, title: Customer name, default: "", personal: true }
   email: { type: string, title: Customer email, default: "", personal: true }
+  message_id: { type: string, title: Id of the mail, description: So that an answer by mail finds this ticket, default: "", personal: true }
 # One ticket of a customer at a time, so two replies to one person do not cross.
 one_at_a_time: "{{ lower(or(inputs.email, inputs.customer, '')) }}"
 # To take tickets from a help desk, add a flow with a `schedule` trigger that reads them with an `http`
@@ -31,6 +32,7 @@ nodes:
       title: "{{ or(nodes.sort.output.title, slice(inputs.message, 0, 80)) }}"
       customer: "{{ inputs.customer }}"
       email: "{{ inputs.email }}"
+      mails: "{{ inputs.message_id ? [inputs.message_id] : null }}"
       category: "{{ nodes.sort.output.category }}"
       priority: "{{ nodes.sort.output.priority }}"
       summary: "{{ nodes.sort.output.summary }}"

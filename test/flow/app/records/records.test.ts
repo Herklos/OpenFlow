@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { createGesture, meanwhile, startDraft, updateGesture } from "../../../../apps/openflow/src/records/model/form.ts"
-import { applyPending, buildTree, columnId, dayOf, defaultColumns, groupColumns, moveChange, moveGesture, recordDays, selfLink, type TreeNode } from "../../../../apps/openflow/src/records/model/records.ts"
+import { applyPending, buildTree, columnId, dayOf, defaultColumns, groupColumns, moveChange, moveGesture, recordDays, selfLink, totalText, type TreeNode } from "../../../../apps/openflow/src/records/model/records.ts"
 import { problemLines } from "../../../../apps/openflow/src/records/model/problems.ts"
 import type { FlowRecord, Gesture, KindDef } from "../../../../src/flow/types.ts"
 
@@ -82,4 +82,11 @@ test("a problem many records share is told once, errors first", () => {
   ])
   assert.deepEqual(lines.map((l) => l.text), ['1 record has a problem in “Status”: "lost" is not a status of task', "7 records have a value in “Old name”, which is not a field of this kind.", "1 record has no “Due”."])
   assert.deepEqual([lines[1]!.ids.length, lines[1]!.more], [5, 2])
+})
+
+test("the total of a money column keeps currencies apart", () => {
+  const money: KindDef = { ...kind, fields: { amount: { type: "number", format: "money", unit: "EUR", unit_from: "currency" }, currency: { type: "string" } } }
+  const rows = [rec("A", "open", { amount: 10, currency: "USD" }), rec("B", "open", { amount: 2 }), rec("C", "open", { amount: 1, currency: "EUR" }), rec("D", "open")]
+  assert.equal(totalText(money, "amount", rows), "€3 and US$10")
+  assert.equal(totalText(money, "amount", rows.slice(3)), undefined)
 })

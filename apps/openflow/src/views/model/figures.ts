@@ -32,7 +32,7 @@ function shortText(value: number | null, look: Look): string {
 }
 
 export const figureItems = (screen: Figures): FigureItem[] =>
-  screen.figures.map((f) => ({ name: f.title, value: figureText(f.value, f.look) }))
+  screen.figures.map((f) => ({ name: f.title, value: f.amounts?.map((one) => figureText(one.value, { ...f.look, unit: one.unit })).join(" and ") ?? figureText(f.value, f.look) }))
 
 const records = (n: number) => `${n} ${n === 1 ? "record" : "records"}`
 
@@ -81,8 +81,9 @@ export function columns(screen: Figures): { columns: Column[]; top: string | und
 
 /** What the bars leave out. */
 export function leftOut(screen: Figures): string[] {
-  const { earlier, undated } = screen.by ?? {}
+  const { earlier, undated, others = [] } = screen.by ?? {}
   return [
+    ...others.map(({ unit, count }) => `${records(count)} in ${unit ?? "no unit"} ${count === 1 ? "is" : "are"} not in the bars.`),
     earlier ? `${records(earlier)} from earlier periods ${earlier === 1 ? "is" : "are"} not shown.` : "",
     undated ? `${records(undated)} without a date ${undated === 1 ? "is" : "are"} not in the bars.` : "",
   ].filter(Boolean)

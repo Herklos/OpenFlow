@@ -201,7 +201,7 @@ function RecordPage({ payload, asked, error }: { payload: RecordPayload; /** The
           <>
             {fields.length ? (
               <dl className="of-rec-fields">
-                {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} /><Late kind={kind} record={record} name={name} /></dd></div>)}
+                {fields.map((name) => <div key={name}><dt>{fieldTitle(kind, name)}</dt><dd><FieldValue kind={kind} name={name} value={fieldValue(record, name)} fields={record.fields} refs={refs} /><Late kind={kind} record={record} name={name} /></dd></div>)}
               </dl>
             ) : null}
             {unset.length ? <p className="of-note">Not set: {unset.map((name) => fieldTitle(kind, name)).join(", ")}.</p> : null}

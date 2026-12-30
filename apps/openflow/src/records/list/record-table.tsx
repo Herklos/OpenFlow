@@ -17,7 +17,7 @@ export function RecordTable({ data, limit }: { data: RecordsData; limit?: number
     cells: [
       <span className="of-run-cell"><Link href={recordHref(record.id)} className="of-link">{record.title || record.id}</Link><span>{record.id}</span></span>,
       <span>{statusTitle(kind, record.status)}</span>,
-      ...names.map((name) => <><FieldValue kind={kind} name={name} value={fieldValue(record, name)} refs={refs} compact /><Late kind={kind} record={record} name={name} /></>),
+      ...names.map((name) => <><FieldValue kind={kind} name={name} value={fieldValue(record, name)} fields={record.fields} refs={refs} compact /><Late kind={kind} record={record} name={name} /></>),
     ],
     sort: [record.title || record.id, statusTitle(kind, record.status), ...names.map((name) => {
       const value = fieldValue(record, name)

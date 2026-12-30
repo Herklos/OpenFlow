@@ -2,7 +2,7 @@ version: 1
 title: Support
 description: Tickets, replies and help pages. A person approves every message to a customer.
 color: "#7c3aed"
-flows: [ticket-mail, ticket-triage, ticket-reply, ticket-escalate, help-pages, help-page]
+flows: [ticket-mail, ticket-followup, ticket-triage, ticket-reply, ticket-escalate, help-pages, help-page]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: tickets } ] }
   - { id: tickets, type: records, title: Tickets, kind: ticket, view: board }

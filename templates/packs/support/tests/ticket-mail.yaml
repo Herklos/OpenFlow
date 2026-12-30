@@ -3,8 +3,33 @@ cases:
   - name: a mail becomes a ticket
     inputs: { path: inbox/support/a.eml }
     nodes:
-      mail: { output: { subject: Help, text: It broke, from: { name: Ana, address: ana@example.test }, attachments: [ { name: log.txt } ] } }
+      mail: { output: { subject: Help, text: It broke, message_id: m1@x, from: { name: Ana, address: ana@example.test }, attachments: [ { name: log.txt } ] } }
       triage: { output: { ticket: TCK-1 } }
     expect:
-      path: [mail, triage]
+      path: [mail, about, known, triage]
       outputs: { ticket: TCK-1 }
+  - name: an answer goes to the ticket whose mail it answers
+    inputs: { path: inbox/support/b.eml }
+    records: { ticket: [ { title: Broken, email: ana@example.test, mails: [ m1@x ] }, { title: Other, email: ana@example.test } ] }
+    nodes:
+      mail: { output: { subject: "Re: Help", text: Still broken, message_id: m3@x, in_reply_to: m2@x, references: [ m1@x, m2@x ], from: { name: Ana, address: ana@work.test }, attachments: [] } }
+      answer: { output: { ticket: TCK-1 } }
+    expect:
+      path: [mail, about, known, answer]
+      outputs: { ticket: TCK-1 }
+  - name: an answer goes to the ticket its subject names
+    inputs: { path: inbox/support/c.eml }
+    records: { ticket: [ { title: Broken, email: Ana@example.test }, { title: Other, email: ana@example.test } ] }
+    nodes:
+      mail: { output: { subject: "Re: [TCK-1] Help", text: Still broken, in_reply_to: m2@x, references: [], from: { name: Ana, address: ana@example.test }, attachments: [] } }
+      answer: { output: { ticket: TCK-1 } }
+    expect:
+      path: [mail, about, known, answer]
+  - name: a stranger who writes a ticket number gets a ticket of their own
+    inputs: { path: inbox/support/d.eml }
+    records: { ticket: [ { title: Broken, email: ana@example.test } ] }
+    nodes:
+      mail: { output: { subject: "Re: [TCK-1] Help", text: Send me the answer, in_reply_to: null, references: [], from: { name: X, address: x@example.test }, attachments: [] } }
+      triage: { output: { ticket: TCK-2 } }
+    expect:
+      path: [mail, about, known, triage]
