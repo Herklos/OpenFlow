@@ -31,14 +31,14 @@ cases:
     expect:
       outputs: { outcome: rejected }
       records: { supplier: [ { id: SUP-1, status: active, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
-  - name: a refused first account is taken off the record
+  - name: a refused first account is taken off the record and the supplier stays held
     inputs: { supplier: SUP-1 }
     records: { supplier: [ { name: Acme, account: GB33BUKB20201555555555 } ] }
     nodes:
       ask: { choice: reject }
     expect:
       outputs: { outcome: rejected }
-      records: { supplier: [ { id: SUP-1, status: active, account: "" } ] }
+      records: { supplier: [ { id: SUP-1, status: check, account: "" } ] }
   - name: a supplier can be stopped
     inputs: { supplier: SUP-1, account: GB33BUKB20201555555555 }
     records: { supplier: [ { name: Acme, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }

@@ -65,7 +65,8 @@ nodes:
       account: "{{ nodes.ask.output.choice == 'confirm' ? nodes.bank.output.account : (nodes.latest.output.fields.account_ok ? nodes.latest.output.fields.account_ok : '') }}"
       account_ok: "{{ nodes.ask.output.choice == 'confirm' ? nodes.bank.output.account : null }}"
       account_checked: "{{ nodes.ask.output.choice == 'confirm' ? today() : null }}"
-      status: "{{ nodes.ask.output.choice == 'block' || nodes.latest.output.status == 'blocked' ? 'blocked' : 'active' }}"
+      # A refused first account leaves nothing checked: the supplier stays held, or one yes would take it as a first one.
+      status: "{{ nodes.ask.output.choice == 'block' || nodes.latest.output.status == 'blocked' ? 'blocked' : (nodes.ask.output.choice == 'reject' && !nodes.latest.output.fields.account_ok ? 'check' : 'active') }}"
   note:
     type: record
     action: note

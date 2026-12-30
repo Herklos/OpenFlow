@@ -32,6 +32,37 @@ function finance(t: TestContext) {
   return { ...p, writer, all, supplier, known, asked, checks }
 }
 
+async function running(t: TestContext, p: ReturnType<typeof finance>) {
+  const fake = new Fake()
+  let read: Record<string, Json> = {}
+  fake.script = () => JSON.stringify(read)
+  const engine = new Engine({ root: p.dir, config: () => loadConfig(p.dir).config, providers: new Map([["mock", fake]]) })
+  await engine.open()
+  t.after(() => engine.close())
+  const intake = async (number: string, account?: string, supplier = "Acme") => {
+    read = { supplier, number, amount: 10, currency: "EUR", ...(account ? { account } : {}) }
+    p.write(`inbox/invoices/${number}.txt`, "an invoice")
+    const before = fake.calls.length
+    const started = await engine.apply({ type: "start", flow: "invoice-intake", inputs: { path: `inbox/invoices/${number}.txt` } })
+    assert.ok(started.ok, JSON.stringify(started))
+    await until(() => fake.calls.length > before && ["waiting", "queued"].includes(engine.get(started.run!)!.status))
+    return started.run!
+  }
+  const question = (run: string) => readNeeds(p.dir).find((n) => n.run === run)!
+  const offered = async (run: string) => {
+    await until(() => question(run))
+    const { options, prompt } = question(run).request
+    return { prompt, ids: options.map((o) => o.id), recommended: options.find((o) => o.recommended)?.id }
+  }
+  const answer = async (flow: string, choice: string) => {
+    await until(() => p.asked(flow).length)
+    const [need] = p.asked(flow)
+    const done = await engine.apply({ type: "decide", run: need!.run, node: need!.node, choice, fields: flow === "supplier-account" ? { how: "Jo, on the old number" } : {} })
+    assert.ok(done.ok, JSON.stringify(done))
+  }
+  return { engine, intake, question, offered, answer }
+}
+
 test("who typed a new account on the page cannot confirm it: it takes two others", async (t) => {
   const p = finance(t)
   appendFileSync(join(p.dir, ".flows/config.yaml"), "people:\n  ana: {}\n  ben: {}\n  cam: {}\n")
@@ -67,41 +98,15 @@ test("who typed a new account on the page cannot confirm it: it takes two others
   const [first] = p.asked("supplier-account")
   assert.match(first!.request.prompt, /First account/)
   assert.equal((await gesture(ben, { type: "decide", run: first!.run, node: "ask", choice: "reject" }, "r")).status, 200)
-  await until(() => p.supplier("SUP-2").status === "active")
+  await until(() => p.supplier("SUP-2").fields.account === "")
   await settle()
-  assert.deepEqual([p.supplier("SUP-2").fields.account, p.checks().length], ["", 2])
+  assert.deepEqual([p.supplier("SUP-2").status, p.checks().length], ["check", 2])
 })
 
 test("an invoice with another account is not payable until the account is confirmed", async (t) => {
   const p = finance(t)
   p.known()
-  const fake = new Fake()
-  let read: Record<string, Json> = {}
-  fake.script = () => JSON.stringify(read)
-  const engine = new Engine({ root: p.dir, config: () => loadConfig(p.dir).config, providers: new Map([["mock", fake]]) })
-  await engine.open()
-  t.after(() => engine.close())
-  const intake = async (number: string, account?: string, supplier = "Acme") => {
-    read = { supplier, number, amount: 10, currency: "EUR", ...(account ? { account } : {}) }
-    p.write(`inbox/invoices/${number}.txt`, "an invoice")
-    const before = fake.calls.length
-    const started = await engine.apply({ type: "start", flow: "invoice-intake", inputs: { path: `inbox/invoices/${number}.txt` } })
-    assert.ok(started.ok, JSON.stringify(started))
-    await until(() => fake.calls.length > before && ["waiting", "queued"].includes(engine.get(started.run!)!.status))
-    return started.run!
-  }
-  const question = (run: string) => readNeeds(p.dir).find((n) => n.run === run)!
-  const offered = async (run: string) => {
-    await until(() => question(run))
-    const { options, prompt } = question(run).request
-    return { prompt, ids: options.map((o) => o.id), recommended: options.find((o) => o.recommended)?.id }
-  }
-  const answer = async (flow: string, choice: string) => {
-    await until(() => p.asked(flow).length)
-    const [need] = p.asked(flow)
-    const done = await engine.apply({ type: "decide", run: need!.run, node: need!.node, choice, fields: flow === "supplier-account" ? { how: "Jo, on the old number" } : {} })
-    assert.ok(done.ok, JSON.stringify(done))
-  }
+  const { engine, intake, question, offered, answer } = await running(t, p)
   const statuses = () => p.all("invoice").map((r) => r.status)
 
   // Two invoices with the same new account: one question about it, the second waits for its answer.
@@ -159,4 +164,44 @@ test("an invoice with another account is not payable until the account is confir
   await engine.apply({ type: "decide", run: g, node: "approve", choice: "approve", fields: {} })
   await until(() => question(g)?.request.options.length === 1)
   assert.equal(p.supplier("SUP-2").fields.account_ok, OLD)
+})
+
+test("a refused first account holds the supplier until people have checked one", async (t) => {
+  const p = finance(t)
+  createRecord(p.writer(), "supplier", { title: "Newco", fields: { name: "Newco", account: NEW } })
+  const { engine, intake, offered, answer } = await running(t, p)
+  const nothingChecked = () => assert.deepEqual([p.supplier().status, p.supplier().fields.account_ok || ""], ["check", ""])
+
+  const a = await intake("A-1", NEW, "Newco")
+  await answer("supplier-account", "reject")
+  const q = await offered(a)
+  assert.deepEqual(q.ids, ["refuse"])
+  assert.match(q.prompt, /FIRST BANK ACCOUNT WAS REFUSED.*SUP-1/)
+  assert.doesNotMatch(q.prompt, /FIRST BANK ACCOUNT, CHECK IT/)
+  nothingChecked()
+  await engine.apply({ type: "cancel", run: a })
+
+  // Named again, or another, or none: never one person's yes as a first account.
+  const b = await intake("B-1", NEW, "Newco")
+  await answer("supplier-account", "wait")
+  assert.deepEqual((await offered(b)).ids, ["refuse"])
+  await engine.apply({ type: "cancel", run: b })
+  const c = await intake("C-1", OLD, "Newco")
+  await answer("supplier-account", "reject")
+  assert.deepEqual((await offered(c)).ids, ["refuse"])
+  await engine.apply({ type: "cancel", run: c })
+  const d = await intake("D-1", undefined, "Newco")
+  assert.deepEqual((await offered(d)).ids, ["refuse"])
+  nothingChecked()
+})
+
+test("an invoice without a supplier name, or with one of two, says what was not checked", async (t) => {
+  const p = finance(t)
+  createRecord(p.writer(), "supplier", { title: "Acme", fields: { name: "Acme" } })
+  p.known()
+  const { intake, offered } = await running(t, p)
+  const two = await offered(await intake("A-1", NEW))
+  assert.match(two.prompt, /MORE THAN ONE SUPPLIER HAS THIS NAME \(SUP-1, SUP-2\): ONLY SUP-1 WAS LOOKED AT, THE BANK ACCOUNT IS NOT CHECKED/)
+  const unread = await offered(await intake("B-1", NEW, ""))
+  assert.match(unread.prompt, /NO SUPPLIER NAME WAS READ: THE BANK ACCOUNT IS NOT CHECKED/)
 })
