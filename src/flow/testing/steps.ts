@@ -162,7 +162,7 @@ export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json
   }
   if (node.type === "file") return fileDefault(node)
   if (node.type === "search") return []
-  if (node.type === "http") return { status: 200, headers: {}, body: node.output ? minimal(node.output) : node.output_as === "text" ? "" : null }
+  if (node.type === "http") return { status: 200, headers: {}, body: node.output ? minimal(node.output) : node.pages ? [] : node.output_as === "text" ? "" : null, ...(node.pages ? { pages: 1 } : {}) }
   if (node.type === "chat") return node.output ? minimal(node.output) : {}
   if (node.type === "tool") return node.output ? minimal(node.output) : {}
   if (textScript(node)) return { stdout: "", stderr: "", exit_code: 0 }

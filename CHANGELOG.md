@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `pages:` on an `http` node reads every page of a list (`next` address, `Link` header or changed query) and fails rather than give a list cut short. The data pack (1.1.0) has `data-fetch`, which puts such a list into `data/raw/` as CSV after a person approves.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `openflow status` without a run says how the project stands: the host, what needs you, what is open and what ended last. `openflow runs --limit n`.
 - `docs/THREAT_MODEL.md` covers OpenFlow: what threatens a project, what stops it, which test shows it, and what is not defended.

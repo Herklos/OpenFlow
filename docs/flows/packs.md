@@ -14,7 +14,7 @@ A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, 
 
 A git address can end in a tag, a branch or a whole commit: `openflow add https://example.com/pack.git#v1.2`. A tag or commit stays where it is until `--to` names another; a branch, or an address without one, gives what is there when you update. `.flows/packs.lock` keeps the commit the files came from, and `openflow packs` shows it.
 
-Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase late payers, monthly summary) and `support` (triage, draft and approve a reply, escalate, help pages from solved tickets). A person decides on each invoice and each message to a customer.
+Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase late payers, monthly summary) and `support` (triage, draft and approve a reply, escalate, help pages from solved tickets). A person decides on each invoice and each message to a customer. Among the others, `data` fetches a list from the web into `data/raw/` (`data-fetch`), cleans files, checks datasets and answers questions from a table.
 
 `flow-maker` writes flows: `make-flow` talks through what you want, you accept a plan, an agent writes it under `flow-draft/` in a worktree (agents may not write `.flows/`), a script runs `validate` and `test` on it and sends failures back up to 3 times, and you accept the steps and the diff before it is merged. `change-flow` does the same for a flow you have. It needs your `.flows/` committed, and writes no config, rules or secrets. Its skill `openflow-authoring` is a short reference for writing flows.
 

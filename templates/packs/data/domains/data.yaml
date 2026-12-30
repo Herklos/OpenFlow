@@ -2,7 +2,7 @@ version: 1
 title: Data
 description: Datasets and their quality. A person approves what changes in the data and what is used despite a problem.
 color: "#0369a1"
-flows: [data-clean, data-quality, data-quality-due, data-report, data-question]
+flows: [data-fetch, data-clean, data-quality, data-quality-due, data-report, data-question]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: checked, width: half }, { screen: datasets } ] }
   - { id: datasets, type: records, title: Datasets, kind: dataset, view: board }
@@ -10,6 +10,7 @@ screens:
   - { id: checked, type: records, title: Check calendar, kind: quality-check, view: calendar, date_field: checked_on }
   - { id: ask, type: form, title: Ask a question, flow: data-question, submit: Answer it }
   - { id: clean, type: form, title: Clean a file, flow: data-clean, submit: Look at it }
+  - { id: fetch, type: form, title: Fetch a list, flow: data-fetch, submit: Fetch it }
   - { id: needs, type: needs }
   - { id: answers, type: documents, title: Answers, flows: [data-question], value: nodes.analyse.output.answer, name: inputs.question, format: markdown }
   - { id: reports, type: documents, title: Weekly reports, flows: [data-report], value: nodes.write.output.text, name: nodes.since.output.day, format: markdown }
