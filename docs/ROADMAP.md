@@ -33,7 +33,7 @@ The phone (K below) is built and goes into a release once it was tried on a real
 
 ## The next step in detail
 
-Each part is one brief for one agent, in its own worktree, with the files it may change. The contract is written in `docs/NEXT.md` before any of them starts.
+Each part is one brief for one agent, in its own worktree, with the files it may change. What comes first, and what it must hold to, is in `docs/NEXT.md`.
 
 | Part | What | How | Needs |
 | --- | --- | --- | --- |
@@ -41,6 +41,7 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | B. OpenFlow builds OpenFlow | One feature from idea to merge by its own flows, author and reviewer of two makers | the software templates, `independent_of`, `proposals` for the design step | A, for a second maker |
 | C. macOS | Sandbox, service, file watching, opencode sessions, converters | the flow tests on a Mac, a LaunchAgent that is really loaded, `pdftotext` and `pandoc` where Homebrew puts them | a Mac session |
 | F. Files to Claude directly | A PDF or a picture reaches the Claude provider that does not go through opencode | its input as a stream of messages; until then `attach` works through opencode, and `unsupported: skip` names what was left out | A to check it |
+| D. Libraries that build the page | Nothing left in `npm audit` | `css-select`, `css-what` and `domutils` come with react-native-svg, `minimatch` with Expo; both ask for versions that have no fix, so it waits for them. None is in the built page | a new version of each |
 | K. Phone (built, not released) | A question is answered from a phone | pairing with a code shown on the desk, one key per device that can be taken back, push without content, a tunnel that the user chooses; a safety review before it is on by default | the threat model |
 | L. More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | packs as before | |
 
@@ -105,7 +106,7 @@ A fourth time in 0.20, with a real model and with six new trades. Fixed in 0.20.
 | A question about two contacts was answered after one was joined with a third | Two people were joined that nobody had compared | The pair is left, and asked again |
 | A record made late, with a run due weeks before its date | Nothing started for it | It starts as long as the date is ahead |
 
-A fifth time after 0.22: OpenFlow began to build one of its own features with its own flows, with Grok, for 5 dollars. The flow caught each fault of the builder by itself; after the fixes below it finished the feature for $2.05, accepted at the first review (docs/REAL-MODELS.md). Fixed since, not released.
+A fifth time after 0.22: OpenFlow began to build one of its own features with its own flows, with Grok, for 5 dollars. The flow caught each fault of the builder by itself; after the fixes below it finished the feature for $2.05, accepted at the first review (docs/REAL-MODELS.md). Fixed since.
 
 | Problem | Effect | Fix |
 | --- | --- | --- |
@@ -136,6 +137,20 @@ While 0.24.0 was prepared, OpenFlow checked itself with `openflow run gate`, and
 | A misspelled `assignee` opened a question to everybody, and one person asked and kept out by `except` closed it to all | An approval by the wrong person, or a run that could only be cancelled | Those who manage answer |
 | Typing in "Files it is given" broke the `{ files, unsupported }` form, and a comma at the end was lost | A flow saved with files that do not exist | The field edits `files` and keeps the rest |
 | Two runs of one second could draw the same id | One journal for both, and a host that stops | A taken id is drawn again |
+
+After 0.24.0 the whole program was used again, on Linux with the mock provider: all packs in one project, 4,000 invoices, lists of 1,000 called flows, each screen of the page. Fixed after 0.24.0:
+
+| Problem | Effect | Fix |
+| --- | --- | --- |
+| `sum([0.1, 0.2])` gave 0.30000000000000004 | "The lines add up to the total" could fail on a correct invoice | Decimals are added as they are written |
+| Past 1,000 records the page showed the oldest and called them the newest | A board column with a wrong count and a wrong total, a calendar with days missing | The newest, true counts, and every record of the weeks shown |
+| The kept prompt had no role and no `system` text | `log --prompt` did not show what the model was asked | Both come first |
+| Every open run was counted again at each step | 1,000 called runs took 35 seconds | Counted when a place is asked for: 7 seconds |
+| `Go to` did not know records | "Invoice 39" was found on the command line only | It searches them |
+| A long flow opened with steps out of sight | Three of eight steps missed | The number of steps is said, one press shows them |
+| `status` without a run was an error, a list of 1,000 runs was one line, a misspelled input had no hint | Trial and error | The state of the project, three names and a count, the name that is close |
+| No test ran by itself | A test that failed on a Mac was seen after the release | Every push, on both systems |
+| The threat model was OpenBoard's | Nobody could look up what protects a webhook, a pack or a secret | A part for OpenFlow |
 
 ## The plan by area
 
@@ -202,7 +217,7 @@ OpenBoard keeps cards with ids, states and links; OpenFlow only keeps runs and M
 
 | Item | Step |
 | --- | --- |
-| Tests on macOS and Linux on every change | 4 |
+| Tests on macOS and Linux on every change (built: `.github/workflows/tests.yml`) | 4 |
 | Phone pairing and push, reusing OpenBoard's | 5 |
 | Desktop app | 5 |
 | Flow packs: install, update and remove a domain with its flows, skills and tests | 3 |
