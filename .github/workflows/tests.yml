@@ -1,0 +1,58 @@
+# The checks of every push and pull request, on Linux and macOS. It publishes nothing and has no secret.
+name: tests
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Every flow, template and pack of this repository is valid
+        run: npm run build && bin/openflow validate
+  tests:
+    name: tests (${{ matrix.os }}, ${{ matrix.part }} of 4)
+    needs: types
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # Without a working sandbox its tests would be skipped without a word: the last line fails instead.
+      - name: The sandbox of Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --ro-bind / / --unshare-pid true
+      - run: npm ci
+      - run: npm run build
+      - name: Tests
+        run: node --test --test-reporter=spec --test-shard=${{ matrix.part }}/4 "test/**/*.test.ts"
