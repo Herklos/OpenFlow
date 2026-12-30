@@ -4,8 +4,17 @@ import { TERMINAL, unitKey } from "../fold.ts"
 import type { Live } from "../live.ts"
 import { executes } from "../scheduler.ts"
 
+type Slots = { activeRuns: number; executing: number; executingHere: number }
+
+/** Counted when the scheduler asks, and once: most steps start nothing, and a list may have called a thousand runs. */
+export function slotsOf(runs: Iterable<Live>, live: Live): Readonly<Slots> {
+  let counted: Slots | undefined
+  const slots = () => (counted ??= countSlots(runs, live))
+  return { get activeRuns() { return slots().activeRuns }, get executing() { return slots().executing }, get executingHere() { return slots().executingHere } }
+}
+
 /** Runs holding a run slot, and script and agent attempts running now, everywhere and in `live`. */
-export function slotsOf(runs: Iterable<Live>, live: Live): { activeRuns: number; executing: number; executingHere: number } {
+function countSlots(runs: Iterable<Live>, live: Live): Slots {
   let activeRuns = 0
   let executing = 0
   let executingHere = 0

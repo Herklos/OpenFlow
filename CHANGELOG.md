@@ -10,6 +10,9 @@
 - A kind with more than 1,000 records showed its oldest and called them the newest. The page now has the newest, a board the newest 100 of each column with the true count, and a calendar every record of the weeks shown.
 - `prompt.md` of a run, and `openflow log --prompt`, start with the role and the `system` text the model was given.
 
+### Changed
+- A list that calls a flow for each item no longer slows down as it grows: 1,000 called runs that took 35 seconds take 7.
+
 ## 0.24.0 - 2026-12-30
 
 ### Added

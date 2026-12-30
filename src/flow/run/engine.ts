@@ -8,6 +8,7 @@ import { act, finishRun } from "./act.ts"
 import { finishAttempt } from "./launch.ts"
 import { Budgets } from "./budget.ts"
 import { fail, messageOf, overBudget, type Outcome } from "./exec/outcome.ts"
+import type { Talker } from "../talk/node.ts"
 import { chatOf } from "../talk/transcript.ts"
 import { applyEvent, foldAll, TERMINAL, unitKey } from "./fold.ts"
 import { copyKeptFiles } from "./items/kept.ts"
@@ -279,7 +280,7 @@ export class Engine {
 
   private world(live: Live): World {
     const child = (id: string) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id)
-    return { now: this.now().getTime(), config: this.options.config(), ...slotsOf(this.runs.values(), live), child, holdDue: this.options.holdDue, holder: () => holderOf(this.runs, live.fold.run), waits: (node) => this.budgets.waits(live, node) }
+    return Object.assign(slotsOf(this.runs.values(), live), { now: this.now().getTime(), config: this.options.config(), child, holdDue: this.options.holdDue, holder: () => holderOf(this.runs, live.fold.run), waits: (node: Talker) => this.budgets.waits(live, node) })
   }
 
   private step(live: Live): { acted: boolean; wake?: number } {
@@ -311,7 +312,7 @@ export class Engine {
       for (let acted = true; acted; ) {
         acted = false
         wake = undefined
-        for (const live of [...this.runs.values()]) {
+        for (const live of [...this.runs.values()].filter((one) => !TERMINAL.has(one.fold.run.status))) {
           const result = this.step(live)
           if (result.wake !== undefined) wake = Math.min(wake ?? result.wake, result.wake)
           const { answer } = this.options
