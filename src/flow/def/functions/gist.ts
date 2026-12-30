@@ -35,13 +35,23 @@ const varies = (word: string) => NUMBER.test(word) || DURATION.test(word) || HEX
 /** An IPv6 or MAC address names a machine, as an IPv4 address does. */
 const address = (word: string) => /^[0-9a-f:.]+$/.test(word) && /[0-9a-f]/.test(word) && (word.includes("::") || word.split(":").length === 8 || /^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(word))
 
+/** The words of a run that holds `:`. An address may follow `name:`; only the last 9 parts can be one. */
+function words(run: string) {
+  if (address(run)) return [run]
+  const parts = run.split(":")
+  for (let i = Math.max(0, parts.length - 9); i < parts.length - 1; i++) {
+    const tail = parts.slice(i).join(":")
+    if (address(tail)) return [...parts.slice(0, i), tail]
+  }
+  return parts
+}
+
 export function gist(text: string): string {
   const plain = text.slice(0, 10_000).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC")
   const kept: string[] = []
   let number = false
   for (const [found] of plain.replace(VARYING, " ").matchAll(WORD)) {
-    const whole = found.replace(/^:(?!:)|(?<!:):$/g, "")
-    for (const word of address(whole) ? [whole] : whole.split(":")) {
+    for (const word of words(found.replace(/^:(?!:)|(?<!:):$/g, ""))) {
       const after = number
       number = false
       if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(word) || address(word)) kept.push(word)
