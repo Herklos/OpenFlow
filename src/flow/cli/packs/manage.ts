@@ -2,13 +2,14 @@
 import { join } from "node:path"
 import { readLock } from "../../packs/lock.ts"
 import { readPack } from "../../packs/manifest.ts"
+import { planWithNeeded } from "../../packs/needs.ts"
 import { apply, changed, planRemove, planUpdate } from "../../packs/plan.ts"
 import { diffOf } from "../../packs/diff.ts"
 import { builtinNames, checkRef, fetchPack } from "../../packs/source.ts"
 import { didYouMean } from "../../def/check.ts"
 import { clean, CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
-import { add, packsDir, report } from "./add.ts"
-import { confirm, showChanges, showPack } from "./show.ts"
+import { add, installedLine, packsDir, report } from "./add.ts"
+import { confirm, showChanges, showParts } from "./show.ts"
 
 function rootOrNone(cwd: string): string | undefined {
   try { return projectRoot(cwd) } catch { return undefined }
@@ -19,7 +20,7 @@ function listPacks(context: Context, json: boolean) {
   const lock = root === undefined ? new Map() : readLock(root)
   if (json) {
     const builtin = builtinNames(packsDir()).map((name) => ({ name, description: readPack(join(packsDir(), name)).manifest.description }))
-    const installed = [...lock].map(([name, one]) => ({ name, version: one.version, source: one.source, ...(one.commit ? { commit: one.commit } : {}) }))
+    const installed = [...lock].map(([name, one]) => ({ name, version: one.version, source: one.source, ...(one.commit ? { commit: one.commit } : {}), ...(one.needs_packs ? { needs_packs: one.needs_packs } : {}) }))
     return context.out(JSON.stringify({ builtin, installed }, null, 2))
   }
   context.out("built in:")
@@ -68,13 +69,12 @@ export const packs: Command = async (context, argv) => {
       const { ref: _, ...bare } = lock.get(one)!.source
       const source = to === undefined ? lock.get(one)!.source : { ...bare, ref: checkRef(to) }
       const pack = fetchPack(source, packsDir(), root)
-      const changes = planUpdate(root, lock, one, pack, source)
-      if (!changed(lock, one, changes)) {
+      const { parts, all: changes } = planWithNeeded(root, packsDir(), lock, pack, (lock, pending) => planUpdate(root, lock, one, pack, source, pending))
+      if (parts.length === 1 && !changed(lock, one, changes)) {
         context.out(`${one} ${oneLine(pack.manifest.version)}: up to date`)
         continue
       }
-      showPack(context, root, projectConfig(root), pack)
-      showChanges(context, changes)
+      showParts(context, root, projectConfig(root), parts)
       if (args.flag("diff")) context.out(clean(diffOf(root, changes)).trimEnd())
       else if (changes.writes.some((w) => w.how !== "create")) context.out("--diff shows the lines that change")
       if (dry) {
@@ -84,6 +84,7 @@ export const packs: Command = async (context, argv) => {
       if (!(await confirm(context, `Update ${one}?`, args.flag("yes")))) continue
       apply(root, changes)
       lock = changes.lock
+      for (const part of parts.slice(0, -1)) context.out(installedLine(part))
       context.out(`updated ${one} to ${oneLine(pack.manifest.version)}`)
       if (changes.writes.some((w) => w.how === "new")) context.out("compare each .new file with yours, take what you want, then delete it")
       report(context, root, changes.writes.map((w) => `.flows/${w.path}`))

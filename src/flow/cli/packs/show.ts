@@ -1,6 +1,7 @@
 // Printing what a pack brings and would change, and asking.
 import { createInterface } from "node:readline/promises"
 import type { Pack } from "../../packs/manifest.ts"
+import type { Part } from "../../packs/needs.ts"
 import type { Changes } from "../../packs/plan.ts"
 import { needsOf, risksOf } from "../../packs/summary.ts"
 import type { FlowsConfig } from "../../types.ts"
@@ -26,6 +27,16 @@ export function showChanges(context: Context, changes: Changes) {
   for (const path of changes.deletes) context.out(`delete    .flows/${path}`)
   for (const { path, why } of changes.kept) context.out(`keep      .flows/${path}: ${why}`)
   for (const { path, why } of changes.conflicts) context.out(`CONFLICT  .flows/${path}: ${why}`)
+}
+
+/** Everything that each pack brings and would write, those it needs first. */
+export function showParts(context: Context, root: string, config: FlowsConfig, parts: Part[]) {
+  const needed = parts.slice(0, -1).map((part) => part.pack.manifest.name)
+  if (needed.length) context.out(`also adds, as ${parts.at(-1)!.pack.manifest.name} builds on ${needed.length > 1 ? "them" : "it"}: ${needed.join(", ")}`)
+  for (const { pack, changes } of parts) {
+    showPack(context, root, config, pack)
+    showChanges(context, changes)
+  }
 }
 
 export const hasTerminal = () => !!process.stdin.isTTY && !!process.stdout.isTTY

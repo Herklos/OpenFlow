@@ -67,16 +67,17 @@ export function PackDetail({ pack, onAdded }: { pack: PackRow; onAdded: () => vo
   const found = useResource<PackPlanPayload>(client, added ? null : `/packs/${encodeURIComponent(pack.name)}/plan`, `${live.flows}`)
   const plan = found.data
   const notes = plan ? [...plan.triggers, ...plan.actions] : []
+  const needs = [...new Map([...pack.needs, ...(plan?.also.flatMap((one) => one.needs) ?? [])].map((need) => [`${need.kind}:${need.name}`, need])).values()]
   return (
     <>
       <dl className="of-pack-parts">
         <Names title="Flows" items={pack.flows} href={added ? (name) => `/flow?name=${encodeURIComponent(name)}` : undefined} />
         <Names title="Records" items={pack.kinds} href={added ? (name) => `/records?kind=${encodeURIComponent(name)}` : undefined} />
         <Names title="Roles" items={pack.roles} />
-        {pack.needs.length ? (
+        {needs.length ? (
           <div>
             <dt>Needs</dt>
-            <dd><ul>{pack.needs.map((need) => (
+            <dd><ul>{needs.map((need) => (
               <li key={`${need.kind}:${need.name}`} className="need"><StateWord mark={need.ok ? "succeeded" : "waiting"} word={need.ok ? `${plainName(need.kind)} ${need.name}` : `${plainName(need.kind)} ${need.name}, to set up`} /><span className="of-note">{need.note}</span></li>
             ))}</ul></dd>
           </div>
@@ -92,6 +93,7 @@ export function PackDetail({ pack, onAdded }: { pack: PackRow; onAdded: () => vo
             <summary>{filesText(plan)}</summary>
             <ul>{plan.files.map((file) => <li key={file.path}><code>.flows/{file.path}</code>{file.state === "new" ? null : <span className="of-note">{file.state === "same" ? "already there" : "yours differs"}</span>}</li>)}</ul>
           </details>
+          {plan.also.length ? <p className="of-note">Also adds: {plan.also.map((one) => one.title).join(", ")}</p> : null}
           <Add pack={pack} plan={plan} onAdded={onAdded} />
         </>
       ) : null}

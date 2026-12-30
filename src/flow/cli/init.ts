@@ -7,16 +7,15 @@ import { sandboxStatus } from "../../sandbox.ts"
 import { applyPlan, planFiles } from "../../install.ts"
 import { boardRoot, isLinkedWorktree } from "../../root.ts"
 import { readLock } from "../packs/lock.ts"
-import { planAdd } from "../packs/plan.ts"
 import { builtinNames, fetchPack } from "../packs/source.ts"
 import { catalogOf } from "../catalog/cache.ts"
 import { CHOICES, oneMakerWords, pickModels, type Choice } from "../catalog/pick.ts"
 import { editModels, hasModels, templateModels, withOneMaker } from "../catalog/write.ts"
 import { loadConfig } from "../def/index.ts"
 import { sandboxAdvice } from "../run/exec/script.ts"
-import { install, packsDir } from "./packs/add.ts"
+import { install, packsDir, planInstall } from "./packs/add.ts"
 import { sayPick } from "./providers/models.ts"
-import { showChanges, showPack } from "./packs/show.ts"
+import { showParts } from "./packs/show.ts"
 import { CliError, packageRoot, parse, USAGE, version, type Command, type Context } from "./common.ts"
 
 export const PLUGIN_PATH = ".opencode/plugins/openflow.js"
@@ -169,11 +168,10 @@ function addBuiltin(context: Context, root: string, name: string) {
   if (lock.has(name)) return context.out(`${name} is already installed: openflow packs update ${name}`)
   const source = { type: "builtin", location: name } as const
   const pack = fetchPack(source, packsDir(), root)
-  const changes = planAdd(root, lock, pack, source, [])
-  showPack(context, root, loadConfig(root).config, pack)
-  showChanges(context, changes)
+  const { parts, all: changes } = planInstall(root, lock, pack, source)
+  showParts(context, root, loadConfig(root).config, parts)
   if (changes.conflicts.length) throw new CliError(`${name} is not installed: see openflow add ${name}`)
-  install(context, root, changes, name)
+  install(context, root, parts, changes)
 }
 
 export const init: Command = async (context, argv) => {
