@@ -11,7 +11,7 @@ The work goes in seven steps.
 3. **Teams, knowledge and quality (0.17, built).**
 4. **Proven on real work (0.18 to 0.22):** documents, messages, personal data, limits, contacts, repeats and caps that stop in time are built, and one provider has run for real. Other providers, macOS, and OpenFlow building its own features through its own flows are left (A, B and C below).
 5. **Away from the desk:** phone, pairing, push, a safe entry from outside.
-6. **More than one person (0.24):** sign-in, who may answer what, comments.
+6. **More than one person:** sign-in, who may answer what, comments.
 7. **Stable (1.0):** migration from `.board`, a fixed format, a public list of packs.
 
 ## In this order
@@ -21,14 +21,13 @@ Forty tasks of accounting, support, development, operations, product and project
 | | Part | What you get | State |
 | --- | --- | --- | --- |
 | 1 | Waiting for something outside | A run waits for a reply, a payment, a finished build or a resolved alert, with a time limit. A flow starts when a record changes, such as a card moved to Approved | built in 0.23 |
-| 2 | Sign-ins that renew themselves (OAuth) | Connections to services whose tokens expire, then ready-made ones for mail, calendar, GitHub and Jira | next |
-| 3 | Office files as people have them | Write Excel, fill in a Word or Excel template, read XML as data, choose encoding, date format and header row | |
-| 4 | Webhooks of real services | The signature of GitHub, form posts, and a safe way in from the internet, written down | |
-| 5 | Work on a chosen branch or another repository | A worktree from any branch or repository, and a named secret for a script | |
-| 6 | Sending files | An upload in a web request, an attachment to a mail draft | |
-| 7 | More than one person (0.24) | Each answers their own questions, and some approvals need two | |
+| 2 | Work on a chosen branch or another repository | A worktree from any branch or repository, and a named secret for a script | next |
+| 3 | Sending files | An upload in a web request, an attachment to a mail draft | |
+| 4 | More than one person | Each answers their own questions, and some approvals need two | |
 
-Beside them, the packs: accounting (matching a bank statement, expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), GitHub (review a pull request, follow checks, fix a red build, sort issues), operations (an alert opens an incident, repeats are grouped, resolved closes it; watch a release and roll back) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, copying a file, reading all the pages of a list, two alerts that say the same.
+Left out for now, since the work stays free of outside services: sign-ins that renew themselves (OAuth) with ready-made connections for mail, calendar and code hosts; webhooks in the form each service sends them; and office files as people have them (writing Excel, filling in a Word or Excel template, XML as data, encodings and date formats).
+
+Beside them, packs that need no outside service: accounting (expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), operations (an alert opens an incident, repeats are grouped, resolved closes it) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, copying a file, reading all the pages of a list, two alerts that say the same.
 
 The phone (K below) is built beside this and goes into a release once it was tried on a real one. Releases before that leave it out.
 
