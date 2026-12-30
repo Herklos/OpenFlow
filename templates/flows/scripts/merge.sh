@@ -21,8 +21,9 @@ if git show-ref --verify --quiet "refs/remotes/$BASE"; then
   echo "'$BASE' is the branch of a remote: make a local branch of it and merge $COMMIT there by hand" >&2
   exit 1
 fi
-# OpenBoard, in the same project, writes its log whenever opencode runs.
-if ! git diff --quiet -- . ':(exclude).board/log' || ! git diff --cached --quiet; then
+# OpenBoard, in the same project, writes its log whenever opencode runs, and flows and people write records at
+# any time. A commit that changes .flows/ is refused below, so a merge never touches them.
+if ! git diff --quiet -- . ':(exclude).board/log' ':(exclude).flows/records' || ! git diff --cached --quiet; then
   echo "the checkout has uncommitted changes: commit or stash them and retry" >&2
   exit 1
 fi

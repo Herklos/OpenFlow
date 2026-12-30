@@ -3,7 +3,8 @@ set -eu
 fail() { echo "$1" >&2; exit 1; }
 git check-ref-format "refs/tags/$VERSION" || fail "not a valid tag name: $VERSION"
 git rev-parse --verify --quiet "refs/tags/$VERSION" >/dev/null && fail "the tag $VERSION already exists"
-git diff --quiet && git diff --cached --quiet || fail "the checkout has uncommitted changes"
+# The log of OpenBoard and the records change while flows run: they do not hold a release up.
+git diff --quiet -- . ':(exclude).board/log' ':(exclude).flows/records' && git diff --cached --quiet || fail "the checkout has uncommitted changes"
 head=$(git rev-parse HEAD)
 # The check's own output goes to a file: stderr is kept for the commit id.
 log=$(mktemp)

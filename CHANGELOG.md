@@ -13,6 +13,7 @@
 - On a phone the button that adds a step no longer covers the second line of the step above it.
 - When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
 - `openflow retry --accept` was refused while a host was running.
+- A changed record that is not committed no longer stops the merge of `build-task` or the checks of `release`. Changes to other files still do.
 - The journal of a run says who cancelled, paused, resumed or retried it, and `status` and the page who cancelled it.
 - A webhook call that is refused says why in the log of the host: no such flow, a flow with errors, no webhook trigger, a secret that is not set, or a signature that does not fit. It blamed the signature for most of them. The caller still learns nothing.
 - An answer the owner agent gives with `flow_decide` can say which question it read (`since`), and is refused when another is asked by now.
