@@ -37,9 +37,9 @@ function address(to: Json, from: URL, first: Ready): URL {
   try { url = new URL(to, from) } catch { return refuse("is not a valid address") }
   if (url.protocol !== "http:" && url.protocol !== "https:") refuse("must be http or https")
   if (url.username || url.password) refuse("must not hold a user or password")
-  // Without headers, the origin a redirect led to is as good as the first: nothing goes along.
-  if (url.origin !== first.url.origin && (Object.keys(first.headers).length || url.origin !== from.origin)) {
-    refuse(`is on ${url.origin}: ${first.connection ? "a connection stays on its own origin" : "pages stay on the origin of the first address, so that headers never go elsewhere"} (${first.url.origin})`)
+  // Also when a redirect led elsewhere and no header would go along: the rule is one a reader can rely on.
+  if (url.origin !== first.url.origin) {
+    refuse(`is on ${url.origin}: ${first.connection ? "a connection stays on its own origin" : "pages stay on the origin of the first address"} (${first.url.origin})`)
   }
   url.hash = ""
   return url

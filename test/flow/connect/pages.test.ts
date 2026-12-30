@@ -108,10 +108,11 @@ test("a list that cannot be read whole fails", async () => {
 })
 
 test("headers and secrets stay on the origin of the first address", async () => {
-  const other = await server((_, res) => json(res, { items: ["other"] }))
+  const other = await server((seen, res) => json(res, { items: ["other"], ...(seen.url === "/led-to" ? { next: "led-next" } : {}) }))
   const api = await server((seen, res) => {
     if (seen.url.endsWith("/away")) return void json(res, { items: [], next: `${other.url}/steal` })
     if (seen.url.endsWith("/moved")) return void res.writeHead(302, { location: `${other.url}/moved-to` }).end()
+    if (seen.url.endsWith("/led")) return void res.writeHead(302, { location: `${other.url}/led-to` }).end()
     // The server echoes the key in its next address, as some do.
     if (seen.url.endsWith("/echo")) return void json(res, { items: [seen.headers.authorization], next: `echo?k=${SECRET}` })
     json(res, { items: ["end"] })
@@ -122,6 +123,7 @@ test("headers and secrets stay on the origin of the first address", async () => 
     headed: node(`url: "${api.url}/away", headers: { x-key: "\${{ secret.key }}" }`),
     bare: node(`url: "${api.url}/away"`),
     moved: node(`url: "${api.url}/moved"`),
+    led: node(`url: "${api.url}/led"`),
     echo: node(`connection: api, url: /echo`),
   }, config(api.url))
   for (const name of ["connected", "headed", "bare"]) {
@@ -131,6 +133,11 @@ test("headers and secrets stay on the origin of the first address", async () => 
   }
   assert.equal(other.requests.length, 0)
   assert.equal((await run("moved")).status, "succeeded")
+  // One answer may be redirected, as any GET; a next page there is refused, also without headers.
+  const led = await run("led")
+  assert.equal(led.error?.code, "bad_url")
+  assert.match(led.error!.message, /the address of the next page is on .*origin of the first address/)
+  assert.deepEqual(other.requests.map((r) => r.url), ["/moved-to", "/led-to"])
   const echo = await run("echo")
   assert.equal(echo.status, "succeeded")
   assert.equal(api.requests.at(-1)!.url, `/v1/echo?k=${SECRET}`)
