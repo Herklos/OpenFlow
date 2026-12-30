@@ -2,16 +2,34 @@ version: 1
 title: Check OpenFlow
 description: Type checks, size limits and the OpenFlow tests, side by side. No model.
 inputs:
-  parts: { type: json, default: [app, cli, def, edit, host, providers, replay, run, stats, templates, testing, web], description: Folders under test/flow }
+  parts: { type: json, default: [], description: 'Folders under test/flow, such as ["files","people"]; all of them when empty' }
 defaults:
   # The tests start sandboxes, browsers and servers of their own.
   script: { sandbox: false, timeout: 10m, on_interrupt: rerun }
 nodes:
   types: { type: script, run: npx tsc -p tsconfig.src.json && npx tsc -p apps/openflow/tsconfig.json --noEmit }
   size: { type: script, run: npm run -s lint }
+  folders:
+    type: script
+    env: { PARTS: "{{ json(inputs.parts) }}" }
+    output_as: json
+    output: { type: array, items: { type: string } }
+    run: |
+      node --input-type=module -e '
+      import { readdirSync } from "node:fs"
+      const stop = (why) => { console.error(why); process.exit(1) }
+      const tests = readdirSync("test/flow", { recursive: true }).filter((file) => file.endsWith(".test.ts"))
+      const loose = tests.filter((file) => !file.includes("/"))
+      if (loose.length) stop("not in a folder, so never run here: " + loose.join(", "))
+      const all = [...new Set(tests.map((file) => file.split("/")[0]))].sort()
+      const asked = JSON.parse(process.env.PARTS)
+      const unknown = asked.filter((part) => !all.includes(part))
+      if (unknown.length) stop("no tests in test/flow/" + unknown.join(", test/flow/") + "; there are: " + all.join(", "))
+      console.log(JSON.stringify(asked.length ? asked : all))
+      '
   tests:
     type: script
-    for_each: { items: inputs.parts, max_parallel: 3 }
+    for_each: { items: nodes.folders.output, max_parallel: 3 }
     env: { PART: "{{ item }}" }
     run: node --test --test-concurrency=2 "test/flow/$PART/**/*.test.ts"
-edges: []
+edges: [ folders -> tests ]
