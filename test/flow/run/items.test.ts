@@ -1,8 +1,11 @@
 // for_each with `key`, `needs` and `on_error`, `loop.renew`, and old journals.
 import assert from "node:assert/strict"
+import { mkdirSync } from "node:fs"
 import { test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
 import { foldRun } from "../../../src/flow/run/fold.ts"
+import { runDir } from "../../../src/flow/run/journal.ts"
+import { freeRunId } from "../../../src/flow/run/live.ts"
 import type { FlowDef, FlowEvent, Json } from "../../../src/flow/types.ts"
 import { agent, finished, project, start, until } from "./helpers.ts"
 
@@ -164,4 +167,12 @@ test("an item whose `when` is false is skipped with a null output, and what need
   const none = await finished(engine, await start(engine, "f", { list: list({ a: [] }) }))
   assert.equal(none.status, "succeeded")
   assert.deepEqual(none.nodes.work!.output, [null])
+})
+
+test("a run never takes the id of another", () => {
+  const p = project({})
+  const now = new Date("2026-01-02T03:04:05Z")
+  mkdirSync(runDir(p.root, "r-20260102-030405-aaaa"), { recursive: true })
+  const drawn = ["aaaa", "aaaa", "bbbb"]
+  assert.equal(freeRunId(p.root, now, () => drawn.shift()!), "r-20260102-030405-bbbb")
 })

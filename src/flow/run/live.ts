@@ -1,11 +1,13 @@
 // A run the engine holds open, and what the engine's parts need from it.
+import { randomBytes } from "node:crypto"
+import { existsSync } from "node:fs"
 import type { Talker } from "../talk/node.ts"
 import type { DryRun } from "../dry/types.ts"
 import type { AgentProvider, FlowNode, FlowsConfig, RunState } from "../types.ts"
 import type { Outcome } from "./exec/outcome.ts"
 import type { Answerer } from "../rules/answer.ts"
 import type { Fold } from "./fold.ts"
-import type { Journal } from "./journal.ts"
+import { runDir, type Journal } from "./journal.ts"
 import type { Scope } from "./scope.ts"
 
 export type Job = { controller: AbortController; done: Promise<void>; /** A cap was passed: how the attempt ends when it has stopped. */ stop?: { why: string; doing?: string } }
@@ -73,4 +75,12 @@ export const jobKey = (p: Position) => `${p.node}/${p.visit}/${p.index ?? ""}/${
 export function newRunId(now: Date, random: string): string {
   const s = now.toISOString().replace(/[-:]/g, "")
   return `r-${s.slice(0, 8)}-${s.slice(9, 15)}-${random}`
+}
+
+/** An id no run has: two that start in one second can draw the same four digits, and would share a journal. */
+export function freeRunId(root: string, now: Date, draw = () => randomBytes(2).toString("hex")): string {
+  for (;;) {
+    const id = newRunId(now, draw())
+    if (!existsSync(runDir(root, id))) return id
+  }
 }
