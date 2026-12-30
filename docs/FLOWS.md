@@ -20,7 +20,7 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 | `.flows/rules.yaml` | rules that answer questions, see Rules that answer | yes |
 | `.flows/packs.lock` | the installed packs and the hash of each of their files, see Packs | yes |
 | `.flows/runs/<run-id>/events.ndjson` | hash-chained journal of one run, the source of truth | no |
-| `.flows/runs/<run-id>/nodes/<node>/<visit>[.<index>]/` | `prompt.md`, `output.json`, `log.txt` | no |
+| `.flows/runs/<run-id>/nodes/<node>/<visit>[.<index>]/` | `prompt.md` (the role and `system` text first, when there is one), `output.json`, `log.txt` | no |
 | `.flows/inbox/` | gestures waiting for the host | no |
 | `.flows/state/` | what triggers have seen, what notifications and digests were sent, the service log, and what flows keep (`state/flows/<flow>.json`) | no |
 | `.flows/.lock` | the one process that runs flows | no |
@@ -128,7 +128,7 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 
 | Function | Gives |
 | --- | --- |
-| `sum(list)`, `avg(list)`, `min(list or a, b, ...)`, `max(...)` | nulls are left out; `avg`, `min` and `max` of nothing are `null`; `min` and `max` also take texts |
+| `sum(list)`, `avg(list)`, `min(list or a, b, ...)`, `max(...)` | nulls are left out; `sum`, `avg`, `sum_of` and `totals` add decimals as they are written, so `sum([0.1, 0.2])` is `0.3` and two sides of an account can be compared with `==`; `avg`, `min` and `max` of nothing are `null`; `min` and `max` also take texts |
 | `round(x, places)`, `abs(x)`, `number(text)` | `round` goes half away from zero, 0 to 10 places; `number` of empty text is `null` |
 | `pluck(list, key)`, `where(list, key, value)`, `sort_by(list, key)`, `group_by(list, key)` | `key` may be a dotted path; `group_by` gives a map of lists; `sort_by` without a key sorts the items, nulls last |
 | `sum_of(rows, 'qty * price')` | the sum of an expression over the rows, which names their keys (`fields.party`); rows where it gives nothing are left out, a text is an error (`number()`). The expression reads nothing but the row, and takes no `sum_of`, `range` or `matches` |

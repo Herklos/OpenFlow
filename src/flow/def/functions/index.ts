@@ -6,6 +6,7 @@ import type { Json } from "../../types.ts"
 import { equal, format, isObject, member } from "../expr-eval.ts"
 import { ExprError } from "../expr-tokens.ts"
 import { isZone, zoneOf, zoneProblem } from "../../time/zone.ts"
+import { add, round, tidy } from "./add.ts"
 import { clockOf } from "./clock.ts"
 import { matches } from "./matches.ts"
 import { lines, docText, mdTable, money, totals, xmlText } from "./text.ts"
@@ -74,15 +75,6 @@ function extreme(fn: "min" | "max", args: Json[]): Json {
   return items.reduce<Json>((best, item) => (best === null || compare(item, best) * sign > 0 ? item : best), null)
 }
 
-/** Half away from zero, on the decimal digits, so that 1.005 gives 1.01. */
-function round(x: number, digits: number): number {
-  const shift = (value: number, by: number) => {
-    const [mantissa, exponent = "0"] = String(value).split("e")
-    return Number(`${mantissa}e${Number(exponent) + by}`)
-  }
-  return Math.sign(x) * shift(Math.round(shift(Math.abs(x), digits)), -digits)
-}
-
 const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
 
 function toNumber(value: Json): Json {
@@ -130,10 +122,10 @@ function groups(items: Json[], key: Json): Json {
 }
 
 const FUNCTIONS: Record<string, (args: Json[], scope: object) => Json> = {
-  sum: ([x]) => finite(numbers("sum", x!).reduce((total, n) => total + n, 0)),
+  sum: ([x]) => finite(add(numbers("sum", x!))),
   avg: ([x]) => {
     const all = numbers("avg", x!)
-    return all.length ? finite(all.reduce((total, n) => total + n, 0) / all.length) : null
+    return all.length ? finite(tidy(add(all) / all.length)) : null
   },
   min: (args) => extreme("min", args),
   max: (args) => extreme("max", args),

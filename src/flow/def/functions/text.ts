@@ -3,16 +3,20 @@ import type { Json } from "../../types.ts"
 import { currencyOf } from "../value/unit.ts"
 import { format, isObject } from "../expr-eval.ts"
 import { ExprError } from "../expr-tokens.ts"
+import { add, round } from "./add.ts"
 import { formatDate, parseWhen } from "./dates.ts"
 
 const MAX_TEXT = 4 * 1024 * 1024
 const CURRENCY = /^[A-Z]{3}$/
 
+/** Two, unless the currency has others: none for JPY, three for KWD. */
+const decimalsOf = (code: string): number => (CURRENCY.test(code) ? new Intl.NumberFormat("en-US", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits : undefined) ?? 2
+
 /** `1,234.50 EUR`, with the decimals the currency has. What is not a code, which an agent may give, follows as written. */
 export function money(amount: number, currency: Json): string {
   const given = currency === null ? "" : format(currency).trim()
   const code = /^[A-Za-z]{3}$/.test(given) ? given.toUpperCase() : ""
-  const digits = (code ? new Intl.NumberFormat("en-US", { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits : undefined) ?? 2
+  const digits = decimalsOf(code)
   const text = new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)
   return code || given ? `${text} ${code || given.slice(0, 20)}` : text
 }
@@ -24,16 +28,17 @@ export const xmlText = (value: Json): string => format(value).toWellFormed().rep
 
 /** The sum of the amounts in each currency, in the order they come: unlike ones are never added together. */
 export function totals(items: Json[], amount: (item: Json) => Json, currency: (item: Json) => Json, instead: string): Json[] {
-  const found = new Map<string, { sum: number; count: number }>()
+  const found = new Map<string, number[]>()
   for (const item of items) {
     const value = amount(item)
     if (value === null || value === "") continue
     if (typeof value !== "number") throw new ExprError(`totals() needs numbers to add, got ${JSON.stringify(value).slice(0, 60)}`)
     const code = currencyOf(currency(item)) || instead
-    const one = found.get(code) ?? { sum: 0, count: 0 }
-    found.set(code, { sum: one.sum + value, count: one.count + 1 })
+    const amounts = found.get(code)
+    if (amounts) amounts.push(value)
+    else found.set(code, [value])
   }
-  return [...found].map(([code, { sum, count }]) => ({ currency: code, amount: Math.round(sum * 100) / 100, count }))
+  return [...found].map(([code, amounts]) => ({ currency: code, amount: round(add(amounts), Math.max(2, decimalsOf(code))), count: amounts.length }))
 }
 
 const PLACEHOLDER = /\{(\.|[A-Za-z_][A-Za-z0-9_.-]*)(?::(date|time|xml|money(?: +[A-Za-z_][A-Za-z0-9_.-]*)?))?(?:\|([^{}|\r\n]*))?\}/g

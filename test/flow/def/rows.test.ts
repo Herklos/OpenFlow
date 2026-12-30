@@ -14,6 +14,24 @@ test("sum_of adds an expression over the keys of each row and leaves out what gi
   assert.equal(sum("qty", []), 0)
 })
 
+test("amounts add up as they are written", () => {
+  const say = (text: string, scope = {}) => evaluate(text, scope)
+  assert.equal(say("sum(x)", { x: [0.1, 0.2] }), 0.3)
+  assert.equal(say("sum(debit) == sum(credit)", { debit: [1200.1, 33.2, 0.07], credit: [1233.37] }), true)
+  assert.equal(say("sum(x)", { x: Array.from({ length: 10_000 }, () => 0.01) }), 100)
+  assert.equal(say("sum(x)", { x: [12345678901234.56, 0.01] }), 12345678901234.57)
+  assert.equal(say("sum(x)", { x: [1e21, 1, -1e21] }), 1)
+  assert.equal(say("sum(x)", { x: [-0.3, 0.1, 0.2] }), 0)
+  assert.equal(say("sum(x)", { x: [1e-12, 2e-12] }), 3e-12)
+  assert.equal(say("sum(x)", { x: [9007199254740991, 0] }), 9007199254740991)
+  assert.equal(say("sum(x)", { x: [1e308, 1e308] }), null)
+  // Thirds have no last digit: they still make a whole.
+  assert.equal(say("sum(x)", { x: [1 / 3, 1 / 3, 1 / 3] }), 1)
+  assert.equal(say("avg(x)", { x: [0.1, 0.1, 0.1] }), 0.1)
+  assert.equal(say("avg(x)", { x: [1, 0, 0] }), 1 / 3)
+  assert.equal(sum("qty * price", [{ qty: 3, price: 0.1 }, { qty: 1, price: 0.7 }]), 1)
+})
+
 test("a key of a row never stands for a function, a name outside or a prototype", () => {
   assert.equal(sum("round(round, 0) + len(len)", [{ round: 1.4, len: "ab" }]), 3)
   // Neither the scope of the flow nor anything inherited is a name of a row.

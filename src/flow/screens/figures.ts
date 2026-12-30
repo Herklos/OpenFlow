@@ -1,4 +1,5 @@
 // The figures screen: numbers over the records of one kind, and the same number per group or period.
+import { add, round } from "../def/functions/add.ts"
 import { isDateField } from "../def/domain/figures.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { refsOf } from "../records/links.ts"
@@ -17,7 +18,6 @@ export const GROUPS_MAX = 20
 type FiguresScreen = Screen & { type: "figures" }
 
 const valueOf = (record: StoredRecord, name: string): Json => recordView(record)[name] ?? null
-const round = (value: number) => Math.round(value * 100) / 100
 const sentence = (name: string) => `${name[0]!.toUpperCase()}${name.slice(1).replace(/_/g, " ")}`
 /** A choice as words, as the page writes it: `to_pay` reads "To pay", `sev1` stays. */
 const choice = (value: string) => (/^[a-z]+([_-][a-z]+)*$/.test(value) ? sentence(value) : value)
@@ -41,10 +41,10 @@ export function measured(def: KindDef, records: StoredRecord[], { as, of }: Meas
     return (as === "min" ? days[0] : days.at(-1)) ?? null
   }
   const numbers = records.map((r) => valueOf(r, of)).filter((v): v is number => typeof v === "number" && Number.isFinite(v))
-  const sum = numbers.reduce((a, b) => a + b, 0)
-  if (as === "sum") return round(sum)
+  const sum = add(numbers)
+  if (as === "sum") return round(sum, 2)
   if (!numbers.length) return null
-  if (as === "average") return round(sum / numbers.length)
+  if (as === "average") return round(sum / numbers.length, 2)
   return as === "min" ? Math.min(...numbers) : Math.max(...numbers)
 }
 

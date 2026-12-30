@@ -76,6 +76,8 @@ test("totals() and xml()", () => {
   const rows = [{ f: { a: 0.1, c: "USD" } }, { f: { a: 0.2, c: "usd" } }, { f: { a: 5, c: null } }, { f: { a: null, c: "GBP" } }]
   assert.deepEqual(evaluate("totals(rows, 'f.a', 'f.c', 'EUR')", { rows }), [{ currency: "USD", amount: 0.3, count: 2 }, { currency: "EUR", amount: 5, count: 1 }])
   assert.equal(evaluate("lines(totals(rows, 'f.a', 'f.c', 'EUR'), '{amount:money currency}')", { rows }), "0.30 USD\n5.00 EUR")
+  // A currency with three decimals keeps them.
+  assert.deepEqual(evaluate("totals(rows, 'a', 'c')", { rows: [{ a: 1.255, c: "KWD" }, { a: 0.1, c: "KWD" }, { a: 1.005, c: "EUR" }] }), [{ currency: "KWD", amount: 1.355, count: 2 }, { currency: "EUR", amount: 1.01, count: 1 }])
   assert.deepEqual(evaluate("totals(none, 'a', 'c')", { none: null }), [])
   assert.throws(() => evaluate("totals([{'a': 'x'}], 'a', 'c')", {}))
   assert.equal(evaluate("xml(x)", { x: "Brown & Sons <\"Ltd\"> 'é\u0001" }), "Brown &amp; Sons &lt;&quot;Ltd&quot;&gt; &apos;é")

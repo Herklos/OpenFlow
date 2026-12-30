@@ -4,6 +4,7 @@ import { linkSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { didYouMean } from "../def/check.ts"
 import { equal } from "../def/expr-eval.ts"
+import { add as sumOf } from "../def/functions/add.ts"
 import type { Json, KindDef, LoadedKind } from "../types.ts"
 import { checkValue, isBlank, isEmpty, linksOf, RECORD_ID } from "./fields.ts"
 import { forgottenIds } from "./forgotten.ts"
@@ -264,9 +265,6 @@ export function addNote(writer: Writer, kind: string, id: string, text: Json | u
 export type AddMark = { id: string; before: string }
 export type AddOnce = { source: Source; since: number; mark?: AddMark; note: (mark: AddMark) => void }
 
-/** 0.1 + 0.2 is 0.3 here. */
-const sum = (a: number, b: number) => Number((a + b).toPrecision(15))
-
 function written(writer: Writer, kind: string, id: string, { source, since }: AddOnce): boolean {
   return readLog(writer.root, kind, id).entries.some(({ type, source: s }) =>
     type === "changed" && s && (source.via ? s.via === source.via : s.run === source.run) && s.node === source.node && s.index === source.index && s.visit >= since && s.visit <= source.visit)
@@ -287,7 +285,7 @@ export function addToRecord(writer: Writer, kind: string, id: string, add: Recor
     const old = record.fields[name] ?? 0
     if (typeof amount !== "number" || !Number.isFinite(amount)) throw new RecordError("invalid_fields", `\`add.${name}\` needs a number, not ${JSON.stringify(amount)?.slice(0, 60)}`)
     if (typeof old !== "number") throw new RecordError("invalid_fields", `${id} has ${JSON.stringify(old)?.slice(0, 60)} in "${name}", which is not a number: put it right first`)
-    fields[name] = sum(old, amount)
+    fields[name] = sumOf([old, amount])
     const outside = addProblem(id, name, def.fields[name] ?? {}, old, amount, fields[name] as number)
     if (outside) throw new RecordError("out_of_range", outside, name)
   }

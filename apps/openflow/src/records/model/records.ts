@@ -1,6 +1,7 @@
 // What the record views work out before they draw: columns, branches, days and moves. Pure.
 import type { FieldSpec, Gesture, InputSpec, Json, KindDef, RecordView } from "../../../../../src/flow/types.ts"
 import type { RecordRef, RecordsPayload, ScreenPayload } from "../../../../../src/flow/web/contract.ts"
+import { add, round } from "../../../../../src/flow/def/functions/add.ts"
 import { byUnit } from "../../../../../src/flow/def/value/unit.ts"
 import { plainName, valueText } from "../../data/format.ts"
 import { localDay } from "../../views/model/calendar.ts"
@@ -97,8 +98,8 @@ export const isMoney = (kind: KindDef, name: string): boolean => {
 export function totalText(kind: KindDef, name: string, records: RecordRow[]): string | undefined {
   if (!records.some((record) => typeof fieldValue(record, name) === "number")) return
   return byUnit(kind, name, records).map((one) => {
-    const sum = one.records.reduce((all, record) => { const value = fieldValue(record, name); return all + (typeof value === "number" ? value : 0) }, 0)
-    return valueText(Math.round(sum * 100) / 100, { ...fieldSpec(kind, name) as InputSpec, unit: one.unit }).replace(/\.00(?!\d)/, "")
+    const amounts = one.records.map((record) => fieldValue(record, name)).filter((value) => typeof value === "number")
+    return valueText(round(add(amounts), 2), { ...fieldSpec(kind, name) as InputSpec, unit: one.unit }).replace(/\.00(?!\d)/, "")
   }).join(" and ")
 }
 
