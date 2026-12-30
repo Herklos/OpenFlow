@@ -156,6 +156,28 @@ After 0.24.0 the whole program was used again, on Linux with the mock provider: 
 | The lines of a list of scripts are shown as `{"stdout":"TAP version 13…` | Nobody can read which folder passed | Open: the words of the script, with the name of the item |
 | `gate` checks OpenFlow only | A size limit of OpenBoard's page and a script of the release broke, and only the whole suite saw it | Open: an input that runs the whole suite in parts |
 
+Then two releases of seven tasks each were run as a chain of flows, with a stand-in for the model. The faults it showed were built with `build-task`, from a project beside this one, with an agent at the desk in place of the two models. Fixed since:
+
+| Problem | Effect | Fix |
+| --- | --- | --- |
+| Eight `record` triggers in a chain were the end, whatever the work was | The fifth of seven tasks never started | Eight for the same record; work that moves on goes on |
+| A refused start was only in the log of the host | Work stood still and `needs`, `status` and `doctor` said that all was well | Listed there and on the page, with the way to start it |
+| A changed record counted as an uncommitted change | A finished and approved task could not be merged, and no release checked | Records are left out, as OpenBoard's log is |
+| `openflow run` in a worktree ran the main checkout | A check that said nothing of the worktree it was started in | `run`, `up` and `web` say so |
+| The map of a domain left out `record` triggers | Flows that make up one line were drawn apart | A line for each kind that is handed on |
+| A test of the scripts took a setting from the run it was tested by | It failed only inside `build-task` | It has its own |
+
+Found by the same work and still open:
+
+| Gap | What it costs |
+| --- | --- |
+| The check runs on the files of the worktree, the merge takes the commit | A file changed after the commit step is tested and is not in what is merged. It happened once, and only a look at the commit showed it |
+| `independent_of` believes the model named in the config | A `command` provider with one program behind both names passes as two families, and `status` names models that did not answer |
+| A step cannot be handed to a person or an agent that is already at work: it took a command provider that waits for a file | A script for each project |
+| The commit message is the first 72 characters of the task | A longer first line is cut in the middle of a word |
+| Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
+| A flow cannot read what a run cost, and `openflow test` starts no triggers | A line of flows cannot stop itself at a price, and can only be tried with a host |
+
 ## The plan by area
 
 ### Engine and flow format
