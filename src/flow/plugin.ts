@@ -102,7 +102,7 @@ export default {
       },
       {
         name: "flow_decide", description: "Answer a node that waits for a person. Owner agent only, and only as the owner said.",
-        input: obj({ run: str("Run id"), node: str("Node id"), choice: str("One of the node's options"), note: str("Why"), fields: { type: "object" }, index: { type: "integer", minimum: 0 } }, ["run", "node", "choice"]),
+        input: obj({ run: str("Run id"), node: str("Node id"), choice: str("One of the node's options"), note: str("Why"), since: str("`since` of the question as flow_needs gave it: if it asks something else by now, the answer is refused"), fields: { type: "object" }, index: { type: "integer", minimum: 0 } }, ["run", "node", "choice"]),
         run: async (i, c) => {
           await owner("flow_decide", c)
           const node = findRun(root, i.run).nodes[i.node]
@@ -110,7 +110,7 @@ export default {
           const options = node.request.options.map((o) => o.id)
           if (!options.includes(i.choice)) throw refusal("bad_choice", `choose one of: ${options.join(", ")}`)
           writeGesture(root, {
-            type: "decide", run: i.run, node: i.node, choice: i.choice, by: "owner_agent",
+            type: "decide", run: i.run, node: i.node, choice: i.choice, by: "owner_agent", ...(i.since ? { since: i.since } : {}),
             ...(i.index !== undefined ? { index: i.index } : {}), ...(i.note ? { note: i.note } : {}), ...(i.fields ? { fields: i.fields } : {}),
           })
           return { queued: true }
@@ -121,7 +121,7 @@ export default {
         run: async (i, c) => {
           await owner("flow_cancel", c)
           findRun(root, i.run)
-          writeGesture(root, { type: "cancel", run: i.run, ...(i.note ? { note: i.note } : {}) })
+          writeGesture(root, { type: "cancel", run: i.run, by: "owner_agent", ...(i.note ? { note: i.note } : {}) })
           return { queued: true }
         },
       },

@@ -74,7 +74,11 @@ test("gestures written by the tools drive a real run", async (t) => {
   const decide = { run: started.run, node: "ask", choice: "approve" }
   await assert.rejects(use("flow_decide", decide), /owner_only/)
   await assert.rejects(use("flow_decide", { ...decide, choice: "maybe" }, { agent: "owner" }), /bad_choice/)
-  await use("flow_decide", decide, { agent: "owner" })
+  await use("flow_decide", { ...decide, since: "2020-01-01T00:00:00.000Z" }, { agent: "owner" })
+  const stale = inbox().sort().at(-1)!
+  const old = await engine.apply(JSON.parse(readFileSync(join(root, ".flows", "inbox", stale), "utf8")) as Gesture)
+  assert.equal(old.ok ? "ok" : old.error, "stale")
+  await use("flow_decide", { ...decide, since: needs[0].since }, { agent: "owner" })
   await take(inbox().sort().at(-1)!)
   assert.equal((await use("flow_runs")).runs[0].status, "succeeded")
   await assert.rejects(use("flow_status", { run: "../x" }), /unknown_run/)
