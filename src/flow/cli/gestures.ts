@@ -4,6 +4,7 @@ import { gestureResult, sendGesture } from "../host/inbox.ts"
 import { notOffered } from "../records/inputs.ts"
 import { checkFields } from "../run/exec/human.ts"
 import { readNeeds, readRun } from "../run/index.ts"
+import { acceptable, onward, unchanged, type World } from "../run/items/onward.ts"
 import { resendLine, resends, retryPlan } from "../run/items/resend.ts"
 import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
@@ -117,10 +118,18 @@ function refusal(run: RunState, type: Control, node?: string): string | undefine
   if (type === "resume" && run.status !== "paused") return `run ${run.id} is not paused (it is ${run.status})`
 }
 
+/** What a retry goes on with, where that is not what one would expect. */
+function* retryNotes(world: World, run: RunState, reset: string[], all: boolean): Generator<string> {
+  if (!unchanged(world, run)) yield `${run.flow} has changed since ${run.id} was started, and a retry goes on with the flow, the prompts and the models as they were then. openflow run ${run.flow} takes the new ones`
+  const { runs, changed } = onward(world, run, reset, all)
+  for (const [node, called] of Object.entries(runs)) for (const id of Object.values(called)) yield `${node} goes on in ${id}${world.read(id)?.error?.node ? ` at ${world.read(id)!.error!.node}` : ""}: the steps before are kept. --all starts it again`
+  for (const child of changed) yield `${child.parent!.node} starts again from its first step: ${child.flow} has changed since`
+}
+
 const DONE: Record<Control, string> = { cancel: "cancelled", pause: "paused", resume: "resumed", retry: "retrying" }
 
 const control = (type: Control): Command => async (context, argv) => {
-  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}), ...(type === "retry" ? { all: "boolean" as const, yes: "boolean" as const } : {}) }
+  const spec = { detach: "boolean" as const, ...(type === "cancel" ? { note: "string" as const } : {}), ...(type === "retry" ? { all: "boolean" as const, yes: "boolean" as const, accept: "boolean" as const } : {}) }
   const args = parse(argv, spec, 1, type === "retry" ? 2 : 1, USAGE[type])
   const root = projectRoot(context.cwd)
   const [ref, node] = args.args as [string, string | undefined]
@@ -130,16 +139,21 @@ const control = (type: Control): Command => async (context, argv) => {
   const note = type === "cancel" ? args.text("note") : undefined
   const all = type === "retry" && args.flag("all")
   const yes = type === "retry" && args.flag("yes")
+  const accept = type === "retry" && args.flag("accept")
+  const world: World = { root, config: projectConfig(root), read: (id) => readRun(root, id) }
+  const taken = accept ? acceptable(world, run, node) : undefined
+  if (taken && "error" in taken) throw new CliError(taken.error)
   if (type === "retry" && ["succeeded", "failed", "cancelled"].includes(run.status)) {
     const plan = retryPlan(run, node)
-    const writes = "error" in plan ? [] : resends((id) => readRun(root, id), run, plan.reset, all)
+    const writes = "error" in plan ? [] : resends(world, run, plan.reset, all)
     if (writes.length) {
       context.out([yes ? "sending again:" : "this retry would send again what the run already sent:", ...writes.map((w) => `  ${resendLine(w)}`)].join("\n"))
       if (!yes) throw new CliError("nothing was retried. Check what the service did with these, then repeat with --yes to send them again")
     }
+    for (const line of "error" in plan ? [] : retryNotes(world, run, plan.reset, all)) context.err(line)
   }
-  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(all ? { all: true } : {}), ...(yes ? { resend: true } : {}) } as Owned
-  const done = `${run.id} ${DONE[type]}`
+  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(all ? { all: true } : {}), ...(yes ? { resend: true } : {}), ...(accept ? { accept: true } : {}) } as Owned
+  const done = `${run.id} ${DONE[type]}${accept ? ", with the answer that was refused" : ""}`
   const detach = args.flag("detach")
   if (type === "resume" || type === "retry") return move(context, root, run, gesture, done, detach)
   if (!detach && !hostStatus(root).running) {

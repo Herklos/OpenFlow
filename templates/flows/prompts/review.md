@@ -16,4 +16,6 @@ What the builder says (a claim, not proof):
 What you asked for in your last review of this work, or empty:
 {{ nodes.review.output.verdict == 'reject' ? nodes.review.output.notes : '' }}
 
+Look at the list of changed files too. A file the task does not call for (a lock file after an install, generated files, a reformatted neighbour) is a reason to reject: name it, and ask for it to be put back.
+
 Verdict `accept`, `reject` (put the failing clause and what a fix must show in `notes`) or `blocked` (the check cannot run here).

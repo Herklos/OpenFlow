@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.22.1 - 2026-12-30
+
+### Fixed
+- A step cancelled from another terminal counts what it had used, so a daily cap holds. Before, `openflow limits` showed too little and more could be spent than the cap.
+- `openflow retry` goes on inside a called flow that failed or was cancelled, at the step where it stopped, and pays for no finished step twice. `--all` starts it again, and so does a change of the called flow.
+- In a project that has OpenBoard too, an opencode started by OpenFlow no longer starts OpenBoard's own paid work, and OpenBoard's log no longer fails read-only steps or stops the commit and the merge of `build-task`.
+- On Linux, sandboxed scripts and commands have a `/proc` of their own where the machine allows it. They see only their own processes, as root they can no longer read the environment of other programs, and a sandbox works inside the sandbox.
+- The check of the sandbox gives up after 10 seconds instead of waiting for ever.
+- `openflow init --provider` works on a config that has no `providers:` yet.
+
+### Added
+- `openflow retry <run> --accept`: takes the answer of a read-only step that was refused since files changed while it ran, without asking the model again.
+- `openflow retry` says when the flow, a prompt or a model has changed since the run was started: a retry goes on with the old ones.
+
+### Changed
+- `build-task`: a builder that says `BLOCKED:` and why goes to a person, and nothing is tested or reviewed. The builder reads the files the task names first, the reviewer rejects changed files the task does not call for, and a commit is named by the first line of the task and its round.
+- `spec-change` splits a specification without reading the project.
+
 ## 0.22.0 - 2026-12-28
 
 ### Added

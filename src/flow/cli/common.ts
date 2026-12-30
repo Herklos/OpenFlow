@@ -47,7 +47,7 @@ export const USAGE = {
   cancel: "cancel <run> [--note t] [--detach]",
   pause: "pause <run> [--detach]",
   resume: "resume <run> [--detach]",
-  retry: "retry <run> [node] [--all] [--yes] [--detach]",
+  retry: "retry <run> [node] [--all] [--yes] [--accept] [--detach]",
   verify: "verify [run] [--json]",
   providers: "providers [--all] [--json] | providers check [id] | providers resume <id>",
   models: "models [provider] [--json] | models pick [claude|xai|openai|mistral|mixed]",

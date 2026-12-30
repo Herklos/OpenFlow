@@ -166,7 +166,7 @@ export function readGesture(value: unknown): HostGesture {
   if (g.type === "retry") {
     if (g.all !== undefined && typeof g.all !== "boolean") throw bad("`all` must be true or false.")
     if (g.resend !== undefined && typeof g.resend !== "boolean") throw bad("`resend` must be true or false.")
-    return { type: "retry", run, node: optional("node", node), ...(g.all ? { all: true } : {}), ...(g.resend ? { resend: true } : {}) }
+    return { type: "retry", run, node: optional("node", node), ...(g.all ? { all: true } : {}), ...(g.resend ? { resend: true } : {}), ...(g.accept ? { accept: true } : {}) }
   }
   throw bad("Unknown gesture type.")
 }
@@ -180,7 +180,7 @@ const STATUS: Record<string, number> = {
   busy: 409, turns_exhausted: 409, not_chat: 422, invalid_text: 422,
   invalid_kind: 422, invalid_record: 422, missing_link: 422, unsafe_path: 422,
   two_kinds: 422, same_record: 422, history_full: 422, merged: 409, run_going: 409, plan_changed: 409, unpriced_calls: 409, eval_running: 409, day_cap: 409, not_running: 409, no_host: 409, stale: 409, invalid_eval: 422,
-  closed: 503,
+  nothing_to_accept: 409, closed: 503,
 }
 
 /** Asked here too: with no host the gesture is only queued, and the refusal would reach nobody. */
@@ -191,7 +191,7 @@ function refuseResend(root: string, gesture: HostGesture) {
   if (run && !["succeeded", "failed", "cancelled"].includes(run.status)) return
   const plan = run && retryPlan(run, gesture.node)
   if (!run || !plan || "error" in plan) return
-  const writes = resends((id) => readRun(root, id), run, plan.reset, !!gesture.all)
+  const writes = resends({ root, config: loadConfig(root).config, read: (id) => readRun(root, id) }, run, plan.reset, !!gesture.all)
   if (writes.length) throw new HttpError(409, "resends_writes", resendMessage(writes), { writes })
 }
 

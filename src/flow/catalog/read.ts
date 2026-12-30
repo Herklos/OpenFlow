@@ -107,7 +107,7 @@ export type ReadOptions = { env?: NodeJS.ProcessEnv; timeoutMs?: number; /** How
 
 /** Undefined when no opencode can be asked. */
 export async function readCatalog(root: string, config: FlowsConfig, options: ReadOptions = {}): Promise<Catalog | undefined> {
-  const env = options.env ?? process.env
+  const env = { ...(options.env ?? process.env), OPENBOARD_RUNNER: "0" }
   const own = opencodeOf(config, env)
   const settleMs = options.settleMs ?? 10_000
   const done = (source: Catalog["source"], found: Omit<Catalog, "at" | "bin" | "source">): Catalog => ({ at: new Date().toISOString(), bin: own.url ?? own.bin, source, ...found })

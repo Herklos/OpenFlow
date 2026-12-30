@@ -20,7 +20,7 @@ nodes:
     on_interrupt: rerun
     env:
       BASE: "{{ nodes.build.worktree.base }}"
-      MESSAGE: "{{ slice(inputs.task, 0, 72) }}"
+      MESSAGE: "{{ slice(trim(inputs.task), 0, 72) }}"
       # Set once a review or a person has sent the work back.
       PREVIOUS: "{{ nodes.review.output.verdict == 'reject' || nodes.approve.output.choice == 'changes' ? trim(default(nodes.commit.output.stdout, '')) : '' }}"
     # 3 and 4: nothing to test or review, see commit.sh.
@@ -52,6 +52,7 @@ nodes:
     prompt: |
       The work on {{ nodes.build.worktree.branch }} did not get through.
       Task: {{ inputs.task }}
+      Builder: {{ trim(default(nodes.build.output.text, '')) }}
       Commit step: {{ nodes.commit.status }}. Check: {{ nodes.test.status }}. Review: {{ nodes.review.output.notes }}
       {{ trim(default(nodes.commit.output.stderr, '')) }}
       The worktree is at {{ nodes.build.worktree.path }}.
@@ -79,7 +80,9 @@ nodes:
       BASE: "{{ nodes.build.worktree.base }}"
       COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
 edges:
-  - build -> commit
+  # The builder says that the task cannot be done as it is written: nothing is tested or reviewed.
+  - { from: build, to: stuck, when: "slice(trim(output.text), 0, 8) == 'BLOCKED:'" }
+  - { from: build, to: commit, when: "slice(trim(output.text), 0, 8) != 'BLOCKED:'" }
   - { from: commit, to: test, when: "output.exit_code == 0" }
   - { from: commit, to: stuck, when: "output.exit_code != 0" }
   - test -> review
@@ -92,7 +95,7 @@ edges:
   - { from: review, to: stuck, when: "output.verdict == 'blocked'" }
   - { from: review, to: approve, when: "output.verdict == 'accept'" }
   # With no difference from the base there is nothing to approve, whatever was chosen.
-  - { from: stuck, to: approve, when: "output.choice == 'override' && nodes.commit.output.exit_code != 3" }
+  - { from: stuck, to: approve, when: "output.choice == 'override' && nodes.commit.visit > 0 && nodes.commit.output.exit_code != 3" }
   - { from: approve, to: build, when: "output.choice == 'changes'", loop: { max: 5, renew: true } }
   - { from: approve, to: merge, when: "output.choice == 'merge'" }
 outputs:

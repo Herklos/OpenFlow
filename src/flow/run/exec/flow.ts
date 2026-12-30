@@ -29,6 +29,14 @@ export function namedModels(def: FlowDef, config: FlowsConfig): FlowDef {
   return { ...def, nodes }
 }
 
+/** The definition as a run keeps it: with the models, the calendar, the zone and the repeats of the project as they are now. */
+export function pinned(root: string, config: FlowsConfig, def: FlowDef, calledFrom?: string): RunState["def"] {
+  // A called flow with no domain of its own keeps the zone of the run that calls it.
+  const timezone = def.timezone ?? calledFrom ?? config.timezone
+  const repeats = repeatsOf(loadKinds(root))
+  return { ...namedModels(def, config), ...(config.calendar ? { calendar: config.calendar } : {}), ...(timezone ? { timezone } : {}), ...(Object.keys(repeats).length ? { repeats } : {}) }
+}
+
 /** Loads a flow and checks its inputs. Shared by `start` and subflow nodes. `anyRecord`: a test case may name records it does not have. */
 export function prepareFlow(root: string, config: FlowsConfig, name: string, raw: Record<string, Json>, anyRecord = false, calledFrom?: string): Prepared {
   const loaded = loadFlow(root, config, name)
@@ -50,10 +58,7 @@ export function prepareFlow(root: string, config: FlowsConfig, name: string, raw
       return { ok: false, error: "invalid_inputs", message: `one_at_a_time: ${(e as Error).message}` }
     }
   }
-  // A called flow with no domain of its own keeps the zone of the run that calls it.
-  const timezone = loaded.def.timezone ?? calledFrom ?? config.timezone
-  const repeats = repeatsOf(loadKinds(root))
-  return { ok: true, data: { flow: name, def: { ...namedModels(loaded.def, config), ...(config.calendar ? { calendar: config.calendar } : {}), ...(timezone ? { timezone } : {}), ...(Object.keys(repeats).length ? { repeats } : {}) }, inputs: checked.inputs, ...(queue ? { queue } : {}) } }
+  return { ok: true, data: { flow: name, def: pinned(root, config, loaded.def, calledFrom), inputs: checked.inputs, ...(queue ? { queue } : {}) } }
 }
 
 export function prepareChild(root: string, config: FlowsConfig, node: SubflowNode, scope: Scope, anyRecord = false): Prepared {

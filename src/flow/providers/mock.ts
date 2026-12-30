@@ -94,6 +94,9 @@ export class MockProvider implements AgentProvider {
     const steps = this.script()
     const at = steps.findIndex((s) => s.match === undefined || s.match === request.node || request.prompt.includes(s.match))
     const step = at >= 0 ? steps.splice(at, 1)[0]! : {}
+    const usage = { input_tokens: 0, output_tokens: 0, cost_usd: this.config.cost_usd ?? 0 }
+    // As a model that has said what it used so far and is still at work.
+    if (step.delay_ms && usage.cost_usd) onEvent({ kind: "status", text: "usage", usage })
     if (step.delay_ms) await wait(step.delay_ms, signal)
     if (step.fail) {
       const f = typeof step.fail === "object" ? step.fail : { message: typeof step.fail === "string" ? step.fail : undefined }
@@ -105,6 +108,6 @@ export class MockProvider implements AgentProvider {
     const session = request.session ?? `mock-${request.run}-${request.node}-${++this.count}`
     onEvent({ kind: "text", text, session })
     const model = request.model ?? this.config.model
-    return { text, session, ...(model ? { model } : {}), usage: { input_tokens: 0, output_tokens: 0, cost_usd: this.config.cost_usd ?? 0 } }
+    return { text, session, ...(model ? { model } : {}), usage }
   }
 }

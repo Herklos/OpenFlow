@@ -1,6 +1,7 @@
 // Starts one attempt of one node: journals it, then does the work.
 import { randomBytes } from "node:crypto"
 import { resolve } from "node:path"
+import { isDeepStrictEqual } from "node:util"
 import { authorsOf, levelOf } from "../catalog/independence.ts"
 import { ConnectError } from "../connect/error.ts"
 import { journalHooks } from "../gateway/asks.ts"
@@ -10,7 +11,7 @@ import { runFile } from "../files/run.ts"
 import { runSearch } from "../knowledge/run.ts"
 import { withArtifacts } from "./artifacts/collect.ts"
 import { launchChat } from "../talk/turn.ts"
-import type { AgentNode, FlowNode, FlowsConfig, HttpNode, ScriptNode, SubflowNode, ToolNode } from "../types.ts"
+import type { AgentNode, FlowNode, FlowsConfig, HttpNode, Json, ScriptNode, SubflowNode, ToolNode } from "../types.ts"
 import { runAgent } from "./exec/agent.ts"
 import { prepareChild } from "./exec/flow.ts"
 import { runHttp } from "./exec/http.ts"
@@ -23,7 +24,8 @@ import { runScript } from "./exec/script.ts"
 import { runSet } from "./exec/set.ts"
 import { runTool } from "./exec/tool.ts"
 import { ensureTree, planWorktree } from "./exec/worktree.ts"
-import { unitKey, type Fold, type Worktree } from "./fold.ts"
+import { TERMINAL, unitKey, type Fold, type NodeMeta, type Worktree } from "./fold.ts"
+import { retried } from "./items/onward.ts"
 import { newRunId, type Host, type Live, type Position } from "./live.ts"
 import { scopeOf, textOf } from "./scope.ts"
 import { waitUntil } from "./state/due.ts"
@@ -46,6 +48,18 @@ export function createChild(host: Host, live: Live, node: SubflowNode, at: Posit
   // Not started is not failed: the node gives nothing, as for an item that `when` leaves out.
   if (host.busy(prepared.data.flow, prepared.data.queue, { run: live.id, node: node.id })) return finishAttempt(host, live, at, { status: "succeeded", output: null })
   host.create(id, { ...prepared.data, trigger: "parent", title: node.title, parent: { run: live.id, node: node.id, index: at.index }, via: `${live.fold.via ?? live.id}/${node.id}.${at.index ?? ""}@${live.fold.nodes[node.id]!.since ?? 1}` })
+}
+
+/** Takes up the run this node called before the retry, at the step where it stopped. False when it has to start as a new one. */
+function goOn(host: Host, live: Live, at: Position, held: NonNullable<NodeMeta["onward"]>[string] | undefined, item?: Json): boolean {
+  if (!held || !isDeepStrictEqual(item, held.item)) return false
+  const child = host.reopen(held.run)
+  if (!child || !TERMINAL.has(child.fold.run.status)) return false
+  const data = retried({ root: host.options.root, config: host.options.config(), read: (id) => host.lookup(id) }, child.fold.run, { accept: held.accept })
+  if ("error" in data) return false
+  host.emit(live, "child_started", { ...at, run: held.run, onward: true })
+  host.emit(child, "run_retried", data)
+  return true
 }
 
 /** The worktree of `worktree_of`: the same item when both fan out, else the node's latest. */
@@ -94,6 +108,7 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
     }
   }
   if (node.type === "flow") {
+    if (goOn(host, live, at, meta.onward?.[unitKey(index)], item)) return
     const id = newRunId(host.now(), randomBytes(2).toString("hex"))
     host.emit(live, "child_started", { ...at, run: id })
     try {

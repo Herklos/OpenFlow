@@ -1,6 +1,7 @@
 // What `retry` would do, before it does it: the nodes it resets, and the writes among them that left once already.
 import { forwardIn, loopRegion } from "../../def/index.ts"
 import type { FlowNode, Json, RunState } from "../../types.ts"
+import { onward, type World } from "./onward.ts"
 
 export type RetryPlan = { reset: string[]; forced: string[] } | { error: "no_node" | "unknown_node" | "not_reached"; message: string }
 
@@ -43,20 +44,23 @@ function again(run: RunState, node: FlowNode, all: boolean): Resend[] {
     .map((s) => ({ run: run.id, node: node.id, ...(s.index === undefined ? {} : { index: s.index }), request: request(node) }))
 }
 
-/** Subflows of a node that runs again start as new runs, so everything they sent is sent again. */
-function below(read: (id: string) => RunState | undefined, run: RunState, node: FlowNode, all: boolean, depth: number): Resend[] {
+/** Subflows of a node that runs again start as new runs, so everything they sent is sent again; one that is taken up where it stopped sends only what comes after. */
+function below(world: World, run: RunState, node: FlowNode, all: boolean, depth: number, on?: string): Resend[] {
   if (node.type !== "flow" || depth > 10) return []
   const state = run.nodes[node.id]!
   const keeps = !all && !!state.items && state.items.done < state.items.total - (state.items.skipped ?? 0)
   return state.children.flatMap((id) => {
-    const child = id ? read(id) : undefined
+    const child = id ? world.read(id) : undefined
     if (!child || (keeps && child.status === "succeeded")) return []
-    return child.def.nodes.flatMap((n) => [...again(child, n, true), ...below(read, child, n, true, depth + 1)])
+    const plan = id === on ? retryPlan(child) : undefined
+    if (plan && !("error" in plan)) return resends(world, child, plan.reset, false, depth + 1)
+    return child.def.nodes.flatMap((n) => [...again(child, n, true), ...below(world, child, n, true, depth + 1)])
   })
 }
 
-export function resends(read: (id: string) => RunState | undefined, run: RunState, reset: string[], all: boolean): (Resend & { [key: string]: Json })[] {
-  return run.def.nodes.filter((n) => reset.includes(n.id)).flatMap((n) => [...again(run, n, all), ...below(read, run, n, all, 0)]) as (Resend & { [key: string]: Json })[]
+export function resends(world: World, run: RunState, reset: string[], all: boolean, depth = 0): (Resend & { [key: string]: Json })[] {
+  const { runs } = onward(world, run, reset, all)
+  return run.def.nodes.filter((n) => reset.includes(n.id)).flatMap((n) => [...again(run, n, all), ...below(world, run, n, all, depth, runs[n.id]?.[""])]) as (Resend & { [key: string]: Json })[]
 }
 
 export const resendLine = (w: Resend) => `${w.node}${w.index === undefined ? "" : `[${w.index}]`}: ${w.request}`

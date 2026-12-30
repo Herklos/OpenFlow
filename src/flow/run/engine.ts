@@ -28,7 +28,7 @@ import { needsOf, slotsOf } from "./state/world.ts"
 export class Engine {
   readonly options: EngineOptions
   private runs = new Map<string, Live>()
-  private jobs = new Set<Promise<void>>()
+  private jobs = new Map<Promise<void>, () => void>() // what is told of a cancelled one that has not stopped when the host closes
   private unwinding = new Map<string, number>()
   private waiters: { run?: string; resolve: () => void }[] = []
   private dirty = new Set<string>()
@@ -126,8 +126,9 @@ export class Engine {
     this.disarm()
     for (const live of this.runs.values()) for (const job of live.jobs.values()) job.controller.abort()
     let limit: NodeJS.Timeout | undefined
-    await Promise.race([Promise.allSettled([...this.jobs]), new Promise((r) => { limit = setTimeout(r, (this.options.killGraceMs ?? 2000) + 3000) })])
+    await Promise.race([Promise.allSettled([...this.jobs.keys()]), new Promise((r) => { limit = setTimeout(r, (this.options.killGraceMs ?? 2000) + 3000) })])
     clearTimeout(limit)
+    for (const late of this.jobs.values()) late()
     for (const live of this.runs.values()) live.journal.close()
     this.runs.clear()
     for (const waiter of this.waiters.splice(0)) waiter.resolve()
@@ -231,10 +232,10 @@ export class Engine {
       .then((outcome) => {
         this.unwinding.set(live.id, this.unwinding.get(live.id)! - 1)
         this.jobs.delete(done)
-        // A stopped attempt is journaled while the host closes too: its journal is still open.
-        const { stop } = job
-        if (this.closed && !(stop && this.runs.has(live.id))) return
-        if (live.jobs.get(key) === job) {
+        const { stop } = job, current = live.jobs.get(key) === job
+        // While the host closes, one that a cap or a person stopped is journaled too: no later host asks what it used.
+        if (this.closed && !(this.runs.has(live.id) && (stop || !current))) return
+        if (current) {
           live.jobs.delete(key)
           const { reply, ...ended } = stop ? overBudget(outcome, stop) : outcome
           if (reply !== undefined) this.emit(live, "chat_message", { ...at, by: "agent", text: reply, usage: ended.usage, model: ended.model })
@@ -245,7 +246,7 @@ export class Engine {
       .catch((e) => console.error(`openflow: run ${live.id}: ${messageOf(e)}`))
     const job: Job = { controller, done }
     live.jobs.set(key, job)
-    this.jobs.add(done)
+    this.jobs.set(done, () => { const used = live.jobs.get(key) !== job && readUsed(this.options.root, live.id, at); if (used) this.emit(live, "attempt_spent", { ...at, usage: used.usage, model: used.model }) })
   }
 
   /** Stops the work of every attempt the journal no longer counts as running. */

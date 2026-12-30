@@ -23,12 +23,12 @@ function freePort(): Promise<number> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** One `opencode serve` child on a free loopback port with its own password. */
+/** One `opencode serve` child on a free loopback port with its own password. In a project that has OpenBoard too, its runner stays off there: it would start paid work of its own. */
 export async function serve(opts: { bin: string; root: string; env: NodeJS.ProcessEnv; log: (line: string) => void; timeoutMs?: number }): Promise<Served> {
   stopLeftovers(opts.root, opts.log)
   const port = await freePort()
   const password = randomBytes(18).toString("hex")
-  const env: NodeJS.ProcessEnv = { ...opts.env, OPENCODE_SERVER_PASSWORD: password }
+  const env: NodeJS.ProcessEnv = { ...opts.env, OPENCODE_SERVER_PASSWORD: password, OPENBOARD_RUNNER: "0" }
   delete env.OPENBOARD_PROXY_TOKEN
   const child = spawn(opts.bin, ["serve", "--hostname", "127.0.0.1", "--port", String(port)], {
     cwd: opts.root, env, detached: true, stdio: ["ignore", "pipe", "pipe"],

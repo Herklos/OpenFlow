@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawnSync } from "node:child_process"; import { procArgs } from "./sandbox/proc.ts"
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from "node:fs"
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"; import { acquireShellLease, createShellLeaseTracker, openboardProtectedDirs, recordActiveShell } from "./web/remote/pair-runtime.ts"
 export { acquireShellLease, createShellLeaseTracker, recordActiveShell }
@@ -11,7 +11,7 @@ export function sandboxUsable(platform = process.platform, opts: SandboxOptions 
   if (platform !== "darwin" && platform !== "linux") return false
   const marker = "ob-sb-ok"
   const wrapped = wrapShell(`printf '%s\\n' ${marker}`, "/bin/sh", [], platform, [], opts)
-  const r = spawnSync("/bin/sh", ["-c", wrapped], { encoding: "utf8", env: { ...process.env, ...sandboxEnv([], platform, [], opts) } })
+  const r = spawnSync("/bin/sh", ["-c", wrapped], { encoding: "utf8", env: { ...process.env, ...sandboxEnv([], platform, [], opts) }, timeout: 10_000, killSignal: "SIGKILL" })
   return r.status === 0 && r.stdout.trim() === marker
 }
 
@@ -158,7 +158,7 @@ const realOf = (path: string) => { try { return realpathSync(path) } catch { ret
 export function bwrapArgs(protectedDirs: string[], denyRead: string[], opts: SandboxOptions = {}): string[] {
   const hidden = new Set(denyRead.filter((p) => existsSync(p)).map(realOf))
   const binds = [...new Set(protectedDirs.filter((p) => existsSync(p)).map(realOf))].filter((p) => !hidden.has(p)).flatMap((p) => ["--ro-bind", p, p])
-  const args = ["--dev-bind", "/", "/", "--unshare-pid", ...(opts.network === "deny" ? ["--unshare-net"] : []), ...binds, ...readMaskArgs(denyRead), "--die-with-parent"]
+  const args = ["--dev-bind", "/", "/", "--unshare-pid", ...procArgs(), ...(opts.network === "deny" ? ["--unshare-net"] : []), ...binds, ...readMaskArgs(denyRead), "--die-with-parent"]
   if (args.some((a) => a.includes("\n") || a.includes("\0"))) throw new Error("bubblewrap argument contains a newline")
   return args
 }
@@ -189,7 +189,7 @@ export function worktreeSandboxEnv(principal: string, allowWrite: string[], prot
   }
   const main = realOf(principal)
   const open = writable.filter((path) => existsSync(path)).map(realOf)
-  const args = ["--dev-bind", "/", "/", "--unshare-pid", ...(opts.network === "deny" ? ["--unshare-net"] : []), "--ro-bind", main, main]
+  const args = ["--dev-bind", "/", "/", "--unshare-pid", ...procArgs(), ...(opts.network === "deny" ? ["--unshare-net"] : []), "--ro-bind", main, main]
   if (worktreesDir && existsSync(worktreesDir) && !isLink(worktreesDir)) args.push("--ro-bind", realOf(worktreesDir), realOf(worktreesDir))
   for (const path of open) args.push("--bind", path, path)
   const hidden = new Set(denyRead.filter((p) => existsSync(p)).map(realOf))

@@ -133,3 +133,24 @@ edges: [write -> check]
   const ran = await p.cli(["run", "outer", "--detach"])
   assert.match(ran.err, /same\.yaml:4:\d+: warning: .*will be refused/)
 })
+
+test("in a project that has OpenBoard too, its runner stays off in every opencode started here", async (t) => {
+  const p = project(t, {})
+  const bin = join(p.root, "opencode-says.sh"), seen = join(p.root, "seen.txt")
+  writeFileSync(bin, `#!/bin/sh\necho "$1 $OPENBOARD_RUNNER" >> ${JSON.stringify(seen)}\nexit 1\n`, { mode: 0o755 })
+  const { config } = loadConfig(p.root)
+  await readCatalog(p.root, config, { env: { ...process.env, OPENFLOW_OPENCODE_BIN: bin, OPENBOARD_RUNNER: "1" } })
+  const lines = readFileSync(seen, "utf8").trim().split("\n")
+  assert.ok(lines.some((line) => line.startsWith("serve")) && lines.some((line) => line.startsWith("models")), lines.join())
+  assert.deepEqual(lines.filter((line) => !line.endsWith(" 0")), [])
+})
+
+test("init gives a provider to a config that has none, and keeps the rest", (t) => {
+  const p = project(t, {})
+  p.write(".flows/config.yaml", "# my own\nversion: 1\nmax_executions: 3")
+  const made = p.cli(["init", "--provider", "opencode"])
+  assert.equal(made.code, 0, made.err)
+  const { config } = loadConfig(p.root)
+  assert.deepEqual([config.default_provider, config.providers.opencode?.type, config.max_executions], ["opencode", "opencode", 3])
+  assert.match(readFileSync(join(p.root, ".flows", "config.yaml"), "utf8"), /^# my own\n/)
+})
