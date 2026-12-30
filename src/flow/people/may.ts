@@ -16,13 +16,15 @@ export const nameOf = (people: People | undefined, id: string) => (people && Obj
 
 export const approvalsOf = (option: HumanOption | undefined) => option?.approvals ?? 1
 
-/** Who may answer: undefined is anyone. Names that no person has are a label, as they were before there were people. */
+/** Who may answer: undefined is anyone. Where the names leave nobody (one is misspelled, or `except` takes out the only one), those who manage step in. */
 export function answerers(people: People | undefined, request: Pick<HumanRequest, "assignee" | "except">): string[] | undefined {
   if (!people) return
-  const asked = named(people, request.assignee)
+  const given = !!request.assignee?.trim()
   const not = named(people, request.except)
-  if (!asked.length && !not.length) return
-  return (asked.length ? asked : Object.keys(people)).filter((id) => !not.includes(id))
+  if (!given && !not.length) return
+  const left = (ids: string[]) => ids.filter((id) => !not.includes(id))
+  const may = left(given ? named(people, request.assignee) : Object.keys(people))
+  return may.length ? may : left(Object.keys(people).filter((id) => people[id]!.manage))
 }
 
 type Refused = { error: "not_yours" | "sign_in" | "no_people" | "already_approved"; message: string }
@@ -40,6 +42,7 @@ export function refused(people: People | undefined, request: HumanRequest, by: s
   // Written by the owner of the project: a rule and a due date stand for no person.
   if (by === "rule" || by === "due" || by === "gateway") return
   const may = answerers(people, request)
+  if (may && !may.length) return { error: "not_yours", message: `nobody may answer this: ${[request.assignee ? `it is for "${request.assignee}"` : "", request.except ? `not for "${request.except}"` : ""].filter(Boolean).join(", ")}, and nobody else has \`manage: true\`. Change \`people\` in .flows/config.yaml` }
   if (may && !person) return { error: "sign_in", message: `this question is for ${listed(may.map((id) => nameOf(people, id)))}, and OpenFlow does not know who you are: openflow people says how` }
   if (may && !may.includes(person!)) return { error: "not_yours", message: `${nameOf(people, person!)} may not answer this: it is for ${listed(may.map((id) => nameOf(people, id)))}` }
   if (many > 1 && request.approvals?.some((a) => a.by === person && a.choice === option!.id)) return { error: "already_approved", message: `${nameOf(people, person!)} has already chosen "${option!.id}": it needs ${many} different people` }

@@ -1,9 +1,10 @@
 // Form controls bound to one field of the file.
-import { useRef, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { Field, Input, Select, Switch, TextArea, type SelectOption } from "../../ui"
 import { isRaw, type Plain, type Raw } from "../model/doc.ts"
 import type { Path, Target } from "../model/fields.ts"
 import { setField } from "../model/fields.ts"
+import { splitList } from "../model/text.ts"
 import { at } from "../model/problems.ts"
 import type { Ref } from "../model/available.ts"
 import { FUNCTIONS } from "../model/steps.ts"
@@ -114,11 +115,12 @@ export function ChoiceSetting({ bound, path, label, hint, options, fallback = ""
 export function ListSetting({ bound, path, label, hint, placeholder }: Common) {
   const value = bound.get(path)
   const text = Array.isArray(value) ? value.map(asText).join(", ") : asText(value)
-  const ref = useRef("")
-  const same = ref.current.split(",").map((s) => s.trim()).filter(Boolean).join(", ") === text
+  // What was typed, commas and all: one at the end changes nothing in the file, and has to stay.
+  const [typed, setTyped] = useState("")
+  const same = splitList(typed).join(", ") === text
   return (
-    <Setting label={label} name={path.join(".")} hint={hint ?? "Separate with commas."} problems={bound.problems(path.join("."))} onBlur={() => { ref.current = ""; bound.editor.seal() }}>
-      <Input value={same ? ref.current : text} placeholder={placeholder} mono onChange={(v) => { ref.current = v; bound.set(path, v.split(",").map((s) => s.trim()).filter(Boolean)) }} />
+    <Setting label={label} name={path.join(".")} hint={hint ?? "Separate with commas."} problems={bound.problems(path.join("."))} onBlur={() => { setTyped(""); bound.editor.seal() }}>
+      <Input value={same ? typed : text} placeholder={placeholder} mono onChange={(v) => { setTyped(v); bound.set(path, splitList(v)) }} />
     </Setting>
   )
 }
