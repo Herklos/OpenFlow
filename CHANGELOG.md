@@ -22,6 +22,7 @@
 ### Fixed
 - A step cancelled from another terminal, and a dry run that is stopped, count what they had used, so a daily cap holds. The report of the dry run says it.
 - In a project that has OpenBoard too, an opencode started by OpenFlow no longer starts OpenBoard's own paid work, and OpenBoard's log no longer fails read-only steps.
+- `build-task` commits and merges in a project where OpenBoard keeps writing its log, and its reviewer rejects changed files the task does not call for.
 - The check of the sandbox gives up after 10 seconds instead of waiting for ever.
 - `openflow run` handed to the host of another command carries its run on when that host stops.
 - `openflow stats` counts what a stopped item of a `for_each` had spent.

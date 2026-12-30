@@ -7,6 +7,7 @@ The project's check command is: {{ inputs.check }}
 A script runs it on your work after you reply.
 
 Read the files the task names first, and others when the change needs them. Start writing as soon as you know where the change goes.
+Before you reply, look at `git status` and put back what the task does not call for, such as a lock file changed by an install.
 If the task contradicts itself or cannot be done as it is written, leave the files as they were and begin your reply with `BLOCKED:` and the reason. A person reads it.
 
 Notes from earlier steps of this run (empty on the first pass). Fix each cause they name.

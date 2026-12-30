@@ -116,5 +116,5 @@ What it teaches:
 
 - The two contract steps take about 4 minutes: Grok 4.7 thinks at its own default. `effort: medium` helped a specification in the first round, and has not been tried here.
 - Claude, OpenAI and Mistral have not been tried, nor has macOS with a paid model.
-- OpenBoard's plugin still writes `.board/log` in a checkout where opencode runs, so `merge` refuses ("uncommitted changes") after a person has approved. `git checkout .board`, then `openflow retry`.
-- A builder may change `package-lock.json` by running `npm install` in its worktree. The reviewer noted it and accepted; nothing in the flow holds it back.
+
+Try 2 also showed two faults that are fixed since: `merge` refused after the approval, because OpenBoard's plugin had written its log in the checkout, and the builder had changed `package-lock.json` with an `npm install`, which the reviewer noted and accepted. The reviewer is now told to reject it, which has not been tried with a real model.

@@ -17,7 +17,8 @@ if git show-ref --verify --quiet "refs/heads/$BASE" && [ "$branch" != "$BASE" ];
   echo "the checkout is on '$branch', not on '$BASE': check out '$BASE' and retry" >&2
   exit 1
 fi
-if ! git diff --quiet || ! git diff --cached --quiet; then
+# OpenBoard, in the same project, writes its log whenever opencode runs.
+if ! git diff --quiet -- . ':(exclude).board/log' || ! git diff --cached --quiet; then
   echo "the checkout has uncommitted changes: commit or stash them and retry" >&2
   exit 1
 fi

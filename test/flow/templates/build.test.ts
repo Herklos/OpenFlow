@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { existsSync } from "node:fs"
+import { existsSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { drive, open, rejectFirst, repo, statuses, succeeded, writes } from "./helpers.ts"
@@ -28,6 +28,24 @@ test("build-task: a commit is named by the first line of the task, and by its ro
   const { run } = await drive(engine, "build-task", { task: "\n  Add feature.txt\nIt says good.\n", check }, { approve: ["keep"] })
   succeeded(run)
   assert.deepEqual(project.git("log", "--format=%B%x00", "--no-merges", `main..${run.outputs!.branch}`).split("\0").map((m) => m.trim()).filter(Boolean), ["Add feature.txt (round 2)", "Add feature.txt"])
+})
+
+test("build-task: the log OpenBoard writes meanwhile is neither committed nor in the way of the merge; other changes are", async () => {
+  const log = ".board/log/events.ndjson"
+  const project = repo()
+  project.write(log, "one\n"); project.write("own.txt", "mine\n")
+  project.git("add", "-A"); project.git("commit", "-qm", "with a log")
+  const build: typeof good = (request, call) => { writeFileSync(join(request.cwd, log), "one\nin the worktree\n"); return changing(request, call) }
+  const first = await open(project, { build })
+  project.write(log, "one\ntwo\n")
+  const { run } = await drive(first.engine, "build-task", task, { approve: ["merge"] })
+  succeeded(run)
+  assert.equal(run.outputs!.merged, true)
+  assert.equal(project.read(log), "one\ntwo\n")
+  assert.equal(project.git("diff", "--name-only", "HEAD~1", "HEAD"), "feature.txt")
+  project.write("own.txt", "changed\n")
+  const blocked = await drive(first.engine, "build-task", { task: "again", check: "true" }, { approve: ["merge"] })
+  assert.notEqual(blocked.run.outputs?.merged, true)
 })
 
 test("build-task: a failing check and a rejection both send the builder back", async () => {

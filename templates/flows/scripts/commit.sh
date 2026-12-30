@@ -3,7 +3,8 @@
 # $MESSAGE: its first line is the commit message. A later round of the same work says which one it is.
 # Exit 3: the branch changes nothing. Exit 4: nothing new since $PREVIOUS, the commit that was sent back.
 set -eu
-git add -A
+# OpenBoard's log is not the work of the builder.
+git add -A -- . ':(exclude).board/log'
 if ! git diff --cached --quiet; then
   line=$(printf '%s\n' "$MESSAGE" | sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]]*$//;p;q;}')
   round=$(($(git rev-list --count "$BASE..HEAD") + 1))

@@ -88,7 +88,7 @@ A fourth time in 0.20, with a real model and with six new trades. Fixed in 0.20.
 | A question about two contacts was answered after one was joined with a third | Two people were joined that nobody had compared | The pair is left, and asked again |
 | A record made late, with a run due weeks before its date | Nothing started for it | It starts as long as the date is ahead |
 
-A fifth time after 0.22: OpenFlow began to build one of its own features with its own flows, with Grok, for 5 dollars. The flow caught each fault of the builder by itself; the feature is not finished yet. Fixed since, not released.
+A fifth time after 0.22: OpenFlow began to build one of its own features with its own flows, with Grok, for 5 dollars. The flow caught each fault of the builder by itself; after the fixes below it finished the feature for $2.05, accepted at the first review (docs/REAL-MODELS.md). Fixed since, not released.
 
 | Problem | Effect | Fix |
 | --- | --- | --- |
