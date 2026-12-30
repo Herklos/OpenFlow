@@ -78,7 +78,7 @@ export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, re
   changes.writes.push(...neededKinds(root, pack))
   const unused = replace.filter((path) => !replaced.has(path))
   if (unused.length) throw new PackError(`--replace ${unused[0]}: that file is not in conflict`)
-  changes.lock.set(name, { version, title, source, files })
+  changes.lock.set(name, { version, title, source, ...from(pack), files })
   // A replaced file is no longer the one the other pack wrote.
   for (const [other, one] of others(lock, name)) {
     if ([...replaced].some((path) => one.files[path] !== undefined)) changes.lock.set(other, { ...one, files: Object.fromEntries(Object.entries(one.files).filter(([path]) => !replaced.has(path))) })
@@ -86,7 +86,10 @@ export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, re
   return planned(root, changes)
 }
 
-export function planUpdate(root: string, lock: Lock, name: string, pack: Pack): Changes {
+const from = ({ commit }: Pack) => (commit === undefined ? {} : { commit })
+
+/** `source` is another tag, branch or commit to take it from, from now on. */
+export function planUpdate(root: string, lock: Lock, name: string, pack: Pack, source: Source = lock.get(name)!.source): Changes {
   const installed = lock.get(name)!
   if (pack.manifest.name !== name) throw new PackError(`the source of ${name} now holds a pack named ${pack.manifest.name}: remove ${name} and add that one`)
   const changes: Changes = { writes: [], deletes: [], conflicts: [], kept: [], lock: new Map(lock) }
@@ -115,7 +118,7 @@ export function planUpdate(root: string, lock: Lock, name: string, pack: Pack): 
   }
   changes.writes.push(...neededKinds(root, pack))
   const { version, title } = pack.manifest
-  changes.lock.set(name, { version, title, source: installed.source, files })
+  changes.lock.set(name, { version, title, source, ...from(pack), files })
   return planned(root, changes)
 }
 
@@ -133,8 +136,11 @@ export function planRemove(root: string, lock: Lock, name: string): Changes {
   return planned(root, changes)
 }
 
+/** A newer commit that changes nothing of the pack is nothing to ask about. */
+const kept = (one: Installed | undefined) => JSON.stringify(one && { ...one, commit: undefined })
+
 export const changed = (lock: Lock, name: string, changes: Changes) =>
-  changes.writes.length > 0 || changes.deletes.length > 0 || JSON.stringify(lock.get(name)) !== JSON.stringify(changes.lock.get(name) as Installed | undefined)
+  changes.writes.length > 0 || changes.deletes.length > 0 || kept(lock.get(name)) !== kept(changes.lock.get(name))
 
 export function apply(root: string, changes: Changes): void {
   if (changes.conflicts.length) throw new PackError("nothing written: there are conflicts")

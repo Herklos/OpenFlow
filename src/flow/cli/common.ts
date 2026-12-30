@@ -19,7 +19,7 @@ export class CliError extends Error {}
 export const USAGE = {
   init: "init [dir] [--force] [--template <name>] [--provider <opencode|claude|codex|gemini|mock>] [--models <claude|xai|openai|mistral|mixed>] [--pack <name>]... [--list]",
   add: "add <built-in name|folder|git address> [--yes] [--dry-run] [--replace path]...",
-  packs: "packs [--json] | packs update [name] [--yes] [--dry-run] | packs remove <name> [--dry-run]",
+  packs: "packs [--json] | packs update [name] [--to tag|branch|commit] [--diff] [--yes] [--dry-run] | packs remove <name> [--dry-run]",
   new: "new <flow> [--from <flow>] | new --kind <name>",
   validate: "validate [name]",
   list: "list [--json]",

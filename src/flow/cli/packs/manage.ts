@@ -3,9 +3,10 @@ import { join } from "node:path"
 import { readLock } from "../../packs/lock.ts"
 import { readPack } from "../../packs/manifest.ts"
 import { apply, changed, planRemove, planUpdate } from "../../packs/plan.ts"
-import { builtinNames, fetchPack } from "../../packs/source.ts"
+import { diffOf } from "../../packs/diff.ts"
+import { builtinNames, checkRef, fetchPack } from "../../packs/source.ts"
 import { didYouMean } from "../../def/check.ts"
-import { CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
+import { clean, CliError, oneLine, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
 import { add, packsDir, report } from "./add.ts"
 import { confirm, showChanges, showPack } from "./show.ts"
 
@@ -18,7 +19,7 @@ function listPacks(context: Context, json: boolean) {
   const lock = root === undefined ? new Map() : readLock(root)
   if (json) {
     const builtin = builtinNames(packsDir()).map((name) => ({ name, description: readPack(join(packsDir(), name)).manifest.description }))
-    const installed = [...lock].map(([name, one]) => ({ name, version: one.version, source: one.source }))
+    const installed = [...lock].map(([name, one]) => ({ name, version: one.version, source: one.source, ...(one.commit ? { commit: one.commit } : {}) }))
     return context.out(JSON.stringify({ builtin, installed }, null, 2))
   }
   context.out("built in:")
@@ -27,13 +28,13 @@ function listPacks(context: Context, json: boolean) {
     context.out(`  ${name.padEnd(12)} ${oneLine(manifest.description.split(/(?<=\.)\s/)[0]!, 200)}${lock.has(name) ? "  (installed)" : ""}`)
   }
   context.out(lock.size ? "installed:" : "installed: none (openflow add <name|folder|git address>)")
-  for (const [name, one] of lock) context.out(`  ${name.padEnd(12)} ${oneLine(one.version).padEnd(8)} from ${one.source.type === "builtin" ? "openflow" : oneLine(one.source.location)}`)
+  for (const [name, one] of lock) context.out(`  ${name.padEnd(12)} ${oneLine(one.version).padEnd(8)} from ${one.source.type === "builtin" ? "openflow" : `${oneLine(one.source.location)}${one.source.ref ? ` at ${oneLine(one.source.ref)}` : ""}${one.commit ? ` (${oneLine(one.commit).slice(0, 12)})` : ""}`}`)
 }
 
 export const packs: Command = async (context, argv) => {
   // `openflow add`, for someone who found `update` and `remove` here.
   if (argv[0] === "add") return add(context, argv.slice(1))
-  const args = parse(argv, { yes: "boolean", "dry-run": "boolean", json: "boolean" }, 0, 2, USAGE.packs)
+  const args = parse(argv, { yes: "boolean", "dry-run": "boolean", json: "boolean", diff: "boolean", to: "string" }, 0, 2, USAGE.packs)
   const [action, name] = args.args
   if (action === undefined) {
     listPacks(context, args.flag("json"))
@@ -57,19 +58,25 @@ export const packs: Command = async (context, argv) => {
     return 0
   }
 
+  const to = args.text("to")
+  if (to !== undefined && (name === undefined || lock.get(name)!.source.type !== "git")) throw new CliError("--to names the tag, branch or commit of one pack that came from git: openflow packs update <name> --to v2")
   const names = name === undefined ? [...lock.keys()] : [name]
   if (!names.length) context.out("no packs installed")
   let failed = false
   for (const one of names) {
     try {
-      const pack = fetchPack(lock.get(one)!.source, packsDir(), root)
-      const changes = planUpdate(root, lock, one, pack)
+      const { ref: _, ...bare } = lock.get(one)!.source
+      const source = to === undefined ? lock.get(one)!.source : { ...bare, ref: checkRef(to) }
+      const pack = fetchPack(source, packsDir(), root)
+      const changes = planUpdate(root, lock, one, pack, source)
       if (!changed(lock, one, changes)) {
         context.out(`${one} ${oneLine(pack.manifest.version)}: up to date`)
         continue
       }
       showPack(context, root, projectConfig(root), pack)
       showChanges(context, changes)
+      if (args.flag("diff")) context.out(clean(diffOf(root, changes)).trimEnd())
+      else if (changes.writes.some((w) => w.how !== "create")) context.out("--diff shows the lines that change")
       if (dry) {
         context.out("dry run: nothing written")
         continue

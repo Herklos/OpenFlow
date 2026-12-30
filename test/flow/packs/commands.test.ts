@@ -140,6 +140,35 @@ describe("openflow add", () => {
     assert.match(p.read(".flows/packs.lock"), /"type": "git"/)
   })
 
+  test("a pack from git stays at its tag until it is moved, and the lock says which commit", (t) => {
+    const p = project(t)
+    p.init()
+    const from = pack(t)
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.email=a@b", "-c", "user.name=a", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd: from.dir, encoding: "utf8" }).trim()
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "one")
+    git("tag", "-a", "v1", "-m", "v1")
+    const first = git("rev-parse", "HEAD")
+    from.write("flows/one.yaml", flow("newer"))
+    git("commit", "-qam", "two")
+    const second = git("rev-parse", "HEAD")
+    const address = pathToFileURL(from.dir).href
+    const locked = () => JSON.parse(p.read(".flows/packs.lock")).packs.demo
+    assert.equal(p.cli("add", `${address}#v1`, "--yes").code, 0)
+    assert.deepEqual([locked().source, locked().commit], [{ type: "git", location: address, ref: "v1" }, first])
+    assert.match(p.cli("packs").out, new RegExp(`from ${address} at v1 \\(${first.slice(0, 12)}\\)`))
+    assert.match(p.cli("packs", "update", "demo").out, /up to date/)
+    const seen = p.cli("packs", "update", "demo", "--to", second, "--diff", "--dry-run")
+    assert.match(seen.out, /replace {3}\.flows\/flows\/one\.yaml/)
+    assert.match(seen.out, /^-.*text: "one"[\s\S]*^\+.*text: "newer"/m)
+    assert.equal(p.read(".flows/flows/one.yaml"), flow("one"))
+    assert.equal(p.cli("packs", "update", "demo", "--to", second, "--yes").code, 0)
+    assert.deepEqual([locked().source.ref, locked().commit, p.read(".flows/flows/one.yaml")], [second, second, flow("newer")])
+    assert.match(p.cli("packs", "update", "demo", "--to", "nothing").err, /has a tag, branch or commit "nothing"/)
+    for (const ref of ["--upload-pack=x", "a..b", ""]) assert.match(p.cli("add", `${address}#${ref}`).err, /not a tag, branch or commit/)
+  })
+
   test("a bad pack.yaml says where", (t) => {
     const p = project(t)
     p.init()

@@ -12,6 +12,7 @@ export function showPack(context: Context, root: string, config: FlowsConfig, pa
   const { name, version, title, description, field } = pack.manifest
   context.out(`${name} ${oneLine(version)}: ${oneLine(title)} (${oneLine(field)})`)
   context.out(`  ${oneLine(description, 400)}`)
+  if (pack.commit) context.out(`  commit ${pack.commit}`)
   const needs = needsOf(root, config, pack)
   context.out(needs.length ? "needs:" : "needs: nothing")
   for (const need of needs) context.out(`  ${need.ok ? "ok     " : "MISSING"}  ${need.kind.padEnd(10)} ${need.name}: ${clean(need.note)}`)

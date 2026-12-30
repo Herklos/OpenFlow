@@ -6,6 +6,7 @@
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `openflow status` without a run says how the project stands: the host, what needs you, what is open and what ended last. `openflow runs --limit n`.
 - `docs/THREAT_MODEL.md` covers OpenFlow: what threatens a project, what stops it, which test shows it, and what is not defended.
+- `openflow add <git address>#v1.2` takes a pack from a tag, branch or commit, `openflow packs update <name> --to v1.3` moves it, and `packs.lock` keeps the commit the files came from. `openflow packs update --diff` shows the lines that would change.
 
 ### Fixed
 - When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.

@@ -15,7 +15,7 @@ const PART = /^[A-Za-z0-9_][A-Za-z0-9._ -]*$/
 export type Needs = Record<(typeof NEEDS)[number], string[]>
 export type Manifest = { name: string; version: string; title: string; description: string; field: string; needs: Needs; /** Built-in kinds (templates/kinds/) its files link to. */ needs_kinds: string[] }
 /** `files` is keyed by the path under .flows/. */
-export type Pack = { manifest: Manifest; files: Map<string, Buffer>; ignored: string[] }
+export type Pack = { manifest: Manifest; files: Map<string, Buffer>; ignored: string[]; /** What was fetched, when it came from git. */ commit?: string }
 
 /** Whether a path, from a pack or from packs.lock, stays inside one of the folders a pack may write. */
 export function packPath(path: string): boolean {

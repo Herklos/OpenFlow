@@ -8,9 +8,11 @@ A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, 
 | --- | --- |
 | `openflow packs` | the built-in packs, each with what it does, and the installed ones |
 | `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>`; without a terminal and `--yes` it says first that nothing is written, then what it would install. What changed between the listing and the yes is not overwritten: run it again |
-| `openflow packs update [name]` | the newer files from where the pack came. `--yes`, `--dry-run` |
+| `openflow packs update [name]` | the newer files from where the pack came. `--diff` shows the lines that change, `--to <tag\|branch\|commit>` takes a pack from git from there from now on. `--yes`, `--dry-run` |
 | `openflow packs remove <name>` | deletes the files the lock names that you did not change. `--dry-run` |
 | `openflow init --pack <name>` | config and one built-in pack, without the software templates |
+
+A git address can end in a tag, a branch or a whole commit: `openflow add https://example.com/pack.git#v1.2`. A tag or commit stays where it is until `--to` names another; a branch, or an address without one, gives what is there when you update. `.flows/packs.lock` keeps the commit the files came from, and `openflow packs` shows it.
 
 Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase late payers, monthly summary) and `support` (triage, draft and approve a reply, escalate, help pages from solved tickets). A person decides on each invoice and each message to a customer.
 
