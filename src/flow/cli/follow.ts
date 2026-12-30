@@ -81,8 +81,9 @@ function describe(type: string, data: any): string | undefined {
   if (type === "node_approved") return `${at}: ${oneLine(data.by)} chose ${oneLine(data.choice)}, and more people have to`
   if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}${data.by === "due" ? " (the due date passed)" : Array.isArray(data.approvals) ? ` (by ${oneLine(data.approvals.map((a: { by: string }) => a.by).join(", "))})` : data.rule ? ` (by rule ${oneLine(data.rule)})` : isObject(data.phone) ? ` (from ${oneLine(data.phone.name)})` : ""}`
   if (type === "attempt_finished" && data.status === "failed") return (data.error as { code?: string } | undefined)?.code === "over_budget" ? `${at} attempt ${data.attempt} stopped by a cap${why}` : `${at} attempt ${data.attempt} failed${why}`
-  if (type === "run_paused") return `run paused${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
-  if (type === "run_resumed") return "run resumed"
+  const by = data.by ? ` by ${oneLine(data.by)}` : ""
+  if (type === "run_paused") return `run paused${by}${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
+  if (type === "run_resumed") return `run resumed${by}`
   if (type === "run_finished") return `run ${data.status}${why}${data.note ? `: ${oneLine(data.note, 500)}` : ""}`
 }
 

@@ -24,9 +24,12 @@ export function whoTypes(root: string, people = loadConfig(root).config.people):
   return found
 }
 
+/** What the inbox takes a `by` for. */
+const NAMED: ReadonlySet<Gesture["type"]> = new Set(["start", "decide", "say", "record", "import", "cancel", "pause", "resume", "retry"])
+
 /** The gesture in the name of who typed it. */
 export function signed<T extends Gesture>(root: string, gesture: T): T {
-  if (gesture.type !== "decide" && gesture.type !== "say" && gesture.type !== "start" && gesture.type !== "record" && gesture.type !== "import") return gesture
+  if (!NAMED.has(gesture.type)) return gesture
   const by = whoTypes(root)
   return by === undefined ? gesture : { ...gesture, by }
 }

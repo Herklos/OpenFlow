@@ -7,6 +7,7 @@ import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
 import { dropPersonKey, makePersonKey, personOfKey } from "../../../src/flow/people/keys.ts"
 import { questions } from "../../../src/flow/phone/questions.ts"
 import type { Engine } from "../../../src/flow/run/index.ts"
+import { readEvents } from "../../../src/flow/run/read.ts"
 import { readNeeds } from "../../../src/flow/run/index.ts"
 import type { Gesture, Json } from "../../../src/flow/types.ts"
 import { project as cliProject } from "../cli/helpers.ts"
@@ -98,6 +99,17 @@ test("who asked does not approve, and the run knows who started it", async () =>
   assert.equal(error(await ask(e, await start(e, "both"), "cam", "approve")), "ok")
   // A name that nobody has does not open the question to everybody.
   assert.equal(error(await ask(e, await start(e, "plain"), undefined, "approve")), "sign_in")
+})
+
+test("the journal says who paused, resumed, cancelled and retried a run", async () => {
+  const p = project({ pay: PAY }, PEOPLE)
+  const e = await p.engine()
+  const run = await start(e, "pay")
+  for (const [type, by] of [["pause", "cam"], ["resume", "ana"], ["cancel", "ana"], ["retry", "ben"]] as const) assert.ok((await e.apply({ type, run, by })).ok, type)
+  const kept = readEvents(p.root, run).filter((event) => /^run_(paused|resumed|finished|retried)$/.test(event.type)).map((event) => [event.type, event.data.by])
+  assert.deepEqual(kept, [["run_paused", "cam"], ["run_resumed", "ana"], ["run_finished", "ana"], ["run_retried", "ben"]])
+  await e.apply({ type: "cancel", run, by: "ana", note: "asked twice" })
+  assert.equal((await finished(e, run)).error!.message, "cancelled by Ana Ruiz: asked twice")
 })
 
 test("without people a name is a label, and two people cannot be told apart", async () => {

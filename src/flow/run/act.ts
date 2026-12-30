@@ -23,7 +23,7 @@ import { draw, isPicker, isProposing, variant } from "./proposals/units.ts"
 import { onceOnly, type Expanded } from "./state/once.ts"
 import { readKept } from "./state/store.ts"
 
-export function finishRun(host: Host, live: Live, status: "succeeded" | "failed" | "cancelled", error?: NodeError & { node?: string }) {
+export function finishRun(host: Host, live: Live, status: "succeeded" | "failed" | "cancelled", error?: NodeError & { node?: string }, by?: string) {
   let outputs: Record<string, Json> | undefined
   if (status === "succeeded") {
     try { outputs = runOutputs(live.fold) } catch (e) {
@@ -32,7 +32,7 @@ export function finishRun(host: Host, live: Live, status: "succeeded" | "failed"
     }
   }
   const note = status === "succeeded" ? endNote(live.fold) : undefined
-  host.emit(live, "run_finished", { status, outputs, error, ...(note ? { note } : {}) })
+  host.emit(live, "run_finished", { status, outputs, error, ...(note ? { note } : {}), ...(by === undefined ? {} : { by }) })
 }
 
 /** Keys and needs are read once, here, and journaled as indices. Throws on a bad list. */

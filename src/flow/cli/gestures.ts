@@ -158,7 +158,7 @@ const control = (type: Control): Command => async (context, argv) => {
     }
     for (const line of "error" in plan ? [] : retryNotes(world, run, plan.reset, all)) context.err(line)
   }
-  const gesture = { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(all ? { all: true } : {}), ...(yes ? { resend: true } : {}), ...(accept ? { accept: true } : {}) } as Owned
+  const gesture = signed(root, { type, run: run.id, ...(node === undefined ? {} : { node }), ...(note === undefined ? {} : { note }), ...(all ? { all: true } : {}), ...(yes ? { resend: true } : {}), ...(accept ? { accept: true } : {}) } as Owned)
   const done = `${run.id} ${DONE[type]}${accept ? ", with the answer that was refused" : ""}`
   const detach = args.flag("detach")
   if (type === "resume" || type === "retry") return move(context, root, run, gesture, done, detach)

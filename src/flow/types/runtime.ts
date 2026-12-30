@@ -163,11 +163,11 @@ export type FlowEvent = { seq: number; ts: string; type: string; data: Record<st
 export type Gesture =
   | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" | "webhook"; /** The id of the person, here and below. */ by?: string }
   | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string; /** `since` of the question that was read. When it asks something else by now, the answer is refused. */ since?: string; /** Also every other item of the node that asks the same. */ all?: boolean; /** The rule of rules.yaml that answered. Only the host sets it: the inbox refuses it. */ rule?: string; /** The paired phone the answer came from. It is refused when it has waited. */ phone?: PhoneRef }
-  | { type: "cancel"; run: string; note?: string }
-  | { type: "pause"; run: string }
-  | { type: "resume"; run: string }
+  | { type: "cancel"; run: string; note?: string; by?: string }
+  | { type: "pause"; run: string; by?: string }
+  | { type: "resume"; run: string; by?: string }
   /** Restart a finished or failed run from `node`; upstream outputs are kept. */
-  | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean; /** Yes, send the writes again that the run already sent. */ resend?: boolean; /** Take the answer of a read-only agent that was refused since files changed while it ran, instead of asking again. */ accept?: boolean }
+  | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean; /** Yes, send the writes again that the run already sent. */ resend?: boolean; /** Take the answer of a read-only agent that was refused since files changed while it ran, instead of asking again. */ accept?: boolean; by?: string }
   /** A message of the person in the conversation of a `chat` node. */
   | { type: "say"; run: string; node: string; index?: number; text: string; by?: string }
   /** Rows from a file, made or matched by `key`. `delimiter` is set for CSV, whose values are text. */

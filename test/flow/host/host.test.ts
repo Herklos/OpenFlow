@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test, type TestContext } from "node:test"
 import { gestureResult, HostRunning, hostStatus, sendGesture, startHost } from "../../../src/flow/host/index.ts"
+import { readGesture } from "../../../src/flow/web/writes.ts"
 import { checkGesture, drainInbox, newId, pruneInbox, resultsDir, writeGesture } from "../../../src/flow/host/inbox.ts"
 import { pruneRuns } from "../../../src/flow/host/prune.ts"
 import { Triggers } from "../../../src/flow/host/triggers.ts"
@@ -65,6 +66,14 @@ test("one host at a time; it applies the inbox, reloads flows and answers each g
 
   await host.close()
   assert.deepEqual(hostStatus(p.root), { running: false })
+})
+
+test("what the page sends for a run passes the inbox, in the name of who is signed in", () => {
+  const run = "r-20260102-030405-abcd"
+  for (const sent of [{ type: "cancel", run, note: "twice" }, { type: "pause", run }, { type: "resume", run }, { type: "retry", run, node: "a", all: true, resend: true }, { type: "retry", run, accept: true }]) {
+    const read = checkGesture(JSON.parse(JSON.stringify(readGesture(sent, "ana"))))
+    assert.deepEqual("gesture" in read ? read.gesture : read, { ...sent, by: "ana" })
+  }
 })
 
 test("two starts of a burst do not get the same run", () => {

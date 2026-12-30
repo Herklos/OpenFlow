@@ -14,15 +14,16 @@ export function describeEvent(event: FlowEvent): TimelineItem {
   const who = node ? `${node}${item}` : "Run"
   const error = (d.error as { message?: unknown } | undefined)?.message
   const why = typeof error === "string" ? `: ${error}` : ""
+  const by = d.by ? ` by ${str(d.by)}` : ""
   const texts: Record<string, () => string> = {
     run_created: () => `Run created for ${str(d.flow)}`,
     run_started: () => "Run started",
     run_held: () => (d.why === "runs" ? "Run waits for its turn" : `Run waits behind run ${str(d.by)}`),
     node_held: () => `${who} waits to start`,
-    run_paused: () => "Run paused",
-    run_resumed: () => "Run resumed",
+    run_paused: () => `Run paused${by}`,
+    run_resumed: () => `Run resumed${by}`,
     run_finished: () => `Run ${lower(d.status)}${why}`,
-    run_retried: () => (node ? `Retried from ${node}` : "Run retried"),
+    run_retried: () => `${node ? `Retried from ${node}` : "Run retried"}${by}`,
     node_started: () => `${who} started${Number(d.visit) > 1 ? `, visit ${d.visit}` : ""}`,
     attempt_started: () => `${who}: attempt ${d.attempt} started`,
     attempt_finished: () => `${who}: attempt ${d.attempt} ${lower(d.status)}${why}`,

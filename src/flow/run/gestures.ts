@@ -16,7 +16,7 @@ import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
 import { prepareFlow } from "./exec/flow.ts"
 import { TERMINAL, unitKey, type Unit } from "./fold.ts"
-import { counted, refused, approvalsOf } from "../people/may.ts"
+import { counted, nameOf, refused, approvalsOf } from "../people/may.ts"
 import { answer } from "../gateway/asks.ts"
 import { journalPath } from "./journal.ts"
 import { readEvents } from "./read.ts"
@@ -61,19 +61,20 @@ export function applyGesture(given: GestureHost, gesture: Gesture, sentAt?: numb
   if (gesture.type === "decide") return gesture.all ? decideAll(host, live, gesture, sentAt) : decide(host, live, gesture, sentAt)
   if (gesture.type === "say") return say(host, live, gesture)
   if (gesture.type === "cancel") {
-    finishRun(host, live, "cancelled", { code: "cancelled", message: gesture.note ?? "cancelled" })
+    const who = gesture.by === undefined ? undefined : `cancelled by ${nameOf(host.options.config().people, gesture.by)}`
+    finishRun(host, live, "cancelled", { code: "cancelled", message: [who, gesture.note].filter(Boolean).join(": ") || "cancelled" }, gesture.by)
     return { ok: true, run: live.id }
   }
-  setPaused(host, live, gesture.type === "pause")
+  setPaused(host, live, gesture.type === "pause", gesture.by)
   return { ok: true, run: live.id }
 }
 
-function setPaused(host: GestureHost, live: Live, paused: boolean) {
+function setPaused(host: GestureHost, live: Live, paused: boolean, by?: string) {
   // A pause by the owner also takes over from a suspended provider or a daily cap, which would lift by themselves.
   const waits = live.fold.run.pause?.reason === "provider"
   const taken = paused && (waits || !!live.fold.dayPause)
-  if (live.fold.paused !== paused || taken) host.emit(live, paused ? "run_paused" : "run_resumed", paused ? { reason: "owner" } : waits ? {} : host.allowance(live))
-  for (const child of host.children(live.id)) setPaused(host, child, paused)
+  if (live.fold.paused !== paused || taken) host.emit(live, paused ? "run_paused" : "run_resumed", { ...(paused ? { reason: "owner" } : waits ? {} : host.allowance(live)), ...(by === undefined ? {} : { by }) })
+  for (const child of host.children(live.id)) setPaused(host, child, paused, by)
 }
 
 /** Runs of one flow are told apart by their title: with none given, the first line of the first required text input, or the title of the record it names. */
@@ -184,6 +185,6 @@ function retry(host: GestureHost, gesture: Extract<Gesture, { type: "retry" }>):
   if ("error" in data) return no(data.error, data.message)
   const live = host.reopen(run.id)
   if (!live) return no("unknown_run", `no run ${gesture.run}`)
-  host.emit(live, "run_retried", data)
+  host.emit(live, "run_retried", gesture.by === undefined ? data : { ...data, by: gesture.by })
   return { ok: true, run: run.id }
 }

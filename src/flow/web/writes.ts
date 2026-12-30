@@ -163,12 +163,13 @@ export function readGesture(value: unknown, person?: string): HostGesture {
   if (g.type === "decide" && g.all !== undefined && typeof g.all !== "boolean") throw bad("`all` must be true or false.")
   if (g.type === "decide") return { type: "decide", run, node: text("node", node), index: whole("index"), visit: whole("visit"), choice: text("choice"), note: optional("note", undefined, 20_000), fields: map("fields"), since: optional("since"), by: person ?? "you", ...(g.all ? { all: true } : {}) }
   if (g.type === "say") return { type: "say", run, node: text("node", node), index: whole("index"), text: text("text", undefined, 20_000), ...by }
-  if (g.type === "cancel") return { type: "cancel", run, note: optional("note", undefined, 20_000) }
-  if (g.type === "pause" || g.type === "resume") return { type: g.type, run }
+  if (g.type === "cancel") return { type: "cancel", run, note: optional("note", undefined, 20_000), ...by }
+  if (g.type === "pause" || g.type === "resume") return { type: g.type, run, ...by }
   if (g.type === "retry") {
     if (g.all !== undefined && typeof g.all !== "boolean") throw bad("`all` must be true or false.")
     if (g.resend !== undefined && typeof g.resend !== "boolean") throw bad("`resend` must be true or false.")
-    return { type: "retry", run, node: optional("node", node), ...(g.all ? { all: true } : {}), ...(g.resend ? { resend: true } : {}), ...(g.accept ? { accept: true } : {}) }
+    if (g.accept !== undefined && typeof g.accept !== "boolean") throw bad("`accept` must be true or false.")
+    return { type: "retry", run, node: optional("node", node), ...(g.all ? { all: true } : {}), ...(g.resend ? { resend: true } : {}), ...(g.accept ? { accept: true } : {}), ...by }
   }
   throw bad("Unknown gesture type.")
 }

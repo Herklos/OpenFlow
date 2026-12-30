@@ -96,7 +96,7 @@ approve:
 
 **Signing in.** `openflow people` lists the people and says who you are. On the command line you are the person whose `login` is your account on the machine, or the one whose key is in `OPENFLOW_KEY`. `openflow people key ben` makes a key and prints it once, with the address that opens the page as Ben: `http://127.0.0.1:<port>/#t=<key>`. Making another ends the last one, and so does `--remove`. The address that `openflow up` prints belongs to whoever started it.
 
-On the page everybody who signs in sees everything, starts runs, changes records and answers their own questions. Changing flows, kinds, domains, settings and rules, installing packs, running evaluations, and merging or forgetting records take `manage: true`. The page shows who has already said yes, and why you may not answer.
+On the page everybody who signs in sees everything, starts, pauses, cancels and retries runs, changes records and answers their own questions. The journal of a run keeps who did each of these. Changing flows, kinds, domains, settings and rules, installing packs, running evaluations, and merging or forgetting records take `manage: true`. The page shows who has already said yes, and why you may not answer.
 
 The page listens on this computer only. From another one, reach it through a tunnel such as `ssh -L 4400:127.0.0.1:4400 <computer>`, with the same port on both sides (`web: { port: 4400 }`).
 
