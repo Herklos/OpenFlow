@@ -32,10 +32,11 @@ export function Prompt({ bound, label, refs }: { bound: Bound; label: string; re
   )
 }
 
+const isMap = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value)
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : typeof value === "string" ? [value] : [])
 
-/** Files that go with the prompt. */
-const AttachSetting = ({ bound }: { bound: Bound }) => <ListSetting bound={bound} path={["attach"]} label="Files it is given" placeholder="{{ inputs.photo }}" hint="Pictures, PDFs and text: paths in the project, or files of an earlier step such as {{ nodes.scan.artifacts }}. Separate with commas." />
+/** Files that go with the prompt: a list, or `{ files, unsupported }`, whose other keys stay. */
+const AttachSetting = ({ bound }: { bound: Bound }) => <ListSetting bound={bound} path={isMap(bound.get(["attach"])) ? ["attach", "files"] : ["attach"]} label="Files it is given" placeholder="{{ inputs.photo }}" hint="Pictures, PDFs and text: paths in the project, or files of an earlier step such as {{ nodes.scan.artifacts }}. Separate with commas." />
 
 /** Who does the work and what it may reach: the same for a step and for a conversation. */
 function Worker({ bound, lookups }: { bound: Bound; lookups: Lookups }) {

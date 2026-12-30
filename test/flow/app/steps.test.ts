@@ -1,3 +1,4 @@
+import { splitList } from "../../../apps/openflow/src/edit/model/text.ts"
 import { FUNCTIONS } from "../../../apps/openflow/src/edit/model/steps.ts"
 import { ARITY } from "../../../src/flow/def/functions/arity.ts"
 import { test } from "node:test"
@@ -148,4 +149,9 @@ test("every function offered in the editor exists and takes that many values", (
     const given = args ? args.split(",").length : 0
     assert.ok(given >= least && given <= most, call)
   }
+})
+
+test("a comma inside an expression or a pattern does not end an entry", () => {
+  assert.deepEqual(splitList(" a.pdf, {{ or(inputs.a, 'b') }} ,out/{x,y}.png,, "), ["a.pdf", "{{ or(inputs.a, 'b') }}", "out/{x,y}.png"])
+  assert.deepEqual(splitList("{{ first(a, b"), ["{{ first(a", "b"])
 })

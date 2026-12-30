@@ -4,6 +4,7 @@ import { Field, Input, Select, Switch, TextArea, type SelectOption } from "../..
 import { isRaw, type Plain, type Raw } from "../model/doc.ts"
 import type { Path, Target } from "../model/fields.ts"
 import { setField } from "../model/fields.ts"
+import { splitList } from "../model/text.ts"
 import { at } from "../model/problems.ts"
 import type { Ref } from "../model/available.ts"
 import { FUNCTIONS } from "../model/steps.ts"
@@ -115,10 +116,10 @@ export function ListSetting({ bound, path, label, hint, placeholder }: Common) {
   const value = bound.get(path)
   const text = Array.isArray(value) ? value.map(asText).join(", ") : asText(value)
   const ref = useRef("")
-  const same = ref.current.split(",").map((s) => s.trim()).filter(Boolean).join(", ") === text
+  const same = splitList(ref.current).join(", ") === text
   return (
     <Setting label={label} name={path.join(".")} hint={hint ?? "Separate with commas."} problems={bound.problems(path.join("."))} onBlur={() => { ref.current = ""; bound.editor.seal() }}>
-      <Input value={same ? ref.current : text} placeholder={placeholder} mono onChange={(v) => { ref.current = v; bound.set(path, v.split(",").map((s) => s.trim()).filter(Boolean)) }} />
+      <Input value={same ? ref.current : text} placeholder={placeholder} mono onChange={(v) => { ref.current = v; bound.set(path, splitList(v)) }} />
     </Setting>
   )
 }
