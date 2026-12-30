@@ -191,3 +191,13 @@ test("the expressions work on a record a run read", async (t) => {
   const done = await run(host, "remind", { id: "RNT-1", on: "2026-02-28" })
   assert.deepEqual(done.outputs, { next: "2026-03-31", all: ["2026-02-28", "2026-03-31"] })
 })
+
+test("a day given to an input that needs a time is an error, and the text shown works", async (t) => {
+  const p = setup(t)
+  const check = (at: string) => {
+    p.write(".flows/flows/remind.yaml", FLOW.replace("on: { type: string }", "on: { type: string, format: datetime }").replace(`on: "{{ occurrence }}"`, `on: ${JSON.stringify(at)}`))
+    return loadFlows(p.root, loadConfig(p.root).config).find((f) => f.name === "remind")!.problems.filter((one) => one.severity === "error").map((one) => one.message)
+  }
+  assert.match(check("{{ occurrence }}").join(), /`occurrence` is a day: add the time, such as "\{\{ occurrence \}\}\{\{ slice\(record\.starts, 10, 16\) \}\}"/)
+  assert.deepEqual(check("{{ occurrence }}{{ slice(record.starts, 10, 16) }}"), [])
+})

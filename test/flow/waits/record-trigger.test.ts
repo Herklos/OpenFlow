@@ -185,3 +185,17 @@ test("mistakes are found, and it is said in words", async (t) => {
   assert.equal(recordWords({ kind: "story", when: "record.status == 'approved'" }), "once a story has record.status == 'approved'")
   assert.equal(recordWords({ kind: "story", on: "changed" }), "for each story changed")
 })
+
+test("a start whose values the flow does not take is listed too, and says which value", async (t) => {
+  const p = project(t, { f: flow("on: created").replace("story: { type: string, required: true }", "story: { type: string, format: date, required: true }") })
+  p.write(".flows/kinds/story.yaml", KIND)
+  await p.host()
+  await settle()
+  const one = make(p.root)
+  await until(() => refusedStarts(p.root).length === 1, 20_000)
+  const [refused] = refusedStarts(p.root)
+  assert.deepEqual([refused!.flow, refused!.inputs, refused!.trigger, refused!.after], ["f", { story: one }, "record", undefined])
+  assert.match(refused!.why, /inputs\.story: must be a date/)
+  assert.match(spawnSync(process.execPath, [MAIN, "needs"], { cwd: p.root, encoding: "utf8" }).stdout, new RegExp(`f was not started by its record trigger: .*\\n  > openflow run f story=${one}\\n`))
+  assert.equal(p.runs("f").length, 0)
+})

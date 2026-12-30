@@ -23,6 +23,7 @@
 - A changed record that is not committed no longer stops the merge of `build-task` or the checks of `release`. Changes to other files still do.
 - The journal of a run says who cancelled, paused, resumed or retried it, and `status` and the page who cancelled it.
 - A webhook call that is refused says why in the log of the host: no such flow, a flow with errors, no webhook trigger, a secret that is not set, or a signature that does not fit. It blamed the signature for most of them. The caller still learns nothing.
+- A start that a trigger asked for and the flow did not take, such as a day where a date and time is needed, was only in the log of the host. `openflow needs`, `status` and the page list it with the reason. `openflow validate` names the common case, `{{ occurrence }}` given to an input with a time.
 - A chain of `record` triggers stopped after eight starts whatever the work was, so a list of tasks that make each other ready came to a halt. Eight now counts the starts for the same record; flows that go round in a circle, or keep making new records, stop as before, also when a flow they call does the writing.
 - A start that is refused because its chain is too long was only in the log of the host. `openflow needs`, `status` and the page list it, with the way to start it by hand.
 - An answer the owner agent gives with `flow_decide` can say which question it read (`since`), and is refused when another is asked by now.

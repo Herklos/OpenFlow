@@ -97,8 +97,11 @@ export type NeedItem = { run: string; flow: string; title?: string; node: string
 export type SuspendedProvider = { provider: string; since: string; code: string; message: string }
 /** A poll trigger that has failed three times or more. */
 export type NeedsPayload = { needs: NeedItem[]; suspended: SuspendedProvider[]; polls?: PollProblem[]; refused?: RefusedStart[] }
-/** A start that a trigger did not make because its chain went on too long. `after`: the run that would have caused it. */
-export type RefusedStart = { flow: string; inputs: Record<string, Json>; why: string; at: string; after: string; record?: string }
+/**
+ * A start that did not happen though a trigger asked for it: its chain went on too long (`after` is the run that would
+ * have caused it), or the flow did not take what the trigger gave (`trigger` is its type).
+ */
+export type RefusedStart = { flow: string; inputs: Record<string, Json>; why: string; at: string; after?: string; trigger?: string; record?: string }
 export type PollProblem = { flow: string; connection: string; failures: number; since: string; message: string }
 
 /** GET /api/flow/providers. `offered` is what opencode has; empty when it cannot be asked. `next` says how to sign in. */
