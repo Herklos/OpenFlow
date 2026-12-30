@@ -1,0 +1,60 @@
+version: 1
+title: Letter for a trip
+description: Draft the letter to the families of a class, in plain words, and open one answer for each pupil. A person sends the letter.
+inputs:
+  trip: { type: string, title: Trip, kind: school-trip, when: "record.status == 'planned' || record.status == 'asked'", required: true }
+nodes:
+  get: { type: record, action: get, kind: school-trip, record: "{{ inputs.trip }}", required: true }
+  pupils:
+    type: record
+    action: find
+    kind: pupil
+    where: "record.status == 'enrolled' && lower(record.class) == lower(nodes.get.output.fields.class)"
+    sort: name
+    limit: 1000
+  draft:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: school-trip.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: markdown }
+        gaps: { type: string }
+  send:
+    type: human
+    prompt: |
+      {{ inputs.trip }} {{ nodes.get.output.title }}, {{ day(nodes.get.output.fields.on) }}. Class {{ nodes.get.output.fields.class }} has {{ len(nodes.pupils.output) }} pupils.
+      {{ len(difference(pluck(nodes.pupils.output, 'fields.language'), ['', null])) ? 'Languages at home: ' + join(unique(difference(pluck(nodes.pupils.output, 'fields.language'), ['', null])), ', ') + '.' : '' }}
+
+
+      {{ nodes.draft.output.gaps }}
+    fields:
+      letter: { type: string, title: The letter, format: markdown, default: "{{ nodes.draft.output.letter }}" }
+    options:
+      - { id: sent, label: "I sent it: open the answers", requires: [letter] }
+      - { id: redo, label: Write it again (say what to change) }
+      - { id: skip, label: Do not send, recommended: true }
+  asked: { type: record, action: update, kind: school-trip, record: "{{ inputs.trip }}", fields: { status: asked, letter: "{{ nodes.send.output.fields.letter }}" } }
+  have: { type: record, action: find, kind: trip-answer, where: "record.trip == inputs.trip", limit: 1000 }
+  # A second letter for the same trip opens answers for new pupils only.
+  open:
+    type: record
+    action: create
+    kind: trip-answer
+    for_each: { items: nodes.pupils.output, when: "count(nodes.have.output, 'fields.pupil', item.id) == 0", max_parallel: 1 }
+    fields:
+      title: "{{ item.title }}"
+      trip: "{{ inputs.trip }}"
+      pupil: "{{ item.id }}"
+      class: "{{ item.fields.class }}"
+      contact: "{{ item.fields.contact }}"
+edges:
+  - get -> pupils -> draft -> send
+  - { from: send, to: asked, when: "output.choice == 'sent'" }
+  - { from: send, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - asked -> have -> open
+outputs:
+  choice: nodes.send.output.choice

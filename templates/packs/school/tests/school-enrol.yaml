@@ -1,0 +1,37 @@
+version: 1
+cases:
+  - name: a place is given and the letter goes out by hand
+    now: 2027-04-01T09:00
+    inputs: { path: inbox/enrolment/a.txt }
+    records: { pupil: [] }
+    nodes:
+      doc: { output: "Application for Mila Berg" }
+      read: { output: { name: Mila Berg, class: 1A, contact: "555 0100", papers: [ { paper: Birth certificate, state: present } ] } }
+      decide: { choice: place, fields: { name: Mila Berg, class: 1A, first_day: "2027-09-01", papers: [] } }
+      send: { choice: sent, fields: { letter: "Mila has a place." } }
+    expect:
+      path: [rules, doc, read, keep, decide, update, draft, send, noted]
+      records: { pupil: [ { id: PUPL-1, name: Mila Berg, status: enrolled, class: 1A, first_day: "2027-09-01" } ] }
+  - name: missing papers are listed on the record
+    inputs: { path: inbox/enrolment/b.txt }
+    records: { pupil: [] }
+    nodes:
+      read: { output: { name: Jon Lund, papers: [] } }
+      decide: { choice: papers, fields: { name: Jon Lund, papers: [ { paper: Proof of address, state: missing }, { paper: Birth certificate, state: present } ] } }
+    expect:
+      path: [decide, update, draft, send]
+      skipped: [noted]
+      records: { pupil: [ { id: PUPL-1, status: papers, missing: "Proof of address" } ] }
+  - name: no place needs a reason and keeps it
+    inputs: { path: inbox/enrolment/c.txt }
+    records: { pupil: [] }
+    nodes:
+      decide: { choice: refuse, fields: { name: Ada, reason: Both classes are full } }
+    expect:
+      records: { pupil: [ { id: PUPL-1, status: refused, reason: Both classes are full } ] }
+  - name: nothing is decided by itself
+    inputs: { path: inbox/enrolment/d.txt }
+    records: { pupil: [] }
+    expect:
+      skipped: [update, draft, send, noted]
+      records: { pupil: [ { id: PUPL-1, status: applied } ] }

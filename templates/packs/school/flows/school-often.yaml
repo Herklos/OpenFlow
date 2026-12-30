@@ -1,0 +1,39 @@
+version: 1
+title: Absent often
+description: Each Monday, name the pupils with several absences in the last weeks, once a month each. It counts; what it means and what is done is for people.
+inputs:
+  times: { type: number, title: Absences, default: 4, min: 2 }
+  days: { type: number, title: Within how many days, default: 42, min: 7 }
+triggers:
+  - { type: schedule, cron: "0 8 * * 1" }
+nodes:
+  absences:
+    type: record
+    action: find
+    kind: pupil-absence
+    where: "record.status != 'asked' && record.on >= add_days(today(), 0 - inputs.days) && record.on <= today()"
+    sort: "on"
+    limit: 10000
+  look:
+    type: human
+    for_each: { items: "groups(nodes.absences.output, 'fields.pupil')", when: "len(item.items) >= inputs.times", once: "item.key + ' ' + slice(today(), 0, 7)", max_parallel: 20 }
+    prompt: |
+      {{ item.items[0].title }} ({{ item.key }}) was absent {{ len(item.items) }} times in {{ inputs.days }} days, {{ count(item.items, 'status', 'unexplained') }} of them not explained:
+      {{ lines(item.items, '- {fields.on:date}: {fields.reason|no reason}') }}
+    fields:
+      note: { type: string, title: What was agreed, format: multiline, personal: true }
+    options:
+      - { id: talked, label: We talked with the family, requires: [note] }
+      - { id: seen, label: Nothing to do now, recommended: true }
+  noted:
+    type: record
+    action: note
+    kind: pupil
+    for_each: { items: "groups(nodes.absences.output, 'fields.pupil')", when: "nodes.look.output[index].choice == 'talked'", max_parallel: 1 }
+    record: "{{ item.key }}"
+    text: "Absent often, talked with the family: {{ nodes.look.output[index].fields.note }}"
+edges:
+  - { from: absences, to: look, when: "len(output) > 0" }
+  - look -> noted
+outputs:
+  counted: len(nodes.absences.output)

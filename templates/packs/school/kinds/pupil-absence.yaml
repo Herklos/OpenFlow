@@ -1,0 +1,18 @@
+# One absence, of a day or several; its title is the name of the pupil. `asked` is leave asked for in advance, which the head decides.
+version: 1
+title: Absences
+prefix: ABSN
+personal: [title, body]
+keep_for: 1095d   # set the period your rules give
+statuses:
+  - { id: unexplained, title: Not explained }
+  - { id: asked, title: Leave asked for }
+  - { id: explained, done: true }
+  - { id: refused, title: Leave refused, done: true }
+fields:
+  pupil: { type: link, kind: pupil, required: true }
+  "on": { type: string, title: First day, format: date, required: true }
+  until: { type: string, title: Last day, format: date }
+  reason: { type: string, personal: true }
+  called: { type: number, title: Calls without an answer, default: 0, min: 0 }
+  note: { type: string, title: Note of the head, format: multiline, personal: true }

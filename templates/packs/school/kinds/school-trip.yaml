@@ -1,0 +1,20 @@
+# The body says what the class does there and what to bring. Then run school-trip-letter.
+# openflow record new school-trip title="Water works" class=4B on=2027-05-12 answer_by=2027-05-03 cost=8 --body "Tour, lunch box, rain coat"
+version: 1
+title: Trips
+prefix: STRP
+keep_for: 1095d
+statuses:
+  - { id: planned }
+  - { id: asked, title: Families asked }
+  - { id: held, done: true }
+  - { id: cancelled, done: true }
+fields:
+  class: { type: string, required: true }
+  "on": { type: string, title: Date, format: date, required: true }
+  place: { type: string }
+  leader: { type: string, title: Who leads it }
+  cost: { type: number, format: money, unit: EUR, min: 0 }
+  answer_by: { type: string, title: Answer by, format: date, deadline: true }
+  letter: { type: string, format: markdown }
+  told_on: { type: string, title: Open answers last listed, format: date }

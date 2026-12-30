@@ -1,0 +1,81 @@
+version: 1
+title: One pupil who is not here
+description: Look whether the family has told of the absence. If not, record it and ask the office to call home, again after half an hour when nobody answers. After four calls it goes to the person who protects pupils.
+inputs:
+  pupil: { type: string, title: Name or record id, required: true, personal: true }
+  "on": { type: string, title: Day, format: date, required: true }
+nodes:
+  who:
+    type: record
+    action: find
+    kind: pupil
+    where: "record.status == 'enrolled' && (record.id == inputs.pupil || lower(record.name) == lower(inputs.pupil))"
+  unknown:
+    type: human
+    prompt: |
+      Not here on {{ day(inputs.on) }}: "{{ inputs.pupil }}". {{ len(nodes.who.output) ? len(nodes.who.output) + ' pupils have this name: ' + join(pluck(nodes.who.output, 'id'), ', ') + '.' : 'No pupil has this name or id.' }}
+      Enter the pupil again under "Who is not here", by the id. Until then nobody is asked to call home.
+    options:
+      - { id: seen, label: Entered again }
+  told:
+    type: record
+    action: find
+    kind: pupil-absence
+    where: "record.status != 'refused' && record.pupil == nodes.who.output[0].id && record.on <= inputs.on && or(record.until, record.on) >= inputs.on"
+  make:
+    type: record
+    action: create
+    kind: pupil-absence
+    fields:
+      title: "{{ nodes.who.output[0].title }}"
+      pupil: "{{ nodes.who.output[0].id }}"
+      "on": "{{ inputs.on }}"
+      until: "{{ inputs.on }}"
+  call:
+    type: human
+    due: 1h
+    prompt: |
+      {{ nodes.who.output[0].title }}, class {{ or(nodes.who.output[0].fields.class, 'not recorded') }}, is not here on {{ day(inputs.on) }} and nobody has said why.
+      Call {{ or(nodes.who.output[0].fields.guardian, 'the family') }}: {{ or(nodes.who.output[0].fields.contact, 'NO CONTACT ON THE RECORD') }}
+    fields:
+      reason: { type: string, title: What the family said, personal: true }
+      last: { type: string, title: Back after, format: date, default: "{{ inputs.on }}" }
+    options:
+      - { id: explained, label: "Reached: this is why", requires: [reason, last] }
+      - { id: here, label: "The pupil is here after all" }
+      - { id: none, label: "Nobody answers: ask me again in half an hour" }
+      - { id: worry, label: Pass it on now }
+  explain: { type: record, action: update, kind: pupil-absence, record: "{{ nodes.make.output.id }}", fields: { status: explained, reason: "{{ nodes.call.output.fields.reason }}", until: "{{ nodes.call.output.fields.last }}" } }
+  here: { type: record, action: update, kind: pupil-absence, record: "{{ nodes.make.output.id }}", fields: { status: explained, reason: Was at school } }
+  count: { type: record, action: update, kind: pupil-absence, record: "{{ nodes.make.output.id }}", add: { called: 1 } }
+  pause: { type: wait, duration: 30m }
+  # The family may have written meanwhile.
+  still: { type: record, action: get, kind: pupil-absence, record: "{{ nodes.make.output.id }}", required: true }
+  pass:
+    type: human
+    due: 1h
+    prompt: |
+      {{ nodes.who.output[0].title }}, class {{ or(nodes.who.output[0].fields.class, 'not recorded') }}, is not here on {{ day(inputs.on) }}, and the family was not reached or the office is worried.
+      For the person who protects pupils: decide what is done now, by your own rules. {{ nodes.make.output.id }} stays "not explained" until someone changes it.
+    fields:
+      done: { type: string, title: What you do, format: multiline, personal: true }
+    options:
+      - { id: taken, label: I take it from here, requires: [done] }
+  noted: { type: record, action: note, kind: pupil-absence, record: "{{ nodes.make.output.id }}", text: "Passed on: {{ nodes.pass.output.fields.done }}" }
+edges:
+  - { from: who, to: unknown, when: "len(output) != 1" }
+  - { from: who, to: told, when: "len(output) == 1" }
+  - { from: told, to: make, when: "len(output) == 0" }
+  - make -> call
+  - { from: call, to: explain, when: "output.choice == 'explained'" }
+  - { from: call, to: here, when: "output.choice == 'here'" }
+  - { from: call, to: count, when: "output.choice == 'none'" }
+  - count -> pause
+  - pause -> still
+  - { from: still, to: call, when: "output.status == 'unexplained'", loop: { max: 3 } }
+  - { from: still, to: pass, on: exhausted }
+  - { from: call, to: pass, when: "output.choice == 'worry'" }
+  - pass -> noted
+outputs:
+  absence: nodes.make.output.id
+  answer: nodes.call.output.choice

@@ -7,7 +7,7 @@ Automate flows, processes and procedures with graphs of agents, scripts and peop
 - **A flow is a YAML file.** Its nodes run an agent, a script, a question for a person, a call to a service or another flow. Its edges choose what comes next, with conditions, failure paths and bounded loops.
 - **Every step is configurable.** Each agent node has its own provider, model, fallbacks, role, prompt, skills, tools, output schema, worktree, retries and budget.
 - **People decide where it matters.** A run stops at a question and goes on when you answer, on the web page or in the terminal.
-- **It fits any field.** 41 ready-made packs cover software, support, finance, sales, legal, research, education, property and more.
+- **It fits any field.** 42 ready-made packs cover software, support, finance, sales, legal, research, education, property and more.
 - **It is yours.** It runs on your machine. There is no database and no hosted service: definitions and records are in git, and each run keeps a journal that survives a crash.
 
 **Contents:** [Setup](#setup) · [Your first flow](#your-first-flow) · [How a flow works](#how-a-flow-works) · [Examples](#examples) · [Ready-made flows and packs](#ready-made-flows-and-packs) · [Everyday use](#everyday-use) · [Configuration](#configuration) · [Records, domains and screens](#records-domains-and-screens) · [Testing](#testing) · [Running unattended](#running-unattended) · [Safety](#safety) · [Status](#status) · [Development](#development)
@@ -398,7 +398,7 @@ openflow packs update support        # keeps the files you changed
 | Customers and sales | `contacts`, `support`, `sales`, `marketing`, `ecommerce`, `hospitality`, `restaurant`, `community`, `association`, `events` |
 | Office and money | `finance`, `procurement`, `legal`, `compliance`, `insurance`, `grants`, `people` |
 | Product and operations | `product`, `operations`, `quality`, `logistics`, `data` |
-| Writing and knowledge | `content`, `journalism`, `translation`, `research`, `education`, `library`, `laboratory` |
+| Writing and knowledge | `content`, `journalism`, `translation`, `research`, `education`, `school`, `library`, `laboratory` |
 | Places and trades | `property`, `buildings`, `construction`, `garage`, `agriculture`, `production`, `health`, `veterinary`, `public` |
 | Yourself | `personal`, `household` |
 | Making flows | `flow-maker`: say what you want done, and get a tested flow for it |

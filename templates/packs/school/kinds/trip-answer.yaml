@@ -1,0 +1,16 @@
+# What one family says about one trip. Set it to yes or no when the slip comes in.
+version: 1
+title: Answers for trips
+prefix: TANS
+personal: [title, body]
+keep_for: 1095d
+statuses:
+  - { id: open }
+  - { id: "yes", title: May go, done: true }
+  - { id: "no", title: Stays at school, done: true }
+fields:
+  trip: { type: link, kind: school-trip, required: true }
+  pupil: { type: link, kind: pupil, required: true }
+  class: { type: string }
+  contact: { type: string, title: How to reach the family, personal: true }
+  slip: { type: string, title: Where the signed slip is }

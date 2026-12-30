@@ -45,6 +45,10 @@ const GOOD: Record<string, Record<string, Json>[]> = {
     { title: "Smell of gas in the kitchen", urgency: "emergency", category: "gas", danger: "Leave the flat and call the gas emergency line", reply: "Received" },
     { title: "Water through the ceiling", urgency: "emergency", category: "water", danger: "Keep away from the lamp", reply: "Received" }, { title: "Loose cupboard handle", urgency: "routine", category: "other", reply: "Received" },
   ],
+  "school-absence": [
+    { name: "Mila Berg", class: "4B", first: "2027-03-02", last: "2027-03-03", type: "absence", reason: "fever", reply: "Thank you" }, { name: "Jonas", first: "2027-06-14", last: "2027-06-18", type: "leave", reason: "a wedding", reply: "It arrived" },
+    { name: "Aylin", type: "other", reason: "late, the bus", worry: "She does not want to come any more because the big boys wait for her at the gate.", reply: "Thank you" },
+  ],
   "shipment-problem": [
     { kind: "shortage", summary: "3 of 5 boxes", customer: "Two boxes are missing", carrier: "TR-4471: 3 of 5 boxes were delivered" }, { kind: "refused", summary: "Refused at the door", customer: "", carrier: "" },
     { kind: "damage", summary: "Two crushed boxes", customer: "", carrier: "" },

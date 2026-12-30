@@ -10,6 +10,7 @@
 - A page without a valid key has a field for it, says when the key was replaced, and tells how to get one. **Settings > You** has "Sign out". A page opened through a tunnel with another port says which port to use, where it showed raw data.
 - A refused start that is not wanted can be taken off the list: "Leave it" on the page, `openflow needs --leave <flow>` in the terminal.
 - `openflow schema` gives the JSON Schema of a flow file. With `--write` an editor completes the keys of each step, says what they mean and underlines mistakes.
+- Pack `school` for the office of a school: enrolments and the papers they need, absences with a call home for every one nobody explained, leave that the head decides on, and trips with an answer from each family. The office sends every message.
 - Eleven more packs bring cases to compare models and prompts on (`openflow eval`): finance, sales, hospitality, ecommerce, property, health, product, logistics, community, compliance and public. They say what a mistake costs: a gas smell called routine, a total that was guessed, an order hidden in a message. They have run with the mock provider only, not with a real model.
 - The tests also run on Node 26.
 

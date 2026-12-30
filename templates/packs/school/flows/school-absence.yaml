@@ -1,0 +1,130 @@
+version: 1
+title: A family reports an absence
+description: Read a message about an absence or a request for leave, find the pupil, and record it once the office has confirmed who it is. The head decides on leave. Words that worry go to the person who protects pupils, as they were written.
+inputs:
+  message: { type: string, title: What the family wrote or said, format: multiline, required: true, personal: true }
+  from: { type: string, title: From, default: "", personal: true }
+nodes:
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: school-absence.md
+    output:
+      type: object
+      required: [name, type, reply]
+      properties:
+        name: { type: string }
+        class: { type: string }
+        first: { type: string, format: date }
+        last: { type: string, format: date }
+        type: { type: string, enum: [absence, leave, other] }
+        reason: { type: string }
+        worry: { type: string }
+        reply: { type: string, format: multiline }
+  worry:
+    type: human
+    prompt: |
+      A message about a pupil holds words that someone who protects pupils should read today. Nobody has judged them. From {{ or(inputs.from, 'unknown') }}:
+
+      {{ nodes.read.output.worry }}
+
+      The whole message:
+      {{ inputs.message }}
+    fields:
+      who: { type: string, title: Who has it now }
+    options:
+      - { id: passed, label: I passed it on, requires: [who] }
+      - { id: read, label: "I read it: nothing to pass on" }
+    due: 4h
+  found:
+    type: record
+    action: find
+    kind: pupil
+    where: "record.status == 'enrolled' && nodes.read.output.name && contains(lower(record.name), lower(nodes.read.output.name))"
+    limit: 5
+  confirm:
+    type: human
+    prompt: |
+      From {{ or(inputs.from, 'unknown') }}:
+      {{ inputs.message }}
+
+      {{ len(nodes.found.output) == 1 ? 'One pupil has this name: ' + nodes.found.output[0].id + ', class ' + or(nodes.found.output[0].fields.class, 'not recorded') + '. The contact on the record is ' + or(nodes.found.output[0].fields.contact, 'empty') + '.' : 'CHOOSE THE PUPIL: ' + len(nodes.found.output) + ' records have the name "' + nodes.read.output.name + '".' }}
+      Check that the message comes from the family.
+    fields:
+      pupil: { type: string, title: Pupil, kind: pupil, when: "record.status == 'enrolled'", default: "{{ len(nodes.found.output) == 1 ? nodes.found.output[0].id : '' }}" }
+      first: { type: string, title: First day, format: date, default: "{{ is_date(nodes.read.output.first) ? nodes.read.output.first : today() }}" }
+      last: { type: string, title: Last day, format: date, default: "{{ is_date(nodes.read.output.last) ? nodes.read.output.last : is_date(nodes.read.output.first) ? nodes.read.output.first : today() }}" }
+      reason: { type: string, title: Reason in a few words, default: "{{ nodes.read.output.reason }}", personal: true }
+      reply: { type: string, title: Your reply, format: multiline, default: "{{ nodes.read.output.reply }}", personal: true }
+    options:
+      - { id: absent, label: "Record the absence, I reply", requires: [pupil, first, last, reason] }
+      - { id: leave, label: "Leave asked for: the head decides", requires: [pupil, first, last, reason] }
+      - { id: later, label: Record nothing, recommended: true }
+  who: { type: record, action: get, kind: pupil, record: "{{ nodes.confirm.output.fields.pupil }}", required: true }
+  # An absence that the register found this morning is explained, not doubled.
+  have:
+    type: record
+    action: find
+    kind: pupil-absence
+    where: "record.status == 'unexplained' && record.pupil == nodes.confirm.output.fields.pupil && record.on >= nodes.confirm.output.fields.first && record.on <= nodes.confirm.output.fields.last"
+  explain:
+    type: record
+    action: update
+    kind: pupil-absence
+    record: "{{ item.id }}"
+    for_each: { items: nodes.have.output, max_parallel: 1 }
+    fields: { status: explained, reason: "{{ nodes.confirm.output.fields.reason }}", until: "{{ index == 0 ? nodes.confirm.output.fields.last : null }}" }
+  absent:
+    type: record
+    action: create
+    kind: pupil-absence
+    fields:
+      title: "{{ nodes.who.output.title }}"
+      status: explained
+      pupil: "{{ nodes.confirm.output.fields.pupil }}"
+      "on": "{{ nodes.confirm.output.fields.first }}"
+      until: "{{ nodes.confirm.output.fields.last }}"
+      reason: "{{ nodes.confirm.output.fields.reason }}"
+  ask:
+    type: record
+    action: create
+    kind: pupil-absence
+    fields:
+      title: "{{ nodes.who.output.title }}"
+      status: asked
+      pupil: "{{ nodes.confirm.output.fields.pupil }}"
+      "on": "{{ nodes.confirm.output.fields.first }}"
+      until: "{{ nodes.confirm.output.fields.last }}"
+      reason: "{{ nodes.confirm.output.fields.reason }}"
+  head:
+    type: human
+    due: "{{ nodes.confirm.output.fields.first }}"
+    prompt: |
+      Leave for {{ nodes.who.output.title }}, class {{ or(nodes.who.output.fields.class, 'not recorded') }}, {{ day(nodes.confirm.output.fields.first) }} to {{ day(nodes.confirm.output.fields.last) }}: {{ nodes.confirm.output.fields.reason }}
+
+      The family gets your answer from the office.
+    fields:
+      note: { type: string, title: What the family is told, format: multiline, personal: true }
+    options:
+      - { id: agree, label: Agree }
+      - { id: refuse, label: Refuse, requires: [note] }
+      - { id: open, label: Not decided yet, recommended: true }
+  decided:
+    type: record
+    action: update
+    kind: pupil-absence
+    record: "{{ nodes.ask.output.id }}"
+    fields: { status: "{{ nodes.head.output.choice == 'agree' ? 'explained' : 'refused' }}", note: "{{ nodes.head.output.fields.note }}" }
+edges:
+  - { from: read, to: worry, when: output.worry }
+  - read -> found -> confirm
+  - { from: confirm, to: who, when: "output.choice != 'later'" }
+  - { from: who, to: have, when: "nodes.confirm.output.choice == 'absent'" }
+  - { from: have, to: explain, when: "len(output) > 0" }
+  - { from: have, to: absent, when: "len(output) == 0" }
+  - { from: who, to: ask, when: "nodes.confirm.output.choice == 'leave'" }
+  - ask -> head
+  - { from: head, to: decided, when: "output.choice != 'open'" }
+outputs:
+  choice: nodes.confirm.output.choice

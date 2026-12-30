@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: the letter is sent and each pupil of the class gets one answer
+    inputs: { trip: STRP-1 }
+    records:
+      school-trip: [ { title: Water works, class: 4B, "on": "2027-05-12" } ]
+      pupil: [ { name: Mila Berg, class: 4b, status: enrolled, contact: "555 0100" }, { name: Jonas Lund, class: 4B, status: enrolled }, { name: Ada, class: 5A, status: enrolled } ]
+      trip-answer: [ { title: a, trip: STRP-1, pupil: PUPL-2, status: "yes" } ]
+    nodes:
+      send: { choice: sent, fields: { letter: Dear families } }
+    expect:
+      path: [get, pupils, draft, send, asked, have, open]
+      records:
+        school-trip: [ { id: STRP-1, status: asked, letter: Dear families } ]
+        trip-answer: [ { id: TANS-1, pupil: PUPL-2, status: "yes" }, { id: TANS-2, pupil: PUPL-1, status: open, contact: "555 0100" } ]
+  - name: nothing is opened unless a person sent it
+    inputs: { trip: STRP-1 }
+    records: { school-trip: [ { title: Water works, class: 4B, "on": "2027-05-12" } ], pupil: [], trip-answer: [] }
+    expect:
+      skipped: [asked, have, open]
+  - name: written again with a remark
+    inputs: { trip: STRP-1 }
+    records: { school-trip: [ { title: Water works, class: 4B, "on": "2027-05-12" } ], pupil: [], trip-answer: [] }
+    nodes:
+      send: [ { choice: redo, note: Shorter }, { choice: skip } ]
+    expect:
+      path: [draft, send]
+      skipped: [asked]

@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: four absences are shown, two are not
+    now: 2027-03-08T08:00
+    records:
+      pupil: [ { name: Mila Berg, status: enrolled }, { name: Jonas Lund, status: enrolled } ]
+      pupil-absence:
+        - { title: a, pupil: PUPL-1, "on": "2027-02-01", status: explained, reason: ill }
+        - { title: b, pupil: PUPL-1, "on": "2027-02-08" }
+        - { title: c, pupil: PUPL-2, "on": "2027-02-09" }
+        - { title: d, pupil: PUPL-1, "on": "2027-02-15" }
+        - { title: e, pupil: PUPL-1, "on": "2027-03-01" }
+        - { title: f, pupil: PUPL-2, "on": "2027-03-02" }
+    nodes:
+      look: { choice: talked, fields: { note: The bus is always late } }
+    expect:
+      path: [absences, look, noted]
+      outputs: { counted: 6 }
+  - name: a quiet month asks nothing
+    records: { pupil: [], pupil-absence: [] }
+    expect:
+      skipped: [look, noted]

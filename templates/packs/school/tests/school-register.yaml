@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: each line is one pupil, empty lines are none
+    now: 2027-03-02T08:30
+    inputs: { absent: "Mila Berg\n\nPUPL-2\n" }
+    records:
+      pupil: [ { name: Mila Berg, status: enrolled }, { name: Jonas Lund, status: enrolled } ]
+      pupil-absence: []
+    nodes:
+      each: { run: true }
+      each.call: { choice: explained, fields: { reason: ill, last: "2027-03-02" } }
+    expect:
+      records: { pupil-absence: [ { id: ABSN-1, status: explained }, { id: ABSN-2, status: explained } ] }
