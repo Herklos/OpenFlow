@@ -48,7 +48,7 @@ jobs:
       - name: Every flow, template and pack of this repository is valid
         run: npm run build && bin/openflow validate
   tests:
-    name: tests (${{ matrix.os }}, ${{ matrix.part }} of 4)
+    name: tests (${{ matrix.os }}, Node ${{ matrix.node }}, ${{ matrix.part }} of 4)
     needs: types
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -56,14 +56,17 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        # Node 22 gets no fixes after April 2027. The newest long-term version is tried on one system.
+        node: [22, 26]
         part: [1, 2, 3, 4]
+        exclude: [{ os: macos-latest, node: 26 }]
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
       # Without a working sandbox its tests would be skipped without a word: the last lines fail instead.
       # Ubuntu's own profile for bwrap takes away what a sandbox inside a sandbox needs.
