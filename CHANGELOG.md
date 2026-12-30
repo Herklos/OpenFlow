@@ -17,6 +17,7 @@
 - `Go to` on the page finds records too: by title, by id, or by anything written in them.
 - A long flow says how many steps it has while some are out of sight (`Show all 8 steps`), and one press then shows them all.
 - A misspelled input or step name is met with the one that is close, in `validate` and `run`. `openflow show <run>` points to `status`; `status` names three of the runs a list called, not all; and it says when the mock provider answered in place of a model.
+- Two libraries used to build the page, `cross-spawn` and `node-forge`, are at versions without their known holes. What `npm audit` still names is read when the page is built, or not at all, and is not in what you install.
 
 ## 0.24.0 - 2026-12-30
 
