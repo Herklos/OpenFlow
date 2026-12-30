@@ -54,10 +54,21 @@ function soFar(root: string, run: string, node: NodeState): Usage[] {
   return used ? [used.usage] : []
 }
 
-/** Duration, model, tokens and cost, over all attempts of the node. `below`: what the subflows of a flow node used. */
-function figures(node: NodeState, below: Usage[]): string {
+/** `  (2 attempts, last 3m55s  183854 tokens  $0.2397)` when this visit was tried again. A list that ran once per item is not that: every attempt has an `index`. `live` is `soFar` of an attempt still running. */
+function tried(node: NodeState, live: Usage[]): string {
+  const start = node.started_at
+  if (!start) return ""
+  const attempts = node.attempts.filter((a) => a.started_at >= start)
+  if (attempts.length < 2 || attempts.some((a) => a.index !== undefined)) return ""
+  const last = attempts.at(-1)!
+  const usage = last.status === "running" && !last.usage ? live : last.usage ? [last.usage] : []
+  return `  (${attempts.length} attempts, last ${[took(last.started_at, last.ended_at), spent(usage)].filter(Boolean).join("  ")})`
+}
+
+/** Duration, model, tokens and cost, over all attempts of the node, then `tried` when this visit was tried again. `below`: what the subflows of a flow node used, and a running attempt. `live`: that attempt alone. */
+function figures(node: NodeState, below: Usage[], live: Usage[]): string {
   if (!node.started_at) return ""
-  return [took(node.started_at, node.ended_at), node.model ?? "", node.independence ? "(another model of the same maker)" : "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ")
+  return [took(node.started_at, node.ended_at), node.model ?? "", node.independence ? "(another model of the same maker)" : "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ") + tried(node, live)
 }
 
 const logOf = (run: string, node: string, index?: number) => `openflow log ${run} ${node}${index === undefined ? "" : ` --index ${index}`}`
@@ -108,7 +119,8 @@ export const status: Command = (context, argv) => {
     const items = node.items ? `  ${node.items.done}/${node.items.total} items${node.items.skipped ? `, ${node.items.skipped} skipped` : ""}` : ""
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
-    const detail = figures(node, [...summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total), ...soFar(root, run.id, node)])
+    const live = soFar(root, run.id, node)
+    const detail = figures(node, [...summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total), ...live], live)
     context.out(`  ${node.id.padEnd(16)} ${node.held?.why === "paused" ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}${node.held && node.held.why !== "paused" ? `  (${heldWords(node.held)})` : ""}`)
     for (const line of [...failedItems(run.id, node), ...proposalLines(node)]) context.out(`      ${line}`)
   }

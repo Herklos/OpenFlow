@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `openflow status` says when a step was tried more than once in its current visit, with the time, tokens and cost of the last attempt.
 - `openflow run <flow> --dry`: the flow runs in a private copy of the project, reads for real, and lists what it would send, change and wait for. Nothing is sent. `--answer step=value` stands in for a step or a person, and `--json` prints the report.
 - `doc_text(output)`: what a `file` node read, whatever the format, as text for a prompt. The packs use it.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
