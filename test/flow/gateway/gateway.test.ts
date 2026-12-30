@@ -24,7 +24,7 @@ test("read tools are listed; a refused write is not, and is refused when called;
   const run = await start(engine, "demo")
   const gateway = await held(p.fake)
   assert.match(gateway.url, /^http:\/\/127\.0\.0\.1:\d+\/mcp$/)
-  assert.deepEqual(await names(gateway), ["notes_echo", "notes_one_text", "notes_broken", "notes_ask"])
+  assert.deepEqual(await names(gateway), ["notes_echo", "notes_one_text", "notes_broken", "notes_ask", "notes_files"])
 
   const read = await tool(gateway, "notes_echo", { text: "hello" })
   assert.equal(read.failed, false)
