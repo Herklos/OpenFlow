@@ -13,7 +13,7 @@ import { listRuns } from "../run/read.ts"
 import { costText, flowCosts } from "../stats/cost.ts"
 import type { FlowDef, Gesture, InputSpec, Json, LoadedFlow } from "../types.ts"
 import { runDry } from "./ops/dry.ts"
-import { CliError, formatNote, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, USAGE, type Command, type Context } from "./common.ts"
+import { CliError, formatNote, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, runningRoot, USAGE, type Command, type Context } from "./common.ts"
 import { carry, openHost } from "./hosting.ts"
 
 function inputsOf(context: Context, file: string | undefined, flags: string[]): Record<string, Json> {
@@ -73,7 +73,7 @@ function withSubflows(flows: LoadedFlow[], first: LoadedFlow): LoadedFlow[] {
 
 export const run: Command = async (context, argv) => {
   const args = parse(argv, { input: "list", "input-file": "string", title: "string", detach: "boolean", dry: "boolean", answer: "list", json: "boolean" }, 1, Infinity, USAGE.run, { input: "i" })
-  const root = projectRoot(context.cwd)
+  const root = runningRoot(context)
   const config = projectConfig(root)
   const [name, ...assigned] = args.args as [string, ...string[]]
   const flows = loadFlows(root, config)

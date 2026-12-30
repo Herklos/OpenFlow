@@ -113,18 +113,28 @@ export function projectRoot(cwd: string): string {
   }
 }
 
+/** The linked git worktree around `cwd`, when it has a `.flows/` of its own. */
+function ownWorktree(cwd: string): string | undefined {
+  if (!isLinkedWorktree(cwd)) return
+  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
+    if (existsSync(join(dir, ".flows", "flows")) || existsSync(join(dir, ".flows", "config.yaml"))) return dir
+    if (existsSync(join(dir, ".git")) || dirname(dir) === dir) return
+  }
+}
+
 /** For `validate` and `test`: a linked worktree with a `.flows/` of its own is checked as it is, not the main checkout. */
 export function checkedRoot(context: Context): string {
-  if (isLinkedWorktree(context.cwd)) {
-    for (let dir = resolve(context.cwd); ; dir = dirname(dir)) {
-      if (existsSync(join(dir, ".flows", "flows")) || existsSync(join(dir, ".flows", "config.yaml"))) {
-        context.err(`checking the .flows/ of this worktree: ${dir}`)
-        return dir
-      }
-      if (existsSync(join(dir, ".git")) || dirname(dir) === dir) break
-    }
-  }
-  return projectRoot(context.cwd)
+  const own = ownWorktree(context.cwd)
+  if (own) context.err(`checking the .flows/ of this worktree: ${own}`)
+  return own ?? projectRoot(context.cwd)
+}
+
+/** For what runs flows: the main checkout, and in a worktree with flows of its own a word that these are not used. */
+export function runningRoot(context: Context): string {
+  const root = projectRoot(context.cwd)
+  const own = ownWorktree(context.cwd)
+  if (own) context.err(`running the flows of the main checkout, in its files: ${root}\nthis worktree has a .flows/ of its own, which only validate and test use: ${own}`)
+  return root
 }
 
 export function projectConfig(root: string): FlowsConfig {

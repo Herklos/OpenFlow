@@ -70,6 +70,25 @@ test("validate and test in a worktree check that worktree", (t) => {
   assert.match(inside.stderr, /worktree/)
 })
 
+test("run in a worktree says that it uses the main checkout", (t) => {
+  const where = `version: 1\nnodes:\n  a: { type: script, sandbox: false, run: pwd }\noutputs: { at: "trim(nodes.a.output.stdout)" }\n`
+  const p = project(t, { where })
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t.invalid", ...args], { cwd: p.root, stdio: "pipe" })
+  git("init", "-q", "-b", "main")
+  git("add", ".flows")
+  git("commit", "-qm", "first")
+  git("worktree", "add", "-q", "wt", "-b", "other")
+  git("rm", "-rq", "--cached", ".flows")
+  git("commit", "-qm", "flows are not kept in git")
+  git("worktree", "add", "-q", "bare", "-b", "bare")
+  const run = (dir: string) => spawnSync(process.execPath, [MAIN, "run", "where"], { cwd: join(p.root, dir), encoding: "utf8" })
+  const inside = run("wt")
+  assert.equal(inside.status, 0, inside.stderr)
+  assert.match(inside.stderr, /running the flows of the main checkout, in its files: .*\nthis worktree has a \.flows\/ of its own.*\/wt\n/)
+  assert.doesNotMatch(inside.stdout, /\/wt"/, "the step ran in the main checkout")
+  for (const dir of [".", "bare"]) assert.doesNotMatch(run(dir).stderr, /worktree/, dir)
+})
+
 test("doctor and validate name the models opencode cannot take, with the fix", (t) => {
   const p = project(t, { say: "version: 1\nnodes:\n  a: { type: agent, model: opus, prompt: hi }\n  b: { type: agent, model: builder, prompt: hi }\nedges: [ a -> b ]\n" })
   writeFileSync(join(p.root, ".flows/config.yaml"), "version: 1\ndefault_provider: opencode\nproviders:\n  opencode: { type: opencode, bin: /nowhere/opencode }\nmodels:\n  builder: sonnet\n")

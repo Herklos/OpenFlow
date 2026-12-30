@@ -6,7 +6,7 @@ import { hookFlows } from "../host/triggers/webhook.ts"
 import { keepDoor } from "../phone/keep.ts"
 import { whoTypes } from "../people/me.ts"
 import { startFlowWeb } from "../web/server.ts"
-import { CliError, parse, projectConfig, projectRoot, USAGE, version, whole, type Command, type Context } from "./common.ts"
+import { CliError, parse, projectConfig, runningRoot, USAGE, version, whole, type Command, type Context } from "./common.ts"
 
 // A closed terminal window too: the address of the phones must not outlive us.
 const ENDS = ["SIGINT", "SIGTERM", "SIGHUP"] as const
@@ -22,7 +22,7 @@ function listen(): { signal: Promise<void>; free: () => void } {
 async function serve(context: Context, argv: string[], name: "up" | "web"): Promise<number> {
   const spec = { port: "string" as const, "read-only": "boolean" as const, ...(name === "up" ? { "no-web": "boolean" as const } : {}) }
   const args = parse(argv, spec, 0, 0, USAGE[name])
-  const root = projectRoot(context.cwd)
+  const root = runningRoot(context)
   const port = whole(args.text("port"), "--port") ?? projectConfig(root).web.port
   const { signal, free } = listen()
   let host: Host | undefined

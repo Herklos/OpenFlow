@@ -24,7 +24,7 @@ When another host runs (`openflow up`, or another `openflow run`), these command
 
 `add` and `packs` are under [Packs](packs.md).
 
-Inside a git worktree that has its own `.flows/`, `validate` and `test` check that copy, not the main checkout's, and say so; every other command works on the main checkout.
+Inside a git worktree that has its own `.flows/`, `validate` and `test` check that copy, not the main checkout's, and say so; every other command works on the main checkout. `run`, `up` and `web` say so there: a run uses the flows and the files of the main checkout, not those of the worktree.
 
 `new <flow>` writes a small commented flow that validates and runs; `new <flow> --from <other>` copies one of the project's flows; `new --kind <name>` writes a small commented record kind (see [Records](records.md)).
 
