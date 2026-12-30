@@ -1,7 +1,7 @@
 import { checkRecordSpecs } from "../records/inputs.ts"
 import { CHAT_KEYS, parseChat } from "../talk/parse.ts"
 import { parseGrants } from "../gateway/spec.ts"
-import { HTTP_KEYS, parseConnectNode, TOOL_KEYS } from "../connect/nodes.ts"
+import { HTTP_KEYS, parseConnectNode, TOOL_KEYS, withSecrets } from "../connect/nodes.ts"
 import { globProblem } from "../run/artifacts/glob.ts"
 import { parseRecordNode, RECORD_KEYS } from "../records/node.ts"
 import { parseAttach, parseShow, parseUncertain } from "../attach/parse.ts"
@@ -15,6 +15,7 @@ import { isObject } from "./expr-eval.ts"
 import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
 import { parseAccess } from "../run/exec/access.ts"
 import { parseProposals } from "../run/proposals/parse.ts"
+import { parseTree, TREE_KEYS } from "../trees/parse.ts"
 import { waitingFor } from "../waits/parse.ts"
 import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.ts"
 
@@ -27,8 +28,8 @@ const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", 
 /** Keys of the nodes that run something: agent and script. */
 const WORK = ["artifacts", "idle_timeout", "idle_timeout_ms"]
 export const NODE_KEYS: Record<NodeType, string[]> = {
-  agent: [...BASE, ...WORK, "provider", "model", "effort", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls", "role", "proposals", "attach", "max_cost_usd"],
-  script: [...BASE, ...WORK, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
+  agent: [...BASE, ...WORK, "provider", "model", "effort", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", ...TREE_KEYS, "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls", "role", "proposals", "attach", "max_cost_usd"],
+  script: [...BASE, ...WORK, "run", "file", "args", "shell", "cwd", ...TREE_KEYS, "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
   human: [...BASE, "prompt", "prompt_file", "options", "fields", "show", "uncertain", "assignee", "due", "remind", "on_due", "phone"],
   flow: [...BASE, "flow", "inputs"],
   set: [...BASE, "values", "save"],
@@ -42,7 +43,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
 }
 
 /** Keys that replace each other: a default for one must not collide with the node's own other. */
-const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until", "for"], ["idle_timeout", "idle_timeout_ms"], ["isolation", "worktree_of"]]
+const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until", "for"], ["idle_timeout", "idle_timeout_ms"], ["isolation", "worktree_of"], ["worktree", "worktree_of"]]
 
 export function withDefaults(node: Record<string, Json>, defaults: Record<string, Json>): Record<string, Json> {
   const type = node.type
@@ -191,7 +192,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       fallback_models: reader.strings("fallback_models") ?? [],
       prompt: template("prompt", prompt ?? ""),
       skills,
-      isolation: reader.oneOf("isolation", ["none", "worktree"] as const) ?? "none",
+      ...parseTree(ctx, reader, item),
       ...independentOf(reader),
       session: reader.oneOf("session", ["new", "continue"] as const) ?? "new",
       env: template("env", reader.env("env")),
@@ -230,7 +231,8 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       type,
       args: template("args", reader.strings("args") ?? []),
       shell: reader.string("shell") ?? "sh",
-      env: template("env", reader.env("env")),
+      ...parseTree(ctx, reader, item),
+      env: withSecrets(ctx, path, reader.env("env"), item),
       output_as: reader.oneOf("output_as", ["text", "json"] as const) ?? (output ? "json" : "text"),
       ok_codes: okCodes ?? [0],
       sandbox: reader.boolean("sandbox") ?? true,

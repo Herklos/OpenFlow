@@ -5,9 +5,9 @@ import { remember, restore, type Previous } from "./items/remember.ts"
 import { derive } from "./state/derive.ts"
 import { foldHeld } from "./state/held.ts"
 import { foldStopped } from "./state/stopped.ts"
-import type { Artifact, Attempt, Awaits, FlowDef, FlowEvent, Held, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
+import type { Artifact, Attempt, Awaits, FlowDef, FlowEvent, Held, HumanRequest, Json, NodeError, NodeState, RunState, Tree, Usage } from "../types.ts"
 
-export type Worktree = { path: string; branch: string; base: string }
+export type Worktree = Tree
 
 export type Unit = {
   index?: number

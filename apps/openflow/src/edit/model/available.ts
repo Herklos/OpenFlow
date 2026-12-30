@@ -42,7 +42,7 @@ export function references(model: Model, node: string): Ref[] {
     const each = other.effective.for_each
     if (isRaw(each) && each.allow_failed === true) out.push({ value: `nodes.${other.id}.failed`, hint: `Failed items of ${other.id}` })
     if (other.effective.artifacts !== undefined) out.push({ value: `nodes.${other.id}.artifacts`, hint: `Files of ${other.id}` })
-    if (other.effective.isolation === "worktree") out.push({ value: `nodes.${other.id}.worktree.branch`, hint: `Branch of ${other.id}` })
+    if (other.effective.isolation === "worktree" || isRaw(other.effective.worktree)) out.push({ value: `nodes.${other.id}.worktree.branch`, hint: `Branch of ${other.id}` })
   }
   return out
 }

@@ -112,6 +112,7 @@ export type AgentNode = NodeBase & RoleUse & {
   output?: OutputSchema
   /** `worktree` gives the node its own git worktree and branch. `worktree_of` reuses the one of another node. */
   isolation: "none" | "worktree"
+  worktree?: WorktreeOf
   worktree_of?: string
   /** How long the model may think, in the words of its provider: low, high, ... Only opencode takes it. */
   effort?: string
@@ -127,6 +128,9 @@ export type AgentNode = NodeBase & RoleUse & {
   options: { [key: string]: Json }
 }
 
+/** Templates. `from` starts the node's own branch there; `branch` works on that branch itself. */
+export type WorktreeOf = { repository?: string; from?: string; branch?: string }
+
 /** `query` is a template; without it the node's prompt is the question. */
 export type KnowledgeUse = { source: string; query?: string; limit?: number; max_chars?: number }
 /** The output is a list of {address, source, title, text, score}. */
@@ -140,6 +144,8 @@ export type ScriptNode = NodeBase & {
   args: string[]
   shell: string
   cwd?: string
+  isolation?: "none" | "worktree"
+  worktree?: WorktreeOf
   worktree_of?: string
   env: Record<string, string>
   stdin?: string

@@ -85,6 +85,9 @@ export type Held = { why: HeldWhy; for?: string; since: string }
 /** `problem`: why it cannot be looked for now, such as a service that does not answer. */
 export type Awaits = { what: string; since: string; until?: string; problem?: string }
 
+/** `chosen`: the branch was there before the run, so it is never deleted. `repository` and `checkout`: another repository, by name and by folder. */
+export type Tree = { path: string; branch: string; base: string; repository?: string; checkout?: string; chosen?: true }
+
 export type NodeState = {
   proposals?: Proposal[]
   id: string
@@ -104,7 +107,7 @@ export type NodeState = {
   /** Runs started by a `flow` node, one per item with for_each. */
   children: string[]
   items?: { total: number; done: number; failed: number; skipped?: number }
-  worktree?: { path: string; branch: string; base: string }
+  worktree?: Tree
   artifacts?: Artifact[]
   /** The writes of an `http` or `tool` node that left, in any visit, by item: what `retry` may send again. */
   sent?: { index?: number; ok: boolean }[]

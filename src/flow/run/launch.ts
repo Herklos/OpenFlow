@@ -25,11 +25,12 @@ import { fail, messageOf, type Outcome } from "./exec/outcome.ts"
 import { runScript } from "./exec/script.ts"
 import { runSet } from "./exec/set.ts"
 import { runTool } from "./exec/tool.ts"
-import { ensureTree, planWorktree } from "./exec/worktree.ts"
+import { ensureTree, planWorktree, takeChosen } from "./exec/worktree.ts"
 import { TERMINAL, unitKey, type Fold, type NodeMeta, type Worktree } from "./fold.ts"
 import { retried } from "./items/onward.ts"
 import { newRunId, type Host, type Live, type Position } from "./live.ts"
-import { scopeOf, textOf } from "./scope.ts"
+import { scopeOf, textOf, type Scope } from "./scope.ts"
+import { ownsTree } from "../trees/parse.ts"
 import { upTo, waitUntil } from "./state/due.ts"
 
 export function finishAttempt(host: Host, live: Live, at: Position, outcome: Outcome) {
@@ -85,7 +86,13 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
   }
   const at: Position = { node: node.id, visit: state.visit, index, attempt: (meta.units[unitKey(index)]?.attempts ?? 0) + 1 }
   const scope = scopeOf(live.fold, node.id, index)
-  const worktree = node.type === "agent" && node.isolation === "worktree" ? meta.worktrees[unitKey(index)] ?? proposalTree(root, config, live.id, declared, state.visit, meta.picked, index) : undefined
+  let worktree: Worktree | undefined
+  try {
+    worktree = ownsTree(node) ? meta.worktrees[unitKey(index)] ?? newTree(host, live, declared, scope, index) : undefined
+  } catch (e) {
+    host.emit(live, "attempt_started", { ...at, ...(index === undefined ? {} : { item: meta.items?.[index] }) })
+    return finishAttempt(host, live, at, fail("worktree_failed", messageOf(e)))
+  }
   if (node.type === "chat") return launchChat(host, live, node, at, scope)
   const model = node.type === "agent" ? node.model ?? config.providers[node.provider]?.model : undefined
   const item = index === undefined ? undefined : meta.items?.[index]
@@ -135,10 +142,16 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
 }
 
 /** Proposals of a later visit get trees of their own, started from what was picked before. */
-function proposalTree(root: string, config: FlowsConfig, run: string, node: FlowNode, visit: number, picked: Worktree | undefined, index?: number): Worktree {
-  if (!isProposing(node) || visit === 1) return planWorktree(root, config, run, node.id, index)
-  const tree = planWorktree(root, config, run, `${node.id}.v${visit}`, index)
-  return picked ? { ...tree, base: picked.branch } : tree
+function newTree(host: Host, live: Live, node: FlowNode, scope: Scope, index?: number): Worktree {
+  const { root, stub } = host.options
+  const { picked } = live.fold.nodes[node.id]!
+  const { visit } = live.fold.run.nodes[node.id]!
+  const again = isProposing(node) && visit > 1
+  const asked = "worktree" in node && node.worktree ? Object.fromEntries(Object.entries(node.worktree).map(([key, value]) => [key, textOf(renderTemplate(value, scope)).trim()])) : undefined
+  const tree = planWorktree({ root, config: host.options.config(), run: live.id, node: again ? `${node.id}.v${visit}` : node.id, index, want: asked, pretend: !!stub })
+  if (Object.values(live.fold.run.nodes).some((other) => other.id !== node.id && other.status === "running" && other.worktree?.path === tree.path)) throw new Error(`another step of this run is at work on "${tree.branch}"`)
+  takeChosen(root, live.id, tree)
+  return again && picked ? { ...tree, base: picked.branch } : tree
 }
 
 function startCall(host: Host, live: Live, node: HttpNode | ToolNode, at: Position) {
@@ -173,7 +186,7 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
     return withArtifacts({ root, ...where, node: node.id, globs: node.artifacts, base, folder }, outcome)
   })
   if (node.type === "script") {
-    const job = { root, config, node, ...where, inputs: run.inputs, tree: tree?.path, killGraceMs: killGraceMs ?? 2000, only_write: host.options.dry?.space }
+    const job = { root, config, node, ...where, inputs: run.inputs, tree: tree?.path, killGraceMs: killGraceMs ?? 2000, only_write: host.options.dry?.space, stand_in: !!host.options.dry || !!host.options.stub }
     return start((signal) => runScript(job, signal))
   }
   const provider = providers.get(node.provider)

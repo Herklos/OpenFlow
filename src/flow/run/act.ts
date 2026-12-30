@@ -4,6 +4,7 @@ import { truthy } from "../def/expr-eval.ts"
 import { evaluate } from "../def/index.ts"
 import { asksModel } from "../talk/node.ts"
 import { askPerson } from "../talk/turn.ts"
+import { ownsTree } from "../trees/parse.ts"
 import type { ChatNode, FlowNode, ForEach, Json, NodeError } from "../types.ts"
 import { endNote, resolveEdges, runOutputs } from "./edges.ts"
 import { childOutcome } from "./exec/flow.ts"
@@ -75,7 +76,7 @@ function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Ex
     const list: Partial<Expanded> & { items: Json[] } = once ?? { items, ...(needs ? { needs } : {}), ...(off.size ? { off: [...off] } : {}) }
     // Items already kept by this run stay in the list: `once` only leaves out what other runs finished.
     const previous = live.fold.nodes[node.id]!.previous
-    const isolated = node.type === "agent" && node.isolation === "worktree"
+    const isolated = ownsTree(node)
     const kept = previous && matchKept(node.for_each, previous, list.items, list.needs, scope, isolated)
     // Work kept from before for an item that `when` now skips is dropped.
     if (kept && list.off) kept.items = kept.items.filter(([to]) => !list.off!.includes(to))

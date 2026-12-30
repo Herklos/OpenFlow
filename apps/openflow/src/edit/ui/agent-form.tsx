@@ -1,46 +1,20 @@
 // An agent step and a conversation: who does it, what it is told, and what it must answer.
-import { Button, Select } from "../../ui"
+import { Button } from "../../ui"
 import { references } from "../model/available.ts"
 import { isRaw } from "../model/doc.ts"
 import { setField } from "../model/fields.ts"
 import type { useLookups } from "../state/use-lookups.ts"
 import { CommonSettings } from "./common-settings"
-import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, NumberSetting, Setting, TextSetting, asText, type Bound } from "./controls"
+import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, NumberSetting, TextSetting, type Bound } from "./controls"
 import { ChoicesEditor, PairsEditor, ShapeEditor } from "./lists"
 import { OutputFiles } from "./steps/more-settings"
 import { ProposalsSetting, RoleSetting } from "./steps/proposals-form"
 import { Apart, Reach } from "./steps/limits"
 import { GrantsSetting, KnowledgeSetting } from "./steps/reach"
 import { MoneySetting } from "./steps/triggers"
+import { Workspace } from "./workspace"
 
 export type Lookups = ReturnType<typeof useLookups>
-
-/** Own working copy, another step's, or none. */
-export function Workspace({ bound, own }: { bound: Bound; own: boolean }) {
-  const id = bound.target.kind === "node" ? bound.target.id : ""
-  const nodes = bound.editor.model!.nodes
-  const sharable = nodes.filter((n) => n.id !== id && (n.effective.isolation === "worktree" || n.effective.worktree_of !== undefined))
-  const value = bound.get(["worktree_of"]) !== undefined ? `share:${asText(bound.get(["worktree_of"]))}` : bound.get(["isolation"]) === "worktree" ? "own" : "none"
-  const options = [
-    { value: "none", label: "The project folder" },
-    ...(own ? [{ value: "own", label: "Its own git worktree and branch" }] : []),
-    ...sharable.map((n) => ({ value: `share:${n.id}`, label: `The worktree of ${n.id}` })),
-  ]
-  if (!options.some((o) => o.value === value)) options.push({ value, label: `${value.replace("share:", "The worktree of ")} (not available)` })
-  const change = (next: string) => {
-    bound.editor.apply((text) => {
-      // Only an agent has `isolation`; a script can only share a worktree.
-      let out = own ? setField(text, bound.target, ["isolation"], next === "own" ? "worktree" : undefined) : text
-      out = setField(out, bound.target, ["worktree_of"], next.startsWith("share:") ? next.slice(6) : undefined)
-      return out
-    }, "Change where the step works")
-  }
-  return (
-    <Setting label="Works in" name={!own || value.startsWith("share:") ? "worktree_of" : "isolation"} problems={[...bound.problems("worktree_of"), ...bound.problems("isolation")]}>
-      <Select value={value} options={options} onChange={change} />
-    </Setting>
-  )
-}
 
 /** The prompt, or the note that it lives in a file. */
 export function Prompt({ bound, label, refs }: { bound: Bound; label: string; refs: ReturnType<typeof references> }) {
@@ -111,7 +85,7 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
       <Worker bound={bound} lookups={lookups} />
       <ShapeEditor bound={bound} path={["output"]} title="Answer it must give" />
       <ProposalsSetting bound={bound} lookups={lookups} />
-      <Workspace bound={bound} own />
+      <Workspace bound={bound} own lookups={lookups} />
       <Apart bound={bound} others={others} />
       <More>
         <Fallbacks bound={bound} />
@@ -145,7 +119,7 @@ export function ChatForm({ bound, lookups }: { bound: Bound; lookups: Lookups })
         <TextSetting bound={bound} path={["remind"]} label="Remind" placeholder="1d" hint="Such as 1d, or a value that gives a date." />
         <Fallbacks bound={bound} />
         <MoneySetting bound={bound} path={["max_cost_usd"]} label="Most to spend in one attempt (USD)" hint="Reaching it stops the agent and pauses the run." />
-        <Workspace bound={bound} own={false} />
+        <Workspace bound={bound} />
         <CommonSettings bound={bound} refs={refs} />
         <WorkerMore bound={bound} />
       </More>

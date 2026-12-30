@@ -10,6 +10,7 @@ import { Ledger } from "../limits/ledger.ts"
 import { recordSpent } from "../limits/spent.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { listRecords, type StoredRecord } from "../records/store.ts"
+import { repositoryPath, repositoryProblem } from "../run/exec/worktree.ts"
 import { scratch } from "../testing/scratch.ts"
 import type { FlowsConfig, Json } from "../types.ts"
 import type { FileChange, RecordChange } from "./types.ts"
@@ -40,6 +41,24 @@ function settleLinks(project: string, root: string): void {
   walk(root)
 }
 
+/** The other repositories of the config, with their branches: a dry run makes its worktrees there. One that cannot be read is left out, and its step says so. */
+function copyRepositories(project: string, space: string, config: FlowsConfig): [string, string][] {
+  return Object.entries(config.repositories ?? {}).map(([name, { path }]) => {
+    const from = repositoryPath(project, path)
+    const to = join(space, "repositories", name)
+    if (repositoryProblem(from)) return [name, from]
+    mkdirSync(dirname(to), { recursive: true })
+    const git = (cwd: string, args: string[]) => {
+      const done = spawnSync(gitBin(), args, { cwd, encoding: "utf8", env: gitEnv(), timeout: 60_000 })
+      if (done.status !== 0) throw new Error(`the copy of the repository "${name}" failed: ${(done.stderr || done.error?.message || "").trim()}`)
+    }
+    git(space, ["clone", "-q", "--shared", from, to])
+    git(to, ["fetch", "-q", "--update-head-ok", "origin", "+refs/heads/*:refs/heads/*", "+refs/remotes/*:refs/remotes/*"])
+    git(to, ["remote", "remove", "origin"])
+    return [name, to]
+  })
+}
+
 export function copyProject(project: string, config: FlowsConfig): Copy {
   const made = scratch(project, true, config.base_branch ?? "main", existsSync(join(project, ".git")))
   try {
@@ -58,6 +77,7 @@ export function copyProject(project: string, config: FlowsConfig): Copy {
     writeFileSync(file, edit(existsSync(file) ? readFileSync(file, "utf8") : "version: 1\n", (doc) => {
       const denied = ensureSeq(doc, ensureMap(doc, top(doc), "sandbox"), "deny_read")
       for (const path of privatePaths(project)) denied.add(path)
+      for (const [name, path] of copyRepositories(project, dirname(root), config)) ensureMap(doc, ensureMap(doc, top(doc), "repositories"), name).set("path", path)
     }))
     // The server of a dry run is handed what it needs: an installed plugin of an older version would wrap commands twice.
     const plugin = join(root, ".opencode", "plugins", "openflow.js")

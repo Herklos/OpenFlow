@@ -36,6 +36,13 @@ function checkSecrets(ctx: NodeContext, path: string, value: Json): boolean {
   return found
 }
 
+/** The `env` of a script: the only place of it that may read a secret. */
+export function withSecrets(ctx: NodeContext, path: string, env: Record<string, string>, item: boolean): Record<string, string> {
+  checkTemplate(ctx, at(path, "env"), env, { item, secret: true })
+  checkSecrets(ctx, at(path, "env"), env)
+  return env
+}
+
 function connectionName(ctx: NodeContext, reader: Reader, type: "http" | "mcp"): string | undefined {
   const name = reader.string("connection")
   if (name === undefined) return

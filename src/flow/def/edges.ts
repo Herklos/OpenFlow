@@ -3,6 +3,7 @@ import { at, knownKeys, type Problems, Reader } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { findCycle, reachable, startNodes } from "./graph.ts"
 import { checkExpression, type RefContext } from "./refs.ts"
+import { ownsTree } from "../trees/parse.ts"
 
 export function parseEdges(ctx: RefContext, raw: Json | undefined): FlowEdge[] {
   const { problems } = ctx
@@ -94,7 +95,7 @@ export function checkStructure(problems: Problems, nodes: FlowNode[], edges: Flo
     const node = byId.get(id)
     if (!node || seen.has(id)) return false
     seen.add(id)
-    if (node.type === "agent" && node.isolation === "worktree") return true
+    if (ownsTree(node)) return true
     return "worktree_of" in node && node.worktree_of !== undefined && isolated(node.worktree_of, seen)
   }
   for (const node of nodes) {
@@ -102,7 +103,7 @@ export function checkStructure(problems: Problems, nodes: FlowNode[], edges: Flo
       const path = `nodes.${node.id}.worktree_of`
       if (!byId.has(node.worktree_of)) problems.error(path, `unknown node "${node.worktree_of}"`)
       else if (!isolated(node.worktree_of, new Set([node.id]))) problems.error(path, `"${node.worktree_of}" has no worktree`)
-      if (node.type === "agent" && node.isolation === "worktree") problems.error(path, "cannot be combined with isolation: worktree")
+      if (ownsTree(node)) problems.error(path, `cannot be combined with ${"worktree" in node && node.worktree ? "`worktree`" : "isolation: worktree"}`)
     }
     if ("access" in node && (node.access === "none" || typeof node.access === "object")) {
       const path = `nodes.${node.id}.access`

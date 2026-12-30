@@ -1,0 +1,26 @@
+version: 1
+cases:
+  - name: a good branch
+    inputs: { branch: topic }
+    nodes:
+      change: { output: { stdout: "abc123 Add a flag" } }
+      review: { output: { verdict: accept, summary: It adds a flag, findings: [] } }
+    expect:
+      path: [change, test, review, read]
+      outputs: { verdict: accept, check: succeeded }
+  - name: a failing check is reviewed all the same
+    inputs: { branch: topic }
+    nodes:
+      change: { output: { stdout: "abc123 Add a flag" } }
+      test: { fail: 1 test failed }
+      review: { output: { verdict: changes, summary: The check fails, findings: [ { weight: blocker, where: "a.js:3", what: The flag is ignored } ] } }
+      read: { choice: changes, note: see the review }
+    expect:
+      status: succeeded
+      outputs: { verdict: changes, check: failed }
+  - name: a branch with nothing in it is not reviewed
+    inputs: { branch: main }
+    nodes:
+      change: { output: { stdout: "" } }
+    expect:
+      skipped: [test, review, read]

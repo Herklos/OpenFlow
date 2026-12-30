@@ -1,6 +1,8 @@
 // Runs one case on the real engine: agents answer through a test provider, people through `decide`,
 // scripts and subflows through the engine's stub hook. Time is moved by hand.
 import { loadConfig, renderTemplate } from "../def/index.ts"
+import { standInSecrets } from "../connect/secrets.ts"
+import { renderSecret } from "../connect/template.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { listRecords } from "../records/store.ts"
 import { didYouMean } from "../def/check.ts"
@@ -52,16 +54,16 @@ export type CaseRun = {
   trouble?: string
 }
 
-function renderScript(node: ScriptNode, scope: Scope) {
+function renderScript(config: FlowsConfig, node: ScriptNode, scope: Scope) {
   const render = (value: string) => textOf(renderTemplate(value, scope))
   if (node.run !== undefined) renderTemplate(node.run, scope, { shell: true })
-  for (const value of [...Object.values(node.env), ...node.args, node.stdin ?? "", node.cwd ?? ""]) render(value)
+  renderSecret(node.env, scope, standInSecrets(config))
+  for (const value of [...node.args, node.stdin ?? "", node.cwd ?? ""]) render(value)
 }
 
 function renderCall(root: string, config: FlowsConfig, node: HttpNode | ToolNode, scope: Scope) {
   if (node.type === "tool") return void toolArguments(node, scope)
-  const stand = Object.entries(config.secrets ?? {}).map(([name, { env }]) => ({ name, env, value: "test-secret" }))
-  prepare({ root, config, node, scope }, stand)
+  prepare({ root, config, node, scope }, standInSecrets(config))
 }
 
 type Look = (run: string, node: string) => { key: string; node: FlowNode } | undefined
@@ -78,7 +80,7 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
           return fail("no_worktree", `"${node.worktree_of}" has no worktree yet`, false)
         }
         if (step?.kind === "run") return
-        renderScript(node, scope)
+        renderScript(config(), node, scope)
       } else if (node.type === "http" || node.type === "tool") {
         // Nothing is sent and no secret is needed: only what would be sent is rendered.
         renderCall(root, config(), node, scope)

@@ -85,6 +85,9 @@ export type ProviderConfig =
   | { type: "command"; command: string[]; model?: string; prompt: "stdin" | "arg"; result: "text" | "json"; result_path?: string; session_path?: string; cost_path?: string; resume_args?: string[]; env: Record<string, string>; sandbox: boolean }
   | { type: "mock"; model?: string; script?: string; /** How many items each array of a made-up reply has; none by default. */ items?: number; /** What each reply says it cost. */ cost_usd?: number }
 
+/** `path` is taken from the project folder; `~/` is the home folder. */
+export type Repository = { path: string; base_branch?: string }
+
 export type FlowsConfig = {
   version: 1
   /** Runs and executions across every flow of this instance. */
@@ -97,6 +100,8 @@ export type FlowsConfig = {
   independence?: "maker" | "model"
   worktrees_dir?: string
   base_branch?: string
+  /** Other git repositories a node may work in, by name. */
+  repositories?: Record<string, Repository>
   runs: { keep_days: number }
   sandbox: { network: "allow" | "deny"; env_allow: string[]; deny_read: string[]; allow_read: string[] }
   web: { port?: number }

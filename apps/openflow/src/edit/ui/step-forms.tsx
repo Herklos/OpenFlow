@@ -5,7 +5,8 @@ import { references } from "../model/available.ts"
 import { isRaw } from "../model/doc.ts"
 import { setField } from "../model/fields.ts"
 import { useSubflow } from "../state/use-lookups.ts"
-import { Prompt, Workspace, type Lookups } from "./agent-form"
+import { Prompt, type Lookups } from "./agent-form"
+import { Workspace } from "./workspace"
 import { CommonSettings } from "./common-settings"
 import { CheckList, ChoiceSetting, ListSetting, LongSetting, More, SwitchSetting, TextSetting, asText, type Bound } from "./controls"
 import { ChoicesEditor, PairsEditor, ShapeEditor, SpecEditor } from "./lists"
@@ -13,7 +14,7 @@ import { OutputFiles } from "./steps/more-settings"
 
 const refsOf = (bound: Bound) => references(bound.editor.model!, bound.target.kind === "node" ? bound.target.id : "")
 
-export function ScriptForm({ bound }: { bound: Bound }) {
+export function ScriptForm({ bound, lookups }: { bound: Bound; lookups: Lookups }) {
   const refs = refsOf(bound)
   const [mode, setMode] = useState(bound.get(["file"]) !== undefined ? "file" : "run")
   const json = bound.get(["output_as"]) === "json" || bound.get(["output"]) !== undefined
@@ -32,12 +33,12 @@ export function ScriptForm({ bound }: { bound: Bound }) {
         : <TextSetting bound={only("file")} path={["file"]} label="Script file" hint="A file under .flows/scripts/." placeholder="check.sh" mono />}
       <ChoiceSetting bound={bound} path={["output_as"]} label="Read what it prints as" fallback={bound.get(["output"]) !== undefined ? "json" : "text"} options={[{ value: "text", label: "Text" }, { value: "json", label: "JSON" }]} />
       {json ? <ShapeEditor bound={bound} path={["output"]} title="Fields of the JSON" /> : null}
-      <Workspace bound={bound} own={false} />
+      <Workspace bound={bound} own lookups={lookups} />
       <SwitchSetting bound={bound} path={["sandbox"]} label="Run in the sandbox" fallback hint="Turn off for scripts that need credentials or write under .flows/." />
       <More>
         <CommonSettings bound={bound} refs={refs} />
         <OutputFiles bound={bound} />
-        <PairsEditor bound={bound} path={["env"]} title="Environment variables" add="Add a variable" empty="None." base="NAME" />
+        <PairsEditor bound={bound} path={["env"]} title="Environment variables" add="Add a variable" empty="None. A secret of the project is written ${{ secret.name }}." base="NAME" />
         <LongSetting bound={bound} path={["stdin"]} label="Standard input" rows={3} mono refs={refs} />
         <ListSetting bound={bound} path={["args"]} label="Arguments" />
         <TextSetting bound={bound} path={["shell"]} label="Shell" placeholder="sh" mono />

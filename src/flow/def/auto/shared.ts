@@ -1,5 +1,6 @@
 // Items of a for_each node share a folder: a file they all collect is written by each of them.
 import type { FlowNode } from "../../types.ts"
+import { ownsTree } from "../../trees/parse.ts"
 import type { Problems } from "../check.ts"
 import { references } from "../expr-parse.ts"
 import { segments } from "../template.ts"
@@ -14,7 +15,7 @@ const perItem = (text: string): boolean => {
 
 export function sharedArtifacts(problems: Problems, nodes: FlowNode[]): void {
   const own = (node: FlowNode): boolean => {
-    if (node.type === "agent" && node.isolation === "worktree") return true
+    if (ownsTree(node)) return true
     if ((node.type !== "agent" && node.type !== "script") || node.worktree_of === undefined) return false
     const lender = nodes.find((n) => n.id === node.worktree_of)
     return !!lender?.for_each && own(lender)

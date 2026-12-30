@@ -46,6 +46,10 @@ export function secretStates(root: string, config: Pick<FlowsConfig, "secrets">)
   })
 }
 
+/** Every declared secret with a made-up value, for what must not hold a real one. */
+export const standInSecrets = (config: Pick<FlowsConfig, "secrets">): SecretState[] =>
+  Object.entries(config.secrets ?? {}).map(([name, { env }]) => ({ name, env, value: "test-secret" }))
+
 export function secretProblem(state: SecretState): string | undefined {
   return "problem" in state ? `secret "${state.name}" ${state.problem}` : undefined
 }

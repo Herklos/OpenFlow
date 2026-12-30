@@ -1,0 +1,86 @@
+version: 1
+title: Review a branch
+description: Run the check on a branch that is there, have an agent read the change, and see both before it is merged. Nothing is changed.
+inputs:
+  branch: { type: string, required: true, description: "The branch to review, in this checkout or as a remote has it" }
+  base: { type: string, title: Compare with, default: main, description: The branch it is to be merged into }
+  about: { type: string, format: multiline, title: What it should do, description: "The task or the description of the change, if there is one" }
+  check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
+  repository: { type: string, description: "Another repository, a name under `repositories:` in config.yaml" }
+nodes:
+  change:
+    # A worktree with a branch of its own, so nothing here can move the reviewed one.
+    type: script
+    title: Read the change
+    worktree: { repository: "{{ inputs.repository }}", from: "{{ inputs.branch }}" }
+    on_interrupt: rerun
+    env: { BASE: "{{ inputs.base }}" }
+    run: |
+      git rev-parse --verify --quiet --end-of-options "$BASE^{commit}" >/dev/null || { echo "there is no $BASE to compare with" >&2; exit 1; }
+      git log --oneline --end-of-options "$BASE..HEAD"
+      git diff --stat --end-of-options "$BASE...HEAD"
+  test:
+    type: script
+    title: Run the check
+    worktree_of: change
+    file: check.sh
+    on_interrupt: rerun
+    timeout: 30m
+    env: { CHECK: "{{ inputs.check }}", CHECKOUT: "{{ nodes.change.worktree.checkout }}" }
+  review:
+    type: agent
+    model: reviewer
+    skills: [verify]
+    access: read
+    worktree_of: change
+    prompt: |
+      Review the change on the branch {{ inputs.branch }}. You did not write it, and you change nothing.
+      What it should do (empty: judge it by what it says itself):
+      {{ inputs.about }}
+
+      Commits and files:
+      {{ nodes.change.output.stdout }}
+      Read the change with: git diff {{ inputs.base }}...HEAD
+      The check `{{ inputs.check }}` {{ nodes.test.status == 'succeeded' ? 'passed' : 'FAILED' }} in a script. The end of what it printed:
+      {{ slice(default(nodes.test.output.stdout, ''), -3000) }}
+      {{ slice(default(nodes.test.output.stderr, ''), -1500) }}
+
+      Look for faults first, then for what is missing: tests, cases left out, files that do not belong to the change.
+      Each finding names the file and line, and what goes wrong. No findings is a fine answer: do not make any up.
+    output:
+      type: object
+      required: [verdict, summary, findings]
+      properties:
+        verdict: { type: string, enum: [accept, changes] }
+        summary: { type: string, description: "What the change does and why this verdict, in a few sentences" }
+        findings:
+          type: array
+          items:
+            type: object
+            required: [weight, where, what]
+            properties:
+              weight: { type: string, enum: [blocker, should_fix, minor] }
+              where: { type: string }
+              what: { type: string }
+  read:
+    type: human
+    title: Read the review
+    prompt: |
+      Branch {{ inputs.branch }} against {{ inputs.base }}. The check {{ nodes.test.status == 'succeeded' ? 'passed' : 'failed' }}. The review says: {{ nodes.review.output.verdict }}.
+
+      {{ nodes.review.output.summary }}
+
+      {{ lines(nodes.review.output.findings, '- **{weight}** {where}: {what}') }}
+    options:
+      - { id: accept, label: The branch is good }
+      - { id: changes, label: It needs changes }
+edges:
+  - { from: change, to: test, when: "trim(output.stdout) != ''" }
+  - test -> review
+  - { from: test, to: review, on: failure }
+  - review -> read
+outputs:
+  verdict: "nodes.read.output.choice"
+  note: "nodes.read.output.note"
+  check: "nodes.test.status"
+  findings: "nodes.review.output.findings"

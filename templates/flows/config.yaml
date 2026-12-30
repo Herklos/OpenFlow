@@ -102,6 +102,11 @@ families:
 # worktrees_dir: ../my-project-flows
 # base_branch: main
 
+# Other git repositories a step can work in (`worktree: { repository: site }`), by
+# folder from this project.
+# repositories:
+#   site: { path: ../site, base_branch: main }
+
 runs:
   keep_days: 30
 

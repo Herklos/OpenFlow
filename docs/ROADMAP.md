@@ -21,8 +21,8 @@ Forty tasks of accounting, support, development, operations, product and project
 | | Part | What you get | State |
 | --- | --- | --- | --- |
 | 1 | Waiting for something outside | A run waits for a reply, a payment, a finished build or a resolved alert, with a time limit. A flow starts when a record changes, such as a card moved to Approved | built in 0.23 |
-| 2 | Work on a chosen branch or another repository | A worktree from any branch or repository, and a named secret for a script | next |
-| 3 | Sending files | An upload in a web request, an attachment to a mail draft | |
+| 2 | Work on a chosen branch or another repository | A worktree from any branch or repository, and a named secret for a script | built, not released |
+| 3 | Sending files | An upload in a web request, an attachment to a mail draft | next |
 | 4 | More than one person | Each answers their own questions, and some approvals need two | |
 
 Left out for now, since the work stays free of outside services: sign-ins that renew themselves (OAuth) with ready-made connections for mail, calendar and code hosts; webhooks in the form each service sends them; and office files as people have them (writing Excel, filling in a Word or Excel template, XML as data, encodings and date formats).

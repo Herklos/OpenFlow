@@ -6,7 +6,7 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 
 | Path | Content | In git |
 | --- | --- | --- |
-| `.flows/config.yaml` | providers, named models, model families, limits, sandbox, connections, secret names | yes |
+| `.flows/config.yaml` | providers, named models, model families, limits, sandbox, connections, secret names, other repositories | yes |
 | `.flows/secrets.env` | secret values, see Connections | no |
 | `.flows/flows/<name>.yaml` | one flow per file; the file name is the flow name | yes |
 | `.flows/domains/<name>.yaml` | a group of flows and its screens | yes |
@@ -371,6 +371,25 @@ A retried run does not create a second record: see Records. It does send an `htt
 
 A called flow that failed or was cancelled goes on where it stopped, as if its own run were retried: the steps it had finished are kept and paid for once, and so are those of the flows it calls. `child_started` then names the same run again, with `onward: true`. It starts again from its first step with `--all`, when a step before the `flow` node runs again, when the item of a `for_each` is another one, and when the called flow, its prompts or its models have changed since: the one who mended it wants the new one. The command says which of the two happens.
 
+### Worktrees
+
+`isolation: worktree` gives an agent or script node a git worktree and a branch of its own, `flow/<run>/<node>`, started from `base_branch` of the config or the current branch. It lies outside the project, in `<project>-flows` beside it or in `worktrees_dir`, and is kept when the run ends. `worktree` says more, and is asking for one by itself. Its values are templates:
+
+```yaml
+# .flows/config.yaml:  repositories: { site: { path: ../site, base_branch: main } }   # or  site: ../site
+fix:    { type: agent, worktree: { from: "{{ inputs.branch }}" }, prompt: "..." }               # a new branch that starts there
+follow: { type: agent, worktree: { branch: "{{ inputs.branch }}" }, prompt: "..." }             # that branch itself
+page:   { type: script, worktree: { repository: site, from: main }, run: npm test }             # in another repository
+merge:  { type: script, cwd: "{{ nodes.page.worktree.checkout }}", run: "git merge {{ nodes.page.worktree.branch }}" }
+```
+
+- `from` takes a branch, a tag or a commit; `branch` only a branch. A name that only a remote has is found there (`origin/topic` for `topic`) when one remote has it. Nothing is fetched: a script can do that first.
+- With `branch`, commits go on that branch, so it cannot be checked out elsewhere, the project's own checkout included, and one run works on it at a time: a second one fails with `worktree_failed`, which `retry` tries again. Its worktree is taken over by later runs, unless an earlier one left changes it did not commit. It is never deleted with the branch.
+- `repository` is a name under `repositories:`; a path from the project folder, or one with `~/`. The worktree goes beside that repository. `openflow doctor` checks each. An agent there gets the skills, connections and knowledge of this project, but the opencode settings of the other one.
+- An optional input that is empty counts as not said for `repository` and `from`.
+- Other nodes read `nodes.<id>.worktree`: `path`, `branch`, `base` (what to compare or merge with) and, with a repository, `repository` and `checkout` (the folder of its main checkout). `worktree_of: <node>` works in the same one.
+- A dry run works on copies of the other repositories. In `openflow test` neither a named branch nor a repository has to exist.
+
 ### Silence
 
 `idle_timeout: 10m` on an `agent` or `script` node ends an attempt that has given no output, and no event from its provider, for that long: it fails with `idle` and is retried like any failure.
@@ -517,7 +536,9 @@ connections:
 
 A connection also takes `title` and `timeout`. A secret is written `${{ secret.name }}`; every other template is `{{ ... }}`, where a `$` before it is an ordinary character. `sandbox` (default false) runs a command in the sandbox of scripts.
 
-**Secrets.** A value comes from the environment, else from `.flows/secrets.env` (`NAME=value` lines; keep it mode 0600; `init` git-ignores it). `secret.<name>` is readable only in `connections.*.headers` and `env` and in the `headers` and `query` of an `http` node, written on its own. Every value is replaced by `***` in journals, logs, outputs, errors, prompts and the web API, also JSON-escaped, percent- or base64-encoded or split over two chunks. A value under 6 characters is not used. Masking cannot see a value that something transformed in another way (reversed, hashed, spaced out).
+**Secrets.** A value comes from the environment, else from `.flows/secrets.env` (`NAME=value` lines; keep it mode 0600; `init` git-ignores it). `secret.<name>` is readable only in `connections.*.headers` and `env` and in the `headers` and `query` of an `http` node, and in the `env` of a script, written on its own. Every value is replaced by `***` in journals, logs, outputs, errors, prompts and the web API, also JSON-escaped, percent- or base64-encoded or split over two chunks. A value under 6 characters is not used. Masking cannot see a value that something transformed in another way (reversed, hashed, spaced out).
+
+A script gets only the secrets its `env` names: `env: { TOKEN: "${{ secret.deploy }}" }`. They cannot go in `run`, `args` or `stdin`, where other programs and logs would see them, and an agent cannot have one: give it a connection. Whatever the script starts can read them, so do not run the code of a branch you have not read with a secret. A dry run and `openflow test` hand out a made-up value.
 
 Sandboxed scripts, MCP servers and command providers cannot read `.flows/secrets.env`, nor can the shell of an opencode agent that has the openflow plugin and a sandbox; an opencode session is also denied the file to its read tool. Not protected: the shell or search tools of an opencode agent without a sandbox, anything run with `sandbox: false`, and variables in the host's environment, which every unsandboxed process inherits.
 

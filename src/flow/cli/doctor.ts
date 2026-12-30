@@ -14,6 +14,7 @@ import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { rejectedDir } from "../host/inbox.ts"
+import { repositoryPath, repositoryProblem } from "../run/exec/worktree.ts"
 import { sandboxAdvice } from "../run/exec/script.ts"
 import { verifyRun } from "../run/index.ts"
 import { runIds } from "../run/read.ts"
@@ -64,6 +65,10 @@ export const doctor: Command = async (context, argv) => {
   for (const warning of uncovered(root, config, flows)) row("warn", "limits", warning)
   for (const secret of secretStates(root, config)) {
     if ("problem" in secret) row("warn", "secrets", `"${secret.name}" ${secret.problem}`)
+  }
+  for (const [name, { path }] of Object.entries(config.repositories ?? {})) {
+    const problem = repositoryProblem(repositoryPath(root, path))
+    row(problem ? "warn" : "ok", "repository", problem ? `"${name}": ${problem}` : name)
   }
   for (const line of converterReport(config)) row(line.level, "documents", line.detail)
   for (const item of connectionList(root, config)) if (item.note) row("warn", "connection", `${item.name}: ${item.note}`)

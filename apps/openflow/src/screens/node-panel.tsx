@@ -66,7 +66,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
     ["Visit", state.visit > 1 ? String(state.visit) : "", false],
     ["Time", elapsed(state.started_at, state.ended_at, now), false],
     ["Usage", Object.values(usage).some(Boolean) ? usageText(usage) : "", false],
-    ["Branch", state.worktree?.branch ?? "", true],
+    ["Branch", state.worktree ? `${state.worktree.repository ? `${state.worktree.repository}: ` : ""}${state.worktree.branch}` : "", true],
   ]
   // With items, the log belongs to the item that is open, and is drawn with it.
   const eachItem = Boolean(node.for_each && state.items?.total)

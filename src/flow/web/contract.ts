@@ -103,6 +103,8 @@ export type ProvidersPayload = {
   skills: string[]
   /** Names of the knowledge sources in the config. */
   knowledge?: string[]
+  /** Names of the other repositories in the config. */
+  repositories?: string[]
   /** Providers not used until a person lifts them with `openflow providers resume`. */
   suspended?: SuspendedProvider[]
   catalog?: { at: string; source: "server" | "cli" }

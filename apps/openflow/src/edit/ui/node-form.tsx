@@ -87,7 +87,7 @@ export function NodeForm({ editor, entry, lookups, actions, naming, onNamed }: {
         : type === "chat" ? <ChatForm bound={bound} lookups={lookups} />
         : type === "file" ? <FileForm bound={bound} />
         : type === "search" ? <SearchForm bound={bound} lookups={lookups} />
-        : type === "script" ? <ScriptForm bound={bound} />
+        : type === "script" ? <ScriptForm bound={bound} lookups={lookups} />
         : type === "human" ? <HumanForm bound={bound} />
         : type === "flow" ? <SubflowForm bound={bound} lookups={lookups} />
         : type === "set" ? <SetForm bound={bound} />

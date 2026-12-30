@@ -36,7 +36,7 @@ export function checkExpression(ctx: RefContext, path: string, expression: strin
     } else if (root === "record") {
       if (!allowed.record) ctx.problems.error(path, `"record" exists only in the \`where\` of a record node or of a wait for a record`)
     } else if (root === "secret") {
-      if (!allowed.secret) ctx.problems.error(path, "a secret is read only in the headers and env of a connection and the headers and query of an http node")
+      if (!allowed.secret) ctx.problems.error(path, "a secret is read only in the headers and env of a connection, the headers and query of an http node and the env of a script")
     } else if (root === allowed.event) {
       continue
     } else if (root === "state") {

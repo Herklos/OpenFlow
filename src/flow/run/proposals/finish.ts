@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process"
 import { gitBin, gitEnv } from "../../../root.ts"
 import { evaluate } from "../../def/index.ts"
 import type { Json, NodeError } from "../../types.ts"
+import { homeOf } from "../exec/worktree.ts"
 import { unitKey, type Fold, type Unit, type Worktree } from "../fold.ts"
 import { scopeOf } from "../scope.ts"
 import type { Picked } from "./fold.ts"
@@ -42,9 +43,10 @@ export function proposalsResult(fold: Fold, node: Proposing): ProposalsResult {
 
 /** The alternatives that were not picked are thrown away, branch and all. */
 export function dropTrees(root: string, trees: Worktree[]): void {
-  const git = (args: string[]) => spawnSync(gitBin(), args, { cwd: root, encoding: "utf8", timeout: 60_000, env: gitEnv() })
+  const git = (home: string, args: string[]) => spawnSync(gitBin(), args, { cwd: home, encoding: "utf8", timeout: 60_000, env: gitEnv() })
   for (const tree of trees) {
-    git(["worktree", "remove", "--force", tree.path])
-    git(["branch", "-D", tree.branch])
+    const home = homeOf(root, tree)
+    git(home, ["worktree", "remove", "--force", tree.path])
+    git(home, ["branch", "-D", tree.branch])
   }
 }

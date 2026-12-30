@@ -8,7 +8,8 @@ import { renderTemplate, validateOutput } from "../../def/index.ts"
 import type { FlowsConfig, Json, ScriptNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import { byteMask, mask, maskCut } from "../../connect/mask.ts"
-import { privatePaths } from "../../connect/secrets.ts"
+import { privatePaths, secretStates, standInSecrets } from "../../connect/secrets.ts"
+import { renderSecret } from "../../connect/template.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { idleGuard } from "./idle.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
@@ -29,6 +30,8 @@ export type ScriptJob = {
   killGraceMs: number
   /** In a dry run: no network, and nothing outside this folder is written. */
   only_write?: string
+  /** In a dry run and under `openflow test`: secrets are made up. */
+  stand_in?: boolean
 }
 
 const probed = new Map<string, boolean>()
@@ -99,7 +102,8 @@ function prepare(job: ScriptJob) {
   mkdirSync(dir, { recursive: true })
   const inputs = join(dir, "inputs.json")
   writeFileSync(inputs, JSON.stringify(job.inputs))
-  const own = Object.fromEntries(Object.entries(node.env).map(([k, v]) => [k, render(v)]))
+  const secrets = job.stand_in ? standInSecrets(job.config) : secretStates(root, job.config)
+  const own = Object.fromEntries(Object.entries(renderSecret(node.env, scope, secrets) as Record<string, Json>).map(([k, v]) => [k, textOf(v)]))
   const env: NodeJS.ProcessEnv = { ...gitEnv(), ...own, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: root, OPENFLOW_INPUTS: inputs, ...(job.only_write === undefined ? {} : { TMPDIR: job.only_write }) }
   const base = job.tree ?? root
   const cwd = node.cwd ? resolve(base, render(node.cwd)) : base

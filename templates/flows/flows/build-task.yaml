@@ -4,13 +4,15 @@ description: Implement a task in its own worktree, test it, have another model f
 inputs:
   task: { type: string, format: multiline, required: true, description: What to build and how to know it is done }
   check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
+  repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }
+  from: { type: string, title: Start from, description: "The branch to start from and merge into, when it is not the usual one" }
 nodes:
   build:
     # Full access: it writes the change, in its own worktree.
     type: agent
     model: builder
     skills: [build]
-    isolation: worktree
+    worktree: { repository: "{{ inputs.repository }}", from: "{{ inputs.from }}" }
     session: continue
     prompt_file: build.md
   commit:
@@ -31,7 +33,7 @@ nodes:
     file: check.sh
     on_interrupt: rerun
     timeout: 30m
-    env: { CHECK: "{{ inputs.check }}" }
+    env: { CHECK: "{{ inputs.check }}", CHECKOUT: "{{ nodes.build.worktree.checkout }}" }
   review:
     type: agent
     model: reviewer
@@ -76,6 +78,7 @@ nodes:
     type: script
     title: Merge the reviewed commit
     file: merge.sh
+    cwd: "{{ nodes.build.worktree.checkout }}"
     env:
       BASE: "{{ nodes.build.worktree.base }}"
       COMMIT: "{{ trim(nodes.commit.output.stdout) }}"

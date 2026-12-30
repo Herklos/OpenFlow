@@ -4,7 +4,8 @@ import { Segmented, Select } from "../../../ui"
 import { references } from "../../model/available.ts"
 import { setField } from "../../model/fields.ts"
 import { FILE_ACTIONS, fileUnused, fileUses } from "../../model/steps.ts"
-import { Workspace, type Lookups } from "../agent-form"
+import type { Lookups } from "../agent-form"
+import { Workspace } from "../workspace"
 import { CommonSettings } from "../common-settings"
 import { asText, CheckList, ChoiceSetting, ListSetting, LongSetting, More, NumberSetting, Setting, SwitchSetting, TextSetting, type Bound } from "../controls"
 import { ShapeEditor } from "../lists"
@@ -47,7 +48,7 @@ export function FileForm({ bound }: { bound: Bound }) {
       {action === "read" && !table ? <ShapeEditor bound={bound} path={["output"]} title="Check what is read" /> : null}
       <More>
         {table ? <><SwitchSetting bound={bound} path={["header"]} label="The first line has the names" fallback /><TextSetting bound={bound} path={["delimiter"]} label="Between cells" placeholder="Found by itself" mono /></> : null}
-        <Workspace bound={bound} own={false} />
+        <Workspace bound={bound} />
         <CommonSettings bound={bound} refs={refs} />
       </More>
     </>
