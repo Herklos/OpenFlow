@@ -121,7 +121,7 @@ test("the wrapper makes the protected paths read-only, drops the PID namespace a
 })
 
 test("a sandboxed command sees its own processes only, and a sandbox works inside it", (t) => {
-  if (process.platform !== "linux" || !sandboxUsable() || !procArgs().length) return t.skip("no sandbox, or no /proc of its own can be made here")
+  if (process.platform !== "linux" || !sandboxUsable() || !procArgs().length) return t.skip("sandbox not usable, or without a /proc of its own")
   const run = (command: string) => spawnSync("/bin/sh", ["-c", wrapShell(command, "/bin/sh", [], "linux")], { encoding: "utf8", env: { ...process.env, ...sandboxEnv([], "linux") }, timeout: 20_000 })
   const other = spawn("sleep", ["30"], { env: { PATH: process.env.PATH, OB_TEST_OTHER: "marker-of-another-program" }, stdio: "ignore" })
   try {
@@ -340,7 +340,7 @@ test("a deny of opencode config matches the command that cites it, not the sandb
   assert.equal(shellEffect(rules, cat), "deny")
 })
 
-test("a project reached through a link runs sandboxed, and what is protected there stays read-only", { skip: (process.platform !== "linux" || !sandboxUsable()) && "bubblewrap only" }, () => {
+test("a project reached through a link runs sandboxed, and what is protected there stays read-only", { skip: (process.platform !== "linux" || !sandboxUsable()) && "sandbox not usable: bubblewrap only" }, () => {
   const real = join(tmp(), "real"), link = join(tmp(), "link")
   mkdirSync(join(real, "keep"), { recursive: true })
   mkdirSync(join(real, "tree"))
