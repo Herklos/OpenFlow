@@ -2,6 +2,7 @@
 # Simulate the next changelog heading and package version, then run the tests that read them.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SETUP="$ROOT/test/setup.ts"
 if [ "${1:-}" != "" ]; then
   ROOT=$(cd "$1" && pwd)
 fi
@@ -36,7 +37,7 @@ fail=0
 for f in $(find test -name '*.test.ts' -type f | sort); do
   [ -f "$f" ] || continue
   if grep -qE 'CHANGELOG\.md|package\.json' "$f"; then
-    if out=$(node --import ./test/setup.ts --test "$f" 2>&1); then
+    if out=$(node --import "$SETUP" --test "$f" 2>&1); then
       :
     else
       echo "prerelease-check: fail $f"
