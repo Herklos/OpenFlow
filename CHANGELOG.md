@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.24.0 - 2026-12-30
 
 ### Added
 - More than one person: `people:` in the config, with groups. `assignee` then says who alone may answer, `except` who may not (such as `{{ run.by }}`, who started the run), and `approvals: 2` on an option takes two different people. `openflow people key <id>` makes a key that opens the page as that person; only those with `manage: true` change flows and settings there. Without `people` nothing changes.
