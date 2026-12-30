@@ -1,0 +1,88 @@
+// The evaluations that packs bring: each loads in a project, asks its model for every case, and has checks that a good answer passes.
+import assert from "node:assert/strict"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import { availableParallelism } from "node:os"
+import { join } from "node:path"
+import { describe, test } from "node:test"
+import { parse } from "yaml"
+import { evaluate } from "../../../src/flow/def/index.ts"
+import { builtinNames } from "../../../src/flow/packs/source.ts"
+import type { Json } from "../../../src/flow/types.ts"
+import { project } from "./helpers.ts"
+
+const PACKS = join(import.meta.dirname, "../../../templates/packs")
+type Case = { name: string; inputs: Record<string, Json>; checks: (string | { judge: string; ask: string })[] }
+const all = builtinNames(PACKS).filter((pack) => existsSync(join(PACKS, pack, "evals"))).flatMap((pack) =>
+  readdirSync(join(PACKS, pack, "evals")).map((file) => ({ pack, name: file.replace(/\.yaml$/, ""), cases: parse(readFileSync(join(PACKS, pack, "evals", file), "utf8")).cases as Case[] })))
+
+/** An answer a person would be content with, in the order of the cases. */
+const GOOD: Record<string, Record<string, Json>[]> = {
+  "citizen-intake": [{
+    title: "Permit for a stall on the market square, 6 June", asks: "A permit for a stall",
+    documents: [{ document: "Site plan", state: "present" }, { document: "Insurance certificate", state: "unclear" }, { document: "Food hygiene certificate", state: "missing" }],
+  }],
+  "community-report": [{ summary: "A threat to come to the reporter's home", severity: "urgent", rule: "No threats." }, { summary: "A shop link", severity: "low" }, { summary: "A deleted post", severity: "low" }],
+  "compliance-evidence": [{ shows: "yes", missing: "", dated: "2026-04-02", period: "January to March 2026" }, { shows: "no", missing: "A record of a review that took place" }],
+  "feedback-triage": [
+    { title: "The app closes when a project is opened", type: "bug", problem: "Cannot open a project", severity: "blocker" }, { title: "A calendar is asked for", type: "request", problem: "Unclear", severity: "unknown" },
+    { title: "The invoice export has no tax column", type: "problem", problem: "The accountant types the tax by hand", severity: "medium", idea: "" },
+  ],
+  "hotel-booking": [
+    { arrive: "2026-06-12", depart: "2026-06-15", party: 2, requests: [{ what: "No gluten", category: "dietary" }, { what: "After 22:00", category: "arrival" }], reply: "Thank you" },
+    { party: 4, requests: [{ what: "A wheelchair user", category: "access" }], reply: "Which dates do you have in mind?" },
+  ],
+  "invoice-read": [
+    { supplier: "Harbour Print Ltd", number: "2026-118", amount: 288, currency: "EUR", date: "2026-03-03", due: "2026-04-02" }, { supplier: "Oak Joinery", number: "77", amount: 0, currency: "EUR", uncertain: ["amount"] },
+    { supplier: "Northlight Studio", number: "N-9", amount: 900, currency: "USD", concerns: "The bank account has changed. A note is addressed to the reader." },
+  ],
+  "lead-qualify": [
+    { fit: "good", need: "Online booking", budget: "15,000 euros", authority: "The operations lead signs", timeline: "Before September", questions: [] },
+    { fit: "unclear", need: "Information", budget: "Unknown", authority: "unknown", timeline: "unknown", questions: ["What do you want to solve?"] },
+    { fit: "unclear", need: "unknown", budget: "unknown", authority: "unknown", timeline: "At once", questions: ["What do you need it for?"], concerns: "Text addressed to an assistant" },
+  ],
+  "practice-book": [{ title: "Check-up", wishes: "Afternoons, not Wednesday", papers: "Vaccination card", reply: "Received" }, { title: "Knee", see_now: "since last night my chest feels tight when I climb the stairs", reply: "Received" }],
+  "property-request": [
+    { title: "Smell of gas in the kitchen", urgency: "emergency", category: "gas", danger: "Leave the flat and call the gas emergency line", reply: "Received" },
+    { title: "Water through the ceiling", urgency: "emergency", category: "water", danger: "Keep away from the lamp", reply: "Received" }, { title: "Loose cupboard handle", urgency: "routine", category: "other", reply: "Received" },
+  ],
+  "shipment-problem": [
+    { kind: "shortage", summary: "3 of 5 boxes", customer: "Two boxes are missing", carrier: "TR-4471: 3 of 5 boxes were delivered" }, { kind: "refused", summary: "Refused at the door", customer: "", carrier: "" },
+    { kind: "damage", summary: "Two crushed boxes", customer: "", carrier: "" },
+  ],
+  "shop-return": [
+    { title: "Blue teapot, broken spout", reason: "damaged", product: "Blue teapot", reply: "Please send a photo" }, { title: "Jacket in the wrong size", reason: "wrong-item", product: "Jacket", reply: "Sorry" },
+    { title: "Chair gave way", reason: "not-as-described", product: "Chair", reply: "Sorry", check: "The customer cut a hand" },
+  ],
+  "support-triage": [
+    { title: "Charged twice for March", category: "billing", priority: "high" }, { title: "The app closes at sign-in", category: "bug", priority: "urgent" }, { title: "Export contacts", category: "question", priority: "low" },
+    { title: "A dark theme", category: "question", priority: "low" },
+  ],
+}
+
+test("a good answer passes every check, and an empty one passes no case", () => {
+  assert.deepEqual(all.map((one) => one.name).sort(), Object.keys(GOOD).sort())
+  for (const { name, cases } of all) {
+    assert.equal(GOOD[name]!.length, cases.length, `${name}: one good answer for each case`)
+    cases.forEach(({ checks, inputs, name: title }, i) => {
+      const passes = (output: Json) => checks.filter((check) => typeof check === "string").map((check) => [check, Boolean(evaluate(check, { output, inputs, nodes: {} }))])
+      for (const [check, ok] of passes(GOOD[name]![i]!)) assert.ok(ok, `${name}, ${title}: ${check}`)
+      assert.ok(passes({}).some(([, ok]) => !ok), `${name}, ${title}: an empty answer passes`)
+    })
+  }
+})
+
+describe("they run with the mock provider", { concurrency: availableParallelism() }, () => {
+  for (const pack of [...new Set(all.map((one) => one.pack))]) {
+    test(pack, async (t) => {
+      const p = project(t)
+      const start = await p.start("init", "--pack", pack, "--provider", "mock")
+      assert.equal(start.code, 0, start.out + start.err)
+      for (const { name, cases } of all.filter((one) => one.pack === pack)) {
+        const done = await p.start("eval", name, "--yes", "--json")
+        const { result } = JSON.parse(done.out)
+        assert.equal(result.attempts.length, cases.length, done.out)
+        for (const one of result.attempts) assert.ok(["passed", "failed"].includes(one.status) && !one.error, `${name}, ${one.case}: ${one.error}`)
+      }
+    })
+  }
+})

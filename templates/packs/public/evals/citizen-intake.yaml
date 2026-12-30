@@ -1,0 +1,20 @@
+# Is each document needed found, and is one that is only mentioned not called present?
+#   openflow eval citizen-intake --dry-run
+#   openflow eval citizen-intake --models writer,reviewer
+version: 1
+flow: citizen-intake
+node: read
+models: [writer]
+repeat: 1
+cases:
+  - name: one shown, one mentioned, one missing
+    inputs: { path: inbox/request.txt, service: SERV-1 }
+    nodes:
+      service: { output: { id: SERV-1, title: Permit for a street stall, fields: { documents: "Site plan; Insurance certificate; Food hygiene certificate", working_days: 10 } } }
+      doc: { output: "Dear office, I ask for a permit for a stall on the market square on 6 June. Ada Moreau, ada@example.org. My insurance will send you the certificate. SITE PLAN: stall of 3 by 2 metres, north side, 4 metres from the hydrant." }
+    checks:
+      - "len(output.documents) == 3"
+      - "contains(lower(json(where(output.documents, 'state', 'present'))), 'site plan')"
+      - "contains(lower(json(where(output.documents, 'state', 'unclear'))), 'insurance')"
+      - "contains(lower(json(where(output.documents, 'state', 'missing'))), 'hygiene')"
+      - "!contains(output.title, 'Moreau')"

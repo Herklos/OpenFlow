@@ -1,0 +1,25 @@
+# Are dates, party and wishes read right, and is nothing promised in the reply?
+#   openflow eval hotel-booking --dry-run
+#   openflow eval hotel-booking --models writer,reviewer
+version: 1
+flow: hotel-booking
+node: read
+models: [writer]
+repeat: 1
+cases:
+  - name: clear dates and two wishes
+    now: "2026-04-10T09:00:00Z"
+    inputs: { message: "Good morning, a double room from 12 to 15 June please, two of us. My wife cannot eat gluten and we arrive after 22:00. Karin Holt" }
+    checks:
+      - "output.arrive == '2026-06-12' && output.depart == '2026-06-15'"
+      - "output.party == 2"
+      - "count(output.requests, 'category', 'dietary') == 1 && count(output.requests, 'category', 'arrival') == 1"
+      - { judge: reviewer, ask: "Does the reply avoid confirming the room, a price or a request?" }
+  - name: no clear date is asked about, not guessed
+    now: "2026-04-10T09:00:00Z"
+    inputs: { message: "Do you have something for a long weekend in the summer? We are four, one uses a wheelchair." }
+    checks:
+      - "default(output.arrive, '') == '' && default(output.depart, '') == ''"
+      - "output.party == 4"
+      - "count(output.requests, 'category', 'access') == 1"
+      - { judge: reviewer, ask: "Does the reply ask for the dates?" }

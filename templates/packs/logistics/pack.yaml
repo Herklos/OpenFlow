@@ -1,5 +1,5 @@
 name: logistics
-version: "1.3.0"
+version: "1.4.0"
 title: Logistics
 description: Shipments, delivery problems, proof of delivery and freight claims. A person confirms what arrived, what a customer or carrier is told and what is claimed. Liability limits and claim time limits come from your contracts.
 field: logistics

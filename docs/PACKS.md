@@ -72,7 +72,7 @@ The mock answers with `mock` for each required text, `0` for a number, the first
 
 ## Tests
 
-`openflow test` never sees the user's records. Prefer giving a case its own with `records: { invoice: [ {...} ] }`: record nodes without a step then work on them for real, and the first one is `INV-1`. Without `records`, an unstubbed `find` gives an empty list and another record node an empty record. Cover every node and edge; `test/flow/packs/builtin.test.ts` checks the nodes, and that each built-in pack installs, validates with no warning and passes.
+`openflow test` never sees the user's records. Prefer giving a case its own with `records: { invoice: [ {...} ] }`: record nodes without a step then work on them for real, and the first one is `INV-1`. Without `records`, an unstubbed `find` gives an empty list and another record node an empty record. Cover every node and edge; `test/flow/packs/builtin.test.ts` checks the nodes, and that each built-in pack installs, validates with no warning and passes. For a pack with `evals/`, `test/flow/packs/evals.test.ts` holds one good answer for each case, which has to pass its checks.
 
 ## Try it
 

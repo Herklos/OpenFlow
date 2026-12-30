@@ -18,7 +18,6 @@ The parts that are built next, in this order. `docs/ROADMAP.md` has the whole pl
 | 3 | Accounting pack | Expense claims, VAT, closing a month, a warning when a supplier's bank details change | A claim goes from receipt to approval by two people; a month closes only when its list is done; a changed account number stops a payment until a person has checked it |
 | 4 | Operations and support | An alert opens an incident, repeats go to the same one, resolved closes it. One approval for the many tickets of one outage | The same alert twice gives one incident, and one answer releases the replies to all its tickets |
 | 5 | Small gaps | Reply times in working hours, reading all the pages of a list, two alerts that say the same | A pack uses each of them |
-| 6 | Evaluation cases for more packs | A small set for the first agent step of a pack | They load and run with the mock provider; real models wait for a sign-in and a daily cap |
-| 7 | More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | One pack at a time, as in `docs/PACKS.md` |
+| 6 | More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | One pack at a time, as in `docs/PACKS.md` |
 
 Later, or waiting for something else: a flow drafted from a description in the page (W10 in `docs/WEB-NEXT.md`, needs a paid model), comments between people, and what makes 1.0.
