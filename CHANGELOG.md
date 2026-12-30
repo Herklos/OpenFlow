@@ -45,6 +45,8 @@
 - The reference is one page for each subject (`docs/flows/`), found from `docs/FLOWS.md`.
 - Two libraries used to build the page, `cross-spawn` and `node-forge`, are at versions without their known holes. What `npm audit` still names is read when the page is built, or not at all, and is not in what you install.
 - `openflow status` of an ended run shows a few lines of what each step gave, not the whole log.
+- `openflow run` says how far a list is while it runs (`tests: 30/40 items`, at most ten times), and names a failed item at once, with why.
+- The end of a run, and `status`, show the items of a list by name with the last line of each script, not as JSON: a few that passed and a count. `run` shows those that failed with the command for their log. `--json` is unchanged.
 - OpenBoard: the epic, agent and filter menus stay on the page when the filters wrap to its left edge.
 - `npm test` no longer fails on macOS because its temporary folder is reached through a link. The tests on GitHub install what the tests use, stop and name a test file that never ends, and run once for a commit that is pushed to two branches. Tests of the page no longer click a button before it is ready.
 

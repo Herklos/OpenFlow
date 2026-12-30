@@ -9,7 +9,6 @@ import { proposalLines, unitName } from "../run/proposals/words.ts"
 import { runDir } from "../run/journal.ts"
 import { readUsed } from "../run/state/usage.ts"
 import { runIds } from "../run/read.ts"
-import { itemLabel } from "../run/items/label.ts"
 import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { approvedLine, forMe } from "../people/may.ts"
@@ -24,6 +23,7 @@ import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, filled, findRun, headline, oneLine, questionLines, parse, projectConfig, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand, ending } from "./hosting.ts"
+import { failedItems, itemCount, logOf } from "./items/words.ts"
 import { projectStatus } from "./ops/project.ts"
 import { refusedNeeds } from "./ops/refused.ts"
 import { awaitsWords, heldWords } from "../run/state/held.ts"
@@ -77,15 +77,6 @@ function figures(node: NodeState, below: Usage[], live: Usage[], mock: boolean):
   return [took(node.started_at, node.ended_at), node.model ? `${mock ? "mock, asked as " : ""}${node.model}` : "", node.independence ? "(another model of the same maker)" : "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ") + tried(node, live)
 }
 
-const logOf = (run: string, node: string, index?: number) => `openflow log ${run} ${node}${index === undefined ? "" : ` --index ${index}`}`
-
-/** The items of a fan-out that failed, each with the command that shows why. */
-function failedItems(run: string, node: NodeState): string[] {
-  const failed = node.failed ?? []
-  const lines = failed.slice(0, 5).map((f) => `${itemLabel(f.index, f.name)} failed: ${oneLine(f.error.message, 200)}  (${logOf(run, node.id, f.index)})`)
-  return failed.length > 5 ? [...lines, `and ${failed.length - 5} more failed items`] : lines
-}
-
 /** What the owner can do now, as commands. */
 function ways(root: string, run: RunState, needs: NeedItem[]): string[] {
   const out = needs.map(decideCommand)
@@ -129,7 +120,7 @@ export const status: Command = (context, argv) => {
   const total = [took(run.first_started_at ?? run.started_at, run.ended_at), spent([own?.usage_total ?? run.usage, ...Object.values(run.nodes).flatMap((n) => soFar(root, run.id, n))])].filter(Boolean).join("  ")
   if (total) context.out(`  took ${total}`)
   for (const node of Object.values(run.nodes)) {
-    const items = node.items ? `  ${node.items.done}/${node.items.total} items${node.items.skipped ? `, ${node.items.skipped} skipped` : ""}` : ""
+    const items = node.items ? `  ${itemCount(node.items)}` : ""
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""
     const children = node.children.length ? `  runs ${node.children.slice(0, CHILDREN).join(" ")}${node.children.length > CHILDREN ? ` and ${node.children.length - CHILDREN} more (--json has them all)` : ""}` : ""
     const live = soFar(root, run.id, node)
@@ -145,7 +136,7 @@ export const status: Command = (context, argv) => {
   if (run.error) context.out(`error: ${oneLine(run.error.message, 500)}`)
   if (run.note) context.out(`note: ${oneLine(run.note, 500)}`)
   // What the steps printed can be a whole log: a few lines of it here, all of it with `log` and `--json`.
-  const made = run.outputs === undefined ? [] : ending(run)
+  const made = run.outputs === undefined ? [] : ending(root, run)
   if (made.length) context.out(run.def.outputs ? `outputs: ${made[0]}` : ["outputs:", ...made.map((line) => `  ${line}`)].join("\n"))
   const next = ways(root, run, needs)
   if (next.length) context.out(["next:", ...next.map((line) => `  ${line}`)].join("\n"))
