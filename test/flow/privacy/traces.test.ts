@@ -48,6 +48,8 @@ test("forget clears every place a run keeps a person, and takes cases out only w
   p.write(".flows/evals/results/apply-sort-1.json", JSON.stringify({ answer: `Hire ${NAME}` }))
   const polled = (keys: string[]) => JSON.stringify({ polls: { one: { flow: "apply", connection: "mail", seen: keys } }, pending: { r: { flow: "apply", inputs: { who: EMAIL } } } })
   p.write(".flows/state/polls.json", polled([EMAIL, "m-2"]))
+  const refused = (who: string) => ({ flow: "apply", inputs: { who }, why: "too many", at: "2026-01-01T00:00:00Z", after: "r-1" })
+  p.write(".flows/state/refused.json", JSON.stringify({ starts: [refused(EMAIL), refused("someone@else.invalid")] }))
   assert.ok(holding(p.root, NAME).length > 2)
 
   const shown = p.cli(["records", "forget", "CAN-1"]).out
@@ -66,6 +68,7 @@ test("forget clears every place a run keeps a person, and takes cases out only w
   assert.ok(!existsSync(join(p.root, ".flows/evals/results/apply-sort-1.json")))
   const { polls, pending } = JSON.parse(readFileSync(join(p.root, ".flows/state/polls.json"), "utf8"))
   assert.deepEqual([polls.one.seen, pending], [[hiddenKey(EMAIL), "m-2"], {}])
+  assert.deepEqual(JSON.parse(readFileSync(join(p.root, ".flows/state/refused.json"), "utf8")).starts, [refused("someone@else.invalid")])
   assert.ok(p.ok("verify").includes(run!))
   assert.match(p.ok("status", run!), /succeeded/)
 })

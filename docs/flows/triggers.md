@@ -20,7 +20,7 @@ triggers:
 
 `inputs` of flow and git triggers are templates over `run` (`id, flow, status, inputs, outputs, error`) or `git` (`branch, before, after`). Loading a flow checks the names they read, the input names, and that every required input is given. A value that turns out wrong when the trigger fires is logged and the run is not started; the host goes on.
 
-A flow trigger watches top-level runs, never subflow runs. `finished` means succeeded, failed or cancelled. It fires once for a run and trigger: a run that is retried and ends again fires only if it has not fired for it before. A triggered run records `trigger` and `cause: {run, depth}`; a chain deeper than 8 is refused and logged, which also stops a flow that triggers itself.
+A flow trigger watches top-level runs, never subflow runs. `finished` means succeeded, failed or cancelled. It fires once for a run and trigger: a run that is retried and ends again fires only if it has not fired for it before. A triggered run records `trigger` and `cause`, with the run before it and how deep the chain is; the ninth in a chain is refused, which also stops a flow that triggers itself (see [Chains](#chains)).
 
 A git trigger compares the commit the branch points at with the last one seen. With `paths` (globs, relative to the project) it fires only when a matching file differs between the two commits, so a rebase or a reset counts by what it changes. If the old commit no longer exists, a trigger with `paths` logs it and does not fire. A branch that is missing is waited for; with no `branch`, each branch that gets checked out is followed on its own. A run's own commits and merges move the branch too: `validate` and `doctor` warn when a flow whose scripts run git commands that move a branch has a git trigger without `paths`.
 
@@ -43,7 +43,7 @@ One run per new file, or with `on: changed` per new or changed one. `inputs` see
 
 `on` is `becomes` (default with `when`): one run each time a record comes to fit `when`, new or changed; `created` (default without `when`): one run for each new record; or `changed`: one run for each change, of the records that fit `when` if it is there. `when` and `inputs` see `record`: its fields, `id`, `title`, `status`, `body`, `updated_by`.
 
-Who changed it does not matter: a person on the page or a board, the command line, a flow, or an edit of the file. The first time a trigger is seen it only notes how the records are. Changes made while no host ran start one run, for how the record is now. With `changed`, what a run of the same flow wrote starts nothing. A run started by what another run wrote has `cause: {run, depth}`, and a chain deeper than 8 is refused and logged, so two flows that set each other off stop. `.flows/state/record-triggers.json` holds what was seen, and what is still to be started.
+Who changed it does not matter: a person on the page or a board, the command line, a flow, or an edit of the file. The first time a trigger is seen it only notes how the records are. Changes made while no host ran start one run, for how the record is now. With `changed`, what a run of the same flow wrote starts nothing. A run started by what another run wrote records it as its `cause`, and two flows that set each other off stop after eight starts for the same record (see [Chains](#chains)). `.flows/state/record-triggers.json` holds what was seen, and what is still to be started.
 
 ### Webhook
 
@@ -85,3 +85,14 @@ One run per item not seen before. `tool` asks an `mcp` connection, `get` an `htt
 ### Calendar address
 
 `openflow calendar key` makes a key and prints `http://127.0.0.1:<port>/calendar/<domain>.ics?key=...` for each domain; `openflow calendar off` turns it off, and a new key ends the old one. It is off until a key is made, is shown once (only its hash is kept), and is served by `up` and `web` to this machine. It lists, as events: the dates shown by the domain's `records` screens with `view: calendar`, and every `deadline` date of open records of the kinds the domain works with (a date a kind repeats on gives each of its dates); where the screen has `until`, the event ends there. An event is a record's title (its id when the title is `personal`) and a date, nothing else. `GET /api/flow/domains/:name/calendar` answers `{made, address}`, null while there is no key; `POST` (write mode) makes or changes the key and answers the address with `?key=`, the only time it holds the key.
+
+## Chains
+
+Flows can hand work to each other for as long as it moves on, and are stopped when they go round in a circle. What counts depends on the trigger:
+
+- `type: flow`: every start is one deeper than the run before it, and the ninth is refused.
+- `type: record`: how often the chain was started for this same record. Eight are allowed. A flow that finishes one task and makes the next one ready can so go through a long list. A record that a run of the chain made itself is at least one deeper than that run, so flows that keep making new records stop as well. What a called flow writes counts for the run that called it. A chain has 200 such starts at most.
+
+A chain begins with a run that no other run set off, and a record that a person changes starts a new one. `cause` holds `run`, `depth`, `root` (the first run, where that is another one) and `records` (what the chain was started for).
+
+A refused start is work that stops, so it is not only in the log: `openflow needs`, `openflow status` and the page show the flow, the record and the command that starts it by hand, which begins a new chain. It goes from there once the flow has run with the same inputs, or after a week. `.flows/state/refused.json` holds the newest 50.

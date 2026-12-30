@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { rmSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -6,7 +7,9 @@ import { loadConfig, parseFlow } from "../../../src/flow/def/index.ts"
 import { recordWords } from "../../../src/flow/def/auto/words.ts"
 import { loadKinds } from "../../../src/flow/records/kinds.ts"
 import { createRecord, updateRecord } from "../../../src/flow/records/write.ts"
-import { project, settle, until } from "../host/helpers.ts"
+import { refusedStarts } from "../../../src/flow/host/triggers/refused.ts"
+import { MAIN } from "../cli/helpers.ts"
+import { project, run, settle, until } from "../host/helpers.ts"
 
 const KIND = `version: 1
 prefix: ST
@@ -83,6 +86,70 @@ test("two flows that set each other off stop after a chain of eight", async (t) 
   await settle()
   assert.equal(p.runs("a").length + p.runs("b").length, 9)
   assert.equal(p.runs("a").at(-1)!.cause!.depth, 8)
+  const [refused] = refusedStarts(p.root)
+  assert.deepEqual([refused!.flow, refused!.inputs, refused!.record, refused!.why], ["b", { story: one }, one, "more than 8 triggers in a chain for the same record"])
+})
+
+const WORK = `version: 1
+inputs: { story: { type: string, required: true } }
+nodes:
+  done: { type: record, action: update, kind: story, record: "{{ inputs.story }}", fields: { status: built } }
+  next: { type: record, action: find, kind: story, where: "record.status == 'draft'", limit: 1 }
+  ready: { type: record, action: update, kind: story, record: "{{ nodes.next.output[0].id }}", fields: { status: approved } }
+edges:
+  - done -> next
+  - { from: next, to: ready, when: "output[0] != null" }
+triggers:
+  - { type: record, kind: story, ${APPROVED}, inputs: { story: "{{ record.id }}" } }
+`
+
+test("work that moves to another record each time goes on past eight", async (t) => {
+  const p = project(t, {
+    plan: `version: 1\nnodes:\n  make: { type: record, action: create, kind: story, for_each: "range(12)", fields: { title: "Story {{ item }}" } }\n  one: { type: record, action: find, kind: story, limit: 1 }\n  go: { type: record, action: update, kind: story, record: "{{ nodes.one.output[0].id }}", fields: { status: approved } }\nedges: [ make -> one, one -> go ]\n`,
+    work: WORK,
+  })
+  p.write(".flows/kinds/story.yaml", KIND)
+  const host = await p.host()
+  await settle()
+  await run(host, "plan")
+  await until(() => p.runs("work").length === 12 && p.runs("work").every((r) => r.status === "succeeded"), 20_000)
+  assert.deepEqual([...new Set(p.runs("work").map((r) => r.cause!.depth))], [1])
+  assert.deepEqual(refusedStarts(p.root), [])
+})
+
+test("flows that make a new record each time stop, also when a called flow makes it", async (t) => {
+  const p = project(t, {
+    grow: flow("on: created", `{ type: flow, flow: maker }`),
+    maker: `version: 1\nnodes:\n  a: { type: record, action: create, kind: story, fields: { title: More } }\n`,
+  })
+  p.write(".flows/kinds/story.yaml", KIND)
+  await p.host()
+  await settle()
+  make(p.root)
+  await until(() => refusedStarts(p.root).length === 1, 20_000)
+  await settle()
+  assert.equal(p.runs("grow").length, 9)
+  assert.match(refusedStarts(p.root)[0]!.why, /each for a record the one before it made/)
+})
+
+test("a refused start is listed with its command until the flow is started", async (t) => {
+  const turn = (from: string, to: string) => flow(`when: record.status == '${from}'`, `{ type: record, action: update, kind: story, record: "{{ inputs.story }}", fields: { status: ${to} } }`)
+  const p = project(t, { a: turn("approved", "built"), b: turn("built", "approved") })
+  p.write(".flows/kinds/story.yaml", KIND)
+  const one = make(p.root)
+  const host = await p.host()
+  await settle()
+  set(p.root, one, "approved")
+  await until(() => refusedStarts(p.root).length === 1, 20_000)
+  const cli = (...args: string[]) => spawnSync(process.execPath, [MAIN, ...args], { cwd: p.root, encoding: "utf8" }).stdout
+  for (const command of ["needs", "status"]) assert.match(cli(command), new RegExp(`b was not started for ${one} after r-.*8 triggers.*\\n  > openflow run b story=${one}\\n`), command)
+  assert.equal(JSON.parse(cli("needs", "--json")).refused.length, 1)
+  p.write(".flows/flows/a.yaml", turn("approved", "draft"))
+  await settle()
+  await run(host, "b", { story: one })
+  await settle()
+  assert.deepEqual(refusedStarts(p.root), [])
+  assert.doesNotMatch(cli("needs"), /not started/)
 })
 
 test("mistakes are found, and it is said in words", async (t) => {

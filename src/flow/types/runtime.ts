@@ -142,8 +142,8 @@ export type RunState = {
   /** The person who started it, where that is known. */
   by?: string
   trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook" | "poll" | "occurrence" | "record"
-  /** The run whose end started this one, and how many such steps led here. */
-  cause?: { run: string; depth: number }
+  /** The run whose end or whose writing started this one, and how close the chain is to its end. `root` is the run the chain began with, `records` those it was started for. */
+  cause?: { run: string; depth: number; root?: string; records?: string[] }
   pause?: { reason: "owner" | "budget" | "provider"; message?: string; /** With `provider`: the suspended ones it waits for. */ providers?: string[] }
   nodes: Record<string, NodeState>
   edges: Record<string, { status: EdgeStatus; loops: number }>

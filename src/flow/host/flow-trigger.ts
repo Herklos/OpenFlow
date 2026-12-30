@@ -3,8 +3,7 @@ import { createHash } from "node:crypto"
 import { evaluate, renderTemplate } from "../def/index.ts"
 import { TERMINAL } from "../run/fold.ts"
 import type { FlowTrigger, Json, RunState } from "../types.ts"
-
-export const MAX_DEPTH = 8
+import { afterRun } from "./triggers/chain.ts"
 
 const ends = (on: FlowTrigger["on"], status: string) => (on === "finished" ? TERMINAL.has(status) : status === on)
 
@@ -17,7 +16,7 @@ export function triggeredId(at: string, ...from: unknown[]): string {
 export const renderInputs = (inputs: Record<string, Json>, scope: Record<string, unknown>): Record<string, Json> =>
   Object.fromEntries(Object.entries(inputs).map(([name, value]) => [name, renderTemplate(value, scope)]))
 
-export type Match = { inputs: Record<string, Json>; cause: NonNullable<RunState["cause"]> } | { refused: string }
+export type Match = { inputs: Record<string, Json>; cause: NonNullable<RunState["cause"]> } | { refused: string; /** What it would have started. */ inputs?: Record<string, Json> }
 
 /** Undefined when this run is none of the trigger's business. `since` is when the trigger was first seen. */
 export function matchRun(trigger: FlowTrigger, since: string, run: RunState): Match | undefined {
@@ -26,10 +25,10 @@ export function matchRun(trigger: FlowTrigger, since: string, run: RunState): Ma
   const scope = { run: { id: run.id, flow: run.flow, status: run.status, inputs: run.inputs, outputs: run.outputs ?? null, error: run.error ?? null } }
   try {
     if (trigger.when !== undefined && !evaluate(trigger.when, scope)) return
-    const depth = (run.cause?.depth ?? 0) + 1
-    if (depth > MAX_DEPTH) return { refused: `refused after ${run.id}: more than ${MAX_DEPTH} flow triggers in a chain` }
-    return { inputs: renderInputs(trigger.inputs, scope), cause: { run: run.id, depth } }
+    const cause = afterRun(run)
+    const inputs = renderInputs(trigger.inputs, scope)
+    return "refused" in cause ? { refused: cause.refused, inputs } : { inputs, cause }
   } catch (e) {
-    return { refused: `after ${run.id}: ${(e as Error).message}` }
+    return { refused: (e as Error).message }
   }
 }

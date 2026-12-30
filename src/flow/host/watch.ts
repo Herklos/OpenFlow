@@ -5,6 +5,7 @@ import { matchRun, renderInputs, triggeredId } from "./flow-trigger.ts"
 import { branchHead, currentBranch, movedPaths } from "./git-trigger.ts"
 import { hasJournal, journalScanner, stateFile } from "./state.ts"
 import { listFiles, settled, type Settling } from "./triggers/files.ts"
+import { keepRefused } from "./triggers/refused.ts"
 
 export type Firing = { flow: string; inputs: Record<string, Json>; run: string; trigger: "flow" | "git" | "files"; cause?: RunState["cause"] }
 export type Fire = (firing: Firing) => Promise<Applied>
@@ -77,7 +78,7 @@ export function createWatch(root: string, log: (line: string) => void) {
     return found
   }
 
-  function afterRuns(found: Watched[]) {
+  function afterRuns(found: Watched[], now: Date) {
     const flowTriggers = found.filter((w): w is Watched & { trigger: FlowTrigger } => w.trigger.type === "flow")
     if (!flowTriggers.length) return
     scanner.scan((id) => {
@@ -92,7 +93,10 @@ export function createWatch(root: string, log: (line: string) => void) {
         const next = triggeredId(run.ended_at, key, id)
         seen.done![id] = next
         changed = true
-        if ("refused" in match) log(`trigger of ${flow}: ${match.refused}`)
+        if ("refused" in match) {
+          log(`trigger of ${flow}: ${match.inputs ? "refused " : ""}after ${id}: ${match.refused}`)
+          if (match.inputs) keepRefused(root, { flow, inputs: match.inputs, why: match.refused, at: now.toISOString(), after: id })
+        }
         else pending[next] = { flow, inputs: match.inputs, run: next, trigger: "flow", cause: match.cause }
       }
       if (changed) state.save()
@@ -155,7 +159,7 @@ export function createWatch(root: string, log: (line: string) => void) {
   /** How many runs it asked for. Each is on disk as pending until the engine has answered. */
   async function fire(flows: LoadedFlow[], now: Date, start: Fire): Promise<number> {
     const found = see(flows, now)
-    afterRuns(found)
+    afterRuns(found, now)
     afterMoves(found, now)
     afterFiles(found, now)
     let fired = 0

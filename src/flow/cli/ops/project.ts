@@ -5,6 +5,7 @@ import { TERMINAL } from "../../run/fold.ts"
 import type { RunState } from "../../types.ts"
 import { headline, oneLine, span, type Context } from "../common.ts"
 import { suspendedNeeds } from "../providers/suspended.ts"
+import { refusedNeeds } from "./refused.ts"
 
 const SHOWN = 5
 
@@ -31,6 +32,7 @@ export function projectStatus(context: Context, root: string, json: boolean): nu
   const line = (run: RunState, when?: string) => `${run.id}  ${run.status.padEnd(9)}  ${run.flow}  ${[oneLine(run.title ?? "", 60), ago(when)].filter(Boolean).join("  ")}`
   list("needs you", needs.map((need) => `${need.run}  ${need.flow}  ${need.node}: ${headline(need.request.prompt, 100)}`), "openflow needs")
   for (const one of stopped) context.out(one)
+  for (const one of refusedNeeds(root).slice(0, SHOWN)) context.out(one)
   list("open", open.map((run) => line(run, run.created_at)), "openflow runs")
   list("ended last", ended.slice(0, SHOWN).map((run) => line(run, run.ended_at)), "openflow runs")
   if (!runs.length) context.out("no runs yet: openflow list shows the flows")

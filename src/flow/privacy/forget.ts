@@ -81,7 +81,7 @@ function needlesOf(t: Targets): Needle[] {
 
 const strongOf = (t: Targets) => needlesOf(t).filter((n) => !n.weak)
 
-const STORES = [/^\.flows\/state\/flows\/.*\.json$/, /^\.flows\/state\/knowledge\//, /^\.flows\/state\/service\.log/, /^\.flows\/state\/polls\.json$/, /^\.flows\/state\/evals\//, /^\.flows\/inbox\//, /^\.flows\/evals\/results\//]
+const STORES = [/^\.flows\/state\/flows\/.*\.json$/, /^\.flows\/state\/knowledge\//, /^\.flows\/state\/service\.log/, /^\.flows\/state\/(polls|refused)\.json$/, /^\.flows\/state\/evals\//, /^\.flows\/inbox\//, /^\.flows\/evals\/results\//]
 
 /** Other records that mention the person, as files to change by hand. */
 function otherRecords(root: string, t: Targets, needles: Needle[]): FileHit[] {
@@ -187,6 +187,10 @@ function emptyStore(root: string, path: string, needles: Needle[]) {
     return rewrite(full, JSON.stringify({ values, done }, null, 2))
   }
   if (path === ".flows/state/polls.json") return rewrite(full, JSON.stringify(withoutPolled(JSON.parse(readFileSync(full, "utf8")) as Polled, needles), null, 2))
+  if (path === ".flows/state/refused.json") {
+    const { starts } = JSON.parse(readFileSync(full, "utf8")) as { starts: unknown[] }
+    return rewrite(full, JSON.stringify({ starts: starts.filter((one) => !foundIn(needles, one).size) }, null, 2))
+  }
   if (path.startsWith(".flows/state/service.log")) {
     return rewrite(full, readFileSync(full, "utf8").split("\n").map((line) => (anyOf(needles, line) ? "(a line removed by records forget)" : line)).join("\n"))
   }

@@ -1,0 +1,47 @@
+// Flows that a trigger did not start, because runs had set each other off too many times.
+import { useState } from "react"
+import type { RefusedStart } from "../../../../../src/flow/web/contract.ts"
+import type { ApiError } from "../../api/client.ts"
+import { useFlow } from "../../api/live.tsx"
+import { useFlowTitles } from "../../api/use-graphs.ts"
+import { dateText } from "../../data/format.ts"
+import { Button } from "../../ui/button"
+import { TextLink } from "../../ui/text"
+import { StateWord } from "./state-word"
+import "../../styles/settings.css"
+
+function Refused({ start, title }: { start: RefusedStart; title: string }) {
+  const flow = useFlow()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const begin = async () => {
+    setBusy(true)
+    setError("")
+    try {
+      await flow.client.gesture({ type: "start", flow: start.flow, inputs: start.inputs, trigger: "manual" })
+      flow.say(`Started ${title}.`)
+      flow.refresh()
+    } catch (problem) {
+      setError((problem as ApiError).message)
+    }
+    setBusy(false)
+  }
+  return (
+    <li className="of-stopped">
+      <div>
+        <p className="title">{title}{start.record ? ` for ${start.record}` : ""} <StateWord mark="failed" word="Not started" /></p>
+        <p>Flows started each other too many times: {start.why}. If they go round in a circle, change one of them. If the work is as it should be, start it here and it goes on.</p>
+        <p className="more"><TextLink href={`/run?id=${encodeURIComponent(start.after)}`}>The run before it</TextLink> ended this chain on {dateText(start.at, "datetime")}. This note goes after a week.</p>
+        {error ? <p className="wrong" role="alert">{error}</p> : null}
+      </div>
+      <Button busy={busy} disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void begin() }}>Start it</Button>
+    </li>
+  )
+}
+
+export function RefusedStarts() {
+  const { refused } = useFlow()
+  const titles = useFlowTitles()
+  if (!refused.length) return null
+  return <ul className="of-list" aria-label="Flows that were not started">{refused.map((one) => <Refused key={`${one.flow} ${one.at} ${JSON.stringify(one.inputs)}`} start={one} title={titles[one.flow] ?? one.flow} />)}</ul>
+}

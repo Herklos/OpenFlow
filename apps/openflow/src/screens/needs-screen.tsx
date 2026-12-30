@@ -6,6 +6,7 @@ import { Empty, Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
 import { TextLink } from "../ui/text"
 import { FailingPolls } from "../settings/kit/failing-polls"
+import { RefusedStarts } from "../settings/kit/refused-starts"
 import { StoppedProviders } from "../settings/kit/stopped-providers"
 import { WaitingSplit } from "./waiting-list"
 
@@ -29,7 +30,7 @@ export function NeedsScreen() {
         </div>
         {both ? <div className="tools"><Button pressed={only} onPress={() => setOnly(!only)}>Mine</Button></div> : null}
       </div>
-      {flow.suspended.length || flow.polls.length ? <div className="of-run-stopped"><StoppedProviders /><FailingPolls /></div> : null}
+      {flow.suspended.length || flow.polls.length || flow.refused.length ? <div className="of-run-stopped"><StoppedProviders /><FailingPolls /><RefusedStarts /></div> : null}
       {some ? (
         <>
           {flow.needsError ? <div className="of-problem-strip"><LoadError error={flow.needsError} /></div> : null}
@@ -40,7 +41,7 @@ export function NeedsScreen() {
           <div className="of-column">
             {flow.needsError ? <LoadError error={flow.needsError} /> : null}
             {flow.needsLoading ? <Loading /> : null}
-            {!flow.needsLoading && !flow.needsError && !flow.suspended.length && !flow.polls.length ? <Empty title="Nothing is waiting for you" body="When a flow asks a person to decide, the question appears here." action={<TextLink href="/">See all flows</TextLink>} /> : null}
+            {!flow.needsLoading && !flow.needsError && !flow.suspended.length && !flow.polls.length && !flow.refused.length ? <Empty title="Nothing is waiting for you" body="When a flow asks a person to decide, the question appears here." action={<TextLink href="/">See all flows</TextLink>} /> : null}
           </div>
         </div>
       )}

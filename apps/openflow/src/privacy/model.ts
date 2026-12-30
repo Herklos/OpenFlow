@@ -11,6 +11,7 @@ const STORES: [RegExp, string][] = [
   [/^\.flows\/state\/knowledge\//, "The search index"],
   [/^\.flows\/state\/service\.log/, "The log of the service"],
   [/^\.flows\/state\/polls\.json$/, "Items already taken from a service"],
+  [/^\.flows\/state\/refused\.json$/, "Starts that were refused"],
   [/^\.flows\/(state\/evals|evals\/results)\//, "Results of evaluations"],
   [/^\.flows\/inbox\//, "Actions sent to the host"],
 ]

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
-import type { InfoPayload, NeedItem, NeedsPayload, PollProblem, SuspendedProvider } from "../../../../src/flow/web/contract.ts"
+import type { InfoPayload, NeedItem, NeedsPayload, PollProblem, RefusedStart, SuspendedProvider } from "../../../../src/flow/web/contract.ts"
 import { initialLive, liveReducer, flowsKey, type LiveState } from "../model/stream.ts"
 import { withHeld } from "../screens/model/held.ts"
 import { createClient, type ApiError, type Client } from "./client.ts"
@@ -23,6 +23,8 @@ export type Flow = {
   suspended: SuspendedProvider[]
   /** Services that are asked for new items and have not answered three times or more. */
   polls: PollProblem[]
+  /** Starts that a trigger did not make: its chain went on too long. */
+  refused: RefusedStart[]
   needsError?: ApiError
   needsLoading: boolean
   hostRunning: boolean
@@ -87,7 +89,7 @@ export function FlowProvider({ children }: { children: ReactNode }) {
   const value: Flow = {
     client, live, hostRunning, blocked, locked, notice, say,
     info: info.data, infoError: info.error,
-    needs: withHeld(needs.data?.needs ?? [], held), asked: (needs.data?.needs ?? []).filter((n) => !info.data?.people || !info.data.me?.id || forMe(info.data.people, n.request, info.data.me.id)).length, hold, suspended: needs.data?.suspended ?? [], polls: needs.data?.polls ?? [], needsError: needs.error, needsLoading: needs.loading,
+    needs: withHeld(needs.data?.needs ?? [], held), asked: (needs.data?.needs ?? []).filter((n) => !info.data?.people || !info.data.me?.id || forMe(info.data.people, n.request, info.data.me.id)).length, hold, suspended: needs.data?.suspended ?? [], polls: needs.data?.polls ?? [], refused: needs.data?.refused ?? [], needsError: needs.error, needsLoading: needs.loading,
     refresh: () => dispatch({ type: "poll" }),
   }
   return <Context.Provider value={value}>{children}</Context.Provider>

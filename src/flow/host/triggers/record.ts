@@ -4,14 +4,15 @@ import { evaluate } from "../../def/index.ts"
 import { truthy } from "../../def/expr-eval.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { recordView } from "../../records/query.ts"
-import { listRecords, type StoredRecord } from "../../records/store.ts"
-import { readRun, type Applied } from "../../run/index.ts"
+import { listRecords } from "../../records/store.ts"
+import type { Applied } from "../../run/index.ts"
 import type { Json, LoadedFlow, LoadedKind, RecordTrigger, RunState } from "../../types.ts"
-import { MAX_DEPTH, renderInputs, triggeredId } from "../flow-trigger.ts"
+import { renderInputs, triggeredId } from "../flow-trigger.ts"
 import { stateFile } from "../state.ts"
+import { afterWrite, writerOf } from "./chain.ts"
+import { keepRefused } from "./refused.ts"
 
 const PER_PASS = 50
-const RUN_ID = /^r-\d{8}-\d{6}-[0-9a-f]+$/
 
 export type RecordFiring = { flow: string; inputs: Record<string, Json>; run: string; trigger: "record"; cause?: RunState["cause"] }
 /** By record: its hash, or with `becomes` whether `when` held. */
@@ -38,12 +39,6 @@ export function createRecordWatch(root: string, log: (line: string) => void) {
   const once = (line: string) => {
     if (!reported.has(line)) log(line)
     reported.add(line)
-  }
-
-  /** The run that wrote the record last, when a run did. */
-  function writer(record: StoredRecord): RunState | undefined {
-    if (!RUN_ID.test(record.updated_by)) return
-    try { return readRun(root, record.updated_by) } catch { return }
   }
 
   function look(key: string, { flow, trigger }: { flow: string; trigger: RecordTrigger }, kinds: LoadedKind[], now: Date): boolean {
@@ -76,17 +71,19 @@ export function createRecordWatch(root: string, log: (line: string) => void) {
       seen.records[record.id] = after
       changed = true
       if (!starts) continue
-      const by = writer(record)
+      const by = writerOf(root, record)
       // A flow that writes the records it watches would start itself for ever.
       if (trigger.on === "changed" && by?.flow === flow) continue
-      const depth = (by?.cause?.depth ?? 0) + 1
-      if (by && depth > MAX_DEPTH) {
-        log(`trigger of ${flow}: refused for ${record.id}, written by ${by.id}: more than ${MAX_DEPTH} triggers in a chain`)
-        continue
-      }
-      const run = triggeredId(now.toISOString(), key, record.id, ++seen.moves)
+      const cause = by && afterWrite(root, record, by)
       try {
-        pending[run] = { flow, inputs: renderInputs(trigger.inputs, view), run, trigger: "record", ...(by ? { cause: { run: by.id, depth } } : {}) }
+        const inputs = renderInputs(trigger.inputs, view)
+        if (cause && "refused" in cause) {
+          log(`trigger of ${flow}: refused for ${record.id}, written by ${by!.id}: ${cause.refused}`)
+          keepRefused(root, { flow, inputs, why: cause.refused, at: now.toISOString(), after: by!.id, record: record.id })
+          continue
+        }
+        const run = triggeredId(now.toISOString(), key, record.id, ++seen.moves)
+        pending[run] = { flow, inputs, run, trigger: "record", ...(cause ? { cause } : {}) }
       } catch (e) {
         log(`trigger of ${flow}, ${record.id}: ${(e as Error).message}`)
       }
