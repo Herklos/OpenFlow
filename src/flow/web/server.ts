@@ -5,6 +5,7 @@ import { resolve } from "node:path"
 import { calendarAddress } from "../calendar/api.ts"
 import { sendCalendar } from "../calendar/web.ts"
 import { handleHook } from "../host/triggers/webhook.ts"
+import { leaveRefused } from "../host/triggers/refused.ts"
 import { loadExpoBundle } from "../../web/expo/assets.ts"
 import { serveExpo } from "../../web/expo/serve.ts"
 import { isLocalRequest } from "../../web/remote/host.ts"
@@ -13,7 +14,7 @@ import { sendFile } from "./files.ts"
 import { sendShown } from "../attach/web.ts"
 import { installPack } from "./packs.ts"
 import { importRecords } from "../records/transfer/web.ts"
-import { errorReply, HttpError, readJson, SECURITY, sendJson, sendJsonAndDrain, type Reply } from "./http.ts"
+import { errorReply, HttpError, ok, readJson, refuseHost, SECURITY, sendJson, sendJsonAndDrain, type Reply } from "./http.ts"
 import { saveKind, validateKind } from "./kinds.ts"
 import { resumeProvider, saveLimit } from "./limits.ts"
 import { saveRules } from "../rules/save.ts"
@@ -117,6 +118,11 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     } else if (method === "POST" && parts.length === 3 && parts[0] === "providers" && parts[2] === "resume") {
       writable(req)
       return resumeProvider(root, parts[1]!)
+    } else if (method === "POST" && parts.length === 2 && parts[0] === "refused" && parts[1] === "leave") {
+      writable(req)
+      const { flow, at } = await readJson(req, GESTURE_BODY_MAX)
+      if (typeof flow !== "string" || typeof at !== "string" || !leaveRefused(root, flow, at)) throw new HttpError(404, "not_found", "This start is no longer listed.")
+      return ok({ left: flow })
     } else if (method === "POST" && parts.length === 2 && parts[0] === "records" && parts[1] === "import") {
       requireWrite(req)
       const body = await readJson(req, SOURCE_BODY_MAX)
@@ -141,7 +147,7 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const raw = req.url ?? "/"
     if (raw.length > URL_MAX) throw new HttpError(414, "uri_too_long", "The address is too long.")
-    if (!isLocalRequest(req.headers, port, host, req.socket.remoteAddress)) throw new HttpError(403, "bad_host", "Open the address that openflow web printed.")
+    if (!isLocalRequest(req.headers, port, host, req.socket.remoteAddress)) return refuseHost(req, res, raw, port)
     let url: URL
     let parts: string[]
     try {

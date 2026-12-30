@@ -16,6 +16,17 @@ test("only loopback hosts are served", async () => {
   }
 })
 
+test("a tunnel with another port is told which one to use, and nothing else is", async () => {
+  const web = await serve(project({ review: FLOW }).root)
+  const other = await call(web, "/runs", { headers: { host: "localhost:9" } })
+  assert.equal(other.status, 403)
+  assert.match(other.body, new RegExp(`port ${web.port} on its computer, and this address says 9[\\s\\S]*ssh -L ${web.port}:127\\.0\\.0\\.1:${web.port}`))
+  assert.ok(!other.body.includes(web.token))
+  for (const [path, host] of [["/api/flow/info", "localhost:9"], ["/", "evil.example:9"], ["/", `evil.example:${web.port}`]] as const) {
+    assert.match((await call(web, path, { headers: { host } })).body, /bad_host/)
+  }
+})
+
 test("the token, the Host header and the query are checked", async () => {
   const p = project({ review: FLOW })
   const web = await serve(p.root)

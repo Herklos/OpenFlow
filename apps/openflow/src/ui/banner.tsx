@@ -34,7 +34,7 @@ export function Loading({ lines = 3 }: { lines?: number }) {
 export function LoadError({ error }: { error: ApiError }) {
   const flow = useFlow()
   const denied = error.status === 401 || error.status === 403
-  const message = denied ? "This page has no valid token. Open the address that openflow web printed." : error.next ? `${error.message} ${error.next}` : error.message
+  const message = denied ? "Open the page again to enter your key." : error.next ? `${error.message} ${error.next}` : error.message
   return (
     <div className="of-banner failed" role="alert">
       <span>{denied ? "Not signed in. " : "Could not load this. "}{message}</span>

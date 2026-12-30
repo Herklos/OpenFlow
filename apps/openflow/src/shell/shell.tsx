@@ -19,6 +19,7 @@ import { domainHref } from "../views/model/screens.ts"
 import { ShellContext, type ShellActions } from "./context.ts"
 import { CreateFlow } from "./create-flow"
 import { GoTo } from "./go-to"
+import { SignIn } from "./sign-in"
 
 const NAV: { href: Href & string; label: string; match: string[] }[] = [
   { href: "/", label: "Overview", match: ["/", "/flow", "/needs"] },
@@ -105,11 +106,10 @@ export function Shell({ children }: { children: ReactNode }) {
             </svg>
           </Button>
         </header>
-        {flow.live.connection === "denied" ? <Banner tone="failed">This page has no valid token. Open the address that openflow web printed.</Banner> : null}
         {flow.info && !flow.hostRunning ? <Banner tone="waiting">No host is running. Actions are queued and apply when one starts.</Banner> : null}
         {flow.info && !flow.info.write ? <Banner>Read-only: you can look, but starting, deciding and editing are turned off.</Banner> : null}
         {flow.live.connection === "polling" ? <Banner>Live updates are down. Checking every few seconds.</Banner> : null}
-        <main className="of-main">{mounted ? children : null}</main>
+        <main className="of-main">{!mounted ? null : flow.live.connection === "denied" ? <SignIn /> : children}</main>
         {isPhone ? (
           <nav aria-label="Primary" className="of-tabs" style={{ paddingBottom: insets.bottom }}>
             {nav}

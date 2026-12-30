@@ -5,7 +5,7 @@ import { withHeld } from "../screens/model/held.ts"
 import { createClient, type ApiError, type Client } from "./client.ts"
 import { forMe } from "../../../../src/flow/people/may.ts"
 import { runLive } from "./live-loop.ts"
-import { readToken } from "./token.ts"
+import { onOtherTab, readToken } from "./token.ts"
 import { useResource } from "./use-resource.ts"
 
 export type Flow = {
@@ -59,6 +59,7 @@ export function FlowProvider({ children }: { children: ReactNode }) {
     // A new address with a token, opened in this tab, only changes the fragment.
     const rehash = () => { if (window.location.hash.includes("t=")) { readToken(); sync(true); visibility() } }
     window.addEventListener("hashchange", rehash)
+    window.addEventListener("storage", onOtherTab)
     visibility()
     document.addEventListener("visibilitychange", visibility)
     window.addEventListener("pagehide", leave)
@@ -68,6 +69,7 @@ export function FlowProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("pagehide", leave)
       window.removeEventListener("pageshow", visibility)
       window.removeEventListener("hashchange", rehash)
+      window.removeEventListener("storage", onOtherTab)
       sync(true)
     }
   }, [])

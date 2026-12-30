@@ -98,7 +98,7 @@ approve:
 
 On the page everybody who signs in sees everything, starts, pauses, cancels and retries runs, changes records and answers their own questions. The journal of a run keeps who did each of these. Changing flows, kinds, domains, settings and rules, installing packs, running evaluations, and merging or forgetting records take `manage: true`. The page shows who has already said yes, and why you may not answer.
 
-The page listens on this computer only. From another one, reach it through a tunnel such as `ssh -L 4400:127.0.0.1:4400 <computer>`, with the same port on both sides (`web: { port: 4400 }`).
+The page listens on this computer only. From another one, reach it through a tunnel such as `ssh -L 4400:127.0.0.1:4400 <computer>`, with the same port on both sides (`web: { port: 4400 }`); a page opened with another port says which one to use. A page without a valid key asks for one, and **Settings > You** signs this browser out, in all its tabs.
 
 This keeps people who use the page and their own account apart. It does not stop somebody who can write the files of the project: they can change `config.yaml` or put an answer into `.flows/inbox/`. A phone is paired with the project and not with a person, so it is not given these questions.
 

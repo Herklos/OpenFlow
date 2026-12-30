@@ -41,13 +41,15 @@ type Common = {
 /** On a phone, focus opens the keyboard over half the sheet: the person taps the field when they want it. */
 const onPhone = (): boolean => window.matchMedia("(max-width: 599px)").matches
 
-export function Input({ value, onChange, label, mono, onEnter, inputMode, autoFocus, ...rest }: Common & { autoFocus?: boolean; onEnter?: () => void; inputMode?: "text" | "decimal" | "numeric" }) {
+export function Input({ value, onChange, label, mono, onEnter, inputMode, autoFocus, secret, ...rest }: Common & { autoFocus?: boolean; /** Not readable over a shoulder. */ secret?: boolean; onEnter?: () => void; inputMode?: "text" | "decimal" | "numeric" }) {
   const field = useFieldProps()
   return (
     <input
       {...rest}
       {...field}
       autoFocus={autoFocus && !onPhone()}
+      type={secret ? "password" : undefined}
+      autoComplete={secret ? "current-password" : undefined}
       className={`of-input${mono ? " mono" : ""}`}
       aria-label={label}
       inputMode={inputMode}

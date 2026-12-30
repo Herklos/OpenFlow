@@ -21,6 +21,15 @@ export function keepRefused(root: string, start: RefusedStart) {
   state.save()
 }
 
+/** Those of a flow, or the one of a time, are not wanted: how many went. */
+export function leaveRefused(root: string, flow: string, at?: string): number {
+  const state = stateFile<State>(root, "refused.json", { starts: [] })
+  const before = state.data.starts.length
+  state.data.starts = state.data.starts.filter((one) => one.flow !== flow || (at !== undefined && one.at !== at))
+  if (state.data.starts.length < before) state.save()
+  return before - state.data.starts.length
+}
+
 /** `r-20261231-090000-…` as the start of an ISO time, so that older runs are not read. */
 const second = (id: string) => id.replace(/^r-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-.*$/, "$1-$2-$3T$4:$5:$6")
 

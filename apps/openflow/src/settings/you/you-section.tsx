@@ -5,6 +5,8 @@ import { ME, useLocal, writeLocal } from "../../api/use-local.ts"
 import { canNotify, NOTICES } from "../../api/use-notices.ts"
 import { isMine, namesOf } from "../../model/reader/me.ts"
 import { plural } from "../../model/format.ts"
+import { signOut } from "../../api/token.ts"
+import { Button } from "../../ui/button"
 import { Field, Input, Switch } from "../../ui/field"
 import { Text } from "../../ui/text"
 
@@ -68,6 +70,11 @@ export function YouSection() {
     <>
       {info?.people ? <People /> : <><div className="of-settings-intro"><p>Kept in this browser, for this page only. It is not a sign-in.</p></div><Name /></>}
       <Notices />
+      <section className="of-settings-group" aria-labelledby="h-out">
+        <h2 id="h-out">Sign out</h2>
+        <p className="of-settings-note">This browser forgets the key, in all its tabs. Whoever uses it next needs one of their own. The key itself stays valid.</p>
+        <Button onPress={signOut}>Sign out</Button>
+      </section>
     </>
   )
 }

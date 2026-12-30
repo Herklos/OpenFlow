@@ -84,3 +84,18 @@ export async function readJson(req: IncomingMessage, limit: number): Promise<Rec
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new HttpError(400, "invalid_body", "The body must be a JSON object.")
   return value as Record<string, unknown>
 }
+
+/**
+ * A request under another name or port than the page has: a web site that points its own name here, or a tunnel with another
+ * port. A person who came through a tunnel reads what to change; anything else gets the error of the API.
+ */
+export function refuseHost(req: IncomingMessage, res: ServerResponse, address: string, port: number): void {
+  const [, name, other] = /^(127\.0\.0\.1|localhost):(\d+)$/.exec(req.headers.host ?? "") ?? []
+  if (!name || Number(other) === port || req.method !== "GET" || address.startsWith("/api")) throw new HttpError(403, "bad_host", "Open the address that openflow web printed.")
+  res.writeHead(403, { ...SECURITY, "Content-Type": "text/plain; charset=utf-8" }).end([
+    `OpenFlow has port ${port} on its computer, and this address says ${other}. The two must be the same.`, "",
+    "Close the tunnel and open it again with the same port on both sides:", `  ssh -L ${port}:127.0.0.1:${port} <computer>`, "",
+    `Then open http://127.0.0.1:${port}/`,
+    `If ${port} is taken on your side, whoever runs OpenFlow can give it another one: web: { port: 4500 } in .flows/config.yaml.`, "",
+  ].join("\n"))
+}

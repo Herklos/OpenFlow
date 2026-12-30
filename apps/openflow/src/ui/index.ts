@@ -14,7 +14,7 @@
 //   <Button kind="primary|default|quiet|danger" small disabled busy title label pressed testID onPress={() => {}}>Save changes</Button>
 //     kind defaults to "default". `label` is the accessible name when the text is not enough.
 //   <Field label="Model" hint? error?>{one control}</Field>        wires label, hint and error to the control inside
-//   <Input value onChange={(v: string) => {}} label? placeholder? inputMode? mono disabled readOnly autoFocus onEnter? />
+//   <Input value onChange={(v: string) => {}} label? placeholder? inputMode? mono secret disabled readOnly autoFocus onEnter? />
 //   <TextArea value onChange rows={4} label? mono placeholder? disabled readOnly />
 //   <Select value options={[{ value, label }]} onChange label? disabled />
 //   <Switch checked onChange={(v: boolean) => {}} label="Follow" />

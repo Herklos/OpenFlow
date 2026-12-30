@@ -1,5 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
+import { keyIn } from "../../../../apps/openflow/src/api/token.ts"
 import { CONNECTION_STATES, EXAMPLE_YAML, orderConnections, replaceConnection, testedText } from "../../../../apps/openflow/src/settings/connections.ts"
 import { findModels, nextStep, providerLine, providerState, shownProviders , type Offer } from "../../../../apps/openflow/src/settings/providers.ts"
 import { capReached, capShare, dollars, flowRows, idleFlow, leftText, parseCap, todayText, uncoveredText, unpricedText } from "../../../../apps/openflow/src/settings/spending.ts"
@@ -75,4 +76,11 @@ test("connections: what needs a person comes first, and a test replaces its row"
   assert.equal(testedText({ ...c("a", "ok"), title: "Help desk" }), "Tested Help desk: works.")
   assert.equal(CONNECTION_STATES.missing.word, "Needs a secret")
   assert.match(EXAMPLE_YAML, /Bearer \$\{\{ secret\.helpdesk \}\}/)
+})
+
+test("a key is read from what a person pastes", () => {
+  assert.equal(keyIn("  abc_-1 "), "abc_-1")
+  assert.equal(keyIn("http://127.0.0.1:4400/#t=abc"), "abc")
+  assert.equal(keyIn("OPENFLOW_KEY=abc"), "abc")
+  for (const none of ["", "http://127.0.0.1:4400/", "two words", "http://127.0.0.1:4400/#x=1"]) assert.equal(keyIn(none), "")
 })
