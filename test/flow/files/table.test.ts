@@ -78,7 +78,8 @@ describe("table fields", () => {
     writeFileSync(join(p.root, "rows.csv"), "item,price\nx,1\n")
     assert.deepEqual(tableArgument("lines", spec, "@rows.csv", p.root), [{ item: "x", price: 1 }])
     assert.throws(() => tableArgument("lines", spec, "@none.csv", p.root), /--field lines: /)
-    assert.deepEqual(editTable(spec, "sed -i 's/^x,1/x,9/'", [{ item: "x", price: 1 }]), [{ item: "x", price: 9 }])
+    // With a suffix, `-i` is the same for the sed of Linux and of macOS.
+    assert.deepEqual(editTable(spec, "sed -i.bak 's/^x,1/x,9/'", [{ item: "x", price: 1 }]), [{ item: "x", price: 9 }])
     assert.throws(() => editTable(spec, "false", []), /ended with 1/)
   })
 
