@@ -25,9 +25,9 @@ export function askedOption(people: People | undefined, option: HumanOption): Hu
   return approvals === undefined || aloneNow(people, option) ? plain : { ...plain, approvals }
 }
 
-/** A question asked of one owner carries no `approvals`, but the option as written still takes no rule and no due date. */
+/** A question asked of one owner carries no `approvals`, but the option as written still takes no rule, no due date and not the owner agent, which is a model and not the owner. */
 export function unattended(written: HumanOption | undefined, by: string): Refused | undefined {
-  if (approvalsOf(written) > 1 && (by === "rule" || by === "due" || by === "gateway")) return { error: "sign_in", message: `"${written!.id}" asks for ${written!.approvals} people: a person has to choose it` }
+  if (approvalsOf(written) > 1 && ["rule", "due", "gateway", "owner_agent"].includes(by)) return { error: "sign_in", message: `"${written!.id}" asks for ${written!.approvals} people: a person has to choose it` }
 }
 
 /** Written as `assignee`, this opens a question to everybody. */

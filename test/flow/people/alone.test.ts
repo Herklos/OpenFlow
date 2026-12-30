@@ -33,9 +33,8 @@ test("without people the one owner is enough, and the question carries no approv
   const { request } = readNeeds(p.root)[0]!
   assert.deepEqual(request.options[0], { id: "pay", label: "pay" })
   assert.equal(questions(p.root, undefined, readNeeds(p.root))[0]!.desk, undefined)
-  // A rule and a gateway are not the owner.
-  assert.equal(error(await ask(e, run, "rule")), "sign_in")
-  assert.equal(error(await ask(e, run, "gateway")), "sign_in")
+  // A rule, a gateway and the owner agent are not the owner.
+  for (const by of ["rule", "gateway", "owner_agent"]) assert.equal(error(await ask(e, run, by)), "sign_in")
   assert.equal(error(await ask(e, run, undefined)), "ok")
   assert.equal((await finished(e, run)).status, "succeeded")
 })
@@ -54,12 +53,23 @@ test("with people it is exactly approvals: 2", async () => {
   assert.equal(error(await ask(e, run, "ben")), "ok")
 })
 
+test("the owner and 'you' are the owner, and the owner agent may still choose what needs no approvals", async () => {
+  const p = project({ pay: flow(ALONE) })
+  const e = await p.engine()
+  for (const [by, choice] of [["owner", "pay"], ["you", "pay"], ["owner_agent", "reject"]] as const) {
+    const run = await start(e, "pay")
+    assert.equal(error(await ask(e, run, by, choice)), "ok")
+    await finished(e, run)
+  }
+})
+
 test("a question open when people are added keeps what it was asked with, and still takes no rule", async () => {
   const p = project({ pay: flow(ALONE) })
   const e = await p.engine()
   const run = await start(e, "pay")
   appendFileSync(join(p.root, ".flows/config.yaml"), PEOPLE)
   assert.equal(error(await ask(e, run, "rule")), "sign_in")
+  assert.equal(error(await ask(e, run, "owner_agent")), "sign_in")
   assert.equal(error(await ask(e, run, "ana")), "ok")
   assert.equal((await finished(e, run)).status, "succeeded")
 })
