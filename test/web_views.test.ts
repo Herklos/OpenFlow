@@ -496,7 +496,8 @@ test("failed browser view writes leave Save, Rename, and Delete in place", { ski
   }
   try {
     await page.send("Page.navigate", { url: `${web.url}&domain=engineering&dscreen=board` })
-    await wait(`Boolean(document.querySelector("[data-marker='views']"))`)
+    // The page is drawn before its scripts run. Left before then, it has not kept the sign-in.
+    await wait(`Boolean(document.querySelector("[data-marker='views']")) && Boolean(sessionStorage.getItem("openboard-token"))`)
     const boardUrl = String(await page.read(`location.origin + "/board?domain=engineering&q=builder"`))
     await page.read(`localStorage.setItem("openboard.views", JSON.stringify([{ name: "Mine", query: "scope=bugs" }, { name: "Ops", query: "scope=ops" }])); true`)
     await page.send("Page.navigate", { url: boardUrl })

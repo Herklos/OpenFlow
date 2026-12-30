@@ -6,7 +6,7 @@ import { putBytes } from "../../src/attachments/store.ts"
 import { loadConfig } from "../../src/config.ts"
 import { drainInbox } from "../../src/inbox.ts"
 import { Board } from "../../src/store.ts"
-import { attachChromePage, findChrome, stylesReadySource, tmpProject, openChromeSocket } from "../helpers.ts"
+import { clickWhenReady, attachChromePage, findChrome, stylesReadySource, tmpProject, openChromeSocket } from "../helpers.ts"
 import { SB_ARGS, SB_PROFILE } from "../../src/sandbox.ts"
 
 const { startWeb } = await import("../../src/web/server.ts")
@@ -294,7 +294,7 @@ test("Ctrl+Z restores a removed attachment and does not detach it", { skip: skip
       }
       return true
     })()`)
-    await page.read(`document.querySelector(".att-c .att-x")?.click(); true`)
+    await clickWhenReady(page, ".att-c .att-x")
     assert.equal(await page.until(`document.querySelectorAll(".att-th").length === 0`), true)
     await page.read(`document.querySelector("[aria-label=Attachments]")?.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })); true`)
     assert.equal(await page.until(`document.querySelectorAll(".att-th").length === 1`), true)

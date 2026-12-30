@@ -9,7 +9,7 @@ import { loadConfig } from "../src/config.ts"
 import { addAgentNote } from "../src/context.ts"
 import { acquireLock } from "../src/lock.ts"
 import { Board } from "../src/store.ts"
-import { A, B, approvedSpecAndTask, attachChromePage, findChrome, stylesReadySource, themeReadySource, tmpProject, openChromeSession, waitForMounted } from "./helpers.ts"
+import { A, B, clickWhenReady, approvedSpecAndTask, attachChromePage, findChrome, stylesReadySource, themeReadySource, tmpProject, openChromeSession, waitForMounted } from "./helpers.ts"
 import { SB_ARGS, SB_PROFILE } from "../src/sandbox.ts"
 
 const { startWeb } = await import("../src/web/server.ts")
@@ -374,7 +374,7 @@ test("the orchestrator footer, proposal header and bubbles match the artboard", 
     }
     await page.send("Page.navigate", { url: `http://127.0.0.1:${web.port}/legacy#t=${web.token}&screen=home` })
     assert.equal(await page.until(`document.querySelector("h1")?.textContent?.includes("Home")`), true)
-    await page.read(`document.querySelector(".ask-bar")?.click(); true`)
+    await clickWhenReady(page, ".ask-bar")
     assert.equal(await page.until(`document.querySelector(".drawer")?.innerText?.includes("Board · Cancel S-1")`), true)
   } finally {
     await page.close()
@@ -432,9 +432,9 @@ test("the orchestrator drawer is above the bar and axe-clean at 1280 and 390", {
   try {
     await page.send("Page.navigate", { url: `http://127.0.0.1:${web.port}/#t=${web.token}` })
     assert.equal(await page.until(`Boolean(document.querySelector("[data-testid='app-shell']")) && (document.body?.innerText || "").includes("Board")`), true)
-    await page.read(`document.querySelector(".ask-bar")?.click(); true`)
+    await clickWhenReady(page, ".ask-bar")
     assert.equal(await page.until(`document.activeElement?.tagName === "TEXTAREA"`), true)
-    await page.read(`document.querySelector("[data-slot='search'] button")?.click(); true`)
+    await clickWhenReady(page, "[data-slot='search'] button")
     assert.equal(await page.until(`Boolean(document.querySelector("[role='dialog'] input, [role='dialog'] textarea"))`), true)
     await page.read(`(() => { document.querySelector("[role='dialog'] input, [role='dialog'] textarea")?.focus(); window.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true })); return true })()`)
     assert.equal(await page.until(`Boolean(document.querySelector("[data-orchestrator]")) && document.activeElement?.tagName === "TEXTAREA"`), true)

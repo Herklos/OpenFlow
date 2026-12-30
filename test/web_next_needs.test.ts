@@ -6,7 +6,7 @@ import { loadConfig } from "../src/config.ts"
 import { deposit } from "../src/inbox.ts"
 import { SB_ARGS, SB_PROFILE } from "../src/sandbox.ts"
 import { Board } from "../src/store.ts"
-import { A, approvedSpecAndTask, attachChromePage, tmpProject, waitFor, waitForMounted, themeReadySource, openChromeSession } from "./helpers.ts"
+import { A, clickWhenReady, approvedSpecAndTask, attachChromePage, tmpProject, waitFor, waitForMounted, themeReadySource, openChromeSession } from "./helpers.ts"
 
 const { startWeb } = await import("../src/web/server.ts")
 const WIDTHS = [1280, 820, 390] as const
@@ -77,7 +77,7 @@ test("dialogs trap focus, show a ring, and return focus on escape", async (t) =>
     }
   })()`
   const cycle = async (opener: string) => {
-    await browser.read(`document.querySelector(${JSON.stringify(opener)})?.focus(); document.querySelector(${JSON.stringify(opener)})?.click(); true`)
+    await clickWhenReady(browser, opener)
     const openedAt = Date.now()
     let before = { open: false, inside: false, key: "" }
     while (Date.now() - openedAt < 30_000) {

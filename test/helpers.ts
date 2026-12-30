@@ -497,6 +497,22 @@ export async function killFixtureChildren(...args: string[]): Promise<void> {
   }
 }
 
+/** Clicks a button once it is there and enabled: a click that comes before is lost without a word, on a slow machine. */
+export async function clickWhenReady(page: { read: (expr: string) => Promise<unknown> }, selector: string, timeout = 60_000): Promise<void> {
+  const until = Date.now() + timeout
+  while (Date.now() < until) {
+    if (await page.read(`(() => {
+      const node = document.querySelector(${JSON.stringify(selector)})
+      if (!node || node.disabled || node.getAttribute("aria-disabled") === "true") return false
+      node.focus()
+      node.click()
+      return true
+    })()`)) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  assert.fail(`never ready to click: ${selector}`)
+}
+
 export async function waitForMounted(
   page: { read: (expr: string) => Promise<unknown>; send: (method: string, params?: object) => Promise<unknown> },
   check: string,

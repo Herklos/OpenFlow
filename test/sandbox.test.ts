@@ -129,7 +129,7 @@ test("a sandboxed command sees its own processes only, and a sandbox works insid
     assert.doesNotMatch(seen, /marker-of-another-program/)
     assert.ok(Number(seen.trim().split("\n").at(-1)) < 10, seen.trim().split("\n").at(-1))
   } finally { other.kill() }
-  for (let i = 0; i < 5; i++) assert.equal(run("bwrap --dev-bind / / --unshare-pid --proc /proc -- echo inner").stdout, "inner\n")
+  for (const inner of Array.from({ length: 5 }, () => run("bwrap --dev-bind / / --unshare-pid --proc /proc -- echo inner"))) assert.equal(inner.stdout, "inner\n", inner.stderr)
 })
 
 test("a wrapped linux command with several protected dirs runs and splits OB_SB_ARGS", () => {

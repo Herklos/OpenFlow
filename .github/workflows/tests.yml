@@ -10,7 +10,28 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # `main` is often moved to a commit that `next` has already tested. The result is shown on the commit, so once is enough.
+  once:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      wanted: ${{ steps.look.outputs.wanted }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          earlier=0
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            earlier=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=100" \
+              --jq "[.workflow_runs[] | select(.id < $GITHUB_RUN_ID and .conclusion != \"cancelled\")] | length") || earlier=0
+          fi
+          if [ "$earlier" -gt 0 ]; then echo "This commit is tested by an earlier run."; echo "wanted=no" >> "$GITHUB_OUTPUT"; else echo "wanted=yes" >> "$GITHUB_OUTPUT"; fi
   types:
+    needs: once
+    if: needs.once.outputs.wanted == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,15 +65,25 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # Without a working sandbox its tests would be skipped without a word: the last line fails instead.
-      - name: The sandbox of Linux
+      # Without a working sandbox its tests would be skipped without a word: the last lines fail instead.
+      # Ubuntu's own profile for bwrap takes away what a sandbox inside a sandbox needs.
+      - name: The programs the tests use, on Linux
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq bubblewrap
+          sudo apt-get install -yq bubblewrap pandoc
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -f /etc/apparmor.d/bwrap-userns-restrict ]; then sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict; fi
           bwrap --ro-bind / / --unshare-pid true
+          bwrap --dev-bind / / --unshare-pid --proc /proc -- bwrap --dev-bind / / --unshare-pid --proc /proc -- true
+      - name: The programs the tests use, on macOS
+        if: runner.os == 'macOS'
+        run: brew install pandoc
+      # OpenBoard pairs no phone with a state folder of its own until a first shell has run on the machine, and this machine is new.
+      - name: The folder a first shell leaves behind
+        run: umask 077 && mkdir -p "$HOME/.local/state/openboard/registry/shells"
       - run: npm ci
       - run: npm run build
       - name: Tests
-        run: node --test --test-reporter=spec --test-shard=${{ matrix.part }}/4 "test/**/*.test.ts"
+        # A test file that never ends is stopped and named, instead of the whole job.
+        run: node --import ./test/setup.ts --test --test-timeout=600000 --test-reporter=spec --test-shard=${{ matrix.part }}/4 "test/**/*.test.ts"

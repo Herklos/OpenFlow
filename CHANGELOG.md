@@ -30,6 +30,8 @@
 - A misspelled input or step name is met with the one that is close, in `validate` and `run`. `openflow show <run>` points to `status`; `status` names three of the runs a list called, not all; and it says when the mock provider answered in place of a model.
 - The reference is one page for each subject (`docs/flows/`), found from `docs/FLOWS.md`.
 - Two libraries used to build the page, `cross-spawn` and `node-forge`, are at versions without their known holes. What `npm audit` still names is read when the page is built, or not at all, and is not in what you install.
+- OpenBoard: the epic, agent and filter menus stay on the page when the filters wrap to its left edge.
+- `npm test` passes on macOS, where the temporary folder is reached through a link. The tests on GitHub install what the tests use, stop and name a test file that never ends, and run once for a commit that is pushed to two branches. Tests of the page no longer click a button before it is ready.
 
 ## 0.24.0 - 2026-12-30
 

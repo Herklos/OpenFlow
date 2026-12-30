@@ -36,7 +36,7 @@ fail=0
 for f in $(find test -name '*.test.ts' -type f | sort); do
   [ -f "$f" ] || continue
   if grep -qE 'CHANGELOG\.md|package\.json' "$f"; then
-    if out=$(node --test "$f" 2>&1); then
+    if out=$(node --import ./test/setup.ts --test "$f" 2>&1); then
       :
     else
       echo "prerelease-check: fail $f"
