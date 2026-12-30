@@ -166,7 +166,7 @@ test("epic menu apply and escape, chips, and the phone filters sheet", { skip: c
   }
 })
 
-test("epic, agent and filter menus stay inside 1280 and 820", { skip: chromeBrowserSkip() }, async (t) => {
+test("epic, agent and filter menus stay inside 1280, 820 and 700", { skip: chromeBrowserSkip() }, async (t) => {
   const browser = findChrome()
   assert.ok(browser)
   const project = tmpProject()
@@ -182,7 +182,7 @@ test("epic, agent and filter menus stay inside 1280 and 820", { skip: chromeBrow
   try {
     await page.send("Page.navigate", { url: `${web.url.replace("/#", "/legacy#")}&domain=engineering&dscreen=board` })
     assert.equal(await waitForMounted(page, `Boolean(document.querySelector("[data-filter='epic']"))`, { timeout: 30_000 }), true)
-    for (const width of [1280, 820]) {
+    for (const width of [1280, 820, 700]) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: false })
       for (const name of ["epic", "agent", "filter"]) {
         await page.read(`document.querySelector("[data-filter='${name}']")?.click()`)
