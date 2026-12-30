@@ -85,10 +85,6 @@ export function setAgentsRail(next: boolean): void {
   emit()
 }
 
-export function setAgentsDrawer(next: boolean): void {
-  setAgentsRail(next)
-}
-
 export function toggleAgentsRailForWidth(width: number): void {
   const current = snapshot().pinned ?? (resolveWidth(width) >= RAIL_DEFAULT_OPEN_MIN_WIDTH)
   setAgentsRail(!current)

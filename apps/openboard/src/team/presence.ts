@@ -24,8 +24,6 @@ export type Presence =
   | { kind: "daily_limit"; used: number; limit: number }
   | { kind: "ready" }
 
-export type TeamAction = "open_log" | "open_card" | "pause" | "resume" | "switch_model" | "retry" | "release" | "raise_slots" | "raise_limit" | "resume_runner" | "answer"
-
 const LOW = 0.25
 const causeOf = (kind: string): SuspendCause =>
   kind === "quota" ? "quota" : kind === "auth" ? "auth" : kind === "model_unavailable" || kind === "provider_error" ? "model" : kind === "repeated_failure" || kind === "idle" || kind === "no_progress" ? "repeated" : "other"
@@ -49,22 +47,6 @@ export function derivePresence(agent: LiveAgent, ctx: TeamContext): Presence {
   if (ctx.sessions.used >= ctx.sessions.limit) return { kind: "daily_limit", ...ctx.sessions }
   if (ctx.nextCard?.[agent.role] && ctx.slots.used >= ctx.slots.max) return { kind: "waiting_slot", ...ctx.slots }
   return { kind: "ready" }
-}
-
-/** First item is the primary button. "resume" appears for suspended and paused roles only. */
-export function actionsFor(p: Presence): TeamAction[] {
-  switch (p.kind) {
-    case "working": return ["open_log", "open_card", "switch_model", "pause"]
-    case "lease_low": return ["retry", "release", "switch_model", "open_log"]
-    case "lease_out": return ["retry", "open_log", "switch_model"]
-    case "suspended": return p.cause === "repeated" && p.parked ? ["resume", "open_card", "switch_model"] : p.cause === "repeated" ? ["open_card", "switch_model", "resume"] : ["switch_model", "resume"]
-    case "paused": return ["resume"]
-    case "waiting_slot": return ["raise_slots", "pause"]
-    case "waiting_you": return ["answer", "open_card"]
-    case "runner_paused": return ["resume_runner"]
-    case "daily_limit": return ["raise_limit"]
-    case "ready": return ["pause"]
-  }
 }
 
 export type PresenceTone = "ok" | "warn" | "danger" | "neutral"

@@ -186,8 +186,6 @@ const PATTERNS: Part[] = [
   { name: "frame", draw: (p) => [el("rect", { x: 3.5, y: 3.5, width: 41, height: 41, rx: 9.5, fill: "none", stroke: p.shade, strokeWidth: 2 })] },
 ]
 
-export const PART_NAMES = { heads: HEADS.map((h) => h.name), eyes: EYES.map((h) => h.name), toppers: TOPPERS.map((h) => h.name), mouths: MOUTHS.map((h) => h.name), marks: MARKS.map((h) => h.name), collars: COLLARS.map((h) => h.name), patterns: PATTERNS.map((h) => h.name) }
-
 /* ---------- output ---------- */
 
 /** A flat list of primitives, ready for React DOM or react-native-svg. No ids, clipPaths, filters or fonts. */

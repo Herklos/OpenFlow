@@ -44,7 +44,3 @@ export function attachmentHint(rows: PendingFile[]): string {
   if (rows.some((row) => row.state === "bad")) return "That file could not be attached."
   return attachmentSetBlocked(rows) ?? ""
 }
-
-export function payloadFiles(rows: PendingFile[]): { sha256: string; name: string }[] {
-  return rows.filter((row) => row.state === "done" && row.sha256).map((row) => ({ sha256: row.sha256!, name: row.name }))
-}
