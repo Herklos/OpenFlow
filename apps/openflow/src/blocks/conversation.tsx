@@ -6,7 +6,7 @@ import { Field, TextArea } from "../ui/field"
 import { StatusMark } from "../ui/status"
 import "../styles/conversation.css"
 
-export type Message = { id: string; who: string; /** Whether the reader said it. */ own?: boolean; time: string; /** The full date, on hover. */ title?: string; text: string }
+export type Message = { id: string; who: string; /** Whether the reader said it. */ own?: boolean; /** The id of who said it, where people are told apart. */ said?: string; time: string; /** The full date, on hover. */ title?: string; text: string }
 
 type Props = {
   label: string

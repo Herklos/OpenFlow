@@ -55,7 +55,7 @@ function Add({ pack, plan, onAdded }: { pack: PackRow; plan: PackPlanPayload; on
   }
   return (
     <div className="of-actions">
-      <Button kind="primary" busy={busy} disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => void add()}>Add {pack.title}</Button>
+      <Button kind="primary" busy={busy} disabled={Boolean(flow.locked)} title={flow.locked || undefined} onPress={() => void add()}>Add {pack.title}</Button>
       {failed ? <p className="of-rec-error" role="alert">{failed}</p> : null}
     </div>
   )

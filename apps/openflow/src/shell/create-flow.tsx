@@ -24,7 +24,7 @@ function Form({ onClose }: { onClose: () => void }) {
   const problem = nameProblem(name, found.data?.flows.map((f) => f.name) ?? [])
   const create = async () => {
     setTried(true)
-    if (problem || !title.trim() || flow.blocked) return
+    if (problem || !title.trim() || flow.locked) return
     setBusy(true)
     setError("")
     try {
@@ -48,10 +48,10 @@ function Form({ onClose }: { onClose: () => void }) {
         <Input value={name} onChange={setOwn} mono onEnter={() => { void create() }} />
       </Field>
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
-      {flow.blocked ? <Text size={13} tone="ink2">{flow.blocked}</Text> : null}
+      {flow.locked ? <Text size={13} tone="ink2">{flow.locked}</Text> : null}
       <Row justify="end">
         <Button kind="quiet" onPress={onClose}>Cancel</Button>
-        <Button kind="primary" busy={busy} disabled={Boolean(flow.blocked)} onPress={() => { void create() }}>Create flow</Button>
+        <Button kind="primary" busy={busy} disabled={Boolean(flow.locked)} onPress={() => { void create() }}>Create flow</Button>
       </Row>
     </Stack>
   )

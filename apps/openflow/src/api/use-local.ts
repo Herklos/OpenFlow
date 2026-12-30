@@ -21,5 +21,3 @@ function listen(tell: () => void) {
 export const useLocal = (key: string): string => useSyncExternalStore(listen, () => readLocal(key), () => "")
 
 export const ME = "openflow.me"
-/** Who the reader said they are, or "". */
-export const useMe = (): string => useLocal(ME)

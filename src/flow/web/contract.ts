@@ -1,13 +1,15 @@
 // The HTTP contract between `openflow web` and apps/openflow. Types only.
 // Every /api/flow/* request carries `Authorization: Bearer <token>`; the page reads the token from the URL fragment (#t=...).
 import type { KnowledgeSource, NotifyOn } from "../types.ts"
-import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, OnOver, Period, Problem, RecordStatus, RecordView, Repeat, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
+import type { DashboardBlock, EdgeStatus, FieldSpec, FlowEvent, FlowNode, FlowRecord, Gesture, HumanRequest, InputSpec, Json, KindDef, LoadedFlow, LoadedKind, Look, NodeError, NodeStatus, NodeType, OnOver, Period, Person, Problem, RecordStatus, RecordView, Repeat, RunState, RunStatus, ScreenType, Usage } from "../types.ts"
 import type { EvalCheck, EvalGesture, EvalProgress, EvalResult, EvalSummary } from "../evals/types.ts"
 import type { Answered, Rule } from "../rules/types.ts"
 export type { AboutPayload, Due, ForgetPlanPayload, PrivacyPayload } from "../privacy/types.ts"
 
 /** GET /api/flow/info */
-export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number } }
+export type InfoPayload = { project: string; root: string; version: string; write: boolean; host: { running: boolean; pid?: number }
+  /** Set when the config names `people`. `id` is null for whoever runs OpenFlow without being one of them. */
+  me?: { id: string | null; manage: boolean }; people?: Record<string, Person> }
 
 export type RunSummary = { id: string; flow: string; title?: string; status: RunStatus; trigger: RunState["trigger"]; parent?: RunState["parent"]; created_at: string; started_at?: string; first_started_at?: string; ended_at?: string; usage: Usage; nodes: Partial<Record<NodeStatus, number>>; active: string[]; error?: RunState["error"]
   /** `usage` of the run and of every subflow run it started. Do not add it up over a run and its children. */

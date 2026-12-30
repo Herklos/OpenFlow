@@ -15,6 +15,7 @@ import { flowCosts } from "../stats/cost.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData, type ScreenQuery } from "../screens/index.ts"
 import type { LoadedFlow } from "../types.ts"
+import type { SignedIn } from "../people/web.ts"
 import type { DomainPayload, DomainsPayload, FlowPayload, FlowSummary, InfoPayload, LogPayload, ProvidersPayload, RunsPayload, ScreenPayload } from "./contract.ts"
 import { roleRows } from "../roles/list.ts"
 import { connectionRows } from "./connections.ts"
@@ -35,7 +36,14 @@ const LOG_CHUNK = 256 * 1024
 const EVENT_FILES_MAX = 8 * 1024 * 1024
 const PROVIDERS_TTL_MS = 60_000
 
-export type ReadContext = { root: string; write: boolean; version: string; runs: RunIndex }
+export type ReadContext = { root: string; write: boolean; version: string; runs: RunIndex; /** Who asks. */ me?: SignedIn }
+
+/** Who the page is for, and the people it can name. Neither their logins nor their keys. */
+function signedPayload({ root, me }: ReadContext): Pick<InfoPayload, "me" | "people"> {
+  const { people } = loadConfig(root).config
+  if (!people) return {}
+  return { me: { id: me?.person ?? null, manage: me?.manage ?? false }, people: Object.fromEntries(Object.entries(people).map(([id, { name, groups }]) => [id, { ...(name ? { name } : {}), groups }])) }
+}
 
 export const flowPath = (root: string, name: string) => join(root, ".flows", "flows", `${name}.yaml`)
 
@@ -208,7 +216,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "packs") return ok(packList(ctx.root))
     if (head === "info") {
       const host = await hostStatus(ctx.root)
-      const info: InfoPayload = { project: basename(ctx.root), root: ctx.root, version: ctx.version, write: ctx.write, host }
+      const info: InfoPayload = { project: basename(ctx.root), root: ctx.root, version: ctx.version, write: ctx.write, host, ...signedPayload(ctx) }
       return ok(info)
     }
     if (head === "flows") return ok({ flows: summaries(ctx) })

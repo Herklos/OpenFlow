@@ -110,7 +110,7 @@ export function useFileEditor(name: string, payload: OnDisk, sort: FileSort) {
   }
 
   const save = async (over?: string, extra?: unknown): Promise<boolean> => {
-    if (busy || app.blocked) return false
+    if (busy || app.locked) return false
     const body: { source: string; base_hash?: string } = { source: latest.current.text }
     const base = over ?? disk.hash
     if (base) body.base_hash = base
@@ -145,7 +145,7 @@ export function useFileEditor(name: string, payload: OnDisk, sort: FileSort) {
     problems: checked.problems,
     errors: checked.text === text ? checked.problems.filter((p) => p.severity === "error").length : 0,
     checking: checked.text !== text,
-    blocked: app.blocked,
+    blocked: app.locked,
     say: app.say,
     apply,
     /** Text typed in the YAML tab, which need not parse on the way. */

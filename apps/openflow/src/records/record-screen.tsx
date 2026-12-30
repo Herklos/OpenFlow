@@ -128,7 +128,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle:
 function RecordPage({ payload, asked, error }: { payload: RecordPayload; /** The id in the address: one that was merged leads here. */ asked: string; error?: ApiError }) {
   const { record, kind, links: linked_from, refs, runs, flows } = payload
   const shell = useShell()
-  const { blocked } = useFlow()
+  const { blocked, locked } = useFlow()
   const titles = useFlowTitles()
   const flowOf = (name?: string) => name && (titles[name] ?? name)
   const router = useRouter()
@@ -188,9 +188,9 @@ function RecordPage({ payload, asked, error }: { payload: RecordPayload; /** The
               ) : null}
               <Button disabled={Boolean(blocked)} title={blocked || undefined} onPress={() => { setRefused(""); setEditing(true) }}>Edit</Button>
               <Menu label={`More for ${record.id}`} items={[
-                { label: "Merge with another", hint: blocked || "When two records are the same one", disabled: Boolean(blocked), onSelect: () => setMerging(true) },
+                { label: "Merge with another", hint: locked || "When two records are the same one", disabled: Boolean(locked), onSelect: () => setMerging(true) },
                 { label: "Delete", hint: blocked || undefined, disabled: Boolean(blocked), danger: true, onSelect: () => setAsking(true) },
-                ...(personal ? [{ label: "Forget", hint: blocked || "Take the person out of runs, logs and indexes too", disabled: Boolean(blocked), danger: true, onSelect: () => setForgetting(true) }] : []),
+                ...(personal ? [{ label: "Forget", hint: locked || "Take the person out of runs, logs and indexes too", disabled: Boolean(locked), danger: true, onSelect: () => setForgetting(true) }] : []),
               ]}>More</Menu>
             </div>
           )}

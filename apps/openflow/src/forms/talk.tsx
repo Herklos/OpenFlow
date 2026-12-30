@@ -3,6 +3,8 @@ import { useEffect, useState, type ReactNode } from "react"
 import type { ChatNode, ChatState, Json, OutputSchema, RunState } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
+import { useAnswerers } from "../api/use-me.ts"
+import { nameOf } from "../../../../src/flow/people/may.ts"
 import { useGesture } from "../api/use-gesture.ts"
 import { useRunStates } from "../api/use-graphs.ts"
 import { Conversation } from "../blocks/conversation"
@@ -19,12 +21,15 @@ function Result({ value, schema, children }: { value: Json; schema?: OutputSchem
 
 /** `at` is the time the replay shows: a conversation of the past is read, not answered. */
 export function Talk({ run, node, chat, since, at = null, onDone }: { /** Of the question that is shown. */ since?: string; run: RunState; node: ChatNode; chat: ChatState; at?: number | null; onDone?: () => void }) {
-  const { blocked } = useFlow()
+  const flow = useFlow()
+  const { why, people } = useAnswerers()
+  const asked = run.nodes[node.id]?.request ?? { prompt: "", options: [], fields: {}, since: "", kind: "human" as const, assignee: node.assignee }
+  const blocked = flow.blocked || why(asked)
   const { send, busy, error } = useGesture()
   const [picked, setPicked] = useState("")
   const stage = chatStage(chat, node, ["succeeded", "failed", "cancelled", "skipped"].includes(run.nodes[node.id]?.status ?? "") || !["running", "waiting"].includes(run.status))
   const place = { run: run.id, node: node.id, index: chat.index }
-  const messages = messagesOf(chat, at)
+  const messages = messagesOf(chat, at).map((m) => (m.own && m.said ? { ...m, who: nameOf(people, m.said), own: m.said === flow.info?.me?.id } : m))
   const label = `Conversation at ${node.title ?? node.id}`
   if (at !== null) return <Conversation label={label} messages={messages} />
   const decide = async (choice: string, name: string) => {

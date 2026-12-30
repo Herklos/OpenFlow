@@ -83,7 +83,7 @@ function useRules() {
       setBusy(false)
     }
   }
-  return { data, error: found.error, save, busy, refused, clear: () => setRefused(""), blocked: flow.blocked }
+  return { data, error: found.error, save, busy, refused, clear: () => setRefused(""), blocked: flow.locked }
 }
 
 export function RulesSection() {

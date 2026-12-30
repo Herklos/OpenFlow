@@ -24,7 +24,7 @@ function Form({ kinds, onClose }: { kinds: KindsPayload["kinds"]; onClose: () =>
   const problem = !name ? "Required" : !NAME.test(name) || ["check", "import", "export"].includes(name) ? "Use small letters, digits, - and _, starting with a letter" : kinds.some((k) => k.name === name) ? "There is a kind with this name already" : ""
   const create = async () => {
     setTried(true)
-    if (problem || !title.trim() || app.blocked || busy) return
+    if (problem || !title.trim() || app.locked || busy) return
     setBusy(true)
     setError("")
     try {
@@ -45,10 +45,10 @@ function Form({ kinds, onClose }: { kinds: KindsPayload["kinds"]; onClose: () =>
       <Field label="Title" hint="In the plural, such as Field trips" error={tried && !title.trim() ? "Required" : undefined}><Input value={title} onChange={setTitle} autoFocus onEnter={() => { void create() }} /></Field>
       <Field label="Name of one, in files" hint={`Saved as .flows/kinds/${name || "name"}.yaml. Flows use this name, and it stays.`} error={(tried && title.trim()) || own !== null ? problem || undefined : undefined}><Input value={name} onChange={setOwn} mono onEnter={() => { void create() }} /></Field>
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
-      {app.blocked ? <Text size={13} tone="ink2">{app.blocked}</Text> : null}
+      {app.locked ? <Text size={13} tone="ink2">{app.locked}</Text> : null}
       <Row justify="end" gap={8}>
         <Button kind="quiet" onPress={onClose}>Cancel</Button>
-        <Button kind="primary" busy={busy} disabled={Boolean(app.blocked)} onPress={() => { void create() }}>Create kind</Button>
+        <Button kind="primary" busy={busy} disabled={Boolean(app.locked)} onPress={() => { void create() }}>Create kind</Button>
       </Row>
     </Stack>
   )

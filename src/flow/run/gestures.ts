@@ -17,6 +17,7 @@ import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
 import { prepareFlow } from "./exec/flow.ts"
 import { TERMINAL, unitKey, type Unit } from "./fold.ts"
+import { counted, refused, approvalsOf } from "../people/may.ts"
 import { answer } from "../gateway/asks.ts"
 import { journalPath } from "./journal.ts"
 import { readEvents } from "./read.ts"
@@ -49,9 +50,9 @@ export function applyGesture(given: GestureHost, gesture: Gesture, sentAt?: numb
   const host: GestureHost = id === undefined ? given : { ...given, emit: (live, type, data) => given.emit(live, type, { ...data, gesture: id }) }
   if (gesture.type === "start") return start(host, gesture)
   if (gesture.type === "retry") return retry(host, gesture)
-  if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now(), "owner", id)
+  if (gesture.type === "import") return applyImport(host.options.root, gesture, host.now(), gesture.by, id)
   if (gesture.type === "kind") return applyKind(host.options.root, gesture, host.now())
-  if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now(), "owner", id)
+  if (gesture.type === "record") return applyRecord(host.options.root, gesture, host.now(), gesture.by, id)
   if (gesture.type === "forget") return applyForget(host.options.root, gesture.id, host.now(), { plan: gesture.plan, cases: gesture.cases, linked: gesture.linked })
   if (gesture.type === "merge") return applyMerge(host.options.root, gesture.keep, gesture.gone, host.now(), gesture.plan)
   if (gesture.type === "distinct") return applyDistinct(host.options.root, gesture.a, gesture.b, host.now())
@@ -97,7 +98,7 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   if (left) return no("record_not_offered", `inputs.${left.name}: ${left.message}`, left.name)
   const holder = host.busy(prepared.data.flow, prepared.data.queue)
   if (holder) return no("skipped", `run ${holder} of "${gesture.flow}" for "${prepared.data.queue!.key.slice(0, 100)}" is still going: this one is not started (one_at_a_time, else: skip)`)
-  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, title: gesture.title ?? titleOf(root, prepared.data) })
+  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, by: gesture.by, title: gesture.title ?? titleOf(root, prepared.data) })
   return { ok: true, run: id }
 }
 
@@ -123,16 +124,28 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   if (gesture.phone && (sentAt === undefined || host.now().getTime() - sentAt > PHONE_WAIT_MS)) return no("stale", "this answer from a phone came too late: read the question again, then answer")
   const option = request.options.find((o) => o.id === gesture.choice)
   if (!option) return no("invalid_choice", `choose one of: ${request.options.map((o) => o.id).join(", ")}`)
+  const people = host.options.config().people
+  const by = gesture.by ?? "owner"
+  // A test case and a dry run answer for everybody.
+  const all = host.options.noPerson || !!host.options.dry
+  const not = all ? undefined : refused(people, request, by, option)
+  if (not) return no(not.error, not.message)
   const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>, option)
   if ("problem" in checked) return no("invalid_fields", checked.problem)
   const missing = missingRecord(host.options.root, request.fields, checked.fields)
   if (missing) return no("invalid_fields", `field "${missing.name}": ${missing.message}`)
   // A rule and a due date are not a person choosing.
-  const left = gesture.by === "owner" || gesture.by === "you" ? notOffered(host.options.root, request.fields, checked.fields, live.fold.run.inputs) : undefined
+  const left = by === "owner" || by === "you" || Object.hasOwn(people ?? {}, by) ? notOffered(host.options.root, request.fields, checked.fields, live.fold.run.inputs) : undefined
   if (left) return no("record_not_offered", `field "${left.name}": ${left.message}`, left.name)
   const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
   if (node.type === "chat" && request.chat) return endChat(host, live, node, unit, gesture)
-  host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by: gesture.by ?? "owner", ...(gesture.rule ? { rule: gesture.rule } : {}), ...(gesture.phone ? { phone: gesture.phone } : {}), ...(request.picking ? { picking: true } : {}) })
+  const needed = all ? 1 : approvalsOf(option)
+  const approvals = needed > 1 ? counted(request, { by, at: host.now().toISOString(), choice: option.id, note: gesture.note ?? "", fields: checked.fields }) : undefined
+  if (approvals && approvals.length < needed) {
+    host.emit(live, "node_approved", { node: gesture.node, visit: state.visit, index: unit.index, choice: option.id, by, approvals })
+    return { ok: true, run: live.id, data: { approved: approvals.length, of: needed } }
+  }
+  host.emit(live, "node_decided", { node: gesture.node, visit: state.visit, index: unit.index, choice: gesture.choice, note: gesture.note ?? "", fields: checked.fields, by, ...(approvals ? { approvals } : {}), ...(gesture.rule ? { rule: gesture.rule } : {}), ...(gesture.phone ? { phone: gesture.phone } : {}), ...(request.picking ? { picking: true } : {}) })
   if (request.kind === "tool") answer(live, { node: gesture.node, visit: state.visit, index: unit.index, attempt: unit.attempts }, gesture.choice === "allow", gesture.note)
   return { ok: true, run: live.id }
 }

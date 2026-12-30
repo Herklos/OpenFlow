@@ -50,7 +50,7 @@ export function createChild(host: Host, live: Live, node: SubflowNode, at: Posit
   if (!prepared.ok) return finishAttempt(host, live, at, fail(prepared.error, prepared.message, false))
   // Not started is not failed: the node gives nothing, as for an item that `when` leaves out.
   if (host.busy(prepared.data.flow, prepared.data.queue, { run: live.id, node: node.id })) return finishAttempt(host, live, at, { status: "succeeded", output: null })
-  host.create(id, { ...prepared.data, trigger: "parent", title: node.title, parent: { run: live.id, node: node.id, index: at.index }, via: `${live.fold.via ?? live.id}/${node.id}.${at.index ?? ""}@${live.fold.nodes[node.id]!.since ?? 1}` })
+  host.create(id, { ...prepared.data, trigger: "parent", by: live.fold.run.by, title: node.title, parent: { run: live.id, node: node.id, index: at.index }, via: `${live.fold.via ?? live.id}/${node.id}.${at.index ?? ""}@${live.fold.nodes[node.id]!.since ?? 1}` })
 }
 
 /** Takes up the run this node called before the retry, at the step where it stopped. False when it has to start as a new one. */

@@ -11,6 +11,8 @@ import { runIds } from "../run/read.ts"
 import { itemLabel } from "../run/items/label.ts"
 import type { NodeState, RunState, Usage } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
+import { approvedLine, forMe } from "../people/may.ts"
+import { whoTypes } from "../people/me.ts"
 import { askedLine } from "../run/state/due.ts"
 import { createRunIndex } from "../web/runs.ts"
 import { list as suspendedProviders } from "../run/suspend/index.ts"
@@ -143,9 +145,12 @@ const neededFor = (need: NeedItem, field: string) => {
 }
 
 export const needs: Command = (context, argv) => {
-  const args = parse(argv, { json: "boolean" }, 0, 0, USAGE.needs)
+  const args = parse(argv, { json: "boolean", mine: "boolean" }, 0, 0, USAGE.needs)
   const root = projectRoot(context.cwd)
-  const found = readNeeds(root)
+  const { people } = projectConfig(root)
+  const me = whoTypes(root, people)
+  if (args.flag("mine") && !me) throw new CliError(people ? "OpenFlow does not know who you are: openflow people says how" : "--mine needs `people` in .flows/config.yaml")
+  const found = readNeeds(root).filter((n) => !args.flag("mine") || forMe(people!, n.request, me!))
   if (args.flag("json")) {
     context.out(JSON.stringify({ needs: found, suspended: suspendedProviders(root), polls: pollProblems(root) }, null, 2))
     return 0
@@ -157,6 +162,7 @@ export const needs: Command = (context, argv) => {
   for (const need of found) {
     context.out(`${need.run}  ${need.flow}  ${need.node}${need.index === undefined ? "" : ` --index ${need.index}`}  (${need.request.options.map((o) => o.id).join("|")})`)
     if (askedLine(need.request)) context.out(`  ${oneLine(askedLine(need.request))}`)
+    if (approvedLine(people, need.request)) context.out(`  ${oneLine(approvedLine(people, need.request))}`)
     // Proposals are long: their question by its first line, and where to read them.
     const lines = need.request.picking
       ? [`  ${headline(need.request.prompt)}`, `  openflow status ${need.run} gives each one's --index; openflow log ${need.run} ${need.node} --output --index <n> shows it`]

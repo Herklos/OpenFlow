@@ -6,6 +6,7 @@ import { move } from "../cli/gestures.ts"
 import { decideCommand, openHost } from "../cli/hosting.ts"
 import { hostStatus } from "../host/index.ts"
 import { gestureResult, sendGesture } from "../host/inbox.ts"
+import { signed } from "../people/me.ts"
 import { readNeeds, readRun } from "../run/index.ts"
 import type { ChatState, Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
@@ -52,7 +53,7 @@ function ending(context: Context, root: string, id: string, status: string): num
 }
 
 async function deliver(root: string, gesture: Gesture): Promise<string | undefined> {
-  const result = await gestureResult(root, sendGesture(root, gesture).id, 15_000)
+  const result = await gestureResult(root, sendGesture(root, signed(root, gesture)).id, 15_000)
   return result ? (result.ok ? undefined : result.message) : "the host has not answered"
 }
 

@@ -50,14 +50,15 @@ function when(ctx: RefContext, reader: Reader, key: "due" | "remind", item: bool
   return dateText(ctx, at(reader.path, key), value, item, 'a duration such as "2d" or "2wd", or a date')
 }
 
-export type Timing = Pick<HumanNode, "assignee" | "due" | "remind" | "on_due">
+export type Timing = Pick<HumanNode, "assignee" | "except" | "due" | "remind" | "on_due">
 
 export function timing(ctx: RefContext, reader: Reader, item: boolean, node: Pick<HumanNode, "options" | "fields">): Timing {
   const result: Timing = {}
-  const assignee = reader.string("assignee")
-  if (assignee !== undefined) {
-    checkTemplate(ctx, at(reader.path, "assignee"), assignee, { item })
-    result.assignee = assignee
+  for (const key of ["assignee", "except"] as const) {
+    const who = reader.string(key)
+    if (who === undefined) continue
+    checkTemplate(ctx, at(reader.path, key), who, { item })
+    result[key] = who
   }
   const due = when(ctx, reader, "due", item)
   if (due !== undefined) result.due = due
@@ -69,6 +70,8 @@ export function timing(ctx: RefContext, reader: Reader, item: boolean, node: Pic
   const options = node.options.map((o) => o.id)
   if (!options.includes(chosen)) ctx.problems.error(path, `no option "${chosen}": choose one of ${options.join(", ")}`)
   if (reader.get("due") === undefined) ctx.problems.error(path, "needs `due`")
+  const approvals = node.options.find((o) => o.id === chosen)?.approvals ?? 1
+  if (approvals > 1) ctx.problems.error(path, `"${chosen}" needs ${approvals} people, so a date cannot choose it`)
   const needed = Object.entries(node.fields).filter(([, spec]) => spec.required && (spec.default === undefined || isTemplated(spec.default))).map(([name]) => name)
   if (needed.length) ctx.problems.error(path, `nobody fills in the required field "${needed[0]}" when the date passes: give it a default written out`)
   const wanted = node.options.find((o) => o.id === chosen)?.requires ?? []

@@ -129,7 +129,7 @@ function Body({ id, kind, onClose, onDone }: { id: string; kind?: KindDef; onClo
       <div className="of-rec-actions">
         <Button kind="quiet" onPress={onClose}>{stuck ? "Close" : "Cancel"}</Button>
         {stuck ? <Button onPress={() => setLook((n) => n + 1)}>Look again</Button>
-          : <Button kind="danger" busy={busy} disabled={!found.data || found.loading || Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void forget() }}>{plan?.cancels.length ? `Cancel ${plural(plan.cancels.length, "run")} and forget ${id}` : `Forget ${id}`}</Button>}
+          : <Button kind="danger" busy={busy} disabled={!found.data || found.loading || Boolean(flow.locked)} title={flow.locked || undefined} onPress={() => { void forget() }}>{plan?.cancels.length ? `Cancel ${plural(plan.cancels.length, "run")} and forget ${id}` : `Forget ${id}`}</Button>}
       </div>
     </div>
   )

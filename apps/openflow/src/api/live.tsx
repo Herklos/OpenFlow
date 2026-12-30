@@ -3,6 +3,7 @@ import type { InfoPayload, NeedItem, NeedsPayload, PollProblem, SuspendedProvide
 import { initialLive, liveReducer, flowsKey, type LiveState } from "../model/stream.ts"
 import { withHeld } from "../screens/model/held.ts"
 import { createClient, type ApiError, type Client } from "./client.ts"
+import { forMe } from "../../../../src/flow/people/may.ts"
 import { runLive } from "./live-loop.ts"
 import { readToken } from "./token.ts"
 import { useResource } from "./use-resource.ts"
@@ -14,7 +15,7 @@ export type Flow = {
   infoError?: ApiError
   /** What waits, with the conversations that are open on the page: they stay while the agent answers. */
   needs: NeedItem[]
-  /** How many wait for a person right now. */
+  /** How many wait for a person right now: for the one signed in, when somebody is. */
   asked: number
   /** Keeps a request in `needs` until the function it gives is called. */
   hold: (need: NeedItem) => () => void
@@ -27,6 +28,8 @@ export type Flow = {
   hostRunning: boolean
   /** Why actions are off, or "" when they work. */
   blocked: string
+  /** The same for what only a manager may change: flows, settings and people. */
+  locked: string
   notice: string
   say: (text: string) => void
   refresh: () => void
@@ -80,10 +83,11 @@ export function FlowProvider({ children }: { children: ReactNode }) {
   }, [])
   const hostRunning = live.host ?? info.data?.host.running ?? true
   const blocked = !info.data ? "Still connecting." : info.data.write ? "" : "This page is read-only."
+  const locked = blocked || (info.data?.me && !info.data.me.manage ? "Only a manager may change this." : "")
   const value: Flow = {
-    client, live, hostRunning, blocked, notice, say,
+    client, live, hostRunning, blocked, locked, notice, say,
     info: info.data, infoError: info.error,
-    needs: withHeld(needs.data?.needs ?? [], held), asked: needs.data?.needs.length ?? 0, hold, suspended: needs.data?.suspended ?? [], polls: needs.data?.polls ?? [], needsError: needs.error, needsLoading: needs.loading,
+    needs: withHeld(needs.data?.needs ?? [], held), asked: (needs.data?.needs ?? []).filter((n) => !info.data?.people || !info.data.me?.id || forMe(info.data.people, n.request, info.data.me.id)).length, hold, suspended: needs.data?.suspended ?? [], polls: needs.data?.polls ?? [], needsError: needs.error, needsLoading: needs.loading,
     refresh: () => dispatch({ type: "poll" }),
   }
   return <Context.Provider value={value}>{children}</Context.Provider>

@@ -21,7 +21,7 @@ function request(body: Record<string, unknown>) {
   return { kind, text, format: format as "csv" | "json", map: map as Record<string, string>, key: key || undefined, skip_invalid: !!skip_invalid, confirm }
 }
 
-export async function importRecords(root: string, body: Record<string, unknown>): Promise<Reply> {
+export async function importRecords(root: string, body: Record<string, unknown>, person?: string): Promise<Reply> {
   const asked = request(body)
   try {
     const kinds = loadKinds(root)
@@ -33,7 +33,7 @@ export async function importRecords(root: string, body: Record<string, unknown>)
     const payload: RecordImportPayload = { kind: asked.kind, columns: file.columns, rows, token }
     if (asked.confirm === undefined) return ok(payload)
     if (asked.confirm !== token) throw new HttpError(409, "import_changed", "The file or the records changed since the plan was shown.", { next: "Look at the new plan, then confirm it." })
-    const result = await writeRecord(root, { type: "import", kind: asked.kind, rows: file.rows, key: asked.key, skip_invalid: asked.skip_invalid, delimiter: file.delimiter })
+    const result = await writeRecord(root, { type: "import", kind: asked.kind, rows: file.rows, key: asked.key, skip_invalid: asked.skip_invalid, delimiter: file.delimiter, ...(person === undefined ? {} : { by: person }) })
     if (!result) return ok({ ...payload, queued: true } satisfies RecordImportPayload)
     if (!result.ok) throw new HttpError(422, result.error, result.message)
     return ok({ ...payload, done: result.data as RecordImportPayload["done"] } satisfies RecordImportPayload)

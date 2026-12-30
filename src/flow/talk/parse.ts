@@ -19,7 +19,7 @@ function options(ctx: NodeContext, reader: Reader): HumanOption[] {
   if (reader.get("options") === undefined) return [{ id: "done", label: "Done" }]
   const found = humanOptions(reader)
   found.forEach((option, i) => {
-    for (const key of ["when", "requires"] as const) {
+    for (const key of ["when", "requires", "approvals"] as const) {
       if (option[key] !== undefined) ctx.problems.error(at(reader.path, `options.${i}.${key}`), "a chat option takes id, label, description and recommended: use a human node after the chat for this")
     }
   })

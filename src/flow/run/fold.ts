@@ -6,6 +6,7 @@ import { derive } from "./state/derive.ts"
 import { foldHeld } from "./state/held.ts"
 import { foldStopped } from "./state/stopped.ts"
 import type { Artifact, Attempt, Awaits, FlowDef, FlowEvent, Held, HumanRequest, Json, NodeError, NodeState, RunState, Tree, Usage } from "../types.ts"
+import { withApprovals, type Approval } from "../people/may.ts"
 
 export type Worktree = Tree
 
@@ -102,14 +103,12 @@ const freshNode = (id: string): NodeState => ({ id, status: "pending", visit: 0,
 const freshMeta = (): NodeMeta => ({ active: false, units: {}, sessions: {}, worktrees: {} })
 
 export function createFold(first: FlowEvent, id: string): Fold {
-  const d = first.data as { flow: string; def: FlowDef; inputs: Record<string, Json>; trigger?: RunState["trigger"]; title?: string; parent?: RunState["parent"]; cause?: RunState["cause"]; id?: string; queue?: RunState["queue"]; forgotten?: object }
+  const d = first.data as { flow: string; def: FlowDef; inputs: Record<string, Json>; trigger?: RunState["trigger"]; title?: string; parent?: RunState["parent"]; cause?: RunState["cause"]; id?: string; queue?: RunState["queue"]; by?: string; forgotten?: object }
   const run: RunState = {
     id: d.id ?? id, flow: d.flow, title: d.title, status: "queued", def: d.def, inputs: d.inputs ?? {}, parent: d.parent,
     trigger: d.trigger ?? "manual", nodes: {}, edges: {}, usage: {}, created_at: first.ts, seq: first.seq,
   }
-  if (d.cause) run.cause = d.cause
-  if (d.queue) run.queue = d.queue
-  if (d.forgotten) run.forgotten = true
+  Object.assign(run, d.cause && { cause: d.cause }, d.queue && { queue: d.queue }, d.by && { by: d.by }, d.forgotten && { forgotten: true })
   const fold: Fold = { run, ...((d as { via?: string }).via ? { via: (d as { via?: string }).via } : {}), nodes: {}, forced: [], started: false, paused: false, children: [], baseline: {}, at: first.ts }
   for (const node of d.def.nodes) {
     run.nodes[node.id] = freshNode(node.id)
@@ -330,12 +329,14 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     else unit.childWaiting = d.child === true
   } else if (event.type === "node_reminded" && unit && current) {
     unit.reminded = true
+  } else if (event.type === "node_approved" && unit?.request && current) {
+    unit.request = withApprovals(unit.request, d.approvals ?? [])
   } else if (event.type === "node_decided" && node && meta && current && unit?.request) {
     const kind = unit.request.kind
     unit.request = undefined
     // The attempt is still at work: only the time it waited is kept.
     if (kind === "tool") unit.waited = (unit.waited ?? 0) + Date.parse(ts) - Date.parse(unit.asked_at!)
-    else if (kind === "human") settle(unit, true, ts, d.output ?? { choice: d.choice, note: d.note, fields: d.fields, by: d.by })
+    else if (kind === "human") settle(unit, true, ts, d.output ?? { choice: d.choice, note: d.note, fields: d.fields, by: d.by, ...(d.approvals ? { approvals: d.approvals.map(({ by, at, note }: Approval) => ({ by, at, note })) } : {}) })
     else if (d.choice === "rerun") unit.state = "approved"
     else if (d.choice === "skip") settle(unit, true, ts, null)
     else settle(unit, false, ts, null, { code: "interrupted", message: d.note || "failed by a person after an interruption", retryable: false })

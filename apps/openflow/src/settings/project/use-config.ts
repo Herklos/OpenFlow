@@ -33,6 +33,6 @@ export function useConfig() {
       setBusy("")
     }
   }
-  return { data, error: found.error, save, busy, errorOf: (part: string) => (refused.part === part ? refused.message : ""), clear: () => setRefused({ part: "", message: "" }), blocked: flow.blocked }
+  return { data, error: found.error, save, busy, errorOf: (part: string) => (refused.part === part ? refused.message : ""), clear: () => setRefused({ part: "", message: "" }), blocked: flow.locked }
 }
 export type Config = ReturnType<typeof useConfig>

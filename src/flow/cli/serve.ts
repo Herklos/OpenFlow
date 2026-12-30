@@ -4,6 +4,7 @@ import { HostRunning, startHost, type Host } from "../host/index.ts"
 import { uncovered } from "../limits/cover.ts"
 import { hookFlows } from "../host/triggers/webhook.ts"
 import { keepDoor } from "../phone/keep.ts"
+import { whoTypes } from "../people/me.ts"
 import { startFlowWeb } from "../web/server.ts"
 import { CliError, parse, projectConfig, projectRoot, USAGE, version, whole, type Command, type Context } from "./common.ts"
 
@@ -34,7 +35,7 @@ async function serve(context: Context, argv: string[], name: "up" | "web"): Prom
       for (const warning of uncovered(root, config, loadFlows(root, config))) context.err(`warning: ${warning}`)
     }
     if (!args.flag("no-web")) {
-      web = await startFlowWeb({ root, port, write: !args.flag("read-only"), version: version(), log: context.out })
+      web = await startFlowWeb({ root, port, write: !args.flag("read-only"), version: version(), log: context.out, person: whoTypes(root) })
       context.out(web.url)
     }
     for (const flow of hookFlows(root)) {

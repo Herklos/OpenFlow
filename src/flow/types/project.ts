@@ -86,6 +86,8 @@ export type ProviderConfig =
   | { type: "mock"; model?: string; script?: string; /** How many items each array of a made-up reply has; none by default. */ items?: number; /** What each reply says it cost. */ cost_usd?: number }
 
 /** `path` is taken from the project folder; `~/` is the home folder. */
+/** Somebody who answers questions. `login` is their account on this machine; `manage` lets them change flows and settings on the page. */
+export type Person = { name?: string; groups: string[]; login?: string; manage?: boolean }
 export type Repository = { path: string; base_branch?: string }
 
 export type FlowsConfig = {
@@ -102,6 +104,8 @@ export type FlowsConfig = {
   base_branch?: string
   /** Other git repositories a node may work in, by name. */
   repositories?: Record<string, Repository>
+  /** Who answers, by id. Without it there is one owner and nobody is told apart. */
+  people?: Record<string, Person>
   runs: { keep_days: number }
   sandbox: { network: "allow" | "deny"; env_allow: string[]; deny_read: string[]; allow_read: string[] }
   web: { port?: number }

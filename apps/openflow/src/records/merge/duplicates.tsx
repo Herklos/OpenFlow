@@ -59,7 +59,7 @@ export function Duplicates({ kind }: { kind: KindDef }) {
                 <div><p>{name(pair.keep)} and {name(pair.gone)}</p><p className="of-note">{sameText(pair.same)}</p></div>
                 <Row gap={8}>
                   <Button small label={`Compare ${pair.keep.id} and ${pair.gone.id}`} onPress={() => setPicked(pair)}>Compare</Button>
-                  <Button small kind="quiet" busy={busy === "distinct"} disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} label={`Not the same: ${pair.keep.id} and ${pair.gone.id}`} onPress={() => { void apart(pair) }}>Not the same</Button>
+                  <Button small kind="quiet" busy={busy === "distinct"} disabled={Boolean(flow.locked)} title={flow.locked || undefined} label={`Not the same: ${pair.keep.id} and ${pair.gone.id}`} onPress={() => { void apart(pair) }}>Not the same</Button>
                 </Row>
               </li>
             ))}

@@ -1,6 +1,7 @@
 // `record <id>`, `record new`, `record set`, `record delete`, `record note` and `record log`.
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { signed } from "../../people/me.ts"
 import { fromText } from "../../records/fields.ts"
 import type { RecordGesture } from "../../records/gesture.ts"
 import { backlinks } from "../../records/links.ts"
@@ -72,7 +73,7 @@ function values(def: KindDef, list: string[]): Record<string, Json> {
 }
 
 async function apply(context: Context, root: string, gesture: RecordGesture, then?: (id: string) => void): Promise<number> {
-  const result = await writeRecord(root, gesture)
+  const result = await writeRecord(root, signed(root, gesture))
   if (!result) {
     context.out(QUEUED.replace("no host is running, start `openflow up` to apply it", "the running host has not answered yet"))
     return 2

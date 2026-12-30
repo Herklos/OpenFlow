@@ -53,6 +53,8 @@ function choicesOf(bound: Bound): { id: string; label: string }[] {
   return node?.type === "human" ? node.options : []
 }
 
+const WHO = "A person or a group of .flows/config.yaml, who alone may then answer. Any other name is only shown. Several with commas."
+
 export function HumanForm({ bound }: { bound: Bound }) {
   const asks = bound.get(["fields"])
   const fields = isRaw(asks) ? Object.keys(asks) : []
@@ -60,15 +62,16 @@ export function HumanForm({ bound }: { bound: Bound }) {
   return (
     <>
       <Prompt bound={bound} label="Question" refs={refs} />
-      <ChoicesEditor bound={bound} />
+      <ChoicesEditor bound={bound} many />
       <ListSetting bound={bound} path={["show"]} label="Files to look at" placeholder="{{ inputs.photo }}" hint="Shown beside the question: paths in the project, or files of an earlier step such as {{ nodes.scan.artifacts }}. Separate with commas." />
       <SpecEditor bound={bound} name="fields" title="Also ask for" empty="The person can always add a note." add="Add a field to fill in" />
       {fields.length ? <ListSetting bound={bound} path={["uncertain"]} label="Fields to check first" placeholder="{{ nodes.read.output.uncertain }}" hint="Marked in the form as maybe read wrong: names of the fields above, or the list an agent gives. Separate with commas." /> : null}
-      <TextSetting bound={bound} path={["assignee"]} label="Who is asked" placeholder="Ana" hint="A name, shown with the question and sent in notifications." />
+      <TextSetting bound={bound} path={["assignee"]} label="Who is asked" placeholder="Ana" hint={WHO} />
       <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d or 4h, or a value that gives a date." />
       <More>
         <TextSetting bound={bound} path={["remind"]} label="Remind" placeholder="1d" hint="Such as 1d, or a value that gives a date." />
         <ChoiceSetting bound={bound} path={["on_due"]} label="When the time is up" options={[{ value: "", label: "Keep waiting and show it as late" }, ...choicesOf(bound).map((c) => ({ value: c.id, label: `Choose “${c.label}”` }))]} />
+        <TextSetting bound={bound} path={["except"]} label="Who may not answer" placeholder="{{ run.by }}" hint="Such as {{ run.by }}, the person who started the run. It takes people in .flows/config.yaml." />
         <CommonSettings bound={bound} refs={refs} />
       </More>
     </>

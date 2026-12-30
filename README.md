@@ -412,6 +412,7 @@ In every pack a person decides before money moves, a message goes out or somethi
 | Run the host and the web page | `openflow up` (`--port 4400`, `--read-only`) |
 | Start a run | `openflow run <flow> name=value` (`--detach` to not wait) |
 | See what waits for you | `openflow needs` |
+| Give a person a key to sign in with | `openflow people key <id>` |
 | Answer | `openflow decide <run> <choice>` (`--note "why"`, `--field amount=12`) |
 | Talk with an agent of a `chat` node | `openflow talk <run>` |
 | See the runs, or one of them | `openflow runs`, `openflow status <run>` |
@@ -577,7 +578,7 @@ The limits of each protection are in [docs/FLOWS.md](docs/FLOWS.md).
 
 OpenFlow is young, and its format can still change before 1.0. The engine, the page, the built-in flows and the packs are tested on Linux with stand-in models. With real xAI models (Grok 4.7 and 4.3) it read invoices and scans, answered support mail, wrote a specification and built, reviewed and merged a small change; [docs/REAL-MODELS.md](docs/REAL-MODELS.md) says what each cost. Models of other makers, and use on macOS, have not been confirmed yet.
 
-One instance serves one person on one machine; that person can answer from a paired phone (`openflow phone`, see [docs/FLOWS.md](docs/FLOWS.md)). Several users are planned in [docs/ROADMAP.md](docs/ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md) says what each version brought.
+One instance runs on one machine. Its owner can answer from a paired phone (`openflow phone`), and several people can each answer their own questions, with approvals that take two of them (`openflow people`); see [docs/FLOWS.md](docs/FLOWS.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md), and [CHANGELOG.md](CHANGELOG.md) says what each version brought.
 
 ## Development
 

@@ -18,7 +18,7 @@ export function scopeOf(fold: Fold, node?: string, index?: number, now = (node =
     if (state.proposals) (nodes[state.id] as Scope).proposals = state.proposals.map(({ id, output, model, picked, why }) => ({ id, output: output ?? null, model: model ?? null, picked: !!picked, why: why ?? null }))
     if (state.chat) (nodes[state.id] as Scope).messages = messagesOf(state, index, fold.run.def.nodes.find((n) => n.id === state.id)!.for_each !== undefined)
   }
-  const scope: Scope = atTime({ inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow }, state: fold.state ?? {} }, now)
+  const scope: Scope = atTime({ inputs: run.inputs, nodes, run: { id: run.id, flow: run.flow, by: run.by ?? null }, state: fold.state ?? {} }, now)
   if (run.def.calendar) Object.assign(scope, { [CALENDAR]: run.def.calendar })
   if (run.def.timezone) Object.assign(scope, { [ZONE]: run.def.timezone })
   if (run.def.repeats) Object.assign(scope, { [REPEATS]: run.def.repeats })

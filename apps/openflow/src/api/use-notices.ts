@@ -5,7 +5,8 @@ import type { NeedItem, NeedsPayload } from "../../../../src/flow/web/contract.t
 import { fresh, noticeKey, noticeOf } from "../model/reader/notices.ts"
 import { useFlow } from "./live.tsx"
 import { useFlowTitles } from "./use-graphs.ts"
-import { readLocal, useLocal, useMe, writeLocal } from "./use-local.ts"
+import { readLocal, useLocal, writeLocal } from "./use-local.ts"
+import { useMe } from "./use-me.ts"
 
 export const NOTICES = "openflow.notices"
 const FRONT = "openflow.front"

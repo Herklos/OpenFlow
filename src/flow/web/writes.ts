@@ -7,6 +7,7 @@ import { checkInputs, loadConfig, loadFlow, loadFlows, parseDomain } from "../de
 import { RECORD_ID } from "../records/fields.ts"
 import { notOffered } from "../records/inputs.ts"
 import { KIND_NAME } from "../records/kinds.ts"
+import { refused } from "../people/may.ts"
 import { readNeeds, readRun } from "../run/index.ts"
 import { resendMessage, resends, retryPlan } from "../run/items/resend.ts"
 import { isEvalGesture, readEvalGesture } from "../evals/gesture.ts"
@@ -108,8 +109,8 @@ export function saveDomain(ctx: ReadContext, name: string, body: Record<string, 
 
 const bad = (message: string) => new HttpError(400, "invalid_gesture", message)
 
-/** A clean copy of the gesture: only known keys, checked types, and `by` set here. */
-export function readGesture(value: unknown): HostGesture {
+/** A clean copy of the gesture: only known keys, checked types, and `by` set here to who is signed in. */
+export function readGesture(value: unknown, person?: string): HostGesture {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw bad("`gesture` must be an object.")
   const g = value as Record<string, unknown>
   if (isEvalGesture(g.type)) {
@@ -137,6 +138,7 @@ export function readGesture(value: unknown): HostGesture {
     return v as Record<string, Json>
   }
   const node = /^[a-z][a-z0-9_-]*$/
+  const by = person === undefined ? {} : { by: person }
   if (g.type === "forget") {
     if (g.cases !== undefined && typeof g.cases !== "boolean") throw bad("`cases` must be true or false.")
     if (g.cancel !== undefined && typeof g.cancel !== "boolean") throw bad("`cancel` must be true or false.")
@@ -149,9 +151,9 @@ export function readGesture(value: unknown): HostGesture {
     const action = text("action", /^(create|update|delete|note)$/) as "create" | "update" | "delete" | "note"
     // An empty body is a change too, so it is not read as an absent one.
     const body = g.body === "" ? "" : optional("body", undefined, 200_000)
-    return { type: "record", action, kind: text("kind", KIND_NAME), id: optional("id", RECORD_ID), title: optional("title"), status: optional("status"), fields: map("fields"), body, text: optional("text", undefined, 20_000), base: optional("base") }
+    return { type: "record", action, kind: text("kind", KIND_NAME), id: optional("id", RECORD_ID), title: optional("title"), status: optional("status"), fields: map("fields"), body, text: optional("text", undefined, 20_000), base: optional("base"), ...by }
   }
-  if (g.type === "start") return { type: "start", flow: text("flow", FLOW_NAME), inputs: map("inputs") ?? {}, run: optional("run", RUN_ID), title: optional("title"), trigger: "manual" }
+  if (g.type === "start") return { type: "start", flow: text("flow", FLOW_NAME), inputs: map("inputs") ?? {}, run: optional("run", RUN_ID), title: optional("title"), trigger: "manual", ...by }
   const run = text("run", RUN_ID)
   if (g.type === "eval_add") {
     const omit = g.omit
@@ -159,8 +161,8 @@ export function readGesture(value: unknown): HostGesture {
     return { type: "eval_add", run, node: text("node", node), eval: optional("eval", /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/), ...(omit ? { omit: omit as string[] } : {}) }
   }
   if (g.type === "decide" && g.all !== undefined && typeof g.all !== "boolean") throw bad("`all` must be true or false.")
-  if (g.type === "decide") return { type: "decide", run, node: text("node", node), index: whole("index"), visit: whole("visit"), choice: text("choice"), note: optional("note", undefined, 20_000), fields: map("fields"), since: optional("since"), by: "you", ...(g.all ? { all: true } : {}) }
-  if (g.type === "say") return { type: "say", run, node: text("node", node), index: whole("index"), text: text("text", undefined, 20_000) }
+  if (g.type === "decide") return { type: "decide", run, node: text("node", node), index: whole("index"), visit: whole("visit"), choice: text("choice"), note: optional("note", undefined, 20_000), fields: map("fields"), since: optional("since"), by: person ?? "you", ...(g.all ? { all: true } : {}) }
+  if (g.type === "say") return { type: "say", run, node: text("node", node), index: whole("index"), text: text("text", undefined, 20_000), ...by }
   if (g.type === "cancel") return { type: "cancel", run, note: optional("note", undefined, 20_000) }
   if (g.type === "pause" || g.type === "resume") return { type: g.type, run }
   if (g.type === "retry") {
@@ -180,7 +182,7 @@ const STATUS: Record<string, number> = {
   busy: 409, turns_exhausted: 409, not_chat: 422, invalid_text: 422,
   invalid_kind: 422, invalid_record: 422, missing_link: 422, unsafe_path: 422,
   two_kinds: 422, same_record: 422, history_full: 422, merged: 409, run_going: 409, plan_changed: 409, unpriced_calls: 409, eval_running: 409, day_cap: 409, not_running: 409, no_host: 409, stale: 409, invalid_eval: 422,
-  nothing_to_accept: 409, closed: 503,
+  nothing_to_accept: 409, not_yours: 403, sign_in: 403, no_people: 422, already_approved: 409, closed: 503,
 }
 
 /** Asked here too: with no host the gesture is only queued, and the refusal would reach nobody. */
@@ -200,8 +202,11 @@ function refuseNotOffered(root: string, gesture: HostGesture) {
     const def = loadFlow(root, loadConfig(root).config, gesture.flow)?.def
     const left = def && notOffered(root, def.inputs, checkInputs(def, gesture.inputs ?? {}).inputs)
     if (left) throw new HttpError(422, "record_not_offered", `inputs.${left.name}: ${left.message}`, { field: left.name })
-  } else if (gesture.type === "decide") {
+  } else if (gesture.type === "decide" || gesture.type === "say") {
     const need = readNeeds(root).find((n) => n.run === gesture.run && n.node === gesture.node && (gesture.index === undefined || n.index === gesture.index))
+    const not = need && refused(loadConfig(root).config.people, need.request, gesture.by ?? "you", gesture.type === "decide" ? need.request.options.find((o) => o.id === gesture.choice) : undefined)
+    if (not) throw new HttpError(STATUS[not.error]!, not.error, not.message)
+    if (gesture.type === "say") return
     const left = need && notOffered(root, need.request.fields, (gesture.fields ?? {}) as Record<string, Json>, readRun(root, gesture.run)?.inputs ?? {})
     if (left) throw new HttpError(422, "record_not_offered", `field "${left.name}": ${left.message}`, { field: left.name })
   }
@@ -228,23 +233,25 @@ async function apply(root: string, gesture: HostGesture): Promise<Reply> {
 /** A repeated click_id gets the first answer instead of a second gesture. */
 export function createGestures(root: string) {
   const clicks = new Map<string, { gesture: string; reply: Promise<Reply> }>()
-  return async (body: Record<string, unknown>): Promise<Reply> => {
-    const gesture = readGesture(body.gesture)
+  return async (body: Record<string, unknown>, person?: string): Promise<Reply> => {
+    const gesture = readGesture(body.gesture, person)
     const click = body.click_id
     if (click === undefined) return apply(root, gesture)
     if (typeof click !== "string" || !/^[\x21-\x7e]{1,64}$/.test(click)) throw bad("`click_id` is not valid.")
     const text = JSON.stringify(gesture)
-    const seen = clicks.get(click)
+    // Two people may send the same id.
+    const at = `${person ?? ""} ${click}`
+    const seen = clicks.get(at)
     if (seen) {
       if (seen.gesture !== text) throw new HttpError(409, "click_reused", "This click_id was used for another gesture.")
       return seen.reply
     }
     const reply = apply(root, gesture).catch((e) => {
       if (e instanceof HttpError) return errorReply(e)
-      clicks.delete(click)
+      clicks.delete(at)
       throw e
     })
-    clicks.set(click, { gesture: text, reply })
+    clicks.set(at, { gesture: text, reply })
     if (clicks.size > CLICKS_MAX) clicks.delete(clicks.keys().next().value!)
     return reply
   }

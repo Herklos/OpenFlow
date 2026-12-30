@@ -1,10 +1,11 @@
 import { useRef, useState, type KeyboardEvent } from "react"
+import { approvalsOf, approvedLine, nameOf } from "../../../../src/flow/people/may.ts"
 import type { HumanOption } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useRunStates } from "../api/use-graphs.ts"
-import { useMe } from "../api/use-local.ts"
+import { useAnswerers, useMe } from "../api/use-me.ts"
 import { useNow } from "../api/use-now.ts"
 import { plainName } from "../data/format.ts"
 import { plural } from "../model/format.ts"
@@ -63,6 +64,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
   const { blocked, client, needs, refresh, say } = useFlow()
   const { send, busy, error } = useGesture()
   const others = alikeNeeds(need, needs)
+  const { why, people } = useAnswerers()
   const [together, setTogether] = useState(false)
   const [note, setNote] = useState("")
   const [noting, setNoting] = useState(false)
@@ -99,12 +101,17 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
     setSent(label)
     onDone?.()
   }
-  if (sent) return <Text size={13} tone="ink2" alert>You chose {sent}. Waiting for the run to pick it up.</Text>
   const options = need.request.options
+  const given = approvedLine(people, need.request)
+  const takes = options.filter((o) => approvalsOf(o) > 1)
+  if (sent) return <Text size={13} tone="ink2" alert>You chose {sent}. {takes.some((o) => o.label === sent) ? "It is done once enough people have chosen it." : "Waiting for the run to pick it up."}</Text>
+  // Said once, whatever the choice, when none of them is this person's.
+  const nos = options.map((o) => why(need.request, o))
+  const barred = [...new Set(nos.filter(Boolean))]
   const hints = options.filter((o) => o.description)
   const main = options.find((o) => o.recommended) ?? options[0]
   const keys = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.repeat || !main || blocked || busy) return
+    if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.repeat || !main || blocked || busy || why(need.request, main)) return
     e.preventDefault()
     void decide(main.id, main.label)
   }
@@ -128,7 +135,7 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
           <Button
             key={option.id}
             kind={option === main ? "primary" : "default"}
-            disabled={Boolean(blocked) || Boolean(busy)}
+            disabled={Boolean(blocked) || Boolean(busy) || Boolean(why(need.request, option))}
             busy={Boolean(busy) && picked === option.id}
             onPress={() => { void decide(option.id, option.label) }}
           >
@@ -136,7 +143,8 @@ function Decide({ need, listed, onDone }: { need: NeedItem; listed?: boolean; on
           </Button>
         ))}
       </Row>
-      {blocked ? <Text size={12} tone="ink2">{blocked}</Text> : null}
+      {takes.map((o) => <Text key={o.id} size={12} tone="ink2">{o.label} takes {approvalsOf(o)} people.{given.startsWith(`${o.label}:`) ? ` Chosen by ${need.request.approvals!.map((a) => nameOf(people, a.by)).join(", ")} so far.` : ""}</Text>)}
+      {blocked ? <Text size={12} tone="ink2">{blocked}</Text> : barred.map((text) => <Text key={text} size={12} tone="ink2">{text[0]!.toUpperCase() + text.slice(1)}.</Text>)}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
     </>
   )

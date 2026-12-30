@@ -11,7 +11,7 @@ The work goes in seven steps.
 3. **Teams, knowledge and quality (0.17, built).**
 4. **Proven on real work (0.18 to 0.22):** documents, messages, personal data, limits, contacts, repeats and caps that stop in time are built, and one provider has run for real. Other providers, macOS, and OpenFlow building its own features through its own flows are left (A, B and C below).
 5. **Away from the desk:** phone, pairing, push, a safe entry from outside.
-6. **More than one person:** sign-in, who may answer what, comments.
+6. **More than one person:** sign-in, who may answer what and approvals by two are built. Comments, and a phone paired with a person, are left.
 7. **Stable (1.0):** migration from `.board`, a fixed format, a public list of packs.
 
 ## In this order
@@ -23,7 +23,7 @@ Forty tasks of accounting, support, development, operations, product and project
 | 1 | Waiting for something outside | A run waits for a reply, a payment, a finished build or a resolved alert, with a time limit. A flow starts when a record changes, such as a card moved to Approved | built in 0.23 |
 | 2 | Work on a chosen branch or another repository | A worktree from any branch or repository, and a named secret for a script | built, not released |
 | 3 | Sending files | An upload in a web request, an attachment to a mail draft, copying a file | built, not released |
-| 4 | More than one person | Each answers their own questions, and some approvals need two | next |
+| 4 | More than one person | Each answers their own questions, and some approvals need two | built, not released |
 
 Left out for now, since the work stays free of outside services: sign-ins that renew themselves (OAuth) with ready-made connections for mail, calendar and code hosts; webhooks in the form each service sends them; and office files as people have them (writing Excel, filling in a Word or Excel template, XML as data, encodings and date formats).
 

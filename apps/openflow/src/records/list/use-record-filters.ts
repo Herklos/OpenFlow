@@ -1,7 +1,7 @@
 import { useRef } from "react"
 import { useLocalSearchParams, useRouter } from "expo-router"
 import type { KindDef } from "../../../../../src/flow/types.ts"
-import { useMe } from "../../api/use-local.ts"
+import { useMe } from "../../api/use-me.ts"
 import { namesOf, whoFields } from "../../model/reader/me.ts"
 import { filterables, filterText, MINE, readFilters, startValues, whereOf, writeFilters, type Filterable, type Filters } from "../model/filters.ts"
 import type { RecordRow, Refs } from "../model/records.ts"

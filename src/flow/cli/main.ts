@@ -19,6 +19,7 @@ import { kinds, records, search } from "./records/read.ts"
 import { record } from "./records/record.ts"
 import { rules } from "./ops/rules.ts"
 import { digest } from "./ops/digest.ts"
+import { people } from "../people/cli.ts"
 import { phone } from "./ops/phone.ts"
 import { service } from "./ops/service.ts"
 import { backup, repair, restore } from "./ops/backup.ts"
@@ -77,6 +78,7 @@ const COMMANDS: Record<string, Entry> = {
   mcp: { run: mcp, usage: USAGE.mcp, summary: "The tools of a running step over stdio; OpenFlow sets what it needs." },
   rules: { run: rules, usage: USAGE.rules, summary: "Rules that answer questions: list, try them, see what they answered." },
   digest: { run: digest, usage: USAGE.digest, summary: "What waits, failed and was spent, as the morning digest says it." },
+  people: { run: people, usage: USAGE.people, summary: "Who answers questions, and the keys they sign in with." },
   phone: { run: phone, usage: USAGE.phone, summary: "Answer questions from your phone, over your private network." },
   service: { run: service, usage: USAGE.service, summary: "Keep openflow up running: a systemd unit or a LaunchAgent." },
   backup: { run: backup, usage: USAGE.backup, summary: "Save .flows/ to one file, without secrets and caches." },
@@ -93,7 +95,7 @@ const GROUPS: [string, string[]][] = [
   ["start", ["init", "up", "doctor", "web"]],
   ["write", ["new", "validate", "test", "eval", "list", "show", "roles"]],
   ["run", ["run", "cancel", "pause", "resume", "retry"]],
-  ["answer", ["needs", "decide", "talk", "say", "phone", "rules", "digest"]],
+  ["answer", ["needs", "decide", "talk", "say", "people", "phone", "rules", "digest"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],
   ["records", ["records", "record", "search", "kinds", "calendar"]],
   ["money and models", ["limits", "providers", "models", "connections", "call", "poll", "mcp"]],

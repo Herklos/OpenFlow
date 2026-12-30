@@ -6,7 +6,7 @@ A flow is a graph. Its nodes run agents, scripts, people or other flows; its edg
 
 | Path | Content | In git |
 | --- | --- | --- |
-| `.flows/config.yaml` | providers, named models, model families, limits, sandbox, connections, secret names, other repositories | yes |
+| `.flows/config.yaml` | providers, named models, model families, limits, sandbox, connections, secret names, other repositories, people | yes |
 | `.flows/secrets.env` | secret values, see Connections | no |
 | `.flows/flows/<name>.yaml` | one flow per file; the file name is the flow name | yes |
 | `.flows/domains/<name>.yaml` | a group of flows and its screens | yes |
@@ -213,6 +213,7 @@ A `human` node also takes:
 
 | Key | Meaning |
 | --- | --- |
+| `assignee`, `except` | who is asked, and who may not answer; see More than one person |
 | `due` | a duration from the question (`2d`, or `2wd` in working days) or a date, as written or from a template (`"{{ item.urgent ? '4h' : '2d' }}"`); a plain date is due when that day is over |
 | `remind` | a duration (`4h`, `1wd`) or a date; sends one more `needs` notification with `reminder: true` |
 | `on_due` | the option taken by itself when `due` passes, with `by: due` and the fields' defaults. Without it the question stays open and is shown as late |
@@ -237,6 +238,41 @@ All three are optional. `2wd` after a moment is the same time of day two working
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
 
 A field of `type: table` with `columns` (names, or a map of name to type, as for CSV, or to `{type, title, format, unit, enum, required}`) lets a person correct rows an agent read: `lines: { type: table, columns: { item: string, qty: number }, default: "{{ nodes.read.output.lines }}" }`. Its value is a list of maps, checked like a CSV read; keys of the default's rows that are no column are dropped, in an answer they are refused. An unanswered table is `[]`, so a `for_each` over it needs no guard. It is for the fields of a question only. `needs` lists the rows; `decide` takes `--field lines=@rows.csv` (or a JSON list), and a question asked while `run` follows opens the rows as CSV in `$VISUAL` or `$EDITOR`.
+
+### More than one person
+
+OpenFlow has one owner until the config names people. From then on a question says who may answer it, and each answer is kept in a person's name.
+
+```yaml
+# .flows/config.yaml
+people:
+  ana: { name: Ana Ruiz, groups: [finance], login: ana }
+  ben: { name: Ben Okoro, groups: [finance, managers], manage: true }
+```
+
+```yaml
+approve:
+  type: human
+  prompt: Pay {{ inputs.invoice }}?
+  assignee: finance            # a person, a group, or several with commas
+  except: "{{ run.by }}"       # who started the run does not approve it
+  options:
+    - { id: pay, approvals: 2 }   # takes two different people
+    - reject                      # one is enough
+```
+
+- `assignee` holds an id, a name or a group, in capitals or not; also from a template. Only those may then answer, or speak in a `chat`. A name that nobody in `people` has is only shown, and `validate` says so.
+- `except` keeps people out. `run.by` is the id of the person who started the run (or the run that called it), and null when a trigger did, or when it is not known who. A field such as `{{ inputs.submitted_by }}` does the same for what came in as a record.
+- With `approvals: 2` the first yes leaves the question open and shows who gave it. It counts for the values that were approved: when the next person changes a field, the approvals start again from theirs. One answer that needs no more people ends the question at once. The output has `approvals: [{by, at, note}]` beside `by`, the last of them. A rule, a due date and the owner agent cannot give such an answer.
+- Several people are told of a question by its notification, which names the `assignee`.
+
+**Signing in.** `openflow people` lists the people and says who you are. On the command line you are the person whose `login` is your account on the machine, or the one whose key is in `OPENFLOW_KEY`. `openflow people key ben` makes a key and prints it once, with the address that opens the page as Ben: `http://127.0.0.1:<port>/#t=<key>`. Making another ends the last one, and so does `--remove`. The address that `openflow up` prints belongs to whoever started it.
+
+On the page everybody who signs in sees everything, starts runs, changes records and answers their own questions. Changing flows, kinds, domains, settings and rules, installing packs, running evaluations, and merging or forgetting records take `manage: true`. The page shows who has already said yes, and why you may not answer.
+
+The page listens on this computer only. From another one, reach it through a tunnel such as `ssh -L 4400:127.0.0.1:4400 <computer>`, with the same port on both sides (`web: { port: 4400 }`).
+
+This keeps people who use the page and their own account apart. It does not stop somebody who can write the files of the project: they can change `config.yaml` or put an answer into `.flows/inbox/`. A phone is paired with the project and not with a person, so it is not given these questions.
 
 ### Files beside a question
 
@@ -273,7 +309,7 @@ A person and an agent talk until the person ends it.
   max_turns: 40
 ```
 
-`prompt` is the instructions of the agent, not a message to the person. The node also takes what an agent node does to choose and run a model (`provider`, `model`, `fallback_models`, `agent`, `system`, `skills`, `env`, `access`, `worktree_of`, `retry`, `timeout` and `idle_timeout` per reply, `for_each`), and `assignee`, `due` and `remind` of a human node, counted from the first question. It has no `on_due`, `independent_of` or `isolation`, and its options take no `when` or `requires`.
+`prompt` is the instructions of the agent, not a message to the person. The node also takes what an agent node does to choose and run a model (`provider`, `model`, `fallback_models`, `agent`, `system`, `skills`, `env`, `access`, `worktree_of`, `retry`, `timeout` and `idle_timeout` per reply, `for_each`), and `assignee`, `due` and `remind` of a human node, counted from the first question. It has no `on_due`, `independent_of` or `isolation`, and its options take no `when`, `requires` or `approvals`.
 
 - While it is the person's turn the node waits like a `human` node: it is listed in `needs`, its question is the agent's last reply, and the run holds no place. A notification goes out for the first turn, for a failed turn, for a result to confirm and for the reminder, not for every reply.
 - The person answers with `say`, or ends with one of `options` (`decide`). What is said while the agent replies is kept and answered in the next turn, all of it at once. An option can not be chosen while the agent is at work.
@@ -769,7 +805,7 @@ A `records` calendar screen whose `date_field` is `repeat.from` has one row for 
 
 ### Notes and history
 
-`.flows/records/<kind>/<id>.log.jsonl` is the history of a record, in git beside it. It is only appended to, one JSON line per entry: `{at, by, type, changes?, text?}`, where `type` is `created`, `changed` or `note`, `by` is the run id or `owner`, and `changes` is `{<field, title, status or body>: [before, after]}`. A value over 200 characters is cut (a list keeps whole items and ends in `…`), and the body is only named. The entry is written after the record, so a crash can lose an entry and never a change. Writing the same values again adds nothing. A line that cannot be read is skipped with a warning (`records check`, `record log`, the page of the record). A log that is a link or larger than 10 MB is neither read nor written. A record without a log, or changed by hand, still shows from its front matter when it was made and last changed. Deleting a record deletes its history; an id is used again only when both files are gone.
+`.flows/records/<kind>/<id>.log.jsonl` is the history of a record, in git beside it. It is only appended to, one JSON line per entry: `{at, by, type, changes?, text?}`, where `type` is `created`, `changed` or `note`, `by` is the run id, the id of a person or `owner`, and `changes` is `{<field, title, status or body>: [before, after]}`. A value over 200 characters is cut (a list keeps whole items and ends in `…`), and the body is only named. The entry is written after the record, so a crash can lose an entry and never a change. Writing the same values again adds nothing. A line that cannot be read is skipped with a warning (`records check`, `record log`, the page of the record). A log that is a link or larger than 10 MB is neither read nor written. A record without a log, or changed by hand, still shows from its front matter when it was made and last changed. Deleting a record deletes its history; an id is used again only when both files are gone.
 
 A note is Markdown of at most 10,000 characters. It does not touch the record file, takes no `base` and never conflicts: the `record` gesture with `action: note`, `kind`, `id` and `text`, `openflow record note <id> "text"`, or a node:
 
@@ -990,7 +1026,7 @@ cases:
 
 ## Journal events
 
-`run_created` (flow, def, inputs, parent, trigger, title), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?, order?: with proposals, which unit is `A`, `B`, ...), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?; with code `over_budget` also doing?, and it is not a failure), `node_held` (node, visit, index?, why, for?), `run_held` (by: the run it waits behind, or why and for), `node_waiting` (node, visit, index?, request or until), `node_decided` (node, visit, index?, choice, note, fields, by, rule?), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt), `tool_called` (node, visit, index?, attempt, connection, tool, arguments_hash, ok). A `node_waiting` whose request is of kind `tool` leaves the attempt running. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_started` also carries `off` (the items `for_each.when` skips), `node_finished` carries `skipped` and, with proposals, `picked` (`{id, index, why}`), the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
+`run_created` (flow, def, inputs, parent, trigger, title, by?: the person who started it), `run_started`, `run_paused` (reason, message, day?: the daily cap that holds the run; providers?: what it waits for), `run_resumed` (spent, day: where budgets count from; or midnight), `run_finished` (status, outputs, error), `run_retried` (node?, all?), `node_started` (node, visit, kept?, order?: with proposals, which unit is `A`, `B`, ...), `attempt_started` (node, visit, index?, attempt, model?, worktree?, item?), `attempt_finished` (node, visit, index?, attempt, status, output?, error?, session?, model?, usage?, exit_code?, artifacts?, suspended?; with code `over_budget` also doing?, and it is not a failure), `node_held` (node, visit, index?, why, for?), `run_held` (by: the run it waits behind, or why and for), `node_waiting` (node, visit, index?, request or until), `node_approved` (node, visit, index?, choice, by, approvals: those who chose it so far, where it takes more people), `node_decided` (node, visit, index?, choice, note, fields, by, rule?), `child_started` (node, visit, index?, run), `node_finished` (node, visit, status, output?, error?, failed?), `edges_resolved` (node, edges: {id: status}, loop?: {edge, reset: [node]}), `node_skipped`, `node_interrupted`, `node_reminded`, `chat_message` (node, visit, index?, by: agent or person, text, usage?, model?), `chat_ending` (node, visit, index?, choice, note, by), `chat_retried` (node, visit, index?), `write_sent` (node, visit, index?, attempt), `tool_called` (node, visit, index?, attempt, connection, tool, arguments_hash, ok). A `node_waiting` whose request is of kind `tool` leaves the attempt running. `node_started` carries `now`, with `once` the kept `once` keys and `left_out`; `run_started` carries `state`. `node_started` also carries `items` and `needs` (indices), `node_started` also carries `off` (the items `for_each.when` skips), `node_finished` carries `skipped` and, with proposals, `picked` (`{id, index, why}`), the `loop` of `edges_resolved` carries `renew` (the edges set back), `node_waiting` carries `child` when a subflow waits, `edges_resolved` carries `exhausted`, and `run_retried` carries `reset`. State is a pure fold of these events; nothing else is authoritative. Outputs and items over 256 KB are stored in the node folder and journaled as `{"$file": path}`.
 
 ## Command line
 

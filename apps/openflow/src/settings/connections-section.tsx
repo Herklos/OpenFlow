@@ -35,7 +35,7 @@ function Test({ connection, onTested }: { connection: ConnectionRow; onTested: (
   }
   return (
     <div className="of-actions">
-      <Button small busy={busy} disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} label={`Test ${connection.title ?? connection.name}`} onPress={() => void test()}>Test</Button>
+      <Button small busy={busy} disabled={Boolean(flow.locked)} title={flow.locked || undefined} label={`Test ${connection.title ?? connection.name}`} onPress={() => void test()}>Test</Button>
       <span className="of-result" role="status">{said}</span>
     </div>
   )

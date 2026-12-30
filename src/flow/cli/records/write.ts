@@ -50,7 +50,7 @@ export async function writeRecord(root: string, gesture: RecordGesture | ImportG
         if (gesture.type === "kind") return applyKind(root, gesture, new Date())
         // A holder that died may have applied what is taken back here.
         const id = sent
-        return gesture.type === "import" ? applyImport(root, gesture, new Date(), "owner", id) : applyRecord(root, gesture, new Date(), "owner", id)
+        return gesture.type === "import" ? applyImport(root, gesture, new Date(), gesture.by, id) : applyRecord(root, gesture, new Date(), gesture.by, id)
       } finally {
         lock.release()
       }

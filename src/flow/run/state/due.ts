@@ -37,12 +37,14 @@ function moment(what: "due" | "remind" | "up_to", text: string, scope: Scope, si
   return instant(what, value, scope, what !== "remind")
 }
 
-export function asked(node: Pick<HumanNode, "assignee" | "due" | "remind" | "on_due">, scope: Scope, since: string): Pick<HumanRequest, "assignee" | "due" | "remind" | "on_due"> {
+export function asked(node: Pick<HumanNode, "assignee" | "except" | "due" | "remind" | "on_due">, scope: Scope, since: string): Pick<HumanRequest, "assignee" | "except" | "due" | "remind" | "on_due"> {
   const assignee = node.assignee === undefined ? "" : textOf(renderTemplate(node.assignee, scope))
+  const except = node.except === undefined ? "" : textOf(renderTemplate(node.except, scope))
   const due = node.due === undefined ? undefined : moment("due", node.due, scope, since)
   const remind = node.remind === undefined ? undefined : moment("remind", node.remind, scope, since)
   return {
     ...(assignee ? { assignee } : {}),
+    ...(except ? { except } : {}),
     ...(due ? { due } : {}),
     ...(remind ? { remind } : {}),
     ...(due && node.on_due ? { on_due: node.on_due } : {}),
@@ -65,5 +67,5 @@ export const isLate = (request: HumanRequest, now = Date.now()) => !!request.due
 export function askedLine(request: HumanRequest, now = Date.now()): string {
   const due = request.due ? `due ${timeText(new Date(request.due)).slice(0, 16).replace("T", " ")}${isLate(request, now) ? " (late)" : ""}` : ""
   const then = request.on_due ? `then ${request.on_due}` : ""
-  return [request.assignee ? `for ${request.assignee}` : "", due, due ? then : ""].filter(Boolean).join(", ")
+  return [request.assignee ? `for ${request.assignee}` : "", request.except ? `not ${request.except}` : "", due, due ? then : ""].filter(Boolean).join(", ")
 }

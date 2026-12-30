@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useFlow } from "../api/live.tsx"
-import { useMe } from "../api/use-local.ts"
+import { useMe } from "../api/use-me.ts"
 import { isMine, namesOf } from "../model/reader/me.ts"
 import { Empty, Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
@@ -17,14 +17,15 @@ export function NeedsScreen() {
   // Offered while it would change the list; to who has not said a name, once a request names somebody.
   const both = mine.length > 0 && mine.length < flow.needs.length
   const shown = only && both ? mine : flow.needs
-  const nameless = !namesOf(me).length && flow.needs.some((n) => n.request.assignee)
+  const nameless = !flow.info?.people && !namesOf(me).length && flow.needs.some((n) => n.request.assignee)
   const some = flow.needs.length > 0
+  const others = flow.info?.me?.id ? flow.needs.length - flow.asked : 0
   return (
     <div className="of-screen">
       <div className="of-bar">
         <div className="name">
           <h1>Waiting for you</h1>
-          {flow.asked ? <div className="meta"><span>{flow.asked} to answer{mine.length ? `, ${mine.length} for you by name` : ""}</span>{nameless ? <TextLink href="/settings?section=you">Say who you are to see yours first</TextLink> : null}</div> : null}
+          {flow.asked || others > 0 ? <div className="meta"><span>{flow.asked} to answer{others > 0 ? `, ${others} for others` : mine.length ? `, ${mine.length} for you by name` : ""}</span>{nameless ? <TextLink href="/settings?section=you">Say who you are to see yours first</TextLink> : null}</div> : null}
         </div>
         {both ? <div className="tools"><Button pressed={only} onPress={() => setOnly(!only)}>Mine</Button></div> : null}
       </div>

@@ -113,11 +113,11 @@ function Body({ first, second, kind, onClose, onDone, onDistinct }: { onDistinct
       {gone && !plan && !found.error ? <Loading lines={5} /> : null}
       {plan ? <Plan plan={plan} kind={kind} refs={{ ...b.data?.refs, ...a.data?.refs }} /> : null}
       {refused ? <p className="of-rec-error" role="alert">{refused}</p> : null}
-      {flow.blocked ? <p className="of-note">{flow.blocked}</p> : null}
+      {flow.locked ? <p className="of-note">{flow.locked}</p> : null}
       <div className="of-rec-actions">
         <Button kind="quiet" onPress={onClose}>Cancel</Button>
-        {onDistinct ? <Button disabled={busy || Boolean(flow.blocked)} onPress={onDistinct}>Not the same</Button> : null}
-        {gone ? <Button kind="danger" busy={busy} disabled={!plan || found.loading || Boolean(flow.blocked)} onPress={() => { void merge() }}>Merge {gone} into {keep}</Button> : null}
+        {onDistinct ? <Button disabled={busy || Boolean(flow.locked)} onPress={onDistinct}>Not the same</Button> : null}
+        {gone ? <Button kind="danger" busy={busy} disabled={!plan || found.loading || Boolean(flow.locked)} onPress={() => { void merge() }}>Merge {gone} into {keep}</Button> : null}
       </div>
     </div>
   )

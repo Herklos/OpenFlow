@@ -54,7 +54,7 @@ export function SpendingSection() {
       text={draft.text}
       error={draft.error || undefined}
       busy={busy}
-      blocked={flow.blocked}
+      blocked={flow.locked}
       onText={(text) => setDraft({ ...draft, text, error: "" })}
       onClose={() => setDraft(null)}
       onRemove={row.day_cost_usd === null ? undefined : () => void send(row, null)}

@@ -35,7 +35,7 @@ function Stopped({ stopped }: { stopped: SuspendedProvider }) {
         <p className="more">{REASONS[stopped.code] ?? "See to it, then let runs use it."} Runs that need it wait since {dateText(stopped.since, "datetime")}.</p>
         {error ? <p className="wrong" role="alert">{error}</p> : null}
       </div>
-      <Button busy={busy} disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => { void resume() }}>Use {provider} again</Button>
+      <Button busy={busy} disabled={Boolean(flow.locked)} title={flow.locked || undefined} onPress={() => { void resume() }}>Use {provider} again</Button>
     </li>
   )
 }

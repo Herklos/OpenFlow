@@ -1,6 +1,7 @@
 // `records import` and `records export`.
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { signed } from "../../people/me.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { queryRecords } from "../../records/list.ts"
 import { applyImport, refusedRows, type ImportGesture, type Imported } from "../../records/transfer/apply.ts"
@@ -62,7 +63,7 @@ const importCommand: Command = async (context, argv) => {
     return blocked ? 1 : 0
   }
   const gesture: ImportGesture = { type: "import", kind, rows: file.rows, ...(key === undefined ? {} : { key }), ...(skip ? { skip_invalid: true } : {}), ...(file.delimiter === undefined ? {} : { delimiter: file.delimiter }) }
-  const result = await writeRecord(root, gesture)
+  const result = await writeRecord(root, signed(root, gesture))
   if (!result) {
     context.out("the running host has not answered yet: the import is queued, look with `openflow records` in a moment")
     return 2

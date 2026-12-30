@@ -3,6 +3,9 @@ import type { Applied, GestureHost } from "../run/gestures.ts"
 import { unitKey, type Unit } from "../run/fold.ts"
 import type { Live } from "../run/live.ts"
 import type { ChatNode, Gesture, RunState } from "../types.ts"
+import { scopeOf } from "../run/scope.ts"
+import { asked } from "../run/state/due.ts"
+import { refused } from "../people/may.ts"
 import { chatOf, isFull } from "./transcript.ts"
 import { chatResult } from "./turn.ts"
 
@@ -21,11 +24,16 @@ export function say(host: GestureHost, live: Live, gesture: Extract<Gesture, { t
   if (!meta.active || !unit || unit.state === "done") {
     return no("stale", gesture.index === undefined && open.length > 1 ? `"${node.id}" holds ${open.length} conversations: name one with --index` : `no conversation is open at "${node.id}"`)
   }
+  const by = gesture.by ?? "owner"
+  // While the agent answers there is no question that says who it is for.
+  const whose = asked({ assignee: node.assignee }, scopeOf(live.fold, node.id, unit.index), host.now().toISOString())
+  const not = host.options.noPerson || host.options.dry ? undefined : refused(host.options.config().people, { ...whose, prompt: "", options: [], fields: {}, since: "", kind: "human" }, by)
+  if (not) return no(not.error, not.message)
   const text = gesture.text.trim()
   if (!text || text.length > SAY_MAX) return no("invalid_text", text ? `a message is at most ${SAY_MAX} characters` : "there is nothing to say: give some text")
   const chat = chatOf(state, unit.index)
   if (chat && isFull(node, chat)) return no("turns_exhausted", `the agent gave its ${node.max_turns} replies: choose ${node.options.map((o) => o.id).join(" or ")}`)
-  host.emit(live, "chat_message", { node: node.id, visit: state.visit, index: unit.index, by: "person", text })
+  host.emit(live, "chat_message", { node: node.id, visit: state.visit, index: unit.index, by: "person", ...(gesture.by === undefined ? {} : { who: gesture.by }), text })
   return { ok: true, run: live.id }
 }
 

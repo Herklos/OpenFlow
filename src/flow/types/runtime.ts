@@ -31,7 +31,7 @@ export type ShownFile = {
   changed?: boolean
 }
 export type PhoneRef = { id: string; name: string }
-export type HumanRequest = { shown?: ShownFile[]; /** Files `show` named beyond those listed. */ shown_more?: number; prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; /** Names of `fields` that may have been read wrong. */ uncertain?: string[]; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json>; writes?: boolean; description?: string }; assignee?: string; due?: string; remind?: string; on_due?: string; chat?: ChatTurn; /** The person picks one of the proposals: the options are their ids. */ picking?: boolean }
+export type HumanRequest = { shown?: ShownFile[]; /** Files `show` named beyond those listed. */ shown_more?: number; prompt: string; options: HumanOption[]; fields: Record<string, InputSpec>; /** Names of `fields` that may have been read wrong. */ uncertain?: string[]; since: string; kind: "human" | "interrupted" | "tool"; /** With `tool`: the write an agent asks to make, with its exact arguments. */ call?: { connection: string; tool: string; arguments: Record<string, Json>; writes?: boolean; description?: string }; assignee?: string; except?: string; /** Those who chose an option that needs more people, with the values they saw. */ approvals?: { by: string; at: string; choice: string; note: string; fields: Record<string, Json> }[]; due?: string; remind?: string; on_due?: string; chat?: ChatTurn; /** The person picks one of the proposals: the options are their ids. */ picking?: boolean }
 /** Set on the question of a `chat` node: it is the person's turn. `prompt` is what to read. */
 export type ChatTurn = {
   /** Replies of the agent so far. */
@@ -47,7 +47,7 @@ export type ChatTurn = {
   notify?: boolean
 }
 
-export type ChatMessage = { by: "agent" | "person"; text: string; at: string; usage?: Usage; model?: string }
+export type ChatMessage = { by: "agent" | "person"; /** The person, where `people` tells them apart. */ who?: string; text: string; at: string; usage?: Usage; model?: string }
 /** The conversation of a `chat` node, or of one item of it. */
 export type ChatState = {
   index?: number
@@ -139,6 +139,8 @@ export type RunState = {
   note?: string
   error?: NodeError & { node?: string }
   parent?: { run: string; node: string; index?: number }
+  /** The person who started it, where that is known. */
+  by?: string
   trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook" | "poll" | "occurrence" | "record"
   /** The run whose end started this one, and how many such steps led here. */
   cause?: { run: string; depth: number }
@@ -159,7 +161,7 @@ export type FlowEvent = { seq: number; ts: string; type: string; data: Record<st
 
 // ---- owner gestures: files in .flows/inbox/, applied by the process that holds .flows/.lock ----------------
 export type Gesture =
-  | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" | "webhook" }
+  | { type: "start"; flow: string; inputs: Record<string, Json>; run?: string; title?: string; trigger?: "manual" | "agent" | "webhook"; /** The id of the person, here and below. */ by?: string }
   | { type: "decide"; run: string; node: string; index?: number; visit?: number; choice: string; note?: string; fields?: Record<string, Json>; by?: string; /** `since` of the question that was read. When it asks something else by now, the answer is refused. */ since?: string; /** Also every other item of the node that asks the same. */ all?: boolean; /** The rule of rules.yaml that answered. Only the host sets it: the inbox refuses it. */ rule?: string; /** The paired phone the answer came from. It is refused when it has waited. */ phone?: PhoneRef }
   | { type: "cancel"; run: string; note?: string }
   | { type: "pause"; run: string }
@@ -167,9 +169,9 @@ export type Gesture =
   /** Restart a finished or failed run from `node`; upstream outputs are kept. */
   | { type: "retry"; run: string; node?: string; /** Run every item of a fan-out again, not only those that did not succeed. */ all?: boolean; /** Yes, send the writes again that the run already sent. */ resend?: boolean; /** Take the answer of a read-only agent that was refused since files changed while it ran, instead of asking again. */ accept?: boolean }
   /** A message of the person in the conversation of a `chat` node. */
-  | { type: "say"; run: string; node: string; index?: number; text: string }
+  | { type: "say"; run: string; node: string; index?: number; text: string; by?: string }
   /** Rows from a file, made or matched by `key`. `delimiter` is set for CSV, whose values are text. */
-  | { type: "import"; kind: string; rows: { row: number; values: Record<string, Json> }[]; key?: string; skip_invalid?: boolean; delimiter?: string }
+  | { type: "import"; kind: string; rows: { row: number; values: Record<string, Json> }[]; key?: string; skip_invalid?: boolean; delimiter?: string; by?: string }
   /** `records forget`: the record, its history, and the runs that hold it. */
   | { type: "forget"; id: string; /** The hash of the plan that was shown. */ plan?: string; /** Remove evaluation cases that hold the person. */ cases?: boolean; /** Cancel the runs going that hold it, first. */ cancel?: boolean; /** Forget the records that link to it too. */ linked?: boolean }
   /** `records merge`: `gone` goes into `keep`. `plan` is the hash of the plan that was shown. */
@@ -181,4 +183,4 @@ export type Gesture =
   /** The file of a kind of record, as a person saved it. `base` is the hash they opened; without it the kind is new. `moves`: what a status or field of the records becomes. */
   | { type: "kind"; kind: string; source: string; base?: string; moves?: { statuses?: Record<string, string>; fields?: Record<string, string> } }
   /** A person's change to a record. `base` is the hash they saw; a `note` with `text` needs none. */
-  | { type: "record"; action: "create" | "update" | "delete" | "note"; text?: string; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string }
+  | { type: "record"; action: "create" | "update" | "delete" | "note"; text?: string; kind: string; id?: string; title?: string; status?: string; fields?: Record<string, Json>; body?: string; base?: string; by?: string }

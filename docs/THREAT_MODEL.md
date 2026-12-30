@@ -108,6 +108,20 @@ Residual risk, measured on git 2.x: a card worktree is content written by an age
 
 What this does not guarantee: Seatbelt `subpath` is a directory. Allowing `refs/heads/board` lets the session write `board/*` refs of other cards, and allowing `objects/` lets it write objects other worktrees use. A session that does either can damage another card's git data. The ref limit is the `board/` directory, not `board/<this id>*`. It cannot write another card's worktree directory. `.board/` and `.opencode/` inside the worktree are denied after the worktree allow, so a last-match rule cannot write them. The bubblewrap profile is built the same way and was not executed here (macOS only). Two live opencode executor sessions in parallel were not run.
 
+## OpenFlow: more than one person
+
+`people` in `.flows/config.yaml` (`src/flow/people/`) says who may answer what. Each person opens the page with a key of their own.
+
+| Threat | What stops it |
+| --- | --- |
+| Somebody answers for somebody else on the page | The server sets the name from the key, never from the request, and the engine checks it against the question again |
+| One person gives both approvals | Approvals are counted by person; a rule, a due date and the owner agent stand for nobody |
+| The second person approves something else than the first | An approval counts for the values it was given for; other values start again |
+| A person gives themselves a right | Flows, settings and people are changed by those with `manage: true` only; `people` is not on the page at all |
+| A key that was copied or is no longer wanted | Kept as a hash, shown once; a new key, `--remove` or taking the person out of the config ends it at the next request |
+
+Not defended: whoever can write the project's files, or runs a program under an account that can, may answer in any name. On one shared account people are told apart by their keys only.
+
 ## OpenFlow: answering from a phone
 
 `openflow phone` (`src/flow/phone/`) lets a paired phone answer questions. It is off until the owner turns it on at a terminal. Reached only through Tailscale Serve, by a server of its own on 127.0.0.1 with no other route of OpenFlow.

@@ -69,7 +69,7 @@ function Form({ payload, onClose }: { payload: EvalPayload; onClose: () => void 
       {plan?.total.unpriced_calls ? <Switch label={`Also make the ${plan.total.unpriced_calls} calls with no known price. The limit cannot count them.`} checked={unpriced} onChange={setUnpriced} /> : null}
       {refused ? <Text size={13} tone="failed" alert>{refused}</Text> : null}
       <div className="of-actions">
-        <Button kind="primary" busy={busy} disabled={yes.limit === undefined || Boolean(flow.blocked)} onPress={() => void start()}>{yes.limit === undefined ? "Start" : `Start, for up to ${costText(yes.limit, 0)}`}</Button>
+        <Button kind="primary" busy={busy} disabled={yes.limit === undefined || Boolean(flow.locked)} onPress={() => void start()}>{yes.limit === undefined ? "Start" : `Start, for up to ${costText(yes.limit, 0)}`}</Button>
         <Button onPress={onClose}>Cancel</Button>
         {yes.why ? <span className="of-note" role="status">{yes.why}</span> : null}
       </div>
@@ -80,7 +80,7 @@ function Form({ payload, onClose }: { payload: EvalPayload; onClose: () => void 
 export function StartEval({ payload }: { payload: EvalPayload }) {
   const flow = useFlow()
   const [open, setOpen] = useState(false)
-  const no = flow.blocked || (flow.hostRunning ? "" : "No host is running. Start openflow up first.") || (payload.flow ? "" : "Fix its problems first.")
+  const no = flow.locked || (flow.hostRunning ? "" : "No host is running. Start openflow up first.") || (payload.flow ? "" : "Fix its problems first.")
   if (payload.progress?.running) return null
   return (
     <>
@@ -106,7 +106,7 @@ export function EvalAtWork({ progress, told }: { progress: EvalProgress; told: b
     <section className="of-eval-work" aria-label="Evaluation at work">
       <p role="status"><b>At work.</b> {progressText(progress)}</p>
       <Meter share={progress.total ? progress.done / progress.total : 0} />
-      {progress.by === "page" ? <div className="of-actions"><Button small busy={busy} disabled={Boolean(flow.blocked)} onPress={() => void stop()}>Stop</Button><span className="of-note">{busy ? "It stops after the call it is making." : "What it has so far is kept."}</span></div>
+      {progress.by === "page" ? <div className="of-actions"><Button small busy={busy} disabled={Boolean(flow.locked)} onPress={() => void stop()}>Stop</Button><span className="of-note">{busy ? "It stops after the call it is making." : "What it has so far is kept."}</span></div>
         : <p className="of-note">It was started in a terminal, and is stopped there.</p>}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
     </section>

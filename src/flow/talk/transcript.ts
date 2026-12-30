@@ -71,7 +71,7 @@ export function foldChat(fold: Fold, event: FlowEvent, state: NodeState, meta: N
     chat.asked = chat.messages.length
     delete chat.error
   } else if (event.type === "chat_message") {
-    const message = { by: d.by, text: d.text, at: event.ts, ...(d.usage ? { usage: d.usage } : {}), ...(d.model ? { model: d.model } : {}) }
+    const message = { by: d.by, ...(d.who ? { who: d.who } : {}), text: d.text, at: event.ts, ...(d.usage ? { usage: d.usage } : {}), ...(d.model ? { model: d.model } : {}) }
     if (d.by === "agent") {
       // Before what was said meanwhile: that is answered in the next turn.
       chat.messages.splice(chat.asked ?? chat.messages.length, 0, message)

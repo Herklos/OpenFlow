@@ -164,13 +164,13 @@ export function PairsEditor({ bound, path, title, add, empty, base = "name", ini
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
 
 /** `usual`: the choices there are when none are written. */
-export function ChoicesEditor({ bound, usual = [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }], title = "Choices" }: { bound: Bound; usual?: { id: string; label: string }[]; title?: string }) {
+export function ChoicesEditor({ bound, usual = [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }], title = "Choices", many }: { bound: Bound; usual?: { id: string; label: string }[]; title?: string; /** A choice may take several people. */ many?: boolean }) {
   const ids: Plain[] = usual.map((o) => o.id)
   const value = bound.get(["options"])
   const written = Array.isArray(value) ? value : []
   const rows = (written.length ? written : ids).map((o) => (isRaw(o) ? o : { id: asText(o), label: asText(o) }))
   // Editing a default choice writes the list out in full first.
-  const set = (i: number, key: "id" | "label" | "recommended", next: Plain | undefined) => {
+  const set = (i: number, key: "id" | "label" | "recommended" | "approvals", next: Plain | undefined) => {
     const option = written[i]
     if (written.length && isRaw(option)) return bound.set(["options", i, key], next, "Change a choice")
     const all: Plain[] = rows.map((o) => (Object.keys(o).length === 2 && o.id === o.label ? asText(o.id) : o))
@@ -192,6 +192,7 @@ export function ChoicesEditor({ bound, usual = [{ id: "approve", label: "Approve
             <Switch label="Recommended" checked={option.recommended === true} onChange={(on) => set(i, "recommended", on || undefined)} />
             <Button kind="quiet" small disabled={rows.length < 2} label={`Remove choice ${asText(option.label)}`} onPress={() => remove(i)}>Remove</Button>
           </div>
+          {many ? <Select label={`How many people choose ${asText(option.label)}`} value={asText(option.approvals) || "1"} options={[...new Set(["1", "2", "3", asText(option.approvals) || "1"])].map((n) => ({ value: n, label: n === "1" ? "One person is enough" : `Takes ${n} different people` }))} onChange={(n) => set(i, "approvals", n === "1" ? undefined : Number(n))} /> : null}
         </div>
       ))}
       <Problem bound={bound} path="options" />

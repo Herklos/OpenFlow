@@ -32,7 +32,7 @@ function Form({ onClose }: { onClose: () => void }) {
   const create = async () => {
     setTried(true)
     // Without the list of names, a save could overwrite nothing but would fail with a puzzling message.
-    if (problem || !title.trim() || !chosen.length || app.blocked) return
+    if (problem || !title.trim() || !chosen.length || app.locked) return
     setBusy(true)
     setError("")
     try {
@@ -61,10 +61,10 @@ function Form({ onClose }: { onClose: () => void }) {
         {tried && !chosen.length ? <Text size={13} tone="failed" alert>Pick at least one flow.</Text> : null}
       </fieldset>
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
-      {app.blocked ? <Text size={13} tone="ink2">{app.blocked}</Text> : null}
+      {app.locked ? <Text size={13} tone="ink2">{app.locked}</Text> : null}
       <Row justify="end">
         <Button kind="quiet" onPress={onClose}>Cancel</Button>
-        <Button kind="primary" busy={busy} disabled={Boolean(app.blocked)} onPress={() => { void create() }}>Create domain</Button>
+        <Button kind="primary" busy={busy} disabled={Boolean(app.locked)} onPress={() => { void create() }}>Create domain</Button>
       </Row>
     </Stack>
   )

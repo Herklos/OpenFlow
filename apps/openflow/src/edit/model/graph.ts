@@ -49,7 +49,7 @@ function flowNode({ id, effective: raw }: Entry): FlowNode {
   if (type === "script") return { ...base, type, run: text(raw.run) || undefined, file: text(raw.file) || undefined, args: list(raw.args), shell: text(raw.shell, "sh"), env: map(raw.env), output_as: raw.output_as === "json" ? "json" : "text", ok_codes: [0], sandbox: raw.sandbox !== false, isolation: raw.isolation === "worktree" || isRaw(raw.worktree) ? "worktree" : "none", worktree_of: worktree }
   if (type === "human") {
     const options = Array.isArray(raw.options) ? raw.options.flatMap((o) => (typeof o === "string" ? [{ id: o, label: o }] : isRaw(o) && o.id ? [{ id: String(o.id), label: text(o.label, String(o.id)) }] : [])) : [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }]
-    return { ...base, type, prompt: text(raw.prompt), options, fields: specMap(raw.fields), assignee: text(raw.assignee) || undefined, due: text(raw.due) || undefined, remind: text(raw.remind) || undefined, on_due: text(raw.on_due) || undefined }
+    return { ...base, type, prompt: text(raw.prompt), options, fields: specMap(raw.fields), assignee: text(raw.assignee) || undefined, except: text(raw.except) || undefined, due: text(raw.due) || undefined, remind: text(raw.remind) || undefined, on_due: text(raw.on_due) || undefined }
   }
   if (type === "chat") {
     const options = Array.isArray(raw.options) ? raw.options.flatMap((o) => (typeof o === "string" ? [{ id: o, label: o }] : isRaw(o) && o.id ? [{ id: String(o.id), label: text(o.label, String(o.id)) }] : [])) : [{ id: "done", label: "Done" }]

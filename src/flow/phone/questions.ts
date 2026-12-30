@@ -1,5 +1,7 @@
 // What a phone may see of the questions that wait, and what an answer would set off.
 import { createHash } from "node:crypto"
+import { loadConfig } from "../def/index.ts"
+import { answerers, approvalsOf, type People } from "../people/may.ts"
 import { shownNow } from "../attach/shown.ts"
 import { withChanged } from "../attach/web.ts"
 import { checkFields } from "../run/exec/human.ts"
@@ -25,10 +27,12 @@ export type PhoneQuestion = {
 
 const editable = (spec: InputSpec) => (spec.type === "string" && !spec.kind) || spec.type === "number" || spec.type === "boolean"
 
-function deskOnly(need: NeedItem, node: HumanNode | undefined): string | undefined {
+function deskOnly(need: NeedItem, node: HumanNode | undefined, people: People | undefined): string | undefined {
   const { request } = need
   if (request.chat) return "a conversation goes on at the desk"
   if (request.kind === "interrupted") return "a step was cut off: look at it at the desk"
+  // A phone is paired with the project, not with a person.
+  if (people && (answerers(people, request) || request.options.some((o) => approvalsOf(o) > 1))) return "only some people may answer this: they sign in at the desk"
   if (node?.phone === false) return "this flow keeps the question at the desk"
   const field = Object.entries(request.fields).find(([, spec]) => spec.required && !editable(spec) && spec.default === undefined)
   if (field) return `"${field[1].title ?? field[0]}" is filled in at the desk`
@@ -44,7 +48,7 @@ function view(root: string, need: NeedItem): PhoneQuestion | undefined {
   const def = run.def.nodes.find((n) => n.id === need.node)
   const { request } = need
   const base = { id: idOf(need, shownNow(root, need.run, run.nodes, request.shown ?? [])), run: need.run, node: need.node, ...(need.index === undefined ? {} : { index: need.index }), since: request.since, flow: run.def.title ?? run.flow, step: need.node_title ?? need.node }
-  const desk = deskOnly(need, def?.type === "human" ? def : undefined)
+  const desk = deskOnly(need, def?.type === "human" ? def : undefined, loadConfig(root).config.people)
   if (desk) return { ...base, desk }
   return {
     ...base,

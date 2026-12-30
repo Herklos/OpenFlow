@@ -25,6 +25,6 @@ export function messagesOf(chat: ChatState, at: number | null, now = Date.now())
   const today = dateText(new Date(now).toISOString(), "date")
   return chat.messages.filter((message) => at === null || Date.parse(message.at) <= at).map((message, i) => {
     const full = dateText(message.at, "datetime") ?? message.at
-    return { id: String(i), who: message.by === "person" ? "You" : "Agent", own: message.by === "person", text: message.text, title: full, time: dateText(message.at, "date") === today ? full.slice(-5) : full }
+    return { id: String(i), who: message.by === "person" ? "You" : "Agent", own: message.by === "person", ...(message.who ? { said: message.who } : {}), text: message.text, title: full, time: dateText(message.at, "date") === today ? full.slice(-5) : full }
   })
 }

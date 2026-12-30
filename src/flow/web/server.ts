@@ -1,5 +1,5 @@
 // `openflow web`: the page and its API on the loopback interface. Independent of the engine.
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
+import { randomBytes } from "node:crypto"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { resolve } from "node:path"
 import { calendarAddress } from "../calendar/api.ts"
@@ -21,6 +21,7 @@ import { saveConfig } from "./config.ts"
 import { handleRead, type ReadContext } from "./reads.ts"
 import { createRunIndex } from "./runs.ts"
 import { createStream } from "./stream.ts"
+import { MANAGER_GESTURES, signedIn, type SignedIn } from "../people/web.ts"
 import { createGestures, saveDomain, saveFlow, validate, validateDomain } from "./writes.ts"
 
 export type FlowWebOptions = {
@@ -30,6 +31,8 @@ export type FlowWebOptions = {
   token?: string
   write?: boolean
   version?: string
+  /** The person who started the page, whose address it prints. */
+  person?: string
   log?: (line: string) => void
   pingMs?: number
 }
@@ -42,15 +45,13 @@ const TOKEN = /^[A-Za-z0-9_-]{22,128}$/
 const TOKEN_PARAMS = ["t", "token", "access_token"]
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"])
 
-const digest = (text: string) => createHash("sha256").update(text).digest()
-
 export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHandle> {
   const root = resolve(options.root)
   const host = options.host ?? "127.0.0.1"
   if (!LOOPBACK.has(host)) throw new Error(`openflow web serves this machine only: use 127.0.0.1, localhost or ::1, not ${host}. To reach it from elsewhere, use an SSH tunnel.`)
   const token = options.token ?? randomBytes(16).toString("base64url")
   if (!TOKEN.test(token)) throw new Error("The token must be 22 to 128 characters of A-Z, a-z, 0-9, - and _.")
-  const expected = digest(`Bearer ${token}`)
+  const who = signedIn(root, token, options.person)
   const write = options.write ?? false
   const runs = createRunIndex(root)
   const context: ReadContext = { root, write, version: options.version ?? "0.0.0", runs }
@@ -65,13 +66,18 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
       throw new HttpError(403, "bad_origin", "Changes are accepted only from this server's own page.")
     }
   }
-  const writable = (req: IncomingMessage) => {
+  const open = (req: IncomingMessage) => {
     requireWrite(req)
     if (!write) throw new HttpError(403, "read_only", "This server is read-only.", { next: "Start it in write mode to make changes." })
   }
 
-  const api = async (req: IncomingMessage, parts: string[], query: URLSearchParams): Promise<Reply> => {
+  const api = async (req: IncomingMessage, parts: string[], query: URLSearchParams, me: SignedIn): Promise<Reply> => {
     const method = req.method ?? "GET"
+    // Who could change a flow or the people could also answer in every name.
+    const writable = (request: IncomingMessage) => {
+      open(request)
+      if (!me.manage) throw new HttpError(403, "not_a_manager", "Only a manager may change this.", { next: "Whoever runs OpenFlow sets `manage: true` for a person in .flows/config.yaml." })
+    }
     if (parts.length === 3 && parts[0] === "domains" && parts[2] === "calendar" && ["GET", "HEAD", "POST"].includes(method)) {
       if (method === "POST") {
         writable(req)
@@ -79,7 +85,7 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
       }
       return calendarAddress(root, parts[1]!, method === "POST")
     } else if (method === "GET" || method === "HEAD") {
-      const found = await handleRead(context, parts, query)
+      const found = await handleRead({ ...context, me }, parts, query)
       if (found) return found
     } else if (method === "PUT" && parts.length === 2 && parts[0] === "flows") {
       writable(req)
@@ -114,8 +120,8 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     } else if (method === "POST" && parts.length === 2 && parts[0] === "records" && parts[1] === "import") {
       requireWrite(req)
       const body = await readJson(req, SOURCE_BODY_MAX)
-      if (body.confirm !== undefined) writable(req)
-      return importRecords(root, body)
+      if (body.confirm !== undefined) open(req)
+      return importRecords(root, body, me.person)
     } else if (method === "POST" && parts.length === 1 && parts[0] === "validate") {
       requireWrite(req)
       return validate(root, await readJson(req, SOURCE_BODY_MAX))
@@ -124,8 +130,10 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
       await readJson(req, GESTURE_BODY_MAX)
       return installPack(root, parts[1]!)
     } else if (method === "POST" && parts.length === 1 && parts[0] === "gesture") {
-      writable(req)
-      return gesture(await readJson(req, GESTURE_BODY_MAX))
+      open(req)
+      const body = await readJson(req, GESTURE_BODY_MAX)
+      if (MANAGER_GESTURES.has(String((body.gesture as { type?: unknown } | undefined)?.type))) writable(req)
+      return gesture(body, me.person)
     } else throw new HttpError(405, "method_not_allowed", "Not allowed here.")
     throw new HttpError(404, "not_found", "Nothing is here.")
   }
@@ -155,7 +163,8 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
       else serveExpo(req, res, url.pathname, bundle)
       return
     }
-    if (!timingSafeEqual(digest(req.headers.authorization ?? ""), expected)) throw new HttpError(401, "unauthorized", "This request has no valid token.")
+    const me = who(req.headers.authorization ?? "")
+    if (!me) throw new HttpError(401, "unauthorized", "This request has no valid token.")
     if (parts[2] !== "flow") throw new HttpError(404, "not_found", "Nothing is here.")
     const rest = parts.slice(3)
     if (req.method === "GET" && rest.length === 1 && rest[0] === "stream") return stream.add(req, res)
@@ -165,7 +174,7 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
     if ((req.method === "GET" || req.method === "HEAD") && rest.length === 5 && rest[0] === "runs" && rest[2] === "shown") {
       return sendShown(res, root, rest[1]!, rest[3]!, rest[4]!, url.searchParams)
     }
-    sendJson(res, await api(req, rest, url.searchParams))
+    sendJson(res, await api(req, rest, url.searchParams, me))
   }
 
   const server = createServer((req, res) => {

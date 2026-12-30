@@ -97,7 +97,7 @@ function Addresses() {
         </>
       ) : since ? <p>On since {dateText(since, "datetime")}. The addresses were shown when they were made. If you lost them, make new ones.</p> : null}
       {refused ? <Text size={13} tone="failed" alert>{refused}</Text> : null}
-      {domains.length && now.data ? <Button small busy={busy} disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => (since ? setAsking(true) : void make())}>{since ? "Make new addresses" : "Make the addresses"}</Button> : null}
+      {domains.length && now.data ? <Button small busy={busy} disabled={Boolean(flow.locked)} title={flow.locked || undefined} onPress={() => (since ? setAsking(true) : void make())}>{since ? "Make new addresses" : "Make the addresses"}</Button> : null}
       {since ? <p className="of-settings-note">To turn them off, run <code>openflow calendar off</code>.</p> : null}
       <Dialog open={asking} onClose={() => setAsking(false)} title="Make new addresses?">
         <div className="of-stack" style={{ gap: 16 }}>

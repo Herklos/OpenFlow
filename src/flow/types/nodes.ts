@@ -157,7 +157,7 @@ export type ScriptNode = NodeBase & {
   sandbox: boolean
 }
 
-export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string; /** Fields that must be filled in to choose it. */ requires?: string[] }
+export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string; /** Fields that must be filled in to choose it. */ requires?: string[]; /** How many different people have to choose it. */ approvals?: number }
 export type HumanNode = NodeBase & {
   type: "human"
   prompt: string
@@ -168,8 +168,10 @@ export type HumanNode = NodeBase & {
   show?: string[]
   /** Names of `fields` to check first, or templates giving one or a list. */
   uncertain?: string[]
-  /** Who is asked: a name shown and sent in notifications. OpenFlow has one owner and does not check it. */
+  /** Who is asked: a person or group of `people` in the config, who alone may answer, or a name that is only shown. A template. */
   assignee?: string
+  /** Who may not answer, such as the one who asked. A template. */
+  except?: string
   /** A duration such as `2d`, or a template giving a date. */
   due?: string
   remind?: string

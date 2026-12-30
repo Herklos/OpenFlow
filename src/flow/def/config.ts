@@ -9,6 +9,7 @@ import { secretStates } from "../connect/secrets.ts"
 import { knowledgeConfig, knowledgeFiles } from "../knowledge/config.ts"
 import { parseQuiet } from "../ops/quiet.ts"
 import type { FlowsConfig, Json, Problem, ProviderConfig } from "../types.ts"
+import { parsePeople } from "../people/parse.ts"
 import { parseRepositories } from "../trees/parse.ts"
 import { converterConfig } from "../files/convert/programs.ts"
 import { notifyTargets } from "./auto/notify.ts"
@@ -72,7 +73,7 @@ export function amount(reader: Reader, key: string): number | undefined {
 
 function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
   const config = defaults()
-  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "independence", "worktrees_dir", "base_branch", "repositories", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge", "converters", "calendar", "timezone"])
+  knownKeys(problems, "", raw, ["version", "max_runs", "max_executions", "default_provider", "providers", "families", "independence", "worktrees_dir", "base_branch", "repositories", "people", "runs", "sandbox", "web", "models", "limits", "notify", "quiet", "secrets", "connections", "knowledge", "converters", "calendar", "timezone"])
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== undefined && top.get("version") !== 1) problems.error("version", "must be 1")
   config.max_runs = top.int("max_runs", 1) ?? config.max_runs
@@ -84,6 +85,8 @@ function build(problems: Problems, raw: Record<string, Json>): FlowsConfig {
 
   const repositories = parseRepositories(problems, top.get("repositories"))
   if (repositories) config.repositories = repositories
+  const people = parsePeople(problems, top.get("people"))
+  if (people) config.people = people
 
   const providers = Object.entries(top.object("providers") ?? {})
   if (providers.length) {

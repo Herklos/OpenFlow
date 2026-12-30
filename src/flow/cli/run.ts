@@ -1,4 +1,5 @@
 // `openflow run`: with its own host when none is running, else through the inbox.
+import { signed } from "../people/me.ts"
 import { familyWarnings, independenceNotes } from "../catalog/check.ts"
 import { limitNote } from "../records/limits/limits.ts"
 import { missingRecord, notOffered } from "../records/inputs.ts"
@@ -106,7 +107,7 @@ export const run: Command = async (context, argv) => {
 
   const id = newId()
   const title = args.text("title")
-  const gesture: Gesture = { type: "start", flow: name, inputs: checked.inputs, run: id, ...(title === undefined ? {} : { title }) }
+  const gesture: Gesture = signed(root, { type: "start", flow: name, inputs: checked.inputs, run: id, ...(title === undefined ? {} : { title }) })
   const json = args.flag("json")
 
   const host = args.flag("detach") ? undefined : await openHost(context, root)

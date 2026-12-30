@@ -96,7 +96,7 @@ export function useEditor({ name, flow, source, onSaved }: Props) {
   }, [app])
 
   const save = async (over?: string): Promise<boolean> => {
-    if (busy || app.blocked) return false
+    if (busy || app.locked) return false
     const body: SaveFlowBody = { source: latest.current.text }
     const base = over ?? disk.hash
     if (base) body.base_hash = base
@@ -135,7 +135,7 @@ export function useEditor({ name, flow, source, onSaved }: Props) {
     checking: checked.text !== text,
     /** The last definition the server could read, with prompt files inlined. */
     def: checked.def,
-    blocked: app.blocked,
+    blocked: app.locked,
     say: app.say,
     select: (selection: Selection) => { setHistory(seal); setSelected(selection) },
     apply,

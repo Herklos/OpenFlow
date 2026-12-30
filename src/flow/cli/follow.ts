@@ -1,4 +1,6 @@
 // Prints the node transitions of a run and its subflows until it ends or needs a person. Reads only the journals.
+import { forMe } from "../people/may.ts"
+import { whoTypes } from "../people/me.ts"
 import { limitNote } from "../records/limits/limits.ts"
 import { createInterface } from "node:readline/promises"
 import { isObject } from "../def/expr-eval.ts"
@@ -9,7 +11,7 @@ import type { Gesture, InputSpec, Json, RunState } from "../types.ts"
 import { editorOf, editTable, tableArgument } from "../files/table/terminal.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { shownLines } from "./artifacts/shown.ts"
-import { clean, filled, oneLine, projectRoot, type Context } from "./common.ts"
+import { clean, filled, oneLine, projectConfig, projectRoot, type Context } from "./common.ts"
 import { chatAnswer } from "../talk/answer.ts"
 import { askedLine } from "../run/state/due.ts"
 import { awaitsWords, heldWords } from "../run/state/held.ts"
@@ -76,7 +78,8 @@ function describe(type: string, data: any): string | undefined {
   if (type === "node_waiting" && data.awaits) return `${at} ${oneLine(awaitsWords({ what: data.awaits, until: data.until }))}`
   if (type === "node_waiting" && data.problem) return `${at} cannot look for what it waits for: ${oneLine(data.problem, 500)}`
   if (type === "node_waiting" && data.until) return `${at} waits until ${data.until}`
-  if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}${data.by === "due" ? " (the due date passed)" : data.rule ? ` (by rule ${oneLine(data.rule)})` : isObject(data.phone) ? ` (from ${oneLine(data.phone.name)})` : ""}`
+  if (type === "node_approved") return `${at}: ${oneLine(data.by)} chose ${oneLine(data.choice)}, and more people have to`
+  if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}${data.by === "due" ? " (the due date passed)" : Array.isArray(data.approvals) ? ` (by ${oneLine(data.approvals.map((a: { by: string }) => a.by).join(", "))})` : data.rule ? ` (by rule ${oneLine(data.rule)})` : isObject(data.phone) ? ` (from ${oneLine(data.phone.name)})` : ""}`
   if (type === "attempt_finished" && data.status === "failed") return (data.error as { code?: string } | undefined)?.code === "over_budget" ? `${at} attempt ${data.attempt} stopped by a cap${why}` : `${at} attempt ${data.attempt} failed${why}`
   if (type === "run_paused") return `run paused${data.message ? `: ${oneLine(data.message, 500)}` : ""}`
   if (type === "run_resumed") return "run resumed"
@@ -200,7 +203,9 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
       if (far) return { run, needs, ...(date === NEVER ? {} : { until: date }), ...(awaits ? { awaits: awaits.what } : {}) }
       const key = (need: NeedItem) => `${need.run}/${need.node}/${need.index ?? ""}/${need.request.since}`
       const held = options.holds && needs.some((need) => need.request.kind === "tool")
-      const next = needs.find((need) => !told.has(key(need)))
+      const { people } = projectConfig(root)
+      const me = people && whoTypes(root, people)
+      const next = needs.find((need) => !told.has(key(need)) && (!people || forMe(people, need.request, me ?? "")))
       const gesture = options.decide && next ? await (options.ask ? options.ask(needs) : ask(context, next, signal)) : undefined
       if (gesture) {
         const refused = await options.decide!(gesture)

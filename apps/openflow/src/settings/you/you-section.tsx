@@ -46,11 +46,27 @@ function Notices() {
   )
 }
 
+/** The people of the config. They are written there, and their keys made on the command line. */
+function People() {
+  const { info } = useFlow()
+  const people = Object.entries(info?.people ?? {})
+  const id = info?.me?.id
+  return (
+    <section className="of-settings-group" aria-labelledby="h-people">
+      <h2 id="h-people">{id ? `You are ${info?.people?.[id]?.name ?? id}` : "People"}</h2>
+      <p className="of-settings-note">{id ? "Questions for you or your groups come first, and what you answer is kept in your name." : "This page was opened by whoever runs OpenFlow, and not as one of these people. To answer in your name, add your login to .flows/config.yaml, or open the address that openflow people key gives."}</p>
+      <ul className="of-people">
+        {people.map(([one, person]) => <li key={one}><span>{person.name ?? one}</span><span className="mono">{one}</span><span>{person.groups.join(", ")}</span></li>)}
+      </ul>
+    </section>
+  )
+}
+
 export function YouSection() {
+  const { info } = useFlow()
   return (
     <>
-      <div className="of-settings-intro"><p>Kept in this browser, for this page only. It is not a sign-in.</p></div>
-      <Name />
+      {info?.people ? <People /> : <><div className="of-settings-intro"><p>Kept in this browser, for this page only. It is not a sign-in.</p></div><Name /></>}
       <Notices />
     </>
   )

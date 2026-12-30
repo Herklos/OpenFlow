@@ -110,7 +110,7 @@ export function RecordsScreen() {
   const chosen = kinds?.find((k) => k.name === wanted)
   if (chosen && edit) return <KindEditScreen name={chosen.name} onExit={() => (chosen.def ? router.setParams({ edit: undefined }) : router.replace("/records"))} />
   if (chosen?.def) return <KindScreen key={chosen.name} kind={chosen.def} />
-  const create = <Button disabled={Boolean(flow.blocked)} title={flow.blocked || undefined} onPress={() => setMaking(true)}>New kind of record</Button>
+  const create = <Button disabled={Boolean(flow.locked)} title={flow.locked || undefined} onPress={() => setMaking(true)}>New kind of record</Button>
   return (
     <div className="of-page">
       <div className="of-column">

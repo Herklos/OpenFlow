@@ -4,6 +4,8 @@ import { gestureResult, sendGesture } from "../host/inbox.ts"
 import { notOffered } from "../records/inputs.ts"
 import { checkFields } from "../run/exec/human.ts"
 import { readNeeds, readRun } from "../run/index.ts"
+import { signed, whoTypes } from "../people/me.ts"
+import { approvalsOf, refused } from "../people/may.ts"
 import { acceptable, onward, unchanged, type World } from "../run/items/onward.ts"
 import { resendLine, resends, retryPlan } from "../run/items/resend.ts"
 import type { Gesture, RunState } from "../types.ts"
@@ -30,7 +32,8 @@ async function send(context: Context, root: string, gesture: Owned, done: string
 }
 
 /** A gesture that lets a run move: with no host, one is started and the run is followed from its top. */
-export async function move(context: Context, root: string, run: RunState, gesture: Owned, done: string, detach: boolean): Promise<number> {
+export async function move(context: Context, root: string, run: RunState, given: Owned, done: string, detach: boolean): Promise<number> {
+  const gesture = signed(root, given)
   const host = detach ? undefined : await openHost(context, root)
   if (!host) return send(context, root, gesture, done)
   let top = run
@@ -92,13 +95,16 @@ export const decide: Command = (context, argv) => {
   // Asked here too: with no host the answer is only queued, and the refusal would reach nobody.
   const left = notOffered(root, need.request.fields, checked.fields, target.inputs)
   if (left) throw new CliError(`record_not_offered: field "${left.name}": ${left.message}`)
+  const refusal = refused(projectConfig(root).people, need.request, whoTypes(root) ?? "owner", need.request.options.find((o) => o.id === choice))
+  if (refusal) throw new CliError(refusal.message)
   // The visit makes a late answer stale instead of answering a question not yet asked.
   const gesture: Owned = {
     type: "decide", run: need.run, node: need.node, choice, visit: target.nodes[need.node]!.visit, by: "owner", fields,
     ...(need.index === undefined ? {} : { index: need.index }), ...(all ? { all: true } : {}), ...(args.text("note") === undefined ? {} : { note: args.text("note")! }),
   }
   const items = all ? readNeeds(root).filter((n) => n.run === need.run && n.node === need.node && n.request.kind === need.request.kind).length : 0
-  const done = `${target === run ? "" : `${need.run} `}${need.node}: ${choice}${items > 1 ? ` for ${items} items` : ""}`
+  const approval = approvalsOf(need.request.options.find((o) => o.id === choice))
+  const done = `${target === run ? "" : `${need.run} `}${need.node}: ${choice}${items > 1 ? ` for ${items} items` : ""}${approval > 1 ? ` (it takes ${approval} people)` : ""}`
   return move(context, root, run, gesture, done, args.flag("detach"))
 }
 

@@ -1,6 +1,7 @@
 // Carrying one run without `openflow up`: a host for as long as it moves, or a single gesture applied here.
 import { shownLines } from "./artifacts/shown.ts"
 import { join } from "node:path"
+import { signed } from "../people/me.ts"
 import { acquireLock, LockHeld, type Lock } from "../../lock.ts"
 import { HostRunning, hostStatus, startHost, type Host } from "../host/index.ts"
 import { isObject } from "../def/expr-eval.ts"
@@ -147,7 +148,8 @@ export async function carry(context: Context, { root, id, host: own, gesture, he
     }
     print(header)
     const tty = !json && !!process.stdin.isTTY && !!process.stdout.isTTY
-    const decide = async (answer: Gesture) => {
+    const decide = async (given: Gesture) => {
+      const answer = signed(root, given)
       if (host) {
         const result = await host.engine.apply(answer)
         return result.ok ? undefined : result.message
