@@ -46,7 +46,8 @@ A person and an agent talk until the person ends it.
 - With `output`, the agent writes it from the conversation after the choice. The person sees it and confirms with a choice, or says what to change and the talk goes on.
 - The node's output is `{choice, turns, ...output}`; `turns` counts the agent's replies. `nodes.<id>.messages` is the conversation as `{by, text, at}` (one list per item under `for_each`). A loop that starts the node again starts a new conversation.
 - Each reply is an attempt: caps, budgets, suspended providers, retries and interruption apply as for an agent node. A turn that still fails after its retries does not fail the run: the error is shown, and `say` or `retry <run>` tries again.
-- After `max_turns` replies nothing more can be said and the person chooses.
+- After `max_turns` replies nothing more can be said and the person chooses. A result can still be put right: what is said about it has it written again, for the same choice.
+- `openflow talk <run> [node]` on a conversation that has ended prints what both sides said.
 - The provider's session is continued and told the new messages only. When it can not be continued (lost, or a command without `{session}`), the whole conversation is replayed into a new one from the journal. What a person writes is never read as a template.
 - A chat in a subflow is answered from the parent run, as its questions are; an item of a fan-out is named by `--index`.
 - A chat takes `connections`, `max_tool_calls` and `knowledge` as an agent node does. A write that is asked for in the middle of a reply is its own question; what is said meanwhile waits for the next turn.

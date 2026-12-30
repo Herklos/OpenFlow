@@ -66,6 +66,10 @@ test("run, say and talk hold one conversation from the terminal", () => {
   assert.equal(talked.status, 0, talked.stderr + talked.stdout)
   assert.match(talked.stdout, /you: a report[\s\S]*you said "by Friday"[\s\S]*commands: \/done[\s\S]*summary: mock[\s\S]*succeeded/)
   assert.equal(cli(p.root, ["say", "last", "more"]).status, 1)
+  const read = cli(p.root, ["talk", "last"])
+  assert.equal(read.status, 0, read.stderr)
+  assert.match(read.stdout, /you: a report[\s\S]*you: by Friday[\s\S]*this conversation has ended: done\n$/)
+  assert.match(cli(p.root, ["log", "last", "talk"]).stderr, /openflow talk r-\S+ talk/)
 })
 
 test("with a host already running, say still waits and prints the reply", async (t) => {

@@ -18,7 +18,7 @@ export async function chatAnswer(need: NeedItem, line: () => Promise<string | un
     if (text === undefined || text === "/quit") return
     if (!text) continue
     if (!text.startsWith("/")) {
-      if (!chat?.full) return { type: "say", ...at, text }
+      if (!chat?.full || chat.draft !== undefined) return { type: "say", ...at, text }
       out(`no further reply can be asked for: ${commands}`)
       continue
     }

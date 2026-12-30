@@ -6,7 +6,7 @@ import type { ChatNode, Gesture, RunState } from "../types.ts"
 import { scopeOf } from "../run/scope.ts"
 import { asked } from "../run/state/due.ts"
 import { refused } from "../people/may.ts"
-import { chatOf, isFull } from "./transcript.ts"
+import { canCorrect, chatOf, isFull } from "./transcript.ts"
 import { chatResult } from "./turn.ts"
 
 export const SAY_MAX = 20_000
@@ -32,7 +32,7 @@ export function say(host: GestureHost, live: Live, gesture: Extract<Gesture, { t
   const text = gesture.text.trim()
   if (!text || text.length > SAY_MAX) return no("invalid_text", text ? `a message is at most ${SAY_MAX} characters` : "there is nothing to say: give some text")
   const chat = chatOf(state, unit.index)
-  if (chat && isFull(node, chat)) return no("turns_exhausted", `the agent gave its ${node.max_turns} replies: choose ${node.options.map((o) => o.id).join(" or ")}`)
+  if (chat && isFull(node, chat) && !canCorrect(node, chat)) return no("turns_exhausted", `the agent gave its ${node.max_turns} replies: choose ${node.options.map((o) => o.id).join(" or ")}`)
   host.emit(live, "chat_message", { node: node.id, visit: state.visit, index: unit.index, by: "person", ...(gesture.by === undefined ? {} : { who: gesture.by }), text })
   return { ok: true, run: live.id }
 }

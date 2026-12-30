@@ -16,6 +16,8 @@ test("a conversation says whose turn it is and why it cannot go on", () => {
   assert.match(chatStage(chat({ turns: 2 }), node, false).closed!, /2 answers/)
   assert.equal(chatStage(chat({ ending: { choice: "done", note: "", by: "owner" } }), node, false).busy, "The agent is writing the result")
   assert.equal(chatStage(chat({ ending: { choice: "done", note: "", by: "owner" }, draft: {} }), node, false).draft, true)
+  // A result can still be put right when no reply is left.
+  assert.equal(chatStage(chat({ turns: 2, draft: {} }), node, false).closed, undefined)
   assert.equal(chatStage(chat({ error: { code: "x", message: "It broke." } }), node, false).failed, "It broke.")
   assert.equal(chatStage(chat({ replying: true }), node, true).ended, true)
 })

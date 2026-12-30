@@ -27,6 +27,8 @@
 - An `http` step reads text in the character set the server names, so accents of older servers are kept. A whole number too large for JavaScript stays as it was written, as text, where it was rounded to another one; the same in answers of tools, polls, webhooks and scripts.
 - An answer that is no text (a PDF, a picture) became broken text in an `http` step. It is kept as a file. With `output_as: file` it may have 50 MB, not 5, and a name with accents is read from the header.
 - Pictures and files in the answer of a `tool` step were dropped, and the step succeeded with an empty text. They are kept with the run and named in `files` and `links`.
+- The result of a conversation could only be accepted or dropped once the agent had given its last reply. What the person says about a result now has it written again.
+- `openflow talk` on a conversation that has ended prints it, where it refused; `openflow log` had the agent's side alone and now names it.
 
 ### Changed
 - With `people` in the config, a question whose `assignee` turns out empty is for those with `manage: true`, no longer for everybody: an approval by the owner of a record without one could be given by whoever asked for it. Write `anyone` to ask everybody. Without `people` nothing changes, and questions already open keep who they are for.

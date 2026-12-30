@@ -7,6 +7,9 @@ export const chatOf = (node: NodeState, index?: number): ChatState | undefined =
 
 export const isFull = (node: ChatNode, chat: ChatState) => chat.turns >= node.max_turns
 
+/** The result is shown and no reply is left: a message says what is wrong with it. */
+export const canCorrect = (node: ChatNode, chat: ChatState) => isFull(node, chat) && chat.draft !== undefined
+
 /** The person has the last word, or the agent has yet to open. */
 export function needsReply(node: ChatNode, chat: ChatState): boolean {
   if (isFull(node, chat)) return false
@@ -81,7 +84,9 @@ export function foldChat(fold: Fold, event: FlowEvent, state: NodeState, meta: N
       unit.state = needsReply(def, chat) ? "approved" : "running"
     } else {
       chat.messages.push(message)
-      delete chat.ending
+      // With no reply left, what is said about a result has it written again, for the same choice.
+      if (canCorrect(def, chat)) chat.wrong = chat.draft
+      else delete chat.ending
       delete chat.draft
       // A question about a write is the attempt's own: it stays open, and the attempt goes on.
       if (unit.request?.kind === "human" || (unit.state === "running" && !chat.replying && !unit.request)) {
@@ -115,7 +120,10 @@ export function foldChat(fold: Fold, event: FlowEvent, state: NodeState, meta: N
     }
     if (d.status !== "succeeded") return
     chat.session = d.session
-    if (d.draft !== undefined && chat.ending) chat.draft = d.draft
+    if (d.draft !== undefined && chat.ending) {
+      chat.draft = d.draft
+      delete chat.wrong
+    }
     unit.failures = 0
     unit.state = owes(def, chat) ? "approved" : "running"
   }

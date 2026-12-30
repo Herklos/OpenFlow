@@ -23,7 +23,7 @@ function readable(value: Json, indent = ""): string {
 /** What the person is shown when it is their turn. */
 function question(node: ChatNode, chat: ChatState | undefined): string {
   if (chat?.error) return `${chat.ending ? "Writing the result" : "The reply"} failed: ${chat.error.message}`
-  if (chat?.draft !== undefined) return `The result:\n${readable(chat.draft, "  ")}\nConfirm it with a choice${isFull(node, chat) ? "." : ", or say what to change."}`
+  if (chat?.draft !== undefined) return `The result:\n${readable(chat.draft, "  ")}\nConfirm it with a choice, or say what to change.`
   const last = chat?.messages.findLast((m) => m.by === "agent")?.text
   if (chat && isFull(node, chat)) return `${last ?? ""}\nThe conversation reached its ${node.max_turns} replies: choose how it ends.`.trim()
   return last ?? `${node.title ?? node.id}: say something to begin.`
@@ -59,7 +59,7 @@ const transcript = (messages: ChatMessage[]) => messages.map((m) => `### ${m.by 
 function turnOf(node: ChatNode, chat: ChatState): NonNullable<AgentJob["turn"]> {
   const ending = chat.ending && node.options.find((o) => o.id === chat.ending!.choice)
   const write = chat.ending
-    ? `The person ended the conversation with "${ending?.label ?? chat.ending.choice}"${chat.ending.note ? ` and the note: ${chat.ending.note}` : ""}. Write its result from what was said.`
+    ? `The person ended the conversation with "${ending?.label ?? chat.ending.choice}"${chat.ending.note ? ` and the note: ${chat.ending.note}` : ""}. Write its result from what was said.${chat.wrong === undefined ? "" : ` This result was shown to the person, who asked for the change in their last message: ${JSON.stringify(chat.wrong)}`}`
     : ""
   const last = chat.messages.length ? (chat.messages.at(-1)!.by === "person" ? "Reply to the person's last message." : "") : "Open the conversation."
   const history = chat.messages.length ? `## The conversation so far\n\n${transcript(chat.messages)}` : ""

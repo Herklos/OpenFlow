@@ -64,7 +64,7 @@ export function Talk({ run, node, chat, since, at = null, onDone }: { /** Of the
           <div className="of-actions"><Button disabled={Boolean(blocked)} busy={busy === "retry"} onPress={() => { void send({ type: "retry", run: run.id, node: node.id }, "Asking again.") }}>Try again</Button></div>
         </div>
       ) : null}
-      {stage.ended ? null : stage.draft ? <Result value={chat.draft!} schema={node.output}>{choices}{stage.full ? null : <p className="of-note">To change it, say what is wrong.</p>}</Result>
+      {stage.ended ? null : stage.draft ? <Result value={chat.draft!} schema={node.output}>{choices}<p className="of-note">To change it, say what is wrong.</p></Result>
         : <div className="of-talk-end"><p className="of-note">{node.output ? "When you have said enough, end it here. The agent then writes the result for you to confirm." : "When you have said enough, end it here."}</p>{choices}</div>}
     </Conversation>
   )

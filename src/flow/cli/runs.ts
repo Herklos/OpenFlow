@@ -281,6 +281,7 @@ export const log: Command = async (context, argv) => {
     await new Promise((resolve) => setTimeout(resolve, 200))
   }
   if (!offsets.size) context.err("no log yet")
+  if (run.nodes[node]!.chat) context.err(`what both sides said: openflow talk ${id} ${node}`)
   return 0
 }
 

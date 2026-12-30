@@ -16,7 +16,7 @@ export function chatStage(chat: ChatState, node: ChatNode, over: boolean): ChatS
     ended: false, draft, full,
     busy: chat.replying ? "The agent is writing" : undefined,
     failed: chat.error && !chat.replying ? chat.error.message : undefined,
-    closed: full && !chat.replying ? `The agent has given its ${plural(node.max_turns, "answer")}. Choose how to end it.` : undefined,
+    closed: full && !draft && !chat.replying ? `The agent has given its ${plural(node.max_turns, "answer")}. Choose how to end it.` : undefined,
   }
 }
 

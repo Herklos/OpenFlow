@@ -158,6 +158,27 @@ test("max_turns ends the replies and leaves the person to choose", async () => {
   assert.deepEqual(engine.get(id)!.nodes.talk!.output, { choice: "drop", turns: 1 })
 })
 
+test("a result can be put right after the last reply", async () => {
+  const p = project({ f: flow("    max_turns: 1\n    output: { type: object, required: [summary], properties: { summary: { type: string } } }") })
+  let written = 0
+  p.fake.script = (request) => (request.prompt.includes("## Output") ? JSON.stringify({ summary: `draft ${++written}` }) : "ok")
+  const engine = await p.engine()
+  const id = await start(engine, "f")
+  await engine.idle(id)
+  assert.equal((await engine.apply(say(id, "more"))).ok, false)
+  await send(engine, decide(id, "drop"))
+  await engine.idle(id)
+  assert.match(engine.needs()[0]!.request.prompt, /draft 1\nConfirm it with a choice, or say what to change/)
+  await send(engine, say(id, "shorter"))
+  await engine.idle(id)
+  const run = engine.get(id)!
+  assert.deepEqual([chat(run).draft, chat(run).ending!.choice, chat(run).turns, chat(run).wrong], [{ summary: "draft 2" }, "drop", 1, undefined])
+  assert.match(p.fake.calls.at(-1)!.prompt, /shorter[\s\S]*asked for the change in their last message: \{"summary":"draft 1"\}/)
+  await send(engine, decide(id, "drop"))
+  await engine.idle(id)
+  assert.deepEqual(engine.get(id)!.nodes.talk!.output, { summary: "draft 2", choice: "drop", turns: 1 })
+})
+
 test("with an output, the agent writes it and the person confirms or goes on", async () => {
   const p = project({ f: flow("    output: { type: object, required: [summary], properties: { summary: { type: string } } }") })
   let written = 0

@@ -36,7 +36,7 @@ export type HumanRequest = { shown?: ShownFile[]; /** Files `show` named beyond 
 export type ChatTurn = {
   /** Replies of the agent so far. */
   turns: number
-  /** `max_turns` is reached: only a choice is left. */
+  /** `max_turns` is reached: only a choice is left, or a change to `draft`. */
   full?: boolean
   /** Why the last reply, or the writing of the output, failed. */
   error?: string
@@ -61,6 +61,8 @@ export type ChatState = {
   ending?: { choice: string; note: string; by: string }
   /** The written output that waits for the person to confirm it. */
   draft?: Json
+  /** The output the person asked to change when no further reply was left: it is written again, and not talked about. */
+  wrong?: Json
   error?: NodeError
   /** The provider's session, continued by the next turn. Without it the messages are replayed. */
   session?: string
