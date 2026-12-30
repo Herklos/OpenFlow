@@ -23,13 +23,14 @@ function Finder({ onClose }: { onClose: () => void }) {
   const flows = useResource<FlowsPayload>(flow.client, "/flows", "")
   const runs = useResource<RunsPayload>(flow.client, "/runs?limit=40", "")
   const domains = useResource<DomainsPayload>(flow.client, "/domains", "")
-  const kinds = useResource<KindsPayload>(flow.client, "/kinds", "").data?.kinds ?? []
+  const known = useResource<KindsPayload>(flow.client, "/kinds", "")
+  const kinds = known.data?.kinds ?? []
   const [query, setQuery] = useState("")
   const [at, setAt] = useState("")
   const typed = query.trim()
   const wanted = useDebounced(typed, 200)
   const records = useResource<RecordsPayload>(flow.client, kinds.length && wanted.length > 1 ? `/records${asked({ q: wanted, sort: "-id", limit: 200 })}` : null, "")
-  const searching = Boolean(kinds.length) && typed.length > 1 && (typed !== wanted || records.loading)
+  const searching = typed.length > 1 && (known.loading || (kinds.length > 0 && (typed !== wanted || records.loading)))
   const actions = new Map<string, () => void>()
   const entries: Entry[] = []
   const add = (entry: Entry, run: () => void) => { entries.push(entry); actions.set(entry.id, run) }

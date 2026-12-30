@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { fitStage, zoomAt, type Inset, type View } from "../model/view.ts"
+import { fitStage, LEGIBLE, MIN_SCALE, zoomAt, type Inset, type View } from "../model/view.ts"
 
 type Size = { width: number; height: number }
 type Spot = { x: number; y: number; width: number; height: number }
@@ -14,6 +14,8 @@ export function usePanZoom(content: Size, focus: Spot | undefined, inset: Inset,
   const [view, setView] = useState<View>({ x: 0, y: 0, scale: 1 })
   const touched = useRef(false)
   const fitted = useRef(false)
+  /** Asked to see it whole: it then stays whole, small as that may be, until the person zooms or moves. */
+  const whole = useRef(false)
   const latest = useRef({ content, focus, inset, frame })
   latest.current = { content, focus, inset, frame }
   const fit = useCallback(() => {
@@ -21,8 +23,12 @@ export function usePanZoom(content: Size, focus: Spot | undefined, inset: Inset,
     if (!now.frame.width || !now.content.width) return
     fitted.current = true
     touched.current = false
-    setView(fitStage(now.content, now.frame, now.focus, now.inset))
+    setView(fitStage(now.content, now.frame, now.focus, now.inset, whole.current ? MIN_SCALE : LEGIBLE))
   }, [])
+  const fitAll = useCallback(() => {
+    whole.current = true
+    fit()
+  }, [fit])
   // While editing, a stop that moves must not take the camera with it.
   const at = hold ? "" : `${focus?.x} ${focus?.y}`
   useEffect(() => { if (!touched.current) fit() }, [fit, frame.width, frame.height, inset.right, inset.bottom])
@@ -30,6 +36,7 @@ export function usePanZoom(content: Size, focus: Spot | undefined, inset: Inset,
   useEffect(() => { if (!touched.current && !(hold && fitted.current)) fit() }, [fit, content.width, content.height, hold])
   const zoom = useCallback((factor: number) => {
     touched.current = true
+    whole.current = false
     const { frame: f, inset: i } = latest.current
     setView((v) => zoomAt(v, factor, { x: (f.width - (i.right ?? 0)) / 2, y: (f.height - (i.bottom ?? 0)) / 2 }))
   }, [])
@@ -56,7 +63,7 @@ export function usePanZoom(content: Size, focus: Spot | undefined, inset: Inset,
     observer.observe(node)
     const pointers = new Map<number, { x: number; y: number }>()
     let travel = 0
-    const move2 = (next: (v: View) => View) => { touched.current = true; setView(next) }
+    const move2 = (next: (v: View) => View) => { touched.current = true; whole.current = false; setView(next) }
     const local = (x: number, y: number) => { const r = node.getBoundingClientRect(); return { x: x - r.left, y: y - r.top } }
     const down = (e: PointerEvent) => {
       travel = 0
@@ -95,7 +102,7 @@ export function usePanZoom(content: Size, focus: Spot | undefined, inset: Inset,
       if (by) move2((v) => ({ ...v, x: v.x + by[0], y: v.y + by[1] }))
       else if (e.key === "+" || e.key === "=") move2((v) => zoomAt(v, 1.2, centre))
       else if (e.key === "-") move2((v) => zoomAt(v, 1 / 1.2, centre))
-      else if (e.key === "0") fit()
+      else if (e.key === "0") fitAll()
       else return
       e.preventDefault()
     }
@@ -120,7 +127,7 @@ export function usePanZoom(content: Size, focus: Spot | undefined, inset: Inset,
       node.removeEventListener("keydown", key)
       node.removeEventListener("scroll", unscroll)
     }
-  }, [node, fit])
+  }, [node, fitAll])
 
-  return { ref: setNode, node, view, fit, zoom, reveal, nudge }
+  return { ref: setNode, node, frame, view, fitAll, zoom, reveal, nudge }
 }

@@ -12,6 +12,8 @@
 
 ### Changed
 - A list that calls a flow for each item no longer slows down as it grows: 1,000 called runs that took 35 seconds take 7.
+- `Go to` on the page finds records too: by title, by id, or by anything written in them.
+- A long flow says how many steps it has while some are out of sight (`Show all 8 steps`), and one press then shows them all.
 
 ## 0.24.0 - 2026-12-30
 

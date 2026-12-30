@@ -2,7 +2,7 @@
 // failure branches below. Loop edges are ignored for ranking and drawn as sidings.
 import { routeEdges, type Point, type Route } from "./routes.ts"
 
-export { fitView, zoomAt, fitStage, LEGIBLE, MIN_SCALE, MAX_SCALE, type View } from "./view.ts"
+export { fitView, zoomAt, fitStage, outOfSight, LEGIBLE, MIN_SCALE, MAX_SCALE, type View } from "./view.ts"
 export type { Point, Route }
 export type Direction = "lr" | "tb"
 export type LayoutNode = { id: string; ui?: { x: number; y: number } }

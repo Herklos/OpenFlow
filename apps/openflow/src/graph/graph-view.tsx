@@ -4,8 +4,8 @@ import { placeLabels, labelSpot } from "../model/labels.ts"
 import { layoutGraph, type Box } from "../model/layout.ts"
 import { edgeText, edgeTitle } from "../model/node-text.ts"
 import { walk } from "../model/walk.ts"
-import { Button } from "../ui/button"
 import type { StageProps } from "./contract.ts"
+import { StageTools } from "./stage-tools"
 import { Stop } from "./stop"
 import { Track } from "./track"
 import { useGestures } from "./use-gestures.ts"
@@ -146,11 +146,7 @@ export function GraphView({ def, run, marks, selected, onSelect, edit, problems,
           )
         })}
       </div>
-      <div className="of-stage-tools" data-controls="" style={{ right: 12 + (inset.right ?? 0), bottom: 12 + (inset.bottom ?? 0) }}>
-        <Button kind="quiet" small label="Zoom out" onPress={() => pan.zoom(1 / 1.25)}>−</Button>
-        <Button kind="quiet" small label="Zoom in" onPress={() => pan.zoom(1.25)}>+</Button>
-        <Button kind="quiet" small label="Fit the graph" onPress={pan.fit}>Fit</Button>
-      </div>
+      <StageTools pan={pan} boxes={layout.boxes} what="steps" inset={inset} />
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { useViewport } from "../../../openboard/src/theme"
 import type { DomainGraphNode, ScreenPayload } from "../../../../src/flow/web/contract.ts"
 import { useFlowDefs } from "../api/use-graphs.ts"
 import { GraphView } from "../graph/graph-view"
+import { StageTools } from "../graph/stage-tools"
 import { Track } from "../graph/track"
 import { usePanZoom } from "../graph/use-pan-zoom.ts"
 import { plural } from "../model/format.ts"
@@ -12,7 +13,6 @@ import { placeLabels } from "../model/labels.ts"
 import { layoutGraph, MARGIN, NODE_H, NODE_W_TB } from "../model/layout.ts"
 import { walk } from "../model/walk.ts"
 import { Empty, Loading } from "../ui/banner"
-import { Button } from "../ui/button"
 import { Status } from "../ui/status"
 import { domainLinks, flowHref, linkText, nodeMark, stackLoose } from "./model/screens.ts"
 
@@ -87,11 +87,7 @@ function DomainStage({ screen }: { screen: Extract<Graph, { level: "domain" }> }
           {links.map((link) => <li key={link.id}>{byId.get(link.from)?.title ?? link.from} {linkText(link)} {byId.get(link.to)?.title ?? link.to}</li>)}
         </ul>
       </div>
-      <div className="of-stage-tools" data-controls="" style={{ right: 12, bottom: 12 }}>
-        <Button kind="quiet" small label="Zoom out" onPress={() => pan.zoom(1 / 1.25)}>−</Button>
-        <Button kind="quiet" small label="Zoom in" onPress={() => pan.zoom(1.25)}>+</Button>
-        <Button kind="quiet" small label="Fit the graph" onPress={pan.fit}>Fit</Button>
-      </div>
+      <StageTools pan={pan} boxes={layout.boxes} what="flows" />
     </div>
   )
 }

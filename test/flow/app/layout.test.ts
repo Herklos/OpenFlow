@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { fitStage, fitView, layoutGraph, NODE_W, NODE_W_TB, rankNodes, zoomAt, type LayoutEdge } from "../../../apps/openflow/src/model/layout.ts"
+import { fitStage, fitView, layoutGraph, MIN_SCALE, NODE_W, NODE_W_TB, outOfSight, rankNodes, zoomAt, type LayoutEdge } from "../../../apps/openflow/src/model/layout.ts"
 import { stripShape } from "../../../apps/openflow/src/model/strip.ts"
 
 const edge = (from: string, to: string, loop?: boolean): LayoutEdge => ({ id: `${from}->${to}`, from, to, ...(loop ? { loop: { max: 3 } } : {}) })
@@ -127,6 +127,16 @@ test("a graph too big to read starts at a readable scale on the focus", () => {
   assert.equal(view.scale, 0.8)
   const centre = 3100 * view.scale + view.x
   assert.ok(centre > 0 && centre < 800)
+})
+
+test("stops out of sight are counted, and none are when all of it was asked for", () => {
+  const boxes = Array.from({ length: 8 }, (_, i) => ({ x: 24 + i * 270, y: 24, width: 216, height: 64 }))
+  const [size, frame] = [{ width: 2200, height: 112 }, { width: 1280, height: 732 }]
+  assert.equal(outOfSight(boxes, fitStage(size, frame, boxes[0]), frame), 2)
+  assert.equal(outOfSight(boxes, fitStage(size, frame, boxes[0], {}, MIN_SCALE), frame), 0)
+  // A panel over the right side hides what is under it.
+  assert.equal(outOfSight(boxes, fitStage(size, frame, boxes[0], {}, MIN_SCALE), frame, { right: 400 }), 3)
+  assert.equal(outOfSight(boxes, { x: 0, y: 0, scale: 1 }, { width: 0, height: 0 }), 0)
 })
 
 test("fit keeps clear of what covers the stage", () => {

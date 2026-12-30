@@ -39,6 +39,16 @@ export function fitStage(size: Size, frame: Size, focus?: { x: number; y: number
   }
 }
 
+/** How many stops are cut off or out of sight. */
+export function outOfSight(boxes: { x: number; y: number; width: number; height: number }[], view: View, frame: Size, inset: Inset = {}): number {
+  if (!frame.width || !frame.height) return 0
+  const [right, bottom] = [frame.width - (inset.right ?? 0) + 1, frame.height - (inset.bottom ?? 0) + 1]
+  return boxes.filter((b) => {
+    const [x, y] = [b.x * view.scale + view.x, b.y * view.scale + view.y]
+    return x < -1 || y < -1 || x + b.width * view.scale > right || y + b.height * view.scale > bottom
+  }).length
+}
+
 /** Zoom while keeping the frame point `at` still. */
 export function zoomAt(view: View, factor: number, at: { x: number; y: number }): View {
   const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale * factor))
