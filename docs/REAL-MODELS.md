@@ -90,7 +90,31 @@ After this round both were changed: all of the input of the call before is taken
 
 The second round cost $1.97 by xAI's figures, in 90 requests to a model.
 
+## Third round: OpenFlow builds a part of OpenFlow
+
+29 and 30 December 2026, in a copy of this repository, with its own flows and only xAI signed in. The change came out of the second round: `openflow status` says when a step was tried more than once, and what its last try alone took and cost.
+
+| Try | What ran | Cost | Result |
+| --- | --- | --- | --- |
+| 1 | `spec-change` as a dry run, twice, and once for real | $1.91 | failed or stopped before the specification was approved |
+| 1 | `spec-change`, started again, and cancelled at once | $0.25 | a retry began the called flow from nothing |
+| 1 | `build-task` with the 63 lines of that specification, Grok 4.7 | $2.00 | cancelled after 7 minutes of reading |
+| 1 | `build-task` with a short task that names files and rules, Grok 4.3 | $0.70 | the tests asked for were missing, then the code was taken out again; the reviewer saw both |
+| 2 | `build-task`, the same short task, with where the test helpers are, Grok 4.7 | $2.05 | accepted at the first review and merged, 10 minutes 30 seconds |
+
+Try 1 cost $4.94 with $0.08 that OpenBoard's runner spent by itself. It showed what was wrong, and that was fixed before try 2: cancelled work counts its cost, a retry goes on inside a called flow, OpenBoard's runner stays off, a sandbox works inside a sandbox, a builder can say `BLOCKED:`.
+
+In try 2 the figures of OpenFlow and of xAI were the same, $2.0500. A step cancelled on purpose counted $0.0297, $0.0120 of it an estimate for the request that was stopped.
+
+What it teaches:
+
+- **The task decides the cost.** Name the files, the rules and the test helpers. A long specification made the builder read everything it mentions.
+- **A builder reads its way into a large repository every time.** Some 35 requests of up to 100,000 tokens, most of them cached, are $1.60 for 73 lines.
+- **The reviewer is worth its price.** It cost $0.45, ran the checks itself, and in try 1 it caught what the tests did not.
+
 ## Open
 
 - The two contract steps take about 4 minutes: Grok 4.7 thinks at its own default. `effort: medium` helped a specification in the first round, and has not been tried here.
 - Claude, OpenAI and Mistral have not been tried, nor has macOS with a paid model.
+- OpenBoard's plugin still writes `.board/log` in a checkout where opencode runs, so `merge` refuses ("uncommitted changes") after a person has approved. `git checkout .board`, then `openflow retry`.
+- A builder may change `package-lock.json` by running `npm install` in its worktree. The reviewer noted it and accepted; nothing in the flow holds it back.
