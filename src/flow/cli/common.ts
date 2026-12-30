@@ -67,6 +67,7 @@ export const USAGE = {
   web: "web [--port n] [--read-only]",
   calendar: "calendar [key|off]",
   people: "people [--json] | people key <id> [--remove]",
+  phone: "phone [--json] | phone on | phone add | phone remove <name|id> | phone off",
 }
 
 export const QUEUED = "queued for the host (not applied yet): no host is running, start `openflow up` to apply it"

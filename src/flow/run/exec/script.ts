@@ -8,7 +8,7 @@ import { renderTemplate, validateOutput } from "../../def/index.ts"
 import type { FlowsConfig, Json, ScriptNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import { byteMask, mask, maskCut } from "../../connect/mask.ts"
-import { secretsPath, secretStates, standInSecrets } from "../../connect/secrets.ts"
+import { privatePaths, secretStates, standInSecrets } from "../../connect/secrets.ts"
 import { renderSecret } from "../../connect/template.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { idleGuard } from "./idle.ts"
@@ -89,7 +89,7 @@ export function sandboxed(root: string, config: FlowsConfig, argv: string[], env
   const sb = only === undefined ? config.sandbox : { ...config.sandbox, network: "deny" as const }
   if (!usable(sb.network)) return
   const protectedDirs = [join(root, ".flows")]
-  const deny = readDenies(env, [...sb.deny_read, secretsPath(root)], sb.allow_read).active
+  const deny = readDenies(env, [...sb.deny_read, ...privatePaths(root)], sb.allow_read).active
   const opts = { network: sb.network, env_allow: [...sb.env_allow, "OPENFLOW_*", ...own], ...(only === undefined ? {} : { only_write: only }) }
   Object.assign(env, sandboxEnv(protectedDirs, process.platform, deny, opts))
   return ["/bin/sh", "-c", wrapShell(`exec ${argv.map(quote).join(" ")}`, "/bin/sh", protectedDirs, process.platform, deny, opts)]

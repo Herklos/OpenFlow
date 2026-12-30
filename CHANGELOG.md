@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
+
 ## 0.24.0 - 2026-12-30
 
 ### Added

@@ -2,10 +2,12 @@
 // writes are gesture files in .flows/inbox/ that the process holding .flows/.lock applies.
 import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { boardRoot } from "../root.ts"
-import { writesProtected } from "../sandbox.ts"
+import { fileToolPaths, FILE_TOOLS, FILE_READ_TOOLS, writesProtected } from "../sandbox.ts"
+import { privatePaths } from "./connect/secrets.ts"
 import { loadConfig, loadFlows } from "./def/index.ts"
+import { leadsInto } from "./files/real.ts"
 import { gatewayHooks } from "./gateway/hooks.ts"
 import { shellHooks } from "./gateway/shell.ts"
 import { writeGesture } from "./host/inbox.ts"
@@ -146,7 +148,13 @@ export default {
 
     await ctx.tool.hook("execute.before", (e: any) => {
       if (!existsSync(flowsDir)) return
-      if (writesProtected(locationDir, [flowsDir, join(locationDir, ".flows")], e.tool, e.input))
+      const paths = fileToolPaths(e.input).map((p) => resolve(locationDir, p))
+      if (FILE_READ_TOOLS.has(e.tool)) {
+        // A search looks below its folder, so `.flows/state` is refused with what it holds; elsewhere hidden folders are passed over.
+        const shut = [...privatePaths(root), ...(e.tool === "read" ? [] : [join(flowsDir, "state")])]
+        const { include, glob } = (e.input ?? {}) as Record<string, unknown>
+        if ([include, glob].some((one) => typeof one === "string" && /\.flows\/(\*|state)|phones\.json/.test(one)) || (e.tool === "grep" && paths.some((p) => leadsInto(flowsDir, [p]) && leadsInto(p, [flowsDir]))) || paths.some((p) => leadsInto(p, shut))) throw refusal("protected_path", "This file is private to the person who runs OpenFlow.")
+      } else if (writesProtected(locationDir, [flowsDir, join(locationDir, ".flows")], e.tool, e.input) || (FILE_TOOLS.has(e.tool) && paths.some((p) => leadsInto(p, [flowsDir, join(locationDir, ".flows")]))))
         throw refusal("protected_path", ".flows/ changes only through flow_* tools and by people.")
     })
 
