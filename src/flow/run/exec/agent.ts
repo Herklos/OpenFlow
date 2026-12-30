@@ -147,7 +147,9 @@ const fresh = (job: AgentJob, built: ReturnType<typeof buildPrompt>) =>
 const next = (job: AgentJob) => (job.resume ? mask([goOnText(job.resume, job.turn ? { ...job.node, output: undefined } : job.node, outputContract), job.turn?.next].filter(Boolean).join("\n\n")) : job.turn && mask(job.turn.next))
 
 function writePrompt(job: AgentJob, dir: string, built: ReturnType<typeof buildPrompt>) {
-  writeFileSync(join(dir, "prompt.md"), (job.session && next(job)) || fresh(job, built))
+  // A continued session is sent the role again as well.
+  const parts = [built.system && `## System\n\n${built.system}\n\n## Prompt`, (job.session && next(job)) || fresh(job, built)]
+  writeFileSync(join(dir, "prompt.md"), parts.filter(Boolean).join("\n\n"))
 }
 
 async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { rmSync } from "node:fs"
+import { readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { loadConfig, loadFlow } from "../../../src/flow/def/index.ts"
@@ -40,6 +40,9 @@ test("a role fills the node, the node wins, and the run keeps what the role said
   assert.equal(first.env.A, "base")
   assert.equal(first.env.B, "editor")
   assert.equal(first.system, "Write {{ plainly }}.\n\nCut what is not needed.\n\nAbout f.")
+  // What the model was told is all in one file, the role included.
+  const kept = readFileSync(join(p.root, ".flows/runs", id, "nodes/write/1/prompt.md"), "utf8")
+  assert.ok(kept.startsWith(`## System\n\n${first.system}\n\n## Prompt\n\nWrite it`), kept)
   const node = engine.get(id)!.def.nodes.find((n) => n.id === "write")!
   assert.ok(node.type === "agent")
   assert.deepEqual(node.fallback_models, ["acme/slow", "spare/model"])
