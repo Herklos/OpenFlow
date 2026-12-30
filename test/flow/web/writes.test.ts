@@ -104,7 +104,7 @@ test("with no host a gesture is queued once per click", async () => {
   const start = { gesture: { type: "start", flow: "hosted", inputs: { topic: "tea" } }, click_id: "click-0001" }
   const [a, b] = await Promise.all([send(start), send(start)])
   assert.equal(a.json.queued, true)
-  assert.match(a.json.run, /^r-\d{8}-\d{6}-[0-9a-f]{4}$/)
+  assert.match(a.json.run, /^r-\d{8}-\d{6}-[0-9a-f]{8}$/)
   assert.deepEqual(b.json, a.json)
   assert.equal(inbox(p.root).length, 1)
   assert.equal((await send({ ...start, gesture: { type: "pause", run: "r-1" } })).status, 409)

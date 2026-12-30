@@ -77,8 +77,8 @@ export function newRunId(now: Date, random: string): string {
   return `r-${s.slice(0, 8)}-${s.slice(9, 15)}-${random}`
 }
 
-/** An id no run has: two that start in one second can draw the same four digits, and would share a journal. */
-export function freeRunId(root: string, now: Date, draw = () => randomBytes(2).toString("hex")): string {
+/** An id no run has: two that start in one second can draw the same digits, and would share a journal. */
+export function freeRunId(root: string, now: Date, draw = () => randomBytes(4).toString("hex")): string {
   for (;;) {
     const id = newRunId(now, draw())
     if (!existsSync(runDir(root, id))) return id

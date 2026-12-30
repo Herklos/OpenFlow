@@ -1,6 +1,5 @@
 // The only OpenFlow file that opencode loads. It never runs the engine: reads go through the files under .flows/,
 // writes are gesture files in .flows/inbox/ that the process holding .flows/.lock applies.
-import { randomBytes } from "node:crypto"
 import { existsSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { boardRoot } from "../root.ts"
@@ -10,7 +9,7 @@ import { loadConfig, loadFlows } from "./def/index.ts"
 import { leadsInto } from "./files/real.ts"
 import { gatewayHooks } from "./gateway/hooks.ts"
 import { shellHooks } from "./gateway/shell.ts"
-import { writeGesture } from "./host/inbox.ts"
+import { newId, writeGesture } from "./host/inbox.ts"
 import { listRuns, readRun } from "./run/index.ts"
 import type { RunState } from "./types.ts"
 import { createRunIndex } from "./web/runs.ts"
@@ -19,19 +18,14 @@ const str = (description: string) => ({ type: "string", description })
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties, required, additionalProperties: false })
 const refusal = (error: string, message: string) => new Error(JSON.stringify({ error, message }))
 
-const runId = () => {
-  const stamp = new Date().toISOString().replace(/[-:]/g, "")
-  return `r-${stamp.slice(0, 8)}-${stamp.slice(9, 15)}-${randomBytes(2).toString("hex")}`
-}
-
 const brief = (run: RunState) => ({ id: run.id, flow: run.flow, title: run.title, status: run.status, created_at: run.created_at, ended_at: run.ended_at })
 
 const needs = (run: RunState) => Object.values(run.nodes).filter((n) => n.status === "waiting" && n.request)
   .map((n) => ({ run: run.id, flow: run.flow, node: n.id, kind: n.request!.kind, prompt: n.request!.prompt, options: n.request!.options, fields: n.request!.fields, since: n.request!.since }))
 
 function findRun(root: string, id: string): RunState {
-  // The id becomes a path: only the documented shape is read.
-  const run = /^r-\d{8}-\d{6}-[0-9a-f]{4}$/.test(id) ? readRun(root, id) : undefined
+  // The id becomes a path: only the documented shape is read. Runs of earlier versions have four digits at the end.
+  const run = /^r-\d{8}-\d{6}-(?:[0-9a-f]{4}|[0-9a-f]{8})$/.test(id) ? readRun(root, id) : undefined
   if (!run) throw refusal("unknown_run", `no run ${id}`)
   return run
 }
@@ -101,7 +95,7 @@ export default {
           if (!found) throw refusal("unknown_flow", `no flow ${i.flow}`)
           const errors = found.problems.filter((p) => p.severity === "error")
           if (errors.length) throw refusal("invalid_flow", errors.map((p) => `${p.path}: ${p.message}`).join("; "))
-          const run = runId()
+          const run = newId()
           writeGesture(root, { type: "start", flow: i.flow, inputs: i.inputs ?? {}, run, ...(i.title ? { title: i.title } : {}), trigger: "agent" })
           return { queued: true, run, note: "The host starts it when it reads .flows/inbox/. Check with flow_status." }
         },

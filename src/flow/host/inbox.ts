@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto"
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Applied } from "../run/index.ts"
+import { newRunId } from "../run/live.ts"
 import { isEvalGesture, readEvalGesture } from "../evals/gesture.ts"
 import type { EvalGesture } from "../evals/types.ts"
 import type { Gesture } from "../types.ts"
@@ -20,10 +21,8 @@ export const inboxDir = (root: string) => join(root, ".flows", "inbox")
 export const resultsDir = (root: string) => join(inboxDir(root), "results")
 export const rejectedDir = (root: string) => join(inboxDir(root), "rejected")
 
-export const newId = (now: Date = new Date()) => {
-  const stamp = now.toISOString().replace(/[-:]/g, "")
-  return `r-${stamp.slice(0, 8)}-${stamp.slice(9, 15)}-${randomBytes(2).toString("hex")}`
-}
+/** Whoever sends a start names its run before the engine has seen it, so nothing can be asked whether the id is free: eight digits, where four gave two of a burst the same one, and the second was taken for the first sent again. */
+export const newId = (now: Date = new Date()) => newRunId(now, randomBytes(4).toString("hex"))
 
 function publish(dir: string, name: string, text: string) {
   mkdirSync(dir, { recursive: true })

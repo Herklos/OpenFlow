@@ -8,6 +8,8 @@
 - `docs/THREAT_MODEL.md` covers OpenFlow: what threatens a project, what stops it, which test shows it, and what is not defended.
 
 ### Fixed
+- When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
+- The agent tool `flow_status` said that a run a trigger had started did not exist.
 - `sum`, `avg`, `sum_of`, `totals` and the figures of a screen add decimals as they are written: `sum([0.1, 0.2])` is `0.3`, so the two sides of an account can be compared. `totals` keeps the three decimals of currencies that have them.
 - A kind with more than 1,000 records showed its oldest and called them the newest. The page now has the newest, a board the newest 100 of each column with the true count, and a calendar every record of the weeks shown.
 - `prompt.md` of a run, and `openflow log --prompt`, start with the role and the `system` text the model was given.
