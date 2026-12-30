@@ -118,6 +118,14 @@ test("status without a run says how the project stands, runs takes a limit, and 
   assert.match(p.cli(["show", many]).err, new RegExp(`${many} is a run, not a flow: openflow status ${many}`))
 })
 
+test("status shows a few lines of what a step printed, and all of the outputs a flow names", (t) => {
+  const p = project(t, { loud: 'version: 1\nnodes:\n  a: { type: set, values: { list: "{{ range(4000) }}" } }\n', named: 'version: 1\nnodes:\n  a: { type: set, values: { list: "{{ range(400) }}" } }\noutputs: { all: "{{ nodes.a.output.list }}" }\n' })
+  const loud = p.cli(["status", runIdOf(p.cli(["run", "loud"]).out)]).out
+  assert.match(loud, /outputs:\n {2}a: \{"list":\[0,1,2/)
+  assert.ok(loud.length < 1_000, `${loud.length} characters`)
+  assert.match(p.cli(["status", runIdOf(p.cli(["run", "named"]).out)]).out, /outputs: \{[\s\S]*399\n/)
+})
+
 test("the model a mock stands in for is not shown as the one that answered", (t) => {
   const p = project(t, { f: "version: 1\nnodes:\n  a: { type: agent, provider: mock, model: acme/large, prompt: hi }\n" })
   const id = runIdOf(p.cli(["run", "f"]).out)

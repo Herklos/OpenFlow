@@ -7,7 +7,7 @@ defaults:
   # The tests start sandboxes, browsers and servers of their own.
   script: { sandbox: false, timeout: 10m, on_interrupt: rerun }
 nodes:
-  types: { type: script, run: npx tsc -p tsconfig.src.json && npx tsc -p apps/openflow/tsconfig.json --noEmit }
+  types: { type: script, run: npm run -s typecheck }
   size: { type: script, run: npm run -s lint }
   folders:
     type: script

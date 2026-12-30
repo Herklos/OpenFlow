@@ -151,6 +151,10 @@ After 0.24.0 the whole program was used again, on Linux with the mock provider: 
 | `status` without a run was an error, a list of 1,000 runs was one line, a misspelled input had no hint | Trial and error | The state of the project, three names and a count, the name that is close |
 | No test ran by itself | A test that failed on a Mac was seen after the release | Every push, on both systems |
 | The threat model was OpenBoard's | Nobody could look up what protects a webhook, a pack or a secret | A part for OpenFlow |
+| `status` of an ended run printed all that its steps printed | The 40 test folders of `gate` gave 287 KB on the screen | A few lines of each, all of it with `log` and `--json` |
+| A step over a list says nothing while it runs in `openflow run` | Six minutes of silence, though `status` knows that 30 of 40 are done | Open: say it from time to time |
+| The lines of a list of scripts are shown as `{"stdout":"TAP version 13…` | Nobody can read which folder passed | Open: the words of the script, with the name of the item |
+| `gate` checks OpenFlow only | A size limit of OpenBoard's page and a script of the release broke, and only the whole suite saw it | Open: an input that runs the whole suite in parts |
 
 ## The plan by area
 

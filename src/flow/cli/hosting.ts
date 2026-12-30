@@ -82,7 +82,7 @@ function short(value: Json): string[] {
 }
 
 /** Without `outputs:` a run gives what its end nodes made, under their names. */
-function ending(run: RunState): string[] {
+export function ending(run: RunState): string[] {
   if (run.def.outputs) return run.outputs === undefined ? [] : [JSON.stringify(run.outputs, null, 2)]
   return Object.entries((run.outputs ?? {}) as Record<string, Json>).flatMap(([node, output]) => {
     const lines = output === null ? [] : short(output)

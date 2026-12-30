@@ -22,7 +22,7 @@ import { shownLines } from "./artifacts/shown.ts"
 import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, filled, findRun, headline, oneLine, questionLines, parse, projectConfig, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
-import { decideCommand } from "./hosting.ts"
+import { decideCommand, ending } from "./hosting.ts"
 import { projectStatus } from "./ops/project.ts"
 import { awaitsWords, heldWords } from "../run/state/held.ts"
 import { acceptable } from "../run/items/onward.ts"
@@ -142,7 +142,9 @@ export const status: Command = (context, argv) => {
   if (run.pause?.message) context.out(`paused: ${oneLine(run.pause.message, 500)}`)
   if (run.error) context.out(`error: ${oneLine(run.error.message, 500)}`)
   if (run.note) context.out(`note: ${oneLine(run.note, 500)}`)
-  if (run.outputs !== undefined) context.out(`outputs: ${JSON.stringify(run.outputs, null, 2)}`)
+  // What the steps printed can be a whole log: a few lines of it here, all of it with `log` and `--json`.
+  const made = run.outputs === undefined ? [] : ending(run)
+  if (made.length) context.out(run.def.outputs ? `outputs: ${made[0]}` : ["outputs:", ...made.map((line) => `  ${line}`)].join("\n"))
   const next = ways(root, run, needs)
   if (next.length) context.out(["next:", ...next.map((line) => `  ${line}`)].join("\n"))
   return 0
