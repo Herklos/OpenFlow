@@ -21,7 +21,7 @@ test("added packs come first, and a search looks at flows and records too", () =
 })
 
 test("a plan counts its files and names the ones in the way", () => {
-  const plan = { name: "x", version: "1.0.0", installed: null, deletes: [], conflicts: [], triggers: [], actions: [], files: [{ path: "a", state: "new" }, { path: "b", state: "same" }, { path: "c", state: "changed" }] } satisfies PackPlanPayload
+  const plan = { name: "x", version: "1.0.0", installed: null, also: [], deletes: [], conflicts: [], triggers: [], actions: [], files: [{ path: "a", state: "new" }, { path: "b", state: "same" }, { path: "c", state: "changed" }] } satisfies PackPlanPayload
   assert.equal(filesText(plan), "1 new file, 1 already there")
   assert.deepEqual(inTheWay(plan), ["c"])
   assert.deepEqual(missing(pack("x", { needs: [{ kind: "secret", name: "KEY", ok: false, note: "" }] })).length, 1)

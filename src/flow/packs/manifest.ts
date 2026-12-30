@@ -13,7 +13,7 @@ const NEEDS = ["connections", "secrets", "scripts", "models"] as const
 const PART = /^[A-Za-z0-9_][A-Za-z0-9._ -]*$/
 
 export type Needs = Record<(typeof NEEDS)[number], string[]>
-export type Manifest = { name: string; version: string; title: string; description: string; field: string; needs: Needs; /** Built-in kinds (templates/kinds/) its files link to. */ needs_kinds: string[] }
+export type Manifest = { name: string; version: string; title: string; description: string; field: string; needs: Needs; /** Built-in kinds (templates/kinds/) its files link to. */ needs_kinds: string[]; /** Built-in packs whose kinds, flows or screens its files use. */ needs_packs: string[] }
 /** `files` is keyed by the path under .flows/. */
 export type Pack = { manifest: Manifest; files: Map<string, Buffer>; ignored: string[]; /** What was fetched, when it came from git. */ commit?: string }
 
@@ -27,7 +27,7 @@ export function parseManifest(source: string): Manifest {
   const problems = new Problems()
   const raw = readYaml(problems, source) ?? {}
   const top = new Reader(problems, "", raw)
-  knownKeys(problems, "", raw, ["name", "version", "title", "description", "field", "needs", "needs_kinds"])
+  knownKeys(problems, "", raw, ["name", "version", "title", "description", "field", "needs", "needs_kinds", "needs_packs"])
   const text = (key: string) => {
     const value = top.string(key)
     if (!value?.trim()) problems.error(key, "is required, a line of text")
@@ -44,10 +44,12 @@ export function parseManifest(source: string): Manifest {
   }
   const needs_kinds = top.strings("needs_kinds") ?? []
   needs_kinds.forEach((item, i) => { if (!PACK_NAME.test(item)) problems.error(at("needs_kinds", i), "must be the name of a built-in kind, such as contact") })
+  const needs_packs = top.strings("needs_packs") ?? []
+  needs_packs.forEach((item, i) => { if (!PACK_NAME.test(item)) problems.error(at("needs_packs", i), "must be the name of a built-in pack, such as finance") })
   problems.place()
   const errors = problems.list.filter((p) => p.severity === "error")
   if (errors.length) throw new PackError(errors.map((p) => `pack.yaml${p.line === undefined ? "" : `:${p.line}:${p.column}`}: ${p.path ? `${p.path}: ` : ""}${p.message}`).join("\n"))
-  return { name, version, title, description, field, needs, needs_kinds }
+  return { name, version, title, description, field, needs, needs_kinds, needs_packs }
 }
 
 export function readPack(dir: string): Pack {

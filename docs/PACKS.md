@@ -29,6 +29,7 @@ title: Finance
 description: One or two sentences that say what a person still decides.
 field: finance
 needs_kinds: [contact]   # optional: built-in kinds its files link to
+needs_packs: [finance]   # optional: built-in packs whose kinds, flows or screens its files use
 needs:                   # each optional; names only
   models: [writer]       # roles of `models:` in config.yaml
   connections: []        # names under `connections:`
@@ -37,6 +38,8 @@ needs:                   # each optional; names only
 ```
 
 `needs_kinds` names kind files that openflow ships (`contact`: name, organisation, email, phone, address, language, kept `1095d`). `init --pack`, `add` and `packs update` write `.flows/kinds/contact.yaml` when the project has no kind of that name, once. From then on it is the project's: no pack owns it, and removing a pack leaves it. A pack links to it with an optional field (`person: { type: link, kind: contact }`).
+
+`needs_packs` names built-in packs, also for a pack from a folder or git. `add`, `init --pack` and `packs update` install a missing one first, with the ones it needs itself, all or nothing; an installed one stays as it is, whatever its version. A circle or an unknown name is an error. While the pack is installed, those it needs cannot be removed. Do not write their files again: the same path with other content is a conflict.
 
 ## Rules
 

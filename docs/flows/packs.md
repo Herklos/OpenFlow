@@ -2,7 +2,7 @@
 
 Installing, updating and removing a field of work. How to write one is in [PACKS.md](../PACKS.md). Part of the [reference](../FLOWS.md).
 
-A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ roles/ scripts/ tests/ knowledge/`, which go to the same paths under `.flows/`. Writing one: docs/PACKS.md.
+A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ roles/ scripts/ tests/ knowledge/`, which go to the same paths under `.flows/`. `needs_packs: [finance]` (optional) names built-in packs it builds on. Writing one: docs/PACKS.md.
 
 | Command | Does |
 | --- | --- |
@@ -29,8 +29,9 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 - Before anything is written, `add` lists the files, what the pack needs and whether the project has it, its scripts, and what its flows start by themselves or run. Then it asks; without a terminal it needs `--yes`. Nothing from a pack runs at install.
 - A file that is there with other content is a conflict: all are listed and nothing is written, unless `--replace <path>` names each.
 - `update` replaces a file only when it is as the pack wrote it. For one you changed, the new version of a changed file is written beside it as `<file>.new`. A file you deleted stays deleted. A file the pack dropped is deleted when unchanged.
+- A pack in `needs_packs` that is not installed is installed in the same go, before the pack that needs it, also by `packs update`: `add` lists what all of them would write, need and start, asks once, and a conflict in any writes nothing. An installed one is left as it is. A circle or a name that is no built-in pack is an error. `packs remove` of a pack that an installed one needs is refused; `packs.lock` keeps `needs_packs` for that, and `openflow packs --json` shows it.
 - Records and runs are never touched.
 - A git address is `https`, `ssh` (also `user@host:path`) or `file`, without a token in it. It is cloned shallow to a temporary folder, with hooks off and no submodules.
 - A pack holds no link, at most 500 files and 10 MB, and writes nothing outside the folders above. Files are not written through a link in the project.
 - A pack is code you take in: a script, a `{run: true}` test or an agent prompt of it acts with your rights once you run it.
-- Web: `GET /api/flow/packs` (each built-in and installed pack with its version, the installed one, how many of its files you changed, what it brings (`flows`, `domains`, `kinds` and `roles`, each `{name, title}`) and needs), `GET /api/flow/packs/:name/plan` (the files, each `new`, `same` or `changed`; conflicts; what starts by itself) and `POST /api/flow/packs/:name` (write mode: add or update; `409 pack_conflicts` with the list, nothing written). The page names built-in packs only, never a folder or an address. A change to a pack sends the `flows` stream event.
+- Web: `GET /api/flow/packs` (each built-in and installed pack with its version, the installed one, how many of its files you changed, what it brings (`flows`, `domains`, `kinds` and `roles`, each `{name, title}`) and needs), `GET /api/flow/packs/:name/plan` (the files, each `new`, `same` or `changed`; conflicts; what starts by itself; `also`, the needed packs it would add, each `{name, title, needs}`, whose files and starts are included) and `POST /api/flow/packs/:name` (write mode: add or update; `409 pack_conflicts` with the list, nothing written). The page names built-in packs only, never a folder or an address. A change to a pack sends the `flows` stream event.

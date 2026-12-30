@@ -335,9 +335,10 @@ export type PacksPayload = { packs: PackRow[] }
 /**
  * GET /api/flow/packs/:name/plan (built-in only): what adding it, or updating it, would do. `changed` is a file
  * that is there with other content. With `conflicts` the POST is refused. `triggers` start by themselves under
- * `openflow up`; `actions` are the commands and outside calls of its flows.
+ * `openflow up`; `actions` are the commands and outside calls of its flows. `also` are the packs it needs that are
+ * missing and would be added with it: files, conflicts, triggers and actions include theirs.
  */
-export type PackPlanPayload = { name: string; version: string; installed: string | null; files: { path: string; state: "new" | "same" | "changed" }[]; deletes: string[]; conflicts: { path: string; why: string }[]; triggers: string[]; actions: string[] }
+export type PackPlanPayload = { name: string; version: string; installed: string | null; also: (PackPart & { needs: PackNeed[] })[]; files: { path: string; state: "new" | "same" | "changed" }[]; deletes: string[]; conflicts: { path: string; why: string }[]; triggers: string[]; actions: string[] }
 /**
  * POST /api/flow/packs/:name (write mode, body {}): adds the built-in pack, or updates it. 409 `pack_conflicts` with
  * `problems` (one per file) and nothing written. In an update a file the person changed stays, and the new one is

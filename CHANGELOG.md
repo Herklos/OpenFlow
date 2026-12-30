@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- A pack can build on another one: `needs_packs: [finance]` in `pack.yaml`. `add`, `init --pack`, `packs update` and the page install a missing one in the same go, and `packs remove` keeps one that is needed.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `openflow status` without a run says how the project stands: the host, what needs you, what is open and what ended last. `openflow runs --limit n`.
 - `docs/THREAT_MODEL.md` covers OpenFlow: what threatens a project, what stops it, which test shows it, and what is not defended.
