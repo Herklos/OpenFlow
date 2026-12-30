@@ -15,7 +15,7 @@ import { RESERVED } from "../../records/fields.ts"
 import { unknownFields } from "../../records/query.ts"
 import { loadKinds } from "../../records/kinds.ts"
 
-const KEYS = {
+export const TRIGGER_KEYS = {
   schedule: ["type", "every", "every_ms", "cron", "inputs"],
   flow: ["type", "flow", "flows", "on", "when", "inputs"],
   git: ["type", "branch", "paths", "inputs"],
@@ -226,7 +226,7 @@ export function parseTriggers(ctx: NodeContext, raw: Json | undefined): Trigger[
       return []
     }
     const known = type as keyof typeof PARSERS
-    knownKeys(problems, path, item, known === "poll" ? POLL_KEYS : KEYS[known])
+    knownKeys(problems, path, item, known === "poll" ? POLL_KEYS : TRIGGER_KEYS[known])
     return [PARSERS[known](ctx, path, new Reader(problems, path, item))]
   })
 }

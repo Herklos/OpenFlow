@@ -9,6 +9,7 @@
 - `openflow add <git address>#v1.2` takes a pack from a tag, branch or commit, `openflow packs update <name> --to v1.3` moves it, and `packs.lock` keeps the commit the files came from. `openflow packs update --diff` shows the lines that would change.
 - A page without a valid key has a field for it, says when the key was replaced, and tells how to get one. **Settings > You** has "Sign out". A page opened through a tunnel with another port says which port to use, where it showed raw data.
 - A refused start that is not wanted can be taken off the list: "Leave it" on the page, `openflow needs --leave <flow>` in the terminal.
+- `openflow schema` gives the JSON Schema of a flow file. With `--write` an editor completes the keys of each step, says what they mean and underlines mistakes.
 - The tests also run on Node 26.
 
 ### Fixed

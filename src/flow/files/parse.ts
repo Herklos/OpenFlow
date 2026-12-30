@@ -11,9 +11,9 @@ import { LANG, LANG_HINT, READ_DOCS, WRITE_DOCS } from "./convert/programs.ts"
 import { columns } from "./table/columns.ts"
 
 export const FILE_KEYS = ["action", "path", "glob", "format", "content", "to", "columns", "header", "delimiter", "worktree_of", "output", "template", "required", "lang", "ocr"]
-const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move", "copy"]
+export const ACTIONS: readonly FileAction[] = ["read", "write", "append", "list", "move", "copy"]
 // A format read or written by code of its own lives in a subfolder of files/ and is listed here and in EXTENSIONS.
-const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "pdf", "docx", "xlsx", "odt", "image", "html", "eml", "ics"]
+export const FORMATS: readonly FileFormat[] = ["text", "json", "yaml", "csv", "markdown", "pdf", "docx", "xlsx", "odt", "image", "html", "eml", "ics"]
 const BINARY: readonly FileFormat[] = [...READ_DOCS, "image"]
 export const isReadDoc = (format: FileFormat): format is (typeof READ_DOCS)[number] | "image" => BINARY.includes(format)
 export const isWriteDoc = (format: FileFormat): format is (typeof WRITE_DOCS)[number] => (WRITE_DOCS as readonly string[]).includes(format)

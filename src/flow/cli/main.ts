@@ -31,6 +31,7 @@ import { log, needs, runs, status, verify } from "./runs.ts"
 import { up, web } from "./serve.ts"
 import { say, talk } from "../talk/cli.ts"
 import { roles } from "../roles/cli.ts"
+import { schema } from "../schema/cli.ts"
 import { stats } from "./stats.ts"
 import { test } from "./test.ts"
 
@@ -42,6 +43,7 @@ const COMMANDS: Record<string, Entry> = {
   packs: { run: packs, usage: USAGE.packs, summary: "The built-in and installed packs; update or remove one." },
   new: { run: create, usage: USAGE.new, summary: "Write a commented flow, a copy of one, or a record kind (--kind)." },
   validate: { run: validate, usage: USAGE.validate, summary: "Check flows; problems are printed as file:line:column." },
+  schema: { run: schema, usage: USAGE.schema, summary: "The JSON Schema of a flow file, for editors that complete keys and underline mistakes." },
   list: { run: list, usage: USAGE.list, summary: "The flows, their required inputs, triggers and last run." },
   show: { run: show, usage: USAGE.show, summary: "The nodes and edges of a flow, or a Mermaid graph; with a run and a node, the files of its question." },
   test: { run: test, usage: USAGE.test, summary: "Run the test cases of the flows, with no model." },
@@ -93,7 +95,7 @@ const COMMANDS: Record<string, Entry> = {
 /** By what a person wants to do, the most used first. */
 const GROUPS: [string, string[]][] = [
   ["start", ["init", "up", "doctor", "web"]],
-  ["write", ["new", "validate", "test", "eval", "list", "show", "roles"]],
+  ["write", ["new", "validate", "schema", "test", "eval", "list", "show", "roles"]],
   ["run", ["run", "cancel", "pause", "resume", "retry"]],
   ["answer", ["needs", "decide", "talk", "say", "people", "phone", "rules", "digest"]],
   ["look", ["status", "log", "runs", "files", "stats", "domains", "domain", "board", "verify"]],

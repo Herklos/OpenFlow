@@ -10,7 +10,7 @@ import { MAX_NOTE } from "./log.ts"
 import { sortProblem, unknownFields } from "./query.ts"
 
 export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "key", "text", "where", "sort", "limit", "required", "add", "with"]
-const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete", "note", "duplicates", "merge", "ignore"]
+export const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete", "note", "duplicates", "merge", "ignore"]
 const USED: Record<RecordAction, string[]> = { create: ["fields", "body", "key"], update: ["record", "fields", "body", "add"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"], duplicates: ["limit"], merge: ["record", "with"], ignore: ["record", "with"] }
 
 const literal = (value: Json) => !JSON.stringify(value).includes("{{")

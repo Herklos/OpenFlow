@@ -530,6 +530,7 @@ cases:
 
 ```sh
 openflow validate            # problems as file:line:column
+openflow schema --write      # your editor completes keys and underlines mistakes
 openflow test triage         # also lists the edges no case took
 openflow eval                # compare models and prompts on your own cases (paid)
 ```
