@@ -17,6 +17,7 @@
 - When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
 - `openflow retry --accept` was refused while a host was running.
 - A changed record that is not committed no longer stops the merge of `build-task` or the checks of `release`. Changes to other files still do.
+- The check of `build-task` could pass on files that were not in the commit that is reviewed and merged. It now fails and names them when tracked files, or new files git does not ignore, differ from the commit as it starts, or when someone else changes them while it runs. A check may still write such files itself: it then runs a second time, in a copy, to see which are its own.
 - The journal of a run says who cancelled, paused, resumed or retried it, and `status` and the page who cancelled it.
 - A webhook call that is refused says why in the log of the host: no such flow, a flow with errors, no webhook trigger, a secret that is not set, or a signature that does not fit. It blamed the signature for most of them. The caller still learns nothing.
 - A chain of `record` triggers stopped after eight starts whatever the work was, so a list of tasks that make each other ready came to a halt. Eight now counts the starts for the same record; flows that go round in a circle, or keep making new records, stop as before, also when a flow they call does the writing.

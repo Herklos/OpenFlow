@@ -166,12 +166,12 @@ Then two releases of seven tasks each were run as a chain of flows, with a stand
 | `openflow run` in a worktree ran the main checkout | A check that said nothing of the worktree it was started in | `run`, `up` and `web` say so |
 | The map of a domain left out `record` triggers | Flows that make up one line were drawn apart | A line for each kind that is handed on |
 | A test of the scripts took a setting from the run it was tested by | It failed only inside `build-task` | It has its own |
+| The check ran on the files of the worktree, the merge takes the commit | A file changed after the commit step was tested and was not in what was merged | The check of `build-task` fails and names the files; those the check writes itself do not count |
 
 Found by the same work and still open:
 
 | Gap | What it costs |
 | --- | --- |
-| The check runs on the files of the worktree, the merge takes the commit | A file changed after the commit step is tested and is not in what is merged. It happened once, and only a look at the commit showed it |
 | `independent_of` believes the model named in the config | A `command` provider with one program behind both names passes as two families, and `status` names models that did not answer |
 | A step cannot be handed to a person or an agent that is already at work: it took a command provider that waits for a file | A script for each project |
 | The commit message is the first 72 characters of the task | A longer first line is cut in the middle of a word |
