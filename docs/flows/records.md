@@ -33,7 +33,7 @@ Only the host writes them: through a `record` node, or through the `record` gest
 
 | `action` | Keys | Output |
 | --- | --- | --- |
-| `create` | `fields`, `body`, `key` | the record; with `key` also `created` |
+| `create` | `fields`, `body`, `key`, `where` | the record; with `key` also `created` |
 | `update` | `record`, `fields`, `body`, `add` | the record; `fields` are merged, a written `null` removes one, a template that gives nothing changes nothing |
 | `get` | `record`, `required` | the record, or `null` when there is none (an empty id too); with `required: true` a missing one fails with `unknown_record` |
 | `find` | `where`, `sort`, `limit` (100) | a list |
@@ -74,6 +74,14 @@ The `party` of all bookings of one sitting, those with a status in `except` left
 
 `create` with `key: <field>` (one that `fields` gives, or `title`) looks for a record with the same value, text compared without case or surrounding space. When there is one it is updated as `update` does, with every other field given (a `status` among them too), and `created` is false; the key field stays as written there. Else one is made and `created` is true. An empty key fails the node. When several records have it the oldest is updated and the node's log names the others.
 
+With `where` (with `key` only; an expression as for `find`), only the records that fit are looked at, so that a repeat joins the record that is still open and leaves one that is over as it is. When none fits, a new one is made. The look-up and the write are under one lock, so two runs at the same moment make one record.
+
+```yaml
+- { id: alert, type: record, action: create, kind: incident, key: about, where: "record.status != 'closed'", fields: { title: "{{ inputs.text }}", about: "{{ gist(inputs.text) }}" } }
+```
+
+A node run again after a crash or by `retry` takes the record it made or joined before, also when that record no longer fits `where`. A join is kept for this as a `joined` line of the record's history, which is not shown.
+
 `record` is the id of the record (`id` names the node). `title` and `status` are set among `fields`. `create` makes one record per run, node and item: the file's `source` keeps them with the visit. A node that runs again after a crash returns the same record. A node run again by `retry` updates the record it made before with the new values (what the node does not give, such as a status a person set, stays), found by its item index. A loop edge of the flow is different: each round it sends the work back, `create` makes a new record. A subflow run again for the same node of its parent (a retry) updates what it made before: the record's `source` keeps the calls that led there as `via`. A loop edge of the parent makes new ones. A value that does not fit fails the node without retrying. `where` sees `record.id|title|status|body|created_at|updated_at` and each field as `record.<name>`, and under `for_each` also `item`. `sort` is a name, or `-name` for the other way round; records without the value come last.
 
 ### Records that come round
@@ -93,7 +101,7 @@ A `records` calendar screen whose `date_field` is `repeat.from` has one row for 
 
 ### Notes and history
 
-`.flows/records/<kind>/<id>.log.jsonl` is the history of a record, in git beside it. It is only appended to, one JSON line per entry: `{at, by, type, changes?, text?}`, where `type` is `created`, `changed` or `note`, `by` is the run id, the id of a person or `owner`, and `changes` is `{<field, title, status or body>: [before, after]}`. A value over 200 characters is cut (a list keeps whole items and ends in `…`), and the body is only named. The entry is written after the record, so a crash can lose an entry and never a change. Writing the same values again adds nothing. A line that cannot be read is skipped with a warning (`records check`, `record log`, the page of the record). A log that is a link or larger than 10 MB is neither read nor written. A record without a log, or changed by hand, still shows from its front matter when it was made and last changed. Deleting a record deletes its history; an id is used again only when both files are gone.
+`.flows/records/<kind>/<id>.log.jsonl` is the history of a record, in git beside it. It is only appended to, one JSON line per entry: `{at, by, type, changes?, text?}`, where `type` is `created`, `changed`, `note` or `joined` (see `create` with `where`), `by` is the run id, the id of a person or `owner`, and `changes` is `{<field, title, status or body>: [before, after]}`. A value over 200 characters is cut (a list keeps whole items and ends in `…`), and the body is only named. The entry is written after the record, so a crash can lose an entry and never a change. Writing the same values again adds nothing. A line that cannot be read is skipped with a warning (`records check`, `record log`, the page of the record). A log that is a link or larger than 10 MB is neither read nor written. A record without a log, or changed by hand, still shows from its front matter when it was made and last changed. Deleting a record deletes its history; an id is used again only when both files are gone.
 
 A note is Markdown of at most 10,000 characters. It does not touch the record file, takes no `base` and never conflicts: the `record` gesture with `action: note`, `kind`, `id` and `text`, `openflow record note <id> "text"`, or a node:
 
