@@ -16,10 +16,13 @@ export const nameOf = (people: People | undefined, id: string) => (people && Obj
 
 export const approvalsOf = (option: HumanOption | undefined) => option?.approvals ?? 1
 
-/** Who may answer: undefined is anyone. Where the names leave nobody (one is misspelled, or `except` takes out the only one), those who manage step in. */
+/** Written as `assignee`, this opens a question to everybody. */
+export const ANYONE = "anyone"
+
+/** Who may answer: undefined is anyone. Where the names leave nobody (the field they come from is empty, one is misspelled, or `except` takes out the only one), those who manage step in. */
 export function answerers(people: People | undefined, request: Pick<HumanRequest, "assignee" | "except">): string[] | undefined {
   if (!people) return
-  const given = !!request.assignee?.trim()
+  const given = request.assignee !== undefined
   const not = named(people, request.except)
   if (!given && !not.length) return
   const left = (ids: string[]) => ids.filter((id) => !not.includes(id))
@@ -42,7 +45,7 @@ export function refused(people: People | undefined, request: HumanRequest, by: s
   // Written by the owner of the project: a rule and a due date stand for no person.
   if (by === "rule" || by === "due" || by === "gateway") return
   const may = answerers(people, request)
-  if (may && !may.length) return { error: "not_yours", message: `nobody may answer this: ${[request.assignee ? `it is for "${request.assignee}"` : "", request.except ? `not for "${request.except}"` : ""].filter(Boolean).join(", ")}, and nobody else has \`manage: true\`. Change \`people\` in .flows/config.yaml` }
+  if (may && !may.length) return { error: "not_yours", message: `nobody may answer this: ${[request.assignee ? `it is for "${request.assignee}"` : request.assignee === undefined ? "" : "it names nobody", request.except ? `not for "${request.except}"` : ""].filter(Boolean).join(", ")}, and nobody else has \`manage: true\`. Change \`people\` in .flows/config.yaml` }
   if (may && !person) return { error: "sign_in", message: `this question is for ${listed(may.map((id) => nameOf(people, id)))}, and OpenFlow does not know who you are: openflow people says how` }
   if (may && !may.includes(person!)) return { error: "not_yours", message: `${nameOf(people, person!)} may not answer this: it is for ${listed(may.map((id) => nameOf(people, id)))}` }
   if (many > 1 && request.approvals?.some((a) => a.by === person && a.choice === option!.id)) return { error: "already_approved", message: `${nameOf(people, person!)} has already chosen "${option!.id}": it needs ${many} different people` }

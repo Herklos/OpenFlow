@@ -78,6 +78,7 @@ test("who asked does not approve, and the run knows who started it", async () =>
   const p = project({
     pay: PAY,
     own: `version: 1\nnodes:\n  approve: { type: human, prompt: ok?, except: "{{ run.by }}" }\n`,
+    both: `version: 1\ninputs: { who: { type: string, default: "" } }\nnodes:\n  approve: { type: human, prompt: ok?, except: "{{ inputs.who }}, {{ run.by }}" }\n`,
     plain: `version: 1\nnodes:\n  approve: { type: human, prompt: ok?, assignee: Zoe }\n`,
   }, PEOPLE)
   const e = await p.engine()
@@ -86,6 +87,14 @@ test("who asked does not approve, and the run knows who started it", async () =>
   assert.ok(own.ok)
   assert.equal(error(await ask(e, own.run!, "ben", "approve")), "not_yours")
   assert.equal(error(await ask(e, own.run!, "cam", "approve")), "ok")
+  // As the packs write it: the one who is named, and the one who typed it.
+  for (const [by, who] of [["ben", "cam"], ["cam", "ben"]] as const) {
+    const both = await e.apply({ type: "start", flow: "both", inputs: { who }, by })
+    assert.equal(error(await ask(e, both.run!, "cam", "approve")), "not_yours")
+    assert.equal(error(await ask(e, both.run!, "ben", "approve")), "not_yours")
+    assert.equal(error(await ask(e, both.run!, "ana", "approve")), "ok")
+  }
+  assert.equal(error(await ask(e, await start(e, "both"), "cam", "approve")), "ok")
   // A name that nobody has does not open the question to everybody.
   assert.equal(error(await ask(e, await start(e, "plain"), undefined, "approve")), "sign_in")
 })
@@ -135,7 +144,11 @@ test("a name that nobody has lets nobody in but those who manage", async () => {
     assert.equal(error(await ask(e, run, "cam", "approve")), "not_yours", name)
     assert.equal(error(await ask(e, run, "ben", "approve")), "ok", name)
   }
-  const free = await start(e, "given", { who: "" })
+  // Nobody named is not everybody asked.
+  const empty = await start(e, "given", { who: "" })
+  assert.equal(error(await ask(e, empty, "cam", "approve")), "not_yours")
+  assert.equal(error(await ask(e, empty, "ben", "approve")), "ok")
+  const free = await start(e, "given", { who: "anyone" })
   assert.equal(error(await ask(e, free, "cam", "approve")), "ok")
   const shut = await ask(e, await start(e, "nobody"), "ben", "approve")
   assert.match(shut.ok ? "" : shut.message, /nobody may answer this: it is for "sales", not for "cam, ben"/)

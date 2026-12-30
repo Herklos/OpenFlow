@@ -4,6 +4,7 @@ import { afterWorkdays, calendarOf } from "../../calendar/work.ts"
 import { DURATION } from "../../def/auto/timing.ts"
 import { parseWhen, timeText } from "../../def/functions/dates.ts"
 import { dayStart, zoneOf } from "../../time/zone.ts"
+import { ANYONE } from "../../people/may.ts"
 import type { HumanNode, HumanRequest, Json, WaitNode } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
 
@@ -38,12 +39,13 @@ function moment(what: "due" | "remind" | "up_to", text: string, scope: Scope, si
 }
 
 export function asked(node: Pick<HumanNode, "assignee" | "except" | "due" | "remind" | "on_due">, scope: Scope, since: string): Pick<HumanRequest, "assignee" | "except" | "due" | "remind" | "on_due"> {
-  const assignee = node.assignee === undefined ? "" : textOf(renderTemplate(node.assignee, scope))
+  // An empty one is kept: a question meant for somebody is not open to all because nobody was named.
+  const assignee = node.assignee === undefined ? undefined : textOf(renderTemplate(node.assignee, scope)).trim()
   const except = node.except === undefined ? "" : textOf(renderTemplate(node.except, scope))
   const due = node.due === undefined ? undefined : moment("due", node.due, scope, since)
   const remind = node.remind === undefined ? undefined : moment("remind", node.remind, scope, since)
   return {
-    ...(assignee ? { assignee } : {}),
+    ...(assignee === undefined || assignee.toLowerCase() === ANYONE ? {} : { assignee }),
     ...(except ? { except } : {}),
     ...(due ? { due } : {}),
     ...(remind ? { remind } : {}),

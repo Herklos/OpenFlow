@@ -20,7 +20,7 @@ nodes:
   ask:
     type: human
     for_each: { items: nodes.due.output, max_parallel: 20 }
-    assignee: "{{ item.fields.who }}"
+    assignee: "{{ or(item.fields.who, 'anyone') }}"
     prompt: |
       {{ item.id }} {{ item.title }}, due {{ day(item.fields.next_on) }}{{ item.fields.who ? ', turn of ' + item.fields.who : '' }}.
     fields:

@@ -106,7 +106,7 @@ ask asks:
 
 $ openflow decide last yes
   goodbye succeeded
-r-20261227-164443-7df3 succeeded
+r-20261227-164443-7df3a19c succeeded
 {
   "said": "Goodbye, Ada"
 }
