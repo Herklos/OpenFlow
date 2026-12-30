@@ -69,10 +69,11 @@
   position: absolute; z-index: 4; right: -11px; top: 50%; margin-top: -11px; width: 22px; height: 22px; padding: 0; display: flex; align-items: center; justify-content: center;
   border-radius: 50%; border: 1.5px solid var(--ink); background: var(--plate); color: var(--ink); cursor: crosshair; opacity: 0;
 }
-.tb .of-add { right: auto; left: 50%; margin-left: -11px; top: auto; bottom: -11px; }
+/* Mostly below the stop: its second line of text comes close to the edge. */
+.tb .of-add { right: auto; left: 50%; margin-left: -11px; top: auto; bottom: -18px; }
 .of-stop-place:hover .of-add, .of-add:focus-visible, .of-stop.selected ~ .of-add { opacity: 1; }
 .of-add:hover { background: var(--ink); color: var(--on-ink); }
-@media (hover: none) { .of-add { opacity: 1; width: 28px; height: 28px; right: -14px; margin-top: -14px; } .tb .of-add { margin-left: -14px; bottom: -14px; right: auto; } }
+@media (hover: none) { .of-add { opacity: 1; width: 28px; height: 28px; right: -14px; margin-top: -14px; } .tb .of-add { margin-left: -14px; bottom: -24px; right: auto; } }
 
 /* Phones zoom by pinching: only Fit stays, out of the way of the stops. */
 @media (max-width: 599px) { .of-stage-tools .of-btn:not(:last-child) { display: none; } }

@@ -97,7 +97,8 @@ export function usePanZoom(content: Size, focus: Spot | undefined, inset: Inset,
     const key = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || (e.target as Element).closest("[data-controls]")) return
       const step: Record<string, [number, number]> = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }
-      const by = e.target === node ? step[e.key] : undefined
+      // The plain arrows walk from stop to stop.
+      const by = e.shiftKey ? step[e.key] : undefined
       const centre = { x: node.clientWidth / 2, y: node.clientHeight / 2 }
       if (by) move2((v) => ({ ...v, x: v.x + by[0], y: v.y + by[1] }))
       else if (e.key === "+" || e.key === "=") move2((v) => zoomAt(v, 1.2, centre))

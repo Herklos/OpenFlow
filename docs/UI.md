@@ -126,7 +126,7 @@ Every screen for a new subject is made of these, so a value or a question looks 
 - A forecast is a guess and says so: "about", "probably". A cap on its way to be reached gets a mark at its row and one sentence above the table; the amounts stay in ink. Nothing is shown with too little history.
 - A refusal goes to the field it is about, with the focus, and under the form only when it is about no field on screen.
 - One moment of motion: when a stop finishes, its outgoing track fills towards the next stop in 400 ms. The running stop has a slow pulse on its mark. Both are off under reduced motion.
-- Everything works by keyboard: arrows walk the graph along the track, Enter opens the inspector, Escape closes it, Delete removes in Edit, `⌘Z` undoes, `⌘S` saves.
+- Everything works by keyboard: arrows walk the graph along the track (with Shift they move the picture), Enter opens the inspector, Escape closes it and goes back to its step (in a field it only leaves the field), Delete removes in Edit, `⌘Z` undoes, `⌘S` saves.
 - Phones: the stage runs top to bottom, the inspector is a sheet, touch targets are 44 px, and Edit supports adding, connecting by choosing a target from a list, and editing fields.
 - An answer carries the time of the question it was read from. When the question changed, the form starts again and says so, and nothing is sent.
 - An error under a field goes as soon as the field is typed in. A comma before one or two digits is a decimal point.

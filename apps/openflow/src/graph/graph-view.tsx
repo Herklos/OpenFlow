@@ -3,8 +3,9 @@ import { useViewport } from "../../../openboard/src/theme"
 import { placeLabels, labelSpot } from "../model/labels.ts"
 import { layoutGraph, type Box } from "../model/layout.ts"
 import { edgeText, edgeTitle } from "../model/node-text.ts"
-import { walk } from "../model/walk.ts"
+import { enter, walk } from "../model/walk.ts"
 import type { StageProps } from "./contract.ts"
+import { stopOf } from "./focus.ts"
 import { StageTools } from "./stage-tools"
 import { Stop } from "./stop"
 import { Track } from "./track"
@@ -60,15 +61,22 @@ export function GraphView({ def, run, marks, selected, onSelect, edit, problems,
 
   const select = (next: StageProps["selected"]) => { if (!gestures.dragged.current) onSelect(next) }
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+    const itself = e.target === e.currentTarget
     const at = (e.target as HTMLElement).dataset.node ?? (selected?.kind === "node" ? selected.id : "")
     if (e.key === "Escape" && selected) { e.preventDefault(); onSelect(null) }
     else if ((e.key === "Delete" || e.key === "Backspace") && edit && selected) { e.preventDefault(); edit.onDelete(selected) }
-    else if (e.key.startsWith("Arrow") && at) {
+    else if (itself && (e.key === "Enter" || e.key.startsWith("Arrow"))) {
+      const first = enter(layout, selected?.kind === "node" ? selected.id : "")
+      e.preventDefault()
+      if (!first) return
+      stopOf(pan.node, first)?.focus()
+      if (e.key === "Enter") onSelect({ kind: "node", id: first })
+    } else if (e.key.startsWith("Arrow") && at) {
       const next = walk(layout, def.edges, at, e.key)
       e.preventDefault()
       if (!next) return
-      pan.node?.querySelector<HTMLElement>(`[data-node="${next}"]`)?.focus()
+      stopOf(pan.node, next)?.focus()
       if (selected) onSelect({ kind: "node", id: next })
     }
   }
@@ -79,7 +87,7 @@ export function GraphView({ def, run, marks, selected, onSelect, edit, problems,
       ref={pan.ref}
       className={`of-stage ${direction}${edit ? " editing" : ""}${gestures.wire ? " wiring" : ""}`}
       role="group"
-      aria-label="Flow graph. Arrow keys walk the track, Enter opens a stop, plus and minus zoom, 0 fits."
+      aria-label="Flow graph. Arrow keys walk the track, with Shift they move the picture, Enter opens a stop, plus and minus zoom, 0 fits."
       tabIndex={0}
       data-testid="graph"
       onKeyDown={onKeyDown}

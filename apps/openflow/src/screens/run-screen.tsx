@@ -9,6 +9,7 @@ import { useNow } from "../api/use-now.ts"
 import { useResource } from "../api/use-resource.ts"
 import { ResendDialog } from "../forms/resend-dialog"
 import { GraphView } from "../graph/graph-view"
+import { focusStop, panelKeys } from "../graph/focus.ts"
 import { elapsed } from "../model/format.ts"
 import { errorText, nodeTitle } from "../model/node-text.ts"
 import { asDrawn, isLive, runActions, type RunAction } from "../model/status.ts"
@@ -121,12 +122,12 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
       <div className="of-split">
         <GraphView def={run.def} run={shown} selected={node ? { kind: "node", id: node.id } : null} onSelect={(next) => setPicked(next?.kind === "node" ? next.id : "")} />
         {side ? (
-          <aside className="of-inspector" aria-label={node ? `Step ${node.id}` : "Run details"}>
+          <aside className="of-inspector" aria-label={node ? `Step ${node.id}` : "Run details"} onKeyDown={node ? panelKeys(node.id, () => setPicked("")) : undefined}>
             {node ? (
               <>
                 <div className="of-inspector-head">
                   <h2>{nodeTitle(node)}</h2>
-                  <Button kind="quiet" small onPress={() => setPicked("")}>Close</Button>
+                  <Button kind="quiet" small onPress={() => { focusStop(node.id); setPicked("") }}>Close</Button>
                 </div>
                 {panel}
               </>

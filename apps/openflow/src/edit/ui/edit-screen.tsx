@@ -4,6 +4,7 @@ import { useRouter } from "expo-router"
 import { useViewport } from "../../../../openboard/src/theme"
 import type { NodeType } from "../../../../../src/flow/types.ts"
 import { GraphView } from "../../graph/graph-view"
+import { panelKeys } from "../../graph/focus.ts"
 import type { Selection, StageEdit } from "../../graph/contract.ts"
 import { Button, Dialog } from "../../ui"
 import { removeEdge } from "../model/edges.ts"
@@ -158,7 +159,7 @@ export function EditScreen(props: Props) {
             </div>
           )}
         </div>
-        {isPhone ? null : <aside className="of-ed-inspector" aria-label="Inspector">{inspector}</aside>}
+        {isPhone ? null : <aside className="of-ed-inspector" aria-label="Inspector" onKeyDown={panelKeys(entry?.id ?? "", () => editor.select(null))}>{inspector}</aside>}
       </div>
       {isPhone ? (
         <Dialog open={Boolean(entry || edge) || sheet} title={entry ? `Step ${entry.id}` : edge ? "Line" : "Flow settings"} onClose={() => { setSheet(false); editor.select(null) }} sheet>

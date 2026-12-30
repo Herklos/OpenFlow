@@ -1,6 +1,10 @@
 // Arrow keys walk the graph along the track: one way follows it, the other steps between parallel stops.
 import type { Layout, LayoutEdge } from "./layout.ts"
 
+/** From the graph itself, with no stop to walk from: the picked one, or the first of the track. */
+export const enter = (layout: Layout, picked = ""): string | undefined =>
+  (layout.boxes.find((b) => b.id === picked) ?? [...layout.boxes].sort((a, b) => a.rank - b.rank || a.row - b.row)[0])?.id
+
 export function walk(layout: Layout, edges: LayoutEdge[], from: string, key: string): string | undefined {
   const lr = layout.direction === "lr"
   const along = lr ? { next: "ArrowRight", prev: "ArrowLeft" } : { next: "ArrowDown", prev: "ArrowUp" }

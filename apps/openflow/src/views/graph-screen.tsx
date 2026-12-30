@@ -11,7 +11,7 @@ import { usePanZoom } from "../graph/use-pan-zoom.ts"
 import { plural } from "../model/format.ts"
 import { placeLabels } from "../model/labels.ts"
 import { layoutGraph, MARGIN, NODE_H, NODE_W_TB } from "../model/layout.ts"
-import { walk } from "../model/walk.ts"
+import { enter, walk } from "../model/walk.ts"
 import { Empty, Loading } from "../ui/banner"
 import { Status } from "../ui/status"
 import { domainLinks, flowHref, linkText, nodeMark, stackLoose } from "./model/screens.ts"
@@ -60,14 +60,15 @@ function DomainStage({ screen }: { screen: Extract<Graph, { level: "domain" }> }
   const lit = Object.fromEntries(links.map((e) => [e.id, { status: e.count ? "taken" as const : "pending" as const, loops: 0 }]))
   if (!screen.nodes.length) return <div className="of-view-scroll"><div className="of-column"><Empty title="No flows to draw" /></div></div>
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented || !e.key.startsWith("Arrow")) return
     const at = (e.target as HTMLElement).dataset.node
-    if (!at || !e.key.startsWith("Arrow")) return
-    const next = walk(layout, links, at, e.key)
+    if (!at && e.target !== e.currentTarget) return
+    const next = at ? walk(layout, links, at, e.key) : enter(layout)
     e.preventDefault()
     if (next) pan.node?.querySelector<HTMLElement>(`[data-node="${next}"]`)?.focus()
   }
   return (
-    <div ref={pan.ref} className={`of-stage ${direction}`} role="group" aria-label="Flows of this domain. Arrow keys walk the track, Enter opens a flow, plus and minus zoom, 0 fits." tabIndex={0} data-testid="graph" onKeyDown={onKeyDown}>
+    <div ref={pan.ref} className={`of-stage ${direction}`} role="group" aria-label="Flows of this domain. Arrow keys walk the track, with Shift they move the picture, Enter opens a flow, plus and minus zoom, 0 fits." tabIndex={0} data-testid="graph" onKeyDown={onKeyDown}>
       <div className="of-world" style={{ width: layout.width, height: layout.height, transform: `translate(${pan.view.x}px, ${pan.view.y}px) scale(${pan.view.scale})` }}>
         <Track layout={layout} state={lit} onSelect={() => {}} onHover={() => {}} />
         {labels.map((label) => <span key={label.id} className={`of-label static${label.vertical ? " vertical" : ""}${edges.get(label.id)!.count ? " lit" : ""}`} style={{ left: label.x, top: label.y }}>{linkText(edges.get(label.id)!)}</span>)}

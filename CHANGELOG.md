@@ -9,6 +9,8 @@
 - `openflow add <git address>#v1.2` takes a pack from a tag, branch or commit, `openflow packs update <name> --to v1.3` moves it, and `packs.lock` keeps the commit the files came from. `openflow packs update --diff` shows the lines that would change.
 
 ### Fixed
+- By keyboard: Escape in the panel beside a graph goes back to its step instead of losing its place, and in a field it leaves the field first. On the graph itself the arrows go to its steps and Enter opens one, as its label says; with Shift they move the picture.
+- On a phone the button that adds a step no longer covers the second line of the step above it.
 - When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
 - `openflow retry --accept` was refused while a host was running.
 - The journal of a run says who cancelled, paused, resumed or retried it, and `status` and the page who cancelled it.

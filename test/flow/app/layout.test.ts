@@ -2,6 +2,7 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { fitStage, fitView, layoutGraph, MIN_SCALE, NODE_W, NODE_W_TB, outOfSight, rankNodes, zoomAt, type LayoutEdge } from "../../../apps/openflow/src/model/layout.ts"
 import { stripShape } from "../../../apps/openflow/src/model/strip.ts"
+import { enter, walk } from "../../../apps/openflow/src/model/walk.ts"
 
 const edge = (from: string, to: string, loop?: boolean): LayoutEdge => ({ id: `${from}->${to}`, from, to, ...(loop ? { loop: { max: 3 } } : {}) })
 const nodes = ["build", "test", "review", "approve"].map((id) => ({ id }))
@@ -149,4 +150,13 @@ test("the strip keeps the shape and fits its width", () => {
   assert.equal(shape.height, 48)
   assert.ok(shape.width <= 120 && shape.dots.every((d) => d.y > 0 && d.y < 48 && d.x <= shape.width))
   assert.equal(shape.lines.length, edges.length)
+})
+
+test("the arrows start from the picked stop, or from the first of the track", () => {
+  const layout = layoutGraph([...nodes].reverse(), edges, "lr")
+  assert.equal(enter(layout), "build")
+  assert.equal(enter(layout, "review"), "review")
+  assert.equal(enter(layout, "gone"), "build")
+  assert.equal(walk(layout, edges, "build", "ArrowRight"), "test")
+  assert.equal(enter(layoutGraph([], [], "lr")), undefined)
 })

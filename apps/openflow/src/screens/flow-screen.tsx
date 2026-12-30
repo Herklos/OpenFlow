@@ -7,6 +7,7 @@ import { useResource } from "../api/use-resource.ts"
 import { EditScreen } from "../edit/index"
 import type { Selection } from "../graph/contract.ts"
 import { GraphView } from "../graph/graph-view"
+import { focusStop, panelKeys } from "../graph/focus.ts"
 import { flowsKey } from "../model/stream.ts"
 import { useShell } from "../shell/context.ts"
 import { Empty, Loading, LoadError, Problems } from "../ui/banner"
@@ -73,10 +74,10 @@ function FlowView({ name }: { name: string }) {
               ? <GraphView def={def} selected={selected} onSelect={setSelected} />
               : <div className="of-page"><div className="of-column"><Empty title="No graph to show" body="This file has errors, so there is no graph yet. Fix them in the YAML view or in Edit." action={<Button onPress={() => setTab("yaml")}>Open the YAML</Button>} /></div></div>}
             {side && inspect ? (
-              <aside className="of-inspector" aria-label={heading}>
+              <aside className="of-inspector" aria-label={heading} onKeyDown={panelKeys(selected?.kind === "node" ? selected.id : "", () => setSelected(null))}>
                 <div className="of-inspector-head">
                   <h2>{heading}</h2>
-                  <Button kind="quiet" small onPress={() => setSelected(null)}>Close</Button>
+                  <Button kind="quiet" small onPress={() => { focusStop(selected?.kind === "node" ? selected.id : ""); setSelected(null) }}>Close</Button>
                 </div>
                 {inspect}
               </aside>
