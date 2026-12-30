@@ -70,7 +70,7 @@ export function ahead(root: string, at: { run: string; node: string }, request: 
   // What it makes, or its end, can start others, whatever they do.
   const made = new Set(next.flatMap((one) => makes(flows, one)))
   const ended = new Set([run.def.name, ...callers(root, { run }).map((c) => c.def.name)])
-  const after = [...flows.values()].filter((f) => f.triggers.some((t) => (t.type === "flow" && t.flows.some((name) => ended.has(name))) || (t.type === "files" && made.has("files")) || (t.type === "occurrence" && made.has(t.kind)))).map((f) => `"${f.name}"`)
+  const after = [...flows.values()].filter((f) => f.triggers.some((t) => (t.type === "flow" && t.flows.some((name) => ended.has(name))) || (t.type === "files" && made.has("files")) || ((t.type === "occurrence" || t.type === "record") && made.has(t.kind)))).map((f) => `"${f.name}"`)
   const listed = [...names].slice(0, 6).map((id) => `"${id}"`).join(", ") + (names.size > 6 ? " and others" : "")
   return {
     ...(effects.length ? { effect: [...new Set(effects)].slice(0, 5).join(" ") } : {}),

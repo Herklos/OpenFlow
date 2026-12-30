@@ -24,7 +24,7 @@ import { decided, NodeOutput } from "./node-output"
 import { RunFiles } from "./run-files"
 import { Attempts, Trouble } from "./run/attempts"
 import { KeepCase } from "./run/keep-case"
-import { Waits } from "./run/waits"
+import { Awaited, Waits } from "./run/waits"
 import { ToolCalls } from "./tool-calls"
 
 function requestsFor(run: RunState, node: FlowNode, state: NodeState, needs: NeedItem[]): NeedItem[] {
@@ -100,6 +100,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
       {state.error ? (
         <Trouble error={state.error} flow={run.flow} />
       ) : null}
+      {state.awaits ? <Awaited awaits={state.awaits} now={now} /> : null}
       {(state.status as string) === "queued" ? <Waits wait={waitOf(state)} now={now} /> : null}
       {state.output !== undefined || eachItem ? <NodeOutput key={`${node.id}/${state.visit}`} run={run} node={node} state={state} at={at} log={eachItem ? log : undefined} /> : null}
       {state.children.length ? (

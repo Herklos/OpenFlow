@@ -1,11 +1,12 @@
 // What a pack needs from the project, and what it will do on its own: said before anything is copied.
+import { recordWords } from "../def/auto/words.ts"
 import { cronWords } from "../host/cron-words.ts"
 import { accessSync, constants, existsSync } from "node:fs"
 import { delimiter, join } from "node:path"
 import { parse as yaml } from "yaml"
 import { isObject } from "../def/expr-eval.ts"
 import { secretValue } from "../connect/secrets.ts"
-import type { FlowsConfig, Json } from "../types.ts"
+import type { FlowsConfig, Json, RecordTrigger } from "../types.ts"
 import type { Pack } from "./manifest.ts"
 
 export type Need = { kind: "model" | "connection" | "secret" | "script"; name: string; ok: boolean; note: string }
@@ -59,6 +60,7 @@ function startWords(trigger: Record<string, Json>): string {
   if (typeof trigger.cron === "string") return cronWords(trigger.cron)
   if (trigger.type === "schedule") return `every ${String(trigger.every)}`
   if (trigger.type === "occurrence") return `${trigger.before ? `${String(trigger.before)} before ` : ""}each date of ${String(trigger.kind)}`
+  if (trigger.type === "record") return recordWords(trigger as Pick<RecordTrigger, "kind" | "on" | "when">)
   if (trigger.type === "files") return `for each new file in ${[trigger.paths].flat().join(", ")}`
   if (trigger.type === "flow") return `after ${[trigger.flow ?? trigger.flows].flat().join(", ")}`
   if (trigger.type === "poll") return `for each new item of the connection "${String(trigger.connection)}", asked every ${String(trigger.every)}`

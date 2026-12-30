@@ -1,4 +1,5 @@
 // `validate`, `list`, `show` and `new`.
+import { recordWords } from "../def/auto/words.ts"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { independenceNotes, unusableModels } from "../catalog/check.ts"
@@ -73,6 +74,7 @@ function triggerText(trigger: Trigger): string {
   if (trigger.type === "schedule") return trigger.cron === undefined ? `every ${interval(trigger.every_ms!)}` : cronWords(trigger.cron)
   if (trigger.type === "flow") return `after ${trigger.flows.join("|")} ${trigger.on}`
   if (trigger.type === "occurrence") return `${trigger.before ? `${trigger.before} before ` : ""}each date of ${trigger.kind}`
+  if (trigger.type === "record") return recordWords(trigger)
   if (trigger.type === "git") return `git ${trigger.branch ?? "HEAD"}`
   if (trigger.type === "poll") return `poll ${trigger.connection} every ${interval(trigger.every_ms)}`
   return trigger.type === "files" ? `files ${trigger.paths.join(" ")}` : "webhook"
@@ -127,6 +129,7 @@ function detail(node: FlowNode): string {
   if (node.type === "script") return oneLine(node.run ?? node.file ?? "", 60)
   if (node.type === "human") return node.options.map((o) => o.id).join("|")
   if (node.type === "flow") return node.flow
+  if (node.type === "wait" && node.for) return `for ${"record" in node.for ? `${node.for.record.kind} ${node.for.record.id ?? node.for.record.when}` : "check" in node.for ? `${node.for.check.connection} ${node.for.check.get ?? node.for.check.tool}, every ${interval(node.for.check.every_ms)}` : node.for.files.paths.join(" ")}${node.up_to ? `, up to ${node.up_to}` : ""}`
   if (node.type === "wait") return node.until ?? `${node.duration_ms}ms`
   if (node.type === "http") return oneLine(`${node.method} ${node.url}`, 60)
   if (node.type === "tool") return `${node.connection}: ${node.tool}`

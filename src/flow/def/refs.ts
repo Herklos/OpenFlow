@@ -6,7 +6,7 @@ import { references } from "./expr-parse.ts"
 import { segments, unsafePlaceholders } from "./template.ts"
 
 /** What an expression may read where it is written. */
-export type Allowed = { item?: boolean; edge?: boolean; record?: boolean; secret?: boolean }
+export type Allowed = { item?: boolean; edge?: boolean; record?: boolean; secret?: boolean; /** What a `wait` looks at. */ event?: "result" | "file" }
 /** `refs` collects what was read, to check it against the output schemas once every node is parsed. */
 export type RefContext = { problems: Problems; inputs: Record<string, InputSpec>; nodes: Set<string>; /** Keys some set node saves. */ saved?: Set<string>; refs?: { path: string; ref: string }[] }
 
@@ -34,9 +34,11 @@ export function checkExpression(ctx: RefContext, path: string, expression: strin
     } else if (root === "output" || root === "status" || root === "error") {
       if (!allowed.edge) ctx.problems.error(path, `"${root}" exists only on an edge; use nodes.<id>.${root}`)
     } else if (root === "record") {
-      if (!allowed.record) ctx.problems.error(path, `"record" exists only in the \`where\` of a record node`)
+      if (!allowed.record) ctx.problems.error(path, `"record" exists only in the \`where\` of a record node or of a wait for a record`)
     } else if (root === "secret") {
       if (!allowed.secret) ctx.problems.error(path, "a secret is read only in the headers and env of a connection and the headers and query of an http node")
+    } else if (root === allowed.event) {
+      continue
     } else if (root === "state") {
       if (name !== undefined && ctx.saved && !ctx.saved.has(name)) ctx.problems.error(path, `no set node saves "${name}"${didYouMean(name, [...ctx.saved])}`)
     } else if (root !== "run") ctx.problems.error(path, `unknown name "${root}"`)
@@ -86,6 +88,7 @@ function shapeOf(node: FlowNode): Shape {
   else if (node.type === "search") shape = { type: "array", items: { type: "object", properties: fields(["address", "source", "title", "text", "score"]) } }
   else if (node.type === "http") shape = { type: "object", properties: { ...fields(["status", "headers"]), body: node.output ?? {} } }
   else if (node.type === "tool") shape = node.output ?? {}
+  else if (node.type === "wait" && node.for) shape = { type: "object", properties: { arrived: {}, ...("record" in node.for ? { record: recordShape("get") } : fields(["check" in node.for ? "result" : "file"])) } }
   return node.for_each ? { type: "array", items: shape } : shape
 }
 

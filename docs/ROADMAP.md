@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-OpenFlow 0.22 covers work in any field, and agents that work as a team. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 41 packs. Claude, OpenAI and Mistral, and macOS, have not been tried.
+OpenFlow 0.22.1 covers work in any field, and agents that work as a team. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 41 packs. Claude, OpenAI and Mistral, and macOS, have not been tried.
 
 The work goes in seven steps.
 
@@ -13,6 +13,24 @@ The work goes in seven steps.
 5. **Away from the desk (0.23):** phone, pairing, push, a safe entry from outside.
 6. **More than one person (0.24):** sign-in, who may answer what, comments.
 7. **Stable (1.0):** migration from `.board`, a fixed format, a public list of packs.
+
+## In this order
+
+Forty tasks of accounting, support, development, operations, product and project work were tried as flows after 0.22.1. 13 worked, 18 needed a detour and 9 could not be done. What was wrong was fixed at once; what was missing is built in this order, a part at a time.
+
+| | Part | What you get | State |
+| --- | --- | --- | --- |
+| 1 | Waiting for something outside | A run waits for a reply, a payment, a finished build or a resolved alert, with a time limit. A flow starts when a record changes, such as a card moved to Approved | built, not released |
+| 2 | Sign-ins that renew themselves (OAuth) | Connections to services whose tokens expire, then ready-made ones for mail, calendar, GitHub and Jira | next |
+| 3 | Office files as people have them | Write Excel, fill in a Word or Excel template, read XML as data, choose encoding, date format and header row | |
+| 4 | Webhooks of real services | The signature of GitHub, form posts, and a safe way in from the internet, written down | |
+| 5 | Work on a chosen branch or another repository | A worktree from any branch or repository, and a named secret for a script | |
+| 6 | Sending files | An upload in a web request, an attachment to a mail draft | |
+| 7 | More than one person (0.24) | Each answers their own questions, and some approvals need two | |
+
+Beside them, the packs: accounting (matching a bank statement, expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), GitHub (review a pull request, follow checks, fix a red build, sort issues), operations (an alert opens an incident, repeats are grouped, resolved closes it; watch a release and roll back) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, copying a file, reading all the pages of a list, two alerts that say the same.
+
+The phone (K below) is built and goes into a release once it was tried on a real one. Releases before that leave it out.
 
 ## The next step in detail
 
@@ -27,7 +45,7 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | K. Phone (0.23): built, not tried | A question is answered from a phone | `openflow phone` works with a simulated phone and in Chrome. Left: a real Android phone, an iPhone, macOS and a real Tailscale network | a phone, a Mac session |
 | L. More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | packs as before | |
 
-Order: L needs no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
+The order above comes first. L needs no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
 
 Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built since, not released: U (a dry run), X (loose ends of 0.22), K (the phone) and the fixes of the first feature OpenFlow built for itself (below).
 
@@ -99,6 +117,16 @@ A fifth time after 0.22: OpenFlow began to build one of its own features with it
 | A builder that said "this cannot be done" was tested and reviewed | Two paid reviews of nothing | `BLOCKED:` goes to a person |
 | A called flow that failed at its last step was paid for twice by `retry` | $2 lost for a detail at the end | It goes on at the step that failed |
 | The task splitter read the project though the specification was in its prompt | $0.58 for one answer | `access: none` |
+
+A sixth time after 0.22.1, with the forty tasks named above:
+
+| Problem | Effect | Fix |
+| --- | --- | --- |
+| Totals added euros and dollars | A payment list and a monthly summary with a wrong sum | `unit_from`, one total for each currency |
+| An answer to a mail opened a new ticket | One customer, three tickets, three replies | Found by the mails it answers |
+| The sheets of a workbook came in another order | The flow read the wrong sheet | Their own order and names |
+| A bank file with a bare `&` was written | The bank refuses the whole file | Checked before it is written |
+| A run could wait for a date or a person only | "Did they pay?" was a loop that ran out, or a schedule beside the run | `wait` with `for` |
 
 ## The plan by area
 

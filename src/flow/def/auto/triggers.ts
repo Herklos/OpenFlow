@@ -1,5 +1,5 @@
-// The `triggers` list of a flow: schedules, the end of other runs, moves of a git branch, new files and webhooks.
-import type { Json, Trigger } from "../../types.ts"
+// The `triggers` list of a flow: schedules, the end of other runs, moves of a git branch, new files, webhooks and records.
+import type { Json, KindDef, Trigger } from "../../types.ts"
 import { secretValue } from "../../connect/secrets.ts"
 import { at, didYouMean, duration, ID, knownKeys, Reader } from "../check.ts"
 import { isObject } from "../expr-eval.ts"
@@ -12,6 +12,7 @@ import { formatProblem } from "../value/look.ts"
 import { onPoll, POLL_KEYS } from "./poll.ts"
 import { DURATION } from "./timing.ts"
 import { RESERVED } from "../../records/fields.ts"
+import { unknownFields } from "../../records/query.ts"
 import { loadKinds } from "../../records/kinds.ts"
 
 const KEYS = {
@@ -21,6 +22,7 @@ const KEYS = {
   files: ["type", "paths", "on", "inputs"],
   webhook: ["type", "secret", "inputs"],
   occurrence: ["type", "kind", "before", "inputs"],
+  record: ["type", "kind", "on", "when", "inputs"],
 }
 type Root = "run" | "git" | "file" | "request" | "item" | "result" | "inputs" | "record" | "occurrence"
 const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"], item: [], result: [], inputs: [], record: [], occurrence: [] }
@@ -160,15 +162,38 @@ function onOccurrence(ctx: NodeContext, path: string, reader: Reader): Trigger {
     else ctx.problems.error(at(path, "before"), 'must be how long before the date, such as "3d" or "2wd"')
   }
   checkEventInputs(ctx, path, inputs, ["record", "occurrence"])
-  const def = found?.def
-  if (def) {
-    for (const [name, value] of Object.entries(inputs)) {
-      for (const unknown of fieldsRead(value).filter((field) => !RESERVED.includes(field) && field !== "title" && field !== "status" && !Object.hasOwn(def.fields, field))) {
-        ctx.problems.error(at(path, `inputs.${name}`), `kind "${def.name}" has no field "${unknown}"${didYouMean(unknown, Object.keys(def.fields))}`)
-      }
+  checkFields(ctx, path, found?.def, inputs)
+  return trigger
+}
+
+function checkFields(ctx: NodeContext, path: string, def: KindDef | undefined, inputs: Record<string, Json>) {
+  if (!def) return
+  for (const [name, value] of Object.entries(inputs)) {
+    for (const unknown of fieldsRead(value).filter((field) => !RESERVED.includes(field) && field !== "title" && field !== "status" && !Object.hasOwn(def.fields, field))) {
+      ctx.problems.error(at(path, `inputs.${name}`), `kind "${def.name}" has no field "${unknown}"${didYouMean(unknown, Object.keys(def.fields))}`)
     }
   }
-  return trigger
+}
+
+function onRecord(ctx: NodeContext, path: string, reader: Reader): Trigger {
+  const { problems } = ctx
+  const inputs = reader.object("inputs") ?? {}
+  const kind = reader.string("kind") ?? ""
+  const when = reader.string("when")
+  const on = reader.oneOf("on", ["becomes", "created", "changed"] as const) ?? (reader.get("when") === undefined ? "created" : "becomes")
+  const kinds = loadKinds(ctx.root)
+  const found = kinds.find((k) => k.name === kind)
+  if (!kind) problems.error(at(path, "kind"), "is required: a kind of .flows/kinds")
+  else if (!found) problems.error(at(path, "kind"), `unknown kind "${kind}"${didYouMean(kind, kinds.map((k) => k.name))}: it is defined in .flows/kinds/${kind}.yaml`)
+  if (when !== undefined) {
+    checkScoped(ctx, at(path, "when"), when, "record")
+    let unknown: string | undefined
+    try { unknown = found?.def && unknownFields(when, [found.def]) } catch { /* reported above */ }
+    if (unknown) problems.error(at(path, "when"), unknown)
+  } else if (on === "becomes") problems.error(at(path, "on"), "becomes needs `when`, such as record.status == 'approved'")
+  checkEventInputs(ctx, path, inputs, "record")
+  checkFields(ctx, path, found?.def, inputs)
+  return { type: "record", kind, on, ...(when === undefined ? {} : { when }), inputs }
 }
 
 /** The `record.<name>` a template reads. */
@@ -179,7 +204,7 @@ function fieldsRead(value: Json): string[] {
   } catch { return [] }
 }
 
-const PARSERS = { schedule, flow: afterFlow, git: onGit, files: onFiles, webhook: onWebhook, poll: onPoll, occurrence: onOccurrence }
+const PARSERS = { schedule, flow: afterFlow, git: onGit, files: onFiles, webhook: onWebhook, poll: onPoll, occurrence: onOccurrence, record: onRecord }
 
 export function parseTriggers(ctx: NodeContext, raw: Json | undefined): Trigger[] {
   const { problems } = ctx
@@ -196,11 +221,12 @@ export function parseTriggers(ctx: NodeContext, raw: Json | undefined): Trigger[
       return []
     }
     const type = item.type
-    if (type !== "schedule" && type !== "flow" && type !== "git" && type !== "files" && type !== "webhook" && type !== "poll" && type !== "occurrence") {
-      problems.error(at(path, "type"), "must be schedule, flow, git, files, webhook, poll or occurrence")
+    if (typeof type !== "string" || !Object.hasOwn(PARSERS, type)) {
+      problems.error(at(path, "type"), "must be schedule, flow, git, files, webhook, poll, occurrence or record")
       return []
     }
-    knownKeys(problems, path, item, type === "poll" ? POLL_KEYS : KEYS[type])
-    return [PARSERS[type](ctx, path, new Reader(problems, path, item))]
+    const known = type as keyof typeof PARSERS
+    knownKeys(problems, path, item, known === "poll" ? POLL_KEYS : KEYS[known])
+    return [PARSERS[known](ctx, path, new Reader(problems, path, item))]
   })
 }

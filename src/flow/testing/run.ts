@@ -71,7 +71,7 @@ function scripted(look: Look, steps: Case["nodes"], live: boolean, flows: Map<st
     starts()
     const found = look((scope.run as { id: string }).id, node.id)
     const step = pick(steps[found?.key ?? node.id], visit)
-    if (node.type === "agent" || node.type === "chat" || node.type === "human" || node.type === "wait") return
+    if (node.type === "agent" || node.type === "chat" || node.type === "human" || (node.type === "wait" && !node.for)) return
     try {
       if (node.type === "script") {
         if (node.worktree_of !== undefined && !(scope.nodes as Record<string, { worktree: unknown }>)[node.worktree_of]?.worktree) {

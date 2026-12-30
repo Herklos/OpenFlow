@@ -82,6 +82,9 @@ export type HeldWhy = "paused" | "slots" | "flow_slots" | "cap" | "provider" | "
 /** `for`: the number of places, the level of the cap (`flow:build`), or the provider. */
 export type Held = { why: HeldWhy; for?: string; since: string }
 
+/** `problem`: why it cannot be looked for now, such as a service that does not answer. */
+export type Awaits = { what: string; since: string; until?: string; problem?: string }
+
 export type NodeState = {
   proposals?: Proposal[]
   id: string
@@ -94,6 +97,8 @@ export type NodeState = {
   output?: Json
   error?: NodeError
   request?: HumanRequest
+  /** A `wait` node with `for`: what has to arrive, and by when the run goes on without it. */
+  awaits?: Awaits
   /** `chat` nodes: one conversation, or one per item. */
   chat?: ChatState[]
   /** Runs started by a `flow` node, one per item with for_each. */
@@ -131,7 +136,7 @@ export type RunState = {
   note?: string
   error?: NodeError & { node?: string }
   parent?: { run: string; node: string; index?: number }
-  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook" | "poll" | "occurrence"
+  trigger: "manual" | "schedule" | "parent" | "agent" | "flow" | "git" | "files" | "webhook" | "poll" | "occurrence" | "record"
   /** The run whose end started this one, and how many such steps led here. */
   cause?: { run: string; depth: number }
   pause?: { reason: "owner" | "budget" | "provider"; message?: string; /** With `provider`: the suspended ones it waits for. */ providers?: string[] }

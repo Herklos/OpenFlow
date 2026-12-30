@@ -21,7 +21,7 @@ import { suspendedNeeds } from "./providers/suspended.ts"
 import { clean, CliError, filled, findRun, headline, oneLine, questionLines, parse, projectConfig, projectRoot, runId, span, USAGE, whole, type Command, type Context } from "./common.ts"
 import { treeOf } from "./follow.ts"
 import { decideCommand } from "./hosting.ts"
-import { heldWords } from "../run/state/held.ts"
+import { awaitsWords, heldWords } from "../run/state/held.ts"
 import { acceptable } from "../run/items/onward.ts"
 
 export const runs: Command = (context, argv) => {
@@ -121,7 +121,7 @@ export const status: Command = (context, argv) => {
     const children = node.children.length ? `  runs ${node.children.join(" ")}` : ""
     const live = soFar(root, run.id, node)
     const detail = figures(node, [...summaries.filter((s) => s.parent?.run === run.id && s.parent.node === node.id).map((s) => s.usage_total), ...live], live)
-    context.out(`  ${node.id.padEnd(16)} ${node.held?.why === "paused" ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}${node.held && node.held.why !== "paused" ? `  (${heldWords(node.held)})` : ""}`)
+    context.out(`  ${node.id.padEnd(16)} ${node.held?.why === "paused" ? "held" : node.status}${node.visit > 1 ? ` (visit ${node.visit})` : ""}${detail ? `  ${detail}` : ""}${items}${children}${error}${node.held && node.held.why !== "paused" ? `  (${heldWords(node.held)})` : ""}${node.awaits ? `  (${oneLine(awaitsWords(node.awaits), 600)})` : ""}`)
     for (const line of [...failedItems(run.id, node), ...proposalLines(node)]) context.out(`      ${line}`)
   }
   // A question asked inside a subflow is answered there.

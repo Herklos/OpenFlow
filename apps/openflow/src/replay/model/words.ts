@@ -44,7 +44,7 @@ export function sentence(event: FlowEvent, titleOf: (node: string) => string, ch
     case "chat_message": return d.by === "person" ? `a person wrote to ${who}` : `${who} answered`
     case "chat_ending": return `${who} writes down what was agreed`
     case "chat_retried": return `${who} tries to answer again`
-    case "node_waiting": return d.request ? `${item} is waiting for a person` : d.until ? `${item} is waiting on a timer` : d.child === false ? `${item} went on` : `${item} is waiting for its child run`
+    case "node_waiting": return d.awaits ? `${item} is waiting for ${str(d.awaits)}` : d.problem !== undefined ? (d.problem ? `${item} cannot look for what it waits for` : `${item} can look again`) : d.request ? `${item} is waiting for a person` : d.until ? `${item} is waiting on a timer` : d.child === false ? `${item} went on` : `${item} is waiting for its child run`
     case "node_decided": return `${who}: ${choiceOf(str(d.node), str(d.choice)) ?? str(d.choice)}`
     case "child_started": return `${item} started a child run`
     case "node_interrupted": return `${item} was interrupted`

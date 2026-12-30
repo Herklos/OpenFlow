@@ -5,6 +5,7 @@ import { maskData } from "../connect/mask.ts"
 import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
 import { act, finishRun } from "./act.ts"
+import { finishAttempt } from "./launch.ts"
 import { Budgets } from "./budget.ts"
 import { fail, messageOf, overBudget, type Outcome } from "./exec/outcome.ts"
 import { chatOf } from "../talk/transcript.ts"
@@ -23,7 +24,8 @@ import { listRuns, readRun, runIds } from "./read.ts"
 import { cancelAndForget } from "../privacy/cancel.ts"
 import { exhaustedUnit, plan, type World } from "./scheduler.ts"
 import { stopOver, type StopHost } from "./state/stop.ts"
-import { needsOf, slotsOf } from "./state/world.ts"
+import { needsOf, orphaned, slotsOf } from "./state/world.ts"
+import { Waits } from "../waits/watch.ts"
 
 export class Engine {
   readonly options: EngineOptions
@@ -38,6 +40,7 @@ export class Engine {
   private checking = false
   private budgets: Budgets
   private seen: StopHost
+  private waits: Waits
 
   constructor(options: EngineOptions) {
     this.options = options
@@ -50,6 +53,7 @@ export class Engine {
       emit: (live, type, data) => this.emit(live, type, data),
     }
     this.budgets = new Budgets({ ...this.seen, now: () => this.now(), testing: !!options.stub })
+    this.waits = new Waits({ ...this.seen, now: () => this.now().getTime(), finish: (live, at, outcome) => finishAttempt(this.host(), live, at, outcome) })
   }
 
   async open(): Promise<void> {
@@ -79,12 +83,17 @@ export class Engine {
     this.pump()
   }
 
+  /** Looks whether what the runs wait for has arrived. The host asks now and then. */
+  look(): void {
+    if (!this.closed && this.waits.look(() => this.pump())) this.pump()
+  }
+
   /** Attempts that were running when the last host stopped. Waiting people, timers and child runs carry on. */
   private interrupt(live: Live) {
     for (const [node, meta] of Object.entries(live.fold.nodes)) {
       if (!meta.active) continue
       for (const unit of Object.values(meta.units)) {
-        if (unit.state !== "running" || (unit.request && unit.request.kind !== "tool") || unit.until || unit.child) continue
+        if (unit.state !== "running" || (unit.request && unit.request.kind !== "tool") || unit.until || unit.awaits || unit.child) continue
         if (chatOf(live.fold.run.nodes[node]!, unit.index)?.replying === false) continue
         this.emit(live, "node_interrupted", { node, visit: live.fold.run.nodes[node]!.visit, index: unit.index, attempt: unit.attempts, ...readUsed(this.options.root, live.id, { node, visit: live.fold.run.nodes[node]!.visit, index: unit.index, attempt: unit.attempts }) })
       }
@@ -124,6 +133,7 @@ export class Engine {
     if (this.closed) return
     this.closed = true
     this.disarm()
+    await this.waits.close()
     for (const live of this.runs.values()) for (const job of live.jobs.values()) job.controller.abort()
     let limit: NodeJS.Timeout | undefined
     await Promise.race([Promise.allSettled([...this.jobs.keys()]), new Promise((r) => { limit = setTimeout(r, (this.options.killGraceMs ?? 2000) + 3000) })])
@@ -267,17 +277,6 @@ export class Engine {
     }
   }
 
-  /** A child run whose parent has ended, or moved on to another attempt, is cancelled. */
-  private orphaned(live: Live): boolean {
-    const parent = live.fold.run.parent
-    if (!parent || TERMINAL.has(live.fold.run.status)) return false
-    const held = this.runs.get(parent.run)
-    if (!held) return true
-    if (TERMINAL.has(held.fold.run.status)) return true
-    const meta = held.fold.nodes[parent.node]
-    return !meta?.active || meta.units[unitKey(parent.index)]?.child !== live.id
-  }
-
   private world(live: Live): World {
     const child = (id: string) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id)
     return { now: this.now().getTime(), config: this.options.config(), ...slotsOf(this.runs.values(), live), child, holdDue: this.options.holdDue, holder: () => holderOf(this.runs, live.fold.run), waits: (node) => this.budgets.waits(live, node) }
@@ -286,7 +285,7 @@ export class Engine {
   private step(live: Live): { acted: boolean; wake?: number } {
     const host = this.host()
     try {
-      if (this.orphaned(live)) {
+      if (orphaned(live, (id) => this.runs.get(id))) {
         finishRun(host, live, "cancelled", { code: "cancelled", message: "the parent run moved on" })
         return { acted: true }
       }

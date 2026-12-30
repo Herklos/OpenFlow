@@ -29,7 +29,7 @@ export type DryReport = {
   /** Calls that would have written outside. */
   sent: Withheld[]
   not_run: NotRun[]
-  waits: { node: string; until: string }[]
+  waits: { node: string; until?: string; for?: string }[]
   chosen: Chosen[]
   records: RecordChange[]
   files: FileChange[]

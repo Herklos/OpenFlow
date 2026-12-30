@@ -12,7 +12,7 @@ import { shownLines } from "./artifacts/shown.ts"
 import { clean, filled, oneLine, projectRoot, type Context } from "./common.ts"
 import { chatAnswer } from "../talk/answer.ts"
 import { askedLine } from "../run/state/due.ts"
-import { heldWords } from "../run/state/held.ts"
+import { awaitsWords, heldWords } from "../run/state/held.ts"
 
 export type Follow = {
   root: string
@@ -31,18 +31,22 @@ export type Follow = {
   holds?: (need: NeedItem) => string
 }
 
-export type Outcome = { run?: RunState; needs: NeedItem[]; /** The host stopped. `seen`: what was printed of each run, to go on from. */ lost?: true; seen?: ReadonlyMap<string, number>; /** Only a date this far off moves the run. */ until?: string }
+export type Outcome = { run?: RunState; needs: NeedItem[]; /** The host stopped. `seen`: what was printed of each run, to go on from. */ lost?: true; seen?: ReadonlyMap<string, number>; /** Only a date this far off moves the run. */ until?: string; /** What it waits for outside. */ awaits?: string }
 
 /** A command does not sit and wait for longer than this: `openflow up` carries the run on. */
 const FAR_MS = 5 * 60_000
+const NEVER = "9999-12-31T00:00:00.000Z"
 
 /** The next date the waiting nodes of a run and its subflows wait for. */
 function nextDate(root: string, tree: RunState[], now: number): string | undefined {
+  const awaited = tree.flatMap((run) => Object.values(run.nodes).flatMap((node) => node.awaits ?? []))
+  // Nobody can say when something outside happens: only after a while does it count as far.
+  if (awaited.some(({ since }) => now - Date.parse(since) <= FAR_MS)) return
   const dates = tree.flatMap((run) => readEvents(root, run.id).flatMap((event) => {
     const { node, until } = event.data as { node?: string; until?: string }
     return event.type === "node_waiting" && until && run.nodes[node!]?.status === "waiting" && Date.parse(until) > now ? [until] : []
   }))
-  return dates.sort()[0]
+  return [...dates, ...awaited.map(({ until }) => until ?? NEVER)].sort()[0]
 }
 
 const ENDED = new Set(["succeeded", "failed", "cancelled"])
@@ -69,6 +73,8 @@ function describe(type: string, data: any): string | undefined {
   if (type === "node_interrupted") return `${at} interrupted`
   if (type === "node_waiting" && data.request) return [`${at} waits for a person`, askedLine(data.request)].filter(Boolean).join(", ")
   if (type === "node_reminded") return `${at} reminder sent`
+  if (type === "node_waiting" && data.awaits) return `${at} ${oneLine(awaitsWords({ what: data.awaits, until: data.until }))}`
+  if (type === "node_waiting" && data.problem) return `${at} cannot look for what it waits for: ${oneLine(data.problem, 500)}`
   if (type === "node_waiting" && data.until) return `${at} waits until ${data.until}`
   if (type === "node_decided") return `${at} decided: ${oneLine(data.choice)}${data.by === "due" ? " (the due date passed)" : data.rule ? ` (by rule ${oneLine(data.rule)})` : isObject(data.phone) ? ` (from ${oneLine(data.phone.name)})` : ""}`
   if (type === "attempt_finished" && data.status === "failed") return (data.error as { code?: string } | undefined)?.code === "over_budget" ? `${at} attempt ${data.attempt} stopped by a cap${why}` : `${at} attempt ${data.attempt} failed${why}`
@@ -190,7 +196,8 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
     steady = run && (still || (run.status === "waiting" && (needs.length || far))) && stamp === settled ? steady + 1 : 0
     settled = stamp
     if (steady >= 2) {
-      if (far) return { run, needs, until: date }
+      const awaits = tree.flatMap((r) => Object.values(r.nodes).flatMap((n) => n.awaits ?? []))[0]
+      if (far) return { run, needs, ...(date === NEVER ? {} : { until: date }), ...(awaits ? { awaits: awaits.what } : {}) }
       const key = (need: NeedItem) => `${need.run}/${need.node}/${need.index ?? ""}/${need.request.since}`
       const held = options.holds && needs.some((need) => need.request.kind === "tool")
       const next = needs.find((need) => !told.has(key(need)))

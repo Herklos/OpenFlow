@@ -16,10 +16,11 @@ export function derive(fold: Fold, touched?: string) {
   }
 }
 
-const waits = (u: Unit) => !!u.request || (u.state === "running" && (!!u.until || !!u.childWaiting))
+const waits = (u: Unit) => !!u.request || (u.state === "running" && (!!u.until || !!u.awaits || !!u.childWaiting))
 
 function deriveNode(node: NodeState, meta: NodeMeta, paused: string | undefined) {
   delete node.held
+  delete node.awaits
   const units = Object.values(meta.units)
   if (node.items) {
     node.items.done = units.filter((u) => u.state === "done").length
@@ -30,6 +31,8 @@ function deriveNode(node: NodeState, meta: NodeMeta, paused: string | undefined)
   if (!meta.active) return
   if (meta.held) node.held = meta.held
   if (meta.order) proposalsOf(node, meta)
+  const waiting = units.find((u) => u.state === "running" && u.awaits)?.awaits
+  if (waiting) node.awaits = waiting
   node.request = units.find((u) => u.request)?.request
   if (units.some((u) => u.state === "running" && !waits(u))) node.status = "running"
   else if (units.some(waits)) node.status = "waiting"

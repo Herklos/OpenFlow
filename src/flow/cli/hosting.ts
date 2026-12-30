@@ -90,9 +90,9 @@ function ending(run: RunState): string[] {
 }
 
 function report(context: Context, id: string, outcome: Outcome, json: boolean): number {
-  const { run, needs, lost, until } = outcome
+  const { run, needs, lost, until, awaits } = outcome
   const status = run?.status ?? "queued"
-  if (json) context.out(JSON.stringify({ run: id, flow: run?.flow, status, outputs: run?.outputs, error: run?.error, needs, until }))
+  if (json) context.out(JSON.stringify({ run: id, flow: run?.flow, status, outputs: run?.outputs, error: run?.error, needs, until, awaits }))
   else {
     context.out(`${id} ${status}`)
     for (const line of run ? ending(run) : []) context.out(line)
@@ -103,7 +103,8 @@ function report(context: Context, id: string, outcome: Outcome, json: boolean): 
       for (const line of shownLines(projectRoot(context.cwd), need.run, need.request)) context.out(`  ${line}`)
       context.out(`${need.request.chat ? "go on" : "decide"} with: ${decideCommand(need)}`)
     }
-    if (until) context.out(`it waits until ${new Date(until).toLocaleString("sv-SE").slice(0, 16)}: \`openflow up\` carries it on`)
+    if (awaits) context.out(`it waits for ${awaits}: \`openflow up\` carries it on`)
+    else if (until) context.out(`it waits until ${new Date(until).toLocaleString("sv-SE").slice(0, 16)}: \`openflow up\` carries it on`)
     if (status === "paused") context.out(run?.pause?.reason === "provider" ? `lift with: openflow providers resume ${run.pause.providers?.[0]}` : `resume with: openflow resume ${id}`)
     if (status === "failed") context.out(`see why with: openflow ${run?.error?.node ? `log ${id} ${run.error.node}` : `status ${id}`}`)
   }

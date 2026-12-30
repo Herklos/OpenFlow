@@ -7,7 +7,7 @@ import { defaultChoice, defaultOutput } from "./steps.ts"
 
 function sample(flows: Map<string, FlowDef>, node: FlowNode): string | undefined {
   const flow = (value: Json) => stringify(value, { collectionStyle: "flow", lineWidth: 0 }).trim()
-  if (node.type === "wait" || node.type === "set") return
+  if ((node.type === "wait" && !node.for) || node.type === "set") return
   if (node.type === "chat") return `${node.id}: ${flow({ says: ["..."], choice: defaultChoice(node) })}  # ${node.options.map((o) => o.id).join(" | ")}`
   if (node.type === "human") return `${node.id}: ${flow({ choice: defaultChoice(node) })}  # ${node.options.map((o) => o.id).join(" | ")}`
   return `${node.id}: ${flow({ output: defaultOutput(node, flows) })}`

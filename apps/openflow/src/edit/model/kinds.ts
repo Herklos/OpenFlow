@@ -18,7 +18,7 @@ export const KINDS: Kind[] = [
   { type: "file", group: "Data and flow", name: "Read or write files", hint: "Text, tables and data in the project", id: "file", content: () => ({ type: "file", action: "read", path: "README.md" }) },
   { type: "search", group: "Data and flow", name: "Search knowledge", hint: "Find passages in documents, records or past runs", id: "search", content: () => ({ type: "search", in: [], query: "" }) },
   { type: "set", group: "Data and flow", name: "Set values", hint: "Compute values for later steps", id: "values", content: () => ({ type: "set", values: { value: "" } }) },
-  { type: "wait", group: "Data and flow", name: "Wait", hint: "Pause for a time or until a date", id: "wait", content: () => ({ type: "wait", duration: "5m" }) },
+  { type: "wait", group: "Data and flow", name: "Wait", hint: "Pause for a time, until a date, or until something happens", id: "wait", content: () => ({ type: "wait", duration: "5m" }) },
   { type: "flow", group: "Data and flow", name: "Run another flow", hint: "A whole flow as one step", id: "subflow", content: () => ({ type: "flow" }) },
 ]
 

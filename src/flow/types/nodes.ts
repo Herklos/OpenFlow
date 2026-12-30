@@ -210,8 +210,15 @@ export type ChatNode = NodeBase & RoleUse & {
 export type SubflowNode = NodeBase & { type: "flow"; flow: string; inputs: Record<string, Json> }
 /** Computes values from templates. The output is the resolved map. */
 export type SetNode = NodeBase & { type: "set"; values: Record<string, Json>; /** Keys kept for later runs of this flow, read as `state.<key>`. */ save?: string[] }
-/** Exactly one of `duration_ms` and `until` (a template giving a date or datetime). */
-export type WaitNode = NodeBase & { type: "wait"; duration_ms?: number; until?: string }
+/** A record of a kind: the one `id` (a template) names, or the first for which `when` holds. */
+export type WaitRecord = { kind: string; id?: string; when?: string }
+/** A question asked of a connection `every_ms`, until `when` holds over `result`. It only reads. */
+export type WaitCheck = Pick<PollTrigger, "every_ms" | "connection" | "tool" | "arguments" | "effect" | "get" | "query"> & { when: string }
+/** A file of the project, once its size holds still. `paths` are globs, and may be templates. */
+export type WaitFiles = { paths: string[]; when?: string }
+export type WaitFor = { record: WaitRecord } | { check: WaitCheck } | { files: WaitFiles }
+/** Exactly one of `duration_ms`, `until` (a template giving a date or datetime) and `for`. With `for` the output is {arrived, record | result | file}. */
+export type WaitNode = NodeBase & { type: "wait"; duration_ms?: number; until?: string; for?: WaitFor; /** With `for`: a duration or a date, after which the run goes on with `arrived: false`. */ up_to?: string }
 export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; url: string; query: Record<string, Json>; headers: Record<string, string>; body?: Json; output_as: "json" | "text" | "file"; output?: OutputSchema; ok_status?: number[] }
 /** Calls one tool of an MCP server. */
 export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; /** Left out: the server's readOnlyHint decides, else it is a write. */ effect?: "read" | "write"; output?: OutputSchema }
@@ -257,7 +264,9 @@ export type WebhookTrigger = { type: "webhook"; secret: string; inputs: Record<s
 export type PollTrigger = { type: "poll"; every_ms: number; connection: string; tool?: string; arguments?: Record<string, Json>; /** With `tool`: the person says it only reads, for a server that does not. */ effect?: "read"; get?: string; query?: Record<string, Json>; items: string; key: string; when?: string; inputs: Record<string, Json>; max: number; backlog?: boolean }
 /** One run for each date of the records of a kind that repeats, `before` it. */
 export type OccurrenceTrigger = { type: "occurrence"; kind: string; before?: string; inputs: Record<string, Json> }
-export type Trigger = ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger | PollTrigger | OccurrenceTrigger
+/** A run for a record: `created`, `changed`, or `becomes`: `when` holds now and did not before. */
+export type RecordTrigger = { type: "record"; kind: string; on: "becomes" | "created" | "changed"; when?: string; inputs: Record<string, Json> }
+export type Trigger = RecordTrigger | ScheduleTrigger | FlowTrigger | GitTrigger | FilesTrigger | WebhookTrigger | PollTrigger | OccurrenceTrigger
 
 /** When a run goes over, it pauses with reason `budget`; resuming grants the same amount again. `day_cost_usd` covers every run of the flow since local midnight. */
 export type Budget = { cost_usd?: number; tokens?: number; day_cost_usd?: number; /** What becomes of a call at work when a cap is passed. Default `stop`. */ on_over?: OnOver }

@@ -1,0 +1,36 @@
+version: 1
+title: Follow a ticket that waits for the customer
+description: Wait for the customer's answer, and after five working days without one ask a person whether to close the ticket. Nothing is sent to customers.
+inputs:
+  ticket: { type: string, title: Ticket, kind: ticket, required: true }
+triggers:
+  - { type: record, kind: ticket, when: record.status == 'waiting', inputs: { ticket: "{{ record.id }}" } }
+nodes:
+  answer:
+    type: wait
+    for: { record: { kind: ticket, id: "{{ inputs.ticket }}", when: record.status != 'waiting' } }
+    up_to: 5wd
+  moved: { type: set, values: { choice: answered } }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.ticket }} has waited five working days for the customer. What now?
+    options:
+      - { id: wait, label: Wait five more days, recommended: true }
+      - { id: close, label: Close it }
+      - { id: escalate, label: Escalate it }
+  now: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}", required: true }
+  close:
+    type: record
+    action: update
+    kind: ticket
+    record: "{{ inputs.ticket }}"
+    fields: { status: "{{ nodes.ask.output.choice == 'close' ? 'closed' : 'escalated' }}" }
+  late: { type: set, values: { choice: answered } }
+edges:
+  - { from: answer, to: moved, when: output.arrived }
+  - { from: answer, to: ask, when: "!output.arrived" }
+  - { from: ask, to: answer, when: "output.choice == 'wait'", loop: 6 }
+  - { from: ask, to: now, when: "output.choice != 'wait'" }
+  - { from: now, to: close, when: "output.status == 'waiting'", label: still waiting }
+  - { from: now, to: late, when: "output.status != 'waiting'", label: answered meanwhile }

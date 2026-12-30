@@ -18,7 +18,7 @@ const FIND_LIMIT = 100
 export type RecordJob = { root: string; node: RecordNode; run: string; visit: number; /** The first visit whose records `create` takes over. */ since?: number; /** In a subflow: see `Source.via`. */ via?: string; index?: number; scope: Scope; now: Date }
 
 /** A record as a node's output: what is on disk, without the bookkeeping. */
-const output = ({ source, broken, ...record }: StoredRecord): Json => record as unknown as Json
+export const recordOutput = ({ source, broken, ...record }: StoredRecord): Json => record as unknown as Json
 
 /** A template that gives nothing leaves the field as it is: only a `null` written in the flow clears it. */
 export function renderValues(node: RecordNode, scope: Scope) {
@@ -64,7 +64,7 @@ function perform(job: RecordJob): Json {
     const { records, problems } = listRecords(root, node.kind, writer.kinds)
     note(job, problems.filter((p) => p.severity === "error").map((p) => `left out: ${problemText(p)}`))
     const found = select(records.filter((r) => !r.broken), { where: node.where, sort: node.sort, limit: node.limit ?? FIND_LIMIT, scope }, [def])
-    return found.map(output)
+    return found.map(recordOutput)
   }
   if (node.action === "duplicates") return duplicates(root, writer.kinds, node.kind).slice(0, node.limit ?? FIND_LIMIT).map(({ keep, gone, same }) => ({ keep: keep.id, gone: gone.id, same }))
   const { id, values, text, add } = renderValues(node, scope)
@@ -81,14 +81,14 @@ function perform(job: RecordJob): Json {
   if (node.action === "create" && node.key !== undefined) {
     const { record, created, others } = upsertRecord(writer, node.kind, node.key, values, source, job.since ?? 1)
     note(job, others.length ? [`updated ${record.id}; ${others.join(", ")} have the same ${node.key} too`] : [])
-    return { ...(output(record) as Record<string, Json>), created }
+    return { ...(recordOutput(record) as Record<string, Json>), created }
   }
-  if (node.action === "create") return output(createRecord(writer, node.kind, values, source, job.since ?? 1))
+  if (node.action === "create") return recordOutput(createRecord(writer, node.kind, values, source, job.since ?? 1))
   if (!id && node.action === "get" && !node.required) return null
   if (!id) throw new RecordError("unknown_record", `"record" is empty: node "${node.id}" needs the id of a record`)
-  if (node.action === "note") return output(addNote(writer, node.kind, id, text, source, job.since ?? 1))
-  if (node.action === "update" && add) return output(addToRecord(writer, node.kind, id, add, values, { source, since: job.since ?? 1, mark: marked(job), note: (mark) => keep(job, mark) }))
-  if (node.action === "update") return output(updateRecord(writer, node.kind, id, values))
+  if (node.action === "note") return recordOutput(addNote(writer, node.kind, id, text, source, job.since ?? 1))
+  if (node.action === "update" && add) return recordOutput(addToRecord(writer, node.kind, id, add, values, { source, since: job.since ?? 1, mark: marked(job), note: (mark) => keep(job, mark) }))
+  if (node.action === "update") return recordOutput(updateRecord(writer, node.kind, id, values))
   if (node.action === "delete") return { id, deleted: deleteRecord(writer, node.kind, id) }
   const found = getRecord(root, def, id)
   if (!found) {
@@ -98,7 +98,7 @@ function perform(job: RecordJob): Json {
   if (found.record.broken) {
     throw new RecordError("invalid_record", `${relativeFile(def.name, id)} does not fit its kind: ${found.problems.filter((p) => p.severity === "error").map((p) => `${p.path}: ${p.message}`).join("; ")}`)
   }
-  return output(found.record)
+  return recordOutput(found.record)
 }
 
 export function runRecord(job: RecordJob): Outcome {

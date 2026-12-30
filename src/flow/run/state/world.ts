@@ -1,6 +1,6 @@
 // What the scheduler is told about the host, and what waits for a person, both read from the runs it holds.
 import type { NeedItem } from "../../web/contract.ts"
-import { TERMINAL } from "../fold.ts"
+import { TERMINAL, unitKey } from "../fold.ts"
 import type { Live } from "../live.ts"
 import { executes } from "../scheduler.ts"
 
@@ -22,6 +22,16 @@ export function slotsOf(runs: Iterable<Live>, live: Live): { activeRuns: number;
     }
   }
   return { activeRuns, executing, executingHere }
+}
+
+/** A child run whose parent has ended, or moved on to another attempt, is cancelled. */
+export function orphaned(live: Live, held: (id: string) => Live | undefined): boolean {
+  const parent = live.fold.run.parent
+  if (!parent || TERMINAL.has(live.fold.run.status)) return false
+  const above = held(parent.run)
+  if (!above || TERMINAL.has(above.fold.run.status)) return true
+  const meta = above.fold.nodes[parent.node]
+  return !meta?.active || meta.units[unitKey(parent.index)]?.child !== live.id
 }
 
 export function needsOf(runs: Iterable<Live>): NeedItem[] {

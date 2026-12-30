@@ -7,6 +7,7 @@ import { minimal } from "../providers/mock.ts"
 import { isTemplated } from "../def/spec.ts"
 import { checkFields, unrendered } from "../run/exec/human.ts"
 import type { ChatNode, FlowDef, FlowNode, HumanNode, Json } from "../types.ts"
+import { kindOf, SEEN } from "../waits/parse.ts"
 import type { Step } from "./file.ts"
 
 const KINDS = ["output", "fail", "choice", "run", "due"] as const
@@ -53,6 +54,9 @@ function checkOutput(problems: Problems, path: string, node: FlowNode, flows: Ma
     const child = flows.get(node.flow)
     if (!isObject(value)) problems.error(path, "a subflow's output is a map of its outputs")
     else if (child) knownKeys(problems, path, value, childOutputs(child))
+  } else if (node.type === "wait" && node.for) {
+    if (!isObject(value) || typeof value.arrived !== "boolean") problems.error(path, `a wait for something gives {arrived: true or false, ${SEEN[kindOf(node.for)]}: ...}`)
+    else knownKeys(problems, path, value, ["arrived", SEEN[kindOf(node.for)]])
   } else if (node.type === "set" && !isObject(value)) problems.error(path, "a set node's output is a map")
 }
 
@@ -72,11 +76,12 @@ export function checkStep(problems: Problems, path: string, node: FlowNode, flow
   if (node.type === "chat") return chatStep(problems, path, node, raw)
   knownKeys(problems, path, raw, [...KINDS, "times", "code", "note", "fields"])
   const reader = new Reader(problems, path, raw)
+  const allowed = node.type === "wait" && node.for ? ["output", "fail"] : ALLOWED[node.type]
   const given = KINDS.filter((key) => Object.hasOwn(raw, key))
   if (given.length !== 1) return void problems.error(path, `needs exactly one of ${KINDS.join(", ")}`)
   const kind = given[0]!
-  if (!ALLOWED[node.type].includes(kind)) {
-    const can = ALLOWED[node.type].join(", ") || "nothing: waits take no time in a test"
+  if (!allowed.includes(kind)) {
+    const can = allowed.join(", ") || "nothing: waits take no time in a test"
     return void problems.error(at(path, kind), `a ${node.type} node cannot take "${kind}" (it takes ${can})`)
   }
   for (const [key, of] of [["code", "fail"], ["note", "choice"], ["fields", "choice"]] as const) {
@@ -149,6 +154,11 @@ export function defaultOutput(node: FlowNode, flows: Map<string, FlowDef>): Json
     if (node.action === "find") return []
     if (node.action === "delete") return { id: "TEST-1", deleted: true }
     return { id: "TEST-1", kind: node.kind, title: "", status: "", fields: {}, body: "", created_at: "", updated_at: "", updated_by: "" }
+  }
+  if (node.type === "wait" && node.for) {
+    const some: Json = "record" in node.for ? { id: "TEST-1", kind: node.for.record.kind, title: "", status: "", fields: {}, body: "", created_at: "", updated_at: "", updated_by: "" }
+      : "files" in node.for ? { path: "", name: "", data: null } : {}
+    return { arrived: true, [SEEN[kindOf(node.for)]]: some }
   }
   if (node.type === "file") return fileDefault(node)
   if (node.type === "search") return []

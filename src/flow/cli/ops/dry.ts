@@ -72,7 +72,7 @@ export function dryLines(report: DryReport): string[] {
     ...section("would change branches:", files(report.branches)),
     ...(nothing && report.status === "succeeded" && !report.not_run.length ? ["", "it would send and change nothing"] : []),
     ...section("not run:", report.not_run.map((one) => [`${at(one)}: ${one.why}`])),
-    ...section("would wait:", report.waits.map((one) => [`${one.node}: until ${one.until}`])),
+    ...section("would wait:", report.waits.map((one) => [`${one.node}: ${one.for === undefined ? `until ${one.until}` : `for ${one.for}`}`])),
     ...section("answered:", report.chosen.map((one) => [`${at(one)}: ${one.choice}${one.given ? "" : ` (nobody was asked${one.others.length ? `; try --answer ${one.node}=${one.others[0]}` : ""})`}`])),
     ...(made_up.length ? ["", `made up, so later steps may differ: the answer of ${[...new Set(made_up)].join(", ")}. Give a real one with --answer ${made_up[0]}='...'`] : []),
     ...(report.cost_usd ? ["", `models were asked for real: ${usd(report.cost_usd)}`] : []),
@@ -99,7 +99,7 @@ export async function runDry(context: Context, { root: project, config, flow, re
   process.on("SIGTERM", onSignal)
   const settings = () => ({ ...loadConfig(root).config, worktrees_dir: undefined })
   const providers = createProviders(settings(), { root, env: { ...process.env, OPENFLOW_DRY: space }, log: context.err })
-  const dry = dryRun({ space, config, answers, flows, now: Date.now })
+  const dry = dryRun({ root, space, config, answers, flows, now: Date.now })
   const engine = new Engine({ root, config: settings, providers, skillText: (name) => skillText(root, name), holdDue: true, dry })
   const id = newId()
   const chosen: Chosen[] = []

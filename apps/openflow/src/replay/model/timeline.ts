@@ -40,7 +40,7 @@ export type Timeline = {
 
 export const MAX_ROWS = 4
 
-const waiting = (u: Unit) => !!u.request || (u.state === "running" && (!!u.until || !!u.childWaiting))
+const waiting = (u: Unit) => !!u.request || (u.state === "running" && (!!u.until || !!u.awaits || !!u.childWaiting))
 
 /** Undefined until the list starts with `run_created`. */
 export function buildTimeline(events: FlowEvent[], now = Date.now()): Timeline | undefined {

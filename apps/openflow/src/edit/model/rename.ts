@@ -3,7 +3,7 @@ import { isMap, isScalar, isSeq, visit, YAMLMap, type Document } from "yaml"
 import { nodeRefs, root } from "./doc.ts"
 import { renameInExpression, renameInTemplate } from "./refs.ts"
 
-const TEMPLATED = ["prompt", "system", "run", "args", "cwd", "stdin", "env", "inputs", "values", "url", "query", "headers", "body", "text", "arguments", "record", "fields", "assignee", "due", "remind", "until", "show", "attach", "lang"]
+const TEMPLATED = ["prompt", "system", "run", "args", "cwd", "stdin", "env", "inputs", "values", "url", "query", "headers", "body", "text", "arguments", "record", "fields", "assignee", "due", "remind", "until", "up_to", "show", "attach", "lang"]
 
 type Change = (text: string) => string
 
@@ -28,6 +28,9 @@ export function renameEverywhere(doc: Document, from: string, to: string): void 
     rewrite(isMap(apart) ? apart.get("nodes", true) : apart, id)
     const access = map.get("access", true)
     if (isMap(access)) rewrite(access.get("files", true), template)
+    // A wait for something: `{ record | check | files: { when, ... } }`.
+    const awaited = map.get("for", true)
+    if (isMap(awaited)) for (const { value } of awaited.items) if (isMap(value)) for (const pair of value.items) rewrite(pair.value, String(pair.key) === "when" ? expression : template)
     const each = map.get("for_each", true)
     rewrite(map.get("where", true), expression)
     if (isMap(each)) for (const key of ["items", "once", "key", "needs"]) rewrite(each.get(key, true), expression)

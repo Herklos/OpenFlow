@@ -6,6 +6,7 @@ import { textOf, type Scope } from "../run/scope.ts"
 import { waitUntil } from "../run/state/due.ts"
 import { defaultOutput } from "../testing/steps.ts"
 import type { FlowDef, FlowNode, FlowsConfig, Json } from "../types.ts"
+import { arrived, describe, standIn } from "../waits/look.ts"
 import { answerName, type Place } from "./place.ts"
 import type { DryReport, DryRun } from "./types.ts"
 
@@ -23,7 +24,7 @@ export function loose(node: Extract<FlowNode, { type: "agent" | "chat" }>, confi
   if (!boxed()) return "there is no sandbox here to hold its commands"
 }
 
-export function dryRun({ space, config, flows, answers, now }: { space: string; config: FlowsConfig; flows: Map<string, FlowDef>; answers: Map<string, Json>; now: () => number }): DryRun & { notes: Notes } {
+export function dryRun({ root, space, config, flows, answers, now }: { root: string; space: string; config: FlowsConfig; flows: Map<string, FlowDef>; answers: Map<string, Json>; now: () => number }): DryRun & { notes: Notes } {
   const notes: Notes = { sent: [], not_run: [], waits: [] }
   let known: boolean | undefined
   const boxed = () => (known ??= canBox())
@@ -47,6 +48,13 @@ export function dryRun({ space, config, flows, answers, now }: { space: string; 
     space, notes,
     instead(node, scope, place) {
       if (node.type === "human" || node.type === "set") return
+      if (node.type === "wait" && node.for) {
+        let what: string
+        try { what = describe(node.for, scope) } catch (e) { return fail("template_failed", messageOf(e)) }
+        const now = answerName(answers, place.path) === undefined ? standIn(root, node.for, scope) : undefined
+        notes.waits.push({ node: place.path, for: what })
+        return now === undefined ? outcome(node, place).outcome : { status: "succeeded", output: arrived(node.for, now) }
+      }
       if (node.type === "wait") {
         try { notes.waits.push({ node: place.path, until: waitUntil(node, scope, now()) }) } catch (e) { return fail("template_failed", messageOf(e)) }
         return { status: "succeeded", output: null }

@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Added
+- `wait` with `for`: a run waits until a record fits (`record`), a service says so (`check`) or a file is there (`files`), found by a key, and `up_to` says for how long. It lasts over a restart, and what came first counts.
+- `type: record` triggers: a flow starts when a record is made, is changed, or becomes something, such as a story that becomes approved.
+- The support pack follows a ticket that waits for the customer: after five working days without an answer a person chooses to close it, escalate it or wait longer (`ticket-waiting`).
 - `openflow status` says when a step was tried more than once in its current visit, with the time, tokens and cost of the last attempt.
 - `openflow run <flow> --dry`: the flow runs in a private copy of the project, reads for real, and lists what it would send, change and wait for. Nothing is sent. `--answer step=value` stands in for a step or a person (`spec/approve=...` when two called flows have a step of the same name), and `--json` prints the report. It names the steps whose models it will pay for before it starts, and counts what it cost also when it is stopped.
 - `doc_text(output)`: what a `file` node read, whatever the format, as text for a prompt. The packs use it.

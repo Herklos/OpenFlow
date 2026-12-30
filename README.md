@@ -186,7 +186,7 @@ edges:
 | `script` | runs a command or a file of `.flows/scripts/`, sandboxed by default |
 | `flow` | runs another flow |
 | `set` | computes values, and can keep them for later runs |
-| `wait` | waits for a duration or until a date |
+| `wait` | waits for a duration, until a date, or until something happens: a record is paid, a build has ended, a reply is there |
 | `file` | reads, writes, lists or moves files: text, CSV, JSON, mail, PDF, Word, Excel |
 | `record` | creates, finds or changes records such as tickets and invoices |
 | `search` | searches your documents, records or past runs by words |

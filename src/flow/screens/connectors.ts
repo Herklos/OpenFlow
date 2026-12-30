@@ -1,5 +1,6 @@
 // What each flow touches, read from its file so a flow that does not load still shows what it is missing.
 // Nothing is run and nothing is asked over the network: files and PATH only.
+import { recordWords } from "../def/auto/words.ts"
 import { loadKinds } from "../records/kinds.ts"
 import { accessSync, constants, realpathSync, statSync } from "node:fs"
 import { delimiter, isAbsolute, join, relative, resolve, sep } from "node:path"
@@ -7,7 +8,7 @@ import { connectionList } from "../connect/status.ts"
 import { Problems, readFlowFile, readYaml, resolveFlowFile } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { parseCron } from "../host/cron.ts"
-import type { Json, LoadedFlow, Notify } from "../types.ts"
+import type { Json, LoadedFlow, Notify, RecordTrigger } from "../types.ts"
 import type { ConnectorItem, ConnectorKind, ConnectorState } from "../web/contract.ts"
 import { cut, type ScreenData } from "./data.ts"
 
@@ -121,6 +122,9 @@ function trigger(data: ScreenData, add: Add, value: Record<string, Json>): void 
   } else if (value.type === "occurrence") {
     const kind = text(value.kind) ?? ""
     add("trigger", `${text(value.before) ? `${text(value.before)} before ` : ""}each date of ${kind}`, loadKinds(data.root).some((k) => k.name === kind && k.def?.repeat) ? OK : { state: "missing", note: `no kind "${cut(kind)}" with repeat:` })
+  } else if (value.type === "record") {
+    const kind = text(value.kind) ?? ""
+    add("trigger", recordWords({ kind, on: value.on as RecordTrigger["on"], when: text(value.when) }), loadKinds(data.root).some((k) => k.name === kind && k.def) ? OK : { state: "missing", note: `no kind "${cut(kind)}"` })
   } else if (value.type === "files") add("trigger", `files ${texts(value.paths).join(" ")}`, OK)
   else if (value.type === "webhook") {
     const secret = text(value.secret) ?? ""

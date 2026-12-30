@@ -256,3 +256,18 @@ test("the sandbox of a dry run: everything is read-only, then its folder is not,
   const args = bwrapArgs([], [], { only_write: "/copy", network: "deny" }).join(" ")
   assert.match(args, /^--ro-bind \/ \/ .*--bind \/copy \/copy .*--unshare-net/)
 })
+
+test("a wait for something is passed with what is there now, or with the answer given", async (t) => {
+  const p = await place(t, { f: `version: 1
+nodes:
+  sent: { type: wait, for: { record: { kind: note, id: NOT-1, when: record.status == 'sent' } }, up_to: 3d }
+  file: { type: wait, for: { files: { paths: "in/*.txt" } } }
+  end: { type: set, values: { who: "{{ nodes.sent.output.record.fields.who }}", file: "{{ nodes.file.output.arrived }}" } }
+edges: [sent -> file, file -> end]
+outputs: { who: nodes.end.output.who, file: nodes.end.output.file }
+` })
+  p.write(".flows/records/note/NOT-1.md", "---\ntitle: One\nstatus: open\ncreated_at: 2026-01-01T00:00:00Z\nupdated_at: 2026-01-01T00:00:00Z\nupdated_by: me\nfields:\n  who: Ann\n---\n")
+  const { report, err } = await p.dry(["f", "--answer", 'file={"arrived": false}'])
+  assert.deepEqual(report.outputs, { who: "Ann", file: false }, err)
+  assert.deepEqual(report.waits, [{ node: "sent", for: "note NOT-1" }, { node: "file", for: "a file in/*.txt" }])
+})

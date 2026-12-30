@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import { authorsOf, levelOf } from "../catalog/independence.ts"
 import { ConnectError } from "../connect/error.ts"
+import { describe } from "../waits/look.ts"
 import { placeOf } from "../dry/place.ts"
 import { journalHooks } from "../gateway/asks.ts"
 import { renderTemplate } from "../def/index.ts"
@@ -29,7 +30,7 @@ import { TERMINAL, unitKey, type Fold, type NodeMeta, type Worktree } from "./fo
 import { retried } from "./items/onward.ts"
 import { newRunId, type Host, type Live, type Position } from "./live.ts"
 import { scopeOf, textOf } from "./scope.ts"
-import { waitUntil } from "./state/due.ts"
+import { upTo, waitUntil } from "./state/due.ts"
 
 export function finishAttempt(host: Host, live: Live, at: Position, outcome: Outcome) {
   host.emit(live, "attempt_finished", { ...at, ...outcome })
@@ -97,6 +98,7 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
   if (node.type === "set") return finishAttempt(host, live, at, runSet(node, scope))
   if (node.type === "wait") {
     try {
+      if (node.for) return host.emit(live, "node_waiting", { ...at, awaits: describe(node.for, scope), until: upTo(node, scope, host.now()) })
       return host.emit(live, "node_waiting", { ...at, until: waitUntil(node, scope, host.now().getTime()) })
     } catch (e) {
       return finishAttempt(host, live, at, fail("template_failed", messageOf(e)))

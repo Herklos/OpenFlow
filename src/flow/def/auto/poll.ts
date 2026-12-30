@@ -23,11 +23,9 @@ function checkSent(ctx: RefContext, path: string, value: Json): void {
   }
 }
 
-export function onPoll(ctx: NodeContext, path: string, reader: Reader): Trigger {
+/** Which connection is asked, and what: a reading tool of an mcp server, or a GET. */
+export function checkConnection(ctx: NodeContext, path: string, reader: Reader): Pick<PollTrigger, "connection" | "tool" | "arguments" | "effect" | "get" | "query"> {
   const { problems } = ctx
-  const every = duration(reader, "every")
-  if (every === undefined && reader.get("every") === undefined) problems.error(at(path, "every"), "is required, such as 5m")
-  else if (every !== undefined && every < 1000) problems.error(at(path, "every"), "must be at least 1s")
   const connection = reader.string("connection") ?? ""
   const tool = reader.string("tool")
   const get = reader.string("get")
@@ -39,16 +37,28 @@ export function onPoll(ctx: NodeContext, path: string, reader: Reader): Trigger 
   else if (found.type === "mcp" && (tool === undefined || get !== undefined)) problems.error(path, `"${connection}" is an mcp connection: name a \`tool\` that only reads, not \`get\``)
   else if (found.type === "http" && (get === undefined || tool !== undefined)) problems.error(path, `"${connection}" is an http connection: give the path under \`get\`, not \`tool\``)
   const effect = reader.oneOf("effect", ["read"] as const)
+  for (const key of ["arguments", "query"] as const) {
+    if (reader.get(key) !== undefined && (key === "arguments") !== (tool !== undefined)) problems.error(at(path, key), key === "arguments" ? "goes with `tool`" : "goes with `get`")
+  }
+  return {
+    connection,
+    ...(tool === undefined ? {} : { tool, arguments: reader.object("arguments") ?? {} }),
+    ...(get === undefined ? {} : { get, query: reader.object("query") ?? {} }),
+    ...(effect ? { effect } : {}),
+  }
+}
 
-  const trigger: PollTrigger = { type: "poll", every_ms: every ?? 0, connection, items: reader.string("items") ?? "result", key: reader.string("key") ?? "", inputs: reader.object("inputs") ?? {}, max: reader.int("max", 1) ?? POLL_MAX }
-  if (tool !== undefined) Object.assign(trigger, { tool, arguments: reader.object("arguments") ?? {} })
-  if (get !== undefined) Object.assign(trigger, { get, query: reader.object("query") ?? {} })
+export function onPoll(ctx: NodeContext, path: string, reader: Reader): Trigger {
+  const { problems } = ctx
+  const every = duration(reader, "every")
+  if (every === undefined && reader.get("every") === undefined) problems.error(at(path, "every"), "is required, such as 5m")
+  else if (every !== undefined && every < 1000) problems.error(at(path, "every"), "must be at least 1s")
+  const given = checkConnection(ctx, path, reader)
+  const trigger: PollTrigger = { type: "poll", every_ms: every ?? 0, ...given, items: reader.string("items") ?? "result", key: reader.string("key") ?? "", inputs: reader.object("inputs") ?? {}, max: reader.int("max", 1) ?? POLL_MAX }
   for (const key of ["arguments", "query", "get"] as const) {
     const sent = reader.get(key)
     if (sent !== undefined) checkSent(ctx, at(path, key), sent)
-    if (sent !== undefined && key !== "get" && (key === "arguments") !== (tool !== undefined)) problems.error(at(path, key), key === "arguments" ? "goes with `tool`" : "goes with `get`")
   }
-  if (effect) trigger.effect = effect
   if (reader.boolean("backlog")) trigger.backlog = true
   if (!trigger.key) problems.error(at(path, "key"), "is required: what tells items apart, such as item.id")
   else checkScoped(ctx, at(path, "key"), trigger.key, "item")

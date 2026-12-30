@@ -150,7 +150,8 @@ export function plan(fold: Fold, world: World): Plan {
           if (due.act) return give({ t: due.act, ...at })
           if (due.wake !== undefined) wake(due.wake)
         }
-        if (unit.until) {
+        // One that waits for something is looked at once more when its time is up: see waits/watch.ts.
+        if (unit.until && !unit.awaits) {
           if (Date.parse(unit.until) <= world.now) return give({ t: "wait_done", ...at })
           wake(Date.parse(unit.until))
         }

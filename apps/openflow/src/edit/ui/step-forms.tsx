@@ -104,23 +104,3 @@ export function SetForm({ bound }: { bound: Bound }) {
     </>
   )
 }
-
-export function WaitForm({ bound }: { bound: Bound }) {
-  const [mode, setMode] = useState(bound.get(["until"]) !== undefined ? "until" : "duration")
-  // As with a script's source: typing in one removes the other.
-  const only = (keep: "duration" | "until"): Bound => ({
-    ...bound,
-    set: (path, value) => {
-      bound.editor.apply((text) => setField(setField(text, bound.target, [keep === "until" ? "duration" : "until"], undefined), bound.target, path, value), "Edit the wait", `${keep}:${bound.target.kind === "node" ? bound.target.id : ""}`)
-    },
-  })
-  return (
-    <>
-      <Segmented label="Wait" value={mode} onChange={setMode} options={[{ value: "duration", label: "For a time" }, { value: "until", label: "Until a date" }]} />
-      {mode === "duration"
-        ? <TextSetting bound={only("duration")} path={["duration"]} label="How long" hint="Such as 30s, 5m, 2h or 1d." placeholder="5m" />
-        : <LongSetting bound={only("until")} path={["until"]} label="Until" rows={2} mono refs={refsOf(bound)} hint="A date such as 2027-01-31, with a time if needed, or a value that gives one. A past date goes on at once." />}
-      <More><CommonSettings bound={bound} refs={refsOf(bound)} /></More>
-    </>
-  )
-}

@@ -26,7 +26,7 @@ export function describeEvent(event: FlowEvent): TimelineItem {
     node_started: () => `${who} started${Number(d.visit) > 1 ? `, visit ${d.visit}` : ""}`,
     attempt_started: () => `${who}: attempt ${d.attempt} started`,
     attempt_finished: () => `${who}: attempt ${d.attempt} ${lower(d.status)}${why}`,
-    node_waiting: () => (d.until ? `${who} waits until ${str(d.until)}` : `${who} waits for a person`),
+    node_waiting: () => (d.awaits ? `${who} waits for ${str(d.awaits)}` : d.problem ? `${who} cannot look for what it waits for: ${str(d.problem)}` : d.problem === null ? `${who} can look for what it waits for again` : d.until ? `${who} waits until ${str(d.until)}` : `${who} waits for a person`),
     node_decided: () => `${who}: ${str(d.by) || "someone"} chose ${str(d.choice)}${d.note ? `, "${str(d.note)}"` : ""}`,
     child_started: () => `${who} started run ${str(d.run)}`,
     node_finished: () => `${who} ${lower(d.status)}${why}`,

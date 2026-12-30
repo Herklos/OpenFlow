@@ -24,14 +24,17 @@ export function waitUntil(node: WaitNode, scope: Scope, now: number): string {
   return found
 }
 
+/** The moment a wait for something gives up. */
+export const upTo = (node: WaitNode, scope: Scope, now: Date): string | undefined => (node.up_to === undefined ? undefined : moment("up_to", node.up_to, scope, now.toISOString()))
+
 /** An empty template result sets no date. */
-function moment(what: "due" | "remind", text: string, scope: Scope, since: string): string | undefined {
+function moment(what: "due" | "remind" | "up_to", text: string, scope: Scope, since: string): string | undefined {
   const value = DURATION.test(text) ? text : renderTemplate(text, scope)
   // A template may give a duration too, such as "{{ item.urgent ? '4h' : '2d' }}".
   const match = typeof value === "string" ? DURATION.exec(value.trim()) : null
   if (match?.[2] === "wd") return afterWorkdays(calendarOf(scope), new Date(since), Number(match[1]), zoneOf(scope)).toISOString()
   if (match) return new Date(Date.parse(since) + Number(match[1]) * UNITS[match[2]!]!).toISOString()
-  return instant(what, value, scope, what === "due")
+  return instant(what, value, scope, what !== "remind")
 }
 
 export function asked(node: Pick<HumanNode, "assignee" | "due" | "remind" | "on_due">, scope: Scope, since: string): Pick<HumanRequest, "assignee" | "due" | "remind" | "on_due"> {

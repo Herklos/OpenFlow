@@ -1,5 +1,5 @@
 // Why a step that is due has not started: folded from `node_held`, and said in words.
-import type { Held, HeldWhy } from "../../types.ts"
+import type { Awaits, Held, HeldWhy } from "../../types.ts"
 import type { NodeMeta } from "../fold.ts"
 
 /** One event per node and reason in a visit: two hundred waiting items say it once. */
@@ -9,6 +9,9 @@ export function foldHeld(meta: NodeMeta, data: { why: HeldWhy; for?: string }, t
   meta.held = { why: data.why, ...(data.for === undefined ? {} : { for: data.for }), since: ts }
   meta.told = [...(meta.told ?? []), heldKey(data.why, data.for)]
 }
+
+export const awaitsWords = ({ what, until, problem }: Pick<Awaits, "what" | "until" | "problem">): string =>
+  `waits for ${what}${until ? `, until ${until.slice(0, 16).replace("T", " ")} UTC` : ""}${problem ? `; it cannot be looked for: ${problem}` : ""}`
 
 export function heldWords({ why, for: of }: Pick<Held, "why" | "for">): string {
   const many = (one: string, more: string) => (of === "1" ? `1 ${one}` : `${of} ${more}`)

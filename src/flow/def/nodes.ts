@@ -15,6 +15,7 @@ import { isObject } from "./expr-eval.ts"
 import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
 import { parseAccess } from "../run/exec/access.ts"
 import { parseProposals } from "../run/proposals/parse.ts"
+import { waitingFor } from "../waits/parse.ts"
 import { humanOptions, inputSpecs, outputSchema, retry, validId } from "./spec.ts"
 
 export type NodeContext = RefContext & { root: string; config: FlowsConfig }
@@ -31,7 +32,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
   human: [...BASE, "prompt", "prompt_file", "options", "fields", "show", "uncertain", "assignee", "due", "remind", "on_due", "phone"],
   flow: [...BASE, "flow", "inputs"],
   set: [...BASE, "values", "save"],
-  wait: [...BASE, "duration", "duration_ms", "until"],
+  wait: [...BASE, "duration", "duration_ms", "until", "for", "up_to"],
   record: [...BASE, ...RECORD_KEYS],
   file: [...BASE, ...FILE_KEYS],
   search: [...BASE, ...SEARCH_KEYS],
@@ -41,7 +42,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
 }
 
 /** Keys that replace each other: a default for one must not collide with the node's own other. */
-const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until"], ["idle_timeout", "idle_timeout_ms"], ["isolation", "worktree_of"]]
+const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until", "for"], ["idle_timeout", "idle_timeout_ms"], ["isolation", "worktree_of"]]
 
 export function withDefaults(node: Record<string, Json>, defaults: Record<string, Json>): Record<string, Json> {
   const type = node.type
@@ -267,5 +268,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
   if (type === "record") return parseRecordNode(ctx, reader, base, item)
   if (type === "search") return parseSearchNode(ctx, reader, base, item)
   if (type === "file") return parseFileNode(ctx, reader, base, item, schema())
+  if (reader.get("for") !== undefined) return { ...base, type, ...waitingFor(ctx, reader, item) }
+  if (reader.get("up_to") !== undefined) problems.error(at(path, "up_to"), "goes with `for`: how long to wait for it at most")
   return { ...base, type, ...waiting(ctx, reader, item) }
 }

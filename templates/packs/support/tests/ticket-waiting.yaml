@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: the customer answers in time
+    inputs: { ticket: TCK-1 }
+    expect: { status: succeeded, path: [answer, moved] }
+  - name: no answer, wait once more, then close
+    inputs: { ticket: TCK-1 }
+    nodes:
+      answer: { output: { arrived: false } }
+      ask: [ { choice: wait }, { choice: close } ]
+      now: { output: { id: TCK-1, status: waiting } }
+    expect: { status: succeeded, path: [answer, ask, now, close] }
+  - name: the answer came while the person thought about it
+    inputs: { ticket: TCK-1 }
+    nodes:
+      answer: { output: { arrived: false } }
+      ask: { choice: close }
+      now: { output: { id: TCK-1, status: new } }
+    expect: { status: succeeded, skipped: [close] }

@@ -15,6 +15,7 @@ import type { AgentProvider, FlowsConfig, Gesture, LoadedFlow } from "../types.t
 import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
 import { createNotifier } from "./notify.ts"
 import { createPoller } from "./poll/poller.ts"
+import { createRecordWatch } from "./triggers/record.ts"
 import { createOccurrences } from "./triggers/occurrence.ts"
 import { pruneRuns } from "./prune.ts"
 import { Triggers } from "./triggers.ts"
@@ -153,7 +154,9 @@ export async function startHost(options: HostOptions): Promise<Host> {
     const notifier = createNotifier({ root, log, now, config: () => config, targets: () => config.notify ?? [], quiet: () => config.quiet, retryMs: options.notifyRetryMs })
     const digests = createDigests({ root, log, now, config: () => config, retryMs: options.notifyRetryMs })
     // Baselines come first: runs can end while the engine opens or takes a gesture.
+    const records = createRecordWatch(root, log)
     watching.see(flows, now())
+    records.see(flows, now())
     notifier.see()
     // Before the first attempt: without prices a cap has to ask.
     if (anyCap(readCaps(root, config))) await refreshCatalog(root, config, flows, CATALOG_AGE_MS)
@@ -184,12 +187,14 @@ export async function startHost(options: HostOptions): Promise<Host> {
           await drainInbox(root, async (gesture, sentAt, id) =>
             gesture.type === "eval" || gesture.type === "eval_stop" ? evals.apply(gesture, sentAt) : running.apply(gesture, sentAt, id), log)
           running.release()
+          running.look()
           if (options.schedule !== false && !closed) {
             await triggers.tick(flows, now(), (flow, inputs, run) =>
               running.apply({ type: "start", flow, inputs, run, trigger: "schedule" as "manual" }))
             // A run started here may end at once and set off the next one.
             if (await watching.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
             if (await dated.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
+            if (await records.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
             poller.tick(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))
           }
           notifier.tick()

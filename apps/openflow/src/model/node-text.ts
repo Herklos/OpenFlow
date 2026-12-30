@@ -1,5 +1,5 @@
 import { plainName } from "../data/format.ts"
-import type { FlowEdge, FlowNode, Json, NodeState } from "../../../../src/flow/types.ts"
+import type { FlowEdge, FlowNode, Json, NodeState, WaitFor } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
 import { clip, duration } from "./format.ts"
 
@@ -10,6 +10,8 @@ export const errorText = (error: { code: string; message: string }): string => (
 export const nodeTitle = (node: Pick<FlowNode, "id" | "title">): string => node.title ?? plainName(node.id)
 
 export const TYPE_NAMES: Record<FlowNode["type"], string> = { agent: "Agent", script: "Script", human: "Person", flow: "Flow", set: "Set values", wait: "Wait", http: "Web request", tool: "Tool", record: "Record", file: "File", search: "Search", chat: "Conversation" }
+
+const awaited = (it: WaitFor): string => ("record" in it ? `a record${it.record.kind ? ` of ${it.record.kind}` : ""}` : "check" in it ? `an answer of ${it.check.connection || "a service"}` : `a file in ${it.files.paths.join(", ")}`)
 
 const recordDetail = (action: string, kind: string): string => `${action.replace(/^./, (c) => c.toUpperCase())} ${kind}`.trim()
 
@@ -23,6 +25,7 @@ export function nodeDetail(node: FlowNode, model?: string): string {
   if (node.type === "script") return (node.run ?? node.file ?? "").split("\n")[0] ?? ""
   if (node.type === "human") return node.prompt.split("\n")[0] ?? ""
   if (node.type === "flow") return `Runs ${node.flow}`
+  if (node.type === "wait" && node.for) return `Waits for ${awaited(node.for)}`
   if (node.type === "wait") return node.until ? `Waits until ${node.until}` : `Waits ${duration(node.duration_ms ?? 0)}`
   if (node.type === "http") return `${node.method} ${node.url}`
   if (node.type === "tool") return `${node.tool} on ${node.connection}`
@@ -39,6 +42,7 @@ export function stopDetail(node: FlowNode, model?: string): string {
     return used ? used.slice(used.lastIndexOf("/") + 1) : "Agent"
   }
   if (node.type === "flow") return `Flow ${node.flow}`
+  if (node.type === "wait" && node.for) return `Wait for ${awaited(node.for)}`
   if (node.type === "wait") return node.until ? "Wait until" : `Wait ${duration(node.duration_ms ?? 0)}`
   if (node.type === "tool") return node.tool
   if (node.type === "record") return recordDetail(node.action, node.kind)

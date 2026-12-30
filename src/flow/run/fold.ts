@@ -5,7 +5,7 @@ import { remember, restore, type Previous } from "./items/remember.ts"
 import { derive } from "./state/derive.ts"
 import { foldHeld } from "./state/held.ts"
 import { foldStopped } from "./state/stopped.ts"
-import type { Artifact, Attempt, FlowDef, FlowEvent, Held, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
+import type { Artifact, Attempt, Awaits, FlowDef, FlowEvent, Held, HumanRequest, Json, NodeError, NodeState, RunState, Usage } from "../types.ts"
 
 export type Worktree = { path: string; branch: string; base: string }
 
@@ -25,6 +25,7 @@ export type Unit = {
   asked_at?: string
   waited?: number
   until?: string
+  awaits?: Awaits
   child?: string
   childWaiting?: boolean
   /** This attempt let a write leave: it is never made again without a person or a new run. */
@@ -154,6 +155,7 @@ function settle(unit: Unit, ok: boolean, ts: string, output?: Json, error?: Node
   unit.ended_at = ts
   unit.request = undefined
   unit.until = undefined
+  unit.awaits = undefined
   unit.childWaiting = false
   endAttempt(unit, ok ? "succeeded" : "failed", ts, unit.error)
 }
@@ -323,7 +325,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
       unit.reminded = false
       if (d.request.kind === "human") unit.state = "running"
       if (d.request.kind === "tool") unit.asked_at = ts
-    } else if (d.until) unit.until = d.until
+    } else if (d.problem !== undefined) unit.awaits = { ...unit.awaits!, problem: d.problem ?? undefined }
+    else if (d.until || d.awaits) Object.assign(unit, { until: d.until, awaits: d.awaits && { what: d.awaits, since: ts, until: d.until } })
     else unit.childWaiting = d.child === true
   } else if (event.type === "node_reminded" && unit && current) {
     unit.reminded = true

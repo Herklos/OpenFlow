@@ -1,5 +1,5 @@
 // The flow as the edit model reads it, complete enough to draw while the file still has problems.
-import type { FlowDef, FlowEdge, FlowNode, InputSpec, NodeType } from "../../../../../src/flow/types.ts"
+import type { FlowDef, FlowEdge, FlowNode, InputSpec, NodeType, WaitFor } from "../../../../../src/flow/types.ts"
 import { isRaw, read, type Raw } from "./doc.ts"
 import { edgeList } from "./edges.ts"
 
@@ -11,6 +11,13 @@ const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000,
 const millis = (raw: Raw, key = "duration"): number => {
   const match = /^(\d+)(ms|s|m|h|d)$/.exec(text(raw[key]).trim())
   return match ? Number(match[1]) * UNITS[match[2]!]! : Number(raw[`${key}_ms`]) || 0
+}
+const waitFor = (raw: unknown): WaitFor => {
+  const map = isRaw(raw) ? raw : {}
+  if (isRaw(map.record)) return { record: { kind: String(map.record.kind ?? ""), ...(map.record.id === undefined ? {} : { id: String(map.record.id) }) } }
+  if (isRaw(map.check)) return { check: { connection: String(map.check.connection ?? ""), every_ms: 60_000, when: String(map.check.when ?? "") } }
+  const paths = isRaw(map.files) ? map.files.paths : undefined
+  return { files: { paths: (Array.isArray(paths) ? paths : [paths ?? ""]).map(String) } }
 }
 const TYPES: NodeType[] = ["agent", "script", "human", "flow", "set", "wait", "http", "tool", "record", "file", "search", "chat"]
 const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : typeof value === "string" ? [value] : [])
@@ -49,6 +56,7 @@ function flowNode({ id, effective: raw }: Entry): FlowNode {
     return { ...base, type, provider: text(raw.provider), model: text(raw.model) || undefined, fallback_models: list(raw.fallback_models), prompt: text(raw.prompt), skills: list(raw.skills), opens: raw.opens === "person" ? "person" : "agent", max_turns: Number(raw.max_turns) || 40, options, env: map(raw.env), worktree_of: worktree }
   }
   if (type === "flow") return { ...base, type, flow: text(raw.flow), inputs: map(raw.inputs) }
+  if (type === "wait" && raw.for !== undefined) return { ...base, type, for: waitFor(raw.for) }
   if (type === "wait") return raw.until === undefined ? { ...base, type, duration_ms: millis(raw) } : { ...base, type, until: String(raw.until) }
   if (type === "http") return { ...base, type, connection: text(raw.connection) || undefined, method: text(raw.method, "GET") as "GET", url: text(raw.url), query: map(raw.query), headers: map(raw.headers), body: raw.body, output_as: raw.output_as === "file" || raw.output_as === "text" ? raw.output_as : "json" }
   if (type === "tool") return { ...base, type, connection: text(raw.connection), tool: text(raw.tool), arguments: map(raw.arguments), effect: raw.effect === "read" ? "read" : "write" }

@@ -178,6 +178,37 @@ When the clocks change, a time of day that does not exist is the one as long aft
 
 `wait` takes `duration`, or `until`: a date or datetime, as written or from a template (`"{{ add_days(today(), 3) }}"`). A plain date means its start. A time already past goes on at once.
 
+### Waiting for something outside
+
+With `for`, the run goes on when something has happened: a customer answered, an invoice was paid, a build ended.
+
+```yaml
+paid:                       # a record comes to fit
+  type: wait
+  for: { record: { kind: invoice, id: "{{ inputs.invoice }}", when: record.status == 'paid' } }
+  up_to: 14d
+build:                      # a service says so
+  type: wait
+  for: { check: { connection: ci, get: "/runs/{{ inputs.run }}", every: 1m, when: result.status == 'completed' } }
+answer:                     # a file is there
+  type: wait
+  for: { files: { paths: "inbox/*.eml", when: inputs.message_id in file.data.references } }
+```
+
+| `for` | Keys | `when` sees, beside the names of the flow |
+| --- | --- | --- |
+| `record` | `kind`, and `id`, `when` or both. Without `id` it takes the first record that fits, so `when: record.ref == inputs.ref` finds one by a key | `record` |
+| `check` | `connection` with `get`, `query`, or with `tool`, `arguments`, `effect: read`, as a poll trigger; `every` (default 1m, at least 1s); `when` | `result`, the answer |
+| `files` | `paths` (a glob or a list; templates allowed), `when` | `file.path`, `file.name`, `file.data`: what a `file` node would read in it, `null` for a PDF, a Word file or a picture |
+
+The output is `{arrived: true, record}`, `{arrived: true, result}` or `{arrived: true, file}`. `up_to` is a duration (`3d`, `2wd`) or a date; when it has passed the run goes on with `arrived: false` and `null`. Branch on it: `{ from: paid, to: remind, when: "!output.arrived" }`. Without `up_to` it waits for as long as it takes. (`timeout` makes the step fail instead.)
+
+- What is there already counts, also what came while no host ran: a run whose `up_to` passed meanwhile is looked at once more before it goes on without it.
+- A host looks once a second at records and files, and asks a service every `every`. The run holds no place, and a restart does not start the wait again. A paused run goes on waiting.
+- A service that does not answer is asked again, less and less often, at most 10 minutes apart. From the third failure, and at once for a mistake that will not go away by itself, `status` and the page say so.
+- Something that calls OpenFlow, such as a payment service, starts a flow with a `webhook` trigger. Let that flow change a record, and the waiting run sees it, whichever came first. The same goes for an alert that is resolved, and for a mail that a flow reads and files.
+- `openflow run` stays for 5 minutes, then leaves the wait to `openflow up`. `openflow test` takes it as arrived: `{output: {arrived: false}}` tries the other way. A dry run takes the record or the file as it is now.
+
 A `human` node also takes:
 
 | Key | Meaning |
@@ -322,7 +353,7 @@ While a run is paused, a node with no attempt at work has `held: {why: paused, s
 
 A step that is due and does not start says why: the journal gets `node_held` and the node has `held: {why, for?, since}` until its next attempt starts. `why` is `slots` (`max_executions`), `flow_slots` (`concurrency` of the flow), `cap` (a daily cap has no room beside the attempts at work; `for` is the level, such as `flow:build`) or `provider` (suspended; `for` names it). A node says each reason once in a visit, however many items wait. `run` prints it and `status` adds it to the node's line; it is not something a person is asked. A run that waits for a place under `max_runs` has the same on the run, `held: {why: runs}`.
 
-Retries use `delay_ms * backoff^(n-1)`. A timeout is a failure with code `timeout`. Status `waiting` on a run means every active node is waiting for a person or a timer.
+Retries use `delay_ms * backoff^(n-1)`. A timeout is a failure with code `timeout`. Status `waiting` on a run means every active node is waiting for a person, a timer or something outside.
 
 `for_each` runs items with `max_parallel`; one failed item fails the node once the others end. Messages name an item by its index, as `--index` takes it, and by its `key` or value in short form: `item 2 (report.csv)`. `nodes.<id>.failed` holds that as `name`. The per-item outputs are journaled, so a restart does not repeat finished items.
 
@@ -885,7 +916,7 @@ The run happens in a private copy of the project, removed when it ends. No host 
 | `script` | run in the copy, with no network, and able to write only there; with `sandbox: false`, or where no sandbox works, not run |
 | `agent` and `chat` on opencode | asked for real, so it costs what it costs and counts towards the daily caps. Its commands are held like a script, its file tools write only in the copy, its connections read for real and their writes are written down. Tools you gave opencode yourself (MCP servers, plugins) are refused, and opencode keeps the session in its own history |
 | `agent` of a command provider (`claude`, `codex`) or of an opencode server with `url` | not run: OpenFlow cannot hold its tools |
-| `wait` | passed at once, with the date it would have waited for |
+| `wait` | passed at once, with the date or the thing it would have waited for |
 | `human` | asked when you are at a terminal; else the `--answer`, else the recommended option |
 
 A step that is not made or not run gives the smallest answer that fits, as in `openflow test`, and the report says that later steps may differ. Give a real one with `--answer`: `--answer send='{"id": 42}'` (for `http`, the body or `{status, headers, body}`; for a script, what it prints), `--answer ok=send` or `--answer ok='{"choice":"send","fields":{"amount":12}}'` for a person. A step with an answer is not run, which also serves for a service that reads with `POST`. The name is the step's, in the flow or in a flow it calls. When two called flows have a step of the same name, give its path as the output prints it: `--answer spec/approve=accept --answer build/approve=merge`. Models are asked for real and paid as in a real run: the steps that will be are named before it starts, and a step given its answer is not asked. A dry run that is stopped says what it had cost, and the project counts it.
@@ -1094,6 +1125,17 @@ The first time a trigger is seen it only records a baseline: runs that ended and
 ```
 
 One run per new file, or with `on: changed` per new or changed one. `inputs` see `file.{path,name}`, `path` relative to the project. A file is taken once its size and time have stayed the same for 2 seconds. Dot files, dot folders, links that lead out of the project and linked folders are not looked at. The first sight only records what is there; a file deleted and made again counts as new. At most 10,000 files per trigger are watched.
+
+### Record
+
+```yaml
+- { type: record, kind: story, when: record.status == 'approved', inputs: { story: "{{ record.id }}" } }
+- { type: record, kind: ticket, on: created, inputs: { ticket: "{{ record.id }}" } }
+```
+
+`on` is `becomes` (default with `when`): one run each time a record comes to fit `when`, new or changed; `created` (default without `when`): one run for each new record; or `changed`: one run for each change, of the records that fit `when` if it is there. `when` and `inputs` see `record`: its fields, `id`, `title`, `status`, `body`, `updated_by`.
+
+Who changed it does not matter: a person on the page or a board, the command line, a flow, or an edit of the file. The first time a trigger is seen it only notes how the records are. Changes made while no host ran start one run, for how the record is now. With `changed`, what a run of the same flow wrote starts nothing. A run started by what another run wrote has `cause: {run, depth}`, and a chain deeper than 8 is refused and logged, so two flows that set each other off stop. `.flows/state/record-triggers.json` holds what was seen, and what is still to be started.
 
 ### Webhook
 
