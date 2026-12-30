@@ -4,6 +4,7 @@ import { isTemplated } from "../../def/spec.ts"
 import { formatProblem } from "../../def/value/look.ts"
 import { limitProblem } from "../../records/limits/limits.ts"
 import { checkTable } from "../../files/table/field.ts"
+import { askedOption, type People } from "../../people/may.ts"
 import type { HumanNode, HumanOption, HumanRequest, InputSpec, Json } from "../../types.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { asked } from "../state/due.ts"
@@ -48,8 +49,8 @@ export function offered(options: HumanOption[], scope: Scope): HumanOption[] {
   return open
 }
 
-export function humanRequest(node: HumanNode, scope: Scope, since: string, where: { root: string; run: string }): HumanRequest {
-  const options = offered(node.options.length ? node.options : DEFAULTS, scope)
+export function humanRequest(node: HumanNode, scope: Scope, since: string, where: { root: string; run: string }, people?: People): HumanRequest {
+  const options = offered(node.options.length ? node.options : DEFAULTS, scope).map((option) => askedOption(people, option))
   const request: HumanRequest = { prompt: textOf(renderTemplate(node.prompt, scope, { text: true })), options, fields: prefill(node.fields, scope), since, kind: "human", ...doubted(node, scope), ...shownFiles({ ...where, cwd: where.root, scope }, node.show ?? []) }
   const { on_due, ...dates } = asked(node, scope, since)
   // A due date can not take an option that is not offered: the question then stays open and is shown as late.

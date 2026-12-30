@@ -157,7 +157,7 @@ export type ScriptNode = NodeBase & {
   sandbox: boolean
 }
 
-export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string; /** Fields that must be filled in to choose it. */ requires?: string[]; /** How many different people have to choose it. */ approvals?: number }
+export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string; /** Fields that must be filled in to choose it. */ requires?: string[]; /** How many different people have to choose it. */ approvals?: number; /** While the config names no people, the one owner is enough; a request never carries it. */ alone?: boolean }
 export type HumanNode = NodeBase & {
   type: "human"
   prompt: string

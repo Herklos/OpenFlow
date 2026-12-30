@@ -3,7 +3,7 @@ import { at, knownKeys, Reader, type Problems } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import type { NodeContext } from "../def/nodes.ts"
 import type { FlowsConfig, HumanOption, Json, Person } from "../types.ts"
-import { ANYONE, answerers, named } from "./may.ts"
+import { aloneNow, ANYONE, answerers, named } from "./may.ts"
 
 /** Names OpenFlow writes itself where it says who answered. */
 const TAKEN = new Set(["owner", "you", "owner_agent", "rule", "due", "gateway", "agent", "person", ANYONE])
@@ -47,6 +47,6 @@ export function checkPeople(ctx: NodeContext, path: string, reader: Reader, opti
   }
   const may = answerers(people, { assignee, except })?.length ?? Object.keys(people ?? {}).length
   options.forEach((option, i) => {
-    if (option.approvals && option.approvals > may) ctx.problems.warn(at(path, `options.${i}.approvals`), people ? `needs ${option.approvals} people and only ${may} may answer` : "needs `people` in .flows/config.yaml: until then nobody can choose it")
+    if (option.approvals && option.approvals > may && !aloneNow(people, option)) ctx.problems.warn(at(path, `options.${i}.approvals`), people ? `needs ${option.approvals} people and only ${may} may answer` : "needs `people` in .flows/config.yaml: until then nobody can choose it")
   })
 }

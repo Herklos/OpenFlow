@@ -147,6 +147,19 @@ export function retry(reader: Reader): Retry {
   return result
 }
 
+/** `approvals: 2`, or `{ of: 2, alone: true }`. One person is what an option takes anyway. */
+function approvalsSpec(reader: Reader): Pick<HumanOption, "approvals" | "alone"> {
+  const raw = reader.get("approvals")
+  const map = isObject(raw) ? new Reader(reader.problems, at(reader.path, "approvals"), raw) : undefined
+  if (map) {
+    knownKeys(map.problems, map.path, raw as Record<string, Json>, ["of", "alone"])
+    if (map.get("of") === undefined) map.problems.error(at(map.path, "of"), "is required")
+  }
+  const approvals = map ? map.int("of", 1) : reader.int("approvals", 1)
+  const alone = map?.boolean("alone")
+  return approvals !== undefined && approvals > 1 ? { approvals, ...(alone ? { alone } : {}) } : {}
+}
+
 export function humanOptions(reader: Reader): HumanOption[] {
   const raw = reader.get("options")
   const path = at(reader.path, "options")
@@ -174,8 +187,7 @@ export function humanOptions(reader: Reader): HumanOption[] {
         if (when !== undefined) option.when = when
         const requires = inner.strings("requires")
         if (requires !== undefined) option.requires = requires
-        const approvals = inner.int("approvals", 1)
-        if (approvals !== undefined && approvals > 1) option.approvals = approvals
+        Object.assign(option, approvalsSpec(inner))
       }
     }
     if (!option?.id) reader.problems.error(where, "needs a string, or a map with an id")

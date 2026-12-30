@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `approvals: { of: 2, alone: true }` on an option: two different people where the config names people, the one owner where it names none. A rule or a due date can never choose it.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `openflow status` without a run says how the project stands: the host, what needs you, what is open and what ended last. `openflow runs --limit n`.
 - `docs/THREAT_MODEL.md` covers OpenFlow: what threatens a project, what stops it, which test shows it, and what is not defended.
