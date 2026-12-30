@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: another carer goes, a little later
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00" }, { title: Karl Moe, person: CPRS-1, at: "2027-03-02T10:00", carer: Ilse } ] }
+    nodes:
+      who: { choice: goes, fields: { carer: Ilse, at: "2027-03-02T09:00" } }
+    expect:
+      path: [visit, person, same, who, now, set]
+      records: { care-visit: [ { id: CVIS-1, status: planned, carer: Ilse, at: "2027-03-02T09:00" }, { id: CVIS-2 } ] }
+  - name: agreed without a visit
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00" }, { title: Karl Moe, person: CPRS-1, at: "2027-03-02T10:00", carer: Ilse } ] }
+    nodes:
+      who: { choice: without, fields: { reason: The son is there } }
+    expect:
+      path: [now, cancel]
+      records: { care-visit: [ { id: CVIS-1, status: cancelled, reason: The son is there }, { id: CVIS-2 } ] }
+  - name: not found yet
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00" }, { title: Karl Moe, person: CPRS-1, at: "2027-03-02T10:00", carer: Ilse } ] }
+    expect:
+      skipped: [now, set, cancel]

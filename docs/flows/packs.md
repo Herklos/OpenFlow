@@ -24,6 +24,8 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 
 `school` (the office of a school): `school-enrol` reads an application and ticks the papers named in `school/enrolment.md`; `school-register` takes the names of who is not in class and asks the office to call home for each absence nobody explained, up to four times, before it goes to the person who protects pupils; `school-absence` reads what a family writes, sends leave to the head, and passes worrying words on as they were written; `school-trip-letter` opens one answer for each pupil of a class. The office sends every message.
 
+`care` (visits to older people at home): `care-visit-date` makes the visit of each date a day ahead, and `care-visit-watch` asks the office to call when nobody has said, half an hour after its hour, that the carer is there; `care-carer-away` takes a carer off the visits of some days, and `care-cover` asks for each visit without a carer who goes; `care-visit-note` reads a carer's note and passes every change on in the carer's words; `care-pause` sets the visits aside while a person is not at home. It decides nothing about care or medicine. The watch works while `openflow up` runs, so it does not replace an alarm the person wears.
+
 `contacts` (the `contact` kind, a page of people, and the monthly look for doubles).
 
 `health` (practice mail, appointments, missing papers, recalls), `public` (requests of residents, deadlines in working days, decisions an official makes), `agriculture` (plots, field jobs, harvest record, stock) and `logistics` (shipments, proof of delivery, carrier claims).

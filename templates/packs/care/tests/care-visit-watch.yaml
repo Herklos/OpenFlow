@@ -1,0 +1,74 @@
+version: 1
+cases:
+  - name: the carer is there in time
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      hour: { output: { arrived: false } }
+      there: { output: { arrived: true, record: { status: there } } }
+    expect:
+      path: [visit, hour, there]
+      skipped: [now, call]
+  - name: nobody said so, and the office knows
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      hour: { output: { arrived: false } }
+      there: { output: { arrived: false } }
+      call: { choice: there }
+    expect:
+      path: [hour, there, now, person, call, arrived]
+      records: { care-visit: [ { id: CVIS-1, status: there } ] }
+  - name: somebody else comes later, and the new hour is watched
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      hour: { output: { arrived: false } }
+      there: [ { output: { arrived: false } }, { output: { arrived: true, record: { status: done } } } ]
+      call: { choice: moved, fields: { carer: Ilse, at: "2027-03-02T09:30" } }
+    expect:
+      path: [call, move, visit, hour, there]
+      visits: { call: 1, visit: 2 }
+      records: { care-visit: [ { id: CVIS-1, status: planned, carer: Ilse, at: "2027-03-02T09:30" } ] }
+  - name: moved before its hour, moved again, then cancelled
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      hour: [ { output: { arrived: true, record: { status: planned } } }, { output: { arrived: false } }, { output: { arrived: true, record: { status: cancelled } } } ]
+      there: { output: { arrived: true, record: { status: planned } } }
+    expect:
+      path: [visit, hour, visit, hour, there, visit, hour]
+      visits: { hour: 3 }
+      skipped: [now, call]
+  - name: the visit does not take place
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      hour: { output: { arrived: false } }
+      there: { output: { arrived: false } }
+      call: { choice: missed, fields: { reason: The daughter is there today } }
+    expect:
+      path: [call, missed]
+      records: { care-visit: [ { id: CVIS-1, status: missed, reason: The daughter is there today } ] }
+  - name: after three calls somebody has to go
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      hour: { output: { arrived: false } }
+      there: { output: { arrived: false } }
+      pause: { output: { arrived: false } }
+      go: { choice: taken, fields: { done: I drive there now } }
+    expect:
+      path: [call, pause, now, call, pause, now, call, pause, go, noted]
+      visits: { call: 3 }
+      records: { care-visit: [ { id: CVIS-1, status: planned } ] }
+  - name: moved on the page between two calls
+    inputs: { visit: CVIS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      hour: [ { output: { arrived: false } }, { output: { arrived: true, record: { status: there } } } ]
+      there: { output: { arrived: false } }
+      pause: { output: { arrived: true, record: { status: planned } } }
+    expect:
+      path: [call, pause, visit, hour]
+      skipped: [go]

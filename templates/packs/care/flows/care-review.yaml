@@ -1,0 +1,30 @@
+version: 1
+title: Talk over the visits
+description: Show what is agreed with a person, what carers saw and which visits were missed in the last half year. You talk with the person and write down what is agreed now.
+inputs:
+  person: { type: string, title: Person, kind: care-person, when: "record.status == 'active'", required: true }
+nodes:
+  person: { type: record, action: get, kind: care-person, record: "{{ inputs.person }}", required: true }
+  visits: { type: record, action: find, kind: care-visit, where: "record.person == inputs.person && (record.changes || record.status == 'missed') && record.at >= add_days(today(), -182)", sort: at, limit: 200 }
+  talk:
+    type: human
+    due: "{{ or(nodes.person.output.fields.review_on, add_days(today(), 14)) }}"
+    prompt: |
+      Talk with {{ nodes.person.output.title }} about the visits. {{ or(nodes.person.output.fields.contact, 'No number on the record') }}
+
+      What carers saw:
+      {{ or(lines(where(nodes.visits.output, 'status', 'done'), '- {fields.at:time}: {fields.changes}'), 'nothing written down') }}
+
+      Missed visits: {{ count(nodes.visits.output, 'status', 'missed') }}
+    fields:
+      agreed: { type: string, title: What is agreed now, format: multiline, default: "{{ nodes.person.output.fields.agreed }}", personal: true }
+      next: { type: string, title: Talk again on, format: date, default: "{{ add_months(today(), 6) }}" }
+    options:
+      - { id: talked, label: "We talked: this is agreed", requires: [agreed, next] }
+      - { id: later, label: Not now, recommended: true }
+  save: { type: record, action: update, kind: care-person, record: "{{ inputs.person }}", fields: { agreed: "{{ nodes.talk.output.fields.agreed }}", review_on: "{{ nodes.talk.output.fields.next }}" } }
+edges:
+  - person -> visits -> talk
+  - { from: talk, to: save, when: "output.choice == 'talked'" }
+outputs:
+  answer: nodes.talk.output.choice

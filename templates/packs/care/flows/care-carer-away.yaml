@@ -1,0 +1,32 @@
+version: 1
+title: A carer is away
+description: Write down the days a carer cannot go, and take the carer off the visits of those days. For each of them, and for those still to come, the office is asked who goes.
+inputs:
+  carer: { type: string, title: "Carer, written as on the visits", required: true, personal: true }
+  first: { type: string, title: First day, format: date, description: Empty is today }
+  last: { type: string, title: Last day, format: date, description: Empty is the first day }
+nodes:
+  days: { type: set, values: { first: "{{ or(inputs.first, today()) }}", last: "{{ or(inputs.last, inputs.first, today()) }}" } }
+  known: { type: record, action: find, kind: care-regular, where: "record.status == 'running' && lower(trim(or(record.carer, ''))) == lower(trim(inputs.carer))", limit: 1 }
+  visits: { type: record, action: find, kind: care-visit, where: "record.status == 'planned' && lower(trim(or(record.carer, ''))) == lower(trim(inputs.carer)) && date(record.at) >= nodes.days.output.first && date(record.at) <= nodes.days.output.last", sort: at, limit: 500 }
+  unknown:
+    type: human
+    prompt: |
+      No visit and no regular visit has the carer "{{ inputs.carer }}", so nothing was changed. Look how the name is written on the visits and enter it again.
+    options:
+      - { id: seen, label: Seen }
+  away: { type: record, action: create, kind: care-away, fields: { carer: "{{ trim(inputs.carer) }}", first: "{{ nodes.days.output.first }}", last: "{{ nodes.days.output.last }}" } }
+  free:
+    type: record
+    action: update
+    kind: care-visit
+    for_each: { items: nodes.visits.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { carer: "" }
+edges:
+  - days -> known -> visits
+  - { from: visits, to: unknown, when: "len(output) == 0 && len(nodes.known.output) == 0" }
+  - { from: visits, to: away, when: "len(output) > 0 || len(nodes.known.output) > 0" }
+  - { from: away, to: free, when: "len(nodes.visits.output) > 0" }
+outputs:
+  freed: len(nodes.visits.output)

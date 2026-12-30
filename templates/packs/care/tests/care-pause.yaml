@@ -1,0 +1,39 @@
+version: 1
+cases:
+  - name: longer than expected, then home
+    now: 2027-03-02T12:00
+    inputs: { person: CPRS-1, back: "2027-03-08" }
+    records:
+      care-person: [ { name: Edith Lind, status: active } ]
+      care-visit:
+        - { title: a, person: CPRS-1, at: "2027-03-01T08:00", status: done }
+        - { title: b, person: CPRS-1, at: "2027-03-02T08:00", status: planned }
+        - { title: c, person: CPRS-1, at: "2027-03-03T08:00", status: planned }
+    nodes:
+      until: { output: { arrived: false } }
+      ask: [ { choice: longer, fields: { back: "2027-03-12" } }, { choice: home } ]
+    expect:
+      path: [person, pause, visits, aside, state, until, ask, longer, state, until, ask, home, coming, again]
+      records:
+        care-person: [ { id: CPRS-1, status: active, back_on: null } ]
+        care-visit: [ { id: CVIS-1, status: done }, { id: CVIS-2, status: away }, { id: CVIS-3, status: planned } ]
+  - name: no more visits
+    now: 2027-03-02T12:00
+    inputs: { person: CPRS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active } ], care-visit: [] }
+    nodes:
+      until: { output: { arrived: false } }
+      ask: { choice: ended }
+    expect:
+      path: [visits, state, until, ask, end]
+      skipped: [aside, home]
+      records: { care-person: [ { id: CPRS-1, status: ended, back_on: "2027-03-09" } ] }
+  - name: home earlier, set on the record
+    now: 2027-03-02T12:00
+    inputs: { person: CPRS-1, back: "2027-03-08" }
+    records: { care-person: [ { name: Edith Lind, status: active } ], care-visit: [] }
+    nodes:
+      until: { output: { arrived: true, record: { status: active } } }
+    expect:
+      path: [until, home, coming]
+      skipped: [ask, again]

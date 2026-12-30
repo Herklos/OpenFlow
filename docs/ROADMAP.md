@@ -43,7 +43,7 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | F. Files to Claude directly | A PDF or a picture reaches the Claude provider that does not go through opencode | its input as a stream of messages; until then `attach` works through opencode, and `unsupported: skip` names what was left out | A to check it |
 | D. Libraries that build the page | Nothing left in `npm audit` | `css-select`, `css-what` and `domutils` come with react-native-svg, `minimatch` with Expo; both ask for versions that have no fix, so it waits for them. None is in the built page | a new version of each |
 | K. Phone (built, not released) | A question is answered from a phone | pairing with a code shown on the desk, one key per device that can be taken back, push without content, a tunnel that the user chooses; a safety review before it is on by default | the threat model |
-| L. More fields | Energy producers, transport of people, sport, museums, religious and cultural places, elder care | packs as before | |
+| L. More fields | Energy producers, transport of people, sport, museums, religious and cultural places | packs as before | |
 
 The order above comes first. L needs no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
 

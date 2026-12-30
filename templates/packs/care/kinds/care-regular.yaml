@@ -1,0 +1,17 @@
+# A visit that comes round. Each of its dates gets a record of its own (care-visit), a day ahead.
+# openflow record new care-regular title="Morning, Person name" person=CPRS-1 first=2027-03-01T08:00 every=day carer="Carer name" tasks="Breakfast"
+version: 1
+title: Regular visits
+prefix: CREG
+personal: [title, body]
+statuses:
+  - { id: running }
+  - { id: ended, done: true }
+fields:
+  person: { type: link, kind: care-person, required: true }
+  first: { type: string, title: First visit, format: datetime, required: true }
+  every: { type: string, title: "Every (day, 2 days, week, 2 weeks, month)" }
+  until: { type: string, title: Last day, format: date }
+  carer: { type: string, personal: true }
+  tasks: { type: string, title: What is done, format: multiline, personal: true }
+repeat: { from: first, every: every, until: until }
