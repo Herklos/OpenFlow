@@ -121,22 +121,3 @@ What this does not guarantee: Seatbelt `subpath` is a directory. Allowing `refs/
 | A key that was copied or is no longer wanted | Kept as a hash, shown once; a new key, `--remove` or taking the person out of the config ends it at the next request |
 
 Not defended: whoever can write the project's files, or runs a program under an account that can, may answer in any name. On one shared account people are told apart by their keys only.
-
-## OpenFlow: answering from a phone
-
-`openflow phone` (`src/flow/phone/`) lets a paired phone answer questions. It is off until the owner turns it on at a terminal. Reached only through Tailscale Serve, by a server of its own on 127.0.0.1 with no other route of OpenFlow.
-
-| Threat | What stops it | Tests |
-| --- | --- | --- |
-| Someone on the internet, or on the same Wi-Fi | The server listens on 127.0.0.1; Tailscale carries what the owner's devices send, encrypted. An address opened with Funnel is refused | `test/flow/phone/push.test.ts` |
-| A program on this computer waits on the port, or takes the address, to show the phone its own page | The port is another one each time and held before the address leads to it, before any run goes on; the address closes first. Pairing is refused unless the address leads to the open door, checked again before the yes. The address is looked at every 15 seconds, and one that leads elsewhere ends every pairing | `address.test.ts` |
-| Another device or person of the private network | The login Tailscale adds must be the owner's; then a pairing with a code that works once, for two minutes and five tries, and a yes at the desk | `door.test.ts` |
-| A web page open in a browser (a foreign site, DNS rebinding) | Exact `Host`, `Origin` of the page on every change, `SameSite=Strict`, no CORS | `door.test.ts` |
-| A cookie that was copied | It reads questions, and can stop notifications or remove the phone. It answers nothing: each answer needs a signature of the phone's passkey, with the person verified, over a random challenge used once | `door.test.ts` |
-| The answer goes to another question than the one read | The server keeps the answer behind the challenge. The question's hash covers its text, options, fields and what its files hold, and is checked again at the end | `door.test.ts` |
-| An answer sent late, or twice | The engine refuses one older than 30 seconds, and one for a question already answered | `door.test.ts` |
-| An agent or a script pairs a phone, or reads the list | `.flows/state/phone` is shut for reading and writing in the sandbox, and refused to opencode's file tools, also through a link; turning on and pairing need a terminal; keys are kept as hashes | `closed.test.ts` |
-| The text of a question misleads | What an answer sets off is worked out from the flow, and says so where it cannot be told. Text is only ever set as text, under a strict content policy | `ahead.test.ts`, `browser.test.ts` |
-| Notifications tell something, or are used to reach inside | They have no content; only the push services of the known browsers are called | `push.test.ts` |
-
-Not defended: a program running as you, outside the sandbox (it can write a gesture itself, or act as Tailscale does); a sandboxed program that finds its own way to command Tailscale (on a Mac its App Store edition can be reached by any program of yours): the address is then taken for up to about 15 seconds before all is shut, and one put back between two looks goes unseen; `sandbox.network: deny` closes this; the time between a killed `openflow up` and its next start; local programs that use up a pairing code with wrong tries; an unlocked phone in the hands of someone who knows its screen lock; the phone or its browser taken over; the Tailscale account or service taken over, which reaches the server but still has no paired phone.

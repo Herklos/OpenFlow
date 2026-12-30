@@ -5,7 +5,6 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
 import { dropPersonKey, makePersonKey, personOfKey } from "../../../src/flow/people/keys.ts"
-import { questions } from "../../../src/flow/phone/questions.ts"
 import type { Engine } from "../../../src/flow/run/index.ts"
 import { readNeeds } from "../../../src/flow/run/index.ts"
 import type { Gesture, Json } from "../../../src/flow/types.ts"
@@ -153,14 +152,6 @@ test("a key opens the page as its person, who changes only what they may", async
   p.write(".flows/config.yaml", "version: 1\npeople: { ana: {} }\n")
   assert.equal((await call(as(ben), "/api/flow/info")).status, 401, "taken out of the config")
   assert.equal(personOfKey(p.root, { ana: { groups: [] } }, ben), undefined)
-})
-
-test("a phone keeps such a question for the desk", async () => {
-  const p = project({ pay: PAY, open: `version: 1\nnodes:\n  approve: { type: human, prompt: ok? }\n` }, PEOPLE)
-  const e = await p.engine()
-  await start(e, "pay")
-  await start(e, "open")
-  assert.deepEqual(questions(p.root).map((q) => [q.flow, !!q.desk]).sort(), [["open", false], ["pay", true]])
 })
 
 test("the command line answers as the person whose key it is given", (t) => {

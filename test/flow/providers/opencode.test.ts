@@ -57,7 +57,7 @@ test("attaches, creates a session, follows events and reads the result", async (
   assert.deepEqual(create.body.model, { providerID: "p", id: "sub/m" })
   assert.deepEqual(create.body.location, { directory: root })
   assert.deepEqual(create.body.metadata, { openflow: { run: "r-20260101-000000-abcd", node: "build" } })
-  assert.deepEqual(create.body.permissions.slice(-2).map((r: { effect: string; resource: string }) => `${r.effect} ${r.resource}`), ["deny *.flows/secrets.env", "deny *.flows/state/phone/*"])
+  assert.deepEqual(create.body.permissions.at(-1), { action: "read", resource: "*.flows/secrets.env", effect: "deny" })
   assert.deepEqual(events.filter((e) => e.kind !== "status" && e.kind !== "activity").map((e) => `${e.kind}:${e.text}`), ["text:working", "tool:shell ls"], "the tool was called after the words that opencode sends last")
   assert.deepEqual(events.filter((e) => e.kind === "status").map((e) => e.text), ["session", "call refused, try 2 at 2026-01-01T00:00:00.000Z: Too many requests", "usage 230 10 0.0394", "permission refused: shell"])
   assert.deepEqual(seen.find((s) => s.path.endsWith("/per_1/reply"))?.body.decision, "reject")
@@ -111,7 +111,7 @@ test("a read-only request denies edits in the new session", async (t) => {
   const { root, provider, seen } = await fake(t, { idle: { outcome: "succeeded" } })
   await provider.run(request(root, { readonly: true, isolated: true }), () => {}, never)
   const rules = seen.find((s) => s.path === "/api/session")!.body.permissions
-  assert.deepEqual(rules.slice(-3), [{ action: "edit", resource: "*", effect: "deny" }, { action: "read", resource: "*.flows/secrets.env", effect: "deny" }, { action: "read", resource: "*.flows/state/phone/*", effect: "deny" }])
+  assert.deepEqual(rules.slice(-2), [{ action: "edit", resource: "*", effect: "deny" }, { action: "read", resource: "*.flows/secrets.env", effect: "deny" }])
 })
 
 test("a request without tools denies every action, after every other rule", async (t) => {
@@ -126,7 +126,7 @@ test("a request with a list of files denies everything, allows those, shuts link
   await provider.run(request(root, { reads, readonly: true }), () => {}, never)
   const rules = seen.find((s) => s.path === "/api/session")!.body.permissions
   const said = rules.map((r: { action: string; resource: string; effect: string }) => `${r.effect} ${r.action} ${r.resource}`)
-  assert.deepEqual(said, ["deny edit *", "deny * *", "allow read a.txt", "allow read data", "allow read data/*", "deny read data/l", "deny read data/l/*", "deny read *.flows/secrets.env", "deny read *.flows/state/phone/*"])
+  assert.deepEqual(said, ["deny edit *", "deny * *", "allow read a.txt", "allow read data", "allow read data/*", "deny read data/l", "deny read data/l/*", "deny read *.flows/secrets.env"])
   await provider.run(request(root, { reads, readonly: true, session: "ses_1" }), () => {}, never)
   assert.deepEqual(seen.find((s) => s.method === "PATCH")!.body.permissions, rules)
 })

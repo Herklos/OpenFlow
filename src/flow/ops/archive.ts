@@ -10,10 +10,10 @@ export type Archive = { project: string; created_at: string; entries: Entry[]; /
 
 const sha = (data: Buffer) => createHash("sha256").update(data).digest("hex")
 
-/** Secrets, paired phones, the lock, caches that are built again, and gestures not yet applied. `path` is under .flows/. */
+/** Secrets, the lock, caches that are built again, and gestures not yet applied. `path` is under .flows/. */
 export const leftOut = (path: string): boolean =>
   /(^|\/)(secrets\.env[^/]*|[^/]*\.env)$/.test(path) || /\.tmp$/.test(path) || path === ".lock"
-  || /^(inbox|state\/knowledge|state\/phone|worktrees)(\/|$)/.test(path) || /^state\/(catalog\.json$|service\.log)/.test(path)
+  || /^(inbox|state\/knowledge|worktrees)(\/|$)/.test(path) || /^state\/(catalog\.json$|service\.log)/.test(path)
 
 export const journalOf = (path: string): string | undefined => /^\.flows\/runs\/([^/]+)\/events\.ndjson$/.exec(path)?.[1]
 

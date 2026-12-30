@@ -4,7 +4,6 @@
 
 ### Added
 - More than one person: `people:` in the config, with groups. `assignee` then says who alone may answer, `except` who may not (such as `{{ run.by }}`, who started the run), and `approvals: 2` on an option takes two different people. `openflow people key <id>` makes a key that opens the page as that person; only those with `manage: true` change flows and settings there. Without `people` nothing changes.
-- `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `worktree` on an agent or script step: work that starts from a branch, tag or commit you name (`from`), or on a branch that is there (`branch`), in this repository or in another one named under `repositories:` in the config. The page has it under "Works in".
 - A script can have a named secret: `env: { TOKEN: "${{ secret.deploy }}" }`. It is masked in what the run keeps, and a dry run gives a made-up one.
 - An `http` step sends files: `files` as a form, `body_file` as the whole body. A mail draft takes `attachments`. Both name a file of the project or one the run keeps.
