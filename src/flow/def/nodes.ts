@@ -29,7 +29,7 @@ const WORK = ["artifacts", "idle_timeout", "idle_timeout_ms"]
 export const NODE_KEYS: Record<NodeType, string[]> = {
   agent: [...BASE, ...WORK, "provider", "model", "effort", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", "isolation", "worktree_of", "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls", "role", "proposals", "attach", "max_cost_usd"],
   script: [...BASE, ...WORK, "run", "file", "args", "shell", "cwd", "worktree_of", "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
-  human: [...BASE, "prompt", "prompt_file", "options", "fields", "show", "uncertain", "assignee", "due", "remind", "on_due"],
+  human: [...BASE, "prompt", "prompt_file", "options", "fields", "show", "uncertain", "assignee", "due", "remind", "on_due", "phone"],
   flow: [...BASE, "flow", "inputs"],
   set: [...BASE, "values", "save"],
   wait: [...BASE, "duration", "duration_ms", "until", "for", "up_to"],
@@ -255,7 +255,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
         if (!Object.hasOwn(asked.fields, name)) problems.error(at(path, `options.${i}.requires`), `no field "${name}"${didYouMean(name, Object.keys(asked.fields))}: add it under \`fields\``)
       }
     })
-    return { ...base, type, prompt: template("prompt", prompt ?? ""), ...asked, ...parseShow(ctx, at(path, "show"), reader.get("show"), item), ...parseUncertain(ctx, at(path, "uncertain"), reader.get("uncertain"), asked.fields, item), ...timing(ctx, reader, item, asked) }
+    return { ...base, type, prompt: template("prompt", prompt ?? ""), ...asked, ...parseShow(ctx, at(path, "show"), reader.get("show"), item), ...parseUncertain(ctx, at(path, "uncertain"), reader.get("uncertain"), asked.fields, item), ...timing(ctx, reader, item, asked), ...(reader.boolean("phone") === false ? { phone: false as const } : {}) }
   }
   if (type === "flow") return { ...base, type, flow: required("flow", reader.string("flow")), inputs: template("inputs", reader.object("inputs") ?? {}) }
   if (type === "set") {

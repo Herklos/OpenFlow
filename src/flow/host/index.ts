@@ -44,6 +44,8 @@ export type HostOptions = {
   schedule?: boolean
   /** Wait before the second try of a notification; the third waits twice this. */
   notifyRetryMs?: number
+  /** Done once this is the only host, before any run goes on. */
+  first?: () => Promise<void>
 }
 
 export type Host = { engine: Engine; close(): Promise<void> }
@@ -121,6 +123,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
   let engine: Engine | undefined
   const providers = providerSet(root, log)
   try {
+    await options.first?.()
     const first = loadConfig(root)
     if (errorsOf(first.problems)) throw new Error(errorsOf(first.problems))
     let config = first.config

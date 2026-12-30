@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-OpenFlow 0.23 covers work in any field, agents that work as a team, and runs that wait for the world outside. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 41 packs. Claude, OpenAI and Mistral, and macOS, have not been tried.
+OpenFlow 0.22.1 covers work in any field, and agents that work as a team. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 41 packs. Claude, OpenAI and Mistral, and macOS, have not been tried.
 
 The work goes in seven steps.
 
@@ -29,7 +29,7 @@ Left out for now, since the work stays free of outside services: sign-ins that r
 
 Beside them, packs that need no outside service: accounting (expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), operations (an alert opens an incident, repeats are grouped, resolved closes it) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, copying a file, reading all the pages of a list, two alerts that say the same.
 
-The phone (K below) is built beside this and goes into a release once it was tried on a real one. Releases before that leave it out.
+The phone (K below) is built and goes into a release once it was tried on a real one. Releases before that leave it out.
 
 ## The next step in detail
 
@@ -41,12 +41,12 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | B. OpenFlow builds OpenFlow | One feature from idea to merge by its own flows, author and reviewer of two makers | the software templates, `independent_of`, `proposals` for the design step | A, for a second maker |
 | C. macOS | Sandbox, service, file watching, opencode sessions, converters | the flow tests on a Mac, a LaunchAgent that is really loaded, `pdftotext` and `pandoc` where Homebrew puts them | a Mac session |
 | F. Files to Claude directly | A PDF or a picture reaches the Claude provider that does not go through opencode | its input as a stream of messages; until then `attach` works through opencode, and `unsupported: skip` names what was left out | A to check it |
-| K. Phone (built, held back) | A question is answered from a phone | pairing with a code shown on the desk, one key per device that can be taken back, push without content, a tunnel that the user chooses; a safety review before it is on by default | the threat model |
+| K. Phone (0.23): built, not tried | A question is answered from a phone | `openflow phone` works with a simulated phone and in Chrome. Left: a real Android phone, an iPhone, macOS and a real Tailscale network | a phone, a Mac session |
 | L. More fields | Schools' administration, energy producers, transport of people, sport, museums, religious and cultural places, elder care | packs as before | |
 
 The order above comes first. L needs no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
 
-Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built in 0.23: U (a dry run), X (loose ends of 0.22), the first part of the order above, and the fixes of what the forty tasks and the first feature OpenFlow built for itself showed.
+Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built since, not released: U (a dry run), X (loose ends of 0.22), K (the phone) and the fixes of the first feature OpenFlow built for itself (below).
 
 ## What using it showed
 

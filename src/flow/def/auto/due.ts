@@ -7,7 +7,7 @@ import type { FlowDef, FlowNode, HumanNode, Json } from "../../types.ts"
 import { movesBranch } from "./warnings.ts"
 
 /** Whether the edge can be taken when `on_due` answers. Reading anything but the answer, it might. */
-function possible(when: string | undefined, output: Json, unknown: boolean): boolean {
+export function possible(when: string | undefined, output: Json, unknown: boolean): boolean {
   if (!when) return true
   try {
     // A templated default is not known yet, so a condition on the fields might hold.

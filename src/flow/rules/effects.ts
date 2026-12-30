@@ -5,7 +5,7 @@ import type { FlowDef, FlowNode, HumanNode } from "../types.ts"
 
 export type Caller = { def: FlowDef; node: string }
 
-function unsafe(root: string, flows: Map<string, FlowDef>, node: FlowNode, seen: Set<string>): string | undefined {
+export function unsafe(root: string, flows: Map<string, FlowDef>, node: FlowNode, seen: Set<string>): string | undefined {
   if (node.type === "flow") {
     if (seen.has(node.flow)) return
     seen.add(node.flow)
