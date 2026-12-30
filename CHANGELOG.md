@@ -4,30 +4,34 @@
 
 ### Added
 - `openflow status` says when a step was tried more than once in its current visit, with the time, tokens and cost of the last attempt.
-- `openflow run <flow> --dry`: the flow runs in a private copy of the project, reads for real, and lists what it would send, change and wait for. Nothing is sent. `--answer step=value` stands in for a step or a person, and `--json` prints the report.
+- `openflow run <flow> --dry`: the flow runs in a private copy of the project, reads for real, and lists what it would send, change and wait for. Nothing is sent. `--answer step=value` stands in for a step or a person (`spec/approve=...` when two called flows have a step of the same name), and `--json` prints the report. It names the steps whose models it will pay for before it starts, and counts what it cost also when it is stopped.
 - `doc_text(output)`: what a `file` node read, whatever the format, as text for a prompt. The packs use it.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `openflow records check` warns of a record that others take more of than it holds (`share_of`).
-- `openflow retry <run> --accept`: takes the answer of a read-only step that was refused since files changed while it ran, without asking the model again.
-- A dry run names the steps whose models it will pay for, before it starts. `--answer spec/approve=...` answers one of two steps that have the same name in different called flows.
-- `openflow retry` goes on inside a called flow that failed or was cancelled, at the step where it stopped, and pays for no finished step twice. `--all` starts it again, and so does a change of the called flow.
-- `openflow retry` says when the flow, a prompt or a model has changed since the run was started: a retry goes on with the old ones.
-- `openflow init --provider` works on a config that has no `providers:` yet.
-- `build-task`: a builder that says `BLOCKED:` and why goes to a person, and nothing is tested or reviewed.
-
-### Changed
-- On Linux, sandboxed scripts and commands have a `/proc` of their own where the machine allows it. They see only their own processes, as root they can no longer read the environment of other programs, and a sandbox works inside the sandbox.
-- `spec-change` splits a specification without reading the project, `build-task` tells the builder to read the files the task names first, and a commit is named by the first line of the task and its round.
 
 ### Fixed
-- A step cancelled from another terminal, and a dry run that is stopped, count what they had used, so a daily cap holds. The report of the dry run says it.
-- In a project that has OpenBoard too, an opencode started by OpenFlow no longer starts OpenBoard's own paid work, and OpenBoard's log no longer fails read-only steps.
-- `build-task` commits and merges in a project where OpenBoard keeps writing its log, and its reviewer rejects changed files the task does not call for.
-- The check of the sandbox gives up after 10 seconds instead of waiting for ever.
 - `openflow run` handed to the host of another command carries its run on when that host stops.
 - `openflow stats` counts what a stopped item of a `for_each` had spent.
 - At the level `maker`, a review is held against the last model of every item of a `for_each`, not only of the last one.
 - When a cap stops an agent, its next request no longer leaves; and one that had left is no longer priced as if its input were new.
+
+## 0.22.1 - 2026-12-30
+
+### Fixed
+- A step cancelled from another terminal counts what it had used, so a daily cap holds. Before, `openflow limits` showed too little and more could be spent than the cap.
+- `openflow retry` goes on inside a called flow that failed or was cancelled, at the step where it stopped, and pays for no finished step twice. `--all` starts it again, and so does a change of the called flow.
+- In a project that has OpenBoard too, an opencode started by OpenFlow no longer starts OpenBoard's own paid work, and OpenBoard's log no longer fails read-only steps or stops the commit and the merge of `build-task`.
+- On Linux, sandboxed scripts and commands have a `/proc` of their own where the machine allows it. They see only their own processes, as root they can no longer read the environment of other programs, and a sandbox works inside the sandbox.
+- The check of the sandbox gives up after 10 seconds instead of waiting for ever.
+- `openflow init --provider` works on a config that has no `providers:` yet.
+
+### Added
+- `openflow retry <run> --accept`: takes the answer of a read-only step that was refused since files changed while it ran, without asking the model again.
+- `openflow retry` says when the flow, a prompt or a model has changed since the run was started: a retry goes on with the old ones.
+
+### Changed
+- `build-task`: a builder that says `BLOCKED:` and why goes to a person, and nothing is tested or reviewed. The builder reads the files the task names first, the reviewer rejects changed files the task does not call for, and a commit is named by the first line of the task and its round.
+- `spec-change` splits a specification without reading the project.
 
 ## 0.22.0 - 2026-12-28
 
