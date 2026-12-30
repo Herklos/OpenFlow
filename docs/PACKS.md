@@ -67,6 +67,7 @@ The mock answers with `mock` for each required text, `0` for a number, the first
 
 ## Patterns
 
+- A value that money depends on, such as a bank account: keep the one people confirmed beside the one that was typed or read, compare with the confirmed one, and give the question that changes it `approvals: { of: 2, alone: true }`. `finance`, `supplier-account`.
 - One question per item: a parent flow with `find` and then a `flow` node with `for_each` over a child flow that takes a record id. `chase-late` and `chase-invoice`.
 - Something that comes round: give the standing record `repeat:` and an `occurrence` trigger whose flow makes one dated record (`series` or a link, and `date_of: "<id> <date>"` so it is made once). Questions, reminders and "was March done" all use that record. Never move a "next date" on. A date that passed more than a week ago, with no host running, starts nothing. Old records are turned over by a flow that asks once (`household-repeats`).
 - A scan: show the file, take `uncertain: [field]` from the agent, name those in the question, give them as its `uncertain:` (as names of its fields), leave an unsure value empty for the person, and say when `ocr` is set that a machine read the text.

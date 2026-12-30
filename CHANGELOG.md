@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `finance` 1.4.0: a changed bank account holds the payment until it is checked with the supplier, by two people where the config names people (`supplier-account`). Suppliers keep the checked account, and invoices the one they name.
 - A pack can build on another one: `needs_packs: [finance]` in `pack.yaml`. `add`, `init --pack`, `packs update` and the page install a missing one in the same go, and `packs remove` keeps one that is needed.
 - `approvals: { of: 2, alone: true }` on an option: two different people where the config names people, the one owner where it names none. A rule, a due date or the owner agent can never choose it.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.

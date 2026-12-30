@@ -1,0 +1,65 @@
+version: 1
+cases:
+  - name: the checked account written another way asks nothing and ends the check
+    inputs: { supplier: SUP-1, account: "de89-3704.0044 0532 0130 00" }
+    records: { supplier: [ { name: Acme, status: check, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+    expect:
+      path: [supplier, bank, reopen]
+      skipped: [ask, decided]
+      outputs: { outcome: known }
+      records: { supplier: [ { id: SUP-1, status: active } ] }
+  - name: the second invoice with the same new account asks nothing
+    inputs: { supplier: SUP-1, account: GB33 BUKB 2020 1555 5555 55, source: INV-2 }
+    records: { supplier: [ { name: Acme, account: GB33BUKB20201555555555, account_ok: GB33BUKB20201555555555 } ] }
+    expect:
+      skipped: [ask, reopen, hold]
+      outputs: { outcome: known }
+  - name: a changed account confirmed by phone replaces the old one
+    inputs: { supplier: SUP-1, account: GB33BUKB20201555555555, source: INV-2 }
+    records: { supplier: [ { name: Acme, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+    nodes:
+      ask: { choice: confirm, fields: { how: "Jo, on the number of the contract" } }
+    expect:
+      path: [supplier, bank, hold, ask, latest, decided, note]
+      outputs: { outcome: confirmed }
+      records: { supplier: [ { id: SUP-1, status: active, account: GB33BUKB20201555555555, account_ok: GB33BUKB20201555555555 } ] }
+  - name: a refused account leaves the old one
+    inputs: { supplier: SUP-1 }
+    records: { supplier: [ { name: Acme, account: GB33BUKB20201555555555, account_ok: DE89370400440532013000 } ] }
+    nodes:
+      ask: { choice: reject }
+    expect:
+      outputs: { outcome: rejected }
+      records: { supplier: [ { id: SUP-1, status: active, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+  - name: a refused first account is taken off the record
+    inputs: { supplier: SUP-1 }
+    records: { supplier: [ { name: Acme, account: GB33BUKB20201555555555 } ] }
+    nodes:
+      ask: { choice: reject }
+    expect:
+      outputs: { outcome: rejected }
+      records: { supplier: [ { id: SUP-1, status: active, account: "" } ] }
+  - name: a supplier can be stopped
+    inputs: { supplier: SUP-1, account: GB33BUKB20201555555555 }
+    records: { supplier: [ { name: Acme, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+    nodes:
+      ask: { choice: block }
+    expect:
+      outputs: { outcome: blocked }
+      records: { supplier: [ { id: SUP-1, status: blocked, account: DE89370400440532013000 } ] }
+  - name: a blocked supplier is asked about and stays blocked
+    inputs: { supplier: SUP-1, account: GB33BUKB20201555555555 }
+    records: { supplier: [ { name: Acme, status: blocked, account_ok: DE89370400440532013000 } ] }
+    nodes:
+      ask: { choice: confirm, fields: { how: "Jo, on the number of the contract" } }
+    expect:
+      skipped: [hold]
+      outputs: { outcome: confirmed }
+      records: { supplier: [ { id: SUP-1, status: blocked, account_ok: GB33BUKB20201555555555 } ] }
+  - name: not checked yet keeps the supplier held
+    inputs: { supplier: SUP-1, account: GB33BUKB20201555555555 }
+    records: { supplier: [ { name: Acme, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+    expect:
+      skipped: [latest, decided]
+      outputs: { outcome: waiting }
+      records: { supplier: [ { id: SUP-1, status: check, account: GB33BUKB20201555555555, account_ok: DE89370400440532013000 } ] }

@@ -2,13 +2,14 @@ version: 1
 title: Finance
 description: Invoices to pay and to collect. A person decides on each one.
 color: "#0f766e"
-flows: [invoice-intake, chase-late, chase-invoice, monthly-summary]
+flows: [invoice-intake, chase-late, chase-invoice, monthly-summary, supplier-account]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: due, width: half }, { screen: invoices } ] }
   - { id: invoices, type: records, title: Invoices, kind: invoice, view: board }
   - { id: due, type: records, title: Due dates, kind: invoice, view: calendar, date_field: due }
-  - { id: suppliers, type: records, title: Suppliers, kind: supplier, view: table, columns: [name, email] }
+  - { id: suppliers, type: records, title: Suppliers, kind: supplier, view: table, columns: [name, email, status, account_checked] }
   - { id: add, type: form, title: Check an invoice, flow: invoice-intake, submit: Read it }
+  - { id: check_account, type: form, title: Check a bank account, flow: supplier-account, submit: Check it }
   - { id: needs, type: needs }
   - { id: reports, type: documents, title: Monthly summaries, flows: [monthly-summary], value: nodes.write.output.text, name: nodes.period.output.month, format: markdown }
   - { id: runs, type: calendar }

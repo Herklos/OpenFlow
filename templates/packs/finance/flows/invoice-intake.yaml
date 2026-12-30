@@ -1,6 +1,6 @@
 version: 1
 title: Check and approve an invoice
-description: Read an invoice, record it, and ask a person before it is approved for payment. Nothing is paid by this flow.
+description: Read an invoice, record it, and ask a person before it is approved for payment. A bank account that is not the checked one is checked with the supplier first. Nothing is paid by this flow.
 inputs:
   path: { type: string, title: Invoice file, required: true, description: "A file of the project, such as inbox/invoices/acme-12.pdf" }
 triggers:
@@ -23,6 +23,7 @@ nodes:
         currency: { type: string }
         date: { type: string, format: date }
         due: { type: string, format: date }
+        account: { type: string }
         concerns: { type: string }
         uncertain: { type: array, items: { type: string } }
         lines:
@@ -38,7 +39,19 @@ nodes:
     type: record
     action: find
     kind: supplier
-    where: "lower(record.name) == lower(nodes.read.output.supplier)"
+    where: "lower(trim(record.name)) == lower(trim(nodes.read.output.supplier))"
+  # Accounts are compared in capitals, without spaces, dots and dashes.
+  bank:
+    type: set
+    values:
+      account: "{{ upper(replace(replace(replace(nodes.read.output.account, ' ', ''), '.', ''), '-', '')) }}"
+      ok: "{{ upper(replace(replace(replace(nodes.suppliers.output[0].fields.account_ok, ' ', ''), '.', ''), '-', '')) }}"
+      unsure: "{{ 'account' in or(nodes.read.output.uncertain, []) }}"
+  # A supplier with no account at all is not held: the question asks about its first one.
+  gate:
+    type: set
+    values:
+      hold: "{{ len(nodes.suppliers.output) > 0 && !!(nodes.suppliers.output[0].status == 'check' || (nodes.bank.output.account != '' && nodes.bank.output.account != nodes.bank.output.ok && (nodes.bank.output.ok != '' || nodes.suppliers.output[0].fields.account))) }}"
   same:
     type: record
     action: find
@@ -58,7 +71,31 @@ nodes:
       date: "{{ nodes.read.output.date }}"
       due: "{{ nodes.read.output.due }}"
       file: "{{ inputs.path }}"
+      account: "{{ nodes.read.output.account }}"
+      status: "{{ nodes.gate.output.hold ? 'held' : 'received' }}"
     body: "{{ md_table(nodes.read.output.lines) }}"
+  check:
+    type: flow
+    flow: supplier-account
+    inputs: { supplier: "{{ nodes.suppliers.output[0].id }}", account: "{{ nodes.read.output.account }}", source: "{{ nodes.save.output.id }}" }
+  unhold:
+    type: record
+    action: update
+    kind: invoice
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: received }
+  # Read again: the check may have waited for days.
+  again:
+    type: record
+    action: find
+    kind: supplier
+    where: "lower(trim(record.name)) == lower(trim(nodes.read.output.supplier))"
+  now:
+    type: set
+    values:
+      first: "{{ len(nodes.again.output) == 0 || (!nodes.again.output[0].fields.account_ok && !nodes.again.output[0].fields.account) }}"
+      stopped: "{{ nodes.again.output[0].status in ['blocked', 'check'] }}"
+      ok: "{{ upper(replace(replace(replace(nodes.again.output[0].fields.account_ok, ' ', ''), '.', ''), '-', '')) }}"
   approve:
     type: human
     show: ["{{ inputs.path }}"]
@@ -68,7 +105,13 @@ nodes:
       File: {{ inputs.path }}
       {{ nodes.doc.output.ocr ? 'The text of this file was read by a machine (OCR): compare every figure with the picture.' : '' }}
       {{ len(nodes.read.output.uncertain) ? 'NOT SURE OF: ' + join(nodes.read.output.uncertain, ', ') + '. Read these off the file yourself.' : '' }}
-      {{ len(nodes.suppliers.output) == 0 ? 'NEW SUPPLIER: check who they are and their bank details.' : '' }}
+      {{ len(nodes.again.output) == 0 ? 'NEW SUPPLIER: check who they are and their bank details.' : '' }}
+      {{ nodes.again.output[0].status == 'blocked' ? 'DO NOT PAY: THIS SUPPLIER IS BLOCKED.' : '' }}
+      {{ nodes.again.output[0].status == 'check' ? 'BANK DETAILS BEING CHECKED: NOT PAYABLE UNTIL THEY ARE.' : '' }}
+      {{ nodes.now.output.first && nodes.bank.output.account ? 'FIRST BANK ACCOUNT, CHECK IT: ' + nodes.read.output.account + (nodes.bank.output.unsure ? ' (NOT READ CLEARLY, so it is not recorded)' : '') : '' }}
+      {{ !nodes.now.output.first && nodes.bank.output.account && nodes.bank.output.account != nodes.now.output.ok ? 'NOT THE CHECKED BANK ACCOUNT: the invoice says ' + nodes.read.output.account + '.' : '' }}
+      {{ !nodes.now.output.first && nodes.bank.output.unsure && nodes.bank.output.account != nodes.now.output.ok ? 'THE BANK ACCOUNT ON THE INVOICE WAS NOT READ CLEARLY.' : '' }}
+      {{ !nodes.now.output.stopped && nodes.now.output.ok && (nodes.bank.output.account == nodes.now.output.ok || (!nodes.bank.output.account && !nodes.bank.output.unsure)) ? 'Bank account: as checked on ' + or(day(nodes.again.output[0].fields.account_checked), 'an unknown day') + '.' : '' }}
       {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE of ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
       {{ nodes.read.output.concerns }}
       Check the total and the lines against the file. Approve it for payment?
@@ -76,15 +119,35 @@ nodes:
       amount: { type: number, title: Total, default: "{{ 'amount' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.amount }}" }
       lines: { type: table, title: Lines, columns: { item: string, qty: number, amount: number }, default: "{{ nodes.read.output.lines }}" }
     options:
-      - { id: approve, label: Approve for payment, requires: [amount] }
+      - id: approve
+        label: Approve for payment
+        requires: [amount]
+        when: "!nodes.now.output.stopped && (nodes.now.output.first || (nodes.bank.output.account ? nodes.bank.output.account == nodes.now.output.ok : !nodes.bank.output.unsure))"
       - { id: refuse, label: Refuse, recommended: true }
     due: 3d
+  # The supplier as it is at the yes. When it is no longer what the question showed, the question is asked again.
+  latest:
+    type: record
+    action: find
+    kind: supplier
+    where: "lower(trim(record.name)) == lower(trim(nodes.read.output.supplier))"
+  # A new supplier, or the first account of a known one.
+  keep:
+    type: record
+    action: create
+    kind: supplier
+    key: name
+    fields:
+      name: "{{ trim(nodes.read.output.supplier) }}"
+      account: "{{ nodes.bank.output.unsure ? null : nodes.read.output.account }}"
+      account_ok: "{{ nodes.bank.output.unsure ? null : nodes.read.output.account }}"
+      account_checked: "{{ !nodes.bank.output.unsure && nodes.bank.output.account ? today() : null }}"
   approved:
     type: record
     action: update
     kind: invoice
     record: "{{ nodes.save.output.id }}"
-    fields: { status: approved, amount: "{{ nodes.approve.output.fields.amount }}" }
+    fields: { status: approved, amount: "{{ nodes.approve.output.fields.amount }}", supplier: "{{ or(nodes.keep.output.id, nodes.again.output[0].id) }}" }
     body: "{{ md_table(or(nodes.approve.output.fields.lines, nodes.read.output.lines)) }}"
   # To send approved invoices to your accounting or bank system, add here an `http` (or `tool`) node after
   # `approved`. Keep the payment itself behind a person: add a `human` node before anything that pays.
@@ -96,8 +159,16 @@ nodes:
     fields: { status: refused }
 edges:
   - doc -> read
-  - read -> suppliers -> same -> save -> approve
-  - { from: approve, to: approved, when: "output.choice == 'approve'" }
+  - read -> suppliers -> bank -> gate -> same -> save
+  - { from: save, to: check, when: "nodes.gate.output.hold" }
+  - check -> unhold -> again
+  - { from: save, to: again, when: "!nodes.gate.output.hold" }
+  - again -> now -> approve
+  - { from: approve, to: latest, when: "output.choice == 'approve'" }
+  - { from: latest, to: again, when: "!(nodes.latest.output[0].status == nodes.again.output[0].status && nodes.latest.output[0].fields == nodes.again.output[0].fields)", loop: { max: 9 } }
+  - { from: latest, to: keep, when: "nodes.latest.output[0].status == nodes.again.output[0].status && nodes.latest.output[0].fields == nodes.again.output[0].fields && nodes.now.output.first && trim(nodes.read.output.supplier) != '' && (len(nodes.again.output) == 0 || (nodes.bank.output.account != '' && !nodes.bank.output.unsure))" }
+  - { from: latest, to: approved, when: "nodes.latest.output[0].status == nodes.again.output[0].status && nodes.latest.output[0].fields == nodes.again.output[0].fields" }
+  - keep -> approved
   - { from: approve, to: refused, when: "output.choice == 'refuse'" }
 outputs:
   invoice: nodes.save.output.id
