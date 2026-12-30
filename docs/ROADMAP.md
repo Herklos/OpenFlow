@@ -127,12 +127,15 @@ A sixth time after 0.22.1, with the forty tasks named above:
 | A bank file with a bare `&` was written | The bank refuses the whole file | Checked before it is written |
 | A run could wait for a date or a person only | "Did they pay?" was a loop that ran out, or a schedule beside the run | `wait` with `for` |
 
-While 0.24.0 was prepared, OpenFlow checked itself with `openflow run gate`:
+While 0.24.0 was prepared, OpenFlow checked itself with `openflow run gate`, and its new parts were reviewed:
 
 | Problem | Effect | Fix |
 | --- | --- | --- |
 | `gate` named its test folders one by one | It left out 27 of 39, the newest among them, and still said that all was well | It finds the folders when it runs |
 | A misspelled folder in `parts` ran no test | The run succeeded | Refused, with the folders there are |
+| A misspelled `assignee` opened a question to everybody, and one person asked and kept out by `except` closed it to all | An approval by the wrong person, or a run that could only be cancelled | Those who manage answer |
+| Typing in "Files it is given" broke the `{ files, unsupported }` form, and a comma at the end was lost | A flow saved with files that do not exist | The field edits `files` and keeps the rest |
+| Two runs of one second could draw the same id | One journal for both, and a host that stops | A taken id is drawn again |
 
 ## The plan by area
 

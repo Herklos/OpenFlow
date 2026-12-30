@@ -12,7 +12,7 @@
 
 ### Fixed
 - Two runs that start in the same second no longer take the same id. They shared a journal, and the host could stop.
-- The flow editor keeps `unsupported: skip` when the files of an agent step are typed, and a comma inside `{{ }}` or `{a,b}` no longer cuts an entry in two.
+- The flow editor keeps `unsupported: skip` when the files of an agent step are typed, and a comma inside `{{ }}` or `{a,b}` no longer cuts an entry in two. A comma typed at the end of a list stays.
 
 ## 0.23.0 - 2026-12-30
 
