@@ -17,6 +17,6 @@ fields:
   category: { type: string, enum: [question, bug, refund, billing, other], default: other }
   priority: { type: string, enum: [low, normal, high, urgent], default: normal }
   summary: { type: string }
-  reply_by: { type: string, title: Reply by, format: date, deadline: true }
+  reply_by: { type: string, title: Reply by, format: datetime, deadline: true }
   mails: { type: json, title: Ids of its mails, personal: true }
   reply: { type: string, title: Last reply sent, format: multiline, personal: true }

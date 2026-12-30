@@ -63,7 +63,7 @@ Templates come with no flow or git trigger switched on. `spec-change.yaml` has a
 - { type: occurrence, kind: rent, before: 3d, inputs: { id: "{{ record.id }}", on: "{{ occurrence }}" } }
 ```
 
-One run for each date of each record of a kind with `repeat:`, `before` it (`3d`, `2wd`, `12h`; default none), counted from the start of the day or the datetime. `inputs` see `record` and `occurrence` (the date, `2026-03-01`). Records with a `done` status start nothing. A date is answered once, also after a restart; a date edited afterwards is a new one. Dates that came due while nothing ran start once, unless the date itself passed more than 7 days ago: a record made ten days before its date, with `before: 30d`, starts at once, and a day already over when the trigger is first seen starts nothing. `.flows/state/occurrences.json` holds what was answered.
+One run for each date of each record of a kind with `repeat:`, `before` it (`3d`, `2wd`, `4wh` working hours, `12h`; default none), counted from the start of the day or the datetime. `inputs` see `record` and `occurrence` (the date, `2026-03-01`). Records with a `done` status start nothing. A date is answered once, also after a restart; a date edited afterwards is a new one. Dates that came due while nothing ran start once, unless the date itself passed more than 7 days ago: a record made ten days before its date, with `before: 30d`, starts at once, and a day already over when the trigger is first seen starts nothing. `.flows/state/occurrences.json` holds what was answered.
 
 ### Poll
 

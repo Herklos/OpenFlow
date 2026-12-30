@@ -5,8 +5,9 @@ cases:
     inputs: { message: I was charged twice, customer: Ana, email: ana@example.test }
     nodes:
       sort: { output: { title: Charged twice, category: refund, priority: high, summary: Charged twice. } }
+      due: { output: { reply_by: "2026-03-02T13:00:00+01:00" } }
       save: { output: { id: TCK-3 } }
       reply: { output: { choice: sent } }
     expect:
-      path: [sort, save, reply]
+      path: [sort, due, save, reply]
       outputs: { ticket: TCK-3, priority: high }

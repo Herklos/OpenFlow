@@ -2,7 +2,7 @@
 import { equal } from "../def/expr-eval.ts"
 import { RHYTHMS, rhythm } from "../calendar/repeat.ts"
 import { matchesType } from "../def/output.ts"
-import { formatProblem } from "../def/value/look.ts"
+import { formatProblem, isDay } from "../def/value/look.ts"
 import type { FieldSpec, Json } from "../types.ts"
 
 /** Names that `record.<name>` and the front matter use themselves. `title` and `status` are set like fields. */
@@ -33,6 +33,8 @@ export function checkValue(spec: FieldSpec, value: Json): string | undefined {
   if (!matchesType(spec.type, value)) return `must be ${spec.type === "json" ? "JSON" : `a ${spec.type}`}, not ${JSON.stringify(value)?.slice(0, 60)}`
   if (spec.enum && !spec.enum.some((option) => equal(option, value))) return `must be one of ${spec.enum.map((option) => JSON.stringify(option)).join(", ")}`
   if (spec.rhythm && value !== "" && !rhythm(value)) return `must be ${RHYTHMS}, not ${JSON.stringify(value)?.slice(0, 60)}`
+  // A deadline may be a day in place of a time, as records made before it had one hold: it is due when that day is over.
+  if (spec.deadline && spec.format === "datetime" && typeof value === "string" && isDay(value)) return
   return formatProblem(spec, value)
 }
 

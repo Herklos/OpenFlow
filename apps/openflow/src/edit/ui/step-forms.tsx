@@ -67,7 +67,7 @@ export function HumanForm({ bound }: { bound: Bound }) {
       <SpecEditor bound={bound} name="fields" title="Also ask for" empty="The person can always add a note." add="Add a field to fill in" />
       {fields.length ? <ListSetting bound={bound} path={["uncertain"]} label="Fields to check first" placeholder="{{ nodes.read.output.uncertain }}" hint="Marked in the form as maybe read wrong: names of the fields above, or the list an agent gives. Separate with commas." /> : null}
       <TextSetting bound={bound} path={["assignee"]} label="Who is asked" placeholder="Ana" hint={WHO} />
-      <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d or 4h, or a value that gives a date." />
+      <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d, 4h or 4wh (working hours), or a value that gives a date." />
       <More>
         <TextSetting bound={bound} path={["remind"]} label="Remind" placeholder="1d" hint="Such as 1d, or a value that gives a date." />
         <ChoiceSetting bound={bound} path={["on_due"]} label="When the time is up" options={[{ value: "", label: "Keep waiting and show it as late" }, ...choicesOf(bound).map((c) => ({ value: c.id, label: `Choose “${c.label}”` }))]} />

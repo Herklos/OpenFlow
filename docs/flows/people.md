@@ -29,7 +29,7 @@ answer:                     # a file is there
 | `check` | `connection` with `get`, `query`, or with `tool`, `arguments`, `effect: read`, as a poll trigger; `every` (default 1m, at least 1s); `when` | `result`, the answer |
 | `files` | `paths` (a glob or a list; templates allowed), `when` | `file.path`, `file.name`, `file.data`: what a `file` node would read in it, `null` for a PDF, a Word file or a picture |
 
-The output is `{arrived: true, record}`, `{arrived: true, result}` or `{arrived: true, file}`. `up_to` is a duration (`3d`, `2wd`) or a date; when it has passed the run goes on with `arrived: false` and `null`. Branch on it: `{ from: paid, to: remind, when: "!output.arrived" }`. Without `up_to` it waits for as long as it takes. (`timeout` makes the step fail instead.)
+The output is `{arrived: true, record}`, `{arrived: true, result}` or `{arrived: true, file}`. `up_to` is a duration (`3d`, `2wd`, `4wh`) or a date; when it has passed the run goes on with `arrived: false` and `null`. Branch on it: `{ from: paid, to: remind, when: "!output.arrived" }`. Without `up_to` it waits for as long as it takes. (`timeout` makes the step fail instead.)
 
 - What is there already counts, also what came while no host ran: a run whose `up_to` passed meanwhile is looked at once more before it goes on without it.
 - A host looks once a second at records and files, and asks a service every `every`. The run holds no place, and a restart does not start the wait again. A paused run goes on waiting.
@@ -42,8 +42,8 @@ A `human` node also takes:
 | Key | Meaning |
 | --- | --- |
 | `assignee`, `except` | who is asked, and who may not answer; see [More than one person](#more-than-one-person) |
-| `due` | a duration from the question (`2d`, or `2wd` in working days) or a date, as written or from a template (`"{{ item.urgent ? '4h' : '2d' }}"`); a plain date is due when that day is over |
-| `remind` | a duration (`4h`, `1wd`) or a date; sends one more `needs` notification with `reminder: true` |
+| `due` | a duration from the question (`2d`, `2wd` in working days, `4wh` in working hours) or a date, as written or from a template (`"{{ item.urgent ? '4h' : '2d' }}"`); a plain date is due when that day is over |
+| `remind` | a duration (`4h`, `1wd`, `2wh`) or a date; sends one more `needs` notification with `reminder: true` |
 | `on_due` | the option taken by itself when `due` passes, with `by: due` and the fields' defaults. Without it the question stays open and is shown as late |
 | `phone` | `false` keeps the question at the desk: a paired phone is told only that one waits, and in which step (see [Answering from a phone](#answering-from-a-phone)) |
 
@@ -61,7 +61,7 @@ calendar: { days: [mon-fri], holidays: [2026-12-25], hours: "09:00-18:00" }
 timezone: Europe/Paris   # see Time zones
 ```
 
-All three are optional. `2wd` after a moment is the same time of day two working days on; a moment outside working days or `hours` counts from the next opening, so what is asked on a Saturday is not late on a Sunday. A run keeps the calendar it started with.
+All three are optional. `2wd` after a moment is the same time of day two working days on; a moment outside working days or `hours` counts from the next opening, so what is asked on a Saturday is not late on a Sunday. `4wh` counts only time inside working time: with `hours: "09:00-18:00"`, `4wh` after Friday 16:00 is Monday 11:00, and after Friday 14:00 it is Friday 18:00, the closing time. Without `hours` every hour of a working day counts. On a day the clocks change, the hours that really pass between opening and closing count. A run keeps the calendar it started with.
 
 Dates act while `openflow up` (or a command following the run) is at work, and survive a restart: what became due meanwhile happens once at the next start. An answer and a due date cannot both count; a late answer is told which option the date took. `on_due` may not lead, before the next question without its own `on_due`, to a script that commits, merges or pushes, a writing `http` or `tool` node, a record deletion, or a subflow that does one of these: validation refuses it.
 

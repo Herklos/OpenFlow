@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { filterables, filterText, readFilters, startValues, whereOf, writeFilters } from "../../../../apps/openflow/src/records/model/filters.ts"
-import { daysLate, tableColumns, totalText, type RecordRow } from "../../../../apps/openflow/src/records/model/records.ts"
+import { daysLate, lateText, tableColumns, totalText, type RecordRow } from "../../../../apps/openflow/src/records/model/records.ts"
 import { startWith } from "../../../../apps/openflow/src/records/model/form.ts"
 import { evaluate, truthy } from "../../../../src/flow/def/expr-eval.ts"
 import type { Json, KindDef } from "../../../../src/flow/types.ts"
@@ -70,4 +70,14 @@ test("only an open record is late", () => {
   assert.deepEqual(rows.map((r) => daysLate(kind, r, "next", "2020-01-04")), [3, 0, 0])
   assert.equal(daysLate(kind, rows[0]!, "next", "2020-01-01"), 0)
   assert.equal(daysLate(kind, rows[0]!, "owner", "2020-01-04"), 0)
+})
+
+test("a deadline with a time is marked late once it has passed, one with a day after it", () => {
+  const timed: KindDef = { ...kind, fields: { by: { type: "string", format: "datetime", deadline: true } } }
+  const at = Date.parse("2026-03-03T12:00:00")
+  const mark = (by: string) => lateText(timed, { status: "open", fields: { by } }, "by", "2026-03-03", at)
+  assert.equal(mark("2026-03-03T11:00"), "late")
+  assert.equal(mark("2026-03-03T13:00"), "")
+  assert.equal(mark("2026-03-03"), "")
+  assert.equal(mark("2026-03-01"), "2 days late")
 })

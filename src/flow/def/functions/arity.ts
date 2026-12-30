@@ -9,5 +9,5 @@ export const ARITY: Record<string, [number, number]> = {
   matches: [2, 4],
   difference: [2, 2], count: [3, 3], or: [1, 20], money: [2, 2], totals: [3, 4], xml: [1, 1], lines: [2, 2], cited: [2, 2], md_table: [1, 2], doc_text: [1, 2],
   today: [0, 0], now: [0, 0], at_zone: [2, 2], occurrences: [3, 3], next_occurrence: [2, 2], date: [1, 1], is_date: [1, 1], add_days: [2, 2], add_months: [2, 2], days_between: [2, 2], format_date: [2, 2], day: [1, 2],
-  is_workday: [1, 1], add_workdays: [2, 2], workdays_between: [2, 2],
+  is_workday: [1, 1], add_workdays: [2, 2], workdays_between: [2, 2], add_workhours: [2, 2], workhours_between: [2, 2],
 }

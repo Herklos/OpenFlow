@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { CALENDAR } from "../../../src/flow/calendar/work.ts"
+import { asked, upTo } from "../../../src/flow/run/state/due.ts"
+import { ZONE } from "../../../src/flow/time/zone.ts"
 import { readEvents } from "../../../src/flow/run/index.ts"
 import { project, send, start } from "../run/helpers.ts"
 
@@ -78,4 +81,13 @@ test("wait.until goes on at the date, and at once when it has passed", async () 
   const wrong = await start(engine, "f", { at: "soon" })
   await engine.idle(wrong)
   assert.match(engine.get(wrong)!.error!.message, /until is not a date/)
+})
+
+test("`4wh` is pinned to the run, for a due date, a reminder and `up_to`, over a weekend and a holiday", () => {
+  const calendar = { days: [1, 2, 3, 4, 5], holidays: ["2026-03-09"], hours: [540, 1080] as [number, number] }
+  const scope = { [CALENDAR]: calendar, [ZONE]: "Europe/Paris" } as never
+  const request = asked({ due: "4wh", remind: "{{ '1wh' }}" }, scope, "2026-03-06T15:00:00.000Z")
+  assert.equal(request.due, "2026-03-10T10:00:00.000Z")
+  assert.equal(request.remind, "2026-03-06T16:00:00.000Z")
+  assert.equal(upTo({ up_to: "2wh" } as never, scope, new Date("2026-03-07T09:00:00Z")), "2026-03-10T10:00:00.000Z")
 })

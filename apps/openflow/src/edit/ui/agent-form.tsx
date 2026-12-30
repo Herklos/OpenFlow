@@ -114,7 +114,7 @@ export function ChatForm({ bound, lookups }: { bound: Bound; lookups: Lookups })
       <ChoicesEditor bound={bound} usual={[{ id: "done", label: "Done" }]} title="Ways to end it" />
       <Worker bound={bound} lookups={lookups} />
       <TextSetting bound={bound} path={["assignee"]} label="Who is asked" placeholder="Ana" hint="A person or a group of .flows/config.yaml, who alone may then answer. With people there, a name nobody has, or none, leaves it to those who manage; anyone asks everybody." />
-      <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d or 4h, or a value that gives a date." />
+      <TextSetting bound={bound} path={["due"]} label="Due" placeholder="2d" hint="Such as 2d, 4h or 4wh (working hours), or a value that gives a date." />
       <More>
         <NumberSetting bound={bound} path={["max_turns"]} label="Answers of the agent at most" placeholder="40" />
         <TextSetting bound={bound} path={["remind"]} label="Remind" placeholder="1d" hint="Such as 1d, or a value that gives a date." />

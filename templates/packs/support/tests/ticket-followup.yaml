@@ -5,15 +5,17 @@ cases:
     inputs: { ticket: TCK-1, message: It still fails, sender: ana@example.test, message_id: m2@example.test }
     records: { ticket: [ { title: Cannot log in, status: waiting, email: ana@example.test, mails: [ m1@example.test ] } ] }
     nodes:
+      due: { output: { reply_by: "2026-03-02T11:00:00+01:00" } }
       reply: { output: { choice: sent } }
     expect:
-      path: [get, add, reply]
+      path: [get, due, add, reply]
       outputs: { ticket: TCK-1 }
-      records: { ticket: [ { id: TCK-1, status: new, reply_by: "2026-03-04", mails: [ m1@example.test, m2@example.test ] } ] }
+      records: { ticket: [ { id: TCK-1, status: new, reply_by: "2026-03-02T11:00:00+01:00", mails: [ m1@example.test, m2@example.test ] } ] }
   - name: an escalated ticket stays escalated
     inputs: { ticket: TCK-1, message: Hello? }
-    records: { ticket: [ { title: Cannot log in, status: escalated } ] }
+    records: { ticket: [ { title: Cannot log in, status: escalated, reply_by: "2026-03-01" } ] }
     nodes:
+      due: { output: { reply_by: "2026-03-02T11:00:00+01:00" } }
       reply: { output: { choice: sent } }
     expect:
       records: { ticket: [ { id: TCK-1, status: escalated } ] }

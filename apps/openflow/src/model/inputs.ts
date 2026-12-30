@@ -50,6 +50,7 @@ export function durationInput(seconds: number): string {
 
 const two = (n: number): string => String(n).padStart(2, "0")
 const ZONED = /T.*(Z|[+-]\d{2}:?\d{2})$/
+const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** A moment with a time zone, as the reader's clock says it, which is what a datetime field holds. */
 function localMoment(value: string): string {
@@ -74,7 +75,8 @@ const show = (spec: InputSpec, value: Json): string => {
   if (spec.enum) return JSON.stringify(value)
   if (spec.type === "json") return JSON.stringify(value, null, isList(spec) ? undefined : 2)
   if (isDuration(spec) && typeof value === "number" && value >= 0) return durationInput(value)
-  if (isMoment(spec)) return localMoment(String(value))
+  // A deadline that holds only a day is due when it is over; a date and time field cannot show a day.
+  if (isMoment(spec)) return (spec as { deadline?: boolean }).deadline && DAY.test(String(value)) ? `${String(value)}T23:59` : localMoment(String(value))
   return String(value)
 }
 
