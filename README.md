@@ -206,7 +206,7 @@ Any node can take `for_each` to run once per item of a list, `retry` and `timeou
 
 `{{ inputs.x }}`, `{{ nodes.<id>.output.y }}` and `{{ item }}` put values into prompts, commands and fields. Values placed in a script are shell-quoted for you. There are functions for lists, text, money, dates and working days, such as `sum(pluck(rows, 'amount'))` and `add_workdays(today(), 3)`.
 
-The whole format, and exactly how a run moves, is in [docs/FLOWS.md](docs/FLOWS.md).
+The whole format is in [docs/FLOWS.md](docs/FLOWS.md), with a page for each subject, such as [exactly how a run moves](docs/flows/running.md).
 
 ## Examples
 
@@ -573,7 +573,7 @@ What is where:
 - The web page listens on this machine only, and its address holds a key. Do not share it.
 - A pack is code you take in. `openflow add` shows its scripts and what starts by itself before you agree.
 
-The limits of each protection are in [docs/FLOWS.md](docs/FLOWS.md).
+The limits of each protection are in the [threat model](docs/THREAT_MODEL.md).
 
 ## Status
 

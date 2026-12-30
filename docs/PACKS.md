@@ -1,6 +1,6 @@
 # Writing a pack
 
-A pack is a folder that adds a field of work to a project. The commands are in FLOWS.md, Packs. Built-in packs are `templates/packs/<name>/`; `finance` and `support` are the ones to copy.
+A pack is a folder that adds a field of work to a project. The commands are in [flows/packs.md](flows/packs.md). Built-in packs are `templates/packs/<name>/`; `finance` and `support` are the ones to copy.
 
 Also built in: `marketing` (brief in conversation, assets signed off, results from a CSV), `ecommerce` (products from a CSV, descriptions, returns, reviews), `procurement` (requests, quotes compared, orders, supplier review), `journalism` (pitches, claim by claim fact check, corrections), `laboratory` (protocols, experiments, samples, results against criteria), `quality` (nonconformities, root cause, corrective actions, audits), `hospitality` (bookings, special requests, reviews, daily briefing) `household` (bills, chores, documents that expire), `health` (practice mail, appointments, papers, recalls), `public` (requests of residents, deadlines, decisions), `agriculture` (plots, field jobs and their record, stock), `logistics` (shipments, proof of delivery, claims), `translation` (jobs, glossary, segments checked), `production` (scenes, call sheets, assets, milestones), `construction` (site reports, defects, requests for information, permits) and `insurance` (claims from the side of the insured).
 
@@ -15,8 +15,8 @@ prompts/<pack>-<what>.md
 tests/<flow>.yaml        one per flow
 evals/<name>.yaml        cases to compare models and prompts on, only where it is worth paying for
 skills/<name>/SKILL.md   and scripts/, only when needed
-roles/<name>.md          a role several steps share (docs/FLOWS.md, Roles)
-knowledge/<pack>-<what>.yaml  a knowledge source (docs/FLOWS.md, Knowledge)
+roles/<name>.md          a role several steps share (docs/flows/agents.md)
+knowledge/<pack>-<what>.yaml  a knowledge source (docs/flows/files.md)
 ```
 
 These folders are copied to the same paths under `.flows/`. Anything else (a README, a dot file) is not copied. File names take letters, digits, space, `.`, `_`, `-`; no links; at most 500 files and 10 MB.

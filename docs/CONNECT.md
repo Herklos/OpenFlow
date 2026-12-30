@@ -1,6 +1,6 @@
 # Connecting mail and calendars
 
-OpenFlow has no mail or calendar client of its own. It talks to an MCP server or an HTTP API through a connection (`docs/FLOWS.md`, "Connections"), and starts flows from what is there with a `poll` trigger.
+OpenFlow has no mail or calendar client of its own. It talks to an MCP server or an HTTP API through a connection ([flows/connections.md](flows/connections.md)), and starts flows from what is there with a `poll` trigger.
 
 What was tried: everything below runs in the tests against a stand-in mail server, `test/flow/mail/fake-mail.ts`, which holds its mailbox in a JSON file. No real mail or calendar service was tried. A real server has its own tool names, arguments and answers, so check the list under "Before a real server" first.
 

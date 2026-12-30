@@ -31,7 +31,7 @@ Cards that OpenBoard kept as records are Markdown files that a script writes and
 
 ## Domains
 
-OpenBoard's domains grouped workflows, roles and a board. Here a domain (`.flows/domains/<name>.yaml`) groups flows and their screens; see "Domains and screens" in FLOWS.md.
+OpenBoard's domains grouped workflows, roles and a board. Here a domain (`.flows/domains/<name>.yaml`) groups flows and their screens; see [flows/screens.md](flows/screens.md).
 
 | OpenBoard domain | OpenFlow domain | Flows |
 | --- | --- | --- |

@@ -67,7 +67,7 @@ test("release.sh builds the archive, checksums it, installs it in a temp dir and
   assert.match(r.stdout, /sha256: [0-9a-f]{64}/)
   assert.match(r.stdout, /doctor ok/)
   const names = execFileSync("tar", ["-tzf", join(out, `openflow-${version}.tar.gz`)], { encoding: "utf8" })
-  for (const p of ["bin/openflow", "dist/flow-cli.js", "dist/flow-plugin.js", "dist/flow-gateway-plugin.js", "dist/flow-app.json", "templates/flows/config.yaml", "templates/kinds/", "templates/packs/", "docs/FLOWS.md", "README.md", "LICENSE"]) assert.ok(names.includes(p), p)
+  for (const p of ["bin/openflow", "dist/flow-cli.js", "dist/flow-plugin.js", "dist/flow-gateway-plugin.js", "dist/flow-app.json", "templates/flows/config.yaml", "templates/kinds/", "templates/packs/", "docs/FLOWS.md", "docs/flows/records.md", "README.md", "LICENSE"]) assert.ok(names.includes(p), p)
   assert.doesNotMatch(names, /node_modules|bin\/openboard|\.flows\/runs|spikes\/|(^|\/)\._/m)
   const extract = spawnSync("tar", ["-xzf", join(out, `openflow-${version}.tar.gz`), "-C", out], { encoding: "utf8" })
   assert.equal(extract.status, 0, extract.stderr)

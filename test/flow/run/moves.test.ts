@@ -1,4 +1,4 @@
-// The numbered rules of "How a run moves" in docs/FLOWS.md.
+// The numbered rules of docs/flows/running.md, "How a run moves".
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { agent, finished, project, send, start, statuses, tick, until } from "./helpers.ts"

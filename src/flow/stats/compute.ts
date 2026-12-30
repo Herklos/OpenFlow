@@ -1,4 +1,4 @@
-// The figures, from run facts. Pure. docs/FLOWS.md "Statistics" says how each is computed.
+// The figures, from run facts. Pure. docs/flows/operating.md "Statistics" says how each is computed.
 import type { StatsModel, StatsNode, StatsPayload, StatsRow, StatsUsage } from "../web/contract.ts"
 import type { AttemptFact, RunFacts } from "./digest.ts"
 

@@ -24,7 +24,7 @@ export const kinds: Command = (context, argv) => {
     context.out(JSON.stringify(all.map(({ name, file, def }) => ({ name, file, valid: !!def, records: count(name), def })), null, 2))
     return 0
   }
-  if (!all.length) context.out("no kinds yet: a kind is a file .flows/kinds/<kind>.yaml (docs/FLOWS.md, Records)")
+  if (!all.length) context.out("no kinds yet: a kind is a file .flows/kinds/<kind>.yaml (docs/flows/records.md)")
   for (const { name, def } of all) {
     if (!def) {
       context.out(`${name.padEnd(16)} invalid: openflow validate ${name}`)

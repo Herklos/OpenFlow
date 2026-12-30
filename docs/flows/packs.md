@@ -1,0 +1,34 @@
+# Packs
+
+Installing, updating and removing a field of work. How to write one is in [PACKS.md](../PACKS.md). Part of the [reference](../FLOWS.md).
+
+A pack is a folder with `pack.yaml` (`name`, `version`, `title`, `description`, `field`, `needs: {connections, secrets, scripts, models}`) and any of `flows/ domains/ kinds/ prompts/ skills/ roles/ scripts/ tests/ knowledge/`, which go to the same paths under `.flows/`. Writing one: docs/PACKS.md.
+
+| Command | Does |
+| --- | --- |
+| `openflow packs` | the built-in packs, each with what it does, and the installed ones |
+| `openflow add <name\|folder\|git address>` | installs one. `--yes`, `--dry-run`, `--replace <path>`; without a terminal and `--yes` it says first that nothing is written, then what it would install. What changed between the listing and the yes is not overwritten: run it again |
+| `openflow packs update [name]` | the newer files from where the pack came. `--yes`, `--dry-run` |
+| `openflow packs remove <name>` | deletes the files the lock names that you did not change. `--dry-run` |
+| `openflow init --pack <name>` | config and one built-in pack, without the software templates |
+
+Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase late payers, monthly summary) and `support` (triage, draft and approve a reply, escalate, help pages from solved tickets). A person decides on each invoice and each message to a customer.
+
+`flow-maker` writes flows: `make-flow` talks through what you want, you accept a plan, an agent writes it under `flow-draft/` in a worktree (agents may not write `.flows/`), a script runs `validate` and `test` on it and sends failures back up to 3 times, and you accept the steps and the diff before it is merged. `change-flow` does the same for a flow you have. It needs your `.flows/` committed, and writes no config, rules or secrets. Its skill `openflow-authoring` is a short reference for writing flows.
+
+`translation`, `production` (film, video, games), `construction` and `insurance` (claims made) work the same way: the model drafts, a person corrects the rows and sends.
+
+`compliance` (evidence for controls, exceptions, questionnaire answers), `grants` (calls, applications, reports due), `property` (repairs, lease renewals) and `community` (welcome, moderation, appeals, newsletter): in each a person decides and sends.
+
+`contacts` (the `contact` kind, a page of people, and the monthly look for doubles).
+
+`health` (practice mail, appointments, missing papers, recalls), `public` (requests of residents, deadlines in working days, decisions an official makes), `agriculture` (plots, field jobs, harvest record, stock) and `logistics` (shipments, proof of delivery, carrier claims).
+
+- Before anything is written, `add` lists the files, what the pack needs and whether the project has it, its scripts, and what its flows start by themselves or run. Then it asks; without a terminal it needs `--yes`. Nothing from a pack runs at install.
+- A file that is there with other content is a conflict: all are listed and nothing is written, unless `--replace <path>` names each.
+- `update` replaces a file only when it is as the pack wrote it. For one you changed, the new version of a changed file is written beside it as `<file>.new`. A file you deleted stays deleted. A file the pack dropped is deleted when unchanged.
+- Records and runs are never touched.
+- A git address is `https`, `ssh` (also `user@host:path`) or `file`, without a token in it. It is cloned shallow to a temporary folder, with hooks off and no submodules.
+- A pack holds no link, at most 500 files and 10 MB, and writes nothing outside the folders above. Files are not written through a link in the project.
+- A pack is code you take in: a script, a `{run: true}` test or an agent prompt of it acts with your rights once you run it.
+- Web: `GET /api/flow/packs` (each built-in and installed pack with its version, the installed one, how many of its files you changed, what it brings (`flows`, `domains`, `kinds` and `roles`, each `{name, title}`) and needs), `GET /api/flow/packs/:name/plan` (the files, each `new`, `same` or `changed`; conflicts; what starts by itself) and `POST /api/flow/packs/:name` (write mode: add or update; `409 pack_conflicts` with the list, nothing written). The page names built-in packs only, never a folder or an address. A change to a pack sends the `flows` stream event.

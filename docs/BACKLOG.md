@@ -4,7 +4,7 @@ Ideas agreed on but not built. The flow format rejects unknown keys, so each of 
 
 ## Domains and screens: what is left
 
-Domains, their screens and `openflow board` are built (see "Domains and screens" in FLOWS.md). Not built:
+Domains, their screens and `openflow board` are built (see [flows/screens.md](flows/screens.md)). Not built:
 
 - Editing a domain from the web page; the files are edited by hand.
 - A board that moves a run: a card can not be dragged to another column, because a column is where the run is.

@@ -1,6 +1,6 @@
 # What comes next
 
-The parts that are built next, in this order. `docs/ROADMAP.md` has the whole plan and why; this page has only what is about to start, and what it must hold to. When a part is built, its behaviour is described in the reference (`docs/FLOWS.md`), its line goes from here, and the roadmap says in which version it came. The contracts of earlier versions are in the history of this file.
+The parts that are built next, in this order. `docs/ROADMAP.md` has the whole plan and why; this page has only what is about to start, and what it must hold to. When a part is built, its behaviour is described in the reference (`docs/FLOWS.md` and `docs/flows/`), its line goes from here, and the roadmap says in which version it came. The contracts of earlier versions are in the history of this file.
 
 ## What holds for every part
 
