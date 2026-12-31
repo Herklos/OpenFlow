@@ -1,5 +1,5 @@
 name: finance
-version: "1.4.1"
+version: "1.4.2"
 title: Finance
 description: Check and approve the invoices that land in inbox/invoices/, chase late payers and sum up the month. A person decides on every invoice and every reminder. A changed bank account holds the payment until two people have checked it. Invoices may be PDF, photo or saved mail.
 field: finance

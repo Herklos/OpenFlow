@@ -1,5 +1,5 @@
 name: project
-version: "1.0.0"
+version: "1.0.1"
 title: Project management
 description: Plan a project from a brief, turn meeting notes into tasks, be reminded once of what is late, look after risks, hours, costs and budget, and write the weekly status from the records. A person decides on every plan, task, new date, hour, cost and status, and what happens to the rest when a project closes.
 field: projects
