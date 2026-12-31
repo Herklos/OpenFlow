@@ -56,7 +56,7 @@ test("a stop by a person with nothing lost is no news, a sleep that missed somet
 })
 
 test("the config takes keep_awake as yes or no, and a notification of a restart", (t) => {
-  const errors = (text: string) => loadConfig(project(t, {}, `${CONFIG}${text}`).root).problems.filter((one) => one.severity === "error").map((one) => one.message)
+  const errors = (text: string) => loadConfig(project(t, {}, `${CONFIG}${text}`).root).problems.filter((one) => one.severity === "error").map((one) => `${one.path}: ${one.message}`)
   assert.deepEqual(errors("keep_awake: true\nnotify: [{ on: [restarted], command: [true] }]\n".replace("[true]", "['true']")), [])
   assert.match(errors("keep_awake: maybe\n").join(), /keep_awake/)
 })

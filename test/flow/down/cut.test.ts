@@ -65,7 +65,7 @@ test("the third cut in a row asks; a yes gives three more, an end in between cou
 })
 
 test("a script of a killed host is stopped before it is made again", async (t) => {
-  const p = cliProject(t, { f: `version: 1\nnodes:\n  s: { type: script, sandbox: false, on_interrupt: rerun, run: 'echo "start $$" >> steps; sleep 3; echo "end $$" >> steps' }\n` })
+  const p = cliProject(t, { f: `version: 1\nnodes:\n  s: { type: script, sandbox: false, on_interrupt: rerun, run: 'echo "start $$" >> steps; if [ ! -e once ]; then touch once; sleep 60; fi; echo "end $$" >> steps' }\n` })
   const steps = () => (existsSync(join(p.root, "steps")) ? readFileSync(join(p.root, "steps"), "utf8").trim().split("\n") : [])
   const first = p.start(["up", "--no-web"])
   const id = p.cli(["run", "f", "--detach"]).out.trim()
@@ -74,7 +74,6 @@ test("a script of a killed host is stopped before it is made again", async (t) =
   await new Promise((done) => first.child.once("exit", done))
   const second = p.start(["up", "--no-web"])
   t.after(() => second.child.kill("SIGKILL"))
-  await wait(() => steps().length === 2)
   await wait(() => p.cli(["status", id]).out.includes("succeeded"))
   const [one, two, end] = steps()
   assert.match(one!, /^start/)
