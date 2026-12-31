@@ -140,6 +140,12 @@ test("release-checks.sh and tag.sh refuse a bad name, an old tag and a moved bra
   p.git("commit", "-qm", "y", "--allow-empty")
   const moved = script(p, "tag.sh", { VERSION: "v1", CHECKED: ok.err, NOTES_COMMIT: p.git("rev-parse", "HEAD") })
   assert.match(moved.err, /branch moved/)
+  const head = p.git("rev-parse", "HEAD")
+  const tag = () => script(p, "tag.sh", { VERSION: "v1", CHECKED: head, NOTES_COMMIT: head })
+  assert.match(tag().out, /tagged v1 at/)
+  const again = tag()
+  assert.equal(again.code, 0, "after a stop between the tag and the end of the step")
+  assert.match(again.out, /there already/)
 })
 
 test("check-doc.mjs: links, names, cycles and dates", () => {

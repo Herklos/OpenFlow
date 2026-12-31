@@ -6,7 +6,7 @@ cases:
     nodes:
       save: { output: { path: docs/releases/v1-2-0.md, commit: abc123 } }
     expect:
-      path: [checks, notes, review, approve, save, tag]
+      path: [checks, branch, notes, review, approve, save, tag]
       skipped: [stuck]
       outputs: { path: docs/releases/v1-2-0.md, tagged: true }
   - name: notes only, after a rejection and a note
@@ -49,5 +49,5 @@ cases:
       place: { output: {} }
       save: { output: { path: docs/releases/v1-2-0.md, commit: abc123 } }
     expect:
-      path: [where, place, checks, notes, review, approve, save, tag]
+      path: [where, place, checks, branch, notes, review, approve, save, tag]
       outputs: { tagged: true }

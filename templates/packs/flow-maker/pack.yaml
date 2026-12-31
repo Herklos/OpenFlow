@@ -1,5 +1,5 @@
 name: flow-maker
-version: "1.3.2"
+version: "1.3.3"
 title: Flow maker
 description: Say what you want done and get a flow for it, checked and tested. You accept the plan before it is written and the result before it joins your project. Needs your .flows/ committed in git.
 field: automation

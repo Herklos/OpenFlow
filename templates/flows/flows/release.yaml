@@ -23,6 +23,13 @@ nodes:
     on_interrupt: rerun
     timeout: 30m
     env: { VERSION: "{{ inputs.version }}", CHECK: "{{ inputs.check }}" }
+  branch:
+    # Said beside the question: a checkout that was left on another branch would be released as it is.
+    type: script
+    title: Name the branch
+    cwd: "{{ inputs.repository ? nodes.place.worktree.checkout : '.' }}"
+    on_interrupt: rerun
+    run: git symbolic-ref --quiet --short HEAD || echo "no branch, a commit by itself"
   notes:
     type: agent
     access: none
@@ -64,7 +71,7 @@ nodes:
   approve:
     type: human
     prompt: |
-      Release {{ inputs.version }}? The checks passed.
+      Release {{ inputs.version }} from {{ trim(nodes.branch.output.stdout) }}, commit {{ slice(trim(nodes.checks.output.stderr), 0, 10) }}? The checks passed.
 
       {{ nodes.notes.output.text }}
     options:
@@ -82,6 +89,7 @@ nodes:
   tag:
     type: script
     file: tag.sh
+    on_interrupt: rerun
     cwd: "{{ inputs.repository ? nodes.place.worktree.checkout : '.' }}"
     env:
       VERSION: "{{ inputs.version }}"
@@ -91,7 +99,7 @@ edges:
   - { from: where, to: place, when: inputs.repository }
   - { from: where, to: checks, when: "!inputs.repository" }
   - place -> checks
-  - checks -> notes -> review
+  - checks -> branch -> notes -> review
   - { from: review, to: notes, when: "output.verdict == 'reject'", loop: { max: 3 } }
   - { from: review, to: stuck, on: exhausted }
   - { from: review, to: approve, when: "output.verdict == 'accept'" }
