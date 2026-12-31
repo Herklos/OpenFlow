@@ -17,7 +17,8 @@ nodes:
       Run course-lesson for each.
     options:
       - { id: seen, label: Seen }
-    due: 1d
+    # Closed before the next morning looks again, or that start would be held back.
+    due: "{{ add_days(today(), 1) }}T06:00"
     on_due: seen
 edges:
   - { from: soon, to: tell, when: "len(output) > 0" }

@@ -8,7 +8,7 @@ cases:
     nodes:
       tell: { choice: seen }
     expect:
-      path: [ran_out, expire, overdue, mark, soon, tell]
+      path: [ran_out, expire, overdue, mark, soon, fresh, tell]
       outputs: { overdue: 1, expired: 1 }
       records: { control: [ { id: CMPC-1, status: gap }, { id: CMPC-2, status: operating } ], control-exception: [ { id: CEXC-1, status: expired } ] }
   - name: a quiet day asks nobody

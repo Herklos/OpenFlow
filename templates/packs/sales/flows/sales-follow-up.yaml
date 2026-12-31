@@ -40,7 +40,7 @@ nodes:
       - { id: sent, label: I sent it }
       - { id: moved, label: "No message, just move the date", requires: [next_step_on] }
       - { id: later, label: Leave it as it is, recommended: true }
-  # One that was closed while the question was open is left alone.
+  # One that was closed while the question was open keeps its next step and date; what was done is still kept.
   again: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}" }
   sent:
     type: record
@@ -59,11 +59,20 @@ nodes:
     fields:
       next_step: "{{ nodes.ask.output.fields.next_step }}"
       next_step_on: "{{ or(nodes.ask.output.fields.next_step_on, add_days(today(), 7)) }}"
+  closed:
+    type: record
+    action: note
+    kind: deal
+    record: "{{ inputs.deal }}"
+    text: "{{ nodes.ask.output.choice == 'sent' ? 'Message sent' : 'Date to be moved' }}, answered when the deal was already {{ nodes.again.output.status }}. Next step written: {{ or(nodes.ask.output.fields.next_step, 'none') }}, {{ or(nodes.ask.output.fields.next_step_on, 'no date') }}"
+  touched: { type: record, action: update, kind: deal, record: "{{ inputs.deal }}", fields: { last_touch: "{{ today() }}" } }
 edges:
   - { from: get, to: draft, when: "output.status != 'won' && output.status != 'lost'" }
   - draft -> mark -> ask
   - { from: ask, to: again, when: "output.choice != 'later'" }
   - { from: again, to: sent, when: "output.status != 'won' && output.status != 'lost' && nodes.ask.output.choice == 'sent'" }
   - { from: again, to: moved, when: "output.status != 'won' && output.status != 'lost' && nodes.ask.output.choice == 'moved'" }
+  - { from: again, to: closed, when: "output.status == 'won' || output.status == 'lost'" }
+  - { from: closed, to: touched, when: "nodes.ask.output.choice == 'sent'" }
 outputs:
   choice: nodes.ask.output.choice

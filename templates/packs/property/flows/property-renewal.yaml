@@ -35,18 +35,19 @@ nodes:
       - { id: offer, label: I offered a renewal, requires: [rent, letter] }
       - { id: end, label: I gave notice, requires: [letter] }
       - { id: later, label: Not yet, recommended: true }
-  # One that was closed while the question was open is left alone.
+  # One that was closed while the question was open keeps its status; the letter that was sent is still kept.
   again: { type: record, action: get, kind: lease, record: "{{ inputs.lease }}" }
   offered: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: offered, offered_rent: "{{ nodes.decide.output.fields.rent }}" } }
   ending: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: ending } }
   file: { type: file, action: write, path: "out/leases/{{ inputs.lease }}.docx", content: "{{ nodes.decide.output.fields.letter }}", join: any, required: false }
   # Also runs when no converter is installed: the letter is then kept on the lease only.
-  letter: { type: record, action: note, kind: lease, record: "{{ inputs.lease }}", text: "Sent: {{ nodes.decide.output.fields.letter }}" }
+  letter: { type: record, action: note, kind: lease, record: "{{ inputs.lease }}", text: "{{ nodes.offered.output || nodes.ending.output ? '' : 'The lease was already ' + nodes.again.output.status + ', so its status stays. ' + (nodes.decide.output.choice == 'offer' ? 'Rent offered: ' + nodes.decide.output.fields.rent + '. ' : '') }}Sent: {{ nodes.decide.output.fields.letter }}" }
 edges:
   - lease -> repairs -> mark -> prepare -> decide
   - { from: decide, to: again, when: "output.choice != 'later'" }
   - { from: again, to: offered, when: "(output.status == 'active' || output.status == 'offered') && nodes.decide.output.choice == 'offer'" }
   - { from: again, to: ending, when: "(output.status == 'active' || output.status == 'offered') && nodes.decide.output.choice == 'end'" }
+  - { from: again, to: file, when: "output && output.status != 'active' && output.status != 'offered'" }
   - offered -> file
   - ending -> file
   - file -> letter
