@@ -11,8 +11,6 @@ The parts that are built next, in this order. `docs/ROADMAP.md` has the whole pl
 
 ## In this order
 
-| | Part | What it covers | Done when |
-| --- | --- | --- | --- |
-| 1 | More fields | Energy producers, sport, museums, religious and cultural places | One pack at a time, as in `docs/PACKS.md` |
+Every part of the last list is built: the fields left were energy producers, sport, museums, and places of worship and culture. What comes next is chosen from the open points of `docs/ROADMAP.md`.
 
 Later, or waiting for something else: a flow drafted from a description in the page (W10 in `docs/WEB-NEXT.md`, needs a paid model), comments between people, and what makes 1.0.

@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-OpenFlow 0.24 covers work in any field, agents that work as a team, runs that wait for the world outside, and several people who each answer their own questions. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 47 packs. Claude, OpenAI and Mistral have not been tried. The tests of 0.23.0 ran on a Mac: 821 passed, and the one that failed was a fault of the test, fixed since. No real work was done there yet.
+OpenFlow 0.24 covers work in any field, agents that work as a team, runs that wait for the world outside, and several people who each answer their own questions. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 51 packs. Claude, OpenAI and Mistral have not been tried. The tests of 0.23.0 ran on a Mac: 821 passed, and the one that failed was a fault of the test, fixed since. No real work was done there yet.
 
 The work goes in seven steps.
 
@@ -43,11 +43,10 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 | F. Files to Claude directly | A PDF or a picture reaches the Claude provider that does not go through opencode | its input as a stream of messages; until then `attach` works through opencode, and `unsupported: skip` names what was left out | A to check it |
 | D. Libraries that build the page | Nothing left in `npm audit` | `css-select`, `css-what` and `domutils` come with react-native-svg, `minimatch` with Expo; both ask for versions that have no fix, so it waits for them. None is in the built page | a new version of each |
 | K. Phone (built, not released) | A question is answered from a phone | pairing with a code shown on the desk, one key per device that can be taken back, push without content, a tunnel that the user chooses; a safety review before it is on by default | the threat model |
-| L. More fields | Energy producers, sport, museums, religious and cultural places | packs as before | |
 
-The order above comes first. L needs no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
+The order above comes first. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
 
-Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built in 0.23: U (a dry run), X (loose ends of 0.22), the first part of the order above, and the fixes of what the forty tasks and the first feature OpenFlow built for itself showed. Built in 0.24: the other three parts of the order above. Built after 0.24: the `development` pack, which takes `task` records through `build-task` to merged work.
+Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built in 0.23: U (a dry run), X (loose ends of 0.22), the first part of the order above, and the fixes of what the forty tasks and the first feature OpenFlow built for itself showed. Built in 0.24: the other three parts of the order above. Built after 0.24: the `development` pack, which takes `task` records through `build-task` to merged work, and the last of L (more fields): energy producers, sport, museums, and places of worship and culture.
 
 ## What using it showed
 
@@ -269,7 +268,7 @@ OpenBoard keeps cards with ids, states and links; OpenFlow only keeps runs and M
 
 ## Fields to cover
 
-Built: software (the templates), product, content, support, sales, finance, accounting, people, research, operations, data, legal, education, events and personal. Also marketing, e-commerce, procurement, compliance, grants, property, buildings, construction, garages, agriculture, production, logistics, insurance, journalism, translation, laboratory, library, health, veterinary, public offices, community, associations, quality, hospitality, restaurants, contacts and household. Each pack is records, flows, screens and tests that pass without a model. A field is covered when its pack needs no script and no change to the engine; whatever is missing goes back into this plan.
+Built: software (the templates), product, content, support, sales, finance, accounting, people, research, operations, data, legal, education, events and personal. Also marketing, e-commerce, procurement, compliance, grants, property, buildings, construction, garages, agriculture, production, logistics, insurance, journalism, translation, laboratory, library, health, veterinary, public offices, community, associations, quality, hospitality, restaurants, contacts, household, sport, museums, energy producers, and places of worship and culture. Each pack is records, flows, screens and tests that pass without a model. A field is covered when its pack needs no script and no change to the engine; whatever is missing goes back into this plan.
 
 ## When each step is done
 
