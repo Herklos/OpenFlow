@@ -80,3 +80,12 @@ cases:
       path: [ask, gaveup]
       skipped: [answered]
       records: { ticket: [ { id: TCK-1, status: new } ] }
+  - name: each ticket that got the reply is followed by itself
+    follow: [ticket-waiting]
+    inputs: { outage: OUTG-1 }
+    records: *five
+    nodes:
+      match: { output: { about: [ TCK-3, TCK-4 ] } }
+      draft: { output: { reply: We are on it. } }
+      ask: { choice: sent }
+    expect: { runs: { ticket-waiting: 4, outage-reply: 1 } }

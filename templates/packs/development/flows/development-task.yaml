@@ -53,7 +53,7 @@ nodes:
       done_on: "{{ today() }}"
       waits_for: ""
       # development-next asks for the next task when a result begins like this.
-      result: "Built by development-task: merged branch {{ nodes.build.output.branch }}, commit {{ nodes.build.output.commit }}"
+      result: "Built by development-task: merged branch {{ nodes.build.output.branch }}, commit {{ nodes.build.output.commit }}{{ nodes.build.cost_usd > 0 ? ', for ' + money(nodes.build.cost_usd, 'USD') : '' }}"
   kept:
     type: record
     action: update

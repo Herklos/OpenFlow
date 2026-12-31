@@ -48,3 +48,15 @@ cases:
     expect:
       skipped: [open, join, close]
       outputs: { incident: null, outcome: unknown }
+  - name: the incident it opens is rated by a person, once
+    follow: [ops-alert-incident]
+    inputs: { title: "Disk 91% full on db-1" }
+    flows: { ops-alert-incident: { severity: { choice: sev4 } } }
+    expect:
+      runs: { ops-alert-incident: 1 }
+      records: { incident: [ { id: INC-1, severity: sev4, status: open } ] }
+  - name: a repeat asks nobody again
+    follow: [ops-alert-incident]
+    records: { incident: [ { title: "Disk 91% full on db-1", alert: disk full on db-1, seen: 1 } ] }
+    inputs: { title: "Disk 94% full on db-1" }
+    expect: { runs: { ops-alert-incident: 0 }, records: { incident: [ { id: INC-1, seen: 2 } ] } }
