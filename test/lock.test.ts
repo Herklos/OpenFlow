@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { once } from "node:events"
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { acquireLock, formatProcessStart, lockedMessage, parsePsLstart, processCommand, processStart, readLock, LockHeld } from "../src/lock.ts"
@@ -52,6 +52,18 @@ test("a free lock is taken once when the clock is already past the budget", (t) 
   const lock = acquireLock(dir, () => (reads++ === 0 ? 0 : 10_000))
   assert.equal(readLock(dir)?.id, lock.owner.id)
   lock.release()
+})
+
+test("a lock is freed also when the name of its own file is still taken", (t) => {
+  const dir = tmp()
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const lock = acquireLock(dir)
+  // As after a file system that reports the unlinked name as there: a second name of the same file.
+  linkSync(join(dir, ".lock"), join(dir, `.lock.${lock.owner.id}`))
+  lock.release()
+  assert.equal(readFileSync(join(dir, ".lock"), "utf8"), "")
+  assert.deepEqual(readdirSync(dir), [".lock"])
+  acquireLock(dir).release()
 })
 
 test("take and release preserve the free file, and a live owner cannot be displaced", (t) => {

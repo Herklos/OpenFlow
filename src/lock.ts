@@ -175,6 +175,17 @@ export function writerOwns(boardDir: string, owner: { pid: number; start: string
 const digest = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16)
 const sleeper = new Int32Array(new SharedArrayBuffer(4))
 
+/** An empty file beside the lock. macOS once said that the name was taken though its file was gone: then another name. */
+function freeFile(file: string, id: string): string {
+  const own = `${file}.${id}`
+  try { writeFileSync(own, "", { flag: "wx" }); return own }
+  catch (e) { if (!isError(e, "EEXIST")) throw e }
+  const other = `${file}.${randomBytes(16).toString("hex")}`
+  writeFileSync(other, "", { flag: "wx" })
+  try { unlinkSync(own) } catch { /* it was gone after all */ }
+  return other
+}
+
 export function acquireLock(dir: string, now: () => number = () => performance.now(), filename = ".lock"): Lock {
   const file = join(dir, filename)
   const start = processStart(process.pid) ?? "unknown"
@@ -187,8 +198,7 @@ export function acquireLock(dir: string, now: () => number = () => performance.n
     release() {
       if (released) return
       if (read(file) === content) {
-        writeFileSync(candidate, "", { flag: "wx" })
-        renameSync(candidate, file)
+        renameSync(freeFile(file, owner.id), file)
       }
       released = true
     },
