@@ -34,6 +34,12 @@ export function leaveRefused(root: string, flow: string, at?: string): number {
 /** `r-20261231-090000-…` as the start of an ISO time, so that older runs are not read. */
 const second = (id: string) => id.replace(/^r-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-.*$/, "$1-$2-$3T$4:$5:$6")
 
+/** A command leaves out what is null. */
+const given = (one: RefusedStart, inputs: Record<string, Json>) => Object.entries(one.inputs).every(([name, value]) => isDeepStrictEqual(inputs[name] ?? null, value ?? null))
+
+/** Whether a person starts just what a trigger was refused: it takes what the trigger gave. */
+export const offeredStart = (root: string, flow: string, inputs: Record<string, Json>) => refusedStarts(root).some((one) => one.flow === flow && given(one, inputs))
+
 /** The newest first, without those started since: a run of the flow with the same inputs, whoever asked for it. */
 export function refusedStarts(root: string, now = Date.now()): RefusedStart[] {
   let starts: RefusedStart[]
@@ -44,6 +50,5 @@ export function refusedStarts(root: string, now = Date.now()): RefusedStart[] {
   const runs = runIds(root).filter((id) => second(id) >= oldest).flatMap((id) => {
     try { return readRun(root, id) ?? [] } catch { return [] }
   })
-  const given = (one: RefusedStart, inputs: Record<string, Json>) => Object.entries(one.inputs).every(([name, value]) => isDeepStrictEqual(inputs[name], value))
   return starts.filter((one) => !runs.some((run) => run.flow === one.flow && run.created_at > one.at && given(one, run.inputs)))
 }

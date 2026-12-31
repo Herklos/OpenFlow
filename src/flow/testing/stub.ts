@@ -61,7 +61,7 @@ export function scripted(look: Look, live: boolean, flows: Map<string, FlowDef>,
         return stubbed({ ...node, path, to }, step, flows)
       } else if (node.type === "flow") {
         // The inputs of a subflow are checked even when the child does not run.
-        const prepared = prepareChild(root, config(), node, scope, !live)
+        const prepared = prepareChild(root, config(), node, scope, !live, "any")
         if (!prepared.ok) return fail(prepared.error, prepared.message, false)
       }
     } catch (e) {

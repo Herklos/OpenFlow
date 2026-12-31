@@ -3,7 +3,7 @@ title: Take a purchase request
 description: Record what someone wants to buy, point out what a supplier would need to know, and ask the budget holder whether to get quotes.
 inputs:
   item: { type: string, title: What is needed, format: multiline, required: true }
-  requester: { type: string, title: Who asks, required: true }
+  requester: { type: string, title: Who asks, person: true, required: true }
   reason: { type: string, title: Why, default: "" }
   needed_by: { type: string, title: Needed by, format: date, default: "" }
   budget: { type: number, title: Budget, format: money, unit: EUR }

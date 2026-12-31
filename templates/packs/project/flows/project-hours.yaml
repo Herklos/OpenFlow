@@ -6,7 +6,7 @@ inputs:
   hours: { type: number, title: Hours, unit: h, min: 0.1, required: true }
   date: { type: string, title: Day, format: date, default: "", description: Empty is today }
   task: { type: string, title: Task, kind: task, when: "!record.project || record.project == inputs.project", default: "" }
-  person: { type: string, title: Who worked, default: "", description: "Empty is you" }
+  person: { type: string, title: Who worked, person: true, default: "", description: "Empty is you" }
   note: { type: string, title: On what, default: "" }
 nodes:
   task: { type: record, action: get, kind: task, record: "{{ inputs.task }}" }

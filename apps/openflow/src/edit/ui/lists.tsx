@@ -131,7 +131,7 @@ export function SpecEditor({ bound, name, title, empty, add }: { bound: Bound; n
               <Button kind="quiet" small label={`Remove ${key}`} onPress={() => bound.set([name, key], undefined, `Remove ${key}`)}>Remove</Button>
             </div>
             <Switch label="About a person: left out of notifications and knowledge" checked={isRaw(raw) && raw.personal === true} onChange={(on) => bound.set([name, key, "personal"], on || undefined)} />
-            {name === "fields" && type === "string" ? <Switch label="Names one of the people" checked={spec.person === true} onChange={(on) => bound.set([name, key, "person"], on || undefined)} /> : null}
+            {type === "string" ? <Switch label="Names one of the people" checked={spec.person === true} onChange={(on) => bound.set([name, key, "person"], on || undefined)} /> : null}
             <Problem bound={bound} path={`${name}.${key}`} />
           </div>
         )

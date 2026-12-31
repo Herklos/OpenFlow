@@ -45,7 +45,7 @@ export function resumes(config: FlowsConfig, provider: string): boolean {
 /** Creates the child run of a flow unit. Also used after a crash between `child_started` and the child's journal. */
 export function createChild(host: Host, live: Live, node: SubflowNode, at: Position, id: string) {
   const config = host.options.config()
-  const prepared = prepareChild(host.options.root, config, node, scopeOf(live.fold, node.id, at.index), host.options.anyRecord)
+  const prepared = prepareChild(host.options.root, config, node, scopeOf(live.fold, node.id, at.index), host.options.anyRecord, host.options.noPerson || host.options.dry ? "any" : "named")
   if (!prepared.ok) return finishAttempt(host, live, at, fail(prepared.error, prepared.message, false))
   // Not started is not failed: the node gives nothing, as for an item that `when` leaves out.
   if (host.busy(prepared.data.flow, prepared.data.queue, { run: live.id, node: node.id })) return finishAttempt(host, live, at, { status: "succeeded", output: null })

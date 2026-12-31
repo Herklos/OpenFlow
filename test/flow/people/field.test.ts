@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
-import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
+import { loadConfig, loadFlows, loadKinds } from "../../../src/flow/def/index.ts"
 import type { Engine } from "../../../src/flow/run/index.ts"
 import type { Gesture, Json } from "../../../src/flow/types.ts"
 import { finished, project, start } from "../run/helpers.ts"
@@ -86,7 +86,7 @@ nodes:
   assert.deepEqual(((await finished(e, late)).nodes.ask!.output as { fields: Json }).fields, { why: "x" })
 })
 
-test("it goes with `type: string` alone, on the fields of a question", () => {
+test("it goes with `type: string` alone, on inputs and the fields of a question, not those of a kind", () => {
   const bad = (text: string) => {
     const p = project({ f: `version: 1\n${text}` })
     return loadFlows(p.root, loadConfig(p.root).config)[0]!.problems.filter((x) => x.severity === "error").map((x) => `${x.path}: ${x.message}`)
@@ -95,6 +95,9 @@ test("it goes with `type: string` alone, on the fields of a question", () => {
   for (const spec of ["{ type: number, person: true }", "{ type: string, format: email, person: true }", "{ type: string, enum: [a], person: true }"]) {
     assert.match(bad(nodes(spec)).join(), /nodes\.ask\.fields\.who\.person: goes with `type: string` alone/, spec)
   }
-  assert.match(bad(`inputs: { who: { type: string, person: true } }\n${nodes("string")}`).join(), /inputs\.who\.person: only goes on the fields of a question, not on inputs/)
+  assert.deepEqual(bad(`inputs: { who: { type: string, person: true } }\n${nodes("string")}`), [])
+  const p = project({})
+  p.write(".flows/kinds/thing.yaml", "version: 1\ntitle: Things\nprefix: THI\nstatuses: [{ id: open }]\nfields:\n  who: { type: string, person: true }\n")
+  assert.match(JSON.stringify(loadKinds(p.root)), /fields\.who\.person[^}]*only goes on the inputs of a flow and the fields of a question, not on the fields of a kind/)
   assert.deepEqual(bad(nodes("{ type: string, person: true }")), [])
 })
