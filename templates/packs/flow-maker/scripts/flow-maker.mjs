@@ -1,7 +1,7 @@
 // The steps of flow-maker that need git: ready, check, commit, merge.
 // The agent writes under flow-draft/ in its worktree, because agents may not write .flows/.
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs"
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -175,18 +175,34 @@ function merge() {
   const { COMMIT: commit, BASE: base } = env
   if (!commit) refuse("there is no commit to merge")
   // Tasks approved together merge one at a time.
+  const born = (pid) => `${pid} ${exec("env", ["LC_ALL=C", "ps", "-o", "lstart=", "-p", String(pid)], process.cwd()).out}`.replace(/\s+/g, " ").trim()
   const lock = join(git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(), "openflow-merge.lock")
+  const by = (path) => { try { return readFileSync(join(path, "by"), "utf8").trim() } catch { return "" } }
   for (let tries = 0; ; tries++) {
     try { mkdirSync(lock); break }
     catch {
+      // One that was cut off, as merge.sh of build-task knows it: its process is gone, or is another one by now.
+      const held = by(lock)
+      if (held && held !== born(held.split(" ")[0])) {
+        const old = `${lock}.${process.pid}`
+        try {
+          renameSync(lock, old)
+          if (by(old) === held) rmSync(old, { recursive: true, force: true })
+          else renameSync(old, lock)
+          continue
+        } catch { /* another merge was first */ }
+      }
       if (tries >= 60) refuse(`another merge holds ${lock}: remove it if none is running, then retry`)
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
     }
   }
   try {
-    if (exec("git", ["merge-base", "--is-ancestor", commit, "HEAD"], process.cwd()).code === 0) return { merged: commit }
+    writeFileSync(join(lock, "by"), born(process.pid))
+    const local = exec("git", ["show-ref", "--verify", "--quiet", `refs/heads/${base}`], process.cwd()).code === 0
+    // The checkout may be on a branch that somebody made of this work to try it: the base branch is what counts.
+    if (exec("git", ["merge-base", "--is-ancestor", commit, local ? `refs/heads/${base}` : "HEAD"], process.cwd()).code === 0) return { merged: commit }
     const branch = exec("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], process.cwd()).out.trim()
-    if (exec("git", ["show-ref", "--verify", "--quiet", `refs/heads/${base}`], process.cwd()).code === 0 && branch !== base) refuse(`the checkout is on '${branch}', not on '${base}': check out '${base}' and retry`)
+    if (local && branch !== base) refuse(`the checkout is on '${branch}', not on '${base}': check out '${base}' and retry`)
     if (exec("git", ["diff", "--cached", "--quiet"], process.cwd()).code !== 0) refuse("the checkout has staged changes: commit or unstage them and retry")
     committed(`HEAD...${commit}`)
     const done = exec("git", ["merge", "--no-ff", "--no-edit", commit], process.cwd())
@@ -196,7 +212,7 @@ function merge() {
     }
     return { merged: commit }
   } finally {
-    rmdirSync(lock)
+    rmSync(lock, { recursive: true, force: true })
   }
 }
 
