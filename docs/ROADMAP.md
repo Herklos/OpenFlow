@@ -47,7 +47,7 @@ Each part is one brief for one agent, in its own worktree, with the files it may
 
 The order above comes first. L needs no sign-in. A, B and C start as soon as a second maker is signed in or a Mac session is open. K is a step of its own.
 
-Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built in 0.23: U (a dry run), X (loose ends of 0.22), the first part of the order above, and the fixes of what the forty tasks and the first feature OpenFlow built for itself showed. Built in 0.24: the other three parts of the order above.
+Built in 0.19: files beside a question, scans, limits, repeats, time zones and contacts. Built in 0.20: M (a cap that stops in time), N (why a step waits), O (repeats in the packs), P (joining people), Q (what was read with doubt), part of A (xAI), and six fields. Built in 0.22: R (agents that see less), S (one maker only), T (gaps of the format), V (costs known before) and W (a closer estimate). Built in 0.23: U (a dry run), X (loose ends of 0.22), the first part of the order above, and the fixes of what the forty tasks and the first feature OpenFlow built for itself showed. Built in 0.24: the other three parts of the order above. Built after 0.24: the `development` pack, which takes `task` records through `build-task` to merged work.
 
 ## What using it showed
 

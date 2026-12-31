@@ -1,0 +1,63 @@
+# openflow test development-task. build-task has tests of its own; here its answers are given.
+version: 1
+cases:
+  - name: merged work makes the task done
+    now: 2027-02-03T10:00
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Add a quiet flag, body: It is too loud., done_when: Nothing is printed } ] }
+    nodes: { build: { output: { approved: true, merged: true, branch: flow/r-1/build, commit: abc123 } } }
+    expect:
+      path: [task, met, look, start, build, done]
+      skipped: [kept, refused, broke]
+      outputs: { started: true, merged: true, branch: flow/r-1/build, commit: abc123, message: TASK-1 is merged and done }
+      records: { task: [ { id: TASK-1, status: done, done_on: "2027-02-03", result: "Built by development-task: merged branch flow/r-1/build, commit abc123" } ] }
+  - name: approved and left on its branch
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Add a flag, done_when: x } ] }
+    nodes: { build: { output: { approved: true, merged: false, branch: flow/r-1/build, commit: abc123 } } }
+    expect:
+      skipped: [done, refused, broke]
+      outputs: { merged: false }
+      records: { task: [ { id: TASK-1, status: blocked, waits_for: "Somebody to merge it: the work is approved and was left on the branch flow/r-1/build, commit abc123" } ] }
+  - name: rejected, and what an earlier build had written as its result is gone
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Add a flag, done_when: x, result: "Built by development-task: merged branch flow/r-0/build, commit abc000" } ] }
+    nodes: { build: { output: { approved: false, merged: false, branch: flow/r-1/build, commit: abc123 } } }
+    expect:
+      path: [build, refused]
+      skipped: [done, kept, broke]
+      records: { task: [ { id: TASK-1, status: blocked, result: "" } ] }
+  - name: stuck before there was a commit
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Add a flag, done_when: x } ] }
+    nodes: { build: { output: { approved: false, merged: false, branch: flow/r-1/build, commit: "" } } }
+    expect:
+      path: [build, refused]
+      records: { task: [ { id: TASK-1, status: blocked } ] }
+  - name: a build that fails
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Add a flag, done_when: x } ] }
+    nodes: { build: { fail: "run r-20270203-100000-0a1b2c3d failed: the merge has conflicts", code: subflow_failed } }
+    expect:
+      skipped: [done, kept, refused]
+      outputs: { merged: false }
+      records: { task: [ { id: TASK-1, status: blocked, waits_for: "A person to look at the build, which did not end well: run r-20270203-100000-0a1b2c3d failed: the merge has conflicts. If it got as far as building, the work is on the branch flow/r-20270203-100000-0a1b2c3d/prepare" } ] }
+  - name: a task without a description is not started
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Make it better } ] }
+    expect:
+      skipped: [start, build]
+      outputs: { started: false, merged: false, message: "TASK-1 was not started: it does not say what to do (write it in the text of the task or under Done when)" }
+      records: { task: [ { id: TASK-1, status: open } ] }
+  - name: a task that somebody took meanwhile is not started
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Add a flag, done_when: x, status: doing } ] }
+    expect: { skipped: [start, build], outputs: { message: "TASK-1 was not started: it is doing, not open" } }
+  - name: a need that is not done, even one that was dropped
+    inputs: { task: TASK-3 }
+    records: { task: [ { title: First, status: done }, { title: Second, status: dropped }, { title: Third, needs: [TASK-1, TASK-2], done_when: x } ] }
+    expect: { skipped: [start, build], outputs: { message: "TASK-3 was not started: it needs TASK-2 done first" } }
+  - name: a project on hold
+    inputs: { task: TASK-1 }
+    records: { project: [ { title: Paused, status: on_hold } ], task: [ { title: Add a flag, project: PROJ-1, done_when: x } ] }
+    expect: { skipped: [start, build], outputs: { message: "TASK-1 was not started: its project PROJ-1 is on hold or closed" } }

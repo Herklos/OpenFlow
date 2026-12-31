@@ -1,0 +1,21 @@
+version: 1
+title: Software development
+description: Tasks that agents build. A person picks the next one and approves each merge.
+color: "#0f766e"
+flows: [development-next, development-task, development-stopped]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: runs, width: half }, { screen: tasks } ] }
+  - { id: tasks, type: records, title: Tasks, kind: task, view: board, where: "record.status != 'dropped'" }
+  - { id: needs, type: needs, title: Waits for a person }
+  - id: runs
+    type: board
+    title: Builds
+    flows: [development-task]
+    columns:
+      - { id: queued, status: [queued] }
+      - { id: building, status: [running] }
+      - { id: you, title: Needs you, status: [waiting, paused] }
+      - { id: merged, when: "run.status == 'succeeded' && nodes.build.output.merged" }
+      - { id: open, title: Not merged, status: [succeeded, failed, cancelled] }
+  - { id: next, type: form, title: Pick the next task, flow: development-next, submit: Show what is ready }
+  - { id: map, type: graph, title: How the flows connect }
