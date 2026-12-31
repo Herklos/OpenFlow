@@ -11,6 +11,11 @@ cases:
       skipped: [kept, refused, broke]
       outputs: { started: true, merged: true, branch: flow/r-1/build, commit: abc123, message: TASK-1 is merged and done }
       records: { task: [ { id: TASK-1, status: done, done_on: "2027-02-03", result: "Built by development-task: merged branch flow/r-1/build, commit abc123" } ] }
+  - name: what the build has cost stands in the result
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Add a flag, done_when: x } ] }
+    nodes: { build: { output: { approved: true, merged: true, branch: b, commit: abc123 }, cost_usd: 2.4 } }
+    expect: { records: { task: [ { id: TASK-1, status: done, result: "Built by development-task: merged branch b, commit abc123, for 2.40 USD" } ] } }
   - name: approved and left on its branch
     inputs: { task: TASK-1 }
     records: { task: [ { title: Add a flag, done_when: x } ] }

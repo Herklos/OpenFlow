@@ -26,7 +26,7 @@ A schedule starts no run while the last one it started has not ended, also when 
 - { type: schedule, cron: "0 8 * * 1-5", while_waiting: start }
 ```
 
-`inputs` of flow and git triggers are templates over `run` (`id, flow, status, inputs, outputs, error`) or `git` (`branch, before, after`). Loading a flow checks the names they read, the input names, and that every required input is given. A value that turns out wrong when the trigger fires is logged and the run is not started; the host goes on.
+`inputs` of flow and git triggers are templates over `run` (`id, flow, status, inputs, outputs, error, cost_usd`) or `git` (`branch, before, after`). Loading a flow checks the names they read, the input names, and that every required input is given. A value that turns out wrong when the trigger fires is logged and the run is not started; the host goes on.
 
 A flow trigger watches top-level runs, never subflow runs. `finished` means succeeded, failed or cancelled. It fires once for a run and trigger: a run that is retried and ends again fires only if it has not fired for it before. A triggered run records `trigger` and `cause`, with the run before it and how deep the chain is; the ninth in a chain is refused, which also stops a flow that triggers itself (see [Chains](#chains)).
 
@@ -101,6 +101,6 @@ Flows can hand work to each other for as long as it moves on, and are stopped wh
 - `type: flow`: every start is one deeper than the run before it, and the ninth is refused.
 - `type: record`: how often the chain was started for this same record. Eight are allowed. A flow that finishes one task and makes the next one ready can so go through a long list. A record that a run of the chain made itself is at least one deeper than that run, so flows that keep making new records stop as well. What a called flow writes counts for the run that called it. A chain has 200 such starts at most.
 
-A chain begins with a run that no other run set off, and a record that a person changes starts a new one. `cause` holds `run`, `depth`, `root` (the first run, where that is another one) and `records` (what the chain was started for).
+A chain begins with a run that no other run set off, and a record that a person changes starts a new one. `cause` holds `run`, `depth`, `root` (the first run, where that is another one) and `records` (what the chain was started for). `openflow status <run>` and the page show what a run set off and what all of it cost (see [What a run has cost](running.md#what-a-run-has-cost)), and a test can follow a chain (see [Following a record through several flows](testing.md#following-a-record-through-several-flows)).
 
 A refused start is work that stops, so it is not only in the log: `openflow needs`, `openflow status` and the page show the flow, the record and the command that starts it by hand, which begins a new chain. A start that any trigger asked for and the flow did not take (an input that does not fit, a flow with an error) is listed in the same way, with the reason; one that `one_at_a_time` skips is not. `openflow needs --leave <flow>`, or **Leave it** on the page, takes it off the list. It goes from there once the flow has run with the same inputs, or after a week. `.flows/state/refused.json` holds the newest 50.

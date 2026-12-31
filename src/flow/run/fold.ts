@@ -2,6 +2,7 @@
 import { pickProposal } from "./proposals/fold.ts"
 import { foldChat, restartChats, stopReplies } from "../talk/transcript.ts"
 import { remember, restore, type Previous } from "./items/remember.ts"
+import { foldCalled, foldUsage } from "./state/cost.ts"
 import { derive } from "./state/derive.ts"
 import { foldHeld } from "./state/held.ts"
 import { foldCut, foldStopped } from "./state/stopped.ts"
@@ -69,6 +70,8 @@ export type NodeMeta = {
   /** The last `node_held` since an attempt started, and every reason this visit has given. */
   held?: Held
   told?: string[]
+  /** Dollars its attempts and the runs it called have used, in every visit. */
+  cost?: number
 }
 
 export type Fold = {
@@ -83,6 +86,8 @@ export type Fold = {
   exhausted?: string
   /** Every child run ever started, earlier visits included. */
   children: string[]
+  /** What each run it called had used when it ended. */
+  called: Record<string, Usage>
   /** What the run and its children had used at the last resume: the budget counts from there. */
   baseline: Usage
   /** What daily caps had counted when a person resumed, per level, and the models let through. */
@@ -109,7 +114,7 @@ export function createFold(first: FlowEvent, id: string): Fold {
     trigger: d.trigger ?? "manual", nodes: {}, edges: {}, usage: {}, created_at: first.ts, seq: first.seq,
   }
   Object.assign(run, d.cause && { cause: d.cause }, d.queue && { queue: d.queue }, d.by && { by: d.by }, d.forgotten && { forgotten: true })
-  const fold: Fold = { run, ...((d as { via?: string }).via ? { via: (d as { via?: string }).via } : {}), nodes: {}, forced: [], started: false, paused: false, children: [], baseline: {}, at: first.ts }
+  const fold: Fold = { run, ...((d as { via?: string }).via ? { via: (d as { via?: string }).via } : {}), nodes: {}, forced: [], started: false, paused: false, children: [], called: {}, baseline: {}, at: first.ts }
   for (const node of d.def.nodes) {
     run.nodes[node.id] = freshNode(node.id)
     fold.nodes[node.id] = freshMeta()
@@ -130,13 +135,6 @@ export function foldRun(events: FlowEvent[]): RunState {
   const { run } = foldAll(events) ?? {}
   if (!run) throw new Error("a journal starts with run_created")
   return run
-}
-
-export function addUsage(total: Usage, add?: Usage) {
-  if (!add) return
-  for (const key of ["input_tokens", "output_tokens", "cost_usd", "estimated_usd"] as const) {
-    if (add[key] !== undefined) total[key] = (total[key] ?? 0) + add[key]!
-  }
 }
 
 function endAttempt(unit: Unit, status: Attempt["status"], ts: string, error?: NodeError) {
@@ -300,7 +298,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
   } else if (event.type === "node_held" && meta && current) {
     foldHeld(meta, d, ts)
   } else if (event.type === "attempt_finished" && node && meta && current && unit) {
-    addUsage(run.usage, d.usage)
+    foldUsage(fold, node.id, d.usage)
+    foldCalled(fold, node.id, unit.child ?? `${node.id}.${d.visit}.${d.index ?? ""}`, d.called)
     if (unit.attempt) Object.assign(unit.attempt, { session: d.session, model: d.model ?? unit.attempt.model, usage: d.usage, exit_code: d.exit_code })
     if (d.model) node.model = d.model
     if (d.independence) node.independence = d.independence
@@ -353,11 +352,11 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     else node.sent.push({ ...(d.index === undefined ? {} : { index: d.index as number }), ok: false })
   } else if (event.type === "attempt_spent" && node) {
     // It was cancelled or timed out before: only what it used is new.
-    addUsage(run.usage, d.usage)
+    foldUsage(fold, node.id, d.usage)
     const spent = node.attempts.findLast((a) => a.n === d.attempt && a.index === d.index && a.status !== "running" && !a.usage)
     if (spent) spent.usage = d.usage
   } else if (event.type === "node_interrupted" && node && current && unit) {
-    addUsage(run.usage, d.usage)
+    foldUsage(fold, node.id, d.usage)
     endAttempt(unit, "interrupted", ts)
     if (unit.attempt && d.usage) unit.attempt.usage = d.usage
     foldCut(unit, d)

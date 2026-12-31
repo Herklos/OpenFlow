@@ -65,6 +65,7 @@ nodes:
     options: [{ id: yes, approvals: { of: 2 } }]
     fields:
       rows: { type: table, columns: { name: { type: string } } }
+      who: { type: string, person: true }
   sub: { type: flow, flow: other }
   set: { type: set, values: { a: 1 } }
   record: { type: record, action: find, kind: visit }

@@ -63,3 +63,24 @@ cases:
       skipped: [latest, decided]
       outputs: { outcome: waiting }
       records: { supplier: [ { id: SUP-1, status: check, account: GB33BUKB20201555555555, account_ok: DE89370400440532013000 } ] }
+  - name: an account typed on the record is checked once, confirmed
+    records: { supplier: [ { name: Acme, status: active, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+    change: { supplier: { id: SUP-1, account: GB33BUKB20201555555555 } }
+    nodes: { ask: { choice: confirm, fields: { how: "Jo, on the number of the contract" } } }
+    expect:
+      runs: { supplier-account: 1 }
+      records: { supplier: [ { id: SUP-1, status: active, account_ok: GB33BUKB20201555555555 } ] }
+  - name: an account typed on the record is checked once, kept as it was
+    records: { supplier: [ { name: Acme, status: active, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+    change: { supplier: { id: SUP-1, account: GB33BUKB20201555555555 } }
+    nodes: { ask: { choice: reject } }
+    expect:
+      runs: { supplier-account: 1 }
+      records: { supplier: [ { id: SUP-1, status: active, account: DE89370400440532013000 } ] }
+  - name: an account typed on the record is checked once, left open
+    records: { supplier: [ { name: Acme, status: active, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+    change: { supplier: { id: SUP-1, account: GB33BUKB20201555555555 } }
+    nodes: { ask: { choice: wait } }
+    expect:
+      runs: { supplier-account: 1 }
+      records: { supplier: [ { id: SUP-1, status: check } ] }

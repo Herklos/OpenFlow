@@ -29,7 +29,7 @@ import { packList, packPlan } from "./packs.ts"
 import { nodeRead } from "./nodes.ts"
 import { handlePrivacy } from "../privacy/web.ts"
 import { handleRecords, kindFlows } from "./records.ts"
-import type { RunIndex } from "./runs.ts"
+import { chainOf, type RunIndex } from "./runs.ts"
 
 export const FLOW_NAME = /^[a-z][a-z0-9_-]{0,127}$/
 export const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/
@@ -244,7 +244,9 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
   if (parts.length === 4 && head === "screens") return ok(screenPayload(ctx, id!, tail!, parts[3]!, query))
   if (parts.length === 2 && head === "runs") {
     const run = existingRun(ctx, id!)
-    return ok({ run, usage_total: ctx.runs.list().find((r) => r.id === run.id)?.usage_total ?? run.usage })
+    const runs = ctx.runs.list()
+    const own = runs.find((r) => r.id === run.id)
+    return ok({ run, usage_total: own?.usage_total ?? run.usage, ...(own?.chain ? { chain: chainOf(runs, own) } : {}) })
   }
   if (parts.length === 3 && head === "runs" && tail === "events") {
     existingRun(ctx, id!)

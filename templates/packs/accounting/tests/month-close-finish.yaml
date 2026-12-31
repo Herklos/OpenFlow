@@ -78,3 +78,27 @@ cases:
       path: [state, tell]
       skipped: [ask, done]
       outputs: { open: ["the month, which is not YYYY-MM"] }
+  - name: the last task ticked off by a person asks, and the month that is closed sets nothing off
+    records:
+      month-close: [ { title: February, month: "2026-02" } ]
+      close-task: [ { title: Bank, close: CLOS-1, status: done }, { title: Stock, close: CLOS-1 } ]
+    change: { close-task: { id: CTSK-2, status: done } }
+    nodes: { ask: { choice: close } }
+    expect:
+      runs: { month-close-finish: 1 }
+      records: { month-close: [ { id: CLOS-1, status: closed } ] }
+  - name: a month closed by hand too early goes back to open, once
+    records:
+      month-close: [ { title: February, month: "2026-02" } ]
+      close-task: [ { title: Bank, close: CLOS-1 } ]
+    change: { month-close: { id: CLOS-1, status: closed } }
+    expect:
+      runs: { month-close-finish: 1 }
+      records: { month-close: [ { id: CLOS-1, status: open } ] }
+  - name: a closed month that is opened again loses its day, and what that writes sets nothing off
+    records:
+      month-close: [ { title: February, month: "2026-02", status: closed, closed_on: "2026-03-04", closed_by: ann } ]
+    change: { month-close: { id: CLOS-1, status: open } }
+    expect:
+      runs: { month-close-finish: 1 }
+      records: { month-close: [ { id: CLOS-1, status: open, closed_on: "" } ] }

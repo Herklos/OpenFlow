@@ -10,7 +10,7 @@ import { refreshCatalog } from "../limits/refresh.ts"
 import { createProviders, skillText } from "../providers/index.ts"
 import { stopLeftovers } from "../providers/leftover.ts"
 import { answerer } from "../rules/judge.ts"
-import { Engine, type Applied } from "../run/index.ts"
+import { Engine, refusedOnPurpose, type Applied } from "../run/index.ts"
 import type { AgentProvider, FlowsConfig, Gesture, Json, LoadedFlow } from "../types.ts"
 import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
 import { createAlive, lastRestart } from "../down/alive.ts"
@@ -30,9 +30,6 @@ export { gestureResult, sendGesture } from "./inbox.ts"
 const POLL_MS = 1000
 const CATALOG_AGE_MS = 6 * 3_600_000
 const PRUNE_MS = 60 * 60 * 1000
-/** Refusals that take no work away: the host closes, the flow asked to skip a second run, the run is there already. */
-const MEANT = new Set(["closed", "skipped", "run_exists"])
-
 export class HostRunning extends Error {
   readonly pid?: number
   constructor(pid?: number) {
@@ -188,7 +185,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     /** What a trigger asks for. A start that is refused is work nobody would miss: it is kept for a person to see. */
     const begin = async (firing: { flow: string; inputs: Record<string, Json>; run: string; trigger: string }): Promise<Applied> => {
       const result = await running.apply({ type: "start", ...firing } as unknown as Gesture)
-      if (!result.ok && !MEANT.has(result.error)) keepRefused(root, { flow: firing.flow, inputs: firing.inputs, why: result.message, at: now().toISOString(), trigger: firing.trigger })
+      if (!result.ok && !refusedOnPurpose(result.error)) keepRefused(root, { flow: firing.flow, inputs: firing.inputs, why: result.message, at: now().toISOString(), trigger: firing.trigger })
       return result
     }
 

@@ -20,6 +20,15 @@ cases:
     records: { deal: [ { title: Globex, next_step_on: 2027-01-01 } ] }
     expect:
       skipped: [sent, moved]
+  - name: a deal won while the question was open keeps its status, and what was done
+    inputs: { deal: DEAL-1 }
+    records: { deal: [ { title: Globex, next_step_on: 2027-01-01 } ] }
+    nodes:
+      ask: { choice: sent }
+      again: { output: { id: DEAL-1, status: won } }
+    expect:
+      path: [ask, again, closed, touched]
+      skipped: [sent, moved]
   - name: a won deal is left alone
     inputs: { deal: DEAL-1 }
     records: { deal: [ { title: Globex, status: won } ] }

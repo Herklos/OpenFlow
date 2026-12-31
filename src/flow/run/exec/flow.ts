@@ -3,6 +3,7 @@ import { checkInputs, loadFlow, renderTemplate } from "../../def/index.ts"
 import type { FlowDef, FlowsConfig, Json, RunState, SubflowNode } from "../../types.ts"
 import { missingRecord } from "../../records/inputs.ts"
 import { textOf, type Scope } from "../scope.ts"
+import { usedBy } from "../state/cost.ts"
 import { loadKinds, repeatsOf } from "../../records/kinds.ts"
 import { zoneOf } from "../../time/zone.ts"
 import { fail, type Outcome } from "./outcome.ts"
@@ -67,6 +68,11 @@ export function prepareChild(root: string, config: FlowsConfig, node: SubflowNod
 }
 
 export function childOutcome(child: RunState): Outcome {
+  const called = usedBy(child)
+  return { ...endOf(child), ...(called ? { called } : {}) }
+}
+
+function endOf(child: RunState): Outcome {
   if (child.status === "succeeded") return { status: "succeeded", output: child.outputs ?? null }
   if (child.status === "cancelled") return fail("subflow_cancelled", `run ${child.id} was cancelled`, false)
   return fail("subflow_failed", `run ${child.id} failed: ${child.error?.message ?? child.error?.code ?? "unknown"}`)

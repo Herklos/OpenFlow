@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto"
 import { evaluate, renderTemplate } from "../def/index.ts"
 import { TERMINAL } from "../run/fold.ts"
+import { costOf } from "../run/state/cost.ts"
 import type { FlowTrigger, Json, RunState } from "../types.ts"
 import { afterRun } from "./triggers/chain.ts"
 
@@ -22,7 +23,7 @@ export type Match = { inputs: Record<string, Json>; cause: NonNullable<RunState[
 export function matchRun(trigger: FlowTrigger, since: string, run: RunState): Match | undefined {
   if (run.parent || !run.ended_at || run.ended_at < since) return
   if (!trigger.flows.includes(run.flow) || !ends(trigger.on, run.status)) return
-  const scope = { run: { id: run.id, flow: run.flow, status: run.status, inputs: run.inputs, outputs: run.outputs ?? null, error: run.error ?? null } }
+  const scope = { run: { id: run.id, flow: run.flow, status: run.status, inputs: run.inputs, outputs: run.outputs ?? null, error: run.error ?? null, cost_usd: costOf(run) } }
   try {
     if (trigger.when !== undefined && !evaluate(trigger.when, scope)) return
     const cause = afterRun(run)

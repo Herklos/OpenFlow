@@ -23,7 +23,7 @@ Ids match `[a-z][a-z0-9_-]*`. Unknown keys are errors. Every file starts with `v
 
 Top keys: `version`, `title`, `description`, `inputs`, `nodes`, `edges`, `outputs`, `triggers` (`type`: `schedule`, `flow`, `git`, `files`, `webhook`, `poll` for new items of a connection, or `record`: `kind`, `when: record.status == 'approved'` starts once a record comes to fit, `on: created` or `changed`; `inputs` see `record`), `one_at_a_time` (`"{{ inputs.customer }}"`: runs with the same value go one after another), `budget` (`cost_usd`, `tokens`, `day_cost_usd`, `on_over: finish` to let a call at work end; `openflow show <flow>` says what a run has cost, to size them), `defaults` (per node type), `concurrency`, `timeout`, `screens`.
 
-Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`. A human field may also be `type: table` with `columns` (rows a person corrects).
+Inputs and human `fields` (and kind fields) are just a type (`q: string`) or `{ type: string|number|boolean|json, title, description, required, default, enum, format, unit, items, kind, when }`. A human field may also be `type: table` with `columns` (rows a person corrects), or a string with `person: true`: with `people:` it takes the id or name of one of them and keeps the id, so that `except` and `assignee` made from it hold.
 `format`: `multiline markdown code diff date datetime email url` (string), `money percent duration` (number; `unit: EUR` with money), `list` (json). `kind: invoice` makes the value the id of a record.
 
 Edges: `a -> b -> c`, or `{ from, to, on: success|failure|always|exhausted, when, label, loop: { max, renew } }`.
@@ -63,7 +63,7 @@ A record `fields` value that renders empty changes nothing. `where` sees `record
 
 ## Expressions
 
-`{{ expr }}` in strings; `when`, `items`, `where` and `outputs` take a bare expression. Names: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|messages`, `run.id`, `state`, `item`, `index`; on an edge also `output`, `status`, `error`. A missing path is null.
+`{{ expr }}` in strings; `when`, `items`, `where` and `outputs` take a bare expression. Names: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|messages|cost_usd`, `run.id|cost_usd`, `state`, `item`, `index`; on an edge also `output`, `status`, `error`. A missing path is null.
 Operators `|| && ! == != < <= > >= in + - * / %` and `a ? b : c`. Subtraction needs spaces.
 Functions: `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice sum avg min max round abs number pluck where sort_by group_by groups sum_of unique concat range merge values replace slug gist or difference count money lines cited today now date is_date add_days add_months days_between format_date is_workday add_workdays workdays_between add_workhours workhours_between`.
 `{{ doc_text(nodes.doc.output) }}` puts what a `file` node read into a prompt, whatever its format; add `attach: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}"]` for scans. `lines(list, '- {name} {due:date}')` writes one line per item (`{at:time}` with the clock). Inside XML write `xml(value)` or `{name:xml}`: a name may hold `&`. `totals(list, 'fields.amount', 'fields.currency', 'EUR')` gives one sum for each currency; a money field of a kind takes `unit_from: currency` for the same. `gist(text)` is a message without its dates, times and numbers, a `key` for alerts that repeat. `sum_of(rows, 'qty * price')` sums over rows; `groups(list, 'key')` gives `[{key, items}]` for a `for_each`. A kind's number field may take `share_of: { link, field, except }`, so that the records linked to one record never pass its number (bookings and places). Values placed in a script's `run` are quoted already: write `{{ x }}` bare.
@@ -230,6 +230,8 @@ screens:
 ## Tests
 
 No model and no network: the test says what each node gives. A case without a step takes the smallest answer (a person takes the `recommended` option). Steps: `{output}`, `{fail, code}`, `{choice, note, fields}` (human), `{says: [..], choice, output}` (chat), `{due: true}`, `{run: true}` (runs for real: do not use it). A list gives one step per visit. `records: { request: [ {...} ] }` puts records there first (ids `REQ-1`, ...), and record nodes then work for real. `expect`: `status`, `path` (in order), `visits`, `skipped`, `outputs`, `records`.
+
+When flows hand a record to each other, add one case that follows it: `follow: [other-flow]` lets the triggers of those flows act, `flows: { other-flow: { ask: { choice: ok } } }` gives their steps, `change: { request: { title: Late parcel, status: open } }` in place of `inputs` starts the flow by its record trigger, and `expect: { runs: { other-flow: 1 } }` counts the runs.
 
 ```yaml
 # .flows/tests/request-answer.yaml

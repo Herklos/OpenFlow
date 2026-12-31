@@ -36,7 +36,7 @@ export function validFlows(root: string): Map<string, FlowDef> {
 export function judge(test: Case, result: CaseRun): CaseResult {
   const difference = result.trouble || !result.run ? undefined : compare(test, result)
   const ok = !result.trouble && !difference
-  return { name: test.name, ok, status: result.run?.status, path: pathText(result.path), trouble: result.trouble, difference, error: ok ? undefined : result.run?.error }
+  return { name: test.name, ok, status: result.run?.status, path: (result.runs?.length ?? 0) > 1 ? result.runs!.map((one) => `${one.flow}: ${pathText(one.path)}`).join("\n") : pathText(result.path), trouble: result.trouble, difference, error: ok ? undefined : result.run?.error }
 }
 
 /** Coverage is given only when every case of the file ran. */

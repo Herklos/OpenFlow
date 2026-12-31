@@ -1,5 +1,6 @@
 // What a node answers in a test: reading a step, picking it for a visit, and the answer when there is none.
 import { at, knownKeys, type Problems, Reader } from "../def/check.ts"
+import { amount } from "../def/config.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { validateOutput } from "../def/index.ts"
 import { fileDefault } from "../files/parse.ts"
@@ -74,7 +75,7 @@ function checkChoice(problems: Problems, path: string, node: HumanNode, choice: 
 export function checkStep(problems: Problems, path: string, node: FlowNode, flows: Map<string, FlowDef>, raw: Json): Step | undefined {
   if (!isObject(raw)) return void problems.error(path, "must be a map such as {output: ...}")
   if (node.type === "chat") return chatStep(problems, path, node, raw)
-  knownKeys(problems, path, raw, [...KINDS, "times", "code", "note", "fields"])
+  knownKeys(problems, path, raw, [...KINDS, "times", "code", "note", "fields", "cost_usd"])
   const reader = new Reader(problems, path, raw)
   const allowed = node.type === "wait" && node.for ? ["output", "fail"] : ALLOWED[node.type]
   const given = KINDS.filter((key) => Object.hasOwn(raw, key))
@@ -84,13 +85,15 @@ export function checkStep(problems: Problems, path: string, node: FlowNode, flow
     const can = allowed.join(", ") || "nothing: waits take no time in a test"
     return void problems.error(at(path, kind), `a ${node.type} node cannot take "${kind}" (it takes ${can})`)
   }
-  for (const [key, of] of [["code", "fail"], ["note", "choice"], ["fields", "choice"]] as const) {
+  for (const [key, of] of [["code", "fail"], ["note", "choice"], ["fields", "choice"], ["cost_usd", "output"]] as const) {
     if (Object.hasOwn(raw, key) && kind !== of) problems.error(at(path, key), `goes with "${of}"`)
   }
   const times = reader.int("times", 1)
   if (kind === "output") {
     checkOutput(problems, at(path, "output"), node, flows, raw.output ?? null)
-    return { kind, output: raw.output ?? null, times }
+    const cost = amount(reader, "cost_usd")
+    if (cost !== undefined && node.type !== "agent" && node.type !== "flow") problems.error(at(path, "cost_usd"), "goes with an agent or a called flow: nothing else asks a model")
+    return { kind, output: raw.output ?? null, times, ...(cost === undefined ? {} : { cost_usd: cost }) }
   }
   if (kind === "run") {
     if (raw.run !== true) problems.error(at(path, "run"), "must be true")

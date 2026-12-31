@@ -10,10 +10,10 @@ import { useResource } from "../api/use-resource.ts"
 import { ResendDialog } from "../forms/resend-dialog"
 import { GraphView } from "../graph/graph-view"
 import { focusStop, panelKeys } from "../graph/focus.ts"
-import { elapsed } from "../model/format.ts"
+import { elapsed, plural } from "../model/format.ts"
 import { errorText, nodeTitle } from "../model/node-text.ts"
 import { asDrawn, isLive, runActions, type RunAction } from "../model/status.ts"
-import { runKey } from "../model/stream.ts"
+import { runKey, runsKey } from "../model/stream.ts"
 import { useReplay } from "../replay/index"
 import { Empty, Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
@@ -37,7 +37,7 @@ const ACTIONS: Record<RunAction, { label: string; done: string }> = {
   retry: { label: "Retry run", done: "Retrying the run." },
 }
 
-function Header({ run, total }: { run: RunState; total: Usage }) {
+function Header({ run, total, chain }: { run: RunState; total: Usage; chain?: RunPayload["chain"] }) {
   const flow = useFlow()
   const gesture = useGesture()
   const { send, busy, error } = gesture
@@ -56,6 +56,7 @@ function Header({ run, total }: { run: RunState; total: Usage }) {
           <Status status={run.status} />
           <span>{elapsed(run.first_started_at ?? run.started_at, run.ended_at, now)}</span>
           {total.cost_usd ? <span title="Cost so far">{spentText(total.cost_usd)}</span> : null}
+          {chain && (chain.usage.cost_usd ?? 0) > (total.cost_usd ?? 0) ? <span title="Cost so far, with the runs it set off">{spentText(chain.usage.cost_usd!)} with {plural(chain.runs, "run")} it set off</span> : null}
           <TextLink href={`/flow?name=${encodeURIComponent(run.flow)}`}>{run.flow}</TextLink>
           <span className="id">{run.id}</span>
         </div>
@@ -101,7 +102,7 @@ const needsLook = (run: RunState): string =>
   ?? Object.values(run.nodes).find((n) => n.status === "running" || n.status === "retrying" || ["paused", "queued"].includes(n.status))?.id
   ?? ""
 
-function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?: string }) {
+function RunView({ run, total, chain, wanted }: { run: RunState; total: Usage; chain?: RunPayload["chain"]; wanted?: string }) {
   const { isPhone, width } = useViewport()
   // The side column needs room next to the graph; narrower screens get a sheet.
   const side = width >= 1024
@@ -116,7 +117,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
   const panel = node && state ? <NodePanel key={`${run.id}/${node.id}`} run={shown} node={node} state={state} at={at} events={events} /> : null
   return (
     <div className="of-screen">
-      <Header run={run} total={total} />
+      <Header run={run} total={total} chain={chain} />
       <RunReport run={shown} />
       {run.status === "paused" && run.pause?.reason === "provider" ? <div className="of-run-stopped"><StoppedProviders only={run.pause.providers} /></div> : null}
       <div className="of-split">
@@ -131,7 +132,7 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
                 </div>
                 {panel}
               </>
-            ) : <RunSummaryPanel run={shown} total={folded === run ? total : shown.usage} events={events} at={at} />}
+            ) : <RunSummaryPanel run={shown} total={folded === run ? total : shown.usage} chain={folded === run ? chain : undefined} events={events} at={at} />}
           </aside>
         ) : null}
       </div>
@@ -148,9 +149,13 @@ function RunView({ run, total, wanted }: { run: RunState; total: Usage; wanted?:
 export function RunScreen() {
   const flow = useFlow()
   const { id = "", node: wanted } = useLocalSearchParams<{ id: string; node?: string }>()
-  const found = useResource<RunPayload>(flow.client, id ? `/runs/${encodeURIComponent(id)}` : null, runKey(flow.live, id))
+  // What an ended run set off goes on without it.
+  const [ended, setEnded] = useState(false)
+  const found = useResource<RunPayload>(flow.client, id ? `/runs/${encodeURIComponent(id)}` : null, ended ? runsKey(flow.live) : runKey(flow.live, id))
+  const over = !!found.data?.run.ended_at
+  useEffect(() => setEnded(over), [over])
   const run = found.data?.run
-  if (run) return <RunView key={run.id} run={run} total={found.data!.usage_total} wanted={wanted} />
+  if (run) return <RunView key={run.id} run={run} total={found.data!.usage_total} chain={found.data!.chain} wanted={wanted} />
   const all = <TextLink href="/runs">See all runs</TextLink>
   return (
     <div className="of-page">

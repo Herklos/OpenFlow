@@ -60,7 +60,7 @@ nodes:
       {{ nodes.read.output.concerns }}
       VAT is 0 when the receipt shows none.
     fields:
-      claimant: { type: string, title: Claimant, default: "{{ nodes.current.output.fields.claimant }}" }
+      claimant: { type: string, title: Claimant, person: true, default: "{{ nodes.current.output.fields.claimant }}" }
       merchant: { type: string, default: "{{ nodes.current.output.fields.merchant }}" }
       number: { type: string, title: Receipt number, default: "{{ nodes.current.output.fields.number }}" }
       date: { type: string, format: date, default: "{{ nodes.current.output.fields.date }}" }
@@ -88,6 +88,8 @@ nodes:
       currency: "{{ upper(nodes.complete.output.fields.currency) }}"
       category: "{{ nodes.complete.output.fields.category }}"
       reason: "{{ nodes.complete.output.fields.reason }}"
+  # Everybody who has filled in the claim, also before it was sent back.
+  filled: { type: set, values: { by: "{{ unique(concat(nodes.filled.output.by, [nodes.complete.output.by])) }}" } }
   same:
     type: record
     action: find
@@ -95,7 +97,7 @@ nodes:
     where: "record.id != nodes.save.output.id && record.status != 'refused' && ((record.amount == nodes.submit.output.fields.amount && record.date == nodes.submit.output.fields.date) || (nodes.submit.output.fields.number != null && record.number == nodes.submit.output.fields.number && lower(record.merchant) == lower(nodes.submit.output.fields.merchant)))"
   approve:
     type: human
-    except: "{{ nodes.submit.output.fields.claimant }}, {{ nodes.complete.output.by }}, {{ run.by }}"
+    except: "{{ nodes.submit.output.fields.claimant }}, {{ join(nodes.filled.output.by, ', ') }}, {{ run.by }}"
     show: ["{{ inputs.path }}"]
     prompt: |
       {{ nodes.save.output.id }}: {{ nodes.submit.output.fields.claimant }} claims {{ money(nodes.submit.output.fields.amount, nodes.submit.output.fields.currency) }} (VAT {{ money(nodes.submit.output.fields.vat, nodes.submit.output.fields.currency) }}).
@@ -104,7 +106,7 @@ nodes:
       {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE OF ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
       {{ days_between(nodes.submit.output.fields.date, today()) > 90 ? 'THE RECEIPT IS OLDER THAN 90 DAYS.' : '' }}
       {{ nodes.read.output.concerns }}
-      WHO STARTED OR FILLED IN THIS CLAIM CANNOT APPROVE IT. THE CLAIMANT IS KEPT OUT ONLY WHEN THE NAME ABOVE IS THEIR ID OR NAME IN people: . IF THIS CLAIM IS YOUR OWN, DO NOT APPROVE IT.
+      Who started or filled in this claim, or makes it, cannot approve it.
       Compare it with the receipt. Approve it to be paid back?
     fields:
       note: { type: string, title: "Why, when sent back or refused" }
@@ -127,7 +129,7 @@ nodes:
   # Sent back too often: a person ends it, or it stays a draft.
   last:
     type: human
-    except: "{{ nodes.submit.output.fields.claimant }}, {{ nodes.complete.output.by }}, {{ run.by }}"
+    except: "{{ nodes.submit.output.fields.claimant }}, {{ join(nodes.filled.output.by, ', ') }}, {{ run.by }}"
     prompt: |
       {{ nodes.save.output.id }} was sent back again: {{ nodes.approve.output.fields.note }}
       It is not asked about any more. Refuse it, or leave it as a draft.
@@ -153,7 +155,7 @@ edges:
   - doc -> read -> save -> current -> complete
   - { from: complete, to: submit, when: "output.choice == 'submit'" }
   - { from: complete, to: refused, when: "output.choice == 'drop'" }
-  - submit -> same -> approve
+  - submit -> filled -> same -> approve
   - { from: approve, to: approved, when: "output.choice == 'approve'" }
   - { from: approve, to: refused, when: "output.choice == 'refuse'" }
   - { from: approve, to: returned, when: "output.choice == 'back'" }

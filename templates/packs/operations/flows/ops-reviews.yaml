@@ -11,32 +11,34 @@ nodes:
     kind: it-asset
     where: "record.status != 'retired' && !record.review_from && record.review_due && record.review_due <= add_days(today(), 7) && (!record.asked_on || days_between(record.asked_on, today()) >= 14)"
     sort: review_due
+  # Asked in the last two weeks and not reviewed since: "not yet", or the question is still open.
+  put_off:
+    type: record
+    action: find
+    kind: it-asset
+    where: "record.asked_on && days_between(record.asked_on, today()) < 14 && (!record.reviewed_on || record.reviewed_on < record.asked_on)"
+    limit: 10000
   dates:
     type: record
     action: find
     kind: asset-review
-    where: "record.status == 'open' && record.due && record.due <= add_days(today(), 7) && (!record.asked_on || days_between(record.asked_on, today()) >= 14)"
+    where: "record.status == 'open' && record.asset && record.due && record.due <= add_days(today(), 7) && !(record.asset in pluck(nodes.put_off.output, 'id'))"
     sort: due
-  mark:
-    type: record
-    action: update
-    kind: asset-review
-    record: "{{ item.id }}"
-    for_each: { items: nodes.dates.output, max_parallel: 1 }
-    fields: { asked_on: "{{ today() }}" }
+    limit: 1000
   review:
     type: flow
     flow: ops-review-asset
     for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
     inputs: { asset: "{{ item.id }}" }
+  # One question at a time for an asset: ops-review-asset leaves out a second date, which comes the next Monday.
   repeating:
     type: flow
     flow: ops-review-asset
-    for_each: { items: nodes.dates.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    for_each: { items: nodes.dates.output, max_parallel: 100, on_error: continue }
     inputs: { asset: "{{ item.fields.asset }}" }
 edges:
   # Beside each other: the open question about an asset does not hold back the review dates.
   - due -> review
-  - due -> dates -> mark -> repeating
+  - due -> put_off -> dates -> repeating
 outputs:
   due: len(nodes.due.output) + len(nodes.dates.output)

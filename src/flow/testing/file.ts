@@ -1,13 +1,14 @@
 // `.flows/tests/<flow>.yaml`: the shape of a test file and how it is read.
-import { at, knownKeys, Problems, Reader, readYaml } from "../def/check.ts"
+import { at, didYouMean, knownKeys, Problems, Reader, readYaml } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { parseWhen } from "../def/functions/dates.ts"
 import { checkInputs } from "../def/index.ts"
 import type { FlowDef, FlowNode, Json, Problem, RunStatus } from "../types.ts"
+import { handsOn } from "./follow.ts"
 import { checkStep } from "./steps.ts"
 
 export type Step = { times?: number } & (
-  | { kind: "output"; output: Json }
+  | { kind: "output"; output: Json; /** What the agent or the called flow is said to have cost. */ cost_usd?: number }
   | { kind: "fail"; message: string; code?: string | number }
   | { kind: "choice"; choice: string; note?: string; fields?: Record<string, Json> }
   | { kind: "run" }
@@ -24,6 +25,8 @@ export type Expect = {
   outputs?: Record<string, Json>
   /** Records there after the run: each entry is a part of one of that kind. An empty list: none of that kind. */
   records?: Record<string, Record<string, Json>[]>
+  /** With `follow`: by flow, how each of its runs ended, in the order they were started. */
+  runs?: Record<string, RunStatus[]>
 }
 
 export type Case = {
@@ -35,6 +38,12 @@ export type Case = {
   now?: number
   /** Records there before the run, by kind. With this, record nodes without a step run for real on them. */
   records?: { kind: string; values: Record<string, Json> }[]
+  /** The flows whose `flow` and `record` triggers act, beside those of this flow. */
+  follow?: string[]
+  /** Steps for the runs of the followed flows: one set for each run after another. */
+  flows?: Record<string, Case["nodes"][]>
+  /** In place of `inputs`: a person makes or changes this record, and a trigger starts the flow. */
+  change?: { kind: string; id?: string; values: Record<string, Json> }
   expect: Expect
 }
 
@@ -55,8 +64,8 @@ function knownNode(problems: Problems, path: string, def: FlowDef, id: string) {
   knownKeys(problems, path, { [id]: null }, def.nodes.map((n) => n.id))
 }
 
-function expectation(problems: Problems, path: string, def: FlowDef, raw: Record<string, Json>): Expect {
-  knownKeys(problems, path, raw, ["status", "visits", "path", "skipped", "outputs", "records"])
+function expectation(problems: Problems, path: string, def: FlowDef, raw: Record<string, Json>, followed?: string[]): Expect {
+  knownKeys(problems, path, raw, ["status", "visits", "path", "skipped", "outputs", "records", "runs"])
   const reader = new Reader(problems, path, raw)
   const expect: Expect = { status: reader.oneOf("status", STATUSES) ?? "succeeded" }
   const visits = reader.object("visits")
@@ -81,6 +90,17 @@ function expectation(problems: Problems, path: string, def: FlowDef, raw: Record
   }
   const records = recordLists(problems, at(path, "records"), reader.object("records"))
   if (records) expect.records = Object.fromEntries(records)
+  const runs = reader.object("runs")
+  if (runs) {
+    if (!followed) problems.error(at(path, "runs"), "goes with `follow`: without it a case has one run")
+    else knownKeys(problems, at(path, "runs"), runs, followed)
+    expect.runs = Object.fromEntries(Object.entries(runs).flatMap(([name, value]): [string, RunStatus[]][] => {
+      if (Number.isSafeInteger(value) && (value as number) >= 0) return [[name, Array.from({ length: value as number }, () => "succeeded")]]
+      if (Array.isArray(value) && value.every((one) => (STATUSES as readonly Json[]).includes(one))) return [[name, value as RunStatus[]]]
+      problems.error(at(at(path, "runs"), name), `must be how many succeeded, or a list with how each ended: ${STATUSES.join(", ")}`)
+      return []
+    }))
+  }
   return expect
 }
 
@@ -94,29 +114,74 @@ function recordLists(problems: Problems, path: string, kinds: Record<string, Jso
 
 export function testCase(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, raw: Json): Case | undefined {
   if (!isObject(raw)) return void problems.error(path, "must be a map")
-  knownKeys(problems, path, raw, ["name", "inputs", "now", "records", "nodes", "expect"])
+  knownKeys(problems, path, raw, ["name", "inputs", "now", "records", "nodes", "follow", "flows", "change", "expect"])
   const reader = new Reader(problems, path, raw)
   const name = reader.string("name")
   if (!name) problems.error(at(path, "name"), "is required")
   const inputs = reader.object("inputs") ?? {}
-  for (const p of checkInputs(def, inputs).problems) problems.error(at(path, p.path), p.message)
+  if (raw.change === undefined) for (const p of checkInputs(def, inputs).problems) problems.error(at(path, p.path), p.message)
+  const nodes = nodeSteps(problems, at(path, "nodes"), flows, def, reader.object("nodes") ?? {})
+  const given = reader.get("now")
+  const now = typeof given === "string" ? parseWhen(given)?.at.getTime() : undefined
+  if (given !== undefined && now === undefined) problems.error(at(path, "now"), 'must be a date or a datetime, such as "2026-01-31T09:00"')
+  const records = recordLists(problems, at(path, "records"), reader.object("records"))?.flatMap(([kind, list]) => list.map((values) => ({ kind, values })))
+  const chain = chainOf(problems, path, flows, def, reader)
+  const expect = expectation(problems, at(path, "expect"), def, reader.object("expect") ?? {}, chain.follow && [def.name, ...chain.follow])
+  return { name: name ?? "", inputs, now, ...(records ? { records } : {}), nodes, ...chain, expect }
+}
+
+function nodeSteps(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, raw: Record<string, Json>): Case["nodes"] {
   const nodes: Case["nodes"] = {}
-  for (const [key, value] of Object.entries(reader.object("nodes") ?? {})) {
-    const where = `${path}.nodes.${key}`
+  for (const [key, value] of Object.entries(raw)) {
+    const where = `${path}.${key}`
     const node = nodeAt(flows, def, key)
     if (!node) {
-      knownNode(problems, at(path, "nodes"), def, key)
+      knownNode(problems, path, def, key)
       continue
     }
     const list = Array.isArray(value) ? value : [value]
     if (!list.length) problems.error(where, "needs at least one step")
     nodes[key] = list.flatMap((step, i) => checkStep(problems, Array.isArray(value) ? at(where, i) : where, node, flows, step) ?? [])
   }
-  const given = reader.get("now")
-  const now = typeof given === "string" ? parseWhen(given)?.at.getTime() : undefined
-  if (given !== undefined && now === undefined) problems.error(at(path, "now"), 'must be a date or a datetime, such as "2026-01-31T09:00"')
-  const records = recordLists(problems, at(path, "records"), reader.object("records"))?.flatMap(([kind, list]) => list.map((values) => ({ kind, values })))
-  return { name: name ?? "", inputs, now, ...(records ? { records } : {}), nodes, expect: expectation(problems, at(path, "expect"), def, reader.object("expect") ?? {}) }
+  return nodes
+}
+
+/** `follow`, `flows` and `change`: a case that goes on into the runs which triggers start. */
+function chainOf(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, reader: Reader): Pick<Case, "follow" | "flows" | "change"> {
+  const change = changed(problems, at(path, "change"), def, reader)
+  const follow = reader.strings("follow") ?? (change ? [] : undefined)
+  for (const [i, name] of (follow ?? []).entries()) {
+    const where = at(at(path, "follow"), i)
+    if (!flows.has(name)) problems.error(where, `no valid flow named "${name}"${didYouMean(name, [...flows.keys()])}`)
+    else if (!flows.get(name)!.triggers.some(handsOn)) problems.error(where, `"${name}" has no trigger of type flow or record, so no run starts it`)
+  }
+  const sets = reader.object("flows")
+  if (!sets) return { ...(follow ? { follow } : {}), ...(change ? { change } : {}) }
+  if (!follow) problems.error(at(path, "flows"), "goes with `follow`, which names the flows whose triggers act")
+  const given: NonNullable<Case["flows"]> = {}
+  knownKeys(problems, at(path, "flows"), sets, [def.name, ...follow ?? []])
+  for (const [name, value] of Object.entries(sets)) {
+    const other = flows.get(name)
+    const where = at(at(path, "flows"), name)
+    if (!other) continue
+    const list = Array.isArray(value) ? value : [value]
+    if (!list.length || !list.every(isObject)) problems.error(where, "must be a map of steps, or a list of them with one for each run")
+    else given[name] = list.map((one, i) => nodeSteps(problems, Array.isArray(value) ? at(where, i) : where, flows, other, one as Record<string, Json>))
+  }
+  return { ...(follow ? { follow } : {}), ...(change ? { change } : {}), flows: given }
+}
+
+/** `change: { task: { id: TASK-1, status: ready } }`: with an `id` that record is changed, without one it is made. */
+function changed(problems: Problems, path: string, def: FlowDef, reader: Reader): Case["change"] {
+  const raw = reader.object("change")
+  if (!raw) return
+  const [entry, ...more] = Object.entries(raw)
+  if (!entry || more.length || !isObject(entry[1])) return void problems.error(path, "must name one kind with the fields of one record, such as { task: { id: TASK-1, status: ready } }")
+  if (reader.get("inputs") !== undefined) problems.error(path, "takes the place of `inputs`: the trigger gives them")
+  const [kind, { id, ...values }] = entry as [string, Record<string, Json>]
+  if (id !== undefined && typeof id !== "string") problems.error(at(at(path, kind), "id"), "must be the id of a record")
+  if (!def.triggers.some((t) => t.type === "record" && t.kind === kind)) problems.error(at(path, kind), `"${def.name}" has no record trigger for this kind`)
+  return { kind, ...(typeof id === "string" ? { id } : {}), values }
 }
 
 export function parseTestFile(source: string, flow: string, flows: Map<string, FlowDef>): TestFile {

@@ -9,6 +9,8 @@ export type Outcome = {
   /** `independent_of` accepted another model of the same maker. */
   independence?: "model"
   usage?: Usage
+  /** What the run that a `flow` node called has used, and those it called. */
+  called?: Usage
   exit_code?: number
   /** A `chat` turn: what the agent said, and the output it wrote to end the conversation. */
   reply?: string

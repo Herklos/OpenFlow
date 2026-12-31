@@ -1,14 +1,20 @@
 version: 1
 title: Watch dates and exceptions
-description: Each weekday, mark controls whose evidence is overdue as gaps and end exceptions that ran out. A person is told what changed and what is due soon.
+description: Each weekday, mark controls whose evidence is overdue as gaps and end exceptions that ran out. A person is told what changed and, once for each date, what is due soon.
 triggers:
-  - { type: schedule, cron: "0 8 * * 1-5" }
+  # The marking goes on each day, also while nobody has said "Seen".
+  - { type: schedule, cron: "0 8 * * 1-5", while_waiting: start }
 nodes:
   ran_out: { type: record, action: find, kind: control-exception, where: "record.status == 'approved' && record.expires && record.expires < today()", sort: expires }
   expire: { type: record, action: update, kind: control-exception, record: "{{ item.id }}", for_each: { items: nodes.ran_out.output }, fields: { status: expired } }
   overdue: { type: record, action: find, kind: control, where: "record.status == 'operating' && record.next_due && record.next_due < today()", sort: next_due }
   mark: { type: record, action: update, kind: control, record: "{{ item.id }}", for_each: { items: nodes.overdue.output }, fields: { status: gap } }
   soon: { type: record, action: find, kind: control, where: "record.status == 'operating' && record.next_due && record.next_due >= today() && record.next_due <= add_days(today(), 14)", sort: next_due }
+  # Told once for each date, so that a list nobody has read is not shown again the next day.
+  fresh:
+    type: set
+    for_each: { items: nodes.soon.output, once: "item.id + ' ' + item.fields.next_due" }
+    values: { line: "- {{ item.id }}: {{ item.title }}, {{ item.fields.owner }} (due {{ day(item.fields.next_due) }})" }
   tell:
     type: human
     prompt: |
@@ -19,12 +25,12 @@ nodes:
       {{ lines(nodes.overdue.output, '- {id}: {title}, {fields.owner} (due {fields.next_due:date})') }}
 
       Due in the next two weeks:
-      {{ lines(nodes.soon.output, '- {id}: {title}, {fields.owner} (due {fields.next_due:date})') }}
+      {{ lines(nodes.fresh.output, '{line}') }}
     options:
       - { id: seen, label: Seen }
 edges:
-  - ran_out -> expire -> overdue -> mark -> soon
-  - { from: soon, to: tell, when: "len(nodes.ran_out.output) + len(nodes.overdue.output) + len(output) > 0" }
+  - ran_out -> expire -> overdue -> mark -> soon -> fresh
+  - { from: fresh, to: tell, when: "len(nodes.ran_out.output) + len(nodes.overdue.output) + len(output) > 0" }
 outputs:
   overdue: len(nodes.overdue.output)
   expired: len(nodes.ran_out.output)

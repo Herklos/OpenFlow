@@ -1,0 +1,77 @@
+// Lists for a person, and answers that come late: nothing is held back, told twice or lost.
+import assert from "node:assert/strict"
+import { test } from "node:test"
+import { historyOf, readLog } from "../../../../src/flow/records/log.ts"
+import { schedule } from "./helpers.ts"
+
+test("new gaps are marked and told while the last list is unread, and what is due soon is told once", { timeout: 60_000 }, async (t) => {
+  const s = await schedule(t, ["compliance"], "2027-02-28T06:00:00Z")
+  await s.known(["compliance-watch"])
+  const control = (title: string, next_due: string) => s.create("control", { title, status: "operating", fields: { requirement: "r", next_due } })
+  control("Access", "2027-02-20")
+  control("Backups", "2027-03-02")
+  await s.at("2027-03-01T08:00:00Z", ["compliance-watch"])
+  assert.equal(s.says().length, 1)
+  await s.at("2027-03-02T08:00:00Z", ["compliance-watch"])
+  assert.equal(s.says().length, 1, "nothing is new, so nobody is asked")
+  control("Keys", "2027-03-10")
+  await s.at("2027-03-03T08:00:00Z", ["compliance-watch"])
+  assert.equal(s.get("control", "CMPC-2").status, "gap", "marked although the first list is unread")
+  const list = s.says().find((one) => one.includes("Keys"))!
+  assert.match(list, /marked as a gap:\n- CMPC-2: Backups/)
+  assert.doesNotMatch(list, /Access/)
+  assert.equal(s.says().length, 2)
+})
+
+test("a list of lessons nobody has read is closed before the next morning looks", { timeout: 60_000 }, async (t) => {
+  const s = await schedule(t, ["education"], "2027-02-28T06:00:00Z")
+  await s.known(["course-prepare"])
+  s.create("lesson", { title: "Halves", fields: { date: "2027-03-05" } })
+  await s.at("2027-03-01T07:00:10Z", ["course-prepare"])
+  assert.equal(s.says().length, 1)
+  s.set("2027-03-02T06:30:00Z")
+  await s.until(() => s.says().length === 0, "the list to close")
+  await s.at("2027-03-02T07:00:00Z", ["course-prepare"])
+  assert.equal(s.says().length, 1)
+})
+
+test("a second review date of an asset is asked about the Monday after the first is answered, and not after a not yet", { timeout: 60_000 }, async (t) => {
+  const s = await schedule(t, ["operations"], "2027-02-28T06:00:00Z")
+  await s.known(["ops-reviews"])
+  s.create("it-asset", { title: "DB", status: "active" })
+  s.create("it-asset", { title: "CRM", status: "active" })
+  for (const asset of ["AST-1", "AST-2"]) for (const due of ["2027-02-25", "2027-03-01"]) s.create("asset-review", { title: `${asset} ${due}`, fields: { asset, due } })
+  const monday = (n: number) => s.at(`2027-03-${String(1 + 7 * n).padStart(2, "0")}T09:00:00Z`, ["ops-reviews"])
+  const open = () => s.needs().map((need) => s.host.engine.get(need.run)!).filter((run) => run.flow === "ops-review-asset").map((run) => run.inputs.asset).sort()
+  await monday(0)
+  assert.deepEqual(open(), ["AST-1", "AST-2"], "one question for each asset")
+  s.set("2027-03-03T10:00:00Z")
+  await s.answer("ops-review-asset", "AST-1", "ok")
+  await s.answer("ops-review-asset", "AST-2", "later")
+  await monday(1)
+  assert.deepEqual(open(), ["AST-1"], "the second date; the other asset was put off")
+  assert.deepEqual(["ASRV-1", "ASRV-2"].map((id) => s.get("asset-review", id).status), ["done", "open"])
+  await monday(2)
+  assert.deepEqual(open(), ["AST-1", "AST-2"], "put off for two weeks, and the open one not asked twice")
+})
+
+test("what was sent is kept on a lease or a deal that was closed meanwhile", { timeout: 60_000 }, async (t) => {
+  const s = await schedule(t, ["property", "sales"], "2027-02-28T06:00:00Z")
+  await s.known(["property-renewals", "sales-follow-ups"])
+  s.create("lease", { title: "Flat 2", status: "active", fields: { rent: 900, ends: "2027-04-01" } })
+  for (const title of ["Globex", "Initech"]) s.create("deal", { title, status: "discovery", fields: { next_step: "Call", next_step_on: "2027-03-01" } })
+  await s.at("2027-03-01T09:00:00Z", ["property-renewals", "sales-follow-ups"])
+  s.update("lease", "LSE-1", { status: "ended" })
+  s.update("deal", "DEAL-1", { status: "won" })
+  s.update("deal", "DEAL-2", { status: "lost" })
+  await s.answer("property-renewal", "LSE-1", "offer", { rent: 950, letter: "Dear tenant" })
+  await s.answer("sales-follow-up", "DEAL-1", "sent", { next_step: "Send the contract", next_step_on: "2027-03-08" })
+  await s.answer("sales-follow-up", "DEAL-2", "moved", { next_step: "Ask again in May", next_step_on: "2027-05-01" })
+  const notes = (kind: string, id: string) => JSON.stringify(historyOf(s.get(kind, id), readLog(s.root, kind, id).entries))
+  assert.equal(s.get("lease", "LSE-1").status, "ended")
+  assert.match(notes("lease", "LSE-1"), /already ended, so its status stays\. Rent offered: 950\. Sent: Dear tenant/)
+  assert.deepEqual(["status", "last_touch", "next_step"].map((key) => (key === "status" ? s.get("deal", "DEAL-1").status : s.get("deal", "DEAL-1").fields[key])), ["won", "2027-03-01", "Call"])
+  assert.match(notes("deal", "DEAL-1"), /Message sent, answered when the deal was already won\. Next step written: Send the contract/)
+  assert.equal(s.get("deal", "DEAL-2").fields.last_touch, undefined)
+  assert.match(notes("deal", "DEAL-2"), /Ask again in May/)
+})

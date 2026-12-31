@@ -150,6 +150,8 @@ export type RunState = {
   nodes: Record<string, NodeState>
   edges: Record<string, { status: EdgeStatus; loops: number }>
   usage: Usage
+  /** What the runs it called had used when they ended. Not in `usage`. */
+  called?: Usage
   created_at: string
   /** The start of the current execution: a retry resets it, and timeouts count from it. */
   started_at?: string
