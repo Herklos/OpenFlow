@@ -112,6 +112,7 @@ cases:
     nodes: {}              # answers of earlier nodes, as in a test; `now` and `records` work too
     checks:
       - "output.category == 'billing'"          # over output, inputs and nodes
+      # or { run: "<command>" }, see "A benchmark from merged work"
       - { judge: reviewer, ask: "Is the summary true to the message?" }
 ```
 
@@ -122,9 +123,34 @@ cases:
 - A judge is a model name or a role, whose model and instructions it takes. A failed check shows the value it saw. An amount above zero and under a cent reads `<$0.01`.
 - A judge sees the question, the inputs and the answer, never the model or the prompt name. One of the same family as the judged model is reported.
 - A case that did not run (a provider failed, a judge gave no verdict) is counted apart from one that failed its checks; a reply that breaks the output schema fails. With `repeat` a case reads `3 of 5`.
-- The table is by model and prompt: cases and checks passed, cost, time, and the cases that differ. Each result is kept in `.flows/evals/results/` with hashes of the prompts, the flow and each case. `openflow eval compare <name>` holds the last two against each other (or name two result files) and says which rows are not comparable.
+- The table is by model and prompt: cases and checks passed, cost, time, and the cases that differ. Under it stand the rows that no other beats: none passed as large a part of its cases for as little a case, and more or cheaper (`front: true` in `--json`). A row with a call of unknown price is left out of this. Each result is kept in `.flows/evals/results/` with hashes of the prompts, the flow and each case. `openflow eval compare <name>` holds the last two against each other (or name two result files) and says which rows are not comparable.
 - `openflow eval add <run> <node> [--eval name]` turns a real run into a case: its inputs, the answers of the nodes before, and as checks what a person corrected afterwards (an edited field of a question, a record field changed by hand). With no correction the checks only repeat the model: edit them. The file goes into git, so take personal data out first.
 - One evaluation runs at a time in a project, from the terminal or the page.
 - `--json` on each; `GET /api/flow/evals` and `/api/flow/evals/:name` read them.
+
+### A benchmark from merged work
+
+Which model builds best for its price, asked about this project: each case is a change that was merged, started from the commit before it and judged by the tests that came with it.
+
+```yaml
+cases:
+  - name: keep the order of the list
+    at: 4f1c0de                # the commit or tag whose files the case starts from
+    hide: ["test/order.test.ts"]   # globs of files left out before the agent starts
+    inputs: { task: "The list keeps the order in which entries were added" }
+    checks:
+      - { run: "node --test test/order.test.ts", from: 9be2a71, files: ["test/order.test.ts"], timeout: 5m }
+      - { judge: reviewer, ask: "Is the change no larger than the task needs?" }
+```
+
+`openflow eval from-commit <commit> [--eval name] [--check "<command>"]` drafts such a case for the node `build` of `build-task` (into `build-task-build.yaml`): `at` is the first parent, `hide` and `files` are the test files the commit added or changed (`test/**`, `tests/**`, `__tests__/**`, `*.test.*`, `*.spec.*`, `*_test.*`, `test_*`), `inputs.task` is the commit message and the command is `--check`, or the default of the flow's `check`. A commit with no test file is refused. No model is asked. Rewrite the task as a goal before you use it: a commit message often says how the work was done.
+
+- **`at`** gives the case the files of that commit with the `.flows/` and opencode settings of today, as a repository of one commit: no history, no remote, no shared objects. Installed packages are not there, submodules are left out and large files stay as their pointers. An unknown commit is an error before anything is spent. A commit or tag that reads as a number goes in quotes.
+- **`hide`** takes files out of the starting folder, with or without `at`. A glob that names a folder takes all in it. `.flows/` is not looked at.
+- **`run`** is asked after the agent answered, in the folder it worked in (its worktree when it has one). The files that match `files` are first taken from the commit `from` and written over its work; `from` and `files` go together and may both be left out. The command runs in the sandbox of script steps with no network and nothing writable but the throwaway folder, for at most `timeout` (10m). A folder without `node_modules` borrows that of the project, read-only. Exit 0 passes; else `why` holds the end of the output. Without a usable sandbox the plan is refused.
+- A case file with `at`, `hide` or `run` gives every case a repository of one commit, and `.flows/evals/` is not in it: the agent is told neither the command nor the names of the files.
+- After a `run` check that failed, the judges of that case are not asked: their checks count as failed, `not asked`. The estimate of the plan counts them all the same.
+- **The proof.** For a case with `at` and a `run` check, `openflow eval` (also with `--dry-run`), the plan of the page and a start first ask the command on the starting files with the hidden files put in. It must fail there, or the case is refused as proving nothing; a command that is not found or does not end proves nothing either. With several `run` checks one must fail. No model is needed for this.
+- The command judges what the agent left, its own changes to the test set-up included, such as `package.json`: name such a file in `files` when it matters.
 
 **From the page.** `GET /api/flow/evals/:name/plan?models=&prompts=&repeat=` gives the calls and estimate per model, the unpriced calls, notes and a `hash` of what the plan depends on. The gesture `{type: "eval", name, models?, prompts?, repeat?, max_cost_usd, allow_unpriced?, plan: <hash>}` starts it in the running host (write mode; the plugin has no tool for it). It is refused without a positive limit, when the plan has changed, for unpriced calls without `allow_unpriced`, when one is already running, when a daily cap is reached, and without an `openflow up` host. Runs go on beside it. It stops between calls at the limit, at a cap and on `{type: "eval_stop", name}`; a closing host gives the call in hand 5 seconds. A later host does not continue it, and it reads as interrupted. `GET /api/flow/evals/:name` has `progress` (`running`, `done`, `total`, `spent_usd`, `stopped`, ...), and the stream sends `eval` events. An evaluation started in a terminal shows there too and is stopped there.
