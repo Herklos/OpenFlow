@@ -1,0 +1,12 @@
+# What the meter counted on one day. energy-readings writes these from a CSV; a day given again is corrected.
+version: 1
+title: Days
+prefix: EDAY
+statuses:
+  - { id: read, done: true }
+fields:
+  plant: { type: link, kind: energy-plant, required: true }
+  "on": { type: string, title: Day, format: date, required: true }
+  kwh: { type: number, title: Energy, unit: kWh, min: 0, required: true }
+  stop: { type: link, kind: energy-stop }
+  date_of: { type: string, title: Day of }

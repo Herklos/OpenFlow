@@ -1,0 +1,17 @@
+# openflow record new energy-plant title="Barn roof" type=solar meter=4711 power_kw=99 price=0.08 buyer="Name and mail" --status running
+version: 1
+title: Plants
+prefix: PLNT
+statuses:
+  - { id: running, title: In operation }
+  - { id: gone, title: Taken down, done: true }
+fields:
+  type: { type: string, enum: [solar, wind, water, biogas, other], default: solar }
+  meter: { type: string, title: Meter number, required: true }
+  power_kw: { type: number, title: Installed power, unit: kW, min: 0 }
+  place: { type: string }
+  care: { type: string, title: Whom to call when it stands still }
+  buyer: { type: string, title: "Who buys the power, and how to reach them" }
+  price: { type: number, title: Agreed price of a kWh, min: 0 }
+  currency: { type: string, default: EUR }
+  least_percent: { type: number, title: Ask when a month stays under this share of what was expected, format: percent, default: 85, min: 1 }

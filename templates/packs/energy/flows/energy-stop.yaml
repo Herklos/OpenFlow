@@ -1,0 +1,92 @@
+version: 1
+title: A plant stands still
+description: A plant made nothing. Say whether it stands still and why, or that there was no sun, wind or water. A stop is asked about again until the plant runs.
+inputs:
+  stop: { type: string, title: Stop, kind: energy-stop, when: "record.status == 'suspected' || record.status == 'open'", required: true }
+triggers:
+  - { type: record, kind: energy-stop, when: "record.status == 'suspected' || record.status == 'open'", inputs: { stop: "{{ record.id }}" } }
+one_at_a_time: { key: "{{ inputs.stop }}", else: skip }
+nodes:
+  stop: { type: record, action: get, kind: energy-stop, record: "{{ inputs.stop }}", required: true }
+  plant: { type: record, action: get, kind: energy-plant, record: "{{ nodes.stop.output.fields.plant }}", required: true }
+  days: { type: record, action: find, kind: energy-day, where: "record.plant == nodes.plant.output.id", sort: "-on", limit: 10 }
+  ask:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.plant.output.title }} ({{ nodes.plant.output.fields.type }}, {{ or(nodes.plant.output.fields.power_kw, '?') }} kW) made nothing on {{ day(nodes.stop.output.fields.from) }}. {{ nodes.plant.output.fields.place }}
+      Whom to call: {{ or(nodes.plant.output.fields.care, 'nobody on the record') }}
+
+      The last days:
+      {{ or(lines(nodes.days.output, '- {fields.on:date}: {fields.kwh} kWh'), 'no readings') }}
+    fields:
+      cause: { type: string, enum: [fault, grid, planned, weather, theft or damage, other] }
+      from: { type: string, title: First day, format: date, default: "{{ nodes.stop.output.fields.from }}" }
+      back_on: { type: string, title: Expected to run again, format: date }
+      note: { type: string, title: What is being done, format: multiline }
+    options:
+      - { id: stands, label: It stands still, requires: [cause, from] }
+      - { id: none, label: "No stop: there was no sun, wind or water" }
+      - { id: later, label: "Not known yet: ask me tomorrow", recommended: true }
+  tomorrow:
+    type: wait
+    for: { record: { kind: energy-stop, id: "{{ inputs.stop }}", when: "record.status != 'suspected'" } }
+    up_to: 1d
+  # What was changed on the record while the question was open is left as it is.
+  still: { type: record, action: get, kind: energy-stop, record: "{{ inputs.stop }}", required: true }
+  save:
+    type: record
+    action: update
+    kind: energy-stop
+    record: "{{ inputs.stop }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'none' ? 'none' : 'open' }}"
+      cause: "{{ nodes.ask.output.choice == 'none' ? null : nodes.ask.output.fields.cause }}"
+      from: "{{ nodes.ask.output.choice == 'none' ? null : nodes.ask.output.fields.from }}"
+      back_on: "{{ or(nodes.ask.output.fields.back_on, null) }}"
+      note: "{{ or(nodes.ask.output.fields.note, null) }}"
+  now: { type: record, action: get, kind: energy-stop, record: "{{ inputs.stop }}", required: true }
+  # Until the day it should run again, or a week when nobody knows.
+  runs:
+    type: wait
+    for: { record: { kind: energy-stop, id: "{{ inputs.stop }}", when: "record.status != 'open' || record.back_on != nodes.now.output.fields.back_on" } }
+    up_to: "{{ nodes.now.output.fields.back_on > today() ? nodes.now.output.fields.back_on : '7d' }}"
+  month: { type: record, action: find, kind: energy-month, where: "record.plant == nodes.now.output.fields.plant && slice(record.month, 0, 7) == slice(or(nodes.now.output.fields.from, today()), 0, 7)", limit: 1 }
+  again:
+    type: human
+    due: 2d
+    prompt: |
+      {{ nodes.plant.output.title }} stands still since {{ day(nodes.now.output.fields.from) }}: {{ or(nodes.now.output.fields.cause, 'no cause given') }}. {{ nodes.now.output.fields.note }}
+      Does it run again? {{ or(nodes.plant.output.fields.care, 'Nobody to call is on the record') }}
+      {{ nodes.month.output[0].fields.expected ? 'Expected in that month: about ' + round(nodes.month.output[0].fields.expected / 30, 0) + ' kWh a day.' : '' }}
+    fields:
+      until: { type: string, title: Last day it stood still, format: date }
+      lost_kwh: { type: number, title: "Not produced, as you estimate it", unit: kWh, min: 0 }
+      back_on: { type: string, title: Ask me again on, format: date, default: "{{ add_days(today(), 7) }}" }
+      note: { type: string, title: What was found or done, format: multiline, default: "{{ nodes.now.output.fields.note }}" }
+    options:
+      - { id: over, label: It runs again, requires: [until] }
+      - { id: longer, label: Not yet, requires: [back_on], recommended: true }
+  check: { type: record, action: get, kind: energy-stop, record: "{{ inputs.stop }}", required: true }
+  over: { type: record, action: update, kind: energy-stop, record: "{{ inputs.stop }}", fields: { status: over, until: "{{ nodes.again.output.fields.until }}", lost_kwh: "{{ nodes.again.output.fields.lost_kwh }}", note: "{{ or(nodes.again.output.fields.note, null) }}" } }
+  longer: { type: record, action: update, kind: energy-stop, record: "{{ inputs.stop }}", fields: { back_on: "{{ nodes.again.output.fields.back_on }}", note: "{{ or(nodes.again.output.fields.note, null) }}" } }
+edges:
+  - stop -> plant
+  - { from: plant, to: days, when: "nodes.stop.output.status == 'suspected'" }
+  - { from: plant, to: now, when: "nodes.stop.output.status == 'open'" }
+  - days -> ask
+  - { from: ask, to: tomorrow, when: "output.choice == 'later'" }
+  - { from: tomorrow, to: days, when: "!output.arrived", loop: { max: 60 } }
+  - { from: tomorrow, to: now, when: "output.arrived && output.record.status == 'open'" }
+  - { from: ask, to: still, when: "output.choice != 'later'" }
+  - { from: still, to: save, when: "output.status == 'suspected'" }
+  - { from: save, to: now, when: "output.status == 'open'" }
+  - now -> runs
+  - { from: runs, to: now, when: "output.arrived && output.record.status == 'open'", loop: { max: 60 } }
+  - { from: runs, to: month, when: "!output.arrived" }
+  - month -> again -> check
+  - { from: check, to: over, when: "output.status == 'open' && nodes.again.output.choice == 'over'" }
+  - { from: check, to: longer, when: "output.status == 'open' && nodes.again.output.choice == 'longer'" }
+  - { from: longer, to: now, loop: { max: 200 } }
+outputs:
+  answer: nodes.ask.output.choice

@@ -1,0 +1,103 @@
+version: 1
+title: Check the buyer's statement
+description: Read a statement or credit note of the buyer from inbox/energy/statements/, and hold it against the meter and the agreed price. You accept it, or object with a letter you send yourself.
+inputs:
+  path: { type: string, title: Statement, required: true, description: "A file of the project, such as inbox/energy/statements/march.pdf" }
+triggers:
+  - { type: files, paths: ["inbox/energy/statements/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: energy-statement.md
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
+    output:
+      type: object
+      required: [summary]
+      properties:
+        summary: { type: string }
+        meter: { type: string }
+        month: { type: string, format: date }
+        kwh: { type: number }
+        amount: { type: number }
+        currency: { type: string }
+        deductions: { type: string }
+        uncertain: { type: array, items: { type: string, enum: [meter, month, kwh, amount, currency] } }
+  plants: { type: record, action: find, kind: energy-plant, where: "nodes.read.output.meter && record.meter == trim(nodes.read.output.meter)", limit: 1 }
+  figures:
+    type: human
+    show: ["{{ inputs.path }}"]
+    uncertain: "{{ nodes.read.output.uncertain }}"
+    prompt: |
+      {{ inputs.path }}: {{ nodes.read.output.summary }}
+      Compare these figures with the statement. {{ nodes.doc.output.ocr ? 'The text was read by a machine (OCR).' : '' }}
+      {{ len(nodes.read.output.uncertain) ? 'NOT SURE OF: ' + join(nodes.read.output.uncertain, ', ') + '. Read these off the statement yourself.' : '' }}
+      {{ nodes.read.output.deductions ? 'Taken off, as written: ' + nodes.read.output.deductions : '' }}
+      One statement for several plants or months: enter one here, and start this again for the next.
+    fields:
+      plant: { type: string, title: Plant, kind: energy-plant, default: "{{ 'meter' in or(nodes.read.output.uncertain, []) ? '' : nodes.plants.output[0].id }}" }
+      month: { type: string, title: A day of the month, format: date, default: "{{ 'month' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.month }}" }
+      kwh: { type: number, title: Energy on it, unit: kWh, min: 0, default: "{{ 'kwh' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.kwh }}" }
+      amount: { type: number, title: "Amount before tax, as paid", default: "{{ 'amount' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.amount }}" }
+      currency: { type: string, default: "{{ 'currency' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.currency }}" }
+    options:
+      - { id: right, label: These are the figures, requires: [plant, month, kwh, amount, currency] }
+      - { id: drop, label: Not a statement, recommended: true }
+  plant: { type: record, action: get, kind: energy-plant, record: "{{ nodes.figures.output.fields.plant }}", required: true }
+  have: { type: record, action: find, kind: energy-month, where: "record.date_of == nodes.figures.output.fields.plant + ' ' + slice(nodes.figures.output.fields.month, 0, 7)", limit: 1 }
+  compare:
+    type: set
+    values:
+      metered: "{{ nodes.have.output[0].fields.metered }}"
+      less: "{{ nodes.have.output[0].fields.metered != null ? round(nodes.have.output[0].fields.metered - nodes.figures.output.fields.kwh, 3) : null }}"
+      due: "{{ nodes.plant.output.fields.price != null ? round(nodes.figures.output.fields.kwh * nodes.plant.output.fields.price, 2) : null }}"
+  decide:
+    type: human
+    show: ["{{ inputs.path }}"]
+    due: 7d
+    prompt: |
+      {{ nodes.plant.output.title }}, {{ slice(nodes.figures.output.fields.month, 0, 7) }}: the statement says {{ nodes.figures.output.fields.kwh }} kWh and {{ money(nodes.figures.output.fields.amount, upper(nodes.figures.output.fields.currency)) }}.
+      {{ nodes.compare.output.metered == null ? 'NOTHING METERED IS ON RECORD for this month: take the readings in first, or compare by hand.' : 'Your meter: ' + nodes.compare.output.metered + ' kWh, a difference of ' + nodes.compare.output.less + ' kWh.' }}
+      {{ nodes.have.output[0].fields.days_missing > 0 ? 'Your own figure lacks ' + nodes.have.output[0].fields.days_missing + ' days.' : '' }}
+      {{ nodes.compare.output.due == null ? 'No price is on the plant.' : 'At the agreed price of ' + nodes.plant.output.fields.price + ' the energy on it comes to ' + money(nodes.compare.output.due, upper(or(nodes.plant.output.fields.currency, 'EUR'))) + '.' }}
+      {{ nodes.have.output[0].fields.statement && nodes.have.output[0].fields.statement != inputs.path ? 'THIS MONTH HAS A STATEMENT ALREADY: ' + nodes.have.output[0].fields.statement : '' }}
+      Buyer: {{ or(nodes.plant.output.fields.buyer, 'nobody on the record') }}
+    fields:
+      letter:
+        type: string
+        title: What you write to the buyer
+        format: multiline
+        default: |
+          Meter {{ nodes.plant.output.fields.meter }}, {{ slice(nodes.figures.output.fields.month, 0, 7) }}: your statement shows {{ nodes.figures.output.fields.kwh }} kWh and {{ money(nodes.figures.output.fields.amount, upper(nodes.figures.output.fields.currency)) }}. Our meter shows {{ or(nodes.compare.output.metered, '?') }} kWh. Please check it and tell us how you came to your figures.
+    options:
+      - { id: accept, label: Accept the statement }
+      - { id: object, label: I objected with this letter, requires: [letter] }
+      - { id: later, label: Decide later, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: energy-month
+    key: date_of
+    fields:
+      title: "{{ nodes.plant.output.title }}, {{ slice(nodes.figures.output.fields.month, 0, 7) }}"
+      status: "{{ nodes.decide.output.choice == 'accept' ? 'settled' : 'disputed' }}"
+      plant: "{{ nodes.plant.output.id }}"
+      month: "{{ slice(nodes.figures.output.fields.month, 0, 7) }}-01"
+      paid_kwh: "{{ nodes.figures.output.fields.kwh }}"
+      amount: "{{ nodes.figures.output.fields.amount }}"
+      currency: "{{ upper(nodes.figures.output.fields.currency) }}"
+      statement: "{{ inputs.path }}"
+      chased_on: "{{ nodes.decide.output.choice == 'object' ? today() : null }}"
+      date_of: "{{ nodes.plant.output.id }} {{ slice(nodes.figures.output.fields.month, 0, 7) }}"
+  sent: { type: record, action: note, kind: energy-month, record: "{{ nodes.save.output.id }}", text: "Objected to {{ inputs.path }}: {{ nodes.decide.output.fields.letter }}" }
+edges:
+  - doc -> read -> plants -> figures
+  - { from: figures, to: plant, when: "output.choice == 'right'" }
+  - plant -> have -> compare -> decide
+  - { from: decide, to: save, when: "output.choice != 'later'" }
+  - { from: save, to: sent, when: "nodes.decide.output.choice == 'object'" }
+outputs:
+  month: nodes.save.output.id
+  choice: nodes.decide.output.choice

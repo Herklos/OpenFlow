@@ -1,0 +1,46 @@
+version: 1
+title: Ask the buyer
+description: Shows a message about one missing statement or unanswered objection. You send it yourself, or say that it is settled.
+inputs:
+  month: { type: string, title: Month, kind: energy-month, when: "record.status == 'metered' || record.status == 'disputed'", required: true }
+one_at_a_time: { key: "{{ inputs.month }}", else: skip }
+nodes:
+  month: { type: record, action: get, kind: energy-month, record: "{{ inputs.month }}", required: true }
+  plant: { type: record, action: get, kind: energy-plant, record: "{{ nodes.month.output.fields.plant }}", required: true }
+  ask:
+    type: human
+    due: 7d
+    prompt: |
+      {{ nodes.month.output.id }} {{ nodes.month.output.title }}: {{ nodes.month.output.status == 'disputed' ? 'the buyer has not answered your objection' : 'no statement of the buyer has come' }}. Metered: {{ or(nodes.month.output.fields.metered, '?') }} kWh.
+      {{ nodes.month.output.fields.chased_on ? 'Last written on ' + day(nodes.month.output.fields.chased_on) + '.' : '' }}
+      Buyer: {{ or(nodes.plant.output.fields.buyer, 'nobody on the record') }}
+    fields:
+      message:
+        type: string
+        title: Message
+        format: multiline
+        default: |
+          Meter {{ nodes.plant.output.fields.meter }}, {{ slice(nodes.month.output.fields.month, 0, 7) }}: {{ nodes.month.output.status == 'disputed' ? 'we have no answer yet to our objection to your statement.' : 'we have not received your statement for ' + nodes.month.output.fields.metered + ' kWh.' }} When can we expect it?
+      why: { type: string, title: Why it is settled }
+    options:
+      - { id: sent, label: I sent this, requires: [message] }
+      - { id: settled, label: It is settled, requires: [why] }
+      - { id: later, label: "Not now: ask me next month", recommended: true }
+  # A statement that came while the question was open is left alone.
+  again: { type: record, action: get, kind: energy-month, record: "{{ inputs.month }}" }
+  save:
+    type: record
+    action: update
+    kind: energy-month
+    record: "{{ inputs.month }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'settled' ? 'settled' : null }}"
+      chased_on: "{{ nodes.ask.output.choice == 'sent' ? today() : null }}"
+  note: { type: record, action: note, kind: energy-month, record: "{{ inputs.month }}", text: "{{ nodes.ask.output.choice == 'sent' ? 'Sent: ' + nodes.ask.output.fields.message : 'Settled: ' + nodes.ask.output.fields.why }}" }
+edges:
+  - month -> plant -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: save, when: "output && output.status == nodes.month.output.status" }
+  - save -> note
+outputs:
+  choice: nodes.ask.output.choice

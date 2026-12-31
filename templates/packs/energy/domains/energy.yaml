@@ -1,0 +1,18 @@
+version: 1
+title: Energy producers
+description: What each plant made, why one stood still, and whether the buyer paid for what the meter counted.
+color: "#a16207"
+flows: [energy-readings, energy-stop, energy-months, energy-month-check, energy-statement, energy-owed, energy-chase]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: stopped, width: half }, { screen: made }, { screen: open } ] }
+  - { id: stopped, type: records, title: Plants that stand still, kind: energy-stop, view: table, columns: [status, plant, from, back_on, cause], where: "record.status == 'open' || record.status == 'suspected'" }
+  - { id: made, type: figures, title: Metered by month, kind: energy-month, where: "record.metered != null", figures: [ { title: Metered, of: metered }, { title: Expected, of: expected } ], by: { field: month, every: month }, measure: { of: metered } }
+  - { id: open, type: records, title: Statements open or objected to, kind: energy-month, view: table, columns: [status, metered, paid_kwh, amount, chased_on], where: "record.status == 'metered' || record.status == 'disputed'" }
+  - { id: months, type: records, title: Months, kind: energy-month, view: table, columns: [status, month, expected, metered, days_missing, why] }
+  - { id: income, type: figures, title: Paid by month, kind: energy-month, where: "record.amount != null", figures: [ { title: Paid, of: amount } ], by: { field: month, every: month }, measure: { of: amount } }
+  - { id: lost, type: figures, title: Not produced, kind: energy-stop, where: "record.status == 'over'", figures: [ { title: Energy, of: lost_kwh }, { title: Stops } ], by: cause, measure: { of: lost_kwh } }
+  - { id: stops, type: records, title: Stops by day, kind: energy-stop, view: calendar, date_field: from, until: until }
+  - { id: plants, type: records, title: Plants, kind: energy-plant, view: table, columns: [status, type, power_kw, meter, place], where: "record.status != 'gone'" }
+  - { id: readings, type: form, title: Take in meter readings, flow: energy-readings, submit: Read the file }
+  - { id: statement, type: form, title: Check a statement, flow: energy-statement, submit: Read it }
+  - { id: needs, type: needs }

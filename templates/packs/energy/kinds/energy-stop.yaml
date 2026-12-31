@@ -1,0 +1,18 @@
+# A plant that stands still. For work that is planned, make one yourself with the status open and its first day.
+# openflow record new energy-stop title="Barn roof" plant=PLNT-1 from=2027-04-12 cause=planned back_on=2027-04-14 --status open
+version: 1
+title: Stops
+prefix: ESTP
+statuses:
+  - { id: suspected, title: To look at }
+  - { id: open, title: Stands still }
+  - { id: over, title: Runs again, done: true }
+  - { id: none, title: Was no stop, done: true }
+fields:
+  plant: { type: link, kind: energy-plant, required: true }
+  from: { type: string, title: First day, format: date }
+  back_on: { type: string, title: Expected to run again, format: date }
+  until: { type: string, title: Last day, format: date }
+  cause: { type: string, enum: [fault, grid, planned, weather, theft or damage, other] }
+  lost_kwh: { type: number, title: Not produced, unit: kWh, min: 0 }
+  note: { type: string, format: multiline }

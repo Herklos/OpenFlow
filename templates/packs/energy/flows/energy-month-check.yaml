@@ -1,0 +1,64 @@
+version: 1
+title: One month of one plant
+description: Add up the days of a month, keep the sum, and ask when it is well under what was expected or when days are missing. Start it again after readings were corrected.
+inputs:
+  plant: { type: string, title: Plant, kind: energy-plant, required: true }
+  month: { type: string, title: A day of the month, format: date, required: true }
+one_at_a_time: { key: "{{ inputs.plant }} {{ slice(inputs.month, 0, 7) }}", else: skip }
+nodes:
+  plant: { type: record, action: get, kind: energy-plant, record: "{{ inputs.plant }}", required: true }
+  first: { type: set, values: { day: "{{ slice(inputs.month, 0, 7) }}-01" } }
+  next: { type: set, values: { day: "{{ add_months(nodes.first.output.day, 1) }}" } }
+  days: { type: record, action: find, kind: energy-day, where: "record.plant == inputs.plant && record.on >= nodes.first.output.day && record.on < nodes.next.output.day", sort: "on", limit: 31 }
+  stops: { type: record, action: find, kind: energy-stop, where: "record.plant == inputs.plant && (record.status == 'open' || record.status == 'over') && record.from < nodes.next.output.day && (!record.until || record.until >= nodes.first.output.day)", sort: from, limit: 100 }
+  have: { type: record, action: find, kind: energy-month, where: "record.date_of == inputs.plant + ' ' + slice(inputs.month, 0, 7)", limit: 1 }
+  # A month whose statement was already accepted or objected to stays so.
+  save:
+    type: record
+    action: create
+    kind: energy-month
+    key: date_of
+    fields:
+      title: "{{ nodes.plant.output.title }}, {{ slice(inputs.month, 0, 7) }}"
+      status: "{{ len(nodes.have.output) && nodes.have.output[0].status != 'planned' ? null : 'metered' }}"
+      plant: "{{ inputs.plant }}"
+      month: "{{ nodes.first.output.day }}"
+      metered: "{{ round(sum(pluck(nodes.days.output, 'fields.kwh')), 3) }}"
+      days_missing: "{{ days_between(nodes.first.output.day, nodes.next.output.day) - len(nodes.days.output) }}"
+      date_of: "{{ inputs.plant }} {{ slice(inputs.month, 0, 7) }}"
+  look:
+    type: human
+    due: 5d
+    prompt: |
+      {{ nodes.save.output.title }}: metered {{ nodes.save.output.fields.metered }} kWh, expected {{ or(nodes.save.output.fields.expected, '? (nothing on the record)') }}{{ nodes.save.output.fields.expected ? ' kWh, which is ' + round(100 * nodes.save.output.fields.metered / nodes.save.output.fields.expected, 0) + ' %' : '' }}.
+      {{ nodes.save.output.fields.days_missing > 0 ? 'DAYS WITHOUT A READING: ' + nodes.save.output.fields.days_missing + '. The sum is too low by what they made.' : '' }}
+
+      Stops in this month:
+      {{ or(lines(nodes.stops.output, '- {id} from {fields.from:date} to {fields.until:date}, {fields.cause}: {fields.lost_kwh|no estimate} kWh not produced'), 'none on record') }}
+    fields:
+      why: { type: string, title: What explains it, format: multiline }
+      expected: { type: number, title: Expected in this month, unit: kWh, min: 0, default: "{{ nodes.save.output.fields.expected }}" }
+      task: { type: string, title: What has to be looked at }
+      owner: { type: string, title: Who does it }
+      due: { type: string, title: By when, format: date, default: "{{ add_days(today(), 14) }}" }
+    options:
+      - { id: known, label: This explains it, requires: [why] }
+      - { id: task, label: "Somebody looks at the plant: make a task", requires: [task, owner, due] }
+      - { id: later, label: Leave it as it is, recommended: true }
+  explained: { type: record, action: update, kind: energy-month, record: "{{ nodes.save.output.id }}", fields: { why: "{{ nodes.look.output.fields.why }}", expected: "{{ nodes.look.output.fields.expected }}" } }
+  task:
+    type: record
+    action: create
+    kind: task
+    fields: { title: "{{ nodes.look.output.fields.task }}", owner: "{{ nodes.look.output.fields.owner }}", due: "{{ nodes.look.output.fields.due }}" }
+    body: "{{ nodes.save.output.id }} {{ nodes.save.output.title }}: metered {{ nodes.save.output.fields.metered }} kWh, expected {{ or(nodes.save.output.fields.expected, 'not known') }}."
+  noted: { type: record, action: note, kind: energy-month, record: "{{ nodes.save.output.id }}", text: "{{ nodes.task.output.id }}: {{ nodes.look.output.fields.task }}" }
+edges:
+  - plant -> first -> next -> days -> stops -> have -> save
+  - { from: save, to: look, when: "output.fields.days_missing > 0 || !output.fields.expected || output.fields.metered < output.fields.expected * or(nodes.plant.output.fields.least_percent, 85) / 100" }
+  - { from: look, to: explained, when: "output.choice == 'known'" }
+  - { from: look, to: task, when: "output.choice == 'task'" }
+  - task -> noted
+outputs:
+  month: nodes.save.output.id
+  metered: nodes.save.output.fields.metered

@@ -1,0 +1,51 @@
+version: 1
+cases:
+  - name: not known, then a fault, longer than expected, then it runs
+    now: 2027-03-03T09:00
+    inputs: { stop: ESTP-1 }
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "4711" } ]
+      energy-stop: [ { title: Barn roof, status: suspected, plant: PLNT-1, from: "2027-03-02" } ]
+      energy-day: [ { title: a, plant: PLNT-1, "on": "2027-03-02", kwh: 0 } ]
+      energy-month: [ { title: March, plant: PLNT-1, month: "2027-03-01", expected: 9000 } ]
+    nodes:
+      ask: [ { choice: later }, { choice: stands, fields: { cause: fault, from: "2027-03-02", back_on: "2027-03-05" } } ]
+      tomorrow: { output: { arrived: false } }
+      runs: { output: { arrived: false } }
+      again: [ { choice: longer, fields: { back_on: "2027-03-09" } }, { choice: over, fields: { until: "2027-03-07", lost_kwh: 1500, note: Inverter changed } } ]
+    expect:
+      path: [stop, plant, days, ask, tomorrow, days, ask, still, save, now, runs, month, again, check, longer, now, runs, month, again, check, over]
+      records: { energy-stop: [ { id: ESTP-1, status: over, cause: fault, until: "2027-03-07", lost_kwh: 1500, note: Inverter changed } ] }
+  - name: there was no wind
+    inputs: { stop: ESTP-1 }
+    records:
+      energy-plant: [ { title: Hill, status: running, meter: "1", type: wind } ]
+      energy-stop: [ { title: Hill, status: suspected, plant: PLNT-1, from: "2027-03-02" } ]
+      energy-day: []
+    nodes: { ask: { choice: none } }
+    expect:
+      skipped: [now, runs]
+      records: { energy-stop: [ { id: ESTP-1, status: none, from: "2027-03-02" } ] }
+  - name: planned work, moved on the record, and closed there
+    now: 2027-03-03T09:00
+    inputs: { stop: ESTP-1 }
+    records:
+      energy-plant: [ { title: Hill, status: running, meter: "1" } ]
+      energy-stop: [ { title: Hill, status: open, plant: PLNT-1, from: "2027-03-02", cause: planned, back_on: "2027-03-04" } ]
+    nodes:
+      runs: [ { output: { arrived: true, record: { status: open } } }, { output: { arrived: true, record: { status: over } } } ]
+    expect:
+      visits: { runs: 2 }
+      skipped: [days, ask, month, again]
+  - name: opened by hand while nobody knew
+    inputs: { stop: ESTP-1 }
+    records:
+      energy-plant: [ { title: Hill, status: running, meter: "1" } ]
+      energy-stop: [ { title: Hill, status: suspected, plant: PLNT-1, from: "2027-03-02" } ]
+      energy-day: []
+    nodes:
+      ask: { choice: later }
+      tomorrow: { output: { arrived: true, record: { status: open } } }
+      runs: { output: { arrived: true, record: { status: over } } }
+    expect:
+      path: [ask, tomorrow, now, runs]

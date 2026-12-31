@@ -1,0 +1,52 @@
+version: 1
+cases:
+  - name: days are kept, a day without energy opens one stop
+    inputs: { file: inbox/energy/readings/march.csv }
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "4711" }, { title: Weir, status: running, meter: "5512", type: water } ]
+      energy-day: [ { title: old, plant: PLNT-1, on: "2027-03-01", kwh: 3, date_of: "PLNT-1 2027-03-01" } ]
+      energy-stop: []
+    nodes:
+      rows: { output: [ { meter: "4711", date: "2027-03-01", kwh: 120.5 }, { meter: "4711", date: "2027-03-03", kwh: 0 }, { meter: "4711", date: "2027-03-02", kwh: 0 }, { meter: "5512", date: "2027-03-01", kwh: 800 }, { meter: "9999", date: "2027-03-01", kwh: 5 }, { meter: "5512", date: "2027-03-02", kwh: -4 } ] }
+    expect:
+      path: [rows, plants, save]
+      visits: { stop: 1, left: 1 }
+      outputs: { days: 4, stops: 1 }
+      records:
+        energy-day: [ { id: EDAY-1, kwh: 120.5 }, { "on": "2027-03-02", kwh: 0, stop: ESTP-1 }, { "on": "2027-03-03", stop: ESTP-1 }, { plant: PLNT-2, kwh: 800 } ]
+        energy-stop: [ { id: ESTP-1, title: Barn roof, status: suspected, plant: PLNT-1, from: "2027-03-02" } ]
+  - name: a stop that is known goes on
+    inputs: { file: inbox/energy/readings/march.csv }
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "4711" } ]
+      energy-day: []
+      energy-stop: [ { title: Barn roof, status: open, plant: PLNT-1, from: "2027-03-01", cause: grid } ]
+    nodes:
+      rows: { output: [ { meter: "4711", date: "2027-03-02", kwh: 0 } ] }
+    expect:
+      skipped: [left]
+      records:
+        energy-stop: [ { id: ESTP-1, status: open, from: "2027-03-01", cause: grid } ]
+        energy-day: [ { id: EDAY-1, stop: ESTP-1 } ]
+  - name: nothing stood still
+    inputs: { file: inbox/energy/readings/march.csv }
+    records: { energy-plant: [ { title: Barn roof, status: running, meter: "4711" } ], energy-day: [], energy-stop: [] }
+    nodes:
+      rows: { output: [ { meter: "4711", date: "2027-03-02", kwh: 7 } ] }
+    expect:
+      skipped: [known, stop, mark, left]
+  - name: from a file to a stop that is over
+    now: 2027-03-03T09:00
+    inputs: { file: inbox/energy/readings/march.csv }
+    follow: [energy-stop]
+    records: { energy-plant: [ { title: Barn roof, status: running, meter: "4711" } ], energy-day: [], energy-stop: [] }
+    nodes:
+      rows: { output: [ { meter: "4711", date: "2027-03-02", kwh: 0 } ] }
+    flows:
+      energy-stop:
+        ask: { choice: stands, fields: { cause: fault, from: "2027-03-02" } }
+        runs: { output: { arrived: false } }
+        again: { choice: over, fields: { until: "2027-03-04", lost_kwh: 210 } }
+    expect:
+      runs: { energy-readings: 1, energy-stop: 1 }
+      records: { energy-stop: [ { id: ESTP-1, status: over, cause: fault, until: "2027-03-04", lost_kwh: 210 } ] }
