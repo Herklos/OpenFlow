@@ -1,0 +1,29 @@
+version: 1
+title: Move objects
+description: Write down where objects are now. Nothing is written when one of them is not here or is on loan.
+inputs:
+  objects: { type: string, title: "Objects (record ids with a comma between)", required: true }
+  to: { type: string, title: Where they are now, required: true }
+  usual: { type: boolean, title: This is their usual place from now on, default: false }
+nodes:
+  found: { type: record, action: find, kind: museum-object, where: "(record.status == 'collection' || record.status == 'borrowed' || record.status == 'entered') && (!record.loan || record.status == 'borrowed') && record.id in split(replace(upper(inputs.objects), ' ', ''), ',')", limit: 1000 }
+  wrong: { type: set, values: { ids: "{{ join(difference(unique(split(replace(upper(inputs.objects), ' ', ''), ',')), pluck(nodes.found.output, 'id')), ', ') }}" } }
+  tell:
+    type: human
+    prompt: |
+      Nothing was moved. Unknown, no longer here, or on loan: {{ nodes.wrong.output.ids }}. Correct the ids and start this again.
+    options:
+      - { id: seen, label: Seen }
+  move:
+    type: record
+    action: update
+    kind: museum-object
+    for_each: { items: nodes.found.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { place: "{{ inputs.to }}", home: "{{ inputs.usual ? inputs.to : null }}", seen_on: "{{ today() }}", missing_since: "" }
+edges:
+  - found -> wrong
+  - { from: wrong, to: tell, when: output.ids }
+  - { from: wrong, to: move, when: "!output.ids" }
+outputs:
+  moved: len(nodes.move.output)

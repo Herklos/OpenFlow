@@ -1,0 +1,12 @@
+version: 1
+cases:
+  - name: one licence and one who may come back
+    now: 2027-09-01T08:00
+    records:
+      sport-player: [ { name: Lena Voss, licence_until: "2027-09-20" }, { name: Maja Lind, status: paused, pause_until: "2027-09-01" }, { name: Ida Moe, status: paused, pause_until: "2027-09-09" }, { name: Eva Dahl, status: left, licence_until: "2027-09-02" } ]
+    expect:
+      visits: { licence: 1, back: 1 }
+      outputs: { found: 2 }
+  - name: nobody
+    records: { sport-player: [] }
+    expect: { skipped: [licence, back] }

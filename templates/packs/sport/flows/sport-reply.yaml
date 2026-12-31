@@ -1,0 +1,73 @@
+version: 1
+title: Take in answers
+description: Paste what players wrote about a match. The answers are read, you check them, and they are kept for the coach.
+inputs:
+  match: { type: string, title: Match, kind: sport-match, when: "record.status == 'asked' || record.status == 'picked'", required: true }
+  text: { type: string, title: What they wrote, format: multiline, required: true, personal: true }
+nodes:
+  match: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
+  answers: { type: record, action: find, kind: sport-answer, where: "record.match == inputs.match", limit: 200 }
+  players: { type: record, action: find, kind: sport-player, where: "record.id in pluck(nodes.answers.output, 'fields.player')", sort: name, limit: 200 }
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: sport-reply.md
+    output:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          items:
+            type: object
+            required: [player, answer]
+            properties:
+              player: { type: string }
+              answer: { type: string, enum: ["yes", "no", maybe] }
+              note: { type: string }
+        unclear: { type: string, format: multiline }
+  check:
+    type: human
+    prompt: |
+      {{ nodes.match.output.title }}, {{ format_date(nodes.match.output.fields.at, 'd MMM [at] HH:mm') }}. They wrote:
+      {{ inputs.text }}
+
+      {{ nodes.read.output.unclear ? 'NOT UNDERSTOOD: ' + nodes.read.output.unclear : '' }}
+      Players who were asked:
+      {{ lines(nodes.players.output, '- {id} {title}') }}
+    fields:
+      answers: { type: table, title: "Answers (yes, no or maybe)", columns: { player: string, answer: { type: string, enum: ["yes", "no", maybe] }, note: string }, default: "{{ nodes.read.output.answers }}" }
+    options:
+      - { id: keep, label: Keep these answers, requires: [answers] }
+      - { id: drop, label: Keep nothing, recommended: true }
+  keep:
+    type: record
+    action: create
+    kind: sport-answer
+    key: of
+    for_each: { items: nodes.check.output.fields.answers, max_parallel: 1, when: "item.answer && item.player in pluck(nodes.players.output, 'id')" }
+    fields:
+      title: "{{ where(nodes.players.output, 'id', item.player)[0].title }}, {{ nodes.match.output.title }}"
+      status: "{{ item.answer }}"
+      match: "{{ inputs.match }}"
+      player: "{{ item.player }}"
+      note: "{{ item.note }}"
+      of: "{{ inputs.match }} {{ item.player }}"
+  # An answer that changes after the squad was picked goes to the coach.
+  gone: { type: set, values: { players: "{{ where(nodes.keep.output, 'status', 'no') }}" } }
+  lost:
+    type: human
+    due: 4h
+    for_each: { items: nodes.gone.output.players, max_parallel: 30, when: "item.fields.player in or(nodes.match.output.fields.squad, [])" }
+    prompt: |
+      {{ where(nodes.players.output, 'id', item.fields.player)[0].title }} is in the squad for {{ nodes.match.output.title }} and now cannot play. Tell the coach, and pick the squad again with sport-squad.
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - match -> answers -> players -> read -> check
+  - { from: check, to: keep, when: "output.choice == 'keep'" }
+  - keep -> gone
+  - { from: gone, to: lost, when: "nodes.match.output.status == 'picked' && len(output.players) > 0" }
+outputs:
+  kept: count(nodes.keep.output, 'kind', 'sport-answer')

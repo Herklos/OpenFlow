@@ -1,0 +1,39 @@
+version: 1
+title: Somebody cannot serve
+description: Free a task and ask who takes it, each day until somebody does or it is not needed.
+inputs:
+  duty: { type: string, title: Task, kind: place-duty, when: "record.status != 'dropped' && record.at >= today()", required: true }
+one_at_a_time: { key: "{{ inputs.duty }}", else: skip }
+nodes:
+  before: { type: record, action: get, kind: place-duty, record: "{{ inputs.duty }}", required: true }
+  free: { type: record, action: update, kind: place-duty, record: "{{ inputs.duty }}", fields: { status: open, who: "" } }
+  booking: { type: record, action: get, kind: place-booking, record: "{{ nodes.before.output.fields.booking }}", required: true }
+  same: { type: record, action: find, kind: place-duty, where: "record.booking == nodes.before.output.fields.booking && record.status == 'taken'", limit: 100 }
+  ask:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.before.output.title }} at {{ nodes.booking.output.title }}, {{ format_date(nodes.booking.output.fields.at, 'EEEE d MMMM [at] HH:mm') }}: {{ or(nodes.before.output.fields.who, 'the person') }} cannot come. Who takes it?
+
+      Who serves there already:
+      {{ or(lines(nodes.same.output, '- {title}: {fields.who}'), 'nobody') }}
+    fields:
+      who: { type: string, title: Who takes it, personal: true }
+    options:
+      - { id: found, label: This person does it, requires: [who] }
+      - { id: without, label: We do without it }
+      - { id: later, label: "Nobody yet: ask me tomorrow", recommended: true }
+  pause:
+    type: wait
+    for: { record: { kind: place-duty, id: "{{ inputs.duty }}", when: "record.status != 'open'" } }
+    up_to: 1d
+  now: { type: record, action: get, kind: place-duty, record: "{{ inputs.duty }}", required: true }
+  save: { type: record, action: update, kind: place-duty, record: "{{ inputs.duty }}", fields: { status: "{{ nodes.ask.output.choice == 'found' ? 'taken' : 'dropped' }}", who: "{{ nodes.ask.output.choice == 'found' ? nodes.ask.output.fields.who : '' }}" } }
+edges:
+  - before -> free -> booking -> same -> ask
+  - { from: ask, to: pause, when: "output.choice == 'later'" }
+  - { from: pause, to: booking, when: "!output.arrived && slice(nodes.booking.output.fields.at, 0, 16) > slice(now(), 0, 16)", loop: { max: 400 } }
+  - { from: ask, to: now, when: "output.choice != 'later'" }
+  - { from: now, to: save, when: "output.status == 'open'" }
+outputs:
+  choice: nodes.ask.output.choice

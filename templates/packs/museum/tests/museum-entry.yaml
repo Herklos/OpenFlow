@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: recorded, with a receipt to sign
+    now: 2027-03-01T10:00
+    inputs: { path: inbox/museum/objects/figure.txt }
+    records: { museum-object: [] }
+    nodes:
+      doc: { output: { text: a letter, scanned: false } }
+      read: { output: { title: Bronze figure, owner: Greta Holm, gaps: [Where was it bought?] } }
+      check: { choice: enter, fields: { title: Bronze figure, owner: Greta Holm, source: Bought in 1931, place: Entry shelf } }
+    expect:
+      path: [doc, read, check, save, receipt]
+      outputs: { object: OBJ-1, receipt: out/museum/OBJ-1-receipt.md }
+      records: { museum-object: [ { id: OBJ-1, status: entered, owner: Greta Holm, place: Entry shelf, seen_on: "2027-03-01" } ] }
+  - name: nothing came in
+    inputs: { path: inbox/museum/objects/ad.txt }
+    records: { museum-object: [] }
+    nodes: { doc: { output: { text: an ad, scanned: false } } }
+    expect:
+      skipped: [save, receipt]
+      records: { museum-object: [] }

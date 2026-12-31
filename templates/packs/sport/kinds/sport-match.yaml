@@ -1,0 +1,21 @@
+version: 1
+title: Matches
+prefix: MTCH
+personal: [body]
+statuses:
+  - { id: planned }
+  - { id: asked, title: Players were asked }
+  - { id: picked, title: Squad picked }
+  - { id: played, done: true }
+  - { id: cancelled, done: true }
+fields:
+  team: { type: link, kind: sport-team, required: true }
+  opponent: { type: string }
+  at: { type: string, title: Begins, format: datetime, required: true }
+  place: { type: string }
+  home: { type: boolean, title: At home }
+  ref: { type: string, title: Match number of the league }
+  squad: { type: link, kind: sport-player, many: true }
+  score: { type: string }
+  report: { type: string, title: What happened, format: multiline, personal: true }
+  reason: { type: string, title: Why it was not played }

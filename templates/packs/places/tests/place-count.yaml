@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: they differ once
+    now: 2027-03-21T12:30
+    inputs: { purpose: Roof }
+    records: { place-collection: [] }
+    nodes:
+      first: [ { choice: counted, fields: { amount: 210.5 } }, { choice: counted, fields: { amount: 212.5 } } ]
+      second: { choice: counted, fields: { amount: 212.5 } }
+    expect:
+      path: [first, second, compare, first, second, compare, save]
+      records: { place-collection: [ { id: PCOL-1, status: counted, amount: 212.5, "on": "2027-03-21", currency: EUR } ] }
+  - name: they never agree
+    inputs: { purpose: Roof, "on": "2027-03-20" }
+    records: { place-collection: [] }
+    nodes:
+      first: { choice: counted, fields: { amount: 210 } }
+      second: { choice: counted, fields: { amount: 212 } }
+    expect:
+      visits: { first: 3 }
+      outputs: { same: false }
+      records: { place-collection: [ { id: PCOL-1, status: differs, amount: 210, second: 212, "on": "2027-03-20" } ] }

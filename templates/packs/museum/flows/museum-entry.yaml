@@ -1,0 +1,89 @@
+version: 1
+title: An object comes in
+description: Read the letter or note that came with an object (put it in inbox/museum/objects/), and record who brought it and what they say about it. A receipt to sign is written to out/museum/. Whether it is taken in is decided apart.
+inputs:
+  path: { type: string, title: Letter or note, required: true, description: "A file of the project, such as inbox/museum/objects/clock.pdf", personal: true }
+triggers:
+  - { type: files, paths: ["inbox/museum/objects/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: museum-entry.md
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
+    output:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+        maker: { type: string }
+        dated: { type: string }
+        material: { type: string }
+        size: { type: string }
+        description: { type: string, format: multiline }
+        owner: { type: string }
+        source: { type: string, format: multiline }
+        gaps: { type: array, items: { type: string } }
+  check:
+    type: human
+    show: ["{{ inputs.path }}"]
+    prompt: |
+      {{ inputs.path }}: is this what came in? Everything below is what the letter says, not what is known.
+      {{ nodes.doc.output.ocr ? 'The text was read by a machine (OCR): compare it with the picture.' : '' }}
+      {{ len(nodes.read.output.gaps) ? 'NOT SAID: ' + join(nodes.read.output.gaps, '; ') + '. Ask while they are here.' : '' }}
+    fields:
+      title: { type: string, title: What it is, default: "{{ nodes.read.output.title }}" }
+      owner: { type: string, title: Whose it is, default: "{{ nodes.read.output.owner }}", personal: true }
+      source: { type: string, title: "Where it was before, and how they got it", format: multiline, default: "{{ nodes.read.output.source }}", personal: true }
+      maker: { type: string, title: Made by, default: "{{ nodes.read.output.maker }}" }
+      dated: { type: string, title: Date as known, default: "{{ nodes.read.output.dated }}" }
+      material: { type: string, default: "{{ nodes.read.output.material }}" }
+      size: { type: string, default: "{{ nodes.read.output.size }}" }
+      description: { type: string, format: multiline, default: "{{ nodes.read.output.description }}" }
+      place: { type: string, title: Where you put it }
+    options:
+      - { id: enter, label: Record it, requires: [title, owner, place] }
+      - { id: drop, label: Nothing came in, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: museum-object
+    fields:
+      title: "{{ nodes.check.output.fields.title }}"
+      status: entered
+      owner: "{{ nodes.check.output.fields.owner }}"
+      source: "{{ nodes.check.output.fields.source }}"
+      maker: "{{ nodes.check.output.fields.maker }}"
+      dated: "{{ nodes.check.output.fields.dated }}"
+      material: "{{ nodes.check.output.fields.material }}"
+      size: "{{ nodes.check.output.fields.size }}"
+      description: "{{ nodes.check.output.fields.description }}"
+      place: "{{ nodes.check.output.fields.place }}"
+      seen_on: "{{ today() }}"
+  receipt:
+    type: file
+    action: write
+    path: "out/museum/{{ nodes.save.output.id }}-receipt.md"
+    content: |
+      # Receipt {{ nodes.save.output.id }}
+
+      Received on {{ day(today()) }}: {{ nodes.save.output.title }}
+
+      {{ or(nodes.save.output.fields.description, '') }}
+
+      From: {{ nodes.save.output.fields.owner }}
+
+      Where it was before, as told: {{ or(nodes.save.output.fields.source, 'not said') }}
+
+      The object stays the property of its owner until the museum has said in writing that it takes it in.
+
+      Owner: ______________________  Museum: ______________________
+edges:
+  - doc -> read -> check
+  - { from: check, to: save, when: "output.choice == 'enter'" }
+  - save -> receipt
+outputs:
+  object: nodes.save.output.id
+  receipt: nodes.receipt.output.path

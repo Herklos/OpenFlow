@@ -17,6 +17,23 @@ const all = builtinNames(PACKS).filter((pack) => existsSync(join(PACKS, pack, "e
 
 /** An answer a person would be content with, in the order of the cases. */
 const GOOD: Record<string, Record<string, Json>[]> = {
+  "energy-statement": [
+    { summary: "Nordgrid, March 2027", meter: "DE-004711", month: "2027-03-01", kwh: 12480, amount: 980, currency: "EUR", deductions: "Balancing fee -18.40 EUR", uncertain: [] },
+    { summary: "Hillside hydro, no month named", meter: "5512", kwh: 3210, amount: 256.8, currency: "EUR", uncertain: ["month"] },
+    { summary: "April 2027", meter: "5512", month: "2027-04-01", kwh: 2900, amount: 232, currency: "EUR", uncertain: [] },
+  ],
+  "sport-reply": [
+    { answers: [{ player: "PLYR-1", answer: "no" }, { player: "PLYR-2", answer: "no" }] },
+    { answers: [{ player: "PLYR-3", answer: "maybe", note: "Only if home by six" }], unclear: "Lena: yes" },
+  ],
+  "museum-entry": [
+    { title: "Bronze figure", dated: "said to be Roman", size: "about 12 cm", owner: "Greta Holm", source: "Bought by her grandfather in 1931, found in the attic in 1998", gaps: ["Where did your grandfather buy it?"] },
+    { title: "Map of the harbour", dated: "1889", owner: "Nils Berg and his brother Olaf", source: "Inherited from their mother in 2015", gaps: ["Does your brother agree?"] },
+  ],
+  "place-request": [
+    { title: "Birthday", who: "Ruth Falk", room: "ROOM-1", people: 60, type: "guest", missing: ["the hour"], reply: "Thank you. At what time would you like to begin and end?" },
+    { title: "Funeral service", who: "Lea Brandt", room: "ROOM-1", at: "2027-03-05T11:00", until: "2027-03-05T12:00", people: 30, type: "own", missing: [], reply: "We are sorry for your loss. We will look at the date and call you." },
+  ],
   "care-visit-note": [
     { summary: "Breakfast was made and the bed changed.", changes: "Mrs Lind only took two spoons, she says food tastes of nothing since Sunday.", not_done: ["Help with washing"] },
     { summary: "Breakfast, washing and plants.", not_done: [] }, { summary: "Breakfast and washing.", changes: "She has a blue mark on her arm and could not say how." },

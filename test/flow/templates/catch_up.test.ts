@@ -160,7 +160,7 @@ for (const [how, commits] of [["left open", false], ["ended by the builder", tru
       if (call === 1) return edit("a.txt", (t) => t.replace("two", "mine"))(request, call)
       writeFileSync(join(request.cwd, "a.txt"), "one\nHALF DONE\nthree\n")
       execFileSync("git", ["add", "a.txt"], { cwd: request.cwd })
-      if (commits) execFileSync("git", ["commit", "-q", "--no-edit"], { cwd: request.cwd })
+      if (commits && call === 2) execFileSync("git", ["commit", "-q", "--no-edit"], { cwd: request.cwd })
       return "BLOCKED: I do not know what they want"
     },
     review: meanwhile(project, { "a.txt": lines.replace("two", "theirs") }),

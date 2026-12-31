@@ -1,0 +1,20 @@
+# A use that comes round. Each of its dates is booked four weeks ahead, when the room is free.
+# openflow record new place-regular title="Choir" room=ROOM-1 first=2027-03-02T19:00 ends=21:00 every=week
+version: 1
+title: Regular uses
+prefix: PREG
+statuses:
+  - { id: running }
+  - { id: ended, done: true }
+fields:
+  room: { type: link, kind: place-room, required: true }
+  first: { type: string, title: First time, format: datetime, required: true }
+  ends: { type: string, title: "Ends at, with clearing up (21:00)", required: true }
+  every: { type: string, title: "Every (day, week, 2 weeks, month)", required: true }
+  until: { type: string, title: Last day, format: date }
+  type: { type: string, title: Whose it is, enum: [own, guest], default: own }
+  who: { type: string, title: Who asked for it, personal: true }
+  contact: { type: string, personal: true }
+  roles: { type: string, title: "Who has to serve (one task on each line)", format: multiline }
+  note: { type: string, title: What has to be set up, format: multiline }
+repeat: { from: first, every: every, until: until }

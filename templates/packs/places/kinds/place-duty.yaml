@@ -1,0 +1,15 @@
+# One task of one person at one booking: reading, music, opening the door.
+version: 1
+title: Duties
+prefix: PDTY
+personal: [body]
+keep_for: 365d
+statuses:
+  - { id: open, title: Nobody yet }
+  - { id: taken, done: true }
+  - { id: dropped, title: Not needed, done: true }
+fields:
+  booking: { type: link, kind: place-booking, required: true }
+  at: { type: string, title: Begins, format: datetime }
+  who: { type: string, personal: true }
+  of: { type: string, title: Booking and task }

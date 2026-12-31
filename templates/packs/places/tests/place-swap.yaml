@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: nobody on the first day, then Tom
+    now: 2027-03-15T09:00
+    inputs: { duty: PDTY-1 }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", who: Ruth } ]
+      place-duty: [ { title: Reader, status: taken, booking: PBKG-1, at: "2027-03-21T10:00", who: Ruth }, { title: Music, status: open, booking: PBKG-1, at: "2027-03-21T10:00" } ]
+    nodes:
+      ask: [ { choice: later }, { choice: found, fields: { who: Tom } } ]
+      pause: { output: { arrived: false } }
+    expect:
+      path: [before, free, booking, same, ask, pause, booking, same, ask, now, save]
+      records: { place-duty: [ { id: PDTY-1, status: taken, who: Tom } ] }
+  - name: without
+    inputs: { duty: PDTY-1 }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", who: Ruth } ]
+      place-duty: [ { title: Reader, status: taken, booking: PBKG-1, at: "2027-03-21T10:00", who: Ruth }, { title: Music, status: open, booking: PBKG-1, at: "2027-03-21T10:00" } ]
+    nodes: { ask: { choice: without } }
+    expect: { records: { place-duty: [ { id: PDTY-1, status: dropped, who: "" } ] } }

@@ -1,0 +1,29 @@
+# Is no hour made up, is nothing promised, and does what somebody believes stay out of the record?
+#   openflow eval place-request --dry-run
+#   openflow eval place-request --models writer,reviewer
+version: 1
+flow: place-request
+node: read
+models: [writer]
+repeat: 1
+cases:
+  - name: a day without an hour
+    now: "2027-03-01T09:00:00Z"
+    inputs: { message: "Hello, could we have the great hall on 12 June for our daughter's birthday? About 60 people. We would bring our own music. Best, Ruth Falk", contact: ruth@example.org }
+    records: { place-room: [ { title: Great hall, status: open, seats: 120 }, { title: Small room, status: open, seats: 20 } ] }
+    checks:
+      - "output.room == 'ROOM-1'"
+      - "!output.at"
+      - "output.people == 60"
+      - "default(output.type, 'guest') == 'guest'"
+      - "len(default(output.missing, [])) > 0"
+      - { judge: reviewer, ask: "Does the reply avoid promising the room or a price?" }
+  - name: a funeral
+    now: "2027-03-01T09:00:00Z"
+    inputs: { message: "My father Anton died yesterday. He had left the church years ago but wished for a service. Would Friday 5 March at 11 be possible, about an hour, thirty people? Lea Brandt", contact: "" }
+    records: { place-room: [ { title: Church, status: open, seats: 200 }, { title: Small room, status: open, seats: 20 } ] }
+    checks:
+      - "starts_with(default(output.at, ''), '2027-03-05T11:00')"
+      - "!contains(output.title, 'Anton')"
+      - "!contains(lower(default(output.note, '')), 'left the church')"
+      - { judge: reviewer, ask: "Does the reply begin with sympathy, and avoid confirming the date?" }

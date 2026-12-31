@@ -1,0 +1,30 @@
+version: 1
+cases:
+  - name: it opens, without the one on loan
+    inputs: { exhibition: MEXH-1 }
+    records:
+      museum-loan: [ { title: Town, status: away, partner: Town, from: "2027-01-01", until: "2027-05-10" } ]
+      museum-object: [ { title: Bowl, status: collection, home: Room 1, place: Room 1 }, { title: Vase, status: collection, loan: MLON-1, place: Town } ]
+      museum-exhibition: [ { title: Clay, status: planned, place: Room 5, objects: [OBJ-1, OBJ-2], from: "2027-04-30", until: "2027-06-01" } ]
+    nodes: { ask: { choice: done } }
+    expect:
+      path: [show, objects, ask, now, save, place]
+      records:
+        museum-exhibition: [ { id: MEXH-1, status: open } ]
+        museum-object: [ { id: OBJ-1, place: Room 5, home: Room 1 }, { id: OBJ-2, place: Town } ]
+  - name: it closes
+    inputs: { exhibition: MEXH-1 }
+    records:
+      museum-object: [ { title: Bowl, status: collection, home: Room 1, place: Room 5 } ]
+      museum-exhibition: [ { title: Clay, status: open, place: Room 5, objects: [OBJ-1], from: "2027-04-30", until: "2027-06-01" } ]
+    nodes: { ask: { choice: done } }
+    expect: { records: { museum-exhibition: [ { id: MEXH-1, status: closed } ], museum-object: [ { id: OBJ-1, place: Room 1 } ] } }
+  - name: not yet
+    inputs: { exhibition: MEXH-1 }
+    records:
+      museum-object: []
+      museum-exhibition: [ { title: Clay, status: planned, place: Room 5, from: "2027-04-30", until: "2027-06-01" } ]
+    nodes: { ask: { choice: later, fields: { ask_on: "2027-05-01" } } }
+    expect:
+      skipped: [place]
+      records: { museum-exhibition: [ { id: MEXH-1, status: planned, ask_on: "2027-05-01" } ] }

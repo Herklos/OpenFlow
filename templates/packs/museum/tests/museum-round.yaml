@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: the longest unseen first, one is missing, one was not looked for
+    now: 2027-05-01T08:00
+    inputs: { many: 3, owner: Ana }
+    records:
+      museum-object: [ { title: Bowl, status: collection, seen_on: "2025-01-01", place: Room 1 }, { title: Vase, status: collection, seen_on: "2027-01-01" }, { title: Clock, status: collection, seen_on: "2026-01-01" }, { title: Map, status: collection }, { title: Lost, status: collection, missing_since: "2027-01-01" } ]
+      task: []
+    nodes: { ask: { choice: done, fields: { objects: [ { id: OBJ-4, title: Map, there: "yes" }, { id: OBJ-1, title: Bowl, there: "no" }, { id: OBJ-3, title: Clock }, { id: OBJ-2, title: Vase, there: "no" } ] } } }
+    expect:
+      path: [never, longest, pick, ask, seen, missing, search]
+      outputs: { missing: 1 }
+      records:
+        museum-object: [ { id: OBJ-1, missing_since: "2027-05-01" }, { id: OBJ-2, seen_on: "2027-01-01" }, { id: OBJ-3, seen_on: "2026-01-01" }, { id: OBJ-4, seen_on: "2027-05-01" } ]
+        task: [ { id: TASK-1, title: Find OBJ-1 Bowl, owner: Ana, due: "2027-05-08" } ]
+  - name: an empty collection
+    records: { museum-object: [] }
+    expect: { skipped: [ask] }

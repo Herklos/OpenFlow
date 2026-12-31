@@ -1,0 +1,52 @@
+version: 1
+title: Count a collection
+description: Two people count the money, one after the other, and neither is shown the other's sum. When the sums differ, both count again. Where the config names people, the second cannot be the first.
+inputs:
+  purpose: { type: string, title: What it was collected for, required: true }
+  "on": { type: string, title: Collected on, format: date, description: Empty is today }
+  currency: { type: string, default: EUR }
+nodes:
+  first:
+    type: human
+    phone: false
+    prompt: |
+      {{ nodes.compare.output.same == false ? 'THE TWO COUNTS DIFFERED. Count again, from the beginning.' : '' }}
+      First count of the collection for {{ inputs.purpose }}. Do not tell the second person your sum.
+    fields:
+      amount: { type: number, title: Your sum, min: 0 }
+    options:
+      - { id: counted, label: I counted it, requires: [amount] }
+  second:
+    type: human
+    phone: false
+    except: "{{ nodes.first.output.by }}"
+    prompt: |
+      Second count of the collection for {{ inputs.purpose }}, by somebody else, not of the same household. Count without knowing the first sum.
+    fields:
+      amount: { type: number, title: Your sum, min: 0 }
+    options:
+      - { id: counted, label: I counted it, requires: [amount] }
+  compare: { type: set, values: { same: "{{ nodes.first.output.fields.amount == nodes.second.output.fields.amount }}" } }
+  save:
+    type: record
+    action: create
+    kind: place-collection
+    join: any
+    fields:
+      title: "{{ inputs.purpose }}, {{ day(or(inputs.on, today())) }}"
+      status: "{{ nodes.compare.output.same ? 'counted' : 'differs' }}"
+      "on": "{{ or(inputs.on, today()) }}"
+      purpose: "{{ inputs.purpose }}"
+      amount: "{{ nodes.first.output.fields.amount }}"
+      second: "{{ nodes.second.output.fields.amount }}"
+      currency: "{{ upper(inputs.currency) }}"
+      first_by: "{{ nodes.first.output.by }}"
+      second_by: "{{ nodes.second.output.by }}"
+edges:
+  - first -> second -> compare
+  - { from: compare, to: save, when: output.same }
+  - { from: compare, to: first, when: "!output.same", loop: { max: 2 } }
+  - { from: compare, to: save, on: exhausted }
+outputs:
+  collection: nodes.save.output.id
+  same: nodes.compare.output.same

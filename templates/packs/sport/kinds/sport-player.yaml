@@ -1,0 +1,21 @@
+# Say only that somebody must not play and until when. Keep diagnoses and doctors' letters out.
+# openflow record new sport-player name="Player name" team=TEAM-1 member=AMEM-4 licence_until=2027-06-30 contact="phone"
+version: 1
+title: Players
+prefix: PLYR
+title_field: name
+personal: [title, body]
+keep_for: 1095d   # set your own period, counted from when a player left
+after: status
+statuses:
+  - { id: available, title: May play }
+  - { id: paused, title: Must not play }
+  - { id: left, title: Has left, done: true }
+fields:
+  name: { type: string, required: true, personal: true }
+  team: { type: link, kind: sport-team }
+  member: { type: link, kind: association-member, title: Member }
+  contact: { type: string, title: "How to reach them, or a parent", personal: true }
+  licence_until: { type: string, title: Licence valid until, format: date }
+  why: { type: string, title: Why not, enum: [injury, head injury, suspension, other], personal: true }
+  pause_until: { type: string, title: Ask again on, format: date }

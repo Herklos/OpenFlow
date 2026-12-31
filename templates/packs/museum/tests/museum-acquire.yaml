@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: put off, a number that is taken, then taken in
+    inputs: { object: OBJ-1 }
+    records: { museum-object: [ { title: Bronze figure, status: entered, owner: Greta Holm }, { title: Bowl, status: collection, number: "2027.1" } ] }
+    nodes:
+      ask: [ { choice: later }, { choice: take, fields: { number: "2027.1 ", home: Room 2, proof: Deed in folder 7 } }, { choice: take, fields: { number: "2027.2", home: Room 2, proof: Deed in folder 7 } } ]
+      wait: { output: { arrived: false } }
+    expect:
+      path: [object, ask, wait, object, ask, now, taken, ask, now, taken, take]
+      records: { museum-object: [ { id: OBJ-1, status: collection, number: "2027.2", home: Room 2, proof: Deed in folder 7 } ] }
+  - name: it goes back
+    inputs: { object: OBJ-1 }
+    records: { museum-object: [ { title: Bronze figure, status: entered, owner: Greta Holm } ] }
+    nodes: { ask: { choice: back, fields: { reason: Nobody knows where it was dug up } } }
+    expect:
+      skipped: [taken, take]
+      records: { museum-object: [ { id: OBJ-1, status: gone, reason: Nobody knows where it was dug up } ] }
+  - name: from the letter to the collection
+    change: { museum-object: { title: Clock, status: entered, owner: Nils Berg } }
+    nodes: { ask: { choice: take, fields: { number: "2027.3", home: Hall, proof: Deed } } }
+    expect: { records: { museum-object: [ { id: OBJ-1, status: collection } ] } }

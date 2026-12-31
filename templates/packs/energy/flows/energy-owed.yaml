@@ -1,0 +1,19 @@
+version: 1
+title: Statements that are missing
+description: Each Monday, ask about every month that ended more than 45 days ago without a statement, and every objection that got no answer for a month.
+inputs:
+  days: { type: number, title: Days after the end of a month, default: 45, min: 1 }
+triggers:
+  # A question nobody has answered yet does not hold back the next Monday; `once` leaves it out there.
+  - { type: schedule, cron: "0 9 * * 1", while_waiting: start }
+nodes:
+  late: { type: record, action: find, kind: energy-month, where: "(record.status == 'metered' && add_days(add_months(record.month, 1), inputs.days) <= today() || record.status == 'disputed') && (!record.chased_on || record.chased_on <= add_days(today(), -30))", sort: month, limit: 1000 }
+  each:
+    type: flow
+    flow: energy-chase
+    for_each: { items: nodes.late.output, once: "item.id + ' ' + item.status + ' ' + or(item.fields.chased_on, '') + ' ' + slice(today(), 0, 7)", max_parallel: 100, on_error: continue }
+    inputs: { month: "{{ item.id }}" }
+edges:
+  - { from: late, to: each, when: "len(output) > 0" }
+outputs:
+  late: len(nodes.late.output)

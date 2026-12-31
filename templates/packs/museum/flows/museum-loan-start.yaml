@@ -1,0 +1,53 @@
+version: 1
+title: A loan starts
+description: Look over each object that has not been looked over in the last month, then say that the objects left. For a loan to us they are looked over when they arrive.
+inputs:
+  loan: { type: string, title: Loan, kind: museum-loan, when: "record.status == 'agreed'", required: true }
+one_at_a_time: { key: "{{ inputs.loan }}", else: skip }
+nodes:
+  loan: { type: record, action: get, kind: museum-loan, record: "{{ inputs.loan }}", required: true }
+  stale: { type: record, action: find, kind: museum-object, where: "nodes.loan.output.fields.direction != 'in' && record.id in or(nodes.loan.output.fields.objects, []) && (!record.state_on || record.state_on < add_days(today(), -30))", sort: number, limit: 200 }
+  before: { type: flow, flow: museum-condition, for_each: { items: nodes.stale.output, max_parallel: 20 }, inputs: { object: "{{ item.id }}", loan: "{{ inputs.loan }}", why: Before the loan } }
+  objects: { type: record, action: find, kind: museum-object, where: "record.id in or(nodes.loan.output.fields.objects, [])", sort: number, limit: 200, join: any }
+  ask:
+    type: human
+    due: "{{ nodes.loan.output.fields.from }}"
+    prompt: |
+      {{ inputs.loan }}, {{ nodes.loan.output.fields.partner }}, from {{ day(nodes.loan.output.fields.from) }}: {{ nodes.loan.output.fields.direction == 'in' ? 'have the objects arrived?' : 'have the objects left?' }}
+      Insured for {{ or(money(nodes.loan.output.fields.insured, or(nodes.loan.output.fields.currency, 'EUR')), 'nothing on the record') }}. {{ nodes.loan.output.fields.terms }}
+
+      {{ or(lines(nodes.objects.output, '- {id} {fields.number|} {title}: {fields.state|STATE NOT KNOWN}, looked over {fields.state_on:date}'), 'No objects on the loan') }}
+    fields:
+      who: { type: string, title: Who took them over and signed }
+      ask_on: { type: string, title: Ask me again on, format: date, default: "{{ add_days(today(), 1) }}" }
+    options:
+      - { id: started, label: "Yes, and the receipt is signed", requires: [who] }
+      - { id: later, label: Not yet, requires: [ask_on], recommended: true }
+  now: { type: record, action: get, kind: museum-loan, record: "{{ inputs.loan }}", required: true }
+  later: { type: record, action: update, kind: museum-loan, record: "{{ inputs.loan }}", fields: { ask_on: "{{ nodes.ask.output.fields.ask_on }}" } }
+  save: { type: record, action: update, kind: museum-loan, record: "{{ inputs.loan }}", fields: { status: away, ask_on: "" } }
+  note: { type: record, action: note, kind: museum-loan, record: "{{ inputs.loan }}", text: "Handed over: {{ nodes.ask.output.fields.who }}" }
+  place:
+    type: record
+    action: update
+    kind: museum-object
+    for_each: { items: nodes.objects.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields:
+      loan: "{{ inputs.loan }}"
+      status: "{{ nodes.loan.output.fields.direction == 'in' ? 'borrowed' : null }}"
+      place: "{{ nodes.loan.output.fields.direction == 'in' ? null : nodes.loan.output.fields.partner }}"
+      seen_on: "{{ today() }}"
+  after: { type: flow, flow: museum-condition, for_each: { items: nodes.objects.output, max_parallel: 20 }, inputs: { object: "{{ item.id }}", loan: "{{ inputs.loan }}", why: On arrival } }
+edges:
+  - loan -> stale
+  - { from: stale, to: before, when: "len(output) > 0" }
+  - { from: stale, to: objects, when: "len(output) == 0" }
+  - before -> objects
+  - objects -> ask -> now
+  - { from: now, to: later, when: "output.status == 'agreed' && nodes.ask.output.choice == 'later'" }
+  - { from: now, to: save, when: "output.status == 'agreed' && nodes.ask.output.choice == 'started'" }
+  - save -> note -> place
+  - { from: place, to: after, when: "nodes.loan.output.fields.direction == 'in' && len(output) > 0" }
+outputs:
+  choice: nodes.ask.output.choice

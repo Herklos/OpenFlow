@@ -1,0 +1,46 @@
+version: 1
+title: An exhibition opens or closes
+description: Ask whether the objects are in the room, or back at their usual places, and write down where they are.
+inputs:
+  exhibition: { type: string, title: Exhibition, kind: museum-exhibition, when: "record.status == 'planned' || record.status == 'open'", required: true }
+one_at_a_time: { key: "{{ inputs.exhibition }}", else: skip }
+nodes:
+  show: { type: record, action: get, kind: museum-exhibition, record: "{{ inputs.exhibition }}", required: true }
+  # What is on loan by now, or has left, is not moved.
+  objects: { type: record, action: find, kind: museum-object, where: "record.id in or(nodes.show.output.fields.objects, []) && record.status != 'gone' && (!record.loan || record.status == 'borrowed')", sort: number, limit: 1000 }
+  ask:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.show.output.title }}, {{ day(nodes.show.output.fields.from) }} to {{ day(nodes.show.output.fields.until) }}: {{ nodes.show.output.status == 'planned' ? 'is every object in ' + nodes.show.output.fields.place + '?' : 'it is over. Is every object back at its usual place?' }}
+      {{ len(nodes.objects.output) < len(or(nodes.show.output.fields.objects, [])) ? 'NOT HERE: ' + join(difference(nodes.show.output.fields.objects, pluck(nodes.objects.output, 'id')), ', ') : '' }}
+
+      {{ lines(nodes.objects.output, '- {id} {fields.number|} {title}: {fields.place|no place}, usual place: {fields.home|none on the record}') }}
+    fields:
+      ask_on: { type: string, title: Ask me again on, format: date, default: "{{ add_days(today(), 1) }}" }
+    options:
+      - { id: done, label: "Yes, all of them" }
+      - { id: later, label: Not yet, requires: [ask_on], recommended: true }
+      - { id: dropped, label: The exhibition does not take place, when: "nodes.show.output.status == 'planned'" }
+  now: { type: record, action: get, kind: museum-exhibition, record: "{{ inputs.exhibition }}", required: true }
+  save:
+    type: record
+    action: update
+    kind: museum-exhibition
+    record: "{{ inputs.exhibition }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'later' ? null : nodes.ask.output.choice == 'dropped' ? 'dropped' : nodes.show.output.status == 'planned' ? 'open' : 'closed' }}"
+      ask_on: "{{ nodes.ask.output.choice == 'later' ? nodes.ask.output.fields.ask_on : '' }}"
+  place:
+    type: record
+    action: update
+    kind: museum-object
+    for_each: { items: nodes.objects.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { place: "{{ nodes.show.output.status == 'planned' ? nodes.show.output.fields.place : or(item.fields.home, 'Back from ' + nodes.show.output.title + ', no place yet') }}", seen_on: "{{ today() }}", missing_since: "" }
+edges:
+  - show -> objects -> ask -> now
+  - { from: now, to: save, when: "output.status == nodes.show.output.status" }
+  - { from: save, to: place, when: "nodes.ask.output.choice == 'done'" }
+outputs:
+  choice: nodes.ask.output.choice

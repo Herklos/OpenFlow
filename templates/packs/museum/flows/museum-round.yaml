@@ -1,0 +1,53 @@
+version: 1
+title: Is everything in its place
+description: On the 1st of each month, take the objects that nobody has seen for the longest time and ask whether they are where the record says. For one that is not found a task is made.
+inputs:
+  many: { type: number, title: How many objects, default: 20, min: 1, max: 200 }
+  owner: { type: string, title: Who looks for what is missing, default: "" }
+triggers:
+  # One list at a time: until it is answered, the next would show the same objects.
+  - { type: schedule, cron: "0 8 1 * *" }
+nodes:
+  never: { type: record, action: find, kind: museum-object, where: "(record.status == 'collection' || record.status == 'borrowed') && (!record.loan || record.status == 'borrowed') && !record.missing_since && !record.seen_on", sort: number, limit: 200 }
+  longest: { type: record, action: find, kind: museum-object, where: "(record.status == 'collection' || record.status == 'borrowed') && (!record.loan || record.status == 'borrowed') && !record.missing_since && record.seen_on", sort: seen_on, limit: 200 }
+  pick: { type: set, values: { objects: "{{ slice(concat(nodes.never.output, nodes.longest.output), 0, inputs.many) }}" } }
+  ask:
+    type: human
+    due: 14d
+    prompt: |
+      Go and look. Say for each whether it is where the record says; leave empty what you did not look for.
+
+      {{ lines(nodes.pick.output.objects, '- {id} {fields.number|} {title}: {fields.place|NO PLACE ON THE RECORD}, last seen {fields.seen_on:date}') }}
+    fields:
+      objects: { type: table, title: Objects, columns: { id: string, title: string, there: { type: string, title: Is there, enum: ["yes", "no"] } }, default: "{{ nodes.pick.output.objects }}" }
+    options:
+      - { id: done, label: Keep what I found, requires: [objects] }
+      - { id: later, label: Not this month, recommended: true }
+  seen:
+    type: record
+    action: update
+    kind: museum-object
+    for_each: { items: nodes.ask.output.fields.objects, when: "item.there == 'yes' && item.id in pluck(nodes.pick.output.objects, 'id')", max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { seen_on: "{{ today() }}" }
+  missing:
+    type: record
+    action: update
+    kind: museum-object
+    for_each: { items: nodes.ask.output.fields.objects, when: "item.there == 'no' && item.id in pluck(nodes.pick.output.objects, 'id')", max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { missing_since: "{{ today() }}" }
+  search:
+    type: record
+    action: create
+    kind: task
+    for_each: { items: nodes.missing.output, when: "item != null", max_parallel: 1 }
+    fields: { title: "Find {{ item.id }} {{ item.title }}", owner: "{{ inputs.owner }}", due: "{{ add_days(today(), 7) }}", priority: high }
+    body: "Not found at {{ or(item.fields.place, 'its place') }}, last seen {{ or(day(item.fields.seen_on), 'never') }}. Once it is found, write its place down with museum-move."
+edges:
+  - never -> longest -> pick
+  - { from: pick, to: ask, when: "len(output.objects) > 0" }
+  - { from: ask, to: seen, when: "output.choice == 'done'" }
+  - seen -> missing -> search
+outputs:
+  missing: count(nodes.search.output, 'kind', 'task')

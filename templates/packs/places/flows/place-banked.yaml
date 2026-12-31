@@ -1,0 +1,35 @@
+version: 1
+title: Is it in the bank
+description: Hold the bank slip against what was counted. Where the config names people, neither of the two who counted can answer.
+inputs:
+  collection: { type: string, title: Collection, kind: place-collection, when: "record.status != 'banked'", required: true }
+one_at_a_time: { key: "{{ inputs.collection }}", else: skip }
+nodes:
+  collection: { type: record, action: get, kind: place-collection, record: "{{ inputs.collection }}", required: true }
+  ask:
+    type: human
+    except: "{{ or(nodes.collection.output.fields.first_by, '') }}, {{ or(nodes.collection.output.fields.second_by, '') }}"
+    due: 5d
+    prompt: |
+      {{ nodes.check.output.differs ? 'NOT SAVED: the slip does not show what was counted. Say why.' : '' }}
+      {{ inputs.collection }} {{ nodes.collection.output.title }}: counted {{ money(nodes.collection.output.fields.amount, or(nodes.collection.output.fields.currency, 'EUR')) }} by {{ or(nodes.collection.output.fields.first_by, '?') }} and {{ or(nodes.collection.output.fields.second_by, '?') }}.
+      {{ nodes.collection.output.status == 'differs' ? 'THE SECOND COUNT WAS ' + money(nodes.collection.output.fields.second, or(nodes.collection.output.fields.currency, 'EUR')) + '.' : '' }}
+      Read the sum off the bank slip or statement, not off this page.
+    fields:
+      banked: { type: number, title: Sum on the bank slip, min: 0, default: "{{ nodes.ask.output.fields.banked }}" }
+      banked_on: { type: string, title: Banked on, format: date, default: "{{ nodes.ask.output.fields.banked_on }}" }
+      why: { type: string, title: Why it differs, format: multiline }
+    options:
+      - { id: banked, label: It is in the bank, requires: [banked, banked_on] }
+      - { id: later, label: "Not yet: ask me next Monday", recommended: true }
+  now: { type: record, action: get, kind: place-collection, record: "{{ inputs.collection }}", required: true }
+  check: { type: set, values: { differs: "{{ (nodes.now.output.status == 'differs' || nodes.ask.output.fields.banked != nodes.now.output.fields.amount) && !nodes.ask.output.fields.why }}" } }
+  save: { type: record, action: update, kind: place-collection, record: "{{ inputs.collection }}", fields: { status: banked, banked: "{{ nodes.ask.output.fields.banked }}", banked_on: "{{ nodes.ask.output.fields.banked_on }}", why: "{{ or(nodes.ask.output.fields.why, null) }}" } }
+edges:
+  - collection -> ask
+  - { from: ask, to: now, when: "output.choice == 'banked'" }
+  - { from: now, to: check, when: "output.status != 'banked'" }
+  - { from: check, to: ask, when: output.differs, loop: { max: 20 } }
+  - { from: check, to: save, when: "!output.differs" }
+outputs:
+  choice: nodes.ask.output.choice

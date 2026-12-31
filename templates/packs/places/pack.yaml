@@ -1,0 +1,8 @@
+name: places
+version: "1.0.0"
+title: Places of worship and culture
+description: Rooms that are never given twice, services, concerts and private bookings in one calendar, who serves at each, what has to be ready for a ceremony, and collections counted twice. A person confirms every booking and sends every message. It records nobody's faith and no donor.
+field: religious and cultural places
+needs_kinds: [task]
+needs:
+  models: [writer]

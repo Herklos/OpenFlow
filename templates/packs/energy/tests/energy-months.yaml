@@ -1,0 +1,11 @@
+version: 1
+cases:
+  - name: the last month, for the plants in operation
+    now: 2027-04-05T08:00
+    records: { energy-plant: [ { title: Barn roof, status: running, meter: "1" }, { title: Weir, status: running, meter: "2" }, { title: Old, status: gone, meter: "3" } ] }
+    expect:
+      path: [month, plants, each]
+      outputs: { plants: 2 }
+  - name: no plant
+    records: { energy-plant: [] }
+    expect: { skipped: [each] }

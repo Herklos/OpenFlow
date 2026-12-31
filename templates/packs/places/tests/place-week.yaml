@@ -1,0 +1,14 @@
+version: 1
+cases:
+  - name: the next seven days
+    now: 2027-03-19T09:00
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Concert, status: confirmed, room: ROOM-1, at: "2027-03-20T18:00", until: "2027-03-20T22:00", who: Ruth, contact: 555 0101, people: 60 }, { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-27T10:00", until: "2027-03-27T12:00" }, { title: Off, status: cancelled, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00" } ]
+      place-duty: [ { title: Door, status: open, booking: PBKG-1, at: "2027-03-20T18:00" } ]
+    expect:
+      path: [day, bookings, rooms, duties, sheet, tell]
+      outputs: { bookings: 1 }
+  - name: nothing happens
+    records: { place-booking: [] }
+    expect: { skipped: [sheet, tell] }

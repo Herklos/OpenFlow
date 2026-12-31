@@ -1,0 +1,39 @@
+version: 1
+cases:
+  - name: enough, and nothing is asked
+    inputs: { plant: PLNT-1, month: "2027-02-01" }
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "1", least_percent: 85 } ]
+      energy-month: [ { title: Feb, status: planned, plant: PLNT-1, month: "2027-02-01", expected: 100, date_of: "PLNT-1 2027-02" } ]
+      energy-stop: []
+    nodes:
+      days: { output: [ { fields: { kwh: 40.1 } }, { fields: { kwh: 50.2 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } }, { fields: { kwh: 0 } } ] }
+    expect:
+      skipped: [look]
+      records: { energy-month: [ { id: EMON-1, status: metered, metered: 90.3, days_missing: 0 } ] }
+  - name: too little, and somebody looks at the plant
+    now: 2027-04-05T08:00
+    inputs: { plant: PLNT-1, month: "2027-03-17" }
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "1" } ]
+      energy-day: [ { title: a, plant: PLNT-1, "on": "2027-03-01", kwh: 10 }, { title: b, plant: PLNT-1, "on": "2027-03-31", kwh: 5 }, { title: c, plant: PLNT-1, "on": "2027-04-01", kwh: 99 } ]
+      energy-stop: [ { title: s, status: over, plant: PLNT-1, from: "2027-02-27", until: "2027-03-02", cause: grid } ]
+      energy-month: [ { title: March, status: planned, plant: PLNT-1, month: "2027-03-01", expected: 900, date_of: "PLNT-1 2027-03" } ]
+      task: []
+    nodes: { look: { choice: task, fields: { task: Look at the inverter, owner: Ana, due: "2027-04-12" } } }
+    expect:
+      path: [save, look, task, noted]
+      records:
+        energy-month: [ { id: EMON-1, metered: 15, days_missing: 29, status: metered } ]
+        task: [ { id: TASK-1, title: Look at the inverter, owner: Ana, due: "2027-04-12" } ]
+  - name: explained, on a month that was settled already
+    inputs: { plant: PLNT-1, month: "2027-03-01" }
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "1" } ]
+      energy-day: []
+      energy-stop: []
+      energy-month: [ { title: March, status: settled, plant: PLNT-1, month: "2027-03-01", date_of: "PLNT-1 2027-03" } ]
+    nodes: { look: { choice: known, fields: { why: Snow, expected: 400 } } }
+    expect:
+      skipped: [task]
+      records: { energy-month: [ { id: EMON-1, status: settled, why: Snow, expected: 400 } ] }

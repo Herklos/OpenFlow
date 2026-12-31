@@ -1,0 +1,88 @@
+version: 1
+title: Pick the squad
+description: Shows who can play, who has not answered and who must not. A squad with a player who must not play, or whose licence has run out, is refused. The sheet is written to out/sport/.
+inputs:
+  match: { type: string, title: Match, kind: sport-match, when: "record.status == 'asked' || record.status == 'picked'", required: true }
+triggers:
+  # A player was taken out of a squad that was picked.
+  - { type: record, kind: sport-match, when: "record.status == 'asked' && len(or(record.squad, [])) > 0", inputs: { match: "{{ record.id }}" } }
+one_at_a_time: { key: "{{ inputs.match }}", else: skip }
+nodes:
+  match: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
+  team: { type: record, action: get, kind: sport-team, record: "{{ nodes.match.output.fields.team }}", required: true }
+  # Players of other teams may help out, so all who may play are looked at.
+  allowed: { type: record, action: find, kind: sport-player, where: "record.status == 'available' && (!record.licence_until || record.licence_until >= date(nodes.match.output.fields.at))", sort: name, limit: 5000 }
+  barred: { type: record, action: find, kind: sport-player, where: "record.team == nodes.team.output.id && record.status != 'left' && !(record.id in pluck(nodes.allowed.output, 'id'))", sort: name, limit: 200 }
+  # Whoever said yes and was hurt since is shown below, not among those who can play.
+  answers: { type: record, action: find, kind: sport-answer, where: "record.match == inputs.match && !(record.player in pluck(nodes.barred.output, 'id'))", limit: 200 }
+  ask:
+    type: human
+    due: "{{ nodes.match.output.fields.at }}"
+    prompt: |
+      {{ nodes.check.output.wrong ? 'NOT SAVED. These must not play, have no valid licence, or are no player: ' + nodes.check.output.wrong : '' }}
+      {{ nodes.check.output.many ? 'NOT SAVED. More players than the ' + nodes.team.output.fields.most + ' allowed on the sheet.' : '' }}
+      {{ nodes.match.output.title }}, {{ format_date(nodes.match.output.fields.at, 'EEEE d MMMM [at] HH:mm') }}, {{ or(nodes.match.output.fields.place, 'no place yet') }}. Needed: {{ or(nodes.team.output.fields.least, '?') }}, allowed: {{ or(nodes.team.output.fields.most, '?') }}. Coach: {{ or(nodes.team.output.fields.coach, 'nobody on the record') }}
+
+      Can play:
+      {{ or(lines(where(nodes.answers.output, 'status', 'yes'), '- {fields.player} {title}. {fields.note|}'), 'nobody said yes') }}
+
+      Perhaps, or no answer:
+      {{ or(lines(concat(where(nodes.answers.output, 'status', 'maybe'), where(nodes.answers.output, 'status', 'open')), '- {fields.player} {title}'), 'nobody') }}
+
+      Must not play, or the licence has run out by then:
+      {{ or(lines(nodes.barred.output, '- {id} {title}, licence until {fields.licence_until:date}'), 'nobody') }}
+    fields:
+      squad: { type: string, title: "Squad (record ids with a comma between)", default: "{{ join(or(nodes.check.output.ids, nodes.match.output.fields.squad, pluck(where(nodes.answers.output, 'status', 'yes'), 'fields.player')), ', ') }}" }
+      reason: { type: string, title: Why there is no match }
+    options:
+      - { id: pick, label: This is the squad, requires: [squad] }
+      - { id: cancel, label: "No match: I tell the others", requires: [reason] }
+      - { id: later, label: "Not yet: ask me tomorrow", recommended: true }
+  # Read again: somebody may have been hurt or suspended while the question was open.
+  current: { type: record, action: find, kind: sport-player, where: "record.status == 'available' && (!record.licence_until || record.licence_until >= date(nodes.match.output.fields.at))", limit: 5000 }
+  check:
+    type: set
+    values:
+      ids: "{{ unique(split(replace(replace(upper(nodes.ask.output.fields.squad), ' ', ''), ';', ','), ',')) }}"
+      wrong: "{{ join(difference(unique(split(replace(replace(upper(nodes.ask.output.fields.squad), ' ', ''), ';', ','), ',')), pluck(nodes.current.output, 'id')), ', ') }}"
+      many: "{{ nodes.team.output.fields.most != null && len(unique(split(replace(replace(upper(nodes.ask.output.fields.squad), ' ', ''), ';', ','), ','))) > nodes.team.output.fields.most }}"
+  few:
+    type: human
+    due: 4h
+    prompt: |
+      {{ nodes.match.output.title }}: {{ len(nodes.check.output.ids) }} players, and {{ nodes.team.output.fields.least }} are needed.
+    options:
+      - { id: again, label: Pick again, recommended: true }
+      - { id: keep, label: Play with these }
+  # The match may have been moved or called off while a question was open.
+  now: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
+  save: { type: record, action: update, kind: sport-match, record: "{{ inputs.match }}", fields: { status: picked, squad: "{{ nodes.check.output.ids }}" } }
+  squad: { type: record, action: find, kind: sport-player, where: "record.id in nodes.check.output.ids", sort: name, limit: 200 }
+  sheet:
+    type: file
+    action: write
+    path: "out/sport/{{ inputs.match }}.md"
+    content: |
+      # {{ nodes.match.output.title }}
+
+      {{ format_date(nodes.match.output.fields.at, 'EEEE d MMMM yyyy, HH:mm') }}, {{ or(nodes.match.output.fields.place, 'no place yet') }}. {{ nodes.match.output.fields.ref ? 'Match ' + nodes.match.output.fields.ref : '' }}
+
+      {{ lines(nodes.squad.output, '- {title}') }}
+  cancel: { type: record, action: update, kind: sport-match, record: "{{ inputs.match }}", fields: { status: cancelled, reason: "{{ nodes.ask.output.fields.reason }}" } }
+edges:
+  - match -> team -> allowed -> barred -> answers -> ask
+  - { from: ask, to: current, when: "output.choice == 'pick'" }
+  - current -> check
+  - { from: check, to: ask, when: "output.wrong || output.many", loop: { max: 20 } }
+  - { from: check, to: few, when: "!output.wrong && !output.many && nodes.few.output.choice != 'keep' && nodes.team.output.fields.least != null && len(output.ids) < nodes.team.output.fields.least" }
+  - { from: check, to: now, when: "!output.wrong && !output.many && (nodes.few.output.choice == 'keep' || nodes.team.output.fields.least == null || len(output.ids) >= nodes.team.output.fields.least)" }
+  - { from: few, to: ask, when: "output.choice == 'again'", loop: { max: 20 } }
+  - { from: few, to: current, when: "output.choice == 'keep'", loop: { max: 20 } }
+  - save -> squad -> sheet
+  - { from: ask, to: now, when: "output.choice == 'cancel'" }
+  - { from: now, to: save, when: "nodes.ask.output.choice == 'pick' && output.status in ['asked', 'picked'] && output.fields.at == nodes.match.output.fields.at" }
+  - { from: now, to: cancel, when: "nodes.ask.output.choice == 'cancel' && output.status in ['asked', 'picked'] && output.fields.at == nodes.match.output.fields.at" }
+  - { from: now, to: match, when: "output.status in ['asked', 'picked'] && output.fields.at != nodes.match.output.fields.at", loop: { max: 20 } }
+outputs:
+  choice: nodes.ask.output.choice
+  sheet: nodes.sheet.output.path

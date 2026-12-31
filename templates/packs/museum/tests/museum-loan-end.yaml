@@ -1,0 +1,29 @@
+version: 1
+cases:
+  - name: back, and to its usual place
+    inputs: { loan: MLON-1 }
+    records:
+      museum-object: [ { title: Bowl, status: collection, home: Room 1, place: Town museum } ]
+      museum-loan: [ { title: Town, status: away, partner: Town museum, objects: [OBJ-1], from: "2027-01-01", until: "2027-05-10" } ]
+    nodes: { ask: { choice: back } }
+    expect:
+      path: [loan, objects, ask, now, save, place, look]
+      records:
+        museum-loan: [ { id: MLON-1, status: returned } ]
+        museum-object: [ { id: OBJ-1, status: collection, place: Room 1, loan: null } ]
+  - name: a borrowed one leaves us
+    inputs: { loan: MLON-1 }
+    records:
+      museum-object: [ { title: Mask, status: borrowed, place: Room 5 } ]
+      museum-loan: [ { title: Mask, status: away, direction: in, partner: Town museum, objects: [OBJ-1], from: "2027-01-01", until: "2027-05-10" } ]
+    nodes: { ask: { choice: back } }
+    expect: { records: { museum-object: [ { id: OBJ-1, status: gone, place: Town museum, reason: The loan ended } ] } }
+  - name: longer
+    inputs: { loan: MLON-1 }
+    records:
+      museum-object: []
+      museum-loan: [ { title: Town, status: away, partner: Town museum, from: "2027-01-01", until: "2027-05-10", ask_on: "2027-05-01" } ]
+    nodes: { ask: { choice: longer, fields: { until: "2027-08-10" } } }
+    expect:
+      skipped: [save, place, look]
+      records: { museum-loan: [ { id: MLON-1, status: away, until: "2027-08-10", ask_on: null } ] }

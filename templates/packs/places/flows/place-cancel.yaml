@@ -1,0 +1,26 @@
+version: 1
+title: A booking is cancelled
+description: Give the room free and drop its tasks. You get the list of everybody who has to be told.
+inputs:
+  booking: { type: string, title: Booking, kind: place-booking, when: "record.status == 'confirmed'", required: true }
+  reason: { type: string, title: Why, required: true, personal: true }
+nodes:
+  booking: { type: record, action: get, kind: place-booking, record: "{{ inputs.booking }}", required: true }
+  cancel: { type: record, action: update, kind: place-booking, record: "{{ inputs.booking }}", fields: { status: cancelled, reason: "{{ inputs.reason }}" } }
+  duties: { type: record, action: find, kind: place-duty, where: "record.booking == inputs.booking && record.status != 'dropped'", limit: 100 }
+  drop: { type: record, action: update, kind: place-duty, for_each: { items: nodes.duties.output, max_parallel: 1 }, record: "{{ item.id }}", fields: { status: dropped } }
+  tell:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.booking.output.title }}, {{ format_date(nodes.booking.output.fields.at, 'EEEE d MMMM [at] HH:mm') }}, is cancelled: {{ inputs.reason }}
+      Tell:
+      - {{ or(nodes.booking.output.fields.who, 'whoever asked for it') }}, {{ or(nodes.booking.output.fields.contact, 'no phone or mail') }}
+      {{ lines(where(nodes.duties.output, 'status', 'taken'), '- {fields.who} ({title})') }}
+    options:
+      - { id: told, label: I told them }
+edges:
+  - { from: booking, to: cancel, when: "output.status == 'confirmed'" }
+  - cancel -> duties -> drop -> tell
+outputs:
+  booking: nodes.cancel.output.id

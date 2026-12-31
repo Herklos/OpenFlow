@@ -1,0 +1,19 @@
+# Money that was collected. Two people count it, neither knowing the other's sum. No donor is named.
+version: 1
+title: Collections
+prefix: PCOL
+statuses:
+  - { id: counted, title: To be banked }
+  - { id: differs, title: The counts differ }
+  - { id: banked, title: In the bank, done: true }
+fields:
+  "on": { type: string, title: Collected on, format: date, required: true }
+  purpose: { type: string, title: What it is for }
+  amount: { type: number, title: Counted, format: money, unit: EUR, unit_from: currency, min: 0 }
+  second: { type: number, title: Second count, format: money, unit: EUR, unit_from: currency, min: 0 }
+  currency: { type: string }
+  first_by: { type: string, title: First counted by }
+  second_by: { type: string, title: Then counted by }
+  banked: { type: number, title: On the bank slip, format: money, unit: EUR, unit_from: currency, min: 0 }
+  banked_on: { type: string, title: Banked on, format: date }
+  why: { type: string, title: Why it differs, format: multiline }

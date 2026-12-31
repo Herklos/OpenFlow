@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: worse, and somebody treats it
+    now: 2027-05-01T08:00
+    inputs: { object: OBJ-1, why: Round }
+    records: { museum-object: [ { title: Bowl, status: collection, state: good, missing_since: "2027-04-01" } ], museum-condition: [ { title: before, object: OBJ-1, state: good, "on": "2026-01-01" } ], task: [] }
+    nodes: { ask: { choice: treat, fields: { state: poor, changes: Two chips, task: Ask the conservator, owner: Ana, due: "2027-06-01" } } }
+    expect:
+      path: [object, before, ask, report, save, task]
+      records:
+        museum-object: [ { id: OBJ-1, state: poor, state_on: "2027-05-01", missing_since: null } ]
+        museum-condition: [ { id: MCND-2, state: poor, changes: Two chips, object: OBJ-1 } ]
+        task: [ { id: TASK-1, title: Ask the conservator, owner: Ana } ]
+  - name: not looked at
+    inputs: { object: OBJ-1 }
+    records: { museum-object: [ { title: Bowl, status: collection } ], museum-condition: [] }
+    expect:
+      skipped: [report, save, task]
+      records: { museum-condition: [] }
