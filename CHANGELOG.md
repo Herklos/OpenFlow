@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Working hours: a duration `4wh` beside `2wd`, and the functions `add_workhours` and `workhours_between`. The support pack (1.8.0) promises replies in working hours: a ticket's `reply_by` is a date and time, and `ticket-escalate` speaks up only inside working time. A `datetime` field with `deadline: true` also takes a plain date, so tickets made before stay as they are.
 - A pack can build on another one: `needs_packs: [finance]` in `pack.yaml`. `add`, `init --pack`, `packs update` and the page install a missing one in the same go, and `packs remove` keeps one that is needed.
 - `approvals: { of: 2, alone: true }` on an option: two different people where the config names people, the one owner where it names none. A rule, a due date or the owner agent can never choose it.
 - A `record` node with `create` and `key` takes `where`, so that a repeat joins the record that is still open and leaves a closed one alone. The function `gist(text)` gives what a message says without its dates, times and numbers, to compare alerts.

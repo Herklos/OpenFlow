@@ -1,0 +1,22 @@
+# Without `hours` in the calendar every hour of a working day counts.
+version: 1
+cases:
+  - name: an urgent ticket has two working hours
+    now: 2026-03-02T09:00
+    inputs: { priority: urgent }
+    expect:
+      outputs: { shown: "2026-03-02 11:00" }
+  - name: a weekend does not count
+    now: 2026-03-06T23:00
+    inputs: { priority: high }
+    expect:
+      outputs: { shown: "2026-03-09 03:00" }
+  - name: normal has sixteen
+    now: 2026-03-02T09:00
+    expect:
+      outputs: { shown: "2026-03-03 01:00" }
+  - name: low has forty
+    now: 2026-03-06T09:00
+    inputs: { priority: low }
+    expect:
+      outputs: { shown: "2026-03-10 01:00" }

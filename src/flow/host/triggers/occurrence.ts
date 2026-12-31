@@ -1,7 +1,7 @@
 // `type: occurrence` triggers: one run for each date of a repeating record. .flows/state/occurrences.json holds which
 // dates were answered and what still has to be started.
 import { dayPart, occurrences } from "../../calendar/repeat.ts"
-import { addWorkdays, calendarOf } from "../../calendar/work.ts"
+import { addWorkdays, addWorkhours, calendarOf } from "../../calendar/work.ts"
 import { DURATION } from "../../def/auto/timing.ts"
 import { addDays, parseWhen, timeText } from "../../def/functions/dates.ts"
 import { loadKinds } from "../../records/kinds.ts"
@@ -29,6 +29,10 @@ type State = { triggers: Record<string, Seen>; pending: Record<string, Occurrenc
 function lead(before: string | undefined): number {
   const [, n = "0", unit = "d"] = DURATION.exec(before ?? "") ?? []
   if (unit === "wd") return (Number(n) * 2 + 30) * DAY_MS
+  if (unit === "wh") {
+    const [open, close] = calendarOf({}).hours ?? [0, 1440]
+    return (Math.ceil((Number(n) * 60) / (close - open)) * 2 + 30) * DAY_MS
+  }
   return Number(n) * (unit === "d" ? DAY_MS : UNIT_MS[unit]!)
 }
 
@@ -38,6 +42,7 @@ function momentOf(date: string, before: string | undefined): Date {
   const [, n = "0", unit = "d"] = DURATION.exec(before ?? "") ?? []
   if (unit === "d") return parseWhen(addDays(start, -Number(n)))!.at
   if (unit === "wd") return parseWhen(addWorkdays(calendarOf({}), start, -Number(n)))!.at
+  if (unit === "wh") return parseWhen(addWorkhours(calendarOf({}), start, -Number(n)))!.at
   return new Date(start.at.getTime() - Number(n) * UNIT_MS[unit]!)
 }
 

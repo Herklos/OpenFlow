@@ -5,6 +5,7 @@ import { checkConfig } from "../../../src/flow/def/config.ts"
 import { evaluate } from "../../../src/flow/def/index.ts"
 import { CALENDAR } from "../../../src/flow/calendar/work.ts"
 import { dayText, dayOf } from "../../../src/flow/def/functions/dates.ts"
+import { ZONE } from "../../../src/flow/time/zone.ts"
 import { project, run } from "../host/helpers.ts"
 
 const config = (text: string) => checkConfig(`version: 1\ncalendar: ${text}\n`)
@@ -53,4 +54,55 @@ nodes: { ask: { type: human, prompt: hi, due: 2wd, options: [ { id: ok } ] } }
   const { since, due } = done.nodes.ask!.request!
   assert.equal(Math.round((Date.parse(due!) - Date.parse(since)) / 86_400_000), 2)
   assert.deepEqual(done.def.calendar!.days, [0, 1, 2, 3, 4, 5, 6])
+})
+
+const hours = (expr: string, calendar: WorkCalendar = year, zone = "Europe/Paris") => evaluate(expr, { [CALENDAR]: calendar, [ZONE]: zone })
+const bare = config("{ days: [mon-fri] }").config.calendar!
+
+test("working hours count only inside working time", () => {
+  // 2026-03-06 is a Friday.
+  assert.equal(hours("add_workhours('2026-03-06T16:00', 4)"), "2026-03-09T11:00:00+01:00")
+  assert.equal(hours("add_workhours('2026-03-06T14:00', 4)"), "2026-03-06T18:00:00+01:00", "ending at the closing time stays there")
+  assert.equal(hours("add_workhours('2026-03-07T12:00', 1)"), "2026-03-09T10:00:00+01:00", "a weekend counts from the next opening")
+  assert.equal(hours("add_workhours('2026-12-24T17:00', 2)"), "2026-12-28T10:00:00+01:00", "a holiday is skipped")
+  assert.equal(hours("add_workhours('2026-03-06', 0.5)"), "2026-03-06T09:30:00+01:00", "a plain date is its start")
+  assert.equal(hours("add_workhours('2026-03-09T11:00', -4)"), "2026-03-06T16:00:00+01:00")
+  assert.equal(hours("add_workhours('2026-03-09T13:00', -4)"), "2026-03-09T09:00:00+01:00", "going back, the opening stays")
+  assert.equal(hours("add_workhours('2026-03-08T12:00', -1)"), "2026-03-06T17:00:00+01:00")
+  assert.equal(hours("add_workhours('2026-03-07T12:00', 0)"), "2026-03-07T12:00:00+01:00")
+  assert.equal(hours("add_workhours(null, 1)"), null)
+  assert.equal(hours("workhours_between('2026-03-06T16:00', '2026-03-09T11:00')"), 4)
+  assert.equal(hours("workhours_between('2026-03-09T11:00', '2026-03-06T16:00')"), -4)
+  assert.equal(hours("workhours_between('2026-03-07', '2026-03-08')"), 0)
+  assert.equal(hours("workhours_between('2026-03-06T09:00', '2026-03-06T09:20')"), 0.33)
+  for (const n of [0.5, 4, 13.25, 100, -0.5, -27]) {
+    for (const from of ["2026-03-06T16:10", "2026-03-07T12:00", "2026-12-24T18:00", "2026-03-27"]) {
+      assert.equal(hours(`workhours_between('${from}', add_workhours('${from}', ${n}))`), n, `${from} ${n}`)
+    }
+  }
+})
+
+test("without `hours` a whole working day counts; on a day the clocks change, what passes does", () => {
+  assert.equal(hours("add_workhours('2026-03-06T23:00', 2)", bare), "2026-03-09T01:00:00+01:00")
+  assert.equal(hours("add_workhours('2026-03-06T23:00', 1)", bare), "2026-03-07T00:00:00+01:00")
+  // Europe/Paris jumps from 02:00 to 03:00 on Sunday 2026-03-29 and back on 2026-10-25.
+  const sundays = config("{ days: [sun] }").config.calendar!
+  assert.equal(hours("workhours_between('2026-03-29', '2026-03-30')", sundays), 23)
+  assert.equal(hours("workhours_between('2026-10-25', '2026-10-26')", sundays), 25)
+  const night = config('{ days: [sun], hours: "01:00-04:00" }').config.calendar!
+  assert.equal(hours("workhours_between('2026-03-29', '2026-03-30')", night), 2)
+  assert.equal(hours("workhours_between('2026-10-25', '2026-10-26')", night), 4)
+  assert.equal(hours("add_workhours('2026-03-29T01:00', 2)", night), "2026-03-29T04:00:00+02:00")
+  assert.equal(hours("add_workhours('2026-03-27T17:00', 2)"), "2026-03-30T10:00:00+02:00")
+})
+
+test("working hours have limits, and a calendar with few days does not loop for long", () => {
+  assert.throws(() => hours("add_workhours('2026-03-06', 100001)"), /add_workhours\(\) takes a number of working hours/)
+  assert.throws(() => hours("add_workhours('soon', 1)"), /add_workhours\(\) cannot read/)
+  assert.throws(() => hours("workhours_between('1000-01-01', '2026-01-01')"), /at most 500 years/)
+  const minute = config('{ days: [mon], hours: "09:00-09:01" }').config.calendar!
+  const started = Date.now()
+  assert.throws(() => hours("add_workhours('2026-03-06', 100000)", minute), /too few working days/)
+  assert.equal(typeof hours("workhours_between('1600-01-01', '2026-01-01')", minute), "number")
+  assert.ok(Date.now() - started < 20_000)
 })

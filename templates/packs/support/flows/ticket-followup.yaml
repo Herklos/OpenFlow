@@ -1,6 +1,6 @@
 version: 1
 title: Add a customer's answer to a ticket
-description: Put what a customer wrote back under its ticket, open it again with a new date to reply by, and draft the next reply for a person to approve.
+description: Put what a customer wrote back under its ticket, open it again with a new time to reply by, and draft the next reply for a person to approve.
 inputs:
   ticket: { type: string, title: Ticket, kind: ticket, required: true }
   message: { type: string, title: What the customer wrote, format: multiline, required: true, personal: true }
@@ -9,6 +9,10 @@ inputs:
 one_at_a_time: "{{ inputs.ticket }}"
 nodes:
   get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}", required: true }
+  due:
+    type: flow
+    flow: ticket-due
+    inputs: { priority: "{{ nodes.get.output.fields.priority }}" }
   add:
     type: record
     action: update
@@ -16,7 +20,7 @@ nodes:
     record: "{{ inputs.ticket }}"
     fields:
       status: "{{ nodes.get.output.status == 'escalated' ? 'escalated' : 'new' }}"
-      reply_by: "{{ add_workdays(today(), nodes.get.output.fields.priority == 'urgent' ? 0 : nodes.get.output.fields.priority == 'high' ? 1 : nodes.get.output.fields.priority == 'low' ? 5 : 2) }}"
+      reply_by: "{{ nodes.due.output.reply_by }}"
       mails: "{{ unique(concat(nodes.get.output.fields.mails, inputs.message_id ? [inputs.message_id] : [])) }}"
     body: "{{ nodes.get.output.body }}\n\n---\n\nAnswer of {{ or(inputs.sender, 'the customer') }}, {{ today() }}:\n\n{{ inputs.message }}"
   reply:
@@ -24,6 +28,6 @@ nodes:
     flow: ticket-reply
     inputs: { ticket: "{{ inputs.ticket }}" }
 edges:
-  - get -> add -> reply
+  - get -> due -> add -> reply
 outputs:
   ticket: nodes.add.output.id

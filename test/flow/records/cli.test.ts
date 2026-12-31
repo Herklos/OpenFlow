@@ -114,3 +114,13 @@ test("kinds names the format of a field, with its unit", (t) => {
   write(".flows/kinds/loan.yaml", "version: 1\nprefix: LOAN\nstatuses: [ { id: open } ]\nfields:\n  due: { type: string, format: date }\n  fee: { type: number, format: money, unit: EUR }\n")
   assert.match(ok("kinds"), /fields: due \(date\), fee \(money EUR\)/)
 })
+
+test("a deadline with a time still takes the plain day a record made before it holds", (t) => {
+  const p = project(t, {})
+  p.write(".flows/kinds/ask.yaml", "version: 1\nprefix: ASK\nstatuses: [open]\nfields:\n  by: { type: string, format: datetime, deadline: true }\n  at: { type: string, format: datetime }\n")
+  assert.equal(p.cli(["record", "new", "ask", "title=Old", "by=2026-03-02"]).code, 0)
+  assert.equal(p.cli(["record", "new", "ask", "title=New", "by=2026-03-02T11:00:00+01:00"]).code, 0)
+  assert.match(p.cli(["records", "check"]).out, /2 records checked, all fit their kinds/)
+  assert.notEqual(p.cli(["record", "set", "ASK-1", "at=2026-03-02"]).code, 0)
+  assert.notEqual(p.cli(["record", "set", "ASK-1", "by=soon"]).code, 0)
+})

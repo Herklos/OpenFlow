@@ -82,3 +82,12 @@ test("add_months keeps the end of a month inside the month", () => {
   assert.equal(run("add_months(null, 1)"), null)
   assert.throws(() => run("add_months('2027-01-01', 1.5)"), /add_months\(\)/)
 })
+
+test("working hours are said like working days: a missing date gives nothing, a wrong one names the function", () => {
+  // Monday to Friday without `hours`: 2026-03-07 is a Saturday.
+  assert.equal(run("workhours_between('2026-03-06T23:00', '2026-03-09T01:00')"), 2)
+  assert.equal(run("workhours_between(null, '2026-03-09')"), null)
+  assert.match(String(run("add_workhours('2026-03-07', 0.5)")), /^2026-03-09T00:30:00[+-]\d\d:\d\d$/)
+  assert.throws(() => run("add_workhours('2026-03-07', 'one')"), /add_workhours\(\) needs a number/)
+  assert.throws(() => run("add_workhours('2026-03-07')"), /add_workhours\(\) takes 2/)
+})

@@ -201,3 +201,24 @@ test("a day given to an input that needs a time is an error, and the text shown 
   assert.match(check("{{ occurrence }}").join(), /`occurrence` is a day: add the time, such as "\{\{ occurrence \}\}\{\{ slice\(record\.starts, 10, 16\) \}\}"/)
   assert.deepEqual(check("{{ occurrence }}{{ slice(record.starts, 10, 16) }}"), [])
 })
+
+test("`before: 4wh` counts back working hours from the start of the date", async (t) => {
+  const p = setup(t)
+  p.write(".flows/flows/remind.yaml", FLOW.replace("before: 3d", "before: 4wh"))
+  p.add({ starts: "2026-02-28", every: "year" })
+  let clock = Date.parse("2026-02-20T12:00:00Z")
+  const { startHost } = await import("../../../src/flow/host/index.ts")
+  const pass = async () => {
+    const host = await startHost({ root: p.root, now: () => new Date(clock), log: () => {} })
+    await host.engine.idle()
+    await host.close()
+  }
+  // Saturday 28 February starts after a Friday of which the last four hours count: 20:00 in Paris.
+  await pass()
+  clock = Date.parse("2026-02-27T18:59:00Z")
+  await pass()
+  assert.equal(p.runs("remind").length, 0)
+  clock = Date.parse("2026-02-27T19:00:00Z")
+  await pass()
+  assert.equal(p.runs("remind").length, 1)
+})
