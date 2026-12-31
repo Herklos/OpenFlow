@@ -23,7 +23,7 @@ nodes:
   have: { type: record, action: find, kind: vat-return, where: "record.period_of == inputs.scheme + ' ' + nodes.period.output.from" }
   left:
     type: set
-    values: { message: "{{ nodes.have.output[0].id }} is filed already and was left as it is." }
+    values: { message: "{{ or(nodes.latest.output.id, nodes.have.output[0].id) }} is filed already and was left as it is." }
   sales:
     type: record
     action: find
@@ -153,7 +153,16 @@ nodes:
     action: update
     kind: vat-return
     record: "{{ nodes.save.output.id }}"
-    fields: { status: filed, filed_on: "{{ nodes.ask.output.fields.filed_on }}", reference: "{{ nodes.ask.output.fields.reference }}" }
+    # The figures and tables that the question showed: a second start may have changed the draft since.
+    fields:
+      status: filed
+      sales_vat: "{{ nodes.figures.output.sales_vat }}"
+      purchase_vat: "{{ nodes.figures.output.purchase_vat }}"
+      to_pay: "{{ nodes.figures.output.to_pay }}"
+      currency: "{{ nodes.day.output.currency }}"
+      filed_on: "{{ nodes.ask.output.fields.filed_on }}"
+      reference: "{{ nodes.ask.output.fields.reference }}"
+    body: "{{ nodes.save.output.body }}"
 edges:
   - scheme -> day
   - { from: day, to: period, when: "output.on > nodes.scheme.output.fields.starts && len(occurrences(nodes.scheme.output, output.on, output.on)) == 1" }
@@ -164,6 +173,7 @@ edges:
   - { from: ask, to: have, when: "output.choice == 'again'", loop: { max: 20 } }
   - { from: ask, to: latest, when: "output.choice == 'filed'" }
   - { from: latest, to: file, when: "output.status != 'filed'" }
+  - { from: latest, to: left, when: "output.status == 'filed'" }
 outputs:
   vat_return: nodes.save.output.id
   to_pay: nodes.figures.output.to_pay

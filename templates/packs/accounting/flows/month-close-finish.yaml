@@ -5,8 +5,9 @@ inputs:
   close: { type: string, title: Month close, kind: month-close, required: true }
   task: { type: string, title: Task just finished, kind: close-task }
   by: { type: string, title: Closed by hand by }
+  reopened: { type: boolean, title: Set back to open, default: false }
 # Runs from tasks wait for each other, so that two finished at once do not both ask. A drag is not held up by them.
-one_at_a_time: "{{ inputs.close }} {{ inputs.task ? 'task' : inputs.by ? 'hand' : 'asked' }}"
+one_at_a_time: "{{ inputs.close }} {{ inputs.task ? 'task' : inputs.by ? 'hand' : inputs.reopened ? 'reopened' : 'asked' }}"
 triggers:
   - type: record
     kind: close-task
@@ -17,8 +18,19 @@ triggers:
     kind: month-close
     when: "record.status == 'closed' && !record.closed_on"
     inputs: { close: "{{ record.id }}", by: "{{ record.updated_by }}" }
+  # Set back to open: the day it was closed goes, so that closing it by hand is checked again.
+  - type: record
+    kind: month-close
+    when: "record.status == 'open' && record.closed_on"
+    inputs: { close: "{{ record.id }}", reopened: true }
 nodes:
   close: { type: record, action: get, kind: month-close, record: "{{ inputs.close }}", required: true }
+  clear:
+    type: record
+    action: update
+    kind: month-close
+    record: "{{ inputs.close }}"
+    fields: { closed_on: "", closed_by: "", asked_for: "" }
   tasks: { type: record, action: find, kind: close-task, where: "record.close == inputs.close", limit: 1000 }
   invoices:
     type: record
@@ -36,7 +48,7 @@ nodes:
   state:
     type: set
     values:
-      open: "{{ concat(pluck(where(nodes.tasks.output, 'status', 'todo'), 'id'), pluck(nodes.invoices.output, 'id'), pluck(nodes.claims.output, 'id'), pluck(nodes.suppliers.output, 'id')) }}"
+      open: "{{ concat(is_date(nodes.close.output.fields.month + '-01') ? [] : ['the month, which is not YYYY-MM'], pluck(where(nodes.tasks.output, 'status', 'todo'), 'id'), pluck(nodes.invoices.output, 'id'), pluck(nodes.claims.output, 'id'), pluck(nodes.suppliers.output, 'id')) }}"
       dragged: "{{ nodes.close.output.status == 'closed' }}"
       tasks: "{{ join(pluck(nodes.tasks.output, 'updated_at'), ' ') }}"
   reopen:
@@ -87,7 +99,9 @@ nodes:
     record: "{{ inputs.close }}"
     fields: { status: closed, closed_on: "{{ today() }}", closed_by: "{{ nodes.ask.output.by }}" }
 edges:
-  - { from: close, to: tasks, when: "output.status == 'open' || !output.fields.closed_on" }
+  - { from: close, to: clear, when: "output.status == 'open' && output.fields.closed_on" }
+  - { from: close, to: tasks, when: "!output.fields.closed_on" }
+  - { from: clear, to: tasks, when: "!inputs.reopened" }
   - tasks -> invoices -> claims -> suppliers -> state
   - { from: state, to: reopen, when: "output.dragged && len(output.open) > 0" }
   - reopen -> why

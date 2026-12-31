@@ -4,41 +4,15 @@ description: On the 25th, ask for each claimant whether their approved claims we
 triggers:
   - { type: schedule, cron: "0 9 25 * *" }
 nodes:
-  # Sorted by claimant: the claims of one claimant stand together, in the order of the questions.
   claims: { type: record, action: find, kind: expense-claim, where: "record.status == 'approved'", sort: claimant, limit: 1000 }
   who: { type: set, values: { list: "{{ groups(nodes.claims.output, 'fields.claimant') }}" } }
-  ask:
-    type: human
-    for_each: { items: nodes.who.output.list, max_parallel: 20 }
-    # Closed before the next month asks again, so no claim is listed in two open questions.
-    due: 20d
-    on_due: wait
-    prompt: |
-      To pay back to {{ item.key }}:
-      {{ lines(item.items, '{id} {fields.merchant|no merchant}, {fields.date:date}: {fields.amount:money fields.currency}') }}
-      Total: {{ lines(totals(item.items, 'fields.amount', 'fields.currency', 'EUR'), '{amount:money currency}') }}
-      Pay it yourself, then say so here.
-    fields:
-      paid_on: { type: string, format: date, title: Paid on, default: "{{ today() }}" }
-    options:
-      - { id: paid, label: I paid it back, requires: [paid_on] }
-      - { id: wait, label: Not yet, recommended: true }
-  # Read again: a claim may have been changed by hand while the question waited.
-  still: { type: record, action: find, kind: expense-claim, where: "record.status == 'approved'", limit: 1000 }
-  # Only the claims that the question listed: what came meanwhile waits for the next time.
-  paid:
-    type: record
-    action: update
-    kind: expense-claim
-    record: "{{ item.id }}"
-    for_each:
-      items: nodes.claims.output
-      when: "item.id in pluck(nodes.still.output, 'id') && nodes.ask.output[len(unique(pluck(slice(nodes.claims.output, 0, index + 1), 'fields.claimant'))) - 1].choice == 'paid'"
-      max_parallel: 1
-    fields:
-      status: paid
-      paid_on: "{{ nodes.ask.output[len(unique(pluck(slice(nodes.claims.output, 0, index + 1), 'fields.claimant'))) - 1].fields.paid_on }}"
+  # A run for each claimant, so that an answer is recorded without waiting for the others.
+  each:
+    type: flow
+    flow: expense-payback-claimant
+    for_each: { items: nodes.who.output.list, max_parallel: 100, on_error: continue }
+    inputs: { claimant: "{{ or(item.key, '') }}" }
 edges:
-  - claims -> who -> ask -> still -> paid
+  - claims -> who -> each
 outputs:
   claimants: len(nodes.who.output.list)

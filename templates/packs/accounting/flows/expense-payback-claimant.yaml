@@ -1,0 +1,37 @@
+version: 1
+title: Pay back one claimant
+description: Ask whether the approved claims of one claimant were paid back. While that question is open, a second start does not ask again.
+inputs:
+  claimant: { type: string, title: Claimant, default: "" }
+one_at_a_time: { key: "claimant {{ inputs.claimant }}", else: skip }
+nodes:
+  claims: { type: record, action: find, kind: expense-claim, where: "record.status == 'approved' && or(record.claimant, '') == inputs.claimant", sort: date, limit: 1000 }
+  ask:
+    type: human
+    # Closed before the next month asks again.
+    due: 20d
+    on_due: wait
+    prompt: |
+      To pay back to {{ or(inputs.claimant, 'a claimant with no name') }}:
+      {{ lines(nodes.claims.output, '{id} {fields.merchant|no merchant}, {fields.date:date}: {fields.amount:money fields.currency}') }}
+      Total: {{ lines(totals(nodes.claims.output, 'fields.amount', 'fields.currency', 'EUR'), '{amount:money currency}') }}
+      Pay it yourself, then say so here.
+    fields:
+      paid_on: { type: string, format: date, title: Paid on, default: "{{ today() }}" }
+    options:
+      - { id: paid, label: I paid it back, requires: [paid_on] }
+      - { id: wait, label: Not yet, recommended: true }
+  # Read again: a claim may have been changed by hand while the question waited.
+  still: { type: record, action: find, kind: expense-claim, where: "record.status == 'approved'", limit: 10000 }
+  # Only the claims that the question listed: what came meanwhile waits for the next time.
+  paid:
+    type: record
+    action: update
+    kind: expense-claim
+    record: "{{ item.id }}"
+    for_each: { items: nodes.claims.output, when: "item.id in pluck(nodes.still.output, 'id')", max_parallel: 1 }
+    fields: { status: paid, paid_on: "{{ nodes.ask.output.fields.paid_on }}" }
+edges:
+  - { from: claims, to: ask, when: "len(output) > 0" }
+  - { from: ask, to: still, when: "output.choice == 'paid'" }
+  - still -> paid

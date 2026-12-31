@@ -59,3 +59,22 @@ cases:
     records: { month-close: [ { title: February, month: "2026-02", status: closed, closed_on: "2026-03-01" } ] }
     expect:
       skipped: [tasks, ask]
+  - name: set back to open, the day it was closed goes
+    inputs: { close: CLOS-1, reopened: true }
+    records: { month-close: [ { title: February, month: "2026-02", closed_on: "2026-03-01", closed_by: owner } ] }
+    expect:
+      path: [close, clear]
+      skipped: [tasks, ask]
+      records: { month-close: [ { status: open, closed_on: null } ] }
+  - name: a reopened month started by hand is cleared and looked at
+    inputs: { close: CLOS-1 }
+    records: { month-close: [ { title: February, month: "2026-02", closed_on: "2026-03-01" } ] }
+    expect:
+      path: [clear, tasks, state, ask]
+  - name: a month that is not YYYY-MM can not close
+    inputs: { close: CLOS-1 }
+    records: { month-close: [ { title: February, month: "2026-2" } ] }
+    expect:
+      path: [state, tell]
+      skipped: [ask, done]
+      outputs: { open: ["the month, which is not YYYY-MM"] }

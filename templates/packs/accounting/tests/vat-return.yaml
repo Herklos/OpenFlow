@@ -73,3 +73,13 @@ cases:
     expect:
       visits: { save: 2, ask: 2 }
       records: { vat-return: [ { id: VRET-1, status: draft } ] }
+  - name: filed from another question meanwhile, so this one writes nothing and says so
+    inputs: { scheme: VSCH-1, "on": "2026-03-01" }
+    records: { vat-scheme: [ { title: VAT, starts: "2026-01-01", every: month } ] }
+    nodes:
+      ask: { choice: filed, fields: { filed_on: "2026-03-02" } }
+      latest: { output: { id: VRET-1, status: filed } }
+    expect:
+      path: [ask, latest, left]
+      skipped: [file]
+      outputs: { message: VRET-1 is filed already and was left as it is. }

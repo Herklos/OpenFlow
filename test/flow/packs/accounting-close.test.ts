@@ -54,3 +54,18 @@ test("a month put at closed by hand with something open goes back to open", asyn
   assert.deepEqual(readNeeds(p.dir), [])
   assert.equal(p.runs().length, 1)
 })
+
+test("a month reopened and dragged to closed again is checked again", async (t) => {
+  const p = await running(t)
+  const closed = () => p.all("month-close")[0]!
+  p.set("close-task", p.task, "done")
+  p.set("month-close", p.month, "closed")
+  await until(() => closed().fields.closed_on)
+  await settle()
+  p.set("close-task", p.task, "todo")
+  p.set("month-close", p.month, "open")
+  await until(() => !closed().fields.closed_on)
+  await settle()
+  p.set("month-close", p.month, "closed")
+  await until(() => closed().status === "open")
+})

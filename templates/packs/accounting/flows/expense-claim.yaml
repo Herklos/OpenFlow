@@ -104,6 +104,7 @@ nodes:
       {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE OF ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
       {{ days_between(nodes.submit.output.fields.date, today()) > 90 ? 'THE RECEIPT IS OLDER THAN 90 DAYS.' : '' }}
       {{ nodes.read.output.concerns }}
+      THE CLAIMANT IS KEPT FROM APPROVING ONLY WHEN THE NAME ABOVE IS THEIR ID OR NAME IN people: . IF THIS CLAIM IS YOUR OWN, DO NOT APPROVE IT.
       Compare it with the receipt. Approve it to be paid back?
     fields:
       note: { type: string, title: "Why, when sent back or refused" }

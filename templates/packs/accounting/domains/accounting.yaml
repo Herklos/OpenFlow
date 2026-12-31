@@ -2,7 +2,7 @@ version: 1
 title: Accounting
 description: Expense claims, VAT returns and the month close. A person approves, pays and files.
 color: "#1d4ed8"
-flows: [expense-claim, expense-payback, vat-return, month-close, month-close-finish]
+flows: [expense-claim, expense-payback, expense-payback-claimant, vat-return, month-close, month-close-finish]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deadlines, width: half }, { screen: claims }, { screen: open_tasks } ] }
   - { id: claims, type: records, title: Expense claims, kind: expense-claim, view: board }
