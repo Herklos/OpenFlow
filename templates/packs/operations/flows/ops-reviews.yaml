@@ -22,7 +22,7 @@ nodes:
     type: record
     action: find
     kind: asset-review
-    where: "record.status == 'open' && record.due && record.due <= add_days(today(), 7) && !(record.asset in pluck(nodes.put_off.output, 'id'))"
+    where: "record.status == 'open' && record.asset && record.due && record.due <= add_days(today(), 7) && !(record.asset in pluck(nodes.put_off.output, 'id'))"
     sort: due
     limit: 1000
   review:
