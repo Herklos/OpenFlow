@@ -1,10 +1,10 @@
 version: 1
 title: Turn solved tickets into help pages
-description: Once a day, draft a help page from each newly solved ticket. A person publishes it, by moving it on the board.
+description: Once a day, draft a help page from each newly solved ticket. A person publishes it, by moving it on the board. Tickets of an outage are left out.
 triggers:
   - { type: schedule, every: 1d }
 nodes:
-  solved: { type: record, action: find, kind: ticket, where: "record.status == 'solved' && record.reply", limit: 50 }
+  solved: { type: record, action: find, kind: ticket, where: "record.status == 'solved' && record.reply && !record.outage", limit: 50 }
   write:
     type: flow
     flow: help-page

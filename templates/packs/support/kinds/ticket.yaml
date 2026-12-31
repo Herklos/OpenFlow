@@ -20,3 +20,5 @@ fields:
   reply_by: { type: string, title: Reply by, format: datetime, deadline: true }
   mails: { type: json, title: Ids of its mails, personal: true }
   reply: { type: string, title: Last reply sent, format: multiline, personal: true }
+  outage: { type: link, kind: outage }
+  outage_asked: { type: string, title: Asked about with outage }

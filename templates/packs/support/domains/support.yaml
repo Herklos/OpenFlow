@@ -2,12 +2,17 @@ version: 1
 title: Support
 description: Tickets, replies and help pages. A person approves every message to a customer.
 color: "#7c3aed"
-flows: [ticket-mail, ticket-followup, ticket-due, ticket-triage, ticket-reply, ticket-escalate, help-pages, help-page]
+flows: [ticket-mail, ticket-followup, ticket-due, ticket-triage, ticket-reply, ticket-escalate, help-pages, help-page, outage-open, outage-reply, outage-news]
 screens:
-  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: tickets } ] }
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: down }, { screen: tickets } ] }
   - { id: tickets, type: records, title: Tickets, kind: ticket, view: board }
   - { id: new, type: form, title: New ticket, flow: ticket-triage, submit: Triage it }
   - { id: needs, type: needs }
+  - { id: down, type: records, title: Open outages, kind: outage, where: "record.status == 'open'" }
+  - { id: outages, type: records, title: Outages, kind: outage, view: board }
+  - { id: declare, type: form, title: Declare an outage, flow: outage-open, submit: Declare it }
+  - { id: over, type: form, title: An outage is over, flow: outage-reply, intro: "Choose the outage and the stage `over`.", submit: Draft the message }
+  - { id: answer, type: form, title: Answer one ticket, flow: ticket-reply, submit: Draft the reply }
   - { id: dates, type: records, title: Reply times, kind: ticket, view: calendar, date_field: reply_by, where: "record.status == 'new'" }
   - { id: help, type: records, title: Help pages, kind: help-page, view: board }
   - { id: runs, type: calendar }

@@ -1,0 +1,82 @@
+# TCK-1 and TCK-2 are linked, TCK-3 and TCK-4 are found by the agent, TCK-5 is about something else.
+version: 1
+cases:
+  - name: one approval answers four tickets and leaves the fifth
+    inputs: { outage: OUTG-1 }
+    records: &five
+      outage: [ { title: Sign-in is down } ]
+      ticket:
+        - { title: A, email: a@example.test, outage: OUTG-1 }
+        - { title: B, email: b@example.test, outage: OUTG-1, status: escalated }
+        - { title: C, email: c@example.test }
+        - { title: D, email: d@example.test }
+        - { title: Invoice question, email: e@example.test }
+    nodes:
+      match: { output: { about: [ TCK-3, TCK-4, TCK-99 ] } }
+      draft: { output: { reply: We are on it. } }
+      ask: { choice: sent }
+    expect:
+      path: [get, linked, loose, match, pick, list, rows, mark, draft, ask, taken, known, answered, save, log]
+      outputs: { sent: 4, unknown: [] }
+      records:
+        ticket:
+          - { id: TCK-1, status: waiting, reply: We are on it., outage: OUTG-1 }
+          - { id: TCK-2, status: waiting, reply: We are on it. }
+          - { id: TCK-3, status: waiting, outage: OUTG-1 }
+          - { id: TCK-4, status: waiting, outage: OUTG-1 }
+          - { id: TCK-5, status: new }
+        outage: [ { id: OUTG-1, status: open, reply: We are on it. } ]
+  - name: a row taken out is not linked, an added one counts and an unknown one is skipped
+    inputs: { outage: OUTG-1 }
+    records: *five
+    nodes:
+      match: { output: { about: [ TCK-3 ] } }
+      ask: { choice: sent, fields: { reply: Sorry., tickets: [ { id: TCK-1 }, { id: TCK-5 }, { id: TCK-77 } ] } }
+    expect:
+      outputs: { sent: 2, unknown: [ TCK-77 ] }
+      records: { ticket: [ { id: TCK-1, status: waiting }, { id: TCK-2, status: escalated }, { id: TCK-3, status: new }, { id: TCK-5, status: waiting, outage: OUTG-1 } ] }
+  - name: a ticket answered meanwhile is left alone
+    inputs: { outage: OUTG-1 }
+    records:
+      outage: [ { title: Sign-in is down } ]
+      ticket: [ { title: A, outage: OUTG-1 }, { title: Answered, status: closed } ]
+    nodes:
+      ask: { choice: sent, fields: { reply: Sorry., tickets: [ { id: TCK-1 }, { id: TCK-2 } ] } }
+    expect:
+      outputs: { sent: 1 }
+      records: { ticket: [ { id: TCK-1, status: waiting }, { id: TCK-2, status: closed } ] }
+  - name: over solves what is open and closes the outage
+    inputs: { outage: OUTG-1, stage: over }
+    records:
+      outage: [ { title: Sign-in is down } ]
+      ticket: [ { title: A, outage: OUTG-1, status: waiting }, { title: B, outage: OUTG-1 }, { title: C, outage: OUTG-1, status: closed }, { title: Other } ]
+    nodes:
+      ask: { choice: sent }
+    expect:
+      skipped: [match, done]
+      outputs: { sent: 2 }
+      records: { ticket: [ { id: TCK-1, status: solved }, { id: TCK-2, status: solved }, { id: TCK-3, status: closed }, { id: TCK-4, status: new } ], outage: [ { id: OUTG-1, status: over } ] }
+  - name: over with no ticket left only asks whether it is over
+    inputs: { outage: OUTG-1, stage: over }
+    records: { outage: [ { title: Sign-in is down } ] }
+    nodes:
+      done: { choice: over }
+    expect:
+      path: [list, done, save, log]
+      skipped: [draft, ask]
+      records: { outage: [ { id: OUTG-1, status: over } ] }
+  - name: no ticket, no question
+    inputs: { outage: OUTG-1 }
+    records: { outage: [ { title: Sign-in is down } ] }
+    expect:
+      skipped: [match, draft, ask, done, save]
+  - name: after three new drafts nothing is sent
+    inputs: { outage: OUTG-1 }
+    records: { outage: [ { title: Sign-in is down } ], ticket: [ { title: A, outage: OUTG-1 } ] }
+    nodes:
+      ask: { choice: redo, fields: { remark: Shorter } }
+    expect:
+      visits: { draft: 4 }
+      path: [ask, gaveup]
+      skipped: [answered]
+      records: { ticket: [ { id: TCK-1, status: new } ] }

@@ -1,0 +1,24 @@
+version: 1
+title: Declare an outage
+description: Record that something is down, then draft one answer for the tickets about it.
+inputs:
+  title: { type: string, title: What is down, required: true }
+  what: { type: string, title: What we know, format: multiline, default: "" }
+  since: { type: string, title: Since, format: datetime, default: "" }
+nodes:
+  save:
+    type: record
+    action: create
+    kind: outage
+    fields:
+      title: "{{ inputs.title }}"
+      what: "{{ inputs.what }}"
+      since: "{{ or(inputs.since, now()) }}"
+  reply:
+    type: flow
+    flow: outage-reply
+    inputs: { outage: "{{ nodes.save.output.id }}" }
+edges:
+  - save -> reply
+outputs:
+  outage: nodes.save.output.id

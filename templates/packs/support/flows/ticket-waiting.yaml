@@ -1,10 +1,10 @@
 version: 1
 title: Follow a ticket that waits for the customer
-description: Wait for the customer's answer, and after five working days without one ask a person whether to close the ticket. Nothing is sent to customers.
+description: Wait for the customer's answer, and after five working days without one ask a person whether to close the ticket. Nothing is sent to customers. Tickets of an outage are not watched, as saying it is over answers them together.
 inputs:
   ticket: { type: string, title: Ticket, kind: ticket, required: true }
 triggers:
-  - { type: record, kind: ticket, when: record.status == 'waiting', inputs: { ticket: "{{ record.id }}" } }
+  - { type: record, kind: ticket, when: "record.status == 'waiting' && !record.outage", inputs: { ticket: "{{ record.id }}" } }
 nodes:
   answer:
     type: wait

@@ -1,7 +1,7 @@
 name: support
-version: "1.8.0"
+version: "1.9.0"
 title: Support
-description: Take in mail and answers to it, triage tickets, draft replies that a person approves, escalate the late ones, follow those that wait for the customer and turn solved tickets into help pages.
+description: Take in mail and answers to it, triage tickets, draft replies that a person approves, escalate the late ones, follow those that wait for the customer turn solved tickets into help pages, and answer the many tickets of one outage with one approval.
 field: support
 needs_kinds: [contact]
 needs:

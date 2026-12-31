@@ -1,0 +1,139 @@
+version: 1
+title: Answer the tickets of an outage
+description: Draft one message for all tickets of an outage, as news or to say it is over. A person sends it and says so; nothing reaches a customer without one.
+inputs:
+  outage: { type: string, title: Outage, kind: outage, required: true }
+  stage: { type: string, title: Stage, enum: [news, over], default: news }
+# A schedule must not pile up questions.
+one_at_a_time: { key: "{{ inputs.outage }}", else: skip }
+nodes:
+  get: { type: record, action: get, kind: outage, record: "{{ inputs.outage }}", required: true }
+  linked:
+    type: record
+    action: find
+    kind: ticket
+    where: "record.outage == inputs.outage && (inputs.stage == 'over' ? record.status != 'solved' && record.status != 'closed' : record.status == 'new' || record.status == 'escalated')"
+    limit: 1000
+  # Recent tickets linked to no outage that may be about this one.
+  loose:
+    type: record
+    action: find
+    kind: ticket
+    where: "inputs.stage == 'news' && !record.outage && (record.status == 'new' || record.status == 'escalated') && days_between(date(record.created_at), today()) <= 3"
+    sort: -created_at
+    limit: 200
+  match:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: support-outage-match.md
+    output:
+      type: object
+      required: [about]
+      properties:
+        about: { type: array, items: { type: string } }
+  # Only ids of the list it was given count.
+  pick:
+    type: set
+    values:
+      ids: "{{ concat(pluck(nodes.linked.output, 'id'), difference(pluck(nodes.loose.output, 'id'), difference(pluck(nodes.loose.output, 'id'), nodes.match.output.about))) }}"
+  list: { type: record, action: find, kind: ticket, where: "contains(nodes.pick.output.ids, record.id)", sort: created_at, limit: 1000 }
+  rows:
+    type: set
+    for_each: { items: nodes.list.output }
+    values: { id: "{{ item.id }}", title: "{{ item.title }}", email: "{{ item.fields.email }}" }
+  # Written before the question, so that `outage-news` does not ask about these again.
+  mark:
+    type: record
+    action: update
+    kind: ticket
+    for_each: { items: "inputs.stage == 'news' ? nodes.list.output : []", on_error: continue, allow_failed: true }
+    record: "{{ item.id }}"
+    fields: { outage_asked: "{{ inputs.outage }}" }
+  draft:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: support-outage-reply.md
+    output:
+      type: object
+      required: [reply]
+      properties:
+        reply: { type: string, format: multiline }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.stage == 'over' ? 'It is over' : 'News' }}: one message for the tickets of {{ inputs.outage }} ({{ nodes.get.output.title }}).
+
+      {{ nodes.draft.output.reply }}
+
+      Take out of the table the tickets that should not get it, or add one by its id.
+      Send it yourself, to each of them alone, then say what you did, with the message as you sent it.
+    fields:
+      reply: { type: string, title: The message as sent, format: multiline, default: "{{ nodes.draft.output.reply }}" }
+      tickets: { type: table, title: Tickets, columns: { id: string, title: string, email: string }, default: "{{ nodes.rows.output }}" }
+      remark: { type: string, title: What to change }
+    options:
+      - { id: sent, label: I sent it to all of these, requires: [reply] }
+      - { id: redo, label: Draft it again, requires: [remark] }
+      - { id: skip, label: Send nothing now, recommended: true }
+  gaveup: { type: record, action: note, kind: outage, record: "{{ inputs.outage }}", text: "Three new drafts were not enough. Nothing was sent." }
+  done:
+    type: human
+    prompt: |
+      No ticket of {{ inputs.outage }} ({{ nodes.get.output.title }}) is left to answer. Is the outage over?
+    options:
+      - { id: over, label: It is over }
+      - { id: open, label: Not yet, recommended: true }
+  # Read again: somebody may have answered or closed one while the question was open.
+  taken:
+    type: record
+    action: find
+    kind: ticket
+    where: "contains(pluck(nodes.ask.output.fields.tickets, 'id'), record.id) && (inputs.stage == 'over' ? record.status != 'solved' && record.status != 'closed' : record.status == 'new' || record.status == 'escalated')"
+    limit: 1000
+  known: { type: record, action: find, kind: ticket, where: "contains(pluck(nodes.ask.output.fields.tickets, 'id'), record.id)", limit: 1000 }
+  # To send from here instead, add an `http` (or `tool`) node that sends to each, between `known` and `answered`.
+  answered:
+    type: record
+    action: update
+    kind: ticket
+    for_each: { items: nodes.taken.output, on_error: continue, allow_failed: true }
+    record: "{{ item.id }}"
+    fields:
+      status: "{{ inputs.stage == 'over' ? 'solved' : 'waiting' }}"
+      reply: "{{ nodes.ask.output.fields.reply }}"
+      outage: "{{ inputs.outage }}"
+  save:
+    type: record
+    action: update
+    kind: outage
+    record: "{{ inputs.outage }}"
+    fields:
+      reply: "{{ nodes.ask.output.fields.reply }}"
+      status: "{{ inputs.stage == 'over' ? 'over' : null }}"
+      over_at: "{{ inputs.stage == 'over' ? now() : null }}"
+  log:
+    type: record
+    action: note
+    kind: outage
+    record: "{{ inputs.outage }}"
+    text: "{{ nodes.ask.output.choice == 'sent' ? 'Message sent for: ' + or(join(pluck(nodes.taken.output, 'id'), ', '), 'no ticket') : 'Over, with no ticket left to tell' }}.{{ len(difference(pluck(nodes.ask.output.fields.tickets, 'id'), pluck(nodes.known.output, 'id'))) > 0 ? ' No such ticket, skipped: ' + join(difference(pluck(nodes.ask.output.fields.tickets, 'id'), pluck(nodes.known.output, 'id')), ', ') + '.' : '' }}{{ len(nodes.answered.failed) > 0 ? ' Could not be changed: ' + join(pluck(nodes.answered.failed, 'name'), ', ') + '.' : '' }}"
+edges:
+  - get -> linked -> loose
+  - { from: loose, to: match, when: "len(output) > 0" }
+  - loose -> pick
+  - match -> pick
+  - pick -> list
+  - { from: list, to: rows, when: "len(output) > 0" }
+  - { from: list, to: done, when: "len(output) == 0 && inputs.stage == 'over'" }
+  - rows -> mark -> draft -> ask
+  - { from: ask, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: ask, to: gaveup, on: exhausted }
+  - { from: ask, to: taken, when: "output.choice == 'sent'" }
+  - taken -> known -> answered -> save
+  - { from: done, to: save, when: "output.choice == 'over'" }
+  - save -> log
+outputs:
+  sent: "len(nodes.taken.output)"
+  unknown: "difference(pluck(nodes.ask.output.fields.tickets, 'id'), pluck(nodes.known.output, 'id'))"
