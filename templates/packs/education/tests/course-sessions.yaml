@@ -4,26 +4,31 @@ cases:
     now: 2027-03-01T18:00
     records: { course-session: [ { title: French A2, "on": "2027-03-01" } ] }
     nodes:
-      ask: { choice: cancelled, fields: { reason: Teacher ill } }
+      ask: { run: true }
+      ask.ask: { choice: cancelled, fields: { reason: Teacher ill } }
     expect:
-      path: [due, mark, ask, update, log]
+      path: [due, ask]
       records: { course-session: [ { id: SESS-1, status: cancelled, reason: Teacher ill } ] }
   - name: held
     now: 2027-03-01T18:00
     records: { course-session: [ { title: French A2, "on": "2027-03-01" } ] }
     nodes:
-      ask: { choice: held }
+      ask: { run: true }
+      ask.ask: { choice: held }
     expect:
       records: { course-session: [ { id: SESS-1, status: held } ] }
   - name: moved to another day
     now: 2027-03-01T18:00
     records: { course-session: [ { title: French A2, "on": "2027-03-01" } ] }
     nodes:
-      ask: { choice: moved, fields: { move_to: "2027-03-03" } }
+      ask: { run: true }
+      ask.ask: { choice: moved, fields: { move_to: "2027-03-03" } }
     expect:
       records: { course-session: [ { id: SESS-1, status: planned, "on": "2027-03-03" } ] }
   - name: left open by default
     now: 2027-03-01T18:00
     records: { course-session: [ { title: French A2, "on": "2027-03-01" } ] }
+    nodes:
+      ask: { run: true }
     expect:
       records: { course-session: [ { id: SESS-1, status: planned } ] }

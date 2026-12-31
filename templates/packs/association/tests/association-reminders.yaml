@@ -4,31 +4,38 @@ cases:
     now: 2027-03-01T09:00
     records: { association-member: [ { name: A member, email: a@example.org } ], association-fee: [ { title: Fee, member: AMEM-1, amount: 40, due_on: "2027-01-15", reminders: 0 } ] }
     nodes:
-      ask: { choice: sent }
+      ask: { run: true }
+      ask.ask: { choice: sent }
     expect:
-      path: [due, members, mark, ask, update]
+      path: [due, ask]
       records: { association-fee: [ { id: AFEE-1, status: due, reminders: 1, reminded_on: "2027-03-01" } ] }
   - name: paid
     now: 2027-03-01T09:00
     records: { association-member: [ { name: A member } ], association-fee: [ { title: Fee, member: AMEM-1, amount: 40, due_on: "2027-01-15" } ] }
     nodes:
-      ask: { choice: paid, fields: { paid_on: "2027-02-20" } }
+      ask: { run: true }
+      ask.ask: { choice: paid, fields: { paid_on: "2027-02-20" } }
     expect:
       records: { association-fee: [ { id: AFEE-1, status: paid, paid_on: "2027-02-20" } ] }
   - name: waived with a reason
     now: 2027-03-01T09:00
     records: { association-fee: [ { title: Fee, amount: 40, due_on: "2027-01-15" } ], association-member: [] }
     nodes:
-      ask: { choice: waived, fields: { reason: Committee decision } }
+      ask: { run: true }
+      ask.ask: { choice: waived, fields: { reason: Committee decision } }
     expect:
       records: { association-fee: [ { id: AFEE-1, status: waived } ] }
   - name: nothing due, or asked last week
     now: 2027-03-01T09:00
     records: { association-fee: [ { title: Later, due_on: "2027-04-01" }, { title: Just, due_on: "2027-01-01", asked_on: "2027-02-22" } ], association-member: [] }
+    nodes:
+      ask: { run: true }
     expect:
       outputs: { asked: 0 }
   - name: nothing now changes nothing
     now: 2027-03-01T09:00
     records: { association-fee: [ { title: Fee, due_on: "2027-01-15" } ], association-member: [] }
+    nodes:
+      ask: { run: true }
     expect:
       records: { association-fee: [ { id: AFEE-1, status: due } ] }

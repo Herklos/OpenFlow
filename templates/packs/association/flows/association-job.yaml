@@ -1,0 +1,37 @@
+version: 1
+title: Ask about one job
+description: Is it done, does it get a new date, is it dropped, or is it still open?
+inputs:
+  job: { type: string, title: Job, kind: association-task, when: "record.status == 'open'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.job }}", else: skip }
+nodes:
+  job: { type: record, action: get, kind: association-task, record: "{{ inputs.job }}", required: true }
+  mark: { type: record, action: update, kind: association-task, record: "{{ inputs.job }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.job.output.id }} {{ nodes.job.output.title }}: {{ or(nodes.job.output.fields.who, 'nobody named') }}, by {{ day(nodes.job.output.fields.on) }}{{ nodes.job.output.fields.on < today() ? ', which has passed' : '' }}.
+    fields:
+      move_to: { type: string, title: New date, format: date }
+    options:
+      - { id: done, label: Done }
+      - { id: moved, label: New date, requires: [move_to] }
+      - { id: dropped, label: Drop it }
+      - { id: later, label: Still open, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: association-task, record: "{{ inputs.job }}" }
+  update:
+    type: record
+    action: update
+    kind: association-task
+    record: "{{ inputs.job }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'done' ? 'done' : nodes.ask.output.choice == 'dropped' ? 'dropped' : null }}"
+      "on": "{{ nodes.ask.output.choice == 'moved' && nodes.again.output.fields['on'] == nodes.job.output.fields['on'] ? nodes.ask.output.fields.move_to : null }}"
+edges:
+  - job -> mark -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status == 'open'" }
+outputs:
+  choice: nodes.ask.output.choice

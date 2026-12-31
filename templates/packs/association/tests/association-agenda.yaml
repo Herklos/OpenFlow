@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: the agenda is saved
+    now: 2027-03-01T09:00
+    inputs: { meeting: AMTG-1 }
+    records: { association-meeting: [ { title: Committee, "on": "2027-03-10" } ] }
+    nodes: { ask: { choice: save, fields: { agenda: "1. Accounts" } } }
+    expect:
+      path: [meeting, mark, ask, again, update]
+      records: { association-meeting: [ { id: AMTG-1, body: "1. Accounts", asked_on: "2027-03-01" } ] }

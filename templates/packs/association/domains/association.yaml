@@ -2,7 +2,7 @@ version: 1
 title: Clubs and associations
 description: Members, fees, meetings, jobs and volunteers. You send every reminder yourself.
 color: "#6d28d9"
-flows: [association-fee-date, association-reminders, association-minutes, association-signup, association-week]
+flows: [association-fee-date, association-reminders, association-unpaid, association-minutes, association-signup, association-week, association-agenda, association-job, association-places]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: unpaid, width: half }, { screen: volunteers }, { screen: jobs } ] }
   - { id: unpaid, type: figures, title: Fees not paid, kind: association-fee, where: "record.status == 'due'", figures: [ { title: Amount, of: amount }, { title: Fees } ], by: { field: due_on, every: month }, measure: { of: amount } }

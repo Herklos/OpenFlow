@@ -1,0 +1,47 @@
+version: 1
+title: Remind one borrower
+description: Drafts a reminder for one loan. You send it yourself, or give the loan a new date.
+inputs:
+  loan: { type: string, title: Loan, kind: library-loan, when: "record.status == 'out'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.loan }}", else: skip }
+nodes:
+  loan: { type: record, action: get, kind: library-loan, record: "{{ inputs.loan }}", required: true }
+  mark: { type: record, action: update, kind: library-loan, record: "{{ inputs.loan }}", fields: { asked_on: "{{ today() }}" } }
+  person: { type: record, action: get, kind: contact, record: "{{ nodes.loan.output.fields.borrower }}" }
+  book: { type: record, action: get, kind: library-title, record: "{{ nodes.loan.output.fields.book }}" }
+  queue: { type: record, action: find, kind: library-loan, where: "record.status == 'waiting' && record.book == nodes.loan.output.fields.book" }
+  draft: { type: set, values: { text: "Dear {{ or(nodes.person.output.title, 'reader') }},\n\n\"{{ nodes.book.output.title }}\" {{ nodes.loan.output.fields.due_on < today() ? 'was' : 'is' }} due back on {{ day(nodes.loan.output.fields.due_on) }}." } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.loan.output.id }}: "{{ nodes.book.output.title }}" lent to {{ or(nodes.person.output.title, 'an unknown borrower') }}, due {{ day(nodes.loan.output.fields.due_on) }}{{ nodes.loan.output.fields.due_on < today() ? ', ' + days_between(nodes.loan.output.fields.due_on, today()) + ' days late' : '' }}.
+      {{ or(nodes.person.output.fields.email, nodes.person.output.fields.phone, 'NO email or phone on the contact') }}
+      {{ len(nodes.queue.output) > 0 ? 'Someone is waiting for this title.' : '' }}
+      If it is back already, leave this and run "A copy comes back".
+
+      Draft, not sent:
+      {{ nodes.draft.output.text }}
+    fields:
+      message: { type: string, title: Message as you sent it, format: multiline, personal: true, default: "{{ nodes.draft.output.text }}" }
+      new_due: { type: string, title: New due date, format: date }
+    options:
+      - { id: sent, label: I sent it, requires: [message] }
+      - { id: renewed, label: Renew the loan, requires: [new_due], when: "len(nodes.queue.output) == 0" }
+      - { id: later, label: Not now, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: library-loan, record: "{{ inputs.loan }}" }
+  update:
+    type: record
+    action: update
+    kind: library-loan
+    record: "{{ inputs.loan }}"
+    fields:
+      reminded_on: "{{ nodes.ask.output.choice == 'sent' ? today() : null }}"
+      due_on: "{{ nodes.ask.output.choice == 'renewed' && nodes.again.output.fields.due_on == nodes.loan.output.fields.due_on ? nodes.ask.output.fields.new_due : null }}"
+edges:
+  - loan -> mark -> person -> book -> queue -> draft -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status == 'out'" }
+outputs:
+  choice: nodes.ask.output.choice

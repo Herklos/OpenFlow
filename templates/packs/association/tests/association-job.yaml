@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: a job gets a new date
+    now: 2027-03-01T09:00
+    inputs: { job: ATSK-1 }
+    records: { association-task: [ { title: Book hall, "on": "2027-03-02" } ] }
+    nodes: { ask: { choice: moved, fields: { move_to: "2027-03-20" } } }
+    expect:
+      path: [job, mark, ask, again, update]
+      records: { association-task: [ { id: ATSK-1, status: open, "on": "2027-03-20" } ] }

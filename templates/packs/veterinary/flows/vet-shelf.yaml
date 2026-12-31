@@ -2,7 +2,7 @@ version: 1
 title: Medicine shelf check
 description: Each morning, ask about medicine at or below its lowest quantity, or expiring within sixty days. You order, you throw out; the flow only keeps the count.
 triggers:
-  - { type: schedule, cron: "0 8 * * *" }
+  - { type: schedule, cron: "0 8 * * *", while_waiting: start }
 nodes:
   due:
     type: record
@@ -10,39 +10,13 @@ nodes:
     kind: vet-stock
     where: "record.status != 'dropped' && ((record.status == 'stocked' && record.lowest != null && or(record.quantity, 0) <= record.lowest) || (record.expires_on && record.quantity > 0 && record.expires_on <= add_days(today(), 60))) && (!record.asked_on || record.asked_on <= add_days(today(), -7))"
     sort: expires_on
-  mark: { type: record, action: update, kind: vet-stock, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  # `once` leaves out what was answered; the called flow is not started while its question about the same record is open.
   ask:
-    type: human
-    for_each: { items: nodes.due.output, max_parallel: 20 }
-    prompt: |
-      {{ item.id }} {{ item.title }}: {{ or(item.fields.quantity, 0) }} {{ or(item.fields.unit, '') }} on the list, lowest {{ or(item.fields.lowest, 'not set') }}.
-      {{ item.fields.expires_on ? (item.fields.expires_on < today() ? 'EXPIRED on ' : 'Expires ') + day(item.fields.expires_on) + (item.fields.batch ? ', batch ' + item.fields.batch : '') + '.' : '' }}
-    fields:
-      count: { type: number, title: Quantity on the shelf now, min: 0 }
-      expires_on: { type: string, title: Expiry of what is there now, format: date }
-    options:
-      - { id: ordered, label: I ordered more }
-      - { id: counted, label: I counted or restocked, requires: [count] }
-      - { id: removed, label: Taken off the shelf, requires: [count] }
-      - { id: later, label: Ask me next week, recommended: true }
-  update:
-    type: record
-    action: update
-    kind: vet-stock
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    fields:
-      status: "{{ nodes.ask.output[index].choice == 'ordered' ? 'ordered' : nodes.ask.output[index].choice == 'counted' ? 'stocked' : null }}"
-      quantity: "{{ nodes.ask.output[index].choice == 'counted' || nodes.ask.output[index].choice == 'removed' ? nodes.ask.output[index].fields.count : null }}"
-      expires_on: "{{ nodes.ask.output[index].choice == 'counted' || nodes.ask.output[index].choice == 'removed' ? or(nodes.ask.output[index].fields.expires_on, null) : null }}"
-  log:
-    type: record
-    action: note
-    kind: vet-stock
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1, when: "nodes.ask.output[index].choice != 'later'" }
-    text: "{{ nodes.ask.output[index].choice }} on {{ today() }}: was {{ or(item.fields.quantity, 0) }}{{ item.fields.batch ? ', batch ' + item.fields.batch : '' }}."
+    type: flow
+    flow: vet-stock-item
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + or(item.fields.expires_on, 'no date') + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { stock: "{{ item.id }}" }
 edges:
-  - due -> mark -> ask -> update -> log
+  - due -> ask
 outputs:
   asked: len(nodes.due.output)

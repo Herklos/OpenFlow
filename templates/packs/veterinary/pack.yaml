@@ -1,5 +1,5 @@
 name: veterinary
-version: "1.0.0"
+version: "1.0.1"
 title: Veterinary practice
 description: Animals and their owners, appointments, vaccinations and checks that come round, visit notes and the medicine shelf. It proposes no diagnosis, dose or treatment; a person writes those and sends every message. Not veterinary advice.
 field: veterinary

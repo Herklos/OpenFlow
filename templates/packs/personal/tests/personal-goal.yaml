@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: a goal is kept with a new next step
+    now: 2027-03-01T09:00
+    inputs: { goal: GOAL-1 }
+    records: { goal: [ { title: Run 10 km } ], note: [ { title: Buy shoes, status: open, goal: GOAL-1 } ] }
+    nodes: { ask: { choice: keep, fields: { next_step: Run 3 km } } }
+    expect:
+      path: [goal, mark, done, open, ask, again, update]
+      records: { goal: [ { id: GOAL-1, status: active, next_step: Run 3 km, reviewed_on: "2027-03-01" } ] }
+  - name: reached
+    now: 2027-03-01T09:00
+    inputs: { goal: GOAL-1 }
+    records: { goal: [ { title: Run 10 km } ] }
+    nodes: { ask: { choice: done } }
+    expect:
+      path: [ask, again, update]
+      records: { goal: [ { id: GOAL-1, status: done } ] }

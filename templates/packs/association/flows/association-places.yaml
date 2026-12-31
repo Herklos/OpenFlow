@@ -1,0 +1,23 @@
+version: 1
+title: Volunteer dates with free places
+description: List the volunteer dates of the next three weeks that still have free places. One list at a time.
+one_at_a_time: { key: places, else: skip }
+nodes:
+  shifts:
+    type: record
+    action: find
+    kind: association-task
+    where: "record.type == 'shift' && record.status == 'open' && record.on >= today() && record.on <= add_days(today(), 21) && len(record.volunteers) < record.places"
+    sort: "on"
+  short:
+    type: human
+    prompt: |
+      Volunteer dates with free places:
+      {{ lines(nodes.shifts.output, '- {id} {title}, {fields.on:date}, needs {fields.places}') }}
+      Sign people up with `openflow run association-signup task=... member=...`.
+    options:
+      - { id: ok, label: Seen, recommended: true }
+edges:
+  - { from: shifts, to: short, when: "len(output) > 0" }
+outputs:
+  short: len(nodes.shifts.output)

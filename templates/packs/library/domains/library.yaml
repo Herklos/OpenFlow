@@ -2,7 +2,7 @@ version: 1
 title: Library and archive
 description: Lending, reservations, the archive and purchases. A person lends, sends and decides.
 color: "#7c3aed"
-flows: [library-lend, library-return, library-daily, library-describe, library-purchase]
+flows: [library-lend, library-return, library-daily, library-remind, library-hold, library-describe, library-purchase]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: due, width: half }, { screen: stock }, { screen: loans-now }, { screen: buys } ] }
   - { id: due, type: records, title: Due back, kind: library-loan, view: calendar, date_field: due_on, where: "record.status == 'out'" }

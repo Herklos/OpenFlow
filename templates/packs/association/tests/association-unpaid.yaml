@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: a reminder sent is counted
+    now: 2027-03-01T09:00
+    inputs: { fee: AFEE-1 }
+    records: { association-member: [ { name: A member, email: a@example.org } ], association-fee: [ { title: Fee, member: AMEM-1, amount: 40, due_on: "2027-01-15", reminders: 1, reminded_on: "2027-02-01" } ] }
+    nodes: { ask: { choice: sent } }
+    expect:
+      path: [fee, member, mark, ask, again, update]
+      records: { association-fee: [ { id: AFEE-1, status: due, reminders: 2, reminded_on: "2027-03-01" } ] }

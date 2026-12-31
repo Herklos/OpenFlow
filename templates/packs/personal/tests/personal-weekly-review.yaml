@@ -6,18 +6,23 @@ cases:
       goal: [ { title: Run 10 km }, { title: Learn Breton } ]
       note: [ { title: Buy shoes, status: open, goal: GOAL-1 } ]
     nodes:
-      ask: { choice: pause }
+      ask: { run: true }
+      ask.ask: { choice: pause }
     expect:
-      path: [period, goals, done, open, reflect, mark, ask, apply]
+      path: [period, goals, done, open, reflect, ask]
       outputs: { goals: 2 }
+      records: { goal: [ { id: GOAL-1, status: paused, reviewed_on: "2026-03-06" }, { id: GOAL-2, status: paused } ] }
   - name: a new next step is kept
     records:
       goal: [ { title: Run 10 km } ]
     nodes:
-      ask: { choice: keep, fields: { next_step: Run 3 km on Monday } }
+      ask: { run: true }
+      ask.ask: { choice: keep, fields: { next_step: Run 3 km on Monday } }
     expect:
-      path: [ask, apply]
+      path: [ask]
   - name: an empty week ends quietly
+    nodes:
+      ask: { run: true }
     expect:
       skipped: [reflect, ask]
       outputs: { goals: 0 }

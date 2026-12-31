@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: a loan is renewed
+    now: 2027-03-01T09:00
+    inputs: { loan: LOAN-1 }
+    records: { library-title: [ { title: Emma } ], contact: [ { name: Ada Reader } ], library-loan: [ { title: a, status: out, book: TTL-1, borrower: CON-1, due_on: "2027-03-02" } ] }
+    nodes: { ask: { choice: renewed, fields: { new_due: "2027-03-31" } } }
+    expect:
+      path: [loan, mark, person, book, queue, draft, ask, again, update]
+      records: { library-loan: [ { id: LOAN-1, status: out, due_on: "2027-03-31" } ] }

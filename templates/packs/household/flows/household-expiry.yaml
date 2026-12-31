@@ -2,7 +2,7 @@ version: 1
 title: Documents about to expire
 description: Each day, ask about passports, insurance, licences and the like that run out within their notice (60 days unless the record says otherwise). It asks again after two weeks.
 triggers:
-  - { type: schedule, every: 1d }
+  - { type: schedule, every: 1d, while_waiting: start }
 nodes:
   due:
     type: record
@@ -10,36 +10,13 @@ nodes:
     kind: household-document
     where: "record.status != 'lapsed' && record.expires_on && record.expires_on <= add_days(today(), or(record.notice_days, 60)) && (!record.asked_on || record.asked_on <= add_days(today(), -14))"
     sort: expires_on
-  mark:
-    type: record
-    action: update
-    kind: household-document
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    fields: { asked_on: "{{ today() }}" }
+  # `once` leaves out what was answered; the called flow is not started while its question about the same record is open.
   ask:
-    type: human
-    for_each: { items: nodes.due.output, max_parallel: 20 }
-    prompt: |
-      {{ item.id }} {{ item.title }} ({{ or(item.fields.holder, 'no holder') }}) {{ item.fields.expires_on < today() ? 'EXPIRED on' : 'expires on' }} {{ day(item.fields.expires_on) }}.
-      Check with the issuer how long renewing takes and what it needs.
-    fields:
-      new_expiry: { type: string, title: New expiry date, format: date }
-    options:
-      - { id: renewing, label: I am renewing it }
-      - { id: valid, label: Renewed, requires: [new_expiry] }
-      - { id: lapsed, label: I no longer need it }
-      - { id: later, label: Remind me again, recommended: true }
-  update:
-    type: record
-    action: update
-    kind: household-document
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    fields:
-      status: "{{ nodes.ask.output[index].choice == 'later' ? null : nodes.ask.output[index].choice }}"
-      expires_on: "{{ nodes.ask.output[index].choice == 'valid' ? nodes.ask.output[index].fields.new_expiry : null }}"
+    type: flow
+    flow: household-renew
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.expires_on + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { document: "{{ item.id }}" }
 edges:
-  - due -> mark -> ask -> update
+  - due -> ask
 outputs:
   asked: len(nodes.due.output)

@@ -2,7 +2,7 @@ version: 1
 title: Answers still open for a trip
 description: Each morning, list the families that have not answered for a trip whose answers are due or that leaves tomorrow. A pupil without a yes does not go, and only a person says so.
 triggers:
-  - { type: schedule, cron: "30 7 * * *" }
+  - { type: schedule, cron: "30 7 * * *", while_waiting: start }
 nodes:
   trips:
     type: record
@@ -14,7 +14,8 @@ nodes:
   mark: { type: record, action: update, kind: school-trip, record: "{{ item.id }}", for_each: { items: nodes.trips.output, max_parallel: 1 }, fields: { told_on: "{{ today() }}" } }
   tell:
     type: human
-    for_each: { items: nodes.trips.output, when: "count(nodes.open.output, 'fields.trip', item.id) > 0", max_parallel: 20 }
+    # A list belongs to its day: `told_on` keeps it from coming back the next, but for the day before the trip.
+    for_each: { items: nodes.trips.output, when: "count(nodes.open.output, 'fields.trip', item.id) > 0", once: "item.id + ' ' + today()", max_parallel: 100 }
     prompt: |
       {{ item.id }} {{ item.title }}, {{ day(item.fields.on) }}{{ item.fields.on == add_days(today(), 1) ? ', TOMORROW' : '' }}. No answer yet from {{ count(nodes.open.output, 'fields.trip', item.id) }}:
       {{ lines(where(nodes.open.output, 'fields.trip', item.id), '- {title}, {fields.contact|no contact on the record}') }}

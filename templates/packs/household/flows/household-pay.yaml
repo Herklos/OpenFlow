@@ -1,0 +1,47 @@
+version: 1
+title: Ask about one bill
+description: Is it paid, is something wrong with it, or not yet? Nothing is paid for you. A bill that repeats the old way gets its next date.
+inputs:
+  bill: { type: string, title: Bill, kind: household-bill, when: "record.status == 'to-pay'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.bill }}", else: skip }
+nodes:
+  bill: { type: record, action: get, kind: household-bill, record: "{{ inputs.bill }}", required: true }
+  mark: { type: record, action: update, kind: household-bill, record: "{{ inputs.bill }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.bill.output.id }} {{ nodes.bill.output.title }}: {{ money(nodes.bill.output.fields.amount, 'EUR') }} due {{ day(nodes.bill.output.fields.due_on) }}{{ nodes.bill.output.fields.due_on < today() ? ', ' + days_between(nodes.bill.output.fields.due_on, today()) + ' days late' : '' }}. Pay it in your bank, then answer.
+    fields:
+      next_due: { type: string, title: Next due date (if it repeats), format: date, default: "{{ nodes.bill.output.fields.repeats == 'monthly' ? add_months(nodes.bill.output.fields.due_on, 1) : nodes.bill.output.fields.repeats == 'quarterly' ? add_months(nodes.bill.output.fields.due_on, 3) : nodes.bill.output.fields.repeats == 'yearly' ? add_months(nodes.bill.output.fields.due_on, 12) : '' }}" }
+      paid_on: { type: string, title: Paid on, format: date, default: "{{ today() }}" }
+      why: { type: string, title: What is wrong }
+    options:
+      - { id: paid, label: Paid }
+      - { id: disputed, label: Something is wrong, requires: [why] }
+      - { id: later, label: Not yet, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: household-bill, record: "{{ inputs.bill }}" }
+  update:
+    type: record
+    action: update
+    kind: household-bill
+    record: "{{ inputs.bill }}"
+    fields:
+      paid_on: "{{ nodes.ask.output.choice == 'paid' ? or(nodes.ask.output.fields.paid_on, today()) : null }}"
+      status: "{{ nodes.ask.output.choice == 'disputed' ? 'disputed' : nodes.ask.output.choice == 'paid' && (nodes.bill.output.fields.repeats == 'never' || !nodes.ask.output.fields.next_due) ? 'paid' : null }}"
+      due_on: "{{ nodes.ask.output.choice == 'paid' && nodes.bill.output.fields.repeats != 'never' && nodes.again.output.fields.due_on == nodes.bill.output.fields.due_on ? nodes.ask.output.fields.next_due : null }}"
+      asked_on: "{{ nodes.ask.output.choice == 'paid' && nodes.bill.output.fields.repeats != 'never' ? add_days(today(), -3) : null }}"
+  log:
+    type: record
+    action: note
+    kind: household-bill
+    record: "{{ inputs.bill }}"
+    text: "{{ nodes.ask.output.choice }} on {{ nodes.ask.output.choice == 'paid' ? or(nodes.ask.output.fields.paid_on, today()) : today() }} (due {{ nodes.bill.output.fields.due_on }}, {{ money(nodes.bill.output.fields.amount, 'EUR') }}). {{ nodes.ask.output.fields.why }}"
+edges:
+  - bill -> mark -> ask
+  - ask -> again
+  - { from: again, to: update, when: "output && output.status != 'paid' && output.status != 'stopped'" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

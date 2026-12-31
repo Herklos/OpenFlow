@@ -5,7 +5,7 @@ inputs:
   times: { type: number, title: Absences, default: 4, min: 2 }
   days: { type: number, title: Within how many days, default: 42, min: 7 }
 triggers:
-  - { type: schedule, cron: "0 8 * * 1" }
+  - { type: schedule, cron: "0 8 * * 1", while_waiting: start }
 nodes:
   absences:
     type: record
@@ -14,26 +14,13 @@ nodes:
     where: "record.status != 'asked' && record.on >= add_days(today(), 0 - inputs.days) && record.on <= today()"
     sort: "on"
     limit: 10000
+  # Once a month each. A question still open from last month is not asked beside a new one: the called flow is not started.
   look:
-    type: human
-    for_each: { items: "groups(nodes.absences.output, 'fields.pupil')", when: "len(item.items) >= inputs.times", once: "item.key + ' ' + slice(today(), 0, 7)", max_parallel: 20 }
-    prompt: |
-      {{ item.items[0].title }} ({{ item.key }}) was absent {{ len(item.items) }} times in {{ inputs.days }} days, {{ count(item.items, 'status', 'unexplained') }} of them not explained:
-      {{ lines(item.items, '- {fields.on:date}: {fields.reason|no reason}') }}
-    fields:
-      note: { type: string, title: What was agreed, format: multiline, personal: true }
-    options:
-      - { id: talked, label: We talked with the family, requires: [note] }
-      - { id: seen, label: Nothing to do now, recommended: true }
-  noted:
-    type: record
-    action: note
-    kind: pupil
-    for_each: { items: "groups(nodes.absences.output, 'fields.pupil')", when: "nodes.look.output[index].choice == 'talked'", max_parallel: 1 }
-    record: "{{ item.key }}"
-    text: "Absent often, talked with the family: {{ nodes.look.output[index].fields.note }}"
+    type: flow
+    flow: school-often-pupil
+    for_each: { items: "groups(nodes.absences.output, 'fields.pupil')", when: "len(item.items) >= inputs.times", once: "item.key + ' ' + slice(today(), 0, 7)", max_parallel: 100, on_error: continue }
+    inputs: { pupil: "{{ item.key }}", days: "{{ inputs.days }}" }
 edges:
   - { from: absences, to: look, when: "len(output) > 0" }
-  - look -> noted
 outputs:
   counted: len(nodes.absences.output)

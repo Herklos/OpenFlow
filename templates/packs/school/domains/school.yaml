@@ -2,7 +2,7 @@ version: 1
 title: School office
 description: Enrolments, absences and trips. People call, write and decide; nothing is sent to a family by itself.
 color: "#1d4ed8"
-flows: [school-enrol, school-absence, school-register, school-absent, school-often, school-trip-letter, school-trip-check]
+flows: [school-enrol, school-absence, school-register, school-absent, school-often, school-often-pupil, school-trip-letter, school-trip-check]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: unexplained, width: half }, { screen: enrolments }, { screen: trips } ] }
   - { id: unexplained, type: records, title: Not explained, kind: pupil-absence, view: table, columns: [pupil, "on", called], where: "record.status == 'unexplained'" }

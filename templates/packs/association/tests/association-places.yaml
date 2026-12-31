@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: a date with free places is listed
+    now: 2027-03-01T08:00
+    records: { association-task: [ { title: Stall, type: shift, "on": "2027-03-13", places: 2 } ] }
+    expect:
+      path: [shifts, short]
+      outputs: { short: 1 }
+  - name: every place is taken
+    now: 2027-03-01T08:00
+    records: { association-task: [] }
+    expect:
+      skipped: [short]

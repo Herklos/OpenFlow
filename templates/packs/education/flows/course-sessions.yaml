@@ -2,7 +2,7 @@ version: 1
 title: How the classes went
 description: Each evening, ask about classes whose date has come. Held, cancelled with the reason, or moved.
 triggers:
-  - { type: schedule, cron: "0 18 * * *" }
+  - { type: schedule, cron: "0 18 * * *", while_waiting: start }
 nodes:
   due:
     type: record
@@ -10,38 +10,13 @@ nodes:
     kind: course-session
     where: "record.status == 'planned' && record.on && record.on <= today() && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
     sort: "on"
-  mark: { type: record, action: update, kind: course-session, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+  # `once` leaves out what was answered; the called flow is not started while its question about the same record is open.
   ask:
-    type: human
-    for_each: { items: nodes.due.output, max_parallel: 20 }
-    prompt: |
-      {{ item.id }} {{ item.title }}, on {{ day(item.fields.on) }}. Did it take place?
-    fields:
-      reason: { type: string, title: Why it was cancelled }
-      move_to: { type: string, title: New date, format: date }
-    options:
-      - { id: held, label: Held }
-      - { id: cancelled, label: Cancelled, requires: [reason] }
-      - { id: moved, label: Moved, requires: [move_to] }
-      - { id: later, label: Not sure yet, recommended: true }
-  update:
-    type: record
-    action: update
-    kind: course-session
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    fields:
-      status: "{{ nodes.ask.output[index].choice == 'held' ? 'held' : nodes.ask.output[index].choice == 'cancelled' ? 'cancelled' : null }}"
-      reason: "{{ nodes.ask.output[index].choice == 'cancelled' ? nodes.ask.output[index].fields.reason : null }}"
-      "on": "{{ nodes.ask.output[index].choice == 'moved' ? nodes.ask.output[index].fields.move_to : null }}"
-  log:
-    type: record
-    action: note
-    kind: course-session
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    text: "{{ nodes.ask.output[index].choice }} on {{ today() }}{{ nodes.ask.output[index].choice == 'moved' ? ', was ' + item.fields.on : '' }}."
+    type: flow
+    flow: course-class
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields['on'] + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { class: "{{ item.id }}" }
 edges:
-  - due -> mark -> ask -> update -> log
+  - due -> ask
 outputs:
   asked: len(nodes.due.output)
