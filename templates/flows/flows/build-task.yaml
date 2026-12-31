@@ -172,7 +172,7 @@ nodes:
     type: script
     title: Merge the reviewed commit
     file: merge.sh
-    # Cut off by a stop, it goes on by itself: the person has answered, and merge.sh undoes the half of its own merge.
+    # Cut off by a stop, it goes on by itself: the person has answered, and merge.sh ends the merge it had begun.
     on_interrupt: rerun
     cwd: "{{ nodes.prepare.worktree.checkout }}"
     # 5: the base branch moved on since the check ran, see merge.sh.

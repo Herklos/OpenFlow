@@ -62,7 +62,8 @@
 
 ### Fixed
 - `build-task` and the flow maker said "merged" when the project was on a branch made from the work and the base branch did not have it. Only the base branch counts now, and a checkout on another branch is refused.
-- A power cut in the middle of a merge left a lock and half a merge behind, and every retry was refused. The retry takes over the lock of a dead process, undoes a half merge that is its own, and merges again. It undoes nothing that somebody else changed.
+- A power cut in the middle of a merge left a lock and half a merge behind, and every retry was refused. The same step of the same run takes its lock back and ends the merge from exactly the files that were checked. When git itself was cut off while it wrote files, the step says what to do.
+- A merge no longer trusts git's exit code alone: `build-task` and the flow maker look whether the base branch has the commit. They refuse a base branch that is gone, a staged change of a submodule that git was told to ignore, and a file of yours that git ignores and would write over. They no longer undo a merge that somebody else has open.
 - The question of the flow `release` names the branch and the commit that would be released, and a tag that was made just before a stop is no longer a failure.
 - A yes to closing a month (`accounting` 1.0.2) that came after something had opened again ended without a word. It now says that the month was not closed, and why.
 - `security-watch` (`development` 1.3.1) told the same audit result again each week when only a notice on the error output had changed.

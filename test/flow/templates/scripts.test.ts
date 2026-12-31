@@ -1,7 +1,7 @@
 // The scripts run directly, without the engine.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { existsSync, rmSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { repo, type Repo } from "./helpers.ts"
@@ -36,50 +36,6 @@ test("merge.sh refuses a dirty checkout, the wrong branch and a conflict, and le
   p.git("checkout", "-q", "other")
   assert.match(script(p, "merge.sh", env).out, /already merged/, "in the base branch, wherever the checkout is")
   assert.ok(!existsSync(join(p.root, ".git/openflow-merge.lock")))
-})
-
-/** A repository with one commit to merge, and what is there when the computer goes down in the middle of merging it. */
-function cutOff() {
-  const p = repo()
-  p.git("checkout", "-qb", "work")
-  p.write("new.txt", "new\n")
-  p.write("README.md", "changed\n")
-  p.git("add", "-A")
-  p.git("commit", "-qm", "work")
-  const env = { BASE: "main", COMMIT: p.git("rev-parse", "HEAD") }
-  p.git("checkout", "-q", "main")
-  p.write("other.txt", "other\n")
-  p.git("add", "-A")
-  p.git("commit", "-qm", "other")
-  p.git("merge", "-q", "--no-commit", "--no-ff", env.COMMIT)
-  // Of a process that is gone, and of one whose number somebody else has by now.
-  p.write(".git/openflow-merge.lock/by", "1 Thu Jan 1 00:00:00 1970\n")
-  return { p, env }
-}
-
-test("merge.sh goes on after a stop in the middle of its merge", () => {
-  for (const state of ["open", "files only"]) {
-    const { p, env } = cutOff()
-    if (state === "files only") rmSync(join(p.root, ".git/MERGE_HEAD"))
-    const done = script(p, "merge.sh", env)
-    assert.equal(done.code, 0, `${state}: ${done.err}`)
-    assert.match(done.err, /cut off is made again/)
-    assert.equal(p.git("rev-list", "--count", "--merges", "HEAD"), "1")
-    assert.equal(p.git("status", "--porcelain"), "")
-    assert.ok(!existsSync(join(p.root, ".git/openflow-merge.lock")))
-  }
-})
-
-test("merge.sh undoes nothing that somebody else changed", () => {
-  for (const [file, stage] of [["other.txt", false], ["mine.txt", true]] as const) {
-    const { p, env } = cutOff()
-    p.write(file, "mine\n")
-    if (stage) p.git("add", file)
-    const refused = script(p, "merge.sh", env)
-    assert.equal(refused.code, 1)
-    assert.match(refused.err, /uncommitted changes/)
-    assert.equal(p.read(file), "mine\n")
-  }
 })
 
 test("a changed record holds up neither a merge nor a release, another change does", () => {

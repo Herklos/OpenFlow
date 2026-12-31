@@ -1,7 +1,7 @@
 // The steps of flow-maker that need git: ready, check, commit, merge.
 // The agent writes under flow-draft/ in its worktree, because agents may not write .flows/.
 import { spawnSync } from "node:child_process"
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -171,49 +171,88 @@ function commit() {
   return { commit: git(["rev-parse", "HEAD"]).trim(), diff: cut(git(["diff", "--stat", "-p", range]).trim(), 12_000) }
 }
 
-function merge() {
-  const { COMMIT: commit, BASE: base } = env
-  if (!commit) refuse("there is no commit to merge")
-  // Tasks approved together merge one at a time.
-  const born = (pid) => `${pid} ${exec("env", ["LC_ALL=C", "ps", "-o", "lstart=", "-p", String(pid)], process.cwd()).out}`.replace(/\s+/g, " ").trim()
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+const nameOf = (link) => { try { return readlinkSync(link) } catch { return "" } }
+const run = (...args) => exec("git", args, process.cwd())
+const holds = (...args) => run(...args).code === 0
+
+/** Tasks approved together merge one at a time: the lock of merge.sh, a link that names its holder. Only the same step of the same run takes over what a stop left behind. */
+function locked(work) {
   const lock = join(git(["rev-parse", "--path-format=absolute", "--git-common-dir"]).trim(), "openflow-merge.lock")
-  const by = (path) => { try { return readFileSync(join(path, "by"), "utf8").trim() } catch { return "" } }
-  for (let tries = 0; ; tries++) {
-    try { mkdirSync(lock); break }
+  const me = env.OPENFLOW_RUN ? `${env.OPENFLOW_RUN}.${env.OPENFLOW_NODE ?? "merge"}` : `by-hand-${process.pid}-${Date.now()}`
+  for (let tries = 1; ; tries++) {
+    try { symlinkSync(me, lock); break }
     catch {
-      // One that was cut off, as merge.sh of build-task knows it: its process is gone, or is another one by now.
-      const held = by(lock)
-      if (held && held !== born(held.split(" ")[0])) {
-        const old = `${lock}.${process.pid}`
-        try {
-          renameSync(lock, old)
-          if (by(old) === held) rmSync(old, { recursive: true, force: true })
-          else renameSync(old, lock)
-          continue
-        } catch { /* another merge was first */ }
-      }
-      if (tries >= 60) refuse(`another merge holds ${lock}: remove it if none is running, then retry`)
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000)
+      const held = nameOf(lock)
+      if (held === me) break
+      if (tries >= 60) refuse(`another merge${held && ` (${held})`} holds ${lock}: remove it if none is running, then retry`)
+      pause(1000)
     }
   }
-  try {
-    writeFileSync(join(lock, "by"), born(process.pid))
-    const local = exec("git", ["show-ref", "--verify", "--quiet", `refs/heads/${base}`], process.cwd()).code === 0
+  try { return work() } finally { if (nameOf(lock) === me) rmSync(lock, { force: true }) }
+}
+
+/** As merge.sh of the template flows does it: that file says why each step is there. */
+function merge() {
+  const { BASE: base } = env
+  if (!env.COMMIT) refuse("there is no commit to merge")
+  return locked(() => {
+    const dir = git(["rev-parse", "--absolute-git-dir"]).trim()
+    for (let tries = 1; existsSync(join(dir, "index.lock")); tries++) {
+      if (tries >= 10) refuse(`${join(dir, "index.lock")} is there: a git was cut off, or is still at work. When none runs, remove that file and look at 'git status'. What a cut-off merge left there is not yours to commit: put it aside with 'git stash -u', then retry`)
+      pause(1000)
+    }
+    const commit = git(["rev-parse", "--verify", `${env.COMMIT}^{commit}`]).trim()
+    const branch = run("symbolic-ref", "--quiet", "--short", "HEAD").out.trim()
+    const mergeHead = () => { try { return readFileSync(join(dir, "MERGE_HEAD"), "utf8").trim() } catch { return "" } }
+    const open = mergeHead()
+    const local = holds("show-ref", "--verify", "--quiet", `refs/heads/${base}`)
     // The checkout may be on a branch that somebody made of this work to try it: the base branch is what counts.
-    if (exec("git", ["merge-base", "--is-ancestor", commit, local ? `refs/heads/${base}` : "HEAD"], process.cwd()).code === 0) return { merged: commit }
-    const branch = exec("git", ["symbolic-ref", "--quiet", "--short", "HEAD"], process.cwd()).out.trim()
-    if (local && branch !== base) refuse(`the checkout is on '${branch}', not on '${base}': check out '${base}' and retry`)
-    if (exec("git", ["diff", "--cached", "--quiet"], process.cwd()).code !== 0) refuse("the checkout has staged changes: commit or unstage them and retry")
-    committed(`HEAD...${commit}`)
-    const done = exec("git", ["merge", "--no-ff", "--no-edit", commit], process.cwd())
-    if (done.code !== 0) {
-      exec("git", ["merge", "--abort"], process.cwd())
-      refuse(`git could not merge and nothing was changed. Merge ${commit} by hand.\n${done.all.trim()}`)
+    const into = local ? `refs/heads/${base}` : "HEAD"
+    if (!local && (branch || !holds("merge-base", "--is-ancestor", base, "HEAD"))) refuse(`there is no branch '${base}' here: merge ${commit} by hand where it belongs`)
+    const has = () => holds("merge-base", "--is-ancestor", commit, into)
+    const clean = () => holds("diff", "--cached", "--quiet", "--ignore-submodules=none")
+    if (has()) {
+      if (open === commit && clean()) git(["merge", "--quit"])
+      return { merged: commit }
     }
+    if (local && branch !== base) refuse(`the checkout is on '${branch}', not on '${base}': check out '${base}' and retry`)
+    if (open && open !== commit) refuse("another merge is open in the checkout: end it, or undo it with 'git merge --abort', then retry")
+    committed(`HEAD...${commit}`)
+    if (!clean()) endCutOff(dir, commit, open)
+    else {
+      if (open) refuse(`a merge of ${commit} is open in the checkout: undo it with 'git merge --abort', then retry`)
+      for (const path of git(["diff", "--name-only", "--diff-filter=A", "-z", `HEAD...${commit}`]).split("\0").filter(Boolean)) {
+        const top = git(["rev-parse", "--show-toplevel"]).trim()
+        if (existsSync(join(top, path)) && !holds("-C", top, "ls-files", "--error-unmatch", "--", `:(literal)${path}`)) refuse(`${path} is in the checkout and not in git, and the commit brings a file of that name: move yours away and retry`)
+      }
+      const done = run("-c", "merge.autoStash=false", "merge", "--no-ff", "--commit", "--no-squash", "--no-edit", commit)
+      if (done.code !== 0 && !has()) {
+        // Only a merge that was begun here is undone here.
+        if (mergeHead() === commit && !holds("merge", "--abort")) refuse(`git could not merge, and the merge is still open: undo it with 'git merge --abort'.\n${done.all.trim()}`)
+        refuse(`git could not merge and nothing was changed. Merge ${commit} by hand.\n${done.all.trim()}`)
+      }
+    }
+    if (!has()) refuse(`git ended without ${commit} in '${base}': look at 'git status' and 'git log' before you retry`)
     return { merged: commit }
-  } finally {
-    rmSync(lock, { recursive: true, force: true })
-  }
+  })
+}
+
+/** A stop can leave the files of this very merge staged with no commit. When they are all that is staged, the commit is made from a copy of that index. */
+function endCutOff(dir, commit, open) {
+  const index = join(dir, "openflow-merge.index")
+  const inCopy = (...args) => exec("env", [`GIT_INDEX_FILE=${index}`, "git", ...args], process.cwd())
+  try {
+    cpSync(join(dir, "index"), index)
+    const whole = run("merge-tree", "--write-tree", "HEAD", commit)
+    if (whole.code !== 0 || inCopy("write-tree").out.trim() !== whole.out.trim()) {
+      refuse(open ? `a merge of ${commit} is open in the checkout, and there is more in it: keep what is yours elsewhere, undo it with 'git merge --abort', then retry`
+        : "the checkout has staged changes: put them aside with 'git stash', or commit them if they are yours, and retry")
+    }
+    writeFileSync(join(dir, "MERGE_HEAD"), `${commit}\n`)
+    const done = inCopy("commit", "--quiet", "-m", `Merge commit '${commit}'`)
+    if (done.code !== 0) refuse(`a merge of ${commit} was cut off, and git could not end it. Undo it with 'git merge --abort', then retry.\n${done.all.trim()}`)
+  } finally { rmSync(index, { force: true }) }
 }
 
 try {
