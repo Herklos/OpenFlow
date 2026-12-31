@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import { describe, test } from "node:test"
-import type { PackInstallPayload, PackPlanPayload } from "../../../src/flow/web/contract.ts"
-import { call, serve, project as served } from "../web/helpers.ts"
-import { flow, project, temp } from "./helpers.ts"
+import type { PackInstallPayload, PackPlanPayload } from "../../../../src/flow/web/contract.ts"
+import { call, serve, project as served } from "../../web/helpers.ts"
+import { flow, project, temp } from "../helpers.ts"
 
 /** A pack per name, each with one flow of its name. */
 const manifest = (name: string, needs: string[] = [], version = "1.0.0") =>

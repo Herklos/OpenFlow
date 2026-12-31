@@ -1,5 +1,6 @@
 // `openflow run`: with its own host when none is running, else through the inbox.
 import { signed } from "../people/me.ts"
+import { peopleFields } from "../people/may.ts"
 import { familyWarnings, independenceNotes } from "../catalog/check.ts"
 import { limitNote } from "../records/limits/limits.ts"
 import { missingRecord, notOffered } from "../records/inputs.ts"
@@ -83,6 +84,10 @@ export const run: Command = async (context, argv) => {
   const raw = { ...inputsOf(context, args.text("input-file"), args.list("input")), ...pairs(assigned, "an input") }
   const checked = checkInputs(flow.def, raw)
   if (checked.problems.length) throw new CliError([...checked.problems.map((p) => `${p.path}: ${p.message}`), flowUsage(flow.def)].join("\n"))
+
+  // A dry run takes any text.
+  const { problem } = peopleFields(args.flag("dry") ? undefined : config.people, flow.def.inputs, checked.inputs)
+  if (problem) throw new CliError(`inputs.${problem.name}: ${problem.message}\nopenflow people lists them`)
 
   const missing = missingRecord(root, flow.def.inputs, checked.inputs)
   if (missing) throw new CliError(`inputs.${missing.name}: ${missing.message}\nopenflow records ${flow.def.inputs[missing.name]!.kind} lists them`)

@@ -5,7 +5,7 @@ inputs:
   change: { type: string, title: What and why, format: multiline, required: true }
   asset: { type: string, title: Asset, kind: it-asset, required: true, description: "Such as AST-1" }
   window: { type: string, title: When, format: datetime, default: "" }
-  requester: { type: string, title: Requested by, default: "" }
+  requester: { type: string, title: Requested by, person: true, default: "" }
   urgency: { type: string, title: Urgency, enum: [normal, emergency], default: normal }
 nodes:
   asset: { type: record, action: get, kind: it-asset, record: "{{ inputs.asset }}" }

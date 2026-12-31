@@ -47,7 +47,7 @@ export function inputSpecs(problems: Problems, path: string, value: Record<strin
       spec.kind = kind
     }
     if (reader.boolean("person")) {
-      if (!template) problems.error(at(where, "person"), "only goes on the fields of a question, not on inputs or the fields of a kind")
+      if (path === "fields") problems.error(at(where, "person"), "only goes on the inputs of a flow and the fields of a question, not on the fields of a kind")
       else if (type !== "string" || spec.format || kind !== undefined || reader.get("enum") !== undefined) problems.error(at(where, "person"), "goes with `type: string` alone: the value is the id of a person")
       spec.person = true
     }

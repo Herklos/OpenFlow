@@ -91,14 +91,16 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id)) return no("invalid_run", `not a run id: ${id}`)
   // The same gesture may arrive twice from the inbox.
   if (existsSync(journalPath(root, id))) return host.lookup(id)?.flow === gesture.flow ? { ok: true, run: id } : no("run_exists", `run ${id} already exists`)
-  const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {}, host.options.anyRecord)
-  if (!prepared.ok) return no(prepared.error, prepared.message)
+  const trigger = gesture.trigger ?? "manual"
+  const persons = host.options.noPerson || host.options.dry ? "any" : trigger === "manual" || trigger === "agent" ? "named" : "kept"
+  const prepared = prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {}, host.options.anyRecord, undefined, persons)
+  if (!prepared.ok) return no(prepared.error, prepared.message, prepared.field)
   // Triggers, agents and flows that call flows are not held to `when`: it says what a person is offered.
-  const left = (gesture.trigger ?? "manual") === "manual" && !host.options.noPerson ? notOffered(root, prepared.data.def.inputs, prepared.data.inputs) : undefined
+  const left = trigger === "manual" && !host.options.noPerson ? notOffered(root, prepared.data.def.inputs, prepared.data.inputs) : undefined
   if (left) return no("record_not_offered", `inputs.${left.name}: ${left.message}`, left.name)
   const holder = host.busy(prepared.data.flow, prepared.data.queue)
   if (holder) return no("skipped", `run ${holder} of "${gesture.flow}" for "${prepared.data.queue!.key.slice(0, 100)}" is still going: this one is not started (one_at_a_time, else: skip)`)
-  host.create(id, { ...prepared.data, trigger: gesture.trigger ?? "manual", cause: gesture.cause, by: gesture.by, title: gesture.title ?? titleOf(root, prepared.data) })
+  host.create(id, { ...prepared.data, trigger, cause: gesture.cause, by: gesture.by, title: gesture.title ?? titleOf(root, prepared.data) })
   return { ok: true, run: id }
 }
 

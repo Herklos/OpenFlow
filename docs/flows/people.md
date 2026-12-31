@@ -95,12 +95,20 @@ approve:
 - `approvals: { of: 2, alone: true }` is for a flow that must also work for somebody who works alone. While the config names no people, the one owner is enough: `validate` does not warn, and the question is asked as if the option had no `approvals`, so the output has no `approvals` either. With `people:` it is exactly `approvals: 2`. A rule, a gateway, `on_due` and the owner agent can not give such an answer in either case. A question that is open when `people:` is added keeps what it was asked with.
 - Several people are told of a question by its notification, which names the `assignee`.
 
-**A field that names a person.** A field of a `human` step with `person: true` takes one of the people, so that `except` or `assignee` made from it names somebody: `claimant: { type: string, person: true }`. It goes with `type: string` alone (no `format`, `enum` or `kind`), and not on `inputs`.
+**A field that names a person.** A field of a `human` step, or an input of a flow, with `person: true` takes one of the people, so that `except` or `assignee` made from it names somebody: `claimant: { type: string, person: true }`. It goes with `type: string` alone (no `format`, `enum` or `kind`), and not on the fields of a kind. What follows is about a field; [an input](#an-input-that-names-a-person) is checked when the run starts.
 
 - With `people:`, the answer holds the id or the name of exactly one person, in capitals or not, and the id is what is kept. A group, a name nobody has and a name two people have are refused (`invalid_fields`), with the people that can be named. A proposed value is checked like a typed one. An empty value is as for any field.
 - The people are those of the config when the answer is given: one added while the question is open can be named.
 - Without `people:`, and in a test case or a dry run, any text is taken. A due date leaves out a proposed value that names nobody.
-- It checks answers only. An input, a record typed by hand and a question that was asked before the field had `person: true` hold what was written. An `assignee` made from a name that nobody has still goes to those with `manage: true`.
+- A record typed by hand and a question that was asked before the field had `person: true` hold what was written. An `assignee` made from a name that nobody has still goes to those with `manage: true`.
+
+#### An input that names a person
+
+With `people:`, an input with `person: true` that has a value is the id or the name of exactly one person when the run starts, and the run gets the id. Anything else is refused (`invalid_inputs`, naming the input) for a person on the page or on the command line, an agent and a flow that calls a flow. An empty value is as for any input; without `people:`, and in a test case or a dry run, any text is taken. `validate` warns of a `default` that names nobody.
+
+A start by a trigger (schedule, webhook, git, files, record, poll, occurrence or another flow that finished) is not refused, since the run is what holds the thing the trigger saw: a value that names one person becomes the id, any other is kept. So `by: "{{ record.updated_by }}"` still works where it is `owner` or the id of a run. A flow called with such a value is held to the rule like any call, so its node fails: give a trigger's text to a called flow's `person` input only when it is always one of the people. No built-in pack does. A refused start that somebody starts again from Settings is a person's start, so such a value is refused there.
+
+A run is checked when it is made. One that was waiting, or is retried, keeps its inputs as they are; a called flow that has to be started anew by the retry is checked.
 
 **Signing in.** `openflow people` lists the people and says who you are. On the command line you are the person whose `login` is your account on the machine, or the one whose key is in `OPENFLOW_KEY`. `openflow people key ben` makes a key and prints it once, with the address that opens the page as Ben: `http://127.0.0.1:<port>/#t=<key>`. Making another ends the last one, and so does `--remove`. The address that `openflow up` prints belongs to whoever started it.
 
