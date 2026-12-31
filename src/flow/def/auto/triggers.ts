@@ -1,6 +1,6 @@
 // The `triggers` list of a flow: schedules, the end of other runs, moves of a git branch, new files, webhooks and records.
 import type { Json, KindDef, Trigger } from "../../types.ts"
-import { secretValue } from "../../connect/secrets.ts"
+import { secretStates } from "../../connect/secrets.ts"
 import { at, didYouMean, duration, ID, knownKeys, Reader } from "../check.ts"
 import { isObject } from "../expr-eval.ts"
 import { references } from "../expr-parse.ts"
@@ -142,7 +142,10 @@ function onWebhook(ctx: NodeContext, path: string, reader: Reader): Trigger {
   if (!secret) ctx.problems.error(where, "is required: the name of an entry under `secrets:` in config.yaml")
   else if (!Object.hasOwn(known, secret)) {
     ctx.problems.error(where, `config.yaml has no secret "${secret}"${didYouMean(secret, Object.keys(known))}: add secrets: { ${secret}: { env: NAME } }`)
-  } else if (!secretValue(ctx.root, ctx.config, secret)) ctx.problems.warn(where, `${known[secret]!.env} is not set in the environment or .flows/secrets.env: every call is refused until it is`)
+  } else {
+    const state = secretStates(ctx.root, ctx.config).find((one) => one.name === secret)!
+    if ("problem" in state) ctx.problems.warn(where, `${state.env} ${state.problem}. Every call is refused until then`)
+  }
   checkEventInputs(ctx, path, inputs, "request")
   return { type: "webhook", secret, inputs }
 }

@@ -45,6 +45,7 @@
 - A power cut could leave a state file empty, and scheduled starts were then missed without a word. Files are now written to the disk first, and one that cannot be read is set aside and named.
 - A scheduled start was lost when the host died between noting it and making the run.
 - After `kill -9` a script outside the sandbox went on beside its own second copy. What a dead host left at work is now stopped first.
+- A webhook whose secret is too short to be used was said to have none: `validate` and the log now say that it is too short.
 - A `git` cut in a run's worktree left a lock that failed the step when it was made again.
 - OpenBoard on macOS: a line written to a session's log just as the page server started was shown only with the next one.
 - OpenBoard on macOS: closing the journal could fail with "file already exists" on the lock file. The lock is then freed under another name.

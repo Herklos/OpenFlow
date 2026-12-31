@@ -9,7 +9,7 @@ import { renderInputs } from "../flow-trigger.ts"
 import { newId, sendGesture } from "../inbox.ts"
 import { hasJournal, stateFile } from "../state.ts"
 import { parseAnswer } from "../../connect/answer.ts"
-import { secretValue } from "../../connect/secrets.ts"
+import { secretStates } from "../../connect/secrets.ts"
 
 const MAX_BODY = 1024 * 1024
 const KEPT = 5000
@@ -54,11 +54,12 @@ export async function handleHook(root: string, req: IncomingMessage, name: strin
   const flow = loadFlows(root, config).find((each) => each.name === name)
   const def = flow?.def
   const trigger = def?.triggers.find((t): t is WebhookTrigger => t.type === "webhook")
-  const secret = trigger ? secretValue(root, config, trigger.secret) : undefined
+  const found = trigger && secretStates(root, config).find((one) => one.name === trigger.secret)
+  const secret = found && "value" in found ? found.value : undefined
   if (!proven(req, body, secret ?? NOBODY) || !secret) {
     // Only the log says which: the caller learns nothing about the flows.
     const why = !flow ? "no flow has that name" : !def ? `the flow has errors: openflow validate ${name}` : !trigger ? "the flow has no webhook trigger"
-      : !secret ? `the variable of secret "${trigger.secret}" is not set` : "the signature or token does not fit its secret"
+      : !secret ? `secret "${trigger.secret}" ${found && "problem" in found ? found.problem : "is not in config.yaml"}` : "the signature or token does not fit its secret"
     options.log?.(`hook ${JSON.stringify(name.slice(0, 60))} refused: ${why}`)
     throw new HttpError(401, "unauthorized", "No hook accepts this request.")
   }

@@ -53,4 +53,6 @@ test("files and webhook triggers are checked", () => {
   assert.match(problems(flow("{ type: files, paths: [../x/**] }")), /inside the project/)
   assert.match(problems(flow("{ type: webhook, secret: hok }"), "secrets: { hook: { env: NOPE_HOOK } }"), /no secret "hok".*hook/)
   assert.match(problems(flow("{ type: webhook, secret: hook }"), "secrets: { hook: { env: NOPE_HOOK } }"), /NOPE_HOOK is not set/)
+  process.env.SHORT_HOOK = "abc"
+  try { assert.match(problems(flow("{ type: webhook, secret: hook }"), "secrets: { hook: { env: SHORT_HOOK } }"), /SHORT_HOOK is shorter than \d+ characters/) } finally { delete process.env.SHORT_HOOK }
 })
