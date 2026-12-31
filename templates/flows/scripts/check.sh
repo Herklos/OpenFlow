@@ -1,4 +1,6 @@
 # Runs the project's check ($CHECK) in the current directory.
+# $QUICK_CHECK: a shorter command that runs first, such as lint and types. When it fails the check is not run, which may take long.
+# $FAILS_BEFORE=true: once the check has passed, the tests that came with $TESTED_COMMIT must fail on $CHECK_BASE, see unfixed.sh.
 # $TESTED_COMMIT: the commit that is reviewed and merged after it. The check then passes only when the tracked
 # files, and new files git does not ignore, are those of the commit when it starts, and nobody but the check changes them
 # while it runs. Exit 75: they differ. The files are named on stderr. Without it nothing is compared.
@@ -12,7 +14,11 @@
 set -u
 # The check does not see it: a setting of this script must not change what the project's own check does.
 commit=${TESTED_COMMIT:-}
-unset TESTED_COMMIT
+quick=${QUICK_CHECK:-}
+before=${FAILS_BEFORE:-}
+base=${CHECK_BASE:-}
+here=$(cd "$(dirname "$0")" && pwd)
+unset TESTED_COMMIT QUICK_CHECK FAILS_BEFORE CHECK_BASE
 linked=
 tmp=
 # $CHECKOUT: the main checkout when the worktree is of another repository.
@@ -69,6 +75,7 @@ own_files() {
   (
     cd "$tmp/tree" || exit 1
     borrow
+    [ -z "$quick" ] || sh -c "$quick" </dev/null >/dev/null 2>&1
     sh -c "$CHECK" </dev/null >/dev/null 2>&1
     give_back
     differences
@@ -82,9 +89,18 @@ if [ -n "$commit" ]; then
   [ ! -s "$tmp/before" ] || refuse "the check did not run: these files are not as in the commit" "$tmp/before"
 fi
 borrow
+if [ -n "$quick" ]; then
+  sh -c "$quick" </dev/null
+  code=$?
+  [ "$code" = 0 ] || { echo "the quick check failed, so the whole check did not run: $quick" >&2; exit "$code"; }
+fi
 sh -c "$CHECK"
 code=$?
 [ "$code" = 0 ] && [ -n "$commit" ] || exit "$code"
+if [ "$before" = true ]; then
+  # With the lent packages still in place: the copy it works in borrows them from here.
+  BASE=$base COMMIT=$commit CHECK=$CHECK sh "$here/unfixed.sh" || exit 1
+fi
 give_back
 differences >"$tmp/after" || exit 1
 [ -s "$tmp/after" ] || exit 0

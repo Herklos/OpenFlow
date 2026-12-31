@@ -6,8 +6,8 @@ cases:
     nodes:
       commit: { output: { stdout: "abc123\n" } }
     expect:
-      path: [prepare, build, commit, test, review, approve, merge]
-      skipped: [stuck]
+      path: [prepare, build, commit, test, facts, review, weigh, approve, merge]
+      skipped: [stuck, catch_up, retest, caught_up]
       outputs: { approved: true, merged: true, commit: abc123 }
   - name: a failing check and a rejection go back to the builder
     inputs: { task: Add a --quiet flag }
@@ -92,7 +92,7 @@ cases:
       commit: { output: { stdout: "abc123\n" } }
       proof: [ { fail: "no such flag" }, { output: { stdout: "Commit abc123\nnothing is printed\n" } } ]
     expect:
-      path: [test, proof, build, commit, test, proof, review, approve, merge]
+      path: [test, facts, proof, build, commit, test, facts, proof, review, approve, merge]
       visits: { build: 2, proof: 2, review: 1 }
       outputs: { merged: true }
   - name: a proof that never works asks a person
@@ -103,3 +103,40 @@ cases:
     expect:
       visits: { build: 4, proof: 4, stuck: 1 }
       skipped: [review, approve, merge]
+  - name: the base branch moved on, and the work passes the check with it
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      commit: { output: { stdout: "abc123\n" } }
+      merge: [ { output: { exit_code: 5, stdout: "def456\n" } }, { output: { exit_code: 0 } } ]
+      catch_up: { output: { commit: aaa111, conflicts: [], round: 1 } }
+    expect:
+      path: [approve, merge, catch_up, retest, caught_up, merge]
+      visits: { build: 1, approve: 1, merge: 2 }
+      outputs: { merged: true, commit: aaa111 }
+  - name: the base branch moved on and conflicts, so the work is built, reviewed and approved again
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      merge: [ { output: { exit_code: 5, stdout: "def456\n" } }, { output: { exit_code: 0 } } ]
+      catch_up: { output: { commit: abc123, conflicts: [cli.js], round: 1 } }
+    expect:
+      path: [approve, merge, catch_up, build, commit, test, facts, review, weigh, approve, merge]
+      visits: { build: 2, review: 2, approve: 2 }
+      skipped: [retest]
+      outputs: { merged: true }
+  - name: the check fails on both together
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      merge: [ { output: { exit_code: 5, stdout: "def456\n" } }, { output: { exit_code: 0 } } ]
+      catch_up: { output: { commit: aaa111, conflicts: [], round: 1 } }
+      retest: { fail: "1 test failed" }
+    expect:
+      visits: { build: 2, approve: 2, merge: 2 }
+      outputs: { merged: true }
+  - name: a rejection that the rule on trial would have merged is counted as wrong
+    inputs: { task: Add a --quiet flag }
+    nodes:
+      commit: { output: { stdout: "abc123\n" } }
+      facts: { output: { commit: abc123, files: 1, added: 3, removed: 1, tests: { before: 2, after: 3 }, skipped: [], dependencies: [], sensitive: [], text: "1 file" } }
+      approve: { choice: reject }
+    expect:
+      outputs: { trial: wrong, against: [] }

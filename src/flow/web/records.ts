@@ -16,6 +16,7 @@ import type { KindFlowsPayload, KindsPayload, RecordFlow, RecordsPayload, Record
 import { HttpError, ok, type Reply } from "./http.ts"
 import type { RunIndex } from "./runs.ts"
 import { flowCosts } from "../stats/cost.ts"
+import { flowDurations } from "../stats/duration.ts"
 
 const LIST_MAX = 1000
 const RUNS_SEARCHED = 500
@@ -87,6 +88,7 @@ function writers(root: string, runs: RunIndex, id: string, named: (string | unde
 function startable(root: string, runs: RunIndex, kind: string, records: StoredRecord[]): (RecordFlow & { takes: string[] })[] {
   const out: (RecordFlow & { takes: string[] })[] = []
   const costs = flowCosts(runs.list())
+  const durations = flowDurations(root, runs.list())
   for (const { name, def, problems } of loadFlows(root, loadConfig(root).config)) {
     if (!def || problems.some((p) => p.severity === "error")) continue
     const specs = Object.entries(def.inputs)
@@ -94,7 +96,7 @@ function startable(root: string, runs: RunIndex, kind: string, records: StoredRe
     if (!found) continue
     const given = Object.fromEntries(specs.flatMap(([input, spec]) => (spec.default === undefined ? [] : [[input, spec.default]])))
     const takes = records.filter((record) => !record.broken && offered(found[1].when, record, given)).map((record) => record.id)
-    if (takes.length) out.push({ name, input: found[0], takes, ...(costs.has(name) ? { cost: costs.get(name) } : {}), ...(def.title ? { title: def.title } : {}), ...(def.description ? { description: def.description } : {}) })
+    if (takes.length) out.push({ name, input: found[0], takes, ...(costs.has(name) ? { cost: costs.get(name) } : {}), ...(durations.has(name) ? { duration: durations.get(name) } : {}), ...(def.title ? { title: def.title } : {}), ...(def.description ? { description: def.description } : {}) })
   }
   return out
 }

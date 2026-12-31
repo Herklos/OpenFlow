@@ -9,19 +9,20 @@ import { mask, streamMask } from "../../connect/mask.ts"
 import { openGrant, type Grant, type GrantJournal, type ToolCall } from "../../gateway/grant.ts"
 import { cachedCatalog } from "../../catalog/cache.ts"
 import { judge, levelOf, type Verdict } from "../../catalog/independence.ts"
+import { resumes } from "../../def/config.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { knowledgeSection } from "../../knowledge/prompt.ts"
 import { promptSchema } from "../../def/value/look.ts"
-import { ProviderError, type AgentNode, type AgentProvider, type AgentResult, type Attachment, type FlowsConfig, type Json, type OutputSchema, type Usage } from "../../types.ts"
+import { ProviderError, type AgentNode, type AgentProvider, type AgentRequest, type AgentResult, type Attachment, type FlowsConfig, type Json, type OutputSchema, type Usage } from "../../types.ts"
 import { cutCost } from "../../limits/price.ts"
 import { nodeDir } from "../journal.ts"
 import { writeUsed } from "../state/usage.ts"
 import { isSuspended, providerOf, strike, succeeded } from "../suspend/index.ts"
-import { idleGuard } from "./idle.ts"
+import { idleGuard, spoken } from "./idle.ts"
 import { changes, readable, readNote, snapshot, type Reads, type Snapshot } from "./access.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { lastJson } from "./last-json.ts"
-import { againText, goOnText, type Resume } from "./resume.ts"
+import { againText, finishClock, finishText, goOnText, type Resume } from "./resume.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
 
 export type AgentJob = {
@@ -122,17 +123,20 @@ export async function runAgent(job: AgentJob, signal: AbortSignal): Promise<Outc
   // An attempt that has written is not made again by itself, whatever stopped it.
   let wrote = false
   const journal = job.journal && { ...job.journal, sending: (call: ToolCall) => { job.journal!.sending(call); wrote = true } }
+  const clock = finishClock(resumes(job.config, job.node.provider) ? job.node.finish_after_ms : undefined, guard.signal)
   try {
-    const outcome = guard.failed(await checked({ ...job, journal, touch: guard.touch, hold: guard.hold }, guard.signal))
+    const outcome = guard.failed(await checked({ ...job, journal, touch: guard.touch, hold: guard.hold }, guard.signal, clock))
     return wrote && outcome.status === "failed" ? { ...outcome, error: { ...outcome.error!, retryable: false } } : outcome
-  } finally { guard.done() }
+  } finally { guard.done(); clock.done() }
 }
 
-async function checked(job: AgentJob, signal: AbortSignal): Promise<Outcome> {
-  if (job.node.access !== "read") return converse(job, signal)
+type Clock = ReturnType<typeof finishClock>
+
+async function checked(job: AgentJob, signal: AbortSignal, clock: Clock): Promise<Outcome> {
+  if (job.node.access !== "read") return converse(job, signal, clock)
   let before: Snapshot
   try { before = snapshot(job.cwd) } catch (e) { return fail("not_read_only", messageOf(e), false) }
-  const outcome = await converse(job, signal)
+  const outcome = await converse(job, signal, clock)
   if (signal.aborted) return outcome
   let changed: string[]
   try { changed = changes(before, snapshot(job.cwd)) } catch (e) { return { ...outcome, ...fail("wrote_files", messageOf(e), false) } }
@@ -156,7 +160,7 @@ function writePrompt(job: AgentJob, dir: string, built: ReturnType<typeof buildP
   writeFileSync(join(dir, "prompt.md"), parts.filter(Boolean).join("\n\n"))
 }
 
-async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> {
+async function converse(given: AgentJob, signal: AbortSignal, clock: Clock): Promise<Outcome> {
   let job = given
   const { node } = job
   const dir = nodeDir(job.root, job.run, node.id, job.visit, job.index)
@@ -210,13 +214,16 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
   // A continued session already holds them.
   const call = async (prompt: string, model: string | undefined, withFiles = true): Promise<AgentResult> => {
     let sofar: Usage | undefined
-    const result = await job.provider.run({
+    const request: AgentRequest = {
       run: job.run, node: node.id, visit: job.visit, attempt: job.attempt, title: job.title, cwd: job.cwd, root: job.root,
       model, agent: node.agent, system: built.system, prompt: mask(prompt), session, ...(withFiles && files.length ? { files } : {}),
       env: { ...env, OPENFLOW_RUN: job.run, OPENFLOW_NODE: node.id, OPENFLOW_ROOT: job.root },
-      options: node.options, isolated: job.isolated, ...(job.turn ? { chat: { said: job.turn.said } } : {}), ...(node.access && node.access !== "write" ? { readonly: true } : {}), ...(toolless ? { toolless: true } : {}), ...(reads ? { reads } : {}), ...(node.effort ? { effort: node.effort } : {}),
+      options: node.options, isolated: job.isolated, ...(job.turn ? { chat: { said: job.turn.said } } : {}), ...(node.access && node.access !== "write" ? { readonly: true } : {}),
+      // Said either way under `finish_after`: a session once shut to tools is opened again when it is continued.
+      ...(toolless || clock.told ? { toolless: true } : node.finish_after_ms === undefined ? {} : { toolless: false }), ...(reads ? { reads } : {}), ...(node.effort ? { effort: node.effort } : {}),
       ...(grant ? { gateway: { url: grant.url, token: grant.token }, gateway_tools: grant.names } : {}),
-    }, (event) => {
+    }
+    const result = await clock.during(() => !!session, () => grant?.finish() ?? Promise.resolve(), (stop) => job.provider.run(request, (event) => {
       job.touch?.()
       session = event.session ?? session
       if ((event.kind === "tool" || event.kind === "text") && event.text.trim()) doing = mask(event.text).replace(/\s+/g, " ").trim().slice(0, 120)
@@ -231,11 +238,17 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
       kind = event.kind
       const text = stream.push(event.text)
       if (text || !event.text) log(`[${kind}] ${text}`)
-    }, signal).catch((e) => {
+    }, stop)).catch((e) => {
       // A call that failed or was stopped is paid for too.
       usage = sum(usage, sofar)
       throw e
     }).finally(release)
+    // Stopped by `finish_after`: not a failure. The same session is asked for what it has.
+    if (!result) {
+      usage = sum(usage, sofar)
+      log(`[status] told to finish after ${spoken(node.finish_after_ms!)}`)
+      return call(finishText(node, outputContract), model, false)
+    }
     succeeded(job.root, idOf(model))
     session = result.session ?? session
     usage = sum(usage, result.usage)
@@ -247,7 +260,7 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
   let accepted: "model" | undefined
   try {
     if (node.connections?.length) {
-      grant = await openGrant({ root: job.root, config: job.config, grants: node.connections, limit: node.max_tool_calls, signal, hooks: { ...job.journal!, log, busy: job.hold } })
+      grant = await openGrant({ root: job.root, config: job.config, grants: node.connections, limit: node.max_tool_calls, signal, hooks: { ...job.journal!, ask: (asked, gone) => clock.paused(() => job.journal!.ask(asked, gone)), log, busy: job.hold } })
     }
     let result: AgentResult | undefined
     for (let i = 0; result === undefined; i++) {
@@ -289,22 +302,22 @@ async function converse(given: AgentJob, signal: AbortSignal): Promise<Outcome> 
           result = await call(short || whole, model, !short)
         } catch (e) {
           // A session the provider lost: it is all told again to a new one.
-          if (!short || !session || signal.aborted || grant?.wrote || !(e instanceof ProviderError) || e.kind !== "agent") throw e
+          if (!short || !session || signal.aborted || clock.told || grant?.wrote || !(e instanceof ProviderError) || e.kind !== "agent") throw e
           log(`[status] the session could not be continued (${messageOf(e)}): ${job.turn ? "replaying the conversation" : "starting again"}`)
           session = undefined
           result = await call(whole, model)
         }
       } catch (e) {
         if (e instanceof ProviderError && !signal.aborted) strike(job.root, idOf(model), e, new Date())
-        // Another model would make the writes again.
-        const next = e instanceof ProviderError && e.kind === "provider" && !signal.aborted && i + 1 < models.length && !grant?.wrote
+        // Another model would make the writes again, and one told to finish has no tools to do the work with.
+        const next = e instanceof ProviderError && e.kind === "provider" && !signal.aborted && i + 1 < models.length && !grant?.wrote && !clock.told
         if (!next) throw e
         log(`[status] ${model ?? "default"} failed (${messageOf(e)}), trying ${models[i + 1]}`)
         session = job.session
       }
     }
     // A provider that never asked for the tools ran the agent without them.
-    if (grant && !grant.listed && job.config.providers[node.provider]?.type === "opencode") {
+    if (grant && !grant.listed && !clock.told && job.config.providers[node.provider]?.type === "opencode") {
       throw new ProviderError("tools_missing", "opencode did not load the OpenFlow plugin, so the agent had none of its tools: run `openflow init` and, for an attached server, restart it", "agent", false)
     }
     const done = (output: Json): Outcome => ({ status: "succeeded", output, session, model: result!.model ?? model, independence: accepted, usage })

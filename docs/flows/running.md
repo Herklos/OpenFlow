@@ -58,6 +58,16 @@ merge:  { type: script, cwd: "{{ nodes.page.worktree.checkout }}", run: "git mer
 
 `idle_timeout: 10m` on an `agent` or `script` node ends an attempt that has given no output, and no event from its provider, for that long: it fails with `idle` and is retried like any failure.
 
+### Time nearly up
+
+An attempt that reaches its `timeout` fails, and what it had found is lost and paid for again by the next one. `finish_after: 15m` on an `agent` node, shorter than `timeout`, asks for the answer before that:
+
+- When the attempt has worked that long, the call at work is stopped and the same session is continued, in the same attempt: time is nearly up, use no more tools, answer now with what you have, say what you did not get to. With `output`, the contract follows, and the usual repair turn still applies. The log says `[status] told to finish after 15m`.
+- It is not a failure, a retry or a strike against the provider, and it happens once in an attempt. What both calls used counts. `timeout` and `idle_timeout` still hold, and a tool question a person is being asked is time for neither. Each attempt, each item of `for_each` and each proposal counts from its own start. When the finishing turn itself fails, the attempt fails: no `fallback_models` entry is asked, since it would have no tools to do the work with.
+- A write through a connection that is under way ends first, and no further tool of a connection is called. For opencode the session also gets every tool refused; other providers have only the words. Anything else the agent was doing is stopped where it was.
+- It needs a session that is known by then. opencode has one from the start. A `command` provider names its session in its result, so it can be asked only where the attempt goes on in an earlier session (`session: continue`, or after a cap); otherwise the step just goes on. `validate` warns when the command has no `{session}`. A command that is stopped reports no cost for that call.
+- `chat` nodes do not take it.
+
 ### Artifacts
 
 `artifacts: ["out/*.pdf"]` on an `agent` or `script` node copies what matches into `.flows/runs/<id>/files/<node>/<visit>[.<item>]/` when an attempt succeeds. Globs are relative to the folder the node works in (its `cwd`, its worktree, else the project) and take templates, whose values match only themselves. Nothing outside that folder is read and links are not followed. A file is at most 20 MB and a run keeps at most 100 MB: past that the node fails with `artifacts`, saying which file. `nodes.<id>.artifacts` lists them as `{name, path, size, type, visit, index?}`; `path` is under the run's folder, so a script reads `.flows/runs/{{ run.id }}/` followed by it. Pruning a run removes its files. Under `for_each` the items work in one folder, so `validate` warns when no part of a path (or of `cwd`) depends on `item` or `index`, unless each item has its own worktree.
@@ -119,6 +129,7 @@ The lowest cap that is reached stops the run.
 ### What it will cost
 
 - The cost of a flow is read from its runs that succeeded and ended in the last 30 days, each with its subflows: `{runs, median_usd, high_usd}`, `high_usd` the 90th percentile. There is none under 3 such runs, or when none cost anything. It is said as `about $0.05 a run, up to $0.12 (18 runs)` in `openflow list`, `openflow show <flow>` and before `openflow run` starts; `GET /api/flow/flows` has it as `cost`, and so do the flows offered for a record.
+- How long a flow usually takes is read from the same runs, from 3 on: the time from the first start to the end, without the time a question to a person was open, in the run or in its subflows (two open at once count once; work done beside an open question is left out with it). `{runs, median_ms, high_ms}`, `high_ms` the 90th percentile. It is said as `takes about 4m 10s, up to 9m 2s (18 runs)` beside the cost in the same places, and is `duration` in `GET /api/flow/flows`, in the flows offered for a record and in `openflow show <flow> --json`.
 - `forecast_usd` of a level (`openflow limits`, column `by midnight`) is what is spent today plus the larger of two guesses. One is what was spent from this time of day to midnight on average over the last 14 days, from 3 days on which the level spent something; days on which it did not, such as those without a host, are left out. The other is what the runs at work and the schedules still to fire today usually cost at this level (a run at work less what it has spent already); it needs a running host and, for each flow, 3 succeeded runs. With neither there is no forecast.
 - A level whose forecast passes its cap is named under the table and in the digest (`over`).
 - When `limits.warn_at` (a part of the cap, default `0.8`; `0` turns it off) is spent, a host sends the notification `limit_near`, once a day for each level. It holds nothing back.

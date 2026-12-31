@@ -2,7 +2,7 @@ version: 1
 title: Software development
 description: Tasks that agents build, and the releases they go into. A person picks the next task, approves each merge and decides on a release.
 color: "#0f766e"
-flows: [development-next, development-task, development-stopped, release-open, release-ready, security-check, security-watch]
+flows: [development-next, development-task, development-stopped, release-open, release-ready, security-check, security-watch, development-health, development-papercuts, development-papercut, development-rules, development-rule]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: runs, width: half }, { screen: tasks } ] }
   - { id: tasks, type: records, title: Tasks, kind: task, view: board, where: "record.status != 'dropped'" }
@@ -20,4 +20,9 @@ screens:
       - { id: open, title: Not merged, status: [succeeded, failed, cancelled] }
   - { id: next, type: form, title: Pick the next task, flow: development-next, submit: Show what is ready }
   - { id: open, type: form, title: Open a release, flow: release-open, submit: Pick its tasks }
+  - { id: rules, type: records, title: Rules for reviews, kind: review-rule, view: table, columns: [status, rule, tried, accepted_on] }
+  - { id: findings, type: records, title: Findings, kind: finding, view: board }
+  - { id: papercuts, type: records, title: Paper cuts, kind: papercut, view: board }
+  - { id: trial, type: records, title: Merge rule on trial, kind: merge-trial, view: table, columns: [outcome, why, task] }
+  - { id: learn, type: form, title: A fault got through, flow: development-rule, submit: Make a rule of it }
   - { id: map, type: graph, title: How the flows connect }

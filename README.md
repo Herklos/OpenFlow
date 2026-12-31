@@ -372,7 +372,7 @@ edges:
 
 | Flows | For |
 | --- | --- |
-| `build-task`, `bug-fix`, `chore` | build in a worktree, test, have another model family review, then you decide on the merge. `build-task` takes a `proof` command that shows the work beside that question, such as one that takes screenshots |
+| `build-task`, `bug-fix`, `chore` | build in a worktree, test, have another model family review, then you decide on the merge, with what a script counted beside the question. Work that waited while the base branch moved on is checked together with it before it is merged. `bug-fix` shows that its test fails without the fix. `build-task` takes a `proof` command that shows the work beside that question, such as one that takes screenshots |
 | `review-branch` | run the check on a branch someone else wrote, and have an agent read the change |
 | `spec-change`, `decision-record`, `spike`, `product-discovery` | think first: specifications split into tasks, reviewed documents, research |
 | `roadmap-plan`, `roadmap-review`, `release`, `deploy` | plan and ship |
@@ -401,7 +401,7 @@ openflow packs update support        # keeps the files you changed
 | Writing and knowledge | `content`, `journalism`, `translation`, `research`, `education`, `school`, `library`, `museum`, `laboratory` |
 | Places and trades | `property`, `buildings`, `energy`, `places`, `construction`, `garage`, `agriculture`, `production`, `health`, `care`, `veterinary`, `public` |
 | Yourself | `personal`, `household` |
-| Software | `development`: from the list of tasks to merged work, with the flow `build-task` that `openflow init` writes |
+| Software | `development`: from the list of tasks to merged work and a release, rules for reviews learned from what they found, with the flow `build-task` that `openflow init` writes |
 | Making flows | `flow-maker`: say what you want done, and get a tested flow for it |
 
 In every pack a person decides before money moves, a message goes out or something is published. `openflow add` also takes a folder or a git address. To write a pack, see [docs/PACKS.md](docs/PACKS.md).

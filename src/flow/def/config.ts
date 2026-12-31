@@ -215,3 +215,9 @@ export function loadConfig(root: string): { config: FlowsConfig; problems: Probl
   for (const target of config.notify ?? []) if ("secret_env" in target && target.secret_env) register(process.env[target.secret_env] ?? "")
   return { config, problems: [...problems.list, ...kept.problems] }
 }
+
+/** A command that is not told which session to go on with would start a new one. */
+export function resumes(config: FlowsConfig, provider: string): boolean {
+  const settings = config.providers[provider]
+  return settings?.type !== "command" || [...settings.command, ...(settings.resume_args ?? [])].some((arg) => arg.includes("{session}"))
+}

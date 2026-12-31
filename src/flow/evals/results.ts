@@ -49,6 +49,20 @@ function why(attempts: EvalAttempt[]): string | undefined {
   }
 }
 
+/** The cells no other beats: none has passed as large a part of its cases for as little a case, and more or cheaper. */
+function markFront(cells: EvalCell[]) {
+  const scored = cells.flatMap((cell) => {
+    const runs = cell.passed + cell.failed + cell.errors
+    // With a call of unknown price the cost says nothing.
+    return runs && !cell.unpriced_calls ? [{ cell, passed: cell.passed / runs, cost: Math.round((cell.cost_usd / runs) * 1e9) }] : []
+  })
+  if (scored.length < 2) return
+  for (const a of scored) {
+    // One that passed nothing is no choice, however little it cost.
+    if (a.passed && !scored.some((b) => b.passed >= a.passed && b.cost <= a.cost && (b.passed > a.passed || b.cost < a.cost))) a.cell.front = true
+  }
+}
+
 export function summarize(result: EvalResult): EvalSummary {
   const keys = result.models.flatMap((model) => result.prompts.map((prompt) => ({ model, prompt })))
   const of = (model: string, prompt: string) => result.attempts.filter((a) => a.model === model && a.prompt === prompt)
@@ -63,6 +77,7 @@ export function summarize(result: EvalResult): EvalSummary {
       cost_usd: sum((a) => a.cost_usd), unpriced_calls: sum((a) => a.unpriced_calls), calls: sum((a) => a.calls), ms: sum((a) => a.ms),
     }
   })
+  markFront(cells)
   const cases = [...new Set(result.attempts.map((a) => a.case))].flatMap((name) => {
     const row = keys.map(({ model, prompt }) => {
       const attempts = of(model, prompt).filter((a) => a.case === name)

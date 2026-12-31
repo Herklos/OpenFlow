@@ -4,7 +4,7 @@ import { useFlow } from "../../api/live.tsx"
 import { useFlowDefs, useRunStates } from "../../api/use-graphs.ts"
 import { useNow } from "../../api/use-now.ts"
 import { Strip } from "../../graph/strip"
-import { costOf, costSentence, costText } from "../../data/cost.ts"
+import { costOf, costSentence, costText, durationOf, durationSentence, durationText } from "../../data/cost.ts"
 import { ago, plural } from "../../model/format.ts"
 import { useShell } from "../../shell/context.ts"
 import { Button } from "../../ui/button"
@@ -24,6 +24,7 @@ export function FlowRows({ flows }: { flows: FlowSummary[] }) {
         const last = item.last ? states[item.last.id] : undefined
         const errors = item.problems.filter((p) => p.severity === "error").length
         const cost = costOf(item)
+        const took = durationOf(item)
         const why = !item.valid ? "Fix the errors in this flow first." : blocked
         return (
           <li key={item.name} className="of-flow">
@@ -32,6 +33,7 @@ export function FlowRows({ flows }: { flows: FlowSummary[] }) {
               <Link href={`/flow?name=${encodeURIComponent(item.name)}`} className="title">{item.title ?? item.name}</Link>
               <span className="sub">{item.description ?? (item.valid ? plural(item.nodes, "step") : "This file cannot run yet.")}</span>
               {cost ? <span className="sub" title={costSentence(cost)}>{costText(cost)}</span> : null}
+              {took ? <span className="sub" title={durationSentence(took)}>{durationText(took)}</span> : null}
             </span>
             <span className="last">
               {errors ? <Link href={`/flow?name=${encodeURIComponent(item.name)}`} className="of-status st-failed s13">{plural(errors, "error")} in the file</Link>

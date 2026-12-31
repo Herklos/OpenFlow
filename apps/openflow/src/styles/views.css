@@ -105,6 +105,8 @@ a[dir].of-domain { color: var(--ink2); }
 .of-chart { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--plate); border: 1px solid var(--groove); border-radius: 10px; }
 .of-chart header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .of-chart h2 { font-size: 15px; font-weight: 800; }
+.of-against li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 12px; }
+.of-against .what { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 .of-chart .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink2); }
 .of-chart .legend li { display: flex; align-items: center; gap: 5px; }
 .of-chart .legend .of-mark.st-succeeded { color: var(--done); }

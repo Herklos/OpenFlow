@@ -1,11 +1,12 @@
 import { Link } from "expo-router"
+import { useId } from "react"
 import type { ScreenPayload } from "../../../../src/flow/web/contract.ts"
 import { UprightBars } from "../blocks/bars"
 import { Figures } from "../blocks/figures"
 import { duration, plural } from "../model/format.ts"
 import { Empty } from "../ui/banner"
 import { StatusMark } from "../ui/status"
-import { dayName, dayText, flowHref, money, percent, type Day } from "./model/screens.ts"
+import { dayName, dayText, flowHref, money, pairText, percent, type Day } from "./model/screens.ts"
 
 type Metrics = Extract<ScreenPayload, { type: "metrics" }>
 
@@ -30,6 +31,30 @@ function Days({ days }: { days: Day[] }) {
   return <UprightBars title="Runs per day" columns={columns} top={String(most)} legend={LEGEND} />
 }
 
+/** Each figure against the days before, with the one that guards it: all runs first, then each flow when there are several. */
+function Against({ screen, title }: { screen: Metrics; title: (flow: string) => string }) {
+  const id = useId()
+  const flows = screen.by_flow.length > 1 ? screen.by_flow : []
+  const rows = [{ flow: "", pairs: screen.pairs }, ...flows].flatMap(({ flow, pairs }) => (pairs ?? []).map((pair) => ({ flow, pair: pairText(pair) })))
+  if (!rows.length) return null
+  return (
+    <section className="of-chart" aria-labelledby={id}>
+      <header><h2 id={id}>Against the {plural(screen.days, "day")} before</h2></header>
+      <ul className="of-list of-against">
+        {rows.map(({ flow, pair }) => (
+          <li key={`${flow} ${pair.name}`}>
+            <span className="what">
+              {flow ? <Link href={flowHref(flow)} className="of-link">{title(flow)}</Link> : <b>All runs</b>}
+              <span>{pair.name}: <b>{pair.verdict}</b></span>
+            </span>
+            <span className="of-note">{pair.value}. {pair.guard}.</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 export function MetricsView({ screen }: { screen: Metrics }) {
   if (!screen.total) return <div className="of-view-scroll"><div className="of-column"><Empty title={`No runs in the last ${screen.days} days`} /></div></div>
   const titles = Object.fromEntries(screen.flows.map((f) => [f.name, f.title ?? f.name]))
@@ -43,6 +68,7 @@ export function MetricsView({ screen }: { screen: Metrics }) {
     <div className="of-view-scroll">
       <div className="of-column">
         <Figures items={figures} />
+        <Against screen={screen} title={(flow) => titles[flow] ?? flow} />
         <Days days={screen.per_day} />
         <div className="of-table" tabIndex={0} role="group" aria-label="Figures by flow">
           <table>

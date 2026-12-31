@@ -1,4 +1,7 @@
 # Merges the reviewed commit ($COMMIT) into $BASE in the main checkout. Runs only after a person chose to.
+# $CATCH_UP=true: only what was checked goes in. When $BASE has commits that $COMMIT does not have, nothing is merged: stdout is
+# the commit $BASE is at and the exit code 5, for catch-up.mjs. $CAUGHT_UP, the commit it made since and that passed the
+# check, stands for $COMMIT when it holds it.
 set -eu
 [ -n "$COMMIT" ] || { echo "there is no commit to merge" >&2; exit 1; }
 # Tasks running side by side may be approved together: one merge at a time in this checkout.
@@ -11,6 +14,7 @@ until mkdir "$lock" 2>/dev/null; do
 done
 trap 'rmdir "$lock"' EXIT
 trap 'exit 1' INT TERM
+if [ -n "${CAUGHT_UP:-}" ] && git merge-base --is-ancestor "$COMMIT" "$CAUGHT_UP"; then COMMIT=$CAUGHT_UP; fi
 if git merge-base --is-ancestor "$COMMIT" HEAD; then echo "already merged"; exit 0; fi
 branch=$(git symbolic-ref --quiet --short HEAD || echo "")
 if git show-ref --verify --quiet "refs/heads/$BASE" && [ "$branch" != "$BASE" ]; then
@@ -30,6 +34,11 @@ fi
 if ! git diff --quiet "HEAD...$COMMIT" -- .flows; then
   echo "the commit changes .flows/: merge it by hand if you mean to" >&2
   exit 1
+fi
+if [ "${CATCH_UP:-}" = true ] && ! git merge-base --is-ancestor HEAD "$COMMIT"; then
+  echo "$BASE moved on since this work was checked: both have to be checked together first" >&2
+  git rev-parse HEAD
+  exit 5
 fi
 if ! git merge --no-ff --no-edit "$COMMIT"; then
   git merge --abort 2>/dev/null || true

@@ -41,7 +41,7 @@ export const USAGE = {
   test: "test [flow] [--case name] [--json] | test --init <flow>",
   roles: "roles [name] [--json]",
   stats: "stats [--days n] [--flow name] [--json]",
-  eval: "eval [name] [--models a,b] [--prompts a.md,b.md] [--repeat n] [--max-cost dollars] [--dry-run] [--yes] [--json] | eval add <run> <node> [--eval name] [--omit name]... [--keep name]... | eval compare <name> | eval compare <result> <result>",
+  eval: "eval [name] [--models a,b] [--prompts a.md,b.md] [--repeat n] [--max-cost dollars] [--dry-run] [--yes] [--json] | eval add <run> <node> [--eval name] [--omit name]... [--keep name]... | eval from-commit <commit> [--eval name] [--check command] | eval compare <name> | eval compare <result> <result>",
   decide: "decide <run> [node] <choice> [--note t] [--field k=v]... [--index n] [--all] [--detach]",
   talk: "talk <run> [node] [--index n]",
   say: "say <run> [node] <text> [--index n] [--detach]",

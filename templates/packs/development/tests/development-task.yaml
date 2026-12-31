@@ -66,3 +66,24 @@ cases:
     inputs: { task: TASK-1 }
     records: { project: [ { title: Paused, status: on_hold } ], task: [ { title: Add a flag, project: PROJ-1, done_when: x } ] }
     expect: { skipped: [start, build], outputs: { message: "TASK-1 was not started: its project PROJ-1 is on hold or closed" } }
+  - name: findings, paper cuts and the rule on trial are kept, whatever came of the build
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Add a flag, done_when: x } ], review-rule: [ { title: Lock, rule: Take the lock }, { title: Old, rule: Old, status: retired } ] }
+    nodes:
+      build:
+        output:
+          approved: true
+          merged: true
+          branch: b
+          commit: ccccccc
+          reviewed: bbbbbbb
+          findings: [ { weight: blocker, where: "a.js:3", what: No lock is taken, rule: RULE-1, commit: aaaaaaa }, { weight: minor, where: null, what: A typo, rule: null, commit: bbbbbbb } ]
+          hindered: ["Builder: the lint prints nothing"]
+          trial: asked
+          against: [more than 200 lines changed]
+    expect:
+      path: [build, done]
+      records:
+        finding: [ { id: FND-1, title: No lock is taken, weight: blocker, where: "a.js:3", rule: RULE-1, task: TASK-1, commit: aaaaaaa, accepted: bbbbbbb }, { id: FND-2, title: A typo, weight: minor } ]
+        papercut: [ { id: PCUT-1, title: "Builder: the lint prints nothing", seen_in: TASK-1, status: open } ]
+        merge-trial: [ { id: MTRL-1, outcome: asked, why: more than 200 lines changed, task: TASK-1 } ]

@@ -42,7 +42,7 @@ test("incident-triage: report, then a fix only when asked", async () => {
     const project = repo()
     const { engine } = await open(project, { build: writes("fix.txt", () => "fixed\n"), critique: rejectFirst(1) })
     const answers = { approve: ["approve", "merge"], follow: [answer] }
-    const { run } = await drive(engine, "incident-triage", { incident: "500 on login", check: "true" }, answers)
+    const { run } = await drive(engine, "incident-triage", { incident: "500 on login", check: "true", proven: false }, answers)
     succeeded(run)
     assert.equal(project.list("docs/incidents").length, 1)
     assert.equal(statuses(run).fix, answer === "fix" ? "succeeded" : "skipped")

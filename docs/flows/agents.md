@@ -146,6 +146,8 @@ After a crash the host replays the journals. A node that was running is `interru
 
 Agent output: with `output`, the engine appends the contract to the prompt, takes the last JSON value in the reply (fenced or bare), validates it, and on a mismatch makes one repair turn in the same session before failing with `invalid_output`. Without `output` the node output is `{text}`.
 
+`finish_after: 15m`, with a longer `timeout`, stops the agent when that much of its time is gone and asks the same session for its answer, so that a long step hands in what it has instead of failing with nothing: see [Time nearly up](running.md#time-nearly-up).
+
 ## Who may review whom
 
 `independent_of: build` (or a list) keeps a step from reviewing its own kind. What it asks for is set by `independence:` in `config.yaml`, and a flow says otherwise with `independent_of: { nodes: build, at_least: model }` (`nodes` one or a list, `at_least` `maker` or `model`). A provider failure moves to the next `fallback_models` entry.

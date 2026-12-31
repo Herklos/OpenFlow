@@ -45,6 +45,9 @@ nodes:
     skills: [verify]
     access: read
     worktree_of: change
+    # A long review hands in what it found instead of losing it all at the limit.
+    timeout: 20m
+    finish_after: 15m
     prompt: |
       Review the change on the branch {{ inputs.branch }}. You did not write it, and you change nothing.
       What it should do (empty: judge it by what it says itself):

@@ -1,0 +1,11 @@
+# Something that made the work of an agent harder than it had to be. development-task writes them, development-papercuts groups them.
+version: 1
+title: Paper cuts
+prefix: PCUT
+statuses:
+  - { id: open }
+  - { id: task, title: A task mends it, done: true }
+  - { id: aside, title: Set aside, done: true }
+fields:
+  seen_in: { type: link, kind: task, title: Seen while building }
+  mended_by: { type: link, kind: task, title: Task that mends it }

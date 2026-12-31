@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: what came three times is asked about; ids that are not on the list, or named twice, do not count
+    records: { papercut: [ { title: the lint says nothing }, { title: lint gives no reason }, { title: no word from the lint }, { title: slow tests }, { title: tests take long }, { title: old, status: aside } ] }
+    nodes:
+      group: { output: { groups: [ { title: Have the lint say why, ids: [PCUT-1, PCUT-2, PCUT-3] }, { title: Faster tests, ids: [PCUT-4, PCUT-5, PCUT-5, PCUT-6, PCUT-99] } ] } }
+      ask: { output: { task: TASK-1 } }
+    expect:
+      path: [open, group, counted, ask]
+      outputs: { open: 5, tasks: [TASK-1] }
+  - name: two are not worth a model
+    records: { papercut: [ { title: a }, { title: b } ] }
+    expect: { skipped: [group, counted, ask], outputs: { open: 2, tasks: [] } }

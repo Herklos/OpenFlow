@@ -9,7 +9,9 @@ import { loadRole, roleNames, type Role } from "../roles/load.ts"
 import { skillFile } from "../run/exec/agent.ts"
 import { validFlows } from "../testing/index.ts"
 import type { AgentNode, FlowDef, FlowsConfig } from "../types.ts"
-import { readEvalFile, type EvalCase, type EvalFile } from "./file.ts"
+import { resolveCommit } from "./commit/tree.ts"
+import { takenFiles } from "./commit/command.ts"
+import { hashOf, readEvalFile, type EvalCase, type EvalFile } from "./file.ts"
 import { listResults } from "./results.ts"
 import type { EvalJudge } from "./types.ts"
 import { agentNodes, workspace, type Variant } from "./variant.ts"
@@ -66,13 +68,38 @@ export function loadEval(root: string, name: string): { file: EvalFile; def: Flo
   return { file: read.file, def: flows.get(read.file.flow)! }
 }
 
+/** Every commit a case names, as its full name: an unknown one, or files that are not there, stop the plan. */
+function pinned(root: string, file: EvalFile): EvalFile {
+  const cases = file.cases.map((test) => {
+    try {
+      const checks = test.checks.map((check) => {
+        if (typeof check === "string" || !("run" in check) || check.from === undefined) return check
+        const made = { ...check, from: resolveCommit(root, check.from) }
+        if (!takenFiles(root, made).length) throw new Error(`no file at ${check.from} matches ${check.files!.join(", ")}`)
+        return made
+      })
+      return { ...test, checks, ...(test.at === undefined ? {} : { at: resolveCommit(root, test.at) }) }
+    } catch (e) {
+      throw new EvalError(`the case "${test.name}": ${(e as Error).message}`)
+    }
+  })
+  return { ...file, cases }
+}
+
+/** A tag or a branch that moved makes another case. */
+function caseHash(written: EvalCase, made: EvalCase): string {
+  const commits = (c: EvalCase) => [c.at, ...c.checks.map((k) => (typeof k !== "string" && "from" in k ? k.from : undefined))]
+  return commits(made).every((ref) => ref === undefined) ? written.hash : hashOf([written.hash, commits(made)])
+}
+
 function promptTokens(root: string, node: AgentNode, test: EvalCase): number {
   const text = [node.prompt, node.system ?? "", JSON.stringify(test.inputs), JSON.stringify(node.output ?? ""), ...node.skills.map((s) => skillFile(root, s) ?? "")]
   return Math.ceil(text.join("").length / 4)
 }
 
 export function planEval(root: string, name: string, options: PlanOptions = {}): Plan {
-  const { file, def } = loadEval(root, name)
+  const { file: written, def } = loadEval(root, name)
+  const file = pinned(root, written)
   const config = loadConfig(root).config
   const catalog = options.catalog ?? cachedCatalog(root)
   const nodes = agentNodes(def, file.node)
@@ -99,7 +126,7 @@ export function planEval(root: string, name: string, options: PlanOptions = {}):
   const judges: Plan["judges"] = new Map()
   const judgeAdapter = config.default_provider ?? adapter
   for (const check of file.cases.flatMap((c) => c.checks)) {
-    if (typeof check === "string" || judges.has(check.judge)) continue
+    if (typeof check === "string" || !("judge" in check) || judges.has(check.judge)) continue
     const role = judgeRole(root, config, check.judge)
     const named = role ? (role.settings.model as string | undefined) ?? config.providers[judgeAdapter]?.model : check.judge
     const ref = named === undefined ? undefined : modelRef(config, catalog, named, judgeAdapter)
@@ -119,7 +146,7 @@ export function planEval(root: string, name: string, options: PlanOptions = {}):
 
   const repeat = options.repeat ?? file.repeat
   const space = workspace(root, config, file, def)
-  const hashes: Plan["hashes"] = { flow: "", prompts: {}, cases: Object.fromEntries(file.cases.map((c) => [c.name, c.hash])) }
+  const hashes: Plan["hashes"] = { flow: "", prompts: {}, cases: Object.fromEntries(file.cases.map((c, i) => [c.name, caseHash(written.cases[i]!, c)])) }
   const prompted = new Map<string, AgentNode[]>()
   try {
     for (const combo of combos) {
@@ -166,7 +193,7 @@ export function planEval(root: string, name: string, options: PlanOptions = {}):
           add(node.provider, combo.model ?? (ownModel(node) && modelRef(config, catalog, ownModel(node)!, node.provider)), promptTokens(root, node, test), ANSWER, known)
         }
         for (const check of test.checks) {
-          if (typeof check === "string") continue
+          if (typeof check === "string" || !("judge" in check)) continue
           const judge = judges.get(check.judge)!
           add(judge.adapter, judge.ref, Math.ceil(((judge.body?.length ?? 0) + check.ask.length + JSON.stringify(test.inputs).length) / 4) + ANSWER, VERDICT)
         }

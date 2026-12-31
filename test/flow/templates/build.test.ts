@@ -105,7 +105,7 @@ test("build-task: a branch that changes .flows/ is refused before the test", asy
 })
 
 test("bug-fix and chore run build-task and merge", async () => {
-  for (const [flow, inputs] of [["bug-fix", { bug: "it is broken", check }], ["chore", { change: "tidy", check }]] as const) {
+  for (const [flow, inputs] of [["bug-fix", { bug: "it is broken", check, proven: false }], ["chore", { change: "tidy", check }]] as const) {
     const project = repo()
     const { engine } = await open(project, { build: changing, review: rejectFirst(1) })
     const { run } = await drive(engine, flow, inputs, { approve: ["merge"] })

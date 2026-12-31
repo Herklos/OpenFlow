@@ -1,6 +1,6 @@
 version: 1
 title: Fix a bug
-description: A bug proven by a failing test, fixed through build-task.
+description: A bug fixed through build-task, with a test that is shown to fail without the fix.
 inputs:
   bug: { type: string, title: What is wrong, format: multiline, required: true }
   repro: { type: string, title: How to reproduce, format: multiline, default: not given }
@@ -8,19 +8,21 @@ inputs:
   actual: { type: string, format: multiline, default: not given }
   failing_test: { type: string, title: Failing test, default: none yet }
   check: { type: string, title: Check command, format: code, default: npm test }
+  proven: { type: boolean, title: Show that the test fails without the fix, default: true, description: "Switch it off when no test can show the fault, or when tests stand in the same files as the code" }
 nodes:
   fix:
     type: flow
     flow: build-task
     inputs:
       check: "{{ inputs.check }}"
+      fails_before: "{{ inputs.proven }}"
       task: |
         Fix this bug: {{ inputs.bug }}
         Repro: {{ inputs.repro }}
         Expected: {{ inputs.expected }}
         Actual: {{ inputs.actual }}
         Failing test: {{ inputs.failing_test }}
-        The fix must come with a test that fails without it and passes with it.
+        {{ inputs.proven ? 'The fix must come with a test that fails without it and passes with it.' : 'When a test can show the fault, the fix comes with one.' }}
 outputs:
   merged: nodes.fix.output.merged
   branch: nodes.fix.output.branch

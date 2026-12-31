@@ -26,7 +26,7 @@ import { conflictText, fieldTitle, fieldValue, isBlank, kindTitle, orderedStatus
 import { Late } from "./late"
 import { MergeDialog } from "./merge/merge-dialog"
 import { ForgetDialog } from "../privacy/forget-dialog"
-import { costOf, costText } from "../data/cost.ts"
+import { costOf, costText, durationOf, durationText } from "../data/cost.ts"
 import { RecordProblems } from "./record-problems"
 import { RecordForm } from "./record-form"
 import { RecordHistory } from "./record-history"
@@ -163,7 +163,7 @@ function RecordPage({ payload, asked, error }: { payload: RecordPayload; /** The
   }
   // A menu has room for what the flow does, not for how.
   const about = (f: RecordFlow) => f.description?.split(/(?<=[.!?])\s/)[0]
-  const cost = (f: RecordFlow) => { const usual = costOf(f); return usual && `${costText(usual)}.` }
+  const cost = (f: RecordFlow) => { const usual = costOf(f); const took = durationOf(f); return [usual && `${costText(usual)}.`, took && `${durationText(took)}.`].filter(Boolean).join(" ") || undefined }
   const start = (f: RecordFlow) => shell.run(f.name, { [f.input]: record.id })
   const named = Object.keys(kind.fields).filter((name) => name !== "title" && name !== "status")
   const blank = (name: string) => isBlank(fieldValue(record, name))

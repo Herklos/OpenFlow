@@ -1,0 +1,40 @@
+version: 1
+title: Mend a paper cut
+description: Asks a person about one trouble that agents met several times, and makes a task of it. Called by development-papercuts.
+inputs:
+  title: { type: string, title: Task, required: true }
+  done_when: { type: string, title: Done when, format: multiline }
+  ids: { type: string, title: Paper cuts, required: true, description: "Their ids, with a space between them" }
+nodes:
+  cuts: { type: record, action: find, kind: papercut, where: "record.status == 'open' && record.id in split(inputs.ids, ' ')", limit: 300 }
+  ask:
+    type: human
+    title: Mend this?
+    prompt: |
+      This held up agents {{ len(nodes.cuts.output) }} times:
+
+      {{ lines(nodes.cuts.output, '- {id} {title} (while building {fields.seen_in|a task})') }}
+    fields:
+      title: { type: string, title: Task, default: "{{ inputs.title }}" }
+      done_when: { type: string, title: Done when, format: multiline, default: "{{ inputs.done_when }}" }
+    options:
+      - { id: task, label: Make a task of it, requires: [title] }
+      - { id: aside, label: Set these aside }
+      - { id: later, label: Not now, recommended: true }
+  task:
+    type: record
+    action: create
+    kind: task
+    fields: { title: "{{ nodes.ask.output.fields.title }}", done_when: "{{ nodes.ask.output.fields.done_when }}" }
+    body: |
+      Agents said that this made their work harder:
+      {{ lines(nodes.cuts.output, '- {id} {title}') }}
+  mended: { type: record, for_each: nodes.cuts.output, action: update, kind: papercut, record: "{{ item.id }}", fields: { status: task, mended_by: "{{ nodes.task.output.id }}" } }
+  aside: { type: record, for_each: nodes.cuts.output, action: update, kind: papercut, record: "{{ item.id }}", fields: { status: aside } }
+edges:
+  - { from: cuts, to: ask, when: "len(output) > 0" }
+  - { from: ask, to: task, when: "output.choice == 'task'" }
+  - task -> mended
+  - { from: ask, to: aside, when: "output.choice == 'aside'" }
+outputs:
+  task: nodes.task.output.id

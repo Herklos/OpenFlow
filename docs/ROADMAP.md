@@ -184,14 +184,35 @@ Found by the two releases above and still open:
 | Gap | What it costs |
 | --- | --- |
 | A step cannot be handed to a person or an agent that is already at work: it took a command provider that waits for a file | A script for each project |
-| Two tasks built side by side add a line to the same place of the changelog or a list. The second merge is undone and its run ends as failed, though the work was accepted | Five of nine tasks were merged by hand |
-| The commit step takes a worktree with a merge in progress, conflict marks included, and the check passes on documents | Only the reviewer saw the marks |
+| Two tasks built side by side add a line to the same place of the changelog or a list | The second goes back to the builder, and is reviewed and approved again. No longer lost, but it costs a round |
 | Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
 | In a flow test that follows a record, a `wait` with `for: record` does not see what the followed runs write, and schedules do not act | Such a step is given its answer, or tried with a host |
 | On a narrow screen the page of a run shows the cost of what it set off, but not the list of those runs | The list is read on a wide screen or with `openflow status` |
 | `build-task` gives the same outputs for work that was rejected and work that got stuck, and a called flow that fails gives only its error | The `development` pack says "rejected, or stuck" on the task, and works out the branch from the id of the run |
 | A pack can not say that it needs a flow | `development` needs `build-task`, and says so in its description and in an error of `validate` |
+| A flow test gives every item of a `for_each` step the same answer | A step whose items must differ is tried with an engine in a test of the project |
+| An evaluation of `build-task` has the packages as a link that names the project's folder | An agent that wants to can find the answer there |
+| The finish line before a time limit does nothing for a command provider that begins a new session | Its agent is stopped at the limit, as before |
 | A flow test can not change a record between a question and its answer | What happens to an answer that comes too late is tried with a host |
+
+### Lessons from another software factory
+
+Uber's account of how it builds with agents (eng.uber.com, "Software factory") was held against the development flows. A fault came to light at once: two tasks that each passed the check broke the base branch together, both runs succeeded, and nothing waited for a person.
+
+| Lesson | Here |
+| --- | --- |
+| Check the merged result, not the branch | `build-task` takes in what was merged meanwhile and checks again before the base branch moves |
+| Cheap checks first, facts from scripts | `quick`, and counted facts beside the question about the merge |
+| A repair proves itself | `bug-fix` shows that its test fails without the fix |
+| Findings and friction are data | `finding` and `papercut` records, grouped each week |
+| Rules are learned, attacked and tried on old cases | `development-rule`; a person accepts each |
+| A gain counts only with its guard | Figures in pairs against the period before |
+| Watch the factory | `development-health` each morning |
+| Low risk may go by itself one day | A rule on trial that merges nothing |
+| Models are chosen on own work | `openflow eval from-commit` |
+| An agent is told to finish before it is cut off | `finish_after` |
+
+None of this ran with a real model yet. The agents in the tests are scripts.
 
 ## The plan by area
 

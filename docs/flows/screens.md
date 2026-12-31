@@ -35,7 +35,7 @@ Every screen takes `id` (default: its type), `type`, `title` and, in a domain, `
 | `records` | `kind`, `view` (`table`, `board`, `calendar`, `tree`), `columns` (fields), `where`, `group_by`, `date_field` | the records of a kind, the newest 1000 of a longer list. A board groups by `group_by` (`status`), with the newest 100 of a column and the count of all; a calendar has every record of the weeks shown and uses `date_field` (`created_at`), and with `until: <date field>` a record spans the days up to it (a stay, a lease); a tree hangs on a link to the same kind |
 | `figures` | `kind`, `where`, `figures`, `by`, `measure` | sums and counts over the records of a kind, and a bar per group or period |
 | `connectors` | | per flow: providers and models, skills, scripts, prompts, subflows, triggers, notify targets and command binaries, each `ok`, `missing` or `problem` |
-| `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow |
+| `metrics` | `days` (30) | runs, success rate (succeeded out of succeeded and failed), median duration, cost, per day and per flow; and, from 5 runs in each, those against the `days` before, each figure with its guard and a verdict ([Statistics](operating.md#statistics); the median is the one the screen shows) |
 | `form` | `flow`, `intro`, `submit` | a page to start `flow` from: its inputs, a button labelled `submit`, the 10 latest runs of it |
 | `documents` | `value`, `name`, `format` | what runs wrote, read as pages |
 | `calendar` | `date` | a month of runs on their day, and what schedules will start |

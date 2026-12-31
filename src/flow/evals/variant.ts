@@ -5,6 +5,7 @@ import { isMap, isSeq, parseDocument } from "yaml"
 import { loadConfig, loadFlows } from "../def/index.ts"
 import { skillFile } from "../run/exec/agent.ts"
 import { scratches } from "../testing/scratch.ts"
+import { startSpace, type Start } from "./commit/tree.ts"
 import type { AgentNode, FlowDef, FlowsConfig } from "../types.ts"
 import { hashOf, type EvalFile } from "./file.ts"
 
@@ -82,8 +83,8 @@ export function workspace(project: string, config: FlowsConfig, file: EvalFile, 
   const whole = file.project || nodes.some((n) => n.knowledge || n.access || n.isolation === "worktree" || n.worktree_of !== undefined)
   const git = nodes.some((n) => n.access || n.isolation === "worktree" || n.worktree_of !== undefined)
 
-  const open = (variant: Variant, all: boolean, repo: boolean) => {
-    const space = pool.open(all || whole, repo || git || whole)
+  const open = (variant: Variant, all: boolean, repo: boolean, start?: Start) => {
+    const space = start ? startSpace(project, config.base_branch ?? "main", start) : pool.open(all || whole, repo || git || whole)
     const original = load(space.root, file.flow)
     const source = readFileSync(original.path, "utf8")
     const remove = () => {

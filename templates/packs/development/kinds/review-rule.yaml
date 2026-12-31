@@ -1,0 +1,12 @@
+# What reviewers look for besides the task: each learned from a fault. Those that are active go to the reviewer of development-task.
+version: 1
+title: Rules for reviews
+prefix: RULE
+statuses:
+  - { id: active }
+  - { id: retired, done: true }
+fields:
+  rule: { type: string, format: multiline, required: true }
+  learned_from: { type: string, title: Learned from, format: multiline }
+  tried: { type: string, title: How it did on old changes }
+  accepted_on: { type: string, title: Accepted on, format: date }
