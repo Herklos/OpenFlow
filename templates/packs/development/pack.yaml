@@ -1,5 +1,5 @@
 name: development
-version: "1.3.0"
+version: "1.3.1"
 title: Software development
 description: From the list of tasks to merged work and a tagged release. A person decides which task is next, on each merge, on a release and on new rules for the reviews; agents build and review. It needs the flows `build-task` and `release`, which `openflow init` writes and `openflow init --pack` leaves out. If one is missing, run `openflow init --template build-task` or `--template release`.
 field: software development

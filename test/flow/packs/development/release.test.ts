@@ -138,6 +138,10 @@ test("security-watch tells a second private key in the same file and what an aud
   beside.write("site/id", key("b"))
   other("commit", "-qam", "two")
   assert.match(await look("echo hole in two >&2; exit 1"), /last look \(2\)[^]*id:1: It looks like a private key[^]*hole in two/)
+  // The same holes, and another notice: nothing new.
+  assert.match(await look("echo three; echo notice 1 >&2; exit 1"), /last look \(1\)/)
+  await run(0, "run", "security-watch", "repository=site", "audit=echo three; echo notice 2 >&2; exit 1")
+  assert.equal((await needs()).length, 0)
   assert.equal(other("worktree", "list").split("\n").length, 1, "nothing is left beside the repository")
   assert.equal(other("branch", "--list", "flow/*"), "")
   assert.equal(git("worktree", "list").split("\n").length, 1)

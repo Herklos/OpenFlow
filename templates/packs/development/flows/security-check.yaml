@@ -35,7 +35,8 @@ nodes:
   broken:
     type: set
     values:
-      key: "audit {{ slice(trim(nodes.audit.output.stdout), -4000) }} {{ slice(trim(nodes.audit.output.stderr), -4000) }}"
+      # What tells this week's trouble from last week's. Notices on stderr, such as of a new version, change without any new hole.
+      key: "audit {{ or(slice(trim(nodes.audit.output.stdout), -4000), slice(trim(nodes.audit.output.stderr), -4000)) }}"
       what: "The audit command failed. The end of what it printed: {{ slice(trim(nodes.audit.output.stdout), -2000) }} {{ slice(trim(nodes.audit.output.stderr), -500) }}"
       where: "{{ inputs.audit }}"
   result:
