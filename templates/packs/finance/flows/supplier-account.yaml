@@ -1,0 +1,85 @@
+version: 1
+title: Check a supplier's bank account
+description: A bank account that is not the checked one holds the payments to the supplier until two people have checked it with the supplier. Nothing is paid by this flow.
+inputs:
+  supplier: { type: string, title: Supplier, kind: supplier, required: true }
+  account: { type: string, title: New bank account, description: Empty means the one now on the record, personal: true }
+  source: { type: string, title: Where it came from, description: "Such as an invoice id or a file" }
+  by: { type: string, title: Entered by }
+one_at_a_time: "{{ inputs.supplier }}"
+# Somebody typed or imported an account. What the flows of this pack write never fits `when`: they leave the account
+# equal to the checked one, or the supplier at `check` or blocked.
+triggers:
+  - type: record
+    kind: supplier
+    when: "record.status == 'active' && record.account && upper(replace(replace(replace(record.account, ' ', ''), '.', ''), '-', '')) != upper(replace(replace(replace(record.account_ok, ' ', ''), '.', ''), '-', ''))"
+    inputs: { supplier: "{{ record.id }}", by: "{{ record.updated_by }}", source: the supplier record }
+nodes:
+  supplier: { type: record, action: get, kind: supplier, record: "{{ inputs.supplier }}", required: true }
+  # Accounts are compared in capitals, without spaces, dots and dashes.
+  bank:
+    type: set
+    values:
+      account: "{{ or(inputs.account, nodes.supplier.output.fields.account) }}"
+      new: "{{ upper(replace(replace(replace(or(inputs.account, nodes.supplier.output.fields.account), ' ', ''), '.', ''), '-', '')) }}"
+      ok: "{{ upper(replace(replace(replace(nodes.supplier.output.fields.account_ok, ' ', ''), '.', ''), '-', '')) }}"
+  # The account is the checked one again: nothing is left to check.
+  reopen:
+    type: record
+    action: update
+    kind: supplier
+    record: "{{ inputs.supplier }}"
+    fields: { status: active, account: "{{ nodes.supplier.output.fields.account_ok }}" }
+  # Also on the record, so that a check that is left open is not forgotten.
+  hold:
+    type: record
+    action: update
+    kind: supplier
+    record: "{{ inputs.supplier }}"
+    fields: { status: check, account: "{{ nodes.bank.output.account }}" }
+  ask:
+    type: human
+    except: "{{ inputs.by }}, {{ run.by }}"
+    prompt: |
+      {{ nodes.supplier.output.fields.name }} ({{ inputs.supplier }}): {{ nodes.bank.output.ok ? 'THE BANK ACCOUNT HAS CHANGED.' : 'First account: nobody has checked one for this supplier yet.' }}
+      {{ nodes.bank.output.ok ? 'Old, ends in ' + slice(nodes.bank.output.ok, -4) + ': ' + nodes.supplier.output.fields.account_ok : '' }}
+      New, ends in {{ slice(nodes.bank.output.new, -4) }}: {{ nodes.bank.output.account }}
+      It came from: {{ or(inputs.source, 'not stated') }}.
+      {{ nodes.supplier.output.status == 'blocked' ? 'This supplier is blocked, and stays blocked whatever you choose.' : '' }}
+      Call the supplier on a number you already had, never one from the message or the invoice.
+    fields:
+      how: { type: string, title: "Whom you spoke to, and on which number", personal: true }
+    options:
+      - { id: confirm, label: Confirmed by phone, approvals: { of: 2, alone: true }, requires: [how] }
+      - { id: reject, label: "Not theirs, keep the old one" }
+      - { id: block, label: Stop paying this supplier }
+      - { id: wait, label: Not checked yet, recommended: true }
+  # Read again: somebody may have blocked the supplier while the question waited.
+  latest: { type: record, action: get, kind: supplier, record: "{{ inputs.supplier }}", required: true }
+  decided:
+    type: record
+    action: update
+    kind: supplier
+    record: "{{ inputs.supplier }}"
+    fields:
+      account: "{{ nodes.ask.output.choice == 'confirm' ? nodes.bank.output.account : (nodes.latest.output.fields.account_ok ? nodes.latest.output.fields.account_ok : '') }}"
+      account_ok: "{{ nodes.ask.output.choice == 'confirm' ? nodes.bank.output.account : null }}"
+      account_checked: "{{ nodes.ask.output.choice == 'confirm' ? today() : null }}"
+      # A refused first account leaves nothing checked: the supplier stays held, or one yes would take it as a first one.
+      status: "{{ nodes.ask.output.choice == 'block' || nodes.latest.output.status == 'blocked' ? 'blocked' : (nodes.ask.output.choice == 'reject' && !nodes.latest.output.fields.account_ok ? 'check' : 'active') }}"
+  note:
+    type: record
+    action: note
+    kind: supplier
+    record: "{{ inputs.supplier }}"
+    text: "{{ nodes.ask.output.choice == 'confirm' ? 'Bank account ' + nodes.bank.output.account + ' confirmed by ' + or(join(pluck(first(pluck([nodes.ask.output], 'approvals')), 'by'), ' and '), nodes.ask.output.by) + ': ' + nodes.ask.output.fields.how : 'Bank account ' + nodes.bank.output.account + (nodes.ask.output.choice == 'block' ? ' not accepted, supplier blocked' : ' refused') + ' (from ' + or(inputs.source, 'not stated') + ')' }}"
+edges:
+  - supplier -> bank
+  - { from: bank, to: reopen, when: "nodes.bank.output.new != '' && nodes.bank.output.new == nodes.bank.output.ok && nodes.supplier.output.status == 'check'" }
+  - { from: bank, to: hold, when: "!(nodes.bank.output.new == '' || nodes.bank.output.new == nodes.bank.output.ok) && nodes.supplier.output.status != 'blocked'" }
+  - { from: bank, to: ask, when: "!(nodes.bank.output.new == '' || nodes.bank.output.new == nodes.bank.output.ok) && nodes.supplier.output.status == 'blocked'" }
+  - hold -> ask
+  - { from: ask, to: latest, when: "output.choice != 'wait'" }
+  - latest -> decided -> note
+outputs:
+  outcome: "nodes.bank.output.new == '' || nodes.bank.output.new == nodes.bank.output.ok ? 'known' : nodes.ask.output.choice == 'confirm' ? 'confirmed' : nodes.ask.output.choice == 'reject' ? 'rejected' : nodes.ask.output.choice == 'block' ? 'blocked' : 'waiting'"

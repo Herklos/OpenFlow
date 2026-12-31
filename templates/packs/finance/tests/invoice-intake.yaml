@@ -38,3 +38,79 @@ cases:
     expect:
       path: [doc, read, approve, approved]
       records: { invoice: [ { id: INV-1, amount: 45, status: approved } ] }
+  - name: the checked account written with spaces goes straight to the approval
+    inputs: { path: inbox/invoices/a.pdf }
+    records: &acme { invoice: [], supplier: [ { name: Acme, account: DE89370400440532013000, account_ok: DE89370400440532013000, account_checked: 2026-01-05 } ] }
+    nodes:
+      read: { output: { supplier: Acme, number: C-1, amount: 10, currency: EUR, account: DE89 3704 0044 0532 0130 00 } }
+      approve: { choice: approve }
+    expect:
+      skipped: [check, unhold]
+      records: { invoice: [ { id: INV-1, status: approved, supplier: SUP-1 } ] }
+  - name: a changed account is held and can be approved once it is confirmed
+    inputs: { path: inbox/invoices/b.pdf }
+    records: *acme
+    nodes:
+      read: { output: &changed { supplier: Acme, number: C-2, amount: 10, currency: EUR, account: GB33 BUKB 2020 1555 5555 55 } }
+      check: { run: true }
+      check.ask: { choice: confirm, fields: { how: "Jo, on the number of the contract" } }
+      approve: { choice: approve }
+    expect:
+      path: [save, check, unhold, again, approve, approved]
+      records:
+        invoice: [ { id: INV-1, status: approved } ]
+        supplier: [ { id: SUP-1, status: active, account_ok: GB33 BUKB 2020 1555 5555 55 } ]
+  - name: a new supplier is recorded on approve
+    inputs: { path: inbox/invoices/c.pdf }
+    records: &none { invoice: [], supplier: [] }
+    nodes:
+      read: { output: &new { supplier: Newco, number: N-1, amount: 10, currency: EUR, account: DE89370400440532013000 } }
+      approve: { choice: approve }
+    expect:
+      path: [approve, latest, keep, approved]
+      records:
+        supplier: [ { id: SUP-1, title: Newco, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ]
+        invoice: [ { id: INV-1, status: approved, supplier: SUP-1 } ]
+  - name: a new supplier is not recorded on refuse
+    inputs: { path: inbox/invoices/c.pdf }
+    records: *none
+    nodes:
+      read: { output: *new }
+    expect:
+      skipped: [keep]
+      records: { supplier: [] }
+  - name: an invoice that names no account can be approved
+    inputs: { path: inbox/invoices/d.pdf }
+    records: *acme
+    nodes:
+      read: { output: { supplier: Acme, number: C-3, amount: 10, currency: EUR } }
+      approve: { choice: approve }
+    expect:
+      skipped: [check, keep]
+      records: { invoice: [ { id: INV-1, status: approved } ] }
+  - name: a supplier that changed while the question waited is asked about again
+    inputs: { path: inbox/invoices/e.pdf }
+    nodes:
+      read: { output: { supplier: Acme, number: C-4, amount: 10, currency: EUR } }
+      latest: [ { output: [ { id: SUP-1, status: check, fields: {} } ] }, { output: [] } ]
+      approve: { choice: approve }
+    expect:
+      visits: { approve: 2 }
+      path: [approve, latest, again, approve, approved]
+  - name: a supplier recorded before accounts were kept gets the first one on approve
+    inputs: { path: inbox/invoices/f.pdf }
+    records: { invoice: [], supplier: [ { name: Acme } ] }
+    nodes:
+      read: { output: { supplier: Acme, number: C-5, amount: 10, currency: EUR, account: DE89370400440532013000 } }
+      approve: { choice: approve }
+    expect:
+      skipped: [check]
+      records: { supplier: [ { id: SUP-1, account: DE89370400440532013000, account_ok: DE89370400440532013000 } ] }
+  - name: a first account that was not read clearly is not recorded
+    inputs: { path: inbox/invoices/g.jpg }
+    records: { invoice: [], supplier: [] }
+    nodes:
+      read: { output: { supplier: Newco, number: N-2, amount: 10, currency: EUR, account: DE89370400440532013000, uncertain: [account] } }
+      approve: { choice: approve }
+    expect:
+      records: { supplier: [ { id: SUP-1, title: Newco } ], invoice: [ { id: INV-1, status: approved } ] }

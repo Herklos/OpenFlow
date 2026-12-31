@@ -4,9 +4,14 @@ prefix: SUP
 title_field: name
 statuses:
   - { id: active }
+  - { id: check, title: Bank details being checked }
   - { id: blocked, title: Do not pay, done: true }
 fields:
   name: { type: string, required: true }
   person: { type: link, kind: contact, title: Contact record }
   email: { type: string, personal: true }
+  account: { type: string, title: Bank account (IBAN), personal: true }
+  # The last one that people confirmed: payments go by this one, not by what was typed or read since.
+  account_ok: { type: string, title: "Bank account, checked", personal: true }
+  account_checked: { type: string, format: date }
   notes: { type: string, format: multiline }
