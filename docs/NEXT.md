@@ -16,7 +16,7 @@ The parts that are built next, in this order. `docs/ROADMAP.md` has the whole pl
 | 1 | Before the packs | Records for a milestone and a task that several packs share. The three faults that chained flows met are fixed | Two packs use the shared records |
 | 2 | Project management pack | Weekly status, actions with an owner, risks, timesheets, budget against actual | The weekly status is written from the records, and hours count against the budget of the project |
 | 3 | Accounting pack | Expense claims, VAT, closing a month, a warning when a supplier's bank details change | A claim goes from receipt to approval by two people; a month closes only when its list is done; a changed account number stops a payment until a person has checked it |
-| 4 | Operations and support | An alert opens an incident, repeats go to the same one, resolved closes it. One approval for the many tickets of one outage | The same alert twice gives one incident, and one answer releases the replies to all its tickets |
+| 4 | Operations and support | Built: an alert opens an incident, repeats go to the same one, resolved closes it (operations pack 1.3.0). Left: one approval for the many tickets of one outage | One answer releases the replies to all its tickets |
 | 5 | Small gaps | Reply times in working hours, reading all the pages of a list, two alerts that say the same | A pack uses each of them |
 | 6 | A schema for flow files | An editor completes the keys and underlines mistakes | It is made from what the parser accepts, and a test holds the two together |
 | 7 | Evaluation cases for more packs | A small set for the first agent step of a pack | They load and run with the mock provider; real models wait for a sign-in and a daily cap |

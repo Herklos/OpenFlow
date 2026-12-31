@@ -27,7 +27,7 @@ Forty tasks of accounting, support, development, operations, product and project
 
 Left out for now, since the work stays free of outside services: sign-ins that renew themselves (OAuth) with ready-made connections for mail, calendar and code hosts; webhooks in the form each service sends them; and office files as people have them (writing Excel, filling in a Word or Excel template, XML as data, encodings and date formats).
 
-Beside them, packs that need no outside service: accounting (expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), operations (an alert opens an incident, repeats are grouped, resolved closes it) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, reading all the pages of a list, two alerts that say the same.
+Beside them, packs that need no outside service: accounting (expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), operations (an alert opens an incident, repeats are grouped, resolved closes it; built, operations pack 1.3.0) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, reading all the pages of a list, two alerts that say the same.
 
 The phone (K below) is built and goes into a release once it was tried on a real one. Releases before that leave it out.
 

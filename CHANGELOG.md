@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- The operations pack (1.3.0) takes in alerts: `ops-alert` opens an incident, a repeat joins it and counts, and resolved closes it, with no model. `ops-alert-file` reads `inbox/alerts/*.json`, also in Alertmanager's form, a person rates each new incident, and the on-call report names the noisiest ones.
 - A pack can build on another one: `needs_packs: [finance]` in `pack.yaml`. `add`, `init --pack`, `packs update` and the page install a missing one in the same go, and `packs remove` keeps one that is needed.
 - `approvals: { of: 2, alone: true }` on an option: two different people where the config names people, the one owner where it names none. A rule, a due date or the owner agent can never choose it.
 - A `record` node with `create` and `key` takes `where`, so that a repeat joins the record that is still open and leaves a closed one alone. The function `gist(text)` gives what a message says without its dates, times and numbers, to compare alerts.

@@ -1,0 +1,57 @@
+version: 1
+cases:
+  - name: alerts that say the same are one incident, own keys win over the text
+    inputs: { path: inbox/alerts/a.json }
+    records: { incident: [] }
+    nodes:
+      read:
+        output:
+          - { title: "Disk 91% full", source: db-1, severity: warning }
+          - { title: "Disk 94% full", source: db-1, severity: critical }
+          - { title: "Disk 94% full", source: db-2, severity: info }
+          - { title: Queue is long, key: queue-7 }
+          - { title: Another wording, key: queue-7, severity: page }
+      each: { run: true }
+    expect:
+      skipped: [bad, unreadable]
+      records:
+        incident:
+          - { id: INC-1, severity: sev1, seen: 2, source: db-1 }
+          - { id: INC-2, severity: sev4, seen: 1, source: db-2 }
+          - { id: INC-3, title: Queue is long, severity: sev3, seen: 2, alert: queue-7 }
+  - name: what Alertmanager sends, firing and resolved
+    inputs: { path: inbox/alerts/am.json }
+    records: { incident: [] }
+    nodes:
+      read:
+        output:
+          alerts:
+            - { status: firing, labels: { alertname: HighCPU, instance: web-1, severity: critical }, annotations: { summary: CPU high on web-1 }, startsAt: "2026-03-09T08:00:00.123456789Z", endsAt: "0001-01-01T00:00:00Z", fingerprint: a1b2c3d4 }
+            - { status: resolved, labels: { alertname: HighCPU }, startsAt: "2026-03-09T08:00:00Z", endsAt: "2026-03-09T09:00:00Z", fingerprint: a1b2c3d4 }
+      each: { run: true }
+    expect:
+      records: { incident: [ { id: INC-1, title: CPU high on web-1, severity: sev1, source: web-1, status: closed, started: "2026-03-09T08:00:00.123456789Z", resolved: "2026-03-09T09:00:00Z" } ] }
+  - name: a bad entry is named and does not stop the others
+    inputs: { path: inbox/alerts/b.json }
+    records: { incident: [] }
+    nodes:
+      read: { output: [ { title: First }, { title: " " }, { title: Second } ] }
+      each: { run: true }
+    expect:
+      path: [read, alerts, each, bad]
+      records: { incident: [ { title: First }, { title: Second } ] }
+  - name: one alert alone
+    inputs: { path: inbox/alerts/one.json }
+    records: { incident: [] }
+    nodes:
+      read: { output: { title: Alone } }
+      each: { run: true }
+    expect:
+      records: { incident: [ { title: Alone, seen: 1 } ] }
+  - name: an unreadable file is told to a person
+    inputs: { path: inbox/alerts/broken.json }
+    nodes:
+      read: { fail: not JSON }
+    expect:
+      path: [read, unreadable]
+      skipped: [each]
