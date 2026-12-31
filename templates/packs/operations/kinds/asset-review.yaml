@@ -13,4 +13,5 @@ fields:
   result: { type: string }
   actions: { type: string, format: multiline }
   date_of: { type: string, title: Date of }
+  # Written up to 1.3.1. When an asset was last asked about is on the asset now.
   asked_on: { type: string, title: Last asked, format: date }
