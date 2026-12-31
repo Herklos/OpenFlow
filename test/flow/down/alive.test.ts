@@ -55,6 +55,27 @@ test("a stop by a person with nothing lost is no news, a sleep that missed somet
   assert.match(lines[0]!, /^the computer slept from /)
 })
 
+test("a second stop that lost nothing does not hide what the first one cost", (t) => {
+  const p = project(t, { f: HOURLY })
+  const flows = loadFlows(p.root, loadConfig(p.root).config)
+  const start = Date.parse("2027-03-01T03:30:00Z")
+  let at = start
+  const lines: string[] = []
+  const alive = () => createAlive(p.root, () => new Date(at), (line) => lines.push(line))
+  alive().up(flows)
+  at += 3 * HOUR
+  alive().up(flows)
+  const first = lastRestart(p.root, at)!
+  assert.equal(first.missed.length, 1)
+  at += 120_000
+  alive().up(flows)
+  assert.equal(lines.length, 2, "both are in the log")
+  assert.deepEqual(lastRestart(p.root, at), first)
+  at += 6 * HOUR
+  alive().up(flows)
+  assert.ok(lastRestart(p.root, at)!.missed[0]!.times > first.missed[0]!.times, "the next one that lost something is what is shown")
+})
+
 test("the config takes keep_awake as yes or no, and a notification of a restart", (t) => {
   const errors = (text: string) => loadConfig(project(t, {}, `${CONFIG}${text}`).root).problems.filter((one) => one.severity === "error").map((one) => `${one.path}: ${one.message}`)
   assert.deepEqual(errors("keep_awake: true\nnotify: [{ on: [restarted], command: [true] }]\n".replace("[true]", "['true']")), [])

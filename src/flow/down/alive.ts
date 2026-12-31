@@ -37,8 +37,12 @@ export function createAlive(root: string, now: () => Date, log: (line: string) =
     const missed = [...firesBefore(root, flows, new Date(from), new Date(to.getTime() - BEAT_MS))].map(([flow, times]) => ({ flow, times }))
     // A host that a person stopped, with nothing lost by it, is no news.
     if (how !== "cut" && !cut.length && !missed.length) return
-    state.data.restart = { from, to: to.toISOString(), how, cut, missed }
-    log(restartWords(state.data.restart))
+    const restart: Restart = { from, to: to.toISOString(), how, cut, missed }
+    log(restartWords(restart))
+    // Power that goes twice in a night: the second stop, with nothing lost, does not hide what the first one cost.
+    const last = state.data.restart
+    const costly = last && (last.cut.length || last.missed.length) && to.getTime() - Date.parse(last.to) < SHOWN_MS
+    if (!costly || cut.length || missed.length) state.data.restart = restart
   }
 
   function write() {
