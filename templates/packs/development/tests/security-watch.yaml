@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a task is made that does not name the hole
+    nodes:
+      check: { output: { findings: [ { key: k, what: a key, where: "secret-place.js:3" } ], message: x } }
+      tell: { choice: task }
+    expect:
+      path: [check, fresh, tell, task]
+      outputs: { new: 1, task: TASK-1 }
+      records: { task: [ { id: TASK-1, title: Look at 1 security findings, priority: high } ] }
+  - name: by default it is only seen
+    nodes: { check: { output: { findings: [ { key: k, what: a, where: b } ], message: x } } }
+    expect: { skipped: [task] }
+  - name: nothing new, nobody asked
+    nodes: { check: { output: { findings: [], message: x } } }
+    expect: { skipped: [tell], outputs: { new: 0 } }

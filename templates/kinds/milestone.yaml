@@ -11,6 +11,7 @@ statuses:
 fields:
   project: { type: link, kind: project }
   owner: { type: string }
+  version: { type: string, title: Version, description: "When it is a release: its tag, such as v1.2.0" }
   due: { type: string, format: date, deadline: true }
   done_when: { type: string, title: True once it is reached, format: multiline }
   reached_on: { type: string, title: Reached on, format: date }

@@ -43,7 +43,7 @@ needs:                   # each optional; names only
 | --- | --- | --- | --- |
 | `contact` | `CON-1` | name, organisation, email, phone, address, language, kept `1095d` | active, inactive |
 | `project` | `PROJ-1` | `goal`, `owner`, `starts`, `ends`, `budget` in the `currency` of the record (else EUR), `budget_hours` | planned, active, on_hold, closed, dropped |
-| `milestone` | `MIL-1` | `project`, `owner`, `due` (a deadline), `done_when` (what is true once it is reached), `reached_on` | planned, active, reached, dropped |
+| `milestone` | `MIL-1` | `project`, `owner`, `version` when it is a release, `due` (a deadline), `done_when` (what is true once it is reached), `reached_on` | planned, active, reached, dropped |
 | `task` | `TASK-1` | `project`, `milestone`, `owner`, `due` (a deadline), `priority`, `done_when`, `estimate` in hours, `needs` (tasks that must be done first), `waits_for` (in words, when it is blocked), `done_on`, `result`; the body says what to do when the title is not enough | open, doing, blocked, done, dropped |
 
 `init --pack`, `add` and `packs update` write such a file to `.flows/kinds/` when the project has no kind of that name, once. From then on it is the project's: no pack owns it, and removing a pack leaves it. A shipped kind brings the shipped kinds it links to: `needs_kinds: [task]` also writes `milestone` and `project`. A pack links to one with an optional field (`person: { type: link, kind: contact }`).

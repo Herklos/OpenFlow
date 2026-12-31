@@ -1,0 +1,30 @@
+version: 1
+cases:
+  - name: a person picks what goes in, the most pressing first
+    inputs: { version: " v1.2.0 " }
+    records:
+      milestone: [ { title: Other } ]
+      task: [ { title: A }, { title: B, priority: urgent }, { title: Taken, milestone: MIL-1 }, { title: Done, status: done } ]
+    nodes:
+      ask: { choice: open, fields: { goal: People can export, due: 2027-03-01, tasks: [ { id: TASK-2 }, { id: TASK-1 }, { id: TASK-3 }, { id: TASK-99 } ] } }
+    expect:
+      path: [same, free, rank, order, ask, picked, milestone, tasks]
+      outputs: { milestone: MIL-2, message: "MIL-2 is open with 2 tasks. Left out, since they are not open and free: TASK-3, TASK-99" }
+      records:
+        milestone: [ { id: MIL-2, title: Release v1.2.0, version: v1.2.0, status: active, due: "2027-03-01", done_when: People can export } ]
+        task: [ { id: TASK-1, milestone: MIL-2 }, { id: TASK-2, milestone: MIL-2 }, { id: TASK-3, milestone: MIL-1 } ]
+  - name: the same version is not opened twice
+    inputs: { version: v1.2.0 }
+    records: { milestone: [ { title: Release v1.2.0, version: v1.2.0, status: reached } ], task: [ { title: A } ] }
+    expect:
+      skipped: [free, ask]
+      outputs: { milestone: MIL-1, message: "v1.2.0 is there already: MIL-1" }
+  - name: by default nothing is opened
+    inputs: { version: v1.2.0 }
+    records: { task: [ { title: A } ] }
+    expect: { skipped: [picked, milestone], outputs: { message: Nothing was opened } }
+  - name: tasks that are all taken open nothing
+    inputs: { version: v1.2.0 }
+    records: { task: [ { title: A, status: done } ] }
+    nodes: { ask: { choice: open, fields: { goal: g, tasks: [ { id: TASK-1 } ] } } }
+    expect: { skipped: [milestone] }

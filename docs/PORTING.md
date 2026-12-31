@@ -53,7 +53,7 @@ The card board of OpenBoard is the `board` screen, with runs as cards. Its colum
 | `links_resolve` | `check-doc.mjs`: relative Markdown links and `Depends on:` names |
 | `dates_ordered` | `check-doc.mjs`: `Date:` lines, only within one document |
 | `epic_has_acceptance` | `check-doc.mjs`: each `## Epic:` needs `Acceptance:` |
-| `release_content_done` | not covered. `release-checks.sh` checks a clean tree, the tag name and the check command, not that planned work is finished |
+| `release_content_done` | the flow `release-ready` of the `development` pack asks about a release once every task of its milestone is done or dropped. `release` run by hand checks a clean tree, the tag name and the check command only |
 | `schema_valid` | `output` schemas on agent and script nodes |
 | different model family for the verifier | `independent_of`, refused with `same_family` |
 | three rejected rounds go to a person | `loop: { max: 3 }` with an `exhausted` edge to a human node |

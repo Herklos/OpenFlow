@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: nothing found, and it says that the packages were not looked at
+    nodes: { secrets: { output: { files: 12, findings: [] } } }
+    expect:
+      path: [secrets, result]
+      skipped: [audit, broken]
+      outputs: { findings: [], message: "No security problem was found. Looked at: keys in 12 files. NOT looked at: the packages, since there is no audit command." }
+  - name: a key and a package with a hole
+    inputs: { audit: npm audit }
+    nodes:
+      secrets: { output: { files: 2, findings: [ { key: k, what: It looks like an AWS key, where: "a.js:3" } ] } }
+      audit: { fail: exit 1 }
+    expect:
+      path: [secrets, audit, broken, result]
+  - name: packages in order
+    inputs: { audit: npm audit }
+    nodes: { secrets: { output: { files: 2, findings: [] } } }
+    expect:
+      path: [secrets, audit, result]
+      outputs: { message: "No security problem was found. Looked at: keys in 2 files, and packages with `npm audit`." }

@@ -1,0 +1,68 @@
+version: 1
+title: Release when its tasks are done
+description: When the last task of a release is done or dropped, looks for known security problems and asks a person whether to release it. The flow `release` then checks, writes the notes and asks before it tags. Nothing is pushed or published.
+inputs:
+  milestone: { type: string, title: Release, kind: milestone, when: "record.version && record.status in ['planned', 'active']", required: true }
+  # To use the same ones for every release, write them as the default here.
+  check: { type: string, title: Check command, format: code, description: The command that must pass. Empty is the one that release has }
+  audit: { type: string, title: Audit command, format: code, description: "Fails when a package has a known hole, such as: npm audit --omit=dev" }
+  repository: { type: string, description: "Another repository to release, a name under `repositories:` in config.yaml" }
+triggers:
+  - { type: record, kind: task, when: "record.status in ['done', 'dropped'] && record.milestone", inputs: { milestone: "{{ record.milestone }}" } }
+# The next one waits and looks again: of two tasks done at the same moment, the second is the last one.
+one_at_a_time: "{{ inputs.milestone }}"
+nodes:
+  release: { type: record, action: get, kind: milestone, record: "{{ inputs.milestone }}", required: true }
+  tasks: { type: record, action: find, kind: task, where: "record.milestone == inputs.milestone", sort: created_at, limit: 10000 }
+  left:
+    type: set
+    values:
+      open: "{{ difference(nodes.tasks.output, concat(where(nodes.tasks.output, 'status', 'done'), where(nodes.tasks.output, 'status', 'dropped'))) }}"
+      done: "{{ where(nodes.tasks.output, 'status', 'done') }}"
+      dropped: "{{ where(nodes.tasks.output, 'status', 'dropped') }}"
+  security:
+    type: flow
+    flow: security-check
+    inputs: { audit: "{{ inputs.audit }}", repository: "{{ inputs.repository }}" }
+  ask:
+    type: human
+    join: any
+    title: Release it?
+    prompt: |
+      The {{ len(nodes.left.output.done) }} tasks of {{ inputs.milestone }}, {{ nodes.release.output.title }}, are done.
+      {{ trim(nodes.release.output.fields.done_when) ? 'It is reached once this is true: ' + trim(nodes.release.output.fields.done_when) : '' }}
+
+      {{ lines(nodes.left.output.done, '- {id} {title}') }}
+      {{ len(nodes.left.output.dropped) > 0 ? 'Dropped, so not in it:' : '' }}
+      {{ lines(nodes.left.output.dropped, '- {id} {title}') }}
+
+      {{ nodes.security.status == 'succeeded' ? nodes.security.output.message : 'The security check did NOT run to its end: ' + nodes.security.error.message }}
+    options:
+      - { id: release, label: "Check it, write the notes and ask me about the tag" }
+      - { id: later, label: Not yet, recommended: true }
+  make:
+    type: flow
+    # Written by `openflow init`. "unknown subflow" here means that it is missing: openflow init --template release
+    flow: release
+    inputs: { version: "{{ nodes.release.output.fields.version }}", check: "{{ or(trim(inputs.check), null) }}", repository: "{{ inputs.repository }}" }
+  reached: { type: record, action: update, kind: milestone, record: "{{ inputs.milestone }}", fields: { status: reached, reached_on: "{{ today() }}" } }
+  stays:
+    type: record
+    action: note
+    kind: milestone
+    record: "{{ inputs.milestone }}"
+    join: any
+    text: "Not released: {{ nodes.make.status == 'failed' ? slice(nodes.make.error.message, 0, 1000) : 'no tag was made' }}. Start release-ready again for another try. Run {{ run.id }}"
+edges:
+  - { from: release, to: tasks, when: "output.fields.version && output.status in ['planned', 'active']" }
+  - tasks -> left
+  - { from: left, to: security, when: "len(output.open) == 0 && len(output.done) > 0" }
+  - security -> ask
+  - { from: security, to: ask, on: failure }
+  - { from: ask, to: make, when: "output.choice == 'release'" }
+  - { from: make, to: reached, when: output.tagged }
+  - { from: make, to: stays, when: "!output.tagged" }
+  - { from: make, to: stays, on: failure }
+outputs:
+  released: "nodes.reached.status == 'succeeded'"
+  message: "nodes.reached.status == 'succeeded' ? nodes.release.output.title + ' is tagged. Push the tag yourself' : nodes.stays.status == 'succeeded' ? 'Not released. The reason is among the notes of ' + inputs.milestone : nodes.ask.status == 'succeeded' ? 'Not released yet. Start release-ready when it is time' : !nodes.release.output.fields.version ? inputs.milestone + ' is no release: it has no version' : nodes.left.status != 'succeeded' ? inputs.milestone + ' is ' + nodes.release.output.status : len(nodes.left.output.open) > 0 ? 'Still open: ' + join(pluck(nodes.left.output.open, 'id'), ', ') : 'None of its tasks is done'"

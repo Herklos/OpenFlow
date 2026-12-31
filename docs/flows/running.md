@@ -52,7 +52,7 @@ merge:  { type: script, cwd: "{{ nodes.page.worktree.checkout }}", run: "git mer
 - `repository` is a name under `repositories:`; a path from the project folder, or one with `~/`. The worktree goes beside that repository. `openflow doctor` checks each. An agent there gets the skills, connections and knowledge of this project, but the opencode settings of the other one.
 - An optional input that is empty counts as not said for `repository` and `from`.
 - Other nodes read `nodes.<id>.worktree`: `path`, `branch`, `base` (what to compare or merge with) and, with a repository, `repository` and `checkout` (the folder of its main checkout). `worktree_of: <node>` works in the same one.
-- A dry run works on copies of the other repositories. In `openflow test` neither a named branch nor a repository has to exist.
+- A dry run works on copies of the other repositories. In `openflow test` neither a named branch nor a repository has to exist, and a name that comes from an input need not be declared.
 
 ### Silence
 

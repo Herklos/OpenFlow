@@ -1,0 +1,48 @@
+version: 1
+title: Watch for security problems
+description: Each Monday, looks for keys left in the files and for packages with a known hole, and tells a person what is new since the weeks before. A task made from it does not name the hole, since records are kept in git.
+inputs:
+  audit: { type: string, title: Audit command, format: code, description: "Fails when a package has a known hole, such as: npm audit --omit=dev. Write yours as the default here" }
+  ignore: { type: string, title: Leave out, format: multiline, description: "Paths where made-up keys are expected, one on each line" }
+  repository: { type: string, description: "Another repository to look at, a name under `repositories:` in config.yaml" }
+triggers:
+  # What is new is told also while an older list is unread.
+  - { type: schedule, cron: "0 9 * * 1", while_waiting: start }
+nodes:
+  check:
+    type: flow
+    flow: security-check
+    inputs: { audit: "{{ inputs.audit }}", ignore: "{{ inputs.ignore }}", repository: "{{ inputs.repository }}" }
+  # Each one is told once.
+  fresh:
+    type: set
+    for_each: { items: nodes.check.output.findings, once: item.key }
+    values: { line: "- {{ item.where }}: {{ item.what }}" }
+  tell:
+    type: human
+    title: New security problems
+    prompt: |
+      New since the last look ({{ len(nodes.fresh.output) }}):
+
+      {{ lines(nodes.fresh.output, '{line}') }}
+
+      They are told once. The details stay in run {{ run.id }}.
+    options:
+      - { id: task, label: Make a task of it }
+      - { id: seen, label: Seen, recommended: true }
+  task:
+    type: record
+    action: create
+    kind: task
+    fields:
+      title: "Look at {{ len(nodes.fresh.output) }} security findings"
+      priority: high
+      done_when: "Each finding is mended, or somebody wrote down why it is none."
+    body: "The findings are in run {{ run.id }}, step `tell`, on the computer that made it: openflow status {{ run.id }}. Do not write them here before they are mended: records are kept in git."
+edges:
+  - check -> fresh
+  - { from: fresh, to: tell, when: "len(output) > 0" }
+  - { from: tell, to: task, when: "output.choice == 'task'" }
+outputs:
+  new: len(nodes.fresh.output)
+  task: nodes.task.output.id

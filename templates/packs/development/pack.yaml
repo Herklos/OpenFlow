@@ -1,6 +1,6 @@
 name: development
-version: "1.1.0"
+version: "1.2.0"
 title: Software development
-description: From the list of tasks to merged work. A person decides which task is next and whether its change is merged; agents build and review it. It needs the flow `build-task`, which `openflow init` writes and `openflow init --pack` leaves out. If it is missing, run `openflow init --template build-task`.
+description: From the list of tasks to merged work and a tagged release. A person decides which task is next, whether its change is merged, what goes into a release and when it is made; agents build and review. It needs the flows `build-task` and `release`, which `openflow init` writes and `openflow init --pack` leaves out. If one is missing, run `openflow init --template build-task` or `--template release`.
 field: software development
 needs_kinds: [project, milestone, task]
