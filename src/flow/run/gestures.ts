@@ -74,9 +74,9 @@ export function applyGesture(given: GestureHost, gesture: Gesture, sentAt?: numb
 }
 
 function setPaused(host: GestureHost, live: Live, paused: boolean, by?: string) {
-  // A pause by the owner also takes over from a suspended provider or a daily cap, which would lift by themselves.
+  // A pause by the owner also takes over from a suspended provider, a daily cap or the limit of a chain, which would lift without the owner.
   const waits = live.fold.run.pause?.reason === "provider"
-  const taken = paused && (waits || !!live.fold.dayPause)
+  const taken = paused && (waits || !!live.fold.dayPause || !!live.fold.chainPause)
   if (live.fold.paused !== paused || taken) host.emit(live, paused ? "run_paused" : "run_resumed", { ...(paused ? { reason: "owner" } : waits ? {} : host.allowance(live)), ...(by === undefined ? {} : { by }) })
   for (const child of host.children(live.id)) setPaused(host, child, paused, by)
 }

@@ -12,7 +12,9 @@ import { foldAll, TERMINAL, type Fold } from "./fold.ts"
 import type { Live } from "./live.ts"
 import { readEvents } from "./read.ts"
 import { counted } from "./state/stop.ts"
-import { chainOf, working } from "./state/working.ts"
+import { Chains, chainOf as rootOf } from "./state/chains.ts"
+import type { ChainPause } from "./state/pause.ts"
+import { chainOf, working, type Working } from "./state/working.ts"
 
 export type BudgetHost = {
   root: string
@@ -26,21 +28,29 @@ export type BudgetHost = {
   testing: boolean
 }
 
-type Spent = { cost: number; tokens: number }
+type Spent = { cost: number; tokens: number; /** Where the limit of the chain counts from, when a person resumed one of these runs. */ from: number }
 
-const spentOf = (u: Usage): Spent => ({ cost: u.cost_usd ?? 0, tokens: (u.input_tokens ?? 0) + (u.output_tokens ?? 0) })
-const plus = (a: Spent, b: Spent): Spent => ({ cost: a.cost + b.cost, tokens: a.tokens + b.tokens })
+const spentOf = (u: Usage): Spent => ({ cost: u.cost_usd ?? 0, tokens: (u.input_tokens ?? 0) + (u.output_tokens ?? 0), from: 0 })
+const plus = (a: Spent, b: Spent): Spent => ({ cost: a.cost + b.cost, tokens: a.tokens + b.tokens, from: Math.max(a.from, b.from) })
 const usageOf = (s: Spent): Usage => ({ cost_usd: s.cost, input_tokens: s.tokens })
+
+/** What `run_paused` keeps of a cap that can lift without a yes to this run. */
+export type PausedBy = { day?: DayPause; chain?: ChainPause }
+
+export const chainWhy = (root: string, spent: number, limit: number) => `spent ${money(spent)} in the chain that began with run ${root}, the limit of a chain is ${money(limit)}`
+export const CHAIN_RESUME = "resume to allow the whole chain as much again"
 
 export class Budgets {
   private host: BudgetHost
-  /** Totals of ended child trees: they cannot change. */
+  /** Totals of ended runs with those they called, until one goes on after a retry. */
   private ended = new Map<string, Spent>()
   private ledger: Ledger
+  private chains: Chains
 
   constructor(host: BudgetHost) {
     this.host = host
     this.ledger = new Ledger(host.root, () => host.now())
+    this.chains = new Chains(host.root)
   }
 
   private fold(id: string): Fold | undefined {
@@ -54,22 +64,31 @@ export class Budgets {
 
   /** The run and every child it ever started. */
   private tree(fold: Fold): Spent {
-    let total = spentOf(fold.run.usage)
-    for (const id of fold.children) {
-      let child = this.ended.get(id)
-      if (!child) {
-        const found = this.fold(id)
-        if (!found) continue
-        child = this.tree(found)
-        if (TERMINAL.has(found.run.status)) this.ended.set(id, child)
-      }
-      total = plus(total, child)
-    }
+    let total = { ...spentOf(fold.run.usage), from: fold.chainFrom ?? 0 }
+    for (const id of fold.children) total = plus(total, this.whole(id))
     return total
   }
 
+  private whole(id: string): Spent {
+    const known = this.ended.get(id)
+    if (known) return known
+    const found = this.fold(id)
+    if (!found) return spentOf({})
+    const all = this.tree(found)
+    if (TERMINAL.has(found.run.status)) this.ended.set(id, all)
+    return all
+  }
+
+  /** What every run of the chain has used, attempts at work left out, and what of it counts for its limit. */
+  chain(live: Live): { root: string; total: number; from: number; spent: number } {
+    const root = rootOf(chainOf(this.host, live).at(-1)!.fold.run)
+    let all = spentOf({})
+    for (const id of this.chains.of(root)) all = plus(all, this.whole(id))
+    return { root, total: all.cost, from: all.from, spent: all.cost - all.from }
+  }
+
   /** What the run and its children have used since the last resume, attempts at work left out. */
-  since(live: Live): Spent {
+  since(live: Live): Omit<Spent, "from"> {
     const all = this.tree(live.fold)
     const from = spentOf(live.fold.baseline)
     return { cost: all.cost - from.cost, tokens: all.tokens - from.tokens }
@@ -82,6 +101,10 @@ export class Budgets {
   /** Called for every event the engine appends, so the day total needs no second read. */
   note(id: string, event: FlowEvent) {
     this.ledger.note(id, event)
+    const live = this.host.live(id)
+    // A retry takes a called run up again, and a call that ends late tells its cost late.
+    for (const one of live ? chainOf(this.host, live) : []) this.ended.delete(one.id)
+    if (live && event.type === "run_started") this.chains.add(live.fold.run)
   }
 
   // ---- daily caps --------------------------------------------------------------------------------------------
@@ -120,8 +143,13 @@ export class Budgets {
     return verdict.go || verdict.wait ? undefined : verdict.why
   }
 
-  /** A run a daily cap paused goes on by itself on the next day. */
+  /** A run a daily cap paused goes on by itself on the next day, and one that the limit of a chain paused with the first of the chain that is resumed. */
   dawn(live: Live): boolean {
+    const held = live.fold.paused ? live.fold.chainPause : undefined
+    if (held && this.chain(live).from > held.from) {
+      this.host.emit(live, "run_resumed", { with_chain: true })
+      return true
+    }
     const pause = live.fold.dayPause
     if (!live.fold.paused || !pause || pause.level === "unpriced" || pause.since >= midnight(this.host.now())) return false
     this.host.emit(live, "run_resumed", { midnight: true })
@@ -161,22 +189,44 @@ export class Budgets {
       this.pause(chain.at(-1)!, `${why}; resume to allow as much again`)
       return true
     }
+    const limit = this.host.config().limits?.chain_cost_usd
+    if (limit !== undefined) {
+      const { root, spent, from } = this.chain(live)
+      // A cent of a cent, so that sums of fractions reach the limit.
+      if (spent >= limit - 1e-9) {
+        this.pause(chain.at(-1)!, `${chainWhy(root, spent, limit)}; ${CHAIN_RESUME}`, { chain: { from } })
+        return true
+      }
+    }
     const verdict = this.judge(live, node)
     if (verdict.go || verdict.wait) return false
-    this.pause(chain.at(-1)!, verdict.why, verdict.pause)
+    this.pause(chain.at(-1)!, verdict.why, { day: verdict.pause })
     return true
   }
 
-  private pause(live: Live, message: string, day?: DayPause) {
-    if (!live.fold.paused) this.host.emit(live, "run_paused", { reason: "budget", message, ...(day ? { day } : {}) })
-    for (const child of this.host.children(live.id)) this.pause(child, message, day)
+  private pause(live: Live, message: string, by: PausedBy = {}) {
+    if (!live.fold.paused) this.host.emit(live, "run_paused", { reason: "budget", message, ...by })
+    for (const child of this.host.children(live.id)) this.pause(child, message, by)
   }
 
   /** What `run_resumed` records, so that the next checks count from here: attempts still at work included. */
   allowance(live: Live): Record<string, unknown> {
     const at_work = working(this.host)
+    return { ...this.granted(live, at_work), ...this.chainGranted(live, at_work) }
+  }
+
+  /** One yes is for the whole chain: when another of its runs was resumed meanwhile, this one adds nothing to it. */
+  private chainGranted(live: Live, at_work: Working[]): { chain?: { from: number } } {
+    const held = live.fold.chainPause
+    if (!held) return {}
+    const { root, total, from } = this.chain(live)
+    if (from > held.from) return {}
+    return { chain: { from: at_work.filter((w) => rootOf(w.chain.at(-1)!.fold.run) === root).reduce((sum, w) => sum + w.cost, total) } }
+  }
+
+  private granted(live: Live, at_work: Working[]): Record<string, unknown> {
     const mine = at_work.filter((w) => w.chain.some((l) => l.id === live.id))
-    const spent = usageOf(mine.reduce((sum, w) => plus(sum, { cost: w.cost, tokens: w.tokens }), this.tree(live.fold)))
+    const spent = usageOf(mine.reduce((sum, w) => plus(sum, { cost: w.cost, tokens: w.tokens, from: 0 }), this.tree(live.fold)))
     const pause = live.fold.dayPause
     const since = midnight(this.host.now())
     if (!pause) return { spent }

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- `limits: { chain_cost_usd: 10 }` in `config.yaml`: a money limit for a run and all the runs that triggers start after it. The chain pauses where the next model call would begin, or while one works, and one `openflow resume` allows the whole chain as much again. Without the key nothing changes.
 - A flow test can follow one record through several flows. `follow` names the flows whose triggers act, `flows` gives the steps of their runs, `change` starts the first flow as a person's change of a record would, and `expect.runs` says how each run ended. A chain that goes round, a start that is refused and a later run that fails all fail the case. Eight packs whose flows hand work to each other have such cases.
 - What a chain of flows cost: `openflow status`, its `--json` and the page show how many runs a run set off and what all of them cost with it, and link one run to the next.
 - `nodes.<id>.cost_usd` and `run.cost_usd` in expressions, called runs included, and `run.cost_usd` for a flow trigger. The `development` pack writes on a finished task what its build cost. A test step gives a cost with `cost_usd`.
@@ -42,6 +43,7 @@
 - `doctor` warns when flows start by themselves and no service is installed, and `service install` on Linux offers to let it run while you are logged out.
 
 ### Fixed
+- A run that had ended and went on after a retry could count for a limit with what it had used before the retry only.
 - A power cut could leave a state file empty, and scheduled starts were then missed without a word. Files are now written to the disk first, and one that cannot be read is set aside and named.
 - A scheduled start was lost when the host died between noting it and making the run.
 - After `kill -9` a script outside the sandbox went on beside its own second copy. What a dead host left at work is now stopped first.

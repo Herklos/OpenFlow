@@ -3,6 +3,7 @@ import { pickProposal } from "./proposals/fold.ts"
 import { foldChat, restartChats, stopReplies } from "../talk/transcript.ts"
 import { remember, restore, type Previous } from "./items/remember.ts"
 import { foldCalled, foldUsage } from "./state/cost.ts"
+import { foldPause, type ChainPause } from "./state/pause.ts"
 import { derive } from "./state/derive.ts"
 import { foldHeld } from "./state/held.ts"
 import { foldCut, foldStopped } from "./state/stopped.ts"
@@ -95,6 +96,9 @@ export type Fold = {
   pausedAt?: string
   /** Set while a daily cap holds the run. */
   dayPause?: { since: string; level: string; model?: string }
+  /** Set while the limit of its chain holds the run, and where that limit counts from since a person resumed it here. */
+  chainPause?: ChainPause
+  chainFrom?: number
   /** The time of the last event. */
   at: string
   /** `state.<key>` as it was when the run first started. */
@@ -197,19 +201,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     fold.state ??= d.state ?? {}
     fold.started = true
     run.started_at = ts
-  } else if (event.type === "run_paused") {
-    fold.paused = true
-    fold.pausedAt = ts
-    fold.dayPause = d.day
-    // Journals before 0.15 give no reason: their state keeps no `pause`.
-    if (d.reason) run.pause = { reason: d.reason, ...(d.message ? { message: d.message } : {}), ...(d.providers ? { providers: d.providers } : {}) }
-  } else if (event.type === "run_resumed") {
-    fold.paused = false
-    fold.dayPause = undefined
-    delete run.pause
-    if (d.spent) fold.baseline = d.spent
-    if (d.day) fold.day = d.day
-  }
+  } else if (event.type === "run_paused" || event.type === "run_resumed") foldPause(fold, event)
   else if (event.type === "run_finished") {
     run.status = d.status
     run.outputs = d.outputs
