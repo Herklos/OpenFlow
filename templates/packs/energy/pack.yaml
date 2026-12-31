@@ -1,0 +1,8 @@
+name: energy
+version: "1.0.0"
+title: Energy producers
+description: Solar, wind, water and biogas plants. Meter readings from a CSV, stops followed until the plant runs again, each month against what was expected, and the buyer's statement against the meter. A person says why a plant stood still and accepts every statement. It controls no plant and forecasts nothing.
+field: energy producers
+needs_kinds: [task]
+needs:
+  models: [writer]

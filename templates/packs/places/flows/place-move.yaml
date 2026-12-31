@@ -1,0 +1,47 @@
+version: 1
+title: A booking is moved
+description: Move a booking to another time or room when that is free. You get the list of everybody who has to be told.
+inputs:
+  booking: { type: string, title: Booking, kind: place-booking, when: "record.status == 'confirmed'", required: true }
+  at: { type: string, title: Begins, format: datetime, required: true }
+  until: { type: string, title: "Ends, with clearing up", format: datetime, required: true }
+  room: { type: string, title: Room, kind: place-room, when: "record.status == 'open'", default: "", description: Empty is the same room }
+nodes:
+  booking: { type: record, action: get, kind: place-booking, record: "{{ inputs.booking }}", required: true }
+  book:
+    type: flow
+    flow: place-book
+    inputs:
+      booking: "{{ inputs.booking }}"
+      title: "{{ nodes.booking.output.title }}"
+      room: "{{ or(inputs.room, nodes.booking.output.fields.room) }}"
+      at: "{{ inputs.at }}"
+      until: "{{ inputs.until }}"
+      people: "{{ nodes.booking.output.fields.people }}"
+  taken:
+    type: human
+    prompt: |
+      {{ nodes.booking.output.title }} was not moved: {{ or(nodes.book.output.problem, 'it is cancelled') }}. Choose another time or room and start this again.
+    options:
+      - { id: seen, label: Seen }
+  duties: { type: record, action: find, kind: place-duty, where: "record.booking == inputs.booking && record.status != 'dropped'", limit: 100 }
+  follow: { type: record, action: update, kind: place-duty, for_each: { items: nodes.duties.output, max_parallel: 1 }, record: "{{ item.id }}", fields: { at: "{{ inputs.at }}" } }
+  tell:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.booking.output.title }} moves from {{ format_date(nodes.booking.output.fields.at, 'd MMMM [at] HH:mm') }} to {{ format_date(inputs.at, 'EEEE d MMMM [at] HH:mm') }}.
+      Tell:
+      - {{ or(nodes.booking.output.fields.who, 'whoever asked for it') }}, {{ or(nodes.booking.output.fields.contact, 'no phone or mail') }}
+      {{ lines(where(nodes.duties.output, 'status', 'taken'), '- {fields.who} ({id} {title})') }}
+      For whoever cannot come then, start place-swap.
+    options:
+      - { id: told, label: I told them }
+edges:
+  - { from: booking, to: book, when: "output.status == 'confirmed'" }
+  - { from: booking, to: taken, when: "output.status != 'confirmed'" }
+  - { from: book, to: taken, when: "!output.booking" }
+  - { from: book, to: duties, when: "output.booking" }
+  - duties -> follow -> tell
+outputs:
+  booking: nodes.book.output.booking

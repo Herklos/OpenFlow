@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: put off, then agreed
+    inputs: { loan: MLON-1 }
+    records:
+      museum-object: [ { title: Bowl, status: collection, number: "1", home: Room 1, place: Room 1, state: good, state_on: "2027-04-20" }, { title: Vase, status: collection, number: "2", home: Room 2, place: Room 2, state: fair, state_on: "2026-01-01" }, { title: Print, status: entered }, { title: Mask, status: borrowed } ]
+      museum-loan:
+        - { title: Town, status: asked, partner: Town museum, objects: [OBJ-1, OBJ-2], from: "2027-05-01", until: "2027-09-30" }
+        - { title: Lake, status: agreed, partner: Lake, objects: [OBJ-2], from: "2027-09-30", until: "2027-12-01" }
+      museum-exhibition: [ { title: Clay, status: planned, place: Room 5, objects: [OBJ-1], from: "2027-01-01", until: "2027-05-01" } ]
+    nodes:
+      ask: [ { choice: later }, { choice: agree, fields: { terms: They insure and carry, insured: 5000, currency: eur, reply: We agree } } ]
+      wait: { output: { arrived: false } }
+    expect:
+      path: [loan, objects, loans, shows, ask, wait, loan, objects, loans, shows, ask, now, save, note]
+      records: { museum-loan: [ { id: MLON-1, status: agreed, insured: 5000, currency: EUR } ] }

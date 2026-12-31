@@ -1,0 +1,37 @@
+version: 1
+cases:
+  - name: the vase is looked over first, then both leave
+    now: 2027-05-01T08:00
+    inputs: { loan: MLON-1 }
+    records:
+      museum-object: [ { title: Bowl, status: collection, number: "1", home: Room 1, place: Room 1, state: good, state_on: "2027-04-20" }, { title: Vase, status: collection, number: "2", home: Room 2, place: Room 2, state: fair, state_on: "2026-01-01" }, { title: Print, status: entered }, { title: Mask, status: borrowed } ]
+      museum-loan: [ { title: Town, status: agreed, partner: Town museum, objects: [OBJ-1, OBJ-2], from: "2027-05-01", until: "2027-09-30", ask_on: "2027-05-01" } ]
+      museum-condition: []
+    nodes:
+      before: { run: true }
+      before.ask: { choice: keep, fields: { state: fair, changes: A hair crack } }
+      ask: { choice: started, fields: { who: The carrier } }
+    expect:
+      path: [loan, stale, before, objects, ask, now, save, note, place]
+      skipped: [after, later]
+      records:
+        museum-loan: [ { id: MLON-1, status: away, ask_on: null } ]
+        museum-object: [ { id: OBJ-1, status: collection, place: Town museum, home: Room 1, loan: MLON-1 }, { id: OBJ-2, place: Town museum, state_on: "2027-05-01" } ]
+        museum-condition: [ { id: MCND-1, object: OBJ-2, loan: MLON-1, why: Before the loan } ]
+  - name: a loan to us is looked over on arrival
+    inputs: { loan: MLON-1 }
+    records:
+      museum-object: [ { title: Mask, status: borrowed, place: Store } ]
+      museum-loan: [ { title: Mask, status: agreed, direction: in, partner: Town museum, objects: [OBJ-1], from: "2027-05-01", until: "2027-09-30" } ]
+    nodes: { ask: { choice: started, fields: { who: Ana } } }
+    expect:
+      path: [loan, stale, objects, ask, now, save, note, place, after]
+      skipped: [before]
+      records: { museum-object: [ { id: OBJ-1, status: borrowed, place: Store, loan: MLON-1 } ] }
+  - name: not yet
+    inputs: { loan: MLON-1 }
+    records:
+      museum-object: []
+      museum-loan: [ { title: Town, status: agreed, partner: Town museum, from: "2027-05-01", until: "2027-09-30" } ]
+    nodes: { ask: { choice: later, fields: { ask_on: "2027-05-03" } } }
+    expect: { records: { museum-loan: [ { id: MLON-1, status: agreed, ask_on: "2027-05-03" } ] } }

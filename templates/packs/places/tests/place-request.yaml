@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: taken, then booked on another day with what has to be ready
+    now: 2027-03-01T09:00
+    inputs: { message: A wedding please, contact: 555 0102 }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Concert, status: confirmed, room: ROOM-1, at: "2027-03-20T18:00", until: "2027-03-20T22:00", who: Ruth, contact: 555 0101, people: 60 } ]
+      task: []
+    nodes:
+      read: { output: { title: Wedding, room: ROOM-1, at: "2027-03-20T17:00", reply: Thank you } }
+      book: { run: true }
+      check:
+        - { choice: book, fields: { title: Wedding, type: own, room: ROOM-1, at: "2027-03-20T17:00", until: "2027-03-20T19:00" } }
+        - { choice: book, fields: { title: Wedding, type: own, room: ROOM-1, at: "2027-04-20T17:00", until: "2027-04-20T19:00", before: "Papers of both\n\nTalk with the couple", roles: Music } }
+    expect:
+      path: [rooms, read, check, book, check, book, before]
+      outputs: { booking: PBKG-2 }
+      records:
+        place-booking: [ { id: PBKG-2, title: Wedding, at: "2027-04-20T17:00", roles: Music, contact: 555 0102 } ]
+        task: [ { id: TASK-1, title: Papers of both, due: "2027-04-13" }, { id: TASK-2, title: Talk with the couple } ]
+  - name: nothing is booked
+    inputs: { message: hello }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: []
+    expect: { skipped: [book, before] }

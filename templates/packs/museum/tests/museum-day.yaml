@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: one of each
+    now: 2027-04-29T08:00
+    records:
+      museum-object: [ { title: Bowl, status: collection, number: "1", home: Room 1, place: Room 1, state: good, state_on: "2027-04-20" }, { title: Vase, status: collection, number: "2", home: Room 2, place: Room 2, state: fair, state_on: "2026-01-01" }, { title: Print, status: entered }, { title: Mask, status: borrowed } ]
+      museum-loan:
+        - { title: starts, status: agreed, partner: a, from: "2027-05-01", until: "2027-09-30" }
+        - { title: later, status: agreed, partner: a, from: "2027-06-01", until: "2027-09-30" }
+        - { title: ends, status: away, partner: a, from: "2027-01-01", until: "2027-05-10" }
+        - { title: put off, status: away, partner: a, from: "2027-01-01", until: "2027-05-10", ask_on: "2027-05-10" }
+      museum-exhibition:
+        - { title: opens, status: planned, place: Room 5, from: "2027-04-30", until: "2027-06-01" }
+        - { title: runs, status: open, place: Room 5, from: "2027-04-01", until: "2027-04-29" }
+        - { title: over, status: open, place: Room 5, from: "2027-03-01", until: "2027-04-28" }
+    expect:
+      visits: { start: 1, end: 1, show: 1 }
+      outputs: { found: 4 }
+  - name: nothing
+    records: { museum-loan: [], museum-exhibition: [] }
+    expect: { skipped: [start, end, show] }

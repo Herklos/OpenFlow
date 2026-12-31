@@ -1,0 +1,8 @@
+name: sport
+version: "1.0.0"
+title: Sports teams
+description: Fixtures from a CSV, who can play, the squad and its sheet, results, and players who must not play until somebody cleared them. Members, fees and volunteers come from the association pack. The coach picks, a person sends every message, and nothing here judges an injury.
+field: sport
+needs_packs: [association]
+needs:
+  models: [writer]

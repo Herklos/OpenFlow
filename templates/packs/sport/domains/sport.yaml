@@ -1,0 +1,19 @@
+version: 1
+title: Sports teams
+description: Matches, who can play, and who must not. The coach picks; you send every message.
+color: "#15803d"
+flows: [sport-fixtures, sport-call, sport-call-match, sport-reply, sport-squads, sport-squad, sport-results, sport-result, sport-out, sport-papers, sport-return, sport-licence]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: paused, width: half }, { screen: next } ] }
+  - { id: next, type: records, title: Matches to come, kind: sport-match, view: board, where: "record.at >= today() && record.at < add_days(today(), 28)" }
+  - { id: matches, type: records, title: Matches, kind: sport-match, view: calendar, date_field: at }
+  - { id: answers, type: records, title: No answer yet, kind: sport-answer, view: table, columns: [status, match, player], where: "record.status == 'open' || record.status == 'maybe'" }
+  - { id: paused, type: records, title: Must not play, kind: sport-player, view: table, columns: [team, why, pause_until], where: "record.status == 'paused'" }
+  - { id: players, type: records, title: Players, kind: sport-player, view: table, columns: [status, team, contact, licence_until], where: "record.status != 'left'" }
+  - { id: results, type: records, title: Results, kind: sport-match, view: table, columns: [at, team, opponent, score], where: "record.status == 'played'" }
+  - { id: teams, type: records, title: Teams, kind: sport-team, view: table, columns: [status, coach, least, most] }
+  - { id: count, type: figures, title: Matches by month, kind: sport-match, figures: [ { title: Played, where: "record.status == 'played'" }, { title: Cancelled, where: "record.status == 'cancelled'" } ], by: { field: at, every: month } }
+  - { id: reply, type: form, title: Take in answers, flow: sport-reply, submit: Read them }
+  - { id: out, type: form, title: A player must not play, flow: sport-out, submit: Take the player out }
+  - { id: fixtures, type: form, title: Take in fixtures, flow: sport-fixtures, submit: Read the file }
+  - { id: needs, type: needs }

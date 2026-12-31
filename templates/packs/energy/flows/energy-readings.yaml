@@ -1,0 +1,62 @@
+version: 1
+title: Take in meter readings
+description: Read a CSV with the columns meter, date and kwh from inbox/energy/readings/, one row for each meter and day. A day given again is corrected. A plant that made nothing on a day is asked about, unless its stop is known.
+inputs:
+  file: { type: string, title: Readings CSV, required: true, description: "Such as inbox/energy/readings/march.csv" }
+triggers:
+  - { type: files, paths: ["inbox/energy/readings/*.csv"], inputs: { file: "{{ file.path }}" } }
+# Two files at once could open two stops for one plant.
+one_at_a_time: energy-readings
+nodes:
+  rows: { type: file, action: read, path: "{{ inputs.file }}", format: csv, columns: { meter: string, date: date, kwh: number } }
+  plants: { type: record, action: find, kind: energy-plant, where: "record.status != 'gone'", limit: 1000 }
+  save:
+    type: record
+    action: create
+    kind: energy-day
+    key: date_of
+    for_each: { items: nodes.rows.output, max_parallel: 1, when: "item.date && item.kwh != null && item.kwh >= 0 && item.meter in pluck(nodes.plants.output, 'fields.meter')" }
+    fields:
+      title: "{{ where(nodes.plants.output, 'fields.meter', item.meter)[0].title }}, {{ item.date }}"
+      plant: "{{ where(nodes.plants.output, 'fields.meter', item.meter)[0].id }}"
+      "on": "{{ item.date }}"
+      kwh: "{{ item.kwh }}"
+      date_of: "{{ where(nodes.plants.output, 'fields.meter', item.meter)[0].id }} {{ item.date }}"
+  zero: { type: record, action: find, kind: energy-day, where: "record.kwh == 0 && !record.stop && record.id in pluck(nodes.save.output, 'id')", sort: "on", limit: 10000 }
+  known: { type: record, action: find, kind: energy-stop, where: "record.status == 'suspected' || record.status == 'open'", limit: 1000 }
+  # A stop that is known goes on: its first day and what a person wrote stay.
+  stop:
+    type: record
+    action: create
+    kind: energy-stop
+    key: plant
+    where: "record.status == 'suspected' || record.status == 'open'"
+    for_each: { items: "groups(nodes.zero.output, 'fields.plant')", max_parallel: 1 }
+    fields:
+      title: "{{ where(nodes.plants.output, 'id', item.key)[0].title }}"
+      plant: "{{ item.key }}"
+      from: "{{ len(where(nodes.known.output, 'fields.plant', item.key)) ? null : min(pluck(item.items, 'fields.on')) }}"
+  mark:
+    type: record
+    action: update
+    kind: energy-day
+    for_each: { items: nodes.zero.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { stop: "{{ where(nodes.stop.output, 'fields.plant', item.fields.plant)[0].id }}" }
+  left:
+    type: human
+    prompt: |
+      {{ inputs.file }}: {{ len(nodes.rows.output) - count(nodes.save.output, 'kind', 'energy-day') }} of {{ len(nodes.rows.output) }} rows were left out.
+      {{ len(difference(unique(pluck(nodes.rows.output, 'meter')), pluck(nodes.plants.output, 'fields.meter'))) ? 'No plant has the meter ' + join(difference(unique(pluck(nodes.rows.output, 'meter')), pluck(nodes.plants.output, 'fields.meter')), ', ') + '.' : '' }}
+      The others have no day, no figure, or one below zero. Correct the plant or the file, and take it in again: what is there already is not doubled.
+    options:
+      - { id: seen, label: Seen }
+edges:
+  - rows -> plants -> save
+  - { from: save, to: zero, when: "len(output) > 0" }
+  - { from: zero, to: known, when: "len(output) > 0" }
+  - known -> stop -> mark
+  - { from: save, to: left, when: "count(output, 'kind', 'energy-day') < len(nodes.rows.output)" }
+outputs:
+  days: count(nodes.save.output, 'kind', 'energy-day')
+  stops: len(nodes.stop.output)

@@ -1,0 +1,34 @@
+version: 1
+cases:
+  - name: an id that is not in the collection, then recorded
+    inputs: { path: inbox/museum/loans/town.txt }
+    records:
+      museum-object: [ { title: Bowl, status: collection, number: "1", home: Room 1, place: Room 1, state: good, state_on: "2027-04-20" }, { title: Vase, status: collection, number: "2", home: Room 2, place: Room 2, state: fair, state_on: "2026-01-01" }, { title: Print, status: entered }, { title: Mask, status: borrowed } ]
+      museum-loan: []
+    nodes:
+      doc: { output: { text: a letter, scanned: false } }
+      read: { output: { partner: Town museum, objects: [ { words: the bowl, number: "1" } ] } }
+      check: [ { choice: record, fields: { partner: Town museum, objects: "OBJ-1, OBJ-3", from: "2027-05-01", until: "2027-09-30" } }, { choice: record, fields: { partner: Town museum, objects: "obj-1,OBJ-2", from: "2027-05-01", until: "2027-09-30", terms: They insure } } ]
+    expect:
+      path: [doc, read, found, check, collection, ids, check, collection, ids, save]
+      records: { museum-loan: [ { id: MLON-1, status: asked, direction: out, objects: [OBJ-1, OBJ-2], partner: Town museum, terms: They insure } ] }
+  - name: from the letter to an answer
+    inputs: { path: inbox/museum/loans/town.txt }
+    follow: [museum-loan-decide]
+    records:
+      museum-object: [ { title: Bowl, status: collection, number: "1", home: Room 1, place: Room 1, state: good, state_on: "2027-04-20" }, { title: Vase, status: collection, number: "2", home: Room 2, place: Room 2, state: fair, state_on: "2026-01-01" }, { title: Print, status: entered }, { title: Mask, status: borrowed } ]
+      museum-loan: []
+      museum-exhibition: []
+    nodes:
+      doc: { output: { text: a letter, scanned: false } }
+      check: { choice: record, fields: { partner: Town museum, objects: OBJ-1, from: "2027-05-01", until: "2027-09-30" } }
+    flows:
+      museum-loan-decide: { ask: { choice: refuse, fields: { reply: We are sorry } } }
+    expect:
+      runs: { museum-loan-ask: 1, museum-loan-decide: 1 }
+      records: { museum-loan: [ { id: MLON-1, status: refused } ] }
+  - name: nothing
+    inputs: { path: inbox/museum/loans/ad.txt }
+    records: { museum-object: [], museum-loan: [] }
+    nodes: { doc: { output: { text: an ad, scanned: false } } }
+    expect: { skipped: [collection, save] }

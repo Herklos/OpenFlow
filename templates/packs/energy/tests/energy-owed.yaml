@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: ended long ago, and an objection without an answer
+    now: 2027-05-17T09:00
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "1" } ]
+      energy-month:
+        - { title: March, status: metered, plant: PLNT-1, month: "2027-03-01" }
+        - { title: April, status: metered, plant: PLNT-1, month: "2027-04-01" }
+        - { title: January, status: disputed, plant: PLNT-1, month: "2027-01-01", chased_on: "2027-04-01" }
+        - { title: February, status: disputed, plant: PLNT-1, month: "2027-02-01", chased_on: "2027-05-10" }
+        - { title: December, status: settled, plant: PLNT-1, month: "2026-12-01" }
+    expect:
+      path: [late, each]
+      outputs: { late: 2 }
+  - name: nothing is late
+    records: { energy-month: [] }
+    expect: { skipped: [each] }

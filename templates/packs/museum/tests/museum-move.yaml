@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: moved, for good
+    now: 2027-05-01T08:00
+    inputs: { objects: "obj-1, OBJ-2", to: Room 9, usual: true }
+    records: { museum-object: [ { title: Bowl, status: collection, home: Room 1, missing_since: "2027-04-01" }, { title: Vase, status: collection } ] }
+    expect:
+      path: [found, wrong, move]
+      outputs: { moved: 2 }
+      records: { museum-object: [ { id: OBJ-1, place: Room 9, home: Room 9, missing_since: null, seen_on: "2027-05-01" }, { id: OBJ-2, place: Room 9 } ] }
+  - name: one is on loan, so nothing is moved
+    inputs: { objects: "OBJ-1, OBJ-2", to: Room 9 }
+    records: { museum-loan: [ { title: Town, status: away, partner: Town, from: "2027-01-01", until: "2027-05-10" } ], museum-object: [ { title: Bowl, status: collection, loan: MLON-1, place: Town }, { title: Vase, status: collection, place: Room 2 } ] }
+    expect:
+      skipped: [move]
+      records: { museum-object: [ { id: OBJ-2, place: Room 2 } ] }

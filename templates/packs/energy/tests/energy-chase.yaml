@@ -1,0 +1,20 @@
+version: 1
+cases:
+  - name: sent
+    now: 2027-05-17T09:00
+    inputs: { month: EMON-1 }
+    records: { energy-plant: [ { title: Barn roof, status: running, meter: "1" } ], energy-month: [ { title: March, status: metered, plant: PLNT-1, month: "2027-03-01", metered: 900 } ] }
+    nodes: { ask: { choice: sent, fields: { message: Where is it? } } }
+    expect:
+      path: [month, plant, ask, again, save, note]
+      records: { energy-month: [ { id: EMON-1, status: metered, chased_on: "2027-05-17" } ] }
+  - name: settled by telephone
+    inputs: { month: EMON-1 }
+    records: { energy-plant: [ { title: Barn roof, status: running, meter: "1" } ], energy-month: [ { title: March, status: disputed, plant: PLNT-1, month: "2027-03-01" } ] }
+    nodes: { ask: { choice: settled, fields: { why: They paid the rest } } }
+    expect:
+      records: { energy-month: [ { id: EMON-1, status: settled } ] }
+  - name: not now
+    inputs: { month: EMON-1 }
+    records: { energy-plant: [ { title: Barn roof, status: running, meter: "1" } ], energy-month: [ { title: March, status: disputed, plant: PLNT-1, month: "2027-03-01" } ] }
+    expect: { skipped: [again, save, note] }

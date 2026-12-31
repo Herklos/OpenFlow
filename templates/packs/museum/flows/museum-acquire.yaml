@@ -1,0 +1,49 @@
+version: 1
+title: Take an object in
+description: Decide on an object that came in. Where the config names people, two of them take it in. It gets its number and its place, or goes back to its owner.
+inputs:
+  object: { type: string, title: Object, kind: museum-object, when: "record.status == 'entered'", required: true }
+triggers:
+  - { type: record, kind: museum-object, when: "record.status == 'entered'", inputs: { object: "{{ record.id }}" } }
+one_at_a_time: { key: "{{ inputs.object }}", else: skip }
+nodes:
+  object: { type: record, action: get, kind: museum-object, record: "{{ inputs.object }}", required: true }
+  ask:
+    type: human
+    due: 14d
+    prompt: |
+      {{ len(nodes.taken.output) ? 'NOT SAVED. ' + nodes.taken.output[0].id + ' ' + nodes.taken.output[0].title + ' has the number ' + nodes.ask.output.fields.number + ' already.' : '' }}
+      {{ inputs.object }} {{ nodes.object.output.title }}: does it come into the collection?
+      {{ nodes.object.output.fields.description }}
+      Made by {{ or(nodes.object.output.fields.maker, '?') }}, {{ or(nodes.object.output.fields.dated, 'no date') }}, {{ or(nodes.object.output.fields.material, 'material not said') }}, {{ or(nodes.object.output.fields.size, 'no size') }}
+      Whose it is: {{ nodes.object.output.fields.owner }}
+      Where it was before: {{ or(nodes.object.output.fields.source, 'NOT KNOWN. Find out before you take it in.') }}
+      You decide whether the owner may give it, by your own rules and the law of your country.
+    fields:
+      number: { type: string, title: Object number, default: "{{ nodes.object.output.fields.number }}" }
+      home: { type: string, title: Its usual place, default: "{{ nodes.object.output.fields.home }}" }
+      proof: { type: string, title: "What shows that it may be ours (deed, contract, invoice, and where it is kept)", default: "{{ nodes.object.output.fields.proof }}" }
+      reason: { type: string, title: Why it goes back }
+    options:
+      - { id: take, label: Take it in, requires: [number, home, proof], approvals: { of: 2, alone: true } }
+      - { id: back, label: "It goes back: I tell the owner", requires: [reason] }
+      - { id: later, label: "Not decided: ask me in two weeks", recommended: true }
+  wait:
+    type: wait
+    for: { record: { kind: museum-object, id: "{{ inputs.object }}", when: "record.status != 'entered'" } }
+    up_to: 14d
+  now: { type: record, action: get, kind: museum-object, record: "{{ inputs.object }}", required: true }
+  taken: { type: record, action: find, kind: museum-object, where: "record.id != inputs.object && record.number && lower(trim(record.number)) == lower(trim(nodes.ask.output.fields.number))", limit: 1 }
+  take: { type: record, action: update, kind: museum-object, record: "{{ inputs.object }}", fields: { status: collection, number: "{{ trim(nodes.ask.output.fields.number) }}", home: "{{ nodes.ask.output.fields.home }}", proof: "{{ nodes.ask.output.fields.proof }}" } }
+  back: { type: record, action: update, kind: museum-object, record: "{{ inputs.object }}", fields: { status: gone, place: "Back to its owner", reason: "{{ nodes.ask.output.fields.reason }}" } }
+edges:
+  - object -> ask
+  - { from: ask, to: wait, when: "output.choice == 'later'" }
+  - { from: wait, to: object, when: "!output.arrived", loop: { max: 100 } }
+  - { from: ask, to: now, when: "output.choice != 'later'" }
+  - { from: now, to: taken, when: "output.status == 'entered' && nodes.ask.output.choice == 'take'" }
+  - { from: now, to: back, when: "output.status == 'entered' && nodes.ask.output.choice == 'back'" }
+  - { from: taken, to: ask, when: "len(output) > 0", loop: { max: 20 } }
+  - { from: taken, to: take, when: "len(output) == 0" }
+outputs:
+  choice: nodes.ask.output.choice

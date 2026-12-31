@@ -1,0 +1,23 @@
+# One use of one room: a service, a concert, or guests who rent it. Confirm one with the flow place-book, which
+# looks whether the room is free; a status changed by hand is not checked. Write nothing here about what somebody believes.
+version: 1
+title: Bookings
+prefix: PBKG
+personal: [body]
+keep_for: 1095d   # set the period your rules give
+statuses:
+  - { id: confirmed }
+  - { id: cancelled, done: true }
+fields:
+  room: { type: link, kind: place-room, required: true }
+  at: { type: string, title: Begins, format: datetime, required: true }
+  until: { type: string, title: "Ends, with clearing up", format: datetime, required: true }
+  type: { type: string, title: Whose it is, enum: [own, guest], default: own }
+  who: { type: string, title: Who asked for it, personal: true }
+  contact: { type: string, personal: true }
+  people: { type: number, title: People expected, min: 0 }
+  roles: { type: string, title: "Who has to serve (one task on each line)", format: multiline }
+  note: { type: string, title: What has to be set up, format: multiline }
+  regular: { type: link, kind: place-regular }
+  reason: { type: string, title: Why it was cancelled, personal: true }
+  date_of: { type: string, title: Date of }

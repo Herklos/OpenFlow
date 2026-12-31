@@ -1,0 +1,46 @@
+version: 1
+cases:
+  - name: it fits, and is accepted
+    inputs: { path: inbox/energy/statements/march.txt }
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "4711", price: 0.08 } ]
+      energy-month: [ { title: March, status: metered, plant: PLNT-1, month: "2027-03-01", metered: 12480, date_of: "PLNT-1 2027-03" } ]
+    nodes:
+      doc: { output: { text: a statement, scanned: false } }
+      read: { output: { summary: March for the barn, meter: "4711", month: "2027-03-01", kwh: 12480, amount: 998.4, currency: EUR } }
+      figures: { choice: right, fields: { plant: PLNT-1, month: "2027-03-01", kwh: 12480, amount: 998.4, currency: eur } }
+      decide: { choice: accept }
+    expect:
+      path: [doc, read, plants, figures, plant, have, compare, decide, before, save]
+      skipped: [sent]
+      records: { energy-month: [ { id: EMON-1, status: settled, paid_kwh: 12480, amount: 998.4, currency: EUR, metered: 12480 } ] }
+  - name: too little, for a month not on record yet
+    now: 2027-04-20T10:00
+    inputs: { path: inbox/energy/statements/march.txt }
+    records: { energy-plant: [ { title: Barn roof, status: running, meter: "4711" } ], energy-month: [] }
+    nodes:
+      doc: { output: { text: a statement, scanned: false } }
+      figures: { choice: right, fields: { plant: PLNT-1, month: "2027-03-31", kwh: 100, amount: 8, currency: EUR } }
+      decide: { choice: object, fields: { letter: Please check } }
+    expect:
+      path: [decide, before, save, sent]
+      records: { energy-month: [ { id: EMON-1, status: disputed, month: "2027-03-01", chased_on: "2027-04-20" } ] }
+  - name: not a statement
+    inputs: { path: inbox/energy/statements/ad.txt }
+    records: { energy-plant: [], energy-month: [] }
+    nodes: { doc: { output: { text: an ad, scanned: false } } }
+    expect:
+      skipped: [plant, decide, before, save]
+      records: { energy-month: [] }
+  - name: decided a week later, as a correction of the statement before
+    inputs: { path: inbox/energy/statements/correction.txt }
+    records:
+      energy-plant: [ { title: Barn roof, status: running, meter: "4711", price: 0.08 } ]
+      energy-month: [ { title: March, status: settled, plant: PLNT-1, month: "2027-03-01", metered: 9000, paid_kwh: 9200, amount: 736, currency: EUR, statement: march.pdf, date_of: "PLNT-1 2027-03" } ]
+    nodes:
+      doc: { output: { text: a credit note, scanned: false } }
+      figures: { choice: right, fields: { plant: PLNT-1, month: "2027-03-01", kwh: -200, amount: -16, currency: EUR } }
+      decide: [ { choice: later }, { choice: add } ]
+    expect:
+      path: [decide, week, plant, have, compare, decide, before, save]
+      records: { energy-month: [ { id: EMON-1, status: settled, paid_kwh: 9000, amount: 720, metered: 9000 } ] }

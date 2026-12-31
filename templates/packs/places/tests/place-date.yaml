@@ -1,0 +1,58 @@
+version: 1
+cases:
+  - name: booked, past midnight
+    inputs: { regular: PREG-1, "on": "2027-03-27" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-regular: [ { title: Choir, status: running, room: ROOM-1, first: "2027-03-06T21:00", ends: "00:30", every: week, roles: Open the door } ]
+      place-booking: [ { title: Concert, status: confirmed, room: ROOM-1, at: "2027-03-20T18:00", until: "2027-03-20T22:00", who: Ruth, contact: 555 0101, people: 60 } ]
+    nodes: { book: { run: true } }
+    expect:
+      path: [get, have, ends, time, book]
+      skipped: [ask, out]
+      records: { place-booking: [ { id: PBKG-2, title: Choir, at: "2027-03-27T21:00", until: "2027-03-28T00:30", regular: PREG-1, roles: Open the door, date_of: "PREG-1 2027-03-27" } ] }
+  - name: taken, so later that evening
+    inputs: { regular: PREG-1, "on": "2027-03-20" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-regular: [ { title: Choir, status: running, room: ROOM-1, first: "2027-03-06T21:00", ends: "00:30", every: week, roles: Open the door } ]
+      place-booking: [ { title: Concert, status: confirmed, room: ROOM-1, at: "2027-03-20T18:00", until: "2027-03-20T22:00", who: Ruth, contact: 555 0101, people: 60 } ]
+    nodes:
+      book: { run: true }
+      ask: { choice: other, fields: { room: ROOM-1, at: "2027-03-20T22:00", until: "2027-03-20T23:30" } }
+    expect:
+      path: [book, ask, book]
+      records: { place-booking: [ { id: PBKG-2, at: "2027-03-20T22:00" } ] }
+  - name: taken, and left out
+    inputs: { regular: PREG-1, "on": "2027-03-20" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-regular: [ { title: Choir, status: running, room: ROOM-1, first: "2027-03-06T21:00", ends: "00:30", every: week, roles: Open the door } ]
+      place-booking: [ { title: Concert, status: confirmed, room: ROOM-1, at: "2027-03-20T18:00", until: "2027-03-20T22:00", who: Ruth, contact: 555 0101, people: 60 } ]
+    nodes: { book: { run: true } }
+    expect:
+      path: [book, ask, out]
+      outputs: { booking: null }
+  - name: not booked twice
+    inputs: { regular: PREG-1, "on": "2027-03-27" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-regular: [ { title: Choir, status: running, room: ROOM-1, first: "2027-03-06T21:00", ends: "00:30", every: week, roles: Open the door } ]
+      place-booking: [ { title: Choir, status: cancelled, room: ROOM-1, at: "2027-03-27T21:00", until: "2027-03-27T22:00", date_of: "PREG-1 2027-03-27" } ]
+    expect: { skipped: [ends, time, book] }
+  - name: a time without a zero in front
+    inputs: { regular: PREG-1, "on": "2027-03-27" }
+    records:
+      place-room: [ { title: Great hall, status: open } ]
+      place-regular: [ { title: Breakfast, status: running, room: ROOM-1, first: "2027-03-06T07:30", ends: "9:00", every: week } ]
+      place-booking: []
+    nodes: { book: { run: true } }
+    expect: { records: { place-booking: [ { id: PBKG-1, at: "2027-03-27T07:30", until: "2027-03-27T09:00" } ] } }
+  - name: until midnight
+    inputs: { regular: PREG-1, "on": "2027-03-27" }
+    records:
+      place-room: [ { title: Great hall, status: open } ]
+      place-regular: [ { title: Vigil, status: running, room: ROOM-1, first: "2027-03-06T20:00", ends: "24:00", every: week } ]
+      place-booking: []
+    nodes: { book: { run: true } }
+    expect: { records: { place-booking: [ { id: PBKG-1, until: "2027-03-28T00:00" } ] } }

@@ -1,0 +1,16 @@
+# What one player said about one match.
+version: 1
+title: Answers
+prefix: SANS
+personal: [title, body]
+keep_for: 365d
+statuses:
+  - { id: open, title: No answer }
+  - { id: "yes", title: Can play, done: true }
+  - { id: maybe }
+  - { id: "no", title: Cannot play, done: true }
+fields:
+  match: { type: link, kind: sport-match, required: true }
+  player: { type: link, kind: sport-player, required: true }
+  note: { type: string, personal: true }
+  of: { type: string, title: Match and player }

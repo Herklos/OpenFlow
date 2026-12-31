@@ -1,0 +1,11 @@
+# openflow record new place-room title="Great hall" seats=120 about="Kitchen, step at the door" --status open
+version: 1
+title: Rooms
+prefix: ROOM
+statuses:
+  - { id: open, title: Can be booked }
+  - { id: closed, title: Cannot be booked, done: true }
+fields:
+  seats: { type: number, title: People allowed, min: 0 }
+  fee: { type: string, title: What it costs guests }
+  about: { type: string, title: What guests must know, format: multiline }

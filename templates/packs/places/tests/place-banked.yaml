@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: less on the slip needs a reason
+    inputs: { collection: PCOL-1 }
+    records: { place-collection: [ { title: Roof, status: counted, "on": "2027-03-21", amount: 212.5, first_by: ana, second_by: ben } ] }
+    nodes:
+      ask: [ { choice: banked, fields: { banked: 210, banked_on: "2027-03-23" } }, { choice: banked, fields: { banked: 210, banked_on: "2027-03-23", why: A foreign coin } } ]
+    expect:
+      path: [collection, ask, now, check, ask, now, check, save]
+      records: { place-collection: [ { id: PCOL-1, status: banked, banked: 210, banked_on: "2027-03-23", why: A foreign coin } ] }
+  - name: not yet
+    inputs: { collection: PCOL-1 }
+    records: { place-collection: [ { title: Roof, status: counted, "on": "2027-03-21", amount: 212.5 } ] }
+    expect:
+      skipped: [save]
+      records: { place-collection: [ { id: PCOL-1, status: counted } ] }

@@ -1,0 +1,32 @@
+version: 1
+cases:
+  - name: moved, and the tasks with it
+    inputs: { booking: PBKG-1, at: "2027-03-21T11:00", until: "2027-03-21T13:00" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", who: Ruth } ]
+      place-duty: [ { title: Reader, status: taken, booking: PBKG-1, at: "2027-03-21T10:00", who: Ruth }, { title: Music, status: open, booking: PBKG-1, at: "2027-03-21T10:00" } ]
+    nodes: { book: { run: true } }
+    expect:
+      path: [booking, book, duties, follow, tell]
+      records:
+        place-booking: [ { id: PBKG-1, at: "2027-03-21T11:00", room: ROOM-1 } ]
+        place-duty: [ { id: PDTY-1, at: "2027-03-21T11:00", status: taken }, { id: PDTY-2, at: "2027-03-21T11:00" } ]
+  - name: the other room is closed
+    inputs: { booking: PBKG-1, at: "2027-03-21T11:00", until: "2027-03-21T13:00", room: ROOM-3 }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", who: Ruth } ]
+      place-duty: [ { title: Reader, status: taken, booking: PBKG-1, at: "2027-03-21T10:00", who: Ruth }, { title: Music, status: open, booking: PBKG-1, at: "2027-03-21T10:00" } ]
+    nodes: { book: { run: true } }
+    expect:
+      path: [booking, book, taken]
+      records: { place-booking: [ { id: PBKG-1, at: "2027-03-21T10:00" } ] }
+  - name: cancelled already
+    inputs: { booking: PBKG-1, at: "2027-03-21T11:00", until: "2027-03-21T13:00" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Service, status: cancelled, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00" } ]
+    expect:
+      path: [booking, taken]
+      skipped: [book]

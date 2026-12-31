@@ -1,0 +1,39 @@
+version: 1
+title: Book a room
+description: Book a room when it is free from the first to the last minute, or move a booking. Two starts for one room go one after another, so it is never given twice.
+inputs:
+  title: { type: string, title: What it is, required: true }
+  room: { type: string, title: Room, kind: place-room, when: "record.status == 'open'", required: true }
+  at: { type: string, title: Begins, format: datetime, required: true }
+  until: { type: string, title: "Ends, with clearing up", format: datetime, required: true }
+  type: { type: string, title: Whose it is, enum: [own, guest], default: own }
+  who: { type: string, title: Who asked for it, default: "", personal: true }
+  contact: { type: string, default: "", personal: true }
+  people: { type: number, title: People expected, min: 0 }
+  roles: { type: string, title: "Who has to serve (one task on each line)", format: multiline, default: "" }
+  note: { type: string, title: What has to be set up, format: multiline, default: "" }
+  booking: { type: string, title: Booking to move, kind: place-booking, when: "record.status == 'confirmed'", default: "", description: Empty makes a new one }
+  regular: { type: string, title: Regular use, kind: place-regular, default: "", description: Filled in by the flow that books its dates }
+  date_of: { type: string, default: "", description: Filled in by the flow that books its dates }
+# No question in this flow, or the room would be held until somebody answers.
+one_at_a_time: "{{ inputs.room }}"
+nodes:
+  room: { type: record, action: get, kind: place-room, record: "{{ inputs.room }}", required: true }
+  taken: { type: record, action: find, kind: place-booking, where: "record.status == 'confirmed' && record.room == inputs.room && record.id != inputs.booking && slice(record.at, 0, 16) < slice(inputs.until, 0, 16) && slice(record.until, 0, 16) > slice(inputs.at, 0, 16)", sort: at, limit: 20 }
+  check:
+    type: set
+    values:
+      problem: "{{ slice(inputs.until, 0, 16) <= slice(inputs.at, 0, 16) ? 'it ends before it begins' : nodes.room.output.status != 'open' ? nodes.room.output.title + ' cannot be booked' : nodes.room.output.fields.seats != null && inputs.people > nodes.room.output.fields.seats ? nodes.room.output.title + ' takes ' + nodes.room.output.fields.seats + ' people' : len(nodes.taken.output) ? nodes.room.output.title + ' is taken: ' + join(split(lines(nodes.taken.output, '{id} {title}, {fields.at:time} to {fields.until:time}'), '\n'), '; ') : '' }}"
+  move: { type: record, action: update, kind: place-booking, record: "{{ inputs.booking }}", fields: { title: "{{ inputs.title }}", room: "{{ inputs.room }}", at: "{{ inputs.at }}", until: "{{ inputs.until }}", people: "{{ inputs.people }}" } }
+  make:
+    type: record
+    action: create
+    kind: place-booking
+    fields: { title: "{{ inputs.title }}", status: confirmed, room: "{{ inputs.room }}", at: "{{ inputs.at }}", until: "{{ inputs.until }}", type: "{{ inputs.type }}", who: "{{ inputs.who }}", contact: "{{ inputs.contact }}", people: "{{ inputs.people }}", roles: "{{ inputs.roles }}", note: "{{ inputs.note }}", regular: "{{ inputs.regular }}", date_of: "{{ inputs.date_of }}" }
+edges:
+  - room -> taken -> check
+  - { from: check, to: move, when: "!output.problem && inputs.booking" }
+  - { from: check, to: make, when: "!output.problem && !inputs.booking" }
+outputs:
+  booking: "{{ or(nodes.make.output.id, nodes.move.output.id) }}"
+  problem: nodes.check.output.problem

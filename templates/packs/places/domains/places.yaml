@@ -1,0 +1,20 @@
+version: 1
+title: Places of worship and culture
+description: Rooms and what happens in them, who serves, and what was collected.
+color: "#6b21a8"
+flows: [place-request, place-book, place-date, place-roster, place-swap, place-move, place-cancel, place-week, place-count, place-bank, place-banked]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: gaps, width: half }, { screen: week } ] }
+  - { id: week, type: records, title: The next days, kind: place-booking, view: table, columns: [at, until, room, type, people], where: "record.status == 'confirmed' && record.at >= today() && record.at < add_days(today(), 8)" }
+  - { id: calendar, type: records, title: Rooms by day, kind: place-booking, view: calendar, date_field: at, until: until, where: "record.status == 'confirmed'" }
+  - { id: gaps, type: records, title: Nobody serves yet, kind: place-duty, view: table, columns: [at, booking], where: "record.status == 'open' && record.at >= today()" }
+  - { id: duties, type: records, title: Who serves, kind: place-duty, view: table, columns: [at, booking, who], where: "record.status == 'taken' && record.at >= today()" }
+  - { id: regular, type: records, title: Regular uses, kind: place-regular, view: table, columns: [status, room, first, ends, every, until] }
+  - { id: rooms, type: records, title: Rooms, kind: place-room, view: table, columns: [status, seats, fee, about] }
+  - { id: collected, type: figures, title: Collected by month, kind: place-collection, figures: [ { title: Counted, of: amount }, { title: Not in the bank yet, of: amount, where: "record.status != 'banked'" } ], by: { field: "on", every: month }, measure: { of: amount } }
+  - { id: collections, type: records, title: Collections, kind: place-collection, view: table, columns: [status, "on", purpose, amount, banked, why] }
+  - { id: ask, type: form, title: Somebody asks for a room, flow: place-request, submit: Read it }
+  - { id: count, type: form, title: Count a collection, flow: place-count, submit: Start counting }
+  - { id: swap, type: form, title: Somebody cannot serve, flow: place-swap, submit: Find somebody else }
+  - { id: move, type: form, title: A booking is moved, flow: place-move, submit: Look whether the room is free }
+  - { id: needs, type: needs }

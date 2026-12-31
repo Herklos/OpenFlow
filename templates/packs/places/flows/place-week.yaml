@@ -1,0 +1,41 @@
+version: 1
+title: Sheet for the week
+description: Each Friday, write what happens in every room in the next seven days, with what has to be set up and who serves. You hand it to whoever opens and closes.
+inputs:
+  "on": { type: string, title: First day, format: date, description: Empty is tomorrow }
+triggers:
+  # Each week has its own sheet and its own question: one that nobody has answered does not hold back the next.
+  - { type: schedule, cron: "0 9 * * 5", while_waiting: start }
+nodes:
+  day: { type: set, values: { first: "{{ or(inputs.on, add_days(today(), 1)) }}" } }
+  bookings: { type: record, action: find, kind: place-booking, where: "record.status == 'confirmed' && record.at >= nodes.day.output.first && record.at < add_days(nodes.day.output.first, 7)", sort: at, limit: 1000 }
+  rooms: { type: record, action: find, kind: place-room, sort: title, limit: 200 }
+  duties: { type: record, action: find, kind: place-duty, where: "record.status != 'dropped' && record.booking in pluck(nodes.bookings.output, 'id')", sort: at, limit: 2000 }
+  sheet:
+    type: file
+    action: write
+    path: "out/places/{{ nodes.day.output.first }}.md"
+    content: |
+      # {{ day(nodes.day.output.first) }} to {{ day(add_days(nodes.day.output.first, 6)) }}
+
+      {{ lines(nodes.bookings.output, '- {fields.at:time} to {fields.until:time}, {fields.room}: **{title}** ({id}), {fields.people|?} people. {fields.note|}') }}
+
+      ## Who serves
+      {{ or(lines(nodes.duties.output, '- {fields.at:time}, {fields.booking} {title}: {fields.who|NOBODY YET}'), 'Nobody is needed.') }}
+
+      ## Rooms
+      {{ lines(nodes.rooms.output, '- {id}: {title}') }}
+  tell:
+    type: human
+    for_each: { items: "[nodes.day.output.first]", once: item }
+    due: 1d
+    prompt: |
+      The sheet from {{ day(nodes.day.output.first) }} is in {{ nodes.sheet.output.path }}: {{ len(nodes.bookings.output) }} bookings, {{ count(nodes.duties.output, 'status', 'open') }} tasks without anybody.
+    options:
+      - { id: seen, label: "Seen: I hand it out" }
+edges:
+  - day -> bookings
+  - { from: bookings, to: rooms, when: "len(output) > 0" }
+  - rooms -> duties -> sheet -> tell
+outputs:
+  bookings: len(nodes.bookings.output)

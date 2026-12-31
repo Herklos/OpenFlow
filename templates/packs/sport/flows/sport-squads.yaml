@@ -1,0 +1,19 @@
+version: 1
+title: Matches without a squad
+description: Each morning, ask for the squad of every match in the next three days whose players were asked.
+inputs:
+  days: { type: number, title: Days ahead, default: 3, min: 0 }
+triggers:
+  # A question nobody has answered yet does not hold back the next day; the called flow is not started twice.
+  - { type: schedule, cron: "0 10 * * *", while_waiting: start }
+nodes:
+  matches: { type: record, action: find, kind: sport-match, where: "record.status == 'asked' && date(record.at) >= today() && date(record.at) <= add_days(today(), inputs.days)", sort: at, limit: 200 }
+  each:
+    type: flow
+    flow: sport-squad
+    for_each: { items: nodes.matches.output, once: "item.id + ' ' + item.fields.at + ' ' + today()", max_parallel: 50, on_error: continue }
+    inputs: { match: "{{ item.id }}" }
+edges:
+  - { from: matches, to: each, when: "len(output) > 0" }
+outputs:
+  matches: len(nodes.matches.output)

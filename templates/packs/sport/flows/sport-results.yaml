@@ -1,0 +1,17 @@
+version: 1
+title: Matches that are over
+description: Each evening, ask for the result of every match that should have been played.
+triggers:
+  # A question nobody has answered yet does not hold back the next day; the called flow is not started twice.
+  - { type: schedule, cron: "0 21 * * *", while_waiting: start }
+nodes:
+  matches: { type: record, action: find, kind: sport-match, where: "(record.status == 'planned' || record.status == 'asked' || record.status == 'picked') && record.at < slice(now(), 0, 16)", sort: at, limit: 200 }
+  each:
+    type: flow
+    flow: sport-result
+    for_each: { items: nodes.matches.output, once: "item.id + ' ' + item.fields.at + ' ' + today()", max_parallel: 50, on_error: continue }
+    inputs: { match: "{{ item.id }}" }
+edges:
+  - { from: matches, to: each, when: "len(output) > 0" }
+outputs:
+  matches: len(nodes.matches.output)

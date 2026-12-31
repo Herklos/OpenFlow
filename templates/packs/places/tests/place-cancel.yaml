@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: the room is free and the tasks are gone
+    inputs: { booking: PBKG-1, reason: Snow }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", who: Ruth } ]
+      place-duty: [ { title: Reader, status: taken, booking: PBKG-1, at: "2027-03-21T10:00", who: Ruth }, { title: Music, status: open, booking: PBKG-1, at: "2027-03-21T10:00" } ]
+    expect:
+      path: [booking, cancel, duties, drop, tell]
+      records:
+        place-booking: [ { id: PBKG-1, status: cancelled, reason: Snow } ]
+        place-duty: [ { id: PDTY-1, status: dropped }, { id: PDTY-2, status: dropped } ]

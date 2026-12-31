@@ -1,0 +1,26 @@
+# Objects lent for a time: out to somebody, or in to us. For a loan to us make the objects first, with the status borrowed.
+# openflow record new museum-loan title="Harbour prints" direction=in partner="Town museum" from=2027-05-01 until=2027-09-30
+version: 1
+title: Loans
+prefix: MLON
+personal: [body]
+statuses:
+  - { id: asked, title: To decide on }
+  - { id: agreed }
+  - { id: away, title: Under way }
+  - { id: returned, done: true }
+  - { id: refused, done: true }
+fields:
+  direction: { type: string, enum: [out, in], default: out }
+  partner: { type: string, title: Lent to or by, required: true }
+  contact: { type: string, personal: true }
+  objects: { type: link, kind: museum-object, many: true }
+  from: { type: string, title: First day, format: date, required: true }
+  until: { type: string, title: Back on, format: date, deadline: true, required: true }
+  venue: { type: string, title: Where it is shown }
+  purpose: { type: string }
+  terms: { type: string, title: What was agreed, format: multiline }
+  insured: { type: number, title: Insured for, format: money, unit: EUR, unit_from: currency, min: 0 }
+  currency: { type: string }
+  ask_on: { type: string, title: Ask again on, format: date }
+  letter: { type: string, title: Letter }

@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: seen
+    inputs: { player: PLYR-1, until: "2027-09-20" }
+    records: { sport-player: [ { name: Lena Voss, licence_until: "2027-09-20" } ] }
+    nodes: { ask: { choice: done, fields: { next: "2028-09-20" } } }
+    expect:
+      path: [player, ask, again, renewed]
+      records: { sport-player: [ { id: PLYR-1, licence_until: "2028-09-20" } ] }
+  - name: arranged
+    inputs: { player: PLYR-1, until: "2027-09-20" }
+    records: { sport-player: [ { name: Lena Voss, licence_until: "2027-09-20" } ] }
+    expect: { skipped: [again, renewed] }

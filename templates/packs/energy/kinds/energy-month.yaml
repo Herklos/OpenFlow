@@ -1,0 +1,24 @@
+# One month of one plant. The expected figure comes from your yield study or the years before. Bring a year in at once:
+#   openflow records import expected.csv --kind energy-month --key date_of
+# with the columns title, plant (PLNT-1), month (2027-03-01), date_of (PLNT-1 2027-03) and expected (kWh).
+version: 1
+title: Months
+prefix: EMON
+statuses:
+  - { id: planned, title: To come }
+  - { id: metered, title: Statement open }
+  - { id: disputed, title: Objected to }
+  - { id: settled, title: Statement accepted, done: true }
+fields:
+  plant: { type: link, kind: energy-plant, required: true }
+  month: { type: string, title: First day of the month, format: date, required: true }
+  expected: { type: number, title: Expected, unit: kWh, min: 0 }
+  metered: { type: number, title: Metered, unit: kWh, min: 0 }
+  days_missing: { type: number, title: Days without a reading, min: 0 }
+  why: { type: string, title: Why it was less, format: multiline }
+  paid_kwh: { type: number, title: On the statement, unit: kWh, min: 0 }
+  amount: { type: number, title: Paid for it, format: money, unit: EUR, unit_from: currency }
+  currency: { type: string }
+  statement: { type: string, title: Statement file }
+  chased_on: { type: string, title: Last asked the buyer, format: date }
+  date_of: { type: string, title: Month of }

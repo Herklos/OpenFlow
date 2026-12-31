@@ -1,0 +1,21 @@
+version: 1
+title: Close the month of every plant
+description: On the 5th, add up what each plant made in the last month and hold it against what was expected. Only a plant with too little, or with days missing, is asked about.
+inputs:
+  month: { type: string, title: A day of the month, format: date, description: Empty is last month }
+triggers:
+  # A question nobody has answered yet does not hold back the next month.
+  - { type: schedule, cron: "0 8 5 * *", while_waiting: start }
+nodes:
+  month: { type: set, values: { first: "{{ slice(or(inputs.month, add_months(today(), -1)), 0, 7) }}-01" } }
+  plants: { type: record, action: find, kind: energy-plant, where: "record.status == 'running'", limit: 1000 }
+  each:
+    type: flow
+    flow: energy-month-check
+    for_each: { items: nodes.plants.output, once: "item.id + ' ' + nodes.month.output.first", max_parallel: 100, on_error: continue }
+    inputs: { plant: "{{ item.id }}", month: "{{ nodes.month.output.first }}" }
+edges:
+  - month -> plants
+  - { from: plants, to: each, when: "len(output) > 0" }
+outputs:
+  plants: len(nodes.plants.output)

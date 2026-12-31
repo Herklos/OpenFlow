@@ -1,0 +1,48 @@
+version: 1
+title: A loan ends
+description: Ask whether the objects are back, or stay longer. Each object is looked over when it comes back, or when a borrowed one leaves.
+inputs:
+  loan: { type: string, title: Loan, kind: museum-loan, when: "record.status == 'away'", required: true }
+one_at_a_time: { key: "{{ inputs.loan }}", else: skip }
+nodes:
+  loan: { type: record, action: get, kind: museum-loan, record: "{{ inputs.loan }}", required: true }
+  objects: { type: record, action: find, kind: museum-object, where: "record.id in or(nodes.loan.output.fields.objects, [])", sort: number, limit: 200 }
+  ask:
+    type: human
+    due: "{{ nodes.loan.output.fields.until }}"
+    prompt: |
+      {{ inputs.loan }}, {{ nodes.loan.output.fields.partner }}: ends on {{ day(nodes.loan.output.fields.until) }}{{ nodes.loan.output.fields.until < today() ? ', WHICH HAS PASSED' : '' }}. {{ nodes.loan.output.fields.contact }}
+      {{ nodes.loan.output.fields.direction == 'in' ? 'Have the objects gone back to them?' : 'Are the objects back?' }}
+
+      {{ or(lines(nodes.objects.output, '- {id} {fields.number|} {title}, usual place: {fields.home|none on the record}'), 'No objects on the loan') }}
+      Do not say yes while one is missing.
+    fields:
+      until: { type: string, title: New last day, format: date }
+      ask_on: { type: string, title: Ask me again on, format: date, default: "{{ nodes.loan.output.fields.until > today() ? nodes.loan.output.fields.until : add_days(today(), 3) }}" }
+    options:
+      - { id: back, label: "Yes, all of them" }
+      - { id: longer, label: "They stay longer: agreed in writing", requires: [until] }
+      - { id: later, label: Not yet, requires: [ask_on], recommended: true }
+  now: { type: record, action: get, kind: museum-loan, record: "{{ inputs.loan }}", required: true }
+  later: { type: record, action: update, kind: museum-loan, record: "{{ inputs.loan }}", fields: { ask_on: "{{ nodes.ask.output.choice == 'longer' ? '' : nodes.ask.output.fields.ask_on }}", until: "{{ nodes.ask.output.choice == 'longer' ? nodes.ask.output.fields.until : null }}" } }
+  save: { type: record, action: update, kind: museum-loan, record: "{{ inputs.loan }}", fields: { status: returned, ask_on: "" } }
+  place:
+    type: record
+    action: update
+    kind: museum-object
+    for_each: { items: nodes.objects.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields:
+      loan: ""
+      status: "{{ nodes.loan.output.fields.direction == 'in' ? 'gone' : null }}"
+      place: "{{ nodes.loan.output.fields.direction == 'in' ? nodes.loan.output.fields.partner : or(item.fields.home, 'Back from a loan, no place yet') }}"
+      reason: "{{ nodes.loan.output.fields.direction == 'in' ? 'The loan ended' : null }}"
+      seen_on: "{{ today() }}"
+  look: { type: flow, flow: museum-condition, for_each: { items: nodes.objects.output, max_parallel: 20 }, inputs: { object: "{{ item.id }}", loan: "{{ inputs.loan }}", why: "{{ nodes.loan.output.fields.direction == 'in' ? 'As it left us' : 'Back from the loan' }}" } }
+edges:
+  - loan -> objects -> ask -> now
+  - { from: now, to: later, when: "output.status == 'away' && nodes.ask.output.choice != 'back'" }
+  - { from: now, to: save, when: "output.status == 'away' && nodes.ask.output.choice == 'back'" }
+  - save -> place -> look
+outputs:
+  choice: nodes.ask.output.choice
