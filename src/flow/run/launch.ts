@@ -6,6 +6,7 @@ import { ConnectError } from "../connect/error.ts"
 import { describe } from "../waits/look.ts"
 import { placeOf } from "../dry/place.ts"
 import { journalHooks } from "../gateway/asks.ts"
+import { resumes } from "../def/config.ts"
 import { renderTemplate } from "../def/index.ts"
 import { convertFile, converts } from "../files/convert/node.ts"
 import { runFile } from "../files/run.ts"
@@ -34,12 +35,6 @@ import { upTo, waitUntil } from "./state/due.ts"
 
 export function finishAttempt(host: Host, live: Live, at: Position, outcome: Outcome) {
   host.emit(live, "attempt_finished", { ...at, ...outcome })
-}
-
-/** A command that is not told which session to go on with would start a new one. */
-export function resumes(config: FlowsConfig, provider: string): boolean {
-  const settings = config.providers[provider]
-  return settings?.type !== "command" || [...settings.command, ...(settings.resume_args ?? [])].some((arg) => arg.includes("{session}"))
 }
 
 /** Creates the child run of a flow unit. Also used after a crash between `child_started` and the child's journal. */
