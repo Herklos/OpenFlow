@@ -40,3 +40,18 @@ cases:
       decide: { choice: redo }
     expect:
       visits: { draft: 4, parked: 1 }
+  - name: a brief is compared with the vision before the person reads it
+    inputs: { idea: IDEA-1, against: docs/vision.md }
+    records: { idea: [ { title: Export data } ], feedback: [ { title: No export, idea: IDEA-1 } ] }
+    nodes:
+      coherence: { output: { files: [docs/vision.md], conflicts: [], message: No conflict was found. } }
+    expect:
+      path: [draft, coherence, decide]
+  - name: a comparison that fails is said and holds nothing up
+    inputs: { idea: IDEA-1, against: docs/gone.md }
+    records: { idea: [ { title: Export data } ], feedback: [ { title: No export, idea: IDEA-1 } ] }
+    nodes:
+      coherence: { fail: there is no docs/gone.md }
+    expect:
+      status: succeeded
+      path: [draft, coherence, decide]

@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: the feedback of a done task is fixed, others are left alone
+    inputs: { task: TASK-1 }
+    records:
+      task: [ { title: "Fix: a", status: done }, { title: "Fix: b" } ]
+      feedback: [ { title: a, status: defect, task: TASK-1 }, { title: b, status: defect, task: TASK-2 } ]
+    expect:
+      path: [reports, fixed]
+      records: { feedback: [ { id: FBK-1, status: fixed }, { id: FBK-2, status: defect } ] }
+  - name: a defect goes to engineering and comes back as fixed when its task is done
+    records:
+      task: [ { title: "Fix: a" }, { title: Something else } ]
+      feedback: [ { title: a, status: defect, task: TASK-1 } ]
+    change: { task: { id: TASK-1, title: Another name, status: done } }
+    expect: { records: { feedback: [ { id: FBK-1, status: fixed } ] } }

@@ -1,0 +1,101 @@
+version: 1
+title: Review a persona
+description: Write or renew what is known about somebody who uses the product, from the feedback on file. What no feedback shows is marked as an assumption. A person accepts it.
+inputs:
+  persona: { type: string, title: Persona, kind: persona, when: "record.status == 'current'", description: Empty writes a new one }
+  name: { type: string, title: Who a new one is, description: "Such as: the bookkeeper of a small firm" }
+  notes: { type: string, title: What you know about them, format: multiline }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ or(inputs.persona, inputs.name, 'new') }}", else: skip }
+nodes:
+  get: { type: record, action: get, kind: persona, record: "{{ inputs.persona }}" }
+  feedback: { type: record, action: find, kind: feedback, where: "record.status != 'aside'", sort: -created_at, limit: 150 }
+  draft:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: product-persona.md
+    output:
+      type: object
+      required: [situation, goal, statements]
+      properties:
+        situation: { type: string }
+        goal: { type: string }
+        statements:
+          type: array
+          items:
+            type: object
+            required: [text, feedback]
+            properties:
+              text: { type: string }
+              feedback: { type: array, items: { type: string } }
+        changed: { type: string }
+  # Which feedback exists is looked up here and not believed: a statement that names none of it is an assumption.
+  judge:
+    type: set
+    for_each: nodes.draft.output.statements
+    values:
+      assumption: "{{ len(difference(item.feedback, difference(item.feedback, pluck(nodes.feedback.output, 'id')))) == 0 ? 1 : 0 }}"
+      line: "- {{ item.text }} ({{ or(join(difference(item.feedback, difference(item.feedback, pluck(nodes.feedback.output, 'id'))), ', '), 'assumption') }})"
+  decide:
+    type: human
+    title: Is this who uses it?
+    prompt: |
+      {{ inputs.persona ? inputs.persona + ': ' + nodes.get.output.title : or(inputs.name, 'A new persona') }}
+      {{ nodes.draft.output.situation }}
+      What they want: {{ nodes.draft.output.goal }}
+
+      {{ lines(nodes.judge.output, '{line}') }}
+
+      {{ sum(pluck(nodes.judge.output, 'assumption')) > 0 ? sum(pluck(nodes.judge.output, 'assumption')) + ' of ' + len(nodes.judge.output) + ' statements are assumptions: no feedback on file shows them.' : '' }}
+      {{ nodes.draft.output.changed ? 'Changed since the last review: ' + nodes.draft.output.changed : '' }}
+    fields:
+      title: { type: string, title: Name, default: "{{ or(nodes.get.output.title, inputs.name) }}" }
+      review_on: { type: string, title: Review again on, format: date, default: "{{ add_days(today(), 90) }}" }
+    options:
+      - { id: keep, label: Keep this, requires: [title, review_on] }
+      - { id: redo, label: Write it again }
+      - { id: retire, label: Nobody like this uses it, when: inputs.persona }
+      - { id: later, label: Change nothing and ask in a month, when: inputs.persona, recommended: true }
+      - { id: discard, label: Discard it, when: "!inputs.persona", recommended: true }
+  created:
+    type: record
+    action: create
+    kind: persona
+    fields:
+      title: "{{ nodes.decide.output.fields.title }}"
+      situation: "{{ nodes.draft.output.situation }}"
+      goal: "{{ nodes.draft.output.goal }}"
+      assumptions: "{{ sum(pluck(nodes.judge.output, 'assumption')) }}"
+      reviewed_on: "{{ today() }}"
+      review_on: "{{ nodes.decide.output.fields.review_on }}"
+    body: "{{ lines(nodes.judge.output, '{line}') }}"
+  renewed:
+    type: record
+    action: update
+    kind: persona
+    record: "{{ inputs.persona }}"
+    fields:
+      title: "{{ nodes.decide.output.fields.title }}"
+      situation: "{{ nodes.draft.output.situation }}"
+      goal: "{{ nodes.draft.output.goal }}"
+      assumptions: "{{ sum(pluck(nodes.judge.output, 'assumption')) }}"
+      reviewed_on: "{{ today() }}"
+      review_on: "{{ nodes.decide.output.fields.review_on }}"
+    body: "{{ lines(nodes.judge.output, '{line}') }}"
+  # Written again three times: nothing is kept, and one on file is asked about in a month.
+  end: { type: set, values: { kept: false } }
+  retired: { type: record, action: update, kind: persona, record: "{{ inputs.persona }}", fields: { status: retired } }
+  put_off: { type: record, join: any, action: update, kind: persona, record: "{{ inputs.persona }}", fields: { review_on: "{{ add_days(today(), 30) }}" } }
+edges:
+  - get -> feedback -> draft -> judge -> decide
+  - { from: decide, to: created, when: "output.choice == 'keep' && !inputs.persona" }
+  - { from: decide, to: renewed, when: "output.choice == 'keep' && inputs.persona" }
+  - { from: decide, to: retired, when: "output.choice == 'retire'" }
+  - { from: decide, to: put_off, when: "output.choice == 'later'" }
+  - { from: decide, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: decide, to: end, on: exhausted }
+  - { from: end, to: put_off, when: inputs.persona }
+outputs:
+  persona: or(nodes.created.output.id, inputs.persona)
+  choice: nodes.decide.output.choice

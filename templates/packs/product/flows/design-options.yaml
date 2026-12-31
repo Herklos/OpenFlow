@@ -1,0 +1,96 @@
+version: 1
+title: Compare designs
+description: Two or three ways to build what an approved brief asks for, each as a page to look at, with what speaks for and against it. A person picks one, and the brief keeps it. The pages are written to out/designs/.
+inputs:
+  brief: { type: string, title: Brief, kind: brief, when: "record.status == 'approved'", required: true }
+  rules: { type: string, title: Rules of the interface, description: "A file of the project, such as docs/UI.md" }
+  pictures: { type: string, title: Picture command, format: code, description: "Takes pictures of the pages in the folder $PAGES and leaves them in the folder $PROOF_DIR. Without it the question has the pages themselves. To use one each time, write it as the default here" }
+  notes: { type: string, title: What to keep in mind, format: multiline }
+one_at_a_time: { key: "{{ inputs.brief }}", else: skip }
+nodes:
+  get: { type: record, action: get, kind: brief, record: "{{ inputs.brief }}", required: true }
+  rules: { type: file, action: read, format: text, path: "{{ inputs.rules }}", required: false }
+  draft:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: product-design.md
+    output:
+      type: object
+      required: [designs]
+      properties:
+        designs:
+          type: array
+          items:
+            type: object
+            required: [name, idea, good, bad, page]
+            properties:
+              name: { type: string }
+              idea: { type: string }
+              good: { type: string }
+              bad: { type: string }
+              page: { type: string }
+  # A folder for each round, so that no page of a former one stands beside the question.
+  pages:
+    type: file
+    action: write
+    for_each: slice(nodes.draft.output.designs, 0, 3)
+    path: "out/designs/{{ run.id }}/{{ nodes.draft.visit }}/design-{{ index + 1 }}.html"
+    content: "{{ item.page }}"
+  shoot:
+    type: script
+    title: Take the pictures
+    on_interrupt: rerun
+    timeout: 10m
+    env: { COMMAND: "{{ inputs.pictures }}", FOLDER: "out/designs/{{ run.id }}/{{ nodes.draft.visit }}" }
+    run: |
+      PAGES=$PWD/$FOLDER; PROOF_DIR=$PAGES/pictures; export PAGES PROOF_DIR
+      rm -rf "$PROOF_DIR" && mkdir -p "$PROOF_DIR" && sh -c "$COMMAND" </dev/null
+    artifacts: ["out/designs/{{ run.id }}/{{ nodes.draft.visit }}/pictures/**"]
+  pick:
+    type: human
+    join: any
+    title: Which design?
+    prompt: |
+      {{ inputs.brief }}: {{ nodes.get.output.title }}
+
+      {{ lines(slice(nodes.draft.output.designs, 0, 3), '**{name}**: {idea}\nFor it: {good}\nAgainst it: {bad}\n') }}
+      {{ nodes.shoot.status == 'failed' ? 'The pictures could NOT be taken: ' + nodes.shoot.error.message + '. The pages are attached instead.' : inputs.pictures && len(nodes.shoot.artifacts) == 0 ? 'The picture command left NO pictures. The pages are attached instead.' : inputs.pictures ? '' : 'Open the attached pages in a browser.' }}
+      {{ len(nodes.draft.output.designs) == 1 ? 'Only ONE design was drawn, so there is nothing to compare it with.' : '' }}
+    show: ["{{ nodes.shoot.status == 'succeeded' && len(nodes.shoot.artifacts) > 0 ? nodes.shoot.artifacts : pluck(nodes.pages.output, 'path') }}"]
+    options:
+      - { id: first, label: The first, when: len(nodes.draft.output.designs) > 0 }
+      - { id: second, label: The second, when: len(nodes.draft.output.designs) > 1 }
+      - { id: third, label: The third, when: len(nodes.draft.output.designs) > 2 }
+      - { id: redo, label: Draw others }
+      - { id: none, label: None of them, recommended: true }
+  chosen:
+    type: set
+    values:
+      index: "{{ nodes.pick.output.choice == 'first' ? 0 : nodes.pick.output.choice == 'second' ? 1 : 2 }}"
+  keep:
+    type: record
+    action: update
+    kind: brief
+    record: "{{ inputs.brief }}"
+    fields:
+      design: |
+        {{ nodes.draft.output.designs[nodes.chosen.output.index].name }}: {{ nodes.draft.output.designs[nodes.chosen.output.index].idea }}
+        Known weakness: {{ nodes.draft.output.designs[nodes.chosen.output.index].bad }}
+        {{ nodes.pick.output.note ? 'Remark: ' + nodes.pick.output.note : '' }}
+        Page: {{ nodes.pages.output[nodes.chosen.output.index].path }}
+  end: { type: set, values: { kept: false } }
+edges:
+  - { from: get, to: rules, when: "output.status == 'approved'" }
+  - rules -> draft -> pages
+  - { from: pages, to: shoot, when: inputs.pictures }
+  - { from: pages, to: pick, when: "!inputs.pictures" }
+  - shoot -> pick
+  - { from: shoot, to: pick, on: failure }
+  - { from: pick, to: chosen, when: "output.choice in ['first', 'second', 'third']" }
+  - chosen -> keep
+  - { from: pick, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
+  - { from: pick, to: end, on: exhausted }
+outputs:
+  choice: nodes.pick.output.choice
+  design: nodes.keep.output.fields.design

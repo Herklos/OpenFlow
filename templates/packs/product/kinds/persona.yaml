@@ -1,0 +1,14 @@
+# Somebody who uses the product, as far as it is known. The body holds what is said about them, each with the feedback
+# it rests on, or marked as an assumption.
+version: 1
+title: Personas
+prefix: PSA
+statuses:
+  - { id: current }
+  - { id: retired, done: true }
+fields:
+  situation: { type: string, title: Who they are and when they use it, format: multiline }
+  goal: { type: string, title: What they want to get done, format: multiline }
+  assumptions: { type: number, title: Assumptions, min: 0 }
+  reviewed_on: { type: string, title: Reviewed on, format: date }
+  review_on: { type: string, title: Review again on, format: date, deadline: true }

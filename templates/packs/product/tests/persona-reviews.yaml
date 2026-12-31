@@ -1,0 +1,11 @@
+version: 1
+cases:
+  - name: only one whose date has come is reviewed
+    now: 2027-03-01T09:00
+    records: { persona: [ { title: Bookkeeper, review_on: 2027-03-01 }, { title: Owner, review_on: 2027-06-01 }, { title: Auditor, status: retired, review_on: 2027-01-01 } ] }
+    nodes: { review: { output: { choice: later } } }
+    expect:
+      path: [due, review]
+      outputs: { due: 1 }
+  - name: nothing due
+    expect: { outputs: { due: 0 } }

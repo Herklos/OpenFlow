@@ -4,6 +4,7 @@ description: Draft a brief for an idea from the feedback filed under it. A perso
 inputs:
   idea: { type: string, title: Idea, kind: idea, required: true }
   context: { type: string, title: Constraints or notes, format: multiline, default: "" }
+  against: { type: string, title: Compare with, format: multiline, description: "Files of the project that the brief must agree with, one on each line, such as the vision. To use the same ones each time, write them as the default here" }
 nodes:
   get: { type: record, action: get, kind: idea, record: "{{ inputs.idea }}", required: true }
   feedback:
@@ -34,8 +35,14 @@ nodes:
         metric: { type: string }
         target: { type: string }
         open_questions: { type: array, items: { type: string } }
+  # Before the person reads the draft, so that a conflict stands beside it.
+  coherence:
+    type: flow
+    flow: coherence-check
+    inputs: { text: "{{ nodes.draft.output.brief }}", against: "{{ inputs.against }}" }
   decide:
     type: human
+    join: any
     prompt: |
       Brief for {{ inputs.idea }}: {{ nodes.draft.output.title }} ({{ len(nodes.feedback.output) }} pieces of feedback)
 
@@ -43,6 +50,8 @@ nodes:
 
       Success metric: {{ nodes.draft.output.metric }}. Target: {{ default(nodes.draft.output.target, 'not set') }}.
       Open questions: {{ join(nodes.draft.output.open_questions, '; ') }}
+
+      {{ !trim(inputs.against) ? '' : nodes.coherence.status == 'succeeded' ? 'Compared with ' + join(nodes.coherence.output.files, ', ') + '. ' + nodes.coherence.output.message : 'It could NOT be compared with the files named: ' + nodes.coherence.error.message }}
     fields:
       review_on: { type: string, title: Check the outcome on, format: date, default: "{{ add_days(today(), 90) }}" }
     options:
@@ -82,7 +91,10 @@ edges:
   - { from: feedback, to: thin, when: "len(output) == 0" }
   - { from: feedback, to: draft, when: "len(output) > 0" }
   - { from: thin, to: draft, when: "output.choice == 'write'" }
-  - draft -> decide
+  - { from: draft, to: decide, when: "!trim(inputs.against)" }
+  - { from: draft, to: coherence, when: trim(inputs.against) }
+  - coherence -> decide
+  - { from: coherence, to: decide, on: failure }
   - { from: decide, to: approved, when: "output.choice == 'approve'" }
   - { from: decide, to: parked, when: "output.choice == 'park'" }
   - { from: decide, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }

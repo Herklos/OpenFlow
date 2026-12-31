@@ -1,0 +1,81 @@
+version: 1
+title: Walk through the program
+description: A command leaves pictures of the program, an agent looks at them as one of your personas would, and a person picks which findings count. Each is filed as feedback, and a defect gets a task.
+inputs:
+  walk: { type: string, title: Walk command, format: code, required: true, description: "Uses the program and leaves pictures in the folder $PROOF_DIR, at most 10. What it prints is read too. To use one each time, write it as the default here" }
+  persona: { type: string, title: As whom, kind: persona, when: "record.status == 'current'" }
+  look_at: { type: string, title: What to look at, format: multiline, description: "What the pictures show, and what somebody would try to do there" }
+nodes:
+  who: { type: record, action: get, kind: persona, record: "{{ inputs.persona }}" }
+  known: { type: record, action: find, kind: feedback, where: "record.status in ['new', 'linked', 'defect']", sort: -created_at, limit: 150 }
+  pictures:
+    type: script
+    title: Use the program
+    on_interrupt: rerun
+    timeout: 30m
+    env: { COMMAND: "{{ inputs.walk }}", FOLDER: "out/walks/{{ run.id }}" }
+    run: |
+      PROOF_DIR=$PWD/$FOLDER; export PROOF_DIR
+      rm -rf "$PROOF_DIR" && mkdir -p "$PROOF_DIR" && sh -c "$COMMAND" </dev/null
+    artifacts: ["out/walks/{{ run.id }}/**"]
+  look:
+    type: agent
+    access: none
+    model: writer
+    attach: { files: ["{{ slice(nodes.pictures.artifacts, 0, 10) }}"], unsupported: skip }
+    prompt_file: product-walk.md
+    output:
+      type: object
+      required: [findings]
+      properties:
+        findings:
+          type: array
+          items:
+            type: object
+            required: [title, what]
+            properties:
+              title: { type: string }
+              where: { type: string }
+              what: { type: string }
+              severity: { type: string, enum: [unknown, low, medium, high, blocker] }
+              file_as: { type: string, enum: [feedback, defect] }
+  pick:
+    type: human
+    title: Which of these count?
+    prompt: |
+      {{ inputs.persona ? 'Seen as ' + nodes.who.output.title + '. ' : '' }}{{ len(nodes.look.output.findings) }} findings from {{ min(len(nodes.pictures.artifacts), 10) }} pictures.{{ len(nodes.pictures.artifacts) > 10 ? ' ' + (len(nodes.pictures.artifacts) - 10) + ' more pictures were NOT looked at.' : '' }}
+      Take out the rows that do not count. A defect becomes a task.
+    show: ["{{ nodes.pictures.artifacts }}"]
+    fields:
+      findings: { type: table, title: Findings, columns: { title: { type: string, required: true }, where: string, what: { type: string, title: What is awkward }, severity: { type: string, enum: [unknown, low, medium, high, blocker] }, file_as: { type: string, title: File as, enum: [feedback, defect] } }, default: "{{ nodes.look.output.findings }}" }
+    options:
+      - { id: file, label: File these, requires: [findings] }
+      - { id: none, label: None of them count, recommended: true }
+  filed:
+    type: record
+    action: create
+    kind: feedback
+    for_each: nodes.pick.output.fields.findings
+    fields:
+      title: "{{ item.title }}"
+      status: "{{ item.file_as == 'defect' ? 'defect' : 'new' }}"
+      source: research
+      customer: "{{ inputs.persona ? 'Walk as ' + nodes.who.output.title : 'Walk through the program' }}"
+      type: "{{ item.file_as == 'defect' ? 'bug' : 'problem' }}"
+      problem: "{{ item.what }}"
+      severity: "{{ or(item.severity, 'unknown') }}"
+    body: "{{ item.where ? item.where + ': ' : '' }}{{ or(item.what, item.title) }}"
+  tasks:
+    type: flow
+    flow: defect-task
+    for_each: where(nodes.filed.output, 'status', 'defect')
+    inputs: { feedback: "{{ item.id }}" }
+edges:
+  - who -> known -> pictures -> look
+  - { from: look, to: pick, when: "len(output.findings) > 0" }
+  - { from: pick, to: filed, when: "output.choice == 'file'" }
+  - filed -> tasks
+outputs:
+  feedback: pluck(nodes.filed.output, 'id')
+  tasks: pluck(nodes.tasks.output, 'task')
+  message: "nodes.look.status != 'succeeded' ? null : len(nodes.look.output.findings) == 0 ? 'Nothing new was found' : len(default(nodes.filed.output, [])) + ' of ' + len(nodes.look.output.findings) + ' findings are filed'"

@@ -1,6 +1,6 @@
 version: 1
 title: Triage feedback
-description: File one piece of feedback and suggest the idea it belongs to. A person decides where it goes.
+description: File one piece of feedback and suggest the idea it belongs to. A person decides where it goes. A defect becomes a task.
 inputs:
   text: { type: string, title: What was said, format: multiline, required: true }
   source: { type: string, enum: [customer, sales, support, research, internal], default: customer }
@@ -54,6 +54,8 @@ nodes:
       {{ inputs.text }}
 
       {{ len(nodes.match.output) > 0 ? 'It seems to belong to ' + nodes.match.output[0].id + ': ' + nodes.match.output[0].title + '.' : 'No open idea matches. Is this a problem worth tracking?' }}
+    fields:
+      severity: { type: string, title: Severity of a defect, enum: [unknown, low, medium, high, blocker], default: "{{ nodes.read.output.severity }}" }
     options:
       - { id: link, label: Add it to that idea, when: len(nodes.match.output) > 0 }
       - { id: new, label: Track it as a new idea }
@@ -89,7 +91,8 @@ nodes:
     kind: feedback
     join: any
     record: "{{ nodes.save.output.id }}"
-    fields: { status: defect }
+    fields: { status: defect, severity: "{{ nodes.ask.output.fields.severity }}" }
+  task: { type: flow, flow: defect-task, inputs: { feedback: "{{ nodes.save.output.id }}" } }
   aside:
     type: record
     action: update
@@ -106,5 +109,7 @@ edges:
   - { from: ask, to: aside, when: "output.choice == 'aside'" }
   - count -> link
   - create_idea -> link
+  - defect -> task
 outputs:
   feedback: nodes.save.output.id
+  task: nodes.task.output.task

@@ -7,6 +7,7 @@ statuses:
   - { id: parked, done: true }
 fields:
   idea: { type: link, kind: idea }
+  design: { type: string, title: Design chosen, format: multiline }
   metric: { type: string, title: Success metric }
   target: { type: string }
   review_on: { type: string, title: Check the outcome on, format: date, deadline: true }

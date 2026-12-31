@@ -2,16 +2,18 @@ version: 1
 title: Product discovery
 description: Feedback, ideas and briefs. A person decides what is built.
 color: "#2563eb"
-flows: [feedback-triage, product-brief, quarter-plan, outcome-reviews, outcome-review]
+flows: [feedback-triage, product-brief, quarter-plan, outcome-reviews, outcome-review, defect-task, defect-fixed, persona-review, persona-reviews, coherence-check, design-options, experience-walk]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: demand, width: half }, { screen: ideas } ] }
   - { id: ideas, type: records, title: Ideas, kind: idea, view: board }
   - { id: demand, type: records, title: Most asked, kind: idea, view: table, columns: [status, mentions, weeks, quarter], where: "record.status != 'shipped' && record.status != 'declined'" }
   - { id: feedback, type: records, title: Feedback, kind: feedback, view: board }
   - { id: briefs, type: records, title: Briefs, kind: brief, view: table, columns: [status, idea, metric, target, review_on] }
+  - { id: personas, type: records, title: Who uses it, kind: persona, view: table, columns: [status, goal, assumptions, review_on] }
   - { id: tasks, type: records, title: Tasks, kind: task, view: board }
   - { id: checks, type: records, title: Outcome checks, kind: brief, view: calendar, date_field: review_on }
   - { id: add, type: form, title: Add feedback, flow: feedback-triage, submit: File it }
+  - { id: walk, type: form, title: Walk through the program, flow: experience-walk, submit: Start the walk }
   - { id: needs, type: needs }
   - { id: drafts, type: documents, title: Drafted briefs, flows: [product-brief], value: nodes.draft.output.brief, name: nodes.draft.output.title, format: markdown }
   - { id: plans, type: documents, title: Quarter plans, flows: [quarter-plan], value: nodes.draft.output.plan, name: inputs.quarter, format: markdown }

@@ -1,0 +1,55 @@
+version: 1
+title: Check a text against what is agreed
+description: Compares a text, such as a specification or release notes, with files of the project, such as the vision and the rules of the interface, and gives the conflicts only. It changes nothing.
+inputs:
+  text: { type: string, title: Text, format: multiline, required: true }
+  against: { type: string, title: Compare with, format: multiline, required: true, description: "Files of the project, one on each line" }
+nodes:
+  files:
+    type: file
+    action: read
+    format: text
+    for_each: difference(split(replace(trim(inputs.against), '\r', ''), '\n'), [''])
+    path: "{{ trim(item) }}"
+  sources:
+    type: set
+    for_each: difference(split(replace(trim(inputs.against), '\r', ''), '\n'), [''])
+    values: { path: "{{ trim(item) }}", text: "{{ nodes.files.output[index] }}" }
+  compare:
+    type: agent
+    access: none
+    model: reviewer
+    prompt_file: product-coherence.md
+    output:
+      type: object
+      required: [conflicts]
+      properties:
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [says, file, rule, why]
+            properties:
+              says: { type: string }
+              file: { type: string }
+              rule: { type: string }
+              why: { type: string }
+  # The quotes are looked up here and not believed. Where a line breaks does not count.
+  check:
+    type: set
+    for_each: nodes.compare.output.conflicts
+    values:
+      file: "{{ item.file }}"
+      found: "{{ trim(item.says) && trim(item.rule) && contains(replace(inputs.text, '\n', ' '), replace(trim(item.says), '\n', ' ')) && contains(replace(where(nodes.sources.output, 'path', item.file)[0].text, '\n', ' '), replace(trim(item.rule), '\n', ' ')) ? true : false }}"
+      line: "- It says “{{ trim(item.says) }}”, and {{ item.file }} says “{{ trim(item.rule) }}”: {{ item.why }}"
+  result:
+    type: set
+    values:
+      real: "{{ where(nodes.check.output, 'found', true) }}"
+      loose: "{{ where(nodes.check.output, 'found', false) }}"
+edges:
+  - files -> sources -> compare -> check -> result
+outputs:
+  files: pluck(nodes.sources.output, 'path')
+  conflicts: nodes.result.output.real
+  message: "(len(nodes.result.output.real) == 0 ? 'No conflict was found.' : 'Conflicts:\n' + lines(nodes.result.output.real, '{line}')) + (len(nodes.result.output.loose) == 0 ? '' : '\n\nNamed by the model with words that do not stand there, so check these yourself:\n' + lines(nodes.result.output.loose, '{line}'))"
