@@ -33,9 +33,11 @@ nodes:
       # The first line of the task, and as much of it as a subject has room for: commit.sh cuts that at a word.
       MESSAGE: "{{ slice(trim(first(split(trim(inputs.task), '\\n'))), 0, 20000) }}"
       SUBJECT: "{{ slice(trim(first(split(trim(inputs.task), '\\n'))), 0, 72) }}"
-      # Set once a review or a person has sent the work back. Not after check.sh found files that are not in the
-      # commit (75): putting them back is an answer, and leaves the commit as it was.
-      PREVIOUS: "{{ nodes.test.output.exit_code != 75 && (nodes.review.output.verdict == 'reject' || nodes.approve.output.choice == 'changes') ? trim(default(nodes.commit.output.stdout, '')) : '' }}"
+      # Set when a review or a person sent the work back last. Their answers stay readable in later rounds, so the check
+      # is asked first: its error stays until it runs again. After a failed check the same commit is an answer: the
+      # computer was at fault, or files that are not in the commit (75) were put back. The check then runs again.
+      # So it does for a person who overrode a failed check at `stuck` and then sent the work back.
+      PREVIOUS: "{{ !nodes.test.error && (nodes.review.output.verdict == 'reject' || nodes.approve.output.choice == 'changes') ? trim(default(nodes.commit.output.stdout, '')) : '' }}"
     # 3 and 4: nothing to test or review, see commit.sh.
     ok_codes: [0, 3, 4]
   test:
