@@ -34,7 +34,7 @@ export type Live = {
   providers: (root: string) => Map<string, AgentProvider>
   asks: (key: string, node: string, visit: number) => boolean
   /** Called before the scratch project is removed. */
-  done: (root: string, run: RunState, events: FlowEvent[]) => void
+  done: (root: string, run: RunState, events: FlowEvent[]) => void | Promise<void>
   timeoutMs: number
 }
 
@@ -277,7 +277,7 @@ export async function runCase(project: string, flow: string, test: Case, flows: 
       for (const entry of wanted) for (const name of Object.keys(entry)) if (isBlank(Object.hasOwn(def.fields, name) ? def.fields[name] : undefined, entry[name])) entry[name] = null
       left[kind] = listRecords(root, kind, kinds).records
     }
-    live?.done(root, engine.get(top)!, events.map((event) => hydrate(root, top, event)))
+    await live?.done(root, engine.get(top)!, events.map((event) => hydrate(root, top, event)))
     return {
       run: engine.get(top), path, taken, records: left, trouble,
       ...(chain ? { runs: chain.started.map((one) => ({ flow: one.flow, run: engine.get(one.run)!, path: pathOf(readEvents(root, one.run)) })) } : {}),

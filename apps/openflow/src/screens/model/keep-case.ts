@@ -14,7 +14,7 @@ export function parts(first: CaseDraftPayload): { name: string; what: "input" | 
   ]
 }
 
-export const checkText = (check: EvalCheck): string => (typeof check === "string" ? check : `${check.judge} is asked: ${check.ask}`)
+export const checkText = (check: EvalCheck): string => (typeof check === "string" ? check : "run" in check ? `runs: ${check.run}` : `${check.judge} is asked: ${check.ask}`)
 
 /** The rule of the server, said before it is asked. */
 export const nameError = (name: string): string =>

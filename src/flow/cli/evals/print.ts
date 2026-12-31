@@ -44,6 +44,9 @@ export function printResult(context: Context, result: EvalResult, file: string) 
     ["model", "prompt", "cases passed", "checks", "did not run", "cost", "time"],
     ...summary.cells.map((c) => [c.model, c.prompt, rate(c), `${c.checks_passed}/${c.checks}`, String(c.errors), price(c.cost_usd, c.unpriced_calls, c.calls), span(c.ms)]),
   ])
+  const best = summary.cells.filter((c) => c.front)
+  const prompts = new Set(summary.cells.map((c) => c.prompt)).size > 1
+  if (best.length) context.out(`\nno other is better on both cases passed and cost: ${best.map((c) => (prompts ? `${c.model} / ${c.prompt}` : c.model)).join(", ")}`)
   const spread = summary.cases
   if (spread.length) context.out("\ncases that differ or did not pass:")
   for (const entry of spread) {

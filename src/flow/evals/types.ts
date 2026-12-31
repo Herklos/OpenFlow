@@ -1,7 +1,9 @@
 // What an evaluation is made of and what it leaves behind. The web contract re-exports these.
 import type { Json } from "../types/json.ts"
 
-export type EvalCheck = string | { judge: string; ask: string }
+/** `run` is a command asked in the folder the agent worked in, after `files` of the commit `from` are put over its work. */
+export type RunCheck = { run: string; from?: string; files?: string[]; timeout_ms?: number }
+export type EvalCheck = string | { judge: string; ask: string } | RunCheck
 
 export type CheckResult = { check: string; ok: boolean; why?: string }
 
@@ -61,6 +63,8 @@ export type EvalCell = {
   unpriced_calls: number
   calls: number
   ms: number
+  /** No other cell is at least as good on both cases passed and cost, and better on one. Unset: beaten, or nothing to compare. */
+  front?: boolean
 }
 
 /** One case where the cells differ, or that did not pass everywhere. `passed of ran` per cell, in the order of `cells`. */

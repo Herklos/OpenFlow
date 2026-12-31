@@ -7,6 +7,25 @@ import { gitBin, gitEnv } from "../../root.ts"
 
 const HOST_FILES = ["runs", "inbox", "state", ".lock", "tests", "records", "secrets.env", join("evals", "results")].map((name) => join(".flows", name))
 
+/** A repository of its own, with one commit of what is there: no history, no remote. `force` takes ignored files too. */
+export function freshRepo(root: string, branch: string, all: boolean, force = false) {
+  git(root, ["init", "-q", "-b", branch])
+  settle(root, "[user]\n\tname = openflow test\n\temail = test@openflow.invalid\n")
+  appendFileSync(join(root, ".git", "info", "exclude"), ".flows/runs/\n")
+  if (all) git(root, ["add", "-A", ...(force ? ["-f"] : [])])
+  git(root, ["commit", "-q", "--allow-empty", "-m", "scratch"])
+}
+
+const settle = (root: string, user: string) => appendFileSync(join(root, ".git", "config"), `${user}[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[core]\n\thooksPath = /dev/null\n`)
+
+/** What a copy of a project never takes: the engine's own files, secrets, and links back into the project. */
+export function leftOut(project: string, source: string): boolean {
+  if (HOST_FILES.includes(relative(project, source))) return true
+  if (!lstatSync(source).isSymbolicLink()) return false
+  const target = readlinkSync(source)
+  return isAbsolute(target) && (target === project || target.startsWith(project + sep))
+}
+
 function git(cwd: string, args: string[]) {
   const done = spawnSync(gitBin(), args, { cwd, encoding: "utf8", env: gitEnv(), timeout: 60_000 })
   if (done.status !== 0) throw new Error(`git ${args[0]} in the scratch copy failed: ${done.stderr || done.error?.message}`)
@@ -27,26 +46,11 @@ export function scratch(project: string, whole: boolean, branch: string, repo: b
     // A `.git` file points back into a real repository, so it is never copied.
     let ownGit = false
     try { ownGit = whole && lstatSync(join(project, ".git")).isDirectory() } catch { /* no git here */ }
-    const skip = (source: string) => {
-      const path = relative(project, source)
-      if (path === ".git") return !ownGit
-      if (HOST_FILES.includes(path)) return true
-      if (!lstatSync(source).isSymbolicLink()) return false
-      const target = readlinkSync(source)
-      return isAbsolute(target) && (target === project || target.startsWith(project + sep))
-    }
+    const skip = (source: string) => (relative(project, source) === ".git" ? !ownGit : leftOut(project, source))
     const from = whole ? project : join(project, ".flows")
     cpSync(from, whole ? root : join(root, ".flows"), { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE, filter: (source) => !skip(source) })
-    if (repo || ownGit) {
-      if (!ownGit) git(root, ["init", "-q", "-b", branch])
-      const user = ownGit ? "" : "[user]\n\tname = openflow test\n\temail = test@openflow.invalid\n"
-      appendFileSync(join(root, ".git", "config"), `${user}[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[core]\n\thooksPath = /dev/null\n`)
-      if (!ownGit) {
-        appendFileSync(join(root, ".git", "info", "exclude"), ".flows/runs/\n")
-        if (whole) git(root, ["add", "-A"])
-        git(root, ["commit", "-q", "--allow-empty", "-m", "scratch"])
-      }
-    }
+    if (ownGit) settle(root, "")
+    else if (repo) freshRepo(root, branch, whole)
   } catch (e) {
     remove()
     throw e
