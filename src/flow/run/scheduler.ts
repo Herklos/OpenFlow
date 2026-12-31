@@ -53,7 +53,11 @@ export const executes = (node: FlowNode) => asksModel(node) || node.type === "sc
 /** Nodes whose interrupted attempt is not simply made again. */
 const careful = (node: FlowNode) => executes(node) || node.type === "set" || node.type === "flow"
 /** A write that had left is never sent again by itself, whatever the node says. */
-const interrupted = (node: FlowNode, unit: Unit) => (unit.sent && node.on_interrupt === "rerun" ? "ask" : node.on_interrupt)
+const interrupted = (node: FlowNode, unit: Unit) => (node.on_interrupt === "rerun" && (unit.sent || cutTooOften(node, unit)) ? "ask" : node.on_interrupt)
+
+/** A step that brings the computer down would do so for ever, and be paid for each time. */
+const CUTS = 3
+const cutTooOften = (node: FlowNode, unit: Unit) => executes(node) && (unit.cuts ?? 0) >= CUTS
 
 const spent = (node: FlowNode, unit: Unit) => unit.state === "failed" && (unit.failures > node.retry.max || unit.error?.retryable === false)
 
@@ -163,7 +167,7 @@ export function plan(fold: Fold, world: World): Plan {
           const waiting = child.status === "waiting" || !!child.waits_for
           if (waiting !== !!unit.childWaiting) return give({ t: "child_waiting", ...at, waiting })
         }
-      } else if (unit.state === "interrupted" && !unit.request && unit.stopped) {
+      } else if (unit.state === "interrupted" && !unit.request && unit.stopped && !unit.stopped.cut) {
         // Stopped by a cap after a write: resume asks first.
         if (!fold.paused) return give({ t: "ask", ...at })
       } else if (unit.state === "interrupted" && !unit.request && careful(node)) {

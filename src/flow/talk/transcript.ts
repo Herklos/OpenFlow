@@ -110,6 +110,7 @@ export function foldChat(fold: Fold, event: FlowEvent, state: NodeState, meta: N
     chat.reminded = true
   } else if (event.type === "node_interrupted") {
     chat.replying = false
+    chat.session = d.session ?? chat.session
   } else if (event.type === "attempt_finished") {
     chat.replying = false
     // A stopped reply is taken up again in its session: nothing to tell the person.

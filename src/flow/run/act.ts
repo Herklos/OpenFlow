@@ -158,7 +158,7 @@ export function act(host: Host, live: Live, action: Action) {
     return host.emit(live, "node_decided", { node: node.id, visit: state.visit, index: action.index, choice: unit.request!.on_due, note: "the due date passed", fields, by: "due" })
   }
   if (action.t === "wait_done") return finishAttempt(host, live, at, { status: "succeeded", output: null })
-  if (action.t === "ask") return host.emit(live, "node_waiting", { ...at, request: interruptedRequest(node.id, host.now().toISOString(), unit.stopped ? "budget" : undefined) })
+  if (action.t === "ask") return host.emit(live, "node_waiting", { ...at, request: interruptedRequest(node.id, host.now().toISOString(), unit.stopped && !unit.stopped.cut ? "budget" : undefined, unit.cuts) })
   if (action.t === "child_waiting") return host.emit(live, "node_waiting", { ...at, child: action.waiting })
   if (action.t === "child_done") return finishAttempt(host, live, at, childOutcome(action.child))
   if (node.type !== "flow") return finishAttempt(host, live, at, fail("subflow_failed", "not a flow node", false))

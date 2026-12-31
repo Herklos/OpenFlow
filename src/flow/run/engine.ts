@@ -62,9 +62,7 @@ export class Engine {
       try {
         const run = readRun(this.options.root, id)
         if (run && !TERMINAL.has(run.status)) this.reopen(id)
-      } catch (e) {
-        console.error(`openflow: run ${id} cannot be opened: ${messageOf(e)}`)
-      }
+      } catch { /* damaged: the host, `status` and `needs` name it */ }
     }
     // Before the interrupts: an attempt that died over a cap ends as one that was stopped.
     this.stopOver()
@@ -109,6 +107,8 @@ export class Engine {
     this.pump()
     return result
   }
+
+  working = () => this.jobs.size > 0
 
   get(id: string): RunState | undefined {
     const live = this.runs.get(id)
