@@ -47,3 +47,8 @@ cases:
     records: *ready
     nodes: { security: { output: { findings: [], message: x } }, ask: { choice: release }, again: { output: [] } }
     expect: { path: [again], skipped: [make, stays], outputs: { released: false } }
+  - name: a task that changed while the tag waited leaves the milestone open and says so
+    inputs: { milestone: MIL-1 }
+    records: *ready
+    nodes: { security: { output: { findings: [], message: x } }, ask: { choice: release }, make: { output: { path: a.md, tagged: true } }, after: { output: [] } }
+    expect: { path: [make, then, after, late], skipped: [reached], outputs: { released: false }, records: { milestone: [ { id: MIL-1, status: active } ] } }
