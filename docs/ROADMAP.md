@@ -174,7 +174,7 @@ Found by the same work and still open:
 | Gap | What it costs |
 | --- | --- |
 | A step cannot be handed to a person or an agent that is already at work: it took a command provider that waits for a file | A script for each project |
-| Two tasks built side by side add a line to the same place of the changelog or a list. The second merge is undone and its run ends as failed, though the work was accepted | Four of nine tasks were merged by hand |
+| Two tasks built side by side add a line to the same place of the changelog or a list. The second merge is undone and its run ends as failed, though the work was accepted | Five of nine tasks were merged by hand |
 | The commit step takes a worktree with a merge in progress, conflict marks included, and the check passes on documents | Only the reviewer saw the marks |
 | The commit message is the first 72 characters of the task | A longer first line is cut in the middle of a word |
 | Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
