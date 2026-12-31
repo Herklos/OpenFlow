@@ -56,6 +56,22 @@ function flowDocs(pack: Pack): [string, Record<string, Json>][] {
   })
 }
 
+function nodesOf(doc: Record<string, Json>): [string, Record<string, Json>][] {
+  const nodes: [string, Json][] = Array.isArray(doc.nodes) ? doc.nodes.map((n) => [isObject(n) ? String(n.id) : "?", n]) : isObject(doc.nodes) ? Object.entries(doc.nodes) : []
+  return nodes.flatMap(([id, node]): [string, Record<string, Json>][] => (isObject(node) ? [[id, node]] : []))
+}
+
+/** The fields that the flows of a pack write on records of a kind, each with the flows that do. */
+export function writtenFields(pack: Pack, kind: string): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const [flow, doc] of flowDocs(pack)) {
+    const nodes = nodesOf(doc).flatMap(([, node]) => (node.type === "record" && node.kind === kind ? [node] : []))
+    const names = nodes.flatMap(({ fields, add }) => [fields, add].flatMap((map) => (isObject(map) ? Object.keys(map) : [])))
+    for (const name of new Set(names)) out.set(name, [...(out.get(name) ?? []), flow])
+  }
+  return out
+}
+
 function startWords(trigger: Record<string, Json>): string {
   if (typeof trigger.cron === "string") return cronWords(trigger.cron)
   if (trigger.type === "schedule") return `every ${String(trigger.every)}`
@@ -79,9 +95,7 @@ export function triggersOf(pack: Pack): string[] {
 export function actionsOf(pack: Pack): string[] {
   const out: string[] = []
   for (const [name, doc] of flowDocs(pack)) {
-    const nodes = Array.isArray(doc.nodes) ? doc.nodes.map((n) => [isObject(n) ? String(n.id) : "?", n] as const) : isObject(doc.nodes) ? Object.entries(doc.nodes) : []
-    for (const [id, node] of nodes) {
-      if (!isObject(node)) continue
+    for (const [id, node] of nodesOf(doc)) {
       const defaults = isObject(doc.defaults) && isObject(doc.defaults.script) ? doc.defaults.script : {}
       if (node.type === "script") {
         const open = (node.sandbox ?? defaults.sandbox) === false

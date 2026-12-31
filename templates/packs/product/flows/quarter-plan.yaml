@@ -1,6 +1,6 @@
 version: 1
 title: Plan a quarter
-description: Propose what to commit to in a quarter from the open ideas, within the capacity given. A person adopts it or not.
+description: Propose what to commit to in a quarter from the open ideas, within the capacity given. A person adopts it or not, and with it can have a milestone and the first tasks made.
 inputs:
   quarter: { type: string, title: Quarter, required: true, description: "Such as 2027-Q1" }
   capacity: { type: number, title: "Capacity (person-weeks)", required: true, description: After leave and upkeep }
@@ -30,6 +30,15 @@ nodes:
         plan: { type: string, format: markdown }
         committed: { type: array, items: { type: string } }
         stretch: { type: array, items: { type: string } }
+        first_tasks:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title: { type: string }
+              done_when: { type: string }
+              idea: { type: string }
   picked:
     type: record
     action: find
@@ -55,17 +64,45 @@ nodes:
       Committed: {{ join(pluck(nodes.picked.output, 'id'), ', ') }}
       Estimated: {{ nodes.totals.output.weeks }} of {{ inputs.capacity }} person-weeks. {{ nodes.totals.output.weeks > inputs.capacity ? 'OVER CAPACITY.' : '' }}
       {{ len(nodes.totals.output.unsized) > 0 ? 'NOT ESTIMATED, so not in that sum: ' + join(nodes.totals.output.unsized, ', ') : '' }}
+    # They count for the second choice only.
+    fields:
+      due: { type: string, title: The milestone is due on, format: date }
+      owner: { type: string, title: Who owns the milestone and its tasks }
+      tasks: { type: table, title: First tasks, columns: { title: { type: string, required: true }, done_when: { type: string, title: Done when }, idea: string }, default: "{{ nodes.draft.output.first_tasks }}" }
     options:
       - { id: adopt, label: Adopt and mark the ideas planned }
+      - { id: start, label: "Adopt, and make a milestone with these tasks", requires: [due] }
       - { id: redo, label: Draft it again }
       - { id: discard, label: Discard, recommended: true }
+  milestone:
+    type: record
+    action: create
+    kind: milestone
+    fields:
+      title: "Product plan {{ inputs.quarter }}"
+      owner: "{{ nodes.adopt.output.fields.owner }}"
+      due: "{{ nodes.adopt.output.fields.due }}"
+      done_when: "{{ inputs.goals }}"
+    body: "{{ nodes.draft.output.plan }}"
+  tasks:
+    type: record
+    action: create
+    kind: task
+    for_each: { items: nodes.adopt.output.fields.tasks }
+    fields:
+      title: "{{ item.title }}"
+      owner: "{{ nodes.adopt.output.fields.owner }}"
+      milestone: "{{ nodes.milestone.output.id }}"
+      done_when: "{{ item.done_when }}"
+    body: "{{ item.idea ? 'For ' + item.idea + '.' : '' }}"
   planned:
     type: record
     action: update
     kind: idea
+    join: any
     for_each: { items: nodes.picked.output }
     record: "{{ item.id }}"
-    fields: { status: planned, quarter: "{{ inputs.quarter }}" }
+    fields: { status: planned, quarter: "{{ inputs.quarter }}", milestone: "{{ nodes.milestone.output.id }}" }
   unadopted:
     type: set
     values: { adopted: false }
@@ -73,7 +110,10 @@ edges:
   - { from: ideas, to: briefs, when: "len(output) > 0" }
   - briefs -> draft -> picked -> unsized -> totals -> adopt
   - { from: adopt, to: planned, when: "output.choice == 'adopt'" }
+  - { from: adopt, to: milestone, when: "output.choice == 'start'" }
+  - milestone -> tasks -> planned
   - { from: adopt, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
   - { from: adopt, to: unadopted, on: exhausted }
 outputs:
   choice: nodes.adopt.output.choice
+  milestone: nodes.milestone.output.id

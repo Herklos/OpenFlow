@@ -147,7 +147,7 @@ export async function runDry(context: Context, { root: project, config, flow, re
     }
     print(`${flow.name} (dry run)`)
     const { run, needs } = await follow(here, {
-      root, id, print, signal: stop.signal, alive: () => true, ask: reply,
+      root, id, print, signal: stop.signal, alive: () => true, ask: reply, lists: !json,
       decide: async (gesture) => { const done = await engine.apply(gesture); return done.ok ? undefined : done.message },
     })
     await end()

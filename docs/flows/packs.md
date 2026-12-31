@@ -32,6 +32,7 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 
 - Before anything is written, `add` lists the files, what the pack needs and whether the project has it, its scripts, and what its flows start by themselves or run. Then it asks; without a terminal it needs `--yes`. Nothing from a pack runs at install.
 - A file that is there with other content is a conflict: all are listed and nothing is written, unless `--replace <path>` names each.
+- The kinds that openflow ships (`contact`, `project`, `milestone`, `task`) are written when a pack needs one and the project has none of that name, together with those it links to. A kind of your own with that name stays as it is; `add` and `update` name the fields it lacks and the flows that do not run without them. See [PACKS.md](../PACKS.md).
 - `update` replaces a file only when it is as the pack wrote it. For one you changed, the new version of a changed file is written beside it as `<file>.new`. A file you deleted stays deleted. A file the pack dropped is deleted when unchanged.
 - Records and runs are never touched.
 - A git address is `https`, `ssh` (also `user@host:path`) or `file`, without a token in it. It is cloned shallow to a temporary folder, with hooks off and no submodules.

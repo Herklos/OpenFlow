@@ -13,3 +13,4 @@ fields:
   mentions: { type: number, title: Times heard, default: 0 }
   weeks: { type: number, title: "Estimate (person-weeks)" }
   quarter: { type: string }
+  milestone: { type: link, kind: milestone }

@@ -152,8 +152,8 @@ After 0.24.0 the whole program was used again, on Linux with the mock provider: 
 | No test ran by itself | A test that failed on a Mac was seen after the release | Every push, on both systems |
 | The threat model was OpenBoard's | Nobody could look up what protects a webhook, a pack or a secret | A part for OpenFlow |
 | `status` of an ended run printed all that its steps printed | The 40 test folders of `gate` gave 287 KB on the screen | A few lines of each, all of it with `log` and `--json` |
-| A step over a list says nothing while it runs in `openflow run` | Six minutes of silence, though `status` knows that 30 of 40 are done | Open: say it from time to time |
-| The lines of a list of scripts are shown as `{"stdout":"TAP version 13…` | Nobody can read which folder passed | Open: the words of the script, with the name of the item |
+| A step over a list says nothing while it runs in `openflow run` | Six minutes of silence, though `status` knows that 30 of 40 are done | `run` says it at most ten times a list, and each failed item at once with its name and why |
+| The lines of a list of scripts are shown as `{"stdout":"TAP version 13…` | Nobody can read which folder passed | The name of each item and the last line of its script: a few that passed and a count, and those that failed with the command for the log |
 | `gate` checks OpenFlow only | A size limit of OpenBoard's page and a script of the release broke, and only the whole suite saw it | Open: an input that runs the whole suite in parts |
 
 Then two releases of seven tasks each were run as a chain of flows, with a stand-in for the model. The faults it showed were built with `build-task`, from a project beside this one, with an agent at the desk in place of the two models. Fixed since:
@@ -166,12 +166,12 @@ Then two releases of seven tasks each were run as a chain of flows, with a stand
 | `openflow run` in a worktree ran the main checkout | A check that said nothing of the worktree it was started in | `run`, `up` and `web` say so |
 | The map of a domain left out `record` triggers | Flows that make up one line were drawn apart | A line for each kind that is handed on |
 | A test of the scripts took a setting from the run it was tested by | It failed only inside `build-task` | It has its own |
+| The check ran on the files of the worktree, the merge takes the commit | A file changed after the commit step was tested and was not in what was merged | The check of `build-task` fails and names the files; those the check writes itself do not count |
 
 Found by the same work and still open:
 
 | Gap | What it costs |
 | --- | --- |
-| The check runs on the files of the worktree, the merge takes the commit | A file changed after the commit step is tested and is not in what is merged. It happened once, and only a look at the commit showed it |
 | `independent_of` believes the model named in the config | A `command` provider with one program behind both names passes as two families, and `status` names models that did not answer |
 | A step cannot be handed to a person or an agent that is already at work: it took a command provider that waits for a file | A script for each project |
 | The commit message is the first 72 characters of the task | A longer first line is cut in the middle of a word |

@@ -1,0 +1,25 @@
+# One thing somebody does: an action from a meeting as well as a change to software. It is yours: change it as you like.
+# The title says what to do, and the body the rest of it. `needs` names tasks that must be done first;
+# `waits_for` says in words what a blocked one waits for.
+version: 1
+name: task
+title: Tasks
+prefix: TASK
+statuses:
+  - { id: open }
+  - { id: doing }
+  - { id: blocked }
+  - { id: done, done: true }
+  - { id: dropped, done: true }
+fields:
+  owner: { type: string }
+  due: { type: string, format: date, deadline: true }
+  priority: { type: string, enum: [low, normal, high, urgent], default: normal }
+  project: { type: link, kind: project }
+  milestone: { type: link, kind: milestone }
+  done_when: { type: string, title: Done when, format: multiline }
+  estimate: { type: number, unit: h, min: 0 }
+  needs: { type: link, kind: task, many: true, title: Must be done first }
+  waits_for: { type: string, title: Waits for }
+  done_on: { type: string, title: Done on, format: date }
+  result: { type: string, title: What came of it, format: multiline }

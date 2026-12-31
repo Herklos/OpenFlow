@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { EventLog } from "../../events.ts"
 import type { FlowEvent, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
-import { foldAll, TERMINAL } from "./fold.ts"
+import { foldAll, TERMINAL, type Fold } from "./fold.ts"
 import { hydrate, journalPath, runsDir } from "./journal.ts"
 
 export function runIds(root: string): string[] {
@@ -17,6 +17,9 @@ export function readEvents(root: string, id: string, after = 0): FlowEvent[] {
   return after > 0 ? events.filter((e) => e.seq > after) : events
 }
 
+/** With the items of each list, which a `RunState` does not name. Read anew each time. */
+export const readFold = (root: string, id: string): Fold | undefined => foldAll(readEvents(root, id).map((e) => hydrate(root, id, e)), id)
+
 const cache = new Map<string, { size: number; mtime: number; run: RunState }>()
 
 export function readRun(root: string, id: string): RunState | undefined {
@@ -28,7 +31,7 @@ export function readRun(root: string, id: string): RunState | undefined {
   } catch { return }
   const hit = cache.get(path)
   if (hit && hit.size === stat.size && hit.mtime === stat.mtimeMs) return structuredClone(hit.run)
-  const fold = foldAll(readEvents(root, id).map((e) => hydrate(root, id, e)), id)
+  const fold = readFold(root, id)
   if (!fold) return
   cache.set(path, { size: Number(stat.size), mtime: Number(stat.mtimeMs), run: fold.run })
   return structuredClone(fold.run)
@@ -70,7 +73,7 @@ function runNeeds(root: string, id: string): NeedItem[] {
   // A run already read and found ended asks nothing: its journal is not folded a second time.
   const read = cache.get(path)
   if (read && read.size === size && read.mtime === mtime && TERMINAL.has(read.run.status)) return []
-  const fold = foldAll(readEvents(root, id).map((e) => hydrate(root, id, e)), id)
+  const fold = readFold(root, id)
   const needs: NeedItem[] = []
   if (fold && !TERMINAL.has(fold.run.status)) {
     for (const node of fold.run.def.nodes) {
