@@ -88,6 +88,8 @@ nodes:
       currency: "{{ upper(nodes.complete.output.fields.currency) }}"
       category: "{{ nodes.complete.output.fields.category }}"
       reason: "{{ nodes.complete.output.fields.reason }}"
+  # Everybody who has filled in the claim, also before it was sent back.
+  filled: { type: set, values: { by: "{{ unique(concat(nodes.filled.output.by, [nodes.complete.output.by])) }}" } }
   same:
     type: record
     action: find
@@ -95,7 +97,7 @@ nodes:
     where: "record.id != nodes.save.output.id && record.status != 'refused' && ((record.amount == nodes.submit.output.fields.amount && record.date == nodes.submit.output.fields.date) || (nodes.submit.output.fields.number != null && record.number == nodes.submit.output.fields.number && lower(record.merchant) == lower(nodes.submit.output.fields.merchant)))"
   approve:
     type: human
-    except: "{{ nodes.submit.output.fields.claimant }}, {{ nodes.complete.output.by }}, {{ run.by }}"
+    except: "{{ nodes.submit.output.fields.claimant }}, {{ join(nodes.filled.output.by, ', ') }}, {{ run.by }}"
     show: ["{{ inputs.path }}"]
     prompt: |
       {{ nodes.save.output.id }}: {{ nodes.submit.output.fields.claimant }} claims {{ money(nodes.submit.output.fields.amount, nodes.submit.output.fields.currency) }} (VAT {{ money(nodes.submit.output.fields.vat, nodes.submit.output.fields.currency) }}).
@@ -127,7 +129,7 @@ nodes:
   # Sent back too often: a person ends it, or it stays a draft.
   last:
     type: human
-    except: "{{ nodes.submit.output.fields.claimant }}, {{ nodes.complete.output.by }}, {{ run.by }}"
+    except: "{{ nodes.submit.output.fields.claimant }}, {{ join(nodes.filled.output.by, ', ') }}, {{ run.by }}"
     prompt: |
       {{ nodes.save.output.id }} was sent back again: {{ nodes.approve.output.fields.note }}
       It is not asked about any more. Refuse it, or leave it as a draft.
@@ -153,7 +155,7 @@ edges:
   - doc -> read -> save -> current -> complete
   - { from: complete, to: submit, when: "output.choice == 'submit'" }
   - { from: complete, to: refused, when: "output.choice == 'drop'" }
-  - submit -> same -> approve
+  - submit -> filled -> same -> approve
   - { from: approve, to: approved, when: "output.choice == 'approve'" }
   - { from: approve, to: refused, when: "output.choice == 'refuse'" }
   - { from: approve, to: returned, when: "output.choice == 'back'" }
