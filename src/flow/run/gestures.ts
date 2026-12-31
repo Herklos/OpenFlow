@@ -36,6 +36,9 @@ export type GestureHost = Host & {
 
 const PHONE_WAIT_MS = 30_000
 
+/** Refusals of a start that take no work away: the host closes, the flow asked to skip a second run, the run is there already. */
+export const refusedOnPurpose = (error: string) => ["closed", "skipped", "run_exists"].includes(error)
+
 const no = (error: string, message: string, field?: string): Applied => ({ ok: false, error, message, ...(field === undefined ? {} : { field }) })
 
 /** Whether the journal of the run already holds what this gesture did. */

@@ -1,6 +1,6 @@
 // What a run did against what the case expected, and what no case reached.
 import { equal } from "../def/expr-eval.ts"
-import type { FlowDef, FlowRecord, Json } from "../types.ts"
+import type { FlowDef, FlowRecord, Json, RunStatus } from "../types.ts"
 import type { Case } from "./file.ts"
 import type { CaseRun } from "./run.ts"
 
@@ -13,6 +13,8 @@ export function compare(test: Case, result: CaseRun): Difference | undefined {
   const { expect } = test
   const run = result.run!
   if (run.status !== expect.status) return { what: "status", expected: expect.status, actual: run.status }
+  const chain = result.runs && runs(expect.runs ?? {}, result.runs)
+  if (chain) return chain
   for (const [id, n] of Object.entries(expect.visits ?? {})) {
     const got = run.nodes[id]!.visit
     if (got !== n) return { what: `visits.${id}`, expected: n, actual: got }
@@ -38,6 +40,19 @@ export function compare(test: Case, result: CaseRun): Difference | undefined {
     const difference = records(kind, wanted, result.records![kind]!)
     if (difference) return difference
   }
+}
+
+/** How the runs of the followed flows ended. One nobody asked about has to succeed. */
+function runs(wanted: Record<string, RunStatus[]>, started: NonNullable<CaseRun["runs"]>): Difference | undefined {
+  for (const [flow, statuses] of Object.entries(wanted)) {
+    const got = started.filter((one) => one.flow === flow).map((one) => one.run.status)
+    if (!equal(got, statuses)) return { what: `runs.${flow}`, expected: statuses, actual: got }
+  }
+  // The first one is held to `expect.status`.
+  const failed = started.slice(1).find(({ flow, run }) => !Object.hasOwn(wanted, flow) && run.status !== "succeeded")
+  if (!failed) return
+  const { flow, run } = failed
+  return { what: `runs.${flow}`, expected: "succeeded", actual: `${run.status}${run.error ? `${run.error.node ? ` at "${run.error.node}"` : ""}: ${run.error.message}` : ""}` }
 }
 
 const valueOf = (record: FlowRecord, name: string): Json =>
