@@ -24,3 +24,17 @@ cases:
       change: { output: { stdout: "" } }
     expect:
       skipped: [test, review, read]
+  - name: with a proof command the work is shown beside the question
+    inputs: { branch: topic, proof: ./tool --quiet }
+    nodes:
+      change: { output: { stdout: "abc123 Add a flag" } }
+    expect:
+      path: [change, test, proof, review, read]
+  - name: a proof that fails is said, and the branch is reviewed all the same
+    inputs: { branch: topic, proof: ./tool --quiet }
+    nodes:
+      change: { output: { stdout: "abc123 Add a flag" } }
+      proof: { fail: "no such flag" }
+    expect:
+      status: succeeded
+      path: [test, proof, review, read]

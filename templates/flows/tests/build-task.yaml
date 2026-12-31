@@ -86,3 +86,20 @@ cases:
     expect:
       visits: { build: 2, review: 1, stuck: 1 }
       skipped: [approve, merge]
+  - name: with a proof command the work is shown, and one that fails goes back to the builder
+    inputs: { task: Add a --quiet flag, proof: ./tool --quiet }
+    nodes:
+      commit: { output: { stdout: "abc123\n" } }
+      proof: [ { fail: "no such flag" }, { output: { stdout: "Commit abc123\nnothing is printed\n" } } ]
+    expect:
+      path: [test, proof, build, commit, test, proof, review, approve, merge]
+      visits: { build: 2, proof: 2, review: 1 }
+      outputs: { merged: true }
+  - name: a proof that never works asks a person
+    inputs: { task: Add a --quiet flag, proof: ./tool --quiet }
+    nodes:
+      proof: { fail: "no such flag" }
+      stuck: { choice: stop }
+    expect:
+      visits: { build: 4, proof: 4, stuck: 1 }
+      skipped: [review, approve, merge]

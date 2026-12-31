@@ -5,6 +5,7 @@ inputs:
   task: { type: string, title: Task, kind: task, when: "record.status == 'open'", required: true }
   # To use the same command for every task, write it as the `default` here.
   check: { type: string, title: Check command, format: code, description: The command that must pass. Empty is the one that build-task has }
+  proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question about the merge, see build-task. Empty is the one that build-task has" }
   repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }
   from: { type: string, title: Start from, description: "The branch to start from and merge into, when it is not the usual one" }
   caller: { type: string, title: Started by run, description: Filled in by development-next. Leave it empty }
@@ -41,6 +42,7 @@ nodes:
         Task record: {{ inputs.task }}
       # An empty check would pass whatever was built.
       check: "{{ or(trim(inputs.check), null) }}"
+      proof: "{{ or(trim(inputs.proof), null) }}"
       repository: "{{ inputs.repository }}"
       from: "{{ inputs.from }}"
   done:

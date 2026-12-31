@@ -5,6 +5,7 @@ Task:
 
 The project's check command is: {{ inputs.check }}
 A script runs it on your work after you reply.
+{{ inputs.proof ? 'Then `' + inputs.proof + '` runs, to show the work to the person who decides: what it prints, and the files it leaves in the folder $PROOF_DIR. It must show what this task changes. When it does not, and it is a script of this project, extend it.' : '' }}
 {{ trim(default(nodes.prepare.output.stdout, '')) }}
 
 Read the files the task names first, and others when the change needs them. Start writing as soon as you know where the change goes.
@@ -13,5 +14,6 @@ If the task contradicts itself or cannot be done as it is written, leave the fil
 {{ nodes.commit.visit > 0 ? '\nNotes from earlier steps of this run. Fix each cause they name.' : '' }}
 {{ nodes.commit.error ? '\nCommit refused:\n' + (nodes.commit.error.code == 'exit_code' ? or(trim(nodes.commit.output.stderr), nodes.commit.error.message) : nodes.commit.error.message) : '' }}
 {{ nodes.test.error ? '\nCheck output when it failed:\n' + (nodes.test.error.code == 'exit_code' ? trim(slice(nodes.test.output.stdout, -4000) + '\n' + slice(nodes.test.output.stderr, -4000)) : nodes.test.error.message) : '' }}
+{{ nodes.proof.error && !nodes.test.error ? '\nThe command that shows the work failed:\n' + (nodes.proof.error.code == 'exit_code' ? trim(slice(nodes.proof.output.stdout, -3000) + '\n' + slice(nodes.proof.output.stderr, -3000)) : nodes.proof.error.message) : '' }}
 {{ nodes.review.output.verdict == 'reject' ? '\nReviewer:\n' + nodes.review.output.notes : '' }}
 {{ nodes.approve.output.choice == 'changes' ? '\nPerson:\n' + or(nodes.approve.output.note, 'sent the work back without a note') : '' }}

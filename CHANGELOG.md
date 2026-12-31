@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Proof beside the question about a merge. `build-task`, `review-branch` and `development-task` take a `proof` command that runs on the commit in question: what it prints and the files it leaves in `$PROOF_DIR`, such as screenshots, are shown to the reviewer and to the person. One that fails or shows nothing sends the work back. Without it, `build-task` shows the end of what the check printed.
 - `limits: { chain_cost_usd: 10 }` in `config.yaml`: a money limit for a run and all the runs that triggers start after it. The chain pauses where the next model call would begin, or while one works, and one `openflow resume` allows the whole chain as much again. Without the key nothing changes.
 - A flow test can follow one record through several flows. `follow` names the flows whose triggers act, `flows` gives the steps of their runs, `change` starts the first flow as a person's change of a record would, and `expect.runs` says how each run ended. A chain that goes round, a start that is refused and a later run that fails all fail the case. Eight packs whose flows hand work to each other have such cases.
 - What a chain of flows cost: `openflow status`, its `--json` and the page show how many runs a run set off and what all of them cost with it, and link one run to the next.

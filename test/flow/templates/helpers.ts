@@ -69,7 +69,7 @@ export async function drive(engine: Engine, flow: string, inputs: Record<string,
   const started = await engine.apply({ type: "start", flow, inputs })
   assert.ok(started.ok, JSON.stringify(started))
   const id = started.run!
-  const asked: { node: string; prompt: string }[] = []
+  const asked: { node: string; prompt: string; shown: string[] }[] = []
   for (let steps = 0; steps < 60; steps++) {
     await engine.idle(id)
     const run = engine.get(id)!
@@ -78,7 +78,7 @@ export async function drive(engine: Engine, flow: string, inputs: Record<string,
     assert.ok(need, `${flow} is ${run.status} with nothing to answer: ${JSON.stringify(statuses(run))}`)
     const answer = answers[need.node]?.shift()
     assert.ok(answer, `no answer for ${need.node}: ${need.request.prompt}`)
-    asked.push({ node: need.node, prompt: need.request.prompt })
+    asked.push({ node: need.node, prompt: need.request.prompt, shown: (need.request.shown ?? []).map((file) => file.name) })
     const { choice, note } = typeof answer === "string" ? { choice: answer, note: "" } : answer
     const result = await engine.apply({ type: "decide", run: need.run, node: need.node, choice, note })
     assert.ok(result.ok, JSON.stringify(result))

@@ -4,6 +4,7 @@ description: Implement a task in its own worktree, test it, have another model f
 inputs:
   task: { type: string, format: multiline, required: true, description: What to build and how to know it is done }
   check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
+  proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question: what it prints, and the files it leaves in the folder $PROOF_DIR, such as screenshots. To use one for every run, write it as the `default` here" }
   repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }
   from: { type: string, title: Start from, description: "The branch to start from and merge into, when it is not the usual one" }
 nodes:
@@ -34,10 +35,10 @@ nodes:
       MESSAGE: "{{ slice(trim(first(split(trim(inputs.task), '\\n'))), 0, 20000) }}"
       SUBJECT: "{{ slice(trim(first(split(trim(inputs.task), '\\n'))), 0, 72) }}"
       # Set when a review or a person sent the work back last. Their answers stay readable in later rounds, so the check
-      # is asked first: its error stays until it runs again. After a failed check the same commit is an answer: the
+      # is asked first: its error stays until it runs again, and so is the proof. After a failed check the same commit is an answer: the
       # computer was at fault, or files that are not in the commit (75) were put back. The check then runs again.
       # So it does for a person who overrode a failed check at `stuck` and then sent the work back.
-      PREVIOUS: "{{ !nodes.test.error && (nodes.review.output.verdict == 'reject' || nodes.approve.output.choice == 'changes') ? trim(default(nodes.commit.output.stdout, '')) : '' }}"
+      PREVIOUS: "{{ !nodes.test.error && !nodes.proof.error && (nodes.review.output.verdict == 'reject' || nodes.approve.output.choice == 'changes') ? trim(default(nodes.commit.output.stdout, '')) : '' }}"
     # 3 and 4: nothing to test or review, see commit.sh.
     ok_codes: [0, 3, 4]
   test:
@@ -51,8 +52,20 @@ nodes:
       CHECKOUT: "{{ nodes.prepare.worktree.checkout }}"
       # The check fails when the files are not those of this commit, see check.sh.
       TESTED_COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
+  proof:
+    # What the command prints and leaves is shown to the reviewer and to the person, see proof.sh.
+    type: script
+    title: Show the work
+    worktree_of: prepare
+    file: proof.sh
+    on_interrupt: rerun
+    timeout: 15m
+    env: { PROOF: "{{ inputs.proof }}" }
+    artifacts: [".openflow-proof/files/**"]
   review:
     type: agent
+    # Straight after the check, or after the proof when there is a command for it.
+    join: any
     model: reviewer
     skills: [verify]
     independent_of: build
@@ -72,8 +85,9 @@ nodes:
       The work on {{ nodes.prepare.worktree.branch }} did not get through.
       Task: {{ inputs.task }}
       Builder: {{ trim(default(nodes.build.output.text, '')) }}
-      Commit step: {{ nodes.commit.status }}. Check: {{ nodes.test.status }}. Review: {{ nodes.review.output.notes }}
+      Commit step: {{ nodes.commit.status }}. Check: {{ nodes.test.status }}. {{ inputs.proof ? 'Proof: ' + nodes.proof.status + '. ' : '' }}Review: {{ nodes.review.output.notes }}
       {{ trim(default(nodes.commit.output.stderr, '')) }}
+      {{ nodes.proof.error ? slice(trim(default(nodes.proof.output.stderr, '')), -1500) : '' }}
       The worktree is at {{ nodes.prepare.worktree.path }}.
     options:
       - { id: override, label: Go on to approval anyway }
@@ -86,6 +100,11 @@ nodes:
       Branch {{ nodes.prepare.worktree.branch }}, commit {{ trim(nodes.commit.output.stdout) }}.
       {{ nodes.commit.output.stderr }}
       Review: {{ nodes.review.output.verdict }} {{ nodes.review.output.notes }}
+
+      {{ !inputs.proof ? 'The check `' + inputs.check + '` ' + (nodes.test.status == 'succeeded' ? 'passed' : 'did NOT pass') + '. The end of what it printed:' : !nodes.proof.error && contains(nodes.proof.output.stdout, trim(nodes.commit.output.stdout)) ? 'Proof made on this commit with `' + inputs.proof + '`. The end of what it printed:' : 'There is NO proof for this commit.' }}
+      {{ !inputs.proof ? slice(trim(default(nodes.test.output.stdout, '')), -1500) : !nodes.proof.error && contains(nodes.proof.output.stdout, trim(nodes.commit.output.stdout)) ? slice(trim(nodes.proof.output.stdout), -3000) : '' }}
+    # Files of an earlier commit are not shown as if they were of this one.
+    show: ["{{ inputs.proof && !nodes.proof.error && contains(nodes.proof.output.stdout, trim(nodes.commit.output.stdout)) ? nodes.proof.artifacts : '' }}"]
     options:
       - { id: merge, label: Approve and merge into the base branch }
       - { id: keep, label: Approve and leave the branch for me }
@@ -106,12 +125,16 @@ edges:
   - { from: build, to: commit, when: "slice(trim(output.text), 0, 8) != 'BLOCKED:'" }
   - { from: commit, to: test, when: "output.exit_code == 0" }
   - { from: commit, to: stuck, when: "output.exit_code != 0" }
-  - test -> review
+  - { from: test, to: review, when: "!inputs.proof" }
+  - { from: test, to: proof, when: inputs.proof }
+  - proof -> review
   - { from: commit, to: build, on: failure, loop: { max: 3 } }
   - { from: test, to: build, on: failure, loop: { max: 3 } }
+  - { from: proof, to: build, on: failure, loop: { max: 3 } }
   - { from: review, to: build, when: "output.verdict == 'reject'", loop: { max: 3 } }
   - { from: commit, to: stuck, on: exhausted }
   - { from: test, to: stuck, on: exhausted }
+  - { from: proof, to: stuck, on: exhausted }
   - { from: review, to: stuck, on: exhausted }
   - { from: review, to: stuck, when: "output.verdict == 'blocked'" }
   - { from: review, to: approve, when: "output.verdict == 'accept'" }
