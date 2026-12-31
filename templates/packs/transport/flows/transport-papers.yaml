@@ -4,50 +4,23 @@ description: Each Monday, ask about every vehicle whose inspection and every dri
 inputs:
   days: { type: number, title: Days ahead, default: 30, min: 1 }
 triggers:
-  - { type: schedule, cron: "0 8 * * 1" }
+  # A question nobody has answered yet does not hold back the next Monday; `once` leaves it out there.
+  - { type: schedule, cron: "0 8 * * 1", while_waiting: start }
 nodes:
-  vehicles: { type: record, action: find, kind: transport-vehicle, where: "record.status != 'gone' && record.inspection_on && record.inspection_on <= add_days(today(), inputs.days)", sort: inspection_on, limit: 200 }
-  drivers: { type: record, action: find, kind: transport-driver, where: "record.status != 'left' && record.licence_until && record.licence_until <= add_days(today(), inputs.days)", sort: licence_until, limit: 200 }
+  vehicles: { type: record, action: find, kind: transport-vehicle, where: "record.status != 'gone' && record.inspection_on && record.inspection_on <= add_days(today(), inputs.days)", sort: inspection_on, limit: 1000 }
+  drivers: { type: record, action: find, kind: transport-driver, where: "record.status != 'left' && record.licence_until && record.licence_until <= add_days(today(), inputs.days)", sort: licence_until, limit: 1000 }
   inspection:
-    type: human
-    for_each: { items: nodes.vehicles.output, once: "item.id + ' ' + item.fields.inspection_on", max_parallel: 20 }
-    due: "{{ item.fields.inspection_on }}"
-    prompt: |
-      {{ item.id }} {{ item.title }}: the inspection is needed before {{ day(item.fields.inspection_on) }}. After that day it is no longer offered for a ride.
-    fields:
-      next: { type: string, title: Next inspection before, format: date }
-    options:
-      - { id: done, label: "It passed: this is the next date", requires: [next] }
-      - { id: known, label: "Arranged: I change the date on the vehicle", recommended: true }
+    type: flow
+    flow: transport-inspection
+    for_each: { items: nodes.vehicles.output, once: "item.id + ' ' + item.fields.inspection_on", max_parallel: 100, on_error: continue }
+    inputs: { vehicle: "{{ item.id }}", until: "{{ item.fields.inspection_on }}" }
   licence:
-    type: human
-    for_each: { items: nodes.drivers.output, once: "item.id + ' ' + item.fields.licence_until", max_parallel: 20 }
-    due: "{{ item.fields.licence_until }}"
-    prompt: |
-      {{ item.title }}: the licence is valid until {{ day(item.fields.licence_until) }}. After that day this driver is no longer offered for a ride.
-    fields:
-      next: { type: string, title: Valid until, format: date }
-    options:
-      - { id: done, label: "I have seen the new one", requires: [next] }
-      - { id: known, label: "Arranged: I change the date on the driver", recommended: true }
-  passed:
-    type: record
-    action: update
-    kind: transport-vehicle
-    for_each: { items: nodes.vehicles.output, when: "nodes.inspection.output[index].choice == 'done'", max_parallel: 1 }
-    record: "{{ item.id }}"
-    fields: { inspection_on: "{{ nodes.inspection.output[index].fields.next }}" }
-  renewed:
-    type: record
-    action: update
-    kind: transport-driver
-    for_each: { items: nodes.drivers.output, when: "nodes.licence.output[index].choice == 'done'", max_parallel: 1 }
-    record: "{{ item.id }}"
-    fields: { licence_until: "{{ nodes.licence.output[index].fields.next }}" }
+    type: flow
+    flow: transport-licence
+    for_each: { items: nodes.drivers.output, once: "item.id + ' ' + item.fields.licence_until", max_parallel: 100, on_error: continue }
+    inputs: { driver: "{{ item.id }}", until: "{{ item.fields.licence_until }}" }
 edges:
   - { from: vehicles, to: inspection, when: "len(output) > 0" }
   - { from: drivers, to: licence, when: "len(output) > 0" }
-  - inspection -> passed
-  - licence -> renewed
 outputs:
   found: len(nodes.vehicles.output) + len(nodes.drivers.output)

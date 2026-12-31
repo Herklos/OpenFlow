@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: the next date is written
+    now: 2027-03-01T08:00
+    inputs: { driver: TDRV-1, until: "2027-03-20" }
+    records: { transport-driver: [ { name: Ana Ruiz, licence_until: "2027-03-20" } ] }
+    nodes: { ask: { choice: done, fields: { next: "2028-03-20" } } }
+    expect:
+      path: [driver, ask, again, renewed]
+      records: { transport-driver: [ { id: TDRV-1, licence_until: "2028-03-20" } ] }
+  - name: arranged, and nothing changes
+    now: 2027-03-01T08:00
+    inputs: { driver: TDRV-1, until: "2027-03-20" }
+    records: { transport-driver: [ { name: Ana Ruiz, licence_until: "2027-03-20" } ] }
+    expect:
+      skipped: [again, renewed]
+      records: { transport-driver: [ { id: TDRV-1, licence_until: "2027-03-20" } ] }
+  - name: a date changed while the question was open stays
+    now: 2027-03-01T08:00
+    inputs: { driver: TDRV-1, until: "2027-03-20" }
+    records: { transport-driver: [ { name: Ana Ruiz, licence_until: "2029-01-01" } ] }
+    nodes: { ask: { choice: done, fields: { next: "2028-03-20" } } }
+    expect:
+      skipped: [renewed]
+      records: { transport-driver: [ { id: TDRV-1, licence_until: "2029-01-01" } ] }

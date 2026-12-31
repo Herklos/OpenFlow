@@ -1,0 +1,35 @@
+version: 1
+cases:
+  - name: a late delivery arrives and is added
+    now: 2027-03-09T07:00
+    inputs: { item: KSTK-1 }
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, lowest: 5, status: on-order, ordered: 20, ordered_on: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: arrived, fields: { came: 18 } }
+    expect:
+      path: [stock, ask, again, receive]
+      records: { kitchen-stock: [ { id: KSTK-1, status: stocked, quantity: 20 } ] }
+  - name: an order that will not come puts it back to be ordered
+    now: 2027-03-09T07:00
+    inputs: { item: KSTK-1 }
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, status: on-order, ordered: 20, ordered_on: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: cancel }
+    expect:
+      records: { kitchen-stock: [ { id: KSTK-1, status: stocked, quantity: 2 } ] }
+  - name: not yet is asked again tomorrow
+    now: 2027-03-09T07:00
+    inputs: { item: KSTK-1 }
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, status: on-order, ordered: 20, ordered_on: "2027-03-01" } ] }
+    expect:
+      path: [again, later]
+      records: { kitchen-stock: [ { id: KSTK-1, status: on-order, chased_on: "2027-03-09" } ] }
+  - name: what was received by hand meanwhile is not added twice
+    now: 2027-03-09T07:00
+    inputs: { item: KSTK-1 }
+    records: { kitchen-stock: [ { title: Flour, quantity: 20, status: on-order, ordered: 20, ordered_on: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: arrived, fields: { came: 18 } }
+      again: { output: { id: KSTK-1, status: stocked, fields: {} } }
+    expect:
+      skipped: [later, receive]

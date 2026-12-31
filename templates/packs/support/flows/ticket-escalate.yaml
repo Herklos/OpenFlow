@@ -2,7 +2,8 @@ version: 1
 title: Escalate late tickets
 description: In working hours, mark the new tickets that are past their reply time as escalated and tell a person. Nothing is sent to customers.
 triggers:
-  - { type: schedule, every: 1h }
+  # What was told is escalated by then, so the next hour finds other tickets, also while a question is open.
+  - { type: schedule, every: 1h, while_waiting: start }
 nodes:
   late:
     type: record
@@ -16,14 +17,15 @@ nodes:
     type: record
     action: update
     kind: ticket
-    for_each: { items: nodes.late.output, once: "item.id" }
+    # A ticket the customer answered has a new time to reply by, and may be late a second time.
+    for_each: { items: nodes.late.output, once: "item.id + ' ' + or(item.fields.reply_by, '')" }
     record: "{{ item.id }}"
     fields: { status: escalated }
   tell:
     type: human
     prompt: |
       Past their reply time and now escalated:
-      {{ lines(nodes.late.output, '- {id}: {title} (due {fields.reply_by:time})') }}
+      {{ lines(nodes.escalate.output, '- {id}: {title} (due {fields.reply_by:time})') }}
     options:
       - { id: seen, label: Seen }
 edges:

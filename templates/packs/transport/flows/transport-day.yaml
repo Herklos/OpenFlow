@@ -4,7 +4,8 @@ description: Each afternoon, write one sheet for each driver with the rides of t
 inputs:
   "on": { type: string, title: Day, format: date, description: Empty is tomorrow }
 triggers:
-  - { type: schedule, cron: "0 16 * * *" }
+  # Each day has its own sheets and its own question: one that nobody has answered does not hold back the next day.
+  - { type: schedule, cron: "0 16 * * *", while_waiting: start }
 nodes:
   day: { type: set, values: { "on": "{{ or(inputs.on, add_days(today(), 1)) }}" } }
   rides: { type: record, action: find, kind: transport-ride, where: "(record.status == 'planned' || record.status == 'asked') && date(record.at) == nodes.day.output.on", sort: at, limit: 1000 }
@@ -22,8 +23,10 @@ nodes:
 
       ## Vehicles
       {{ lines(nodes.vehicles.output, '- {id}: {title}') }}
+  # Asked once for the day and its rides as they are: a second run for the same day asks again only when a ride changed.
   tell:
     type: human
+    for_each: { items: "[nodes.day.output.on]", once: "item + ' ' + lines(nodes.rides.output, '{id} {status} {fields.at} {fields.until} {fields.driver} {fields.vehicle}')" }
     due: 4h
     prompt: |
       {{ day(nodes.day.output.on) }}: {{ count(nodes.rides.output, 'status', 'planned') }} rides planned, sheets for {{ len(groups(where(nodes.rides.output, 'status', 'planned'), 'fields.driver')) }} drivers in out/transport/{{ nodes.day.output.on }}/.

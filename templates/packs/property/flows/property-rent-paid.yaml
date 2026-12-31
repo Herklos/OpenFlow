@@ -1,0 +1,46 @@
+version: 1
+title: Ask about one rent
+description: Is it all in, or part of it? You look at your bank; nothing is sent to a tenant.
+inputs:
+  payment: { type: string, title: Rent, kind: rent-payment, when: "record.status == 'due'", required: true }
+  due: { type: string, title: Date it is asked about, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+# One question for each date.
+one_at_a_time: { key: "{{ inputs.payment }} {{ inputs.due }}", else: skip }
+nodes:
+  payment: { type: record, action: get, kind: rent-payment, record: "{{ inputs.payment }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.payment }} {{ nodes.payment.output.title }}: {{ or(nodes.payment.output.fields.amount, 'no rent recorded') }}{{ nodes.payment.output.fields.due_on ? ', due ' + day(nodes.payment.output.fields.due_on) : '' }}{{ nodes.payment.output.fields.due_on && nodes.payment.output.fields.due_on < today() ? ', ' + days_between(nodes.payment.output.fields.due_on, today()) + ' days ago' : '' }}.
+      {{ nodes.payment.output.fields.received ? 'Received so far: ' + nodes.payment.output.fields.received + '.' : '' }}
+    fields:
+      paid_on: { type: string, title: Paid in full on, format: date, default: "{{ today() }}" }
+      received: { type: number, title: Received so far, default: "{{ nodes.payment.output.fields.received }}" }
+    options:
+      - { id: paid, label: Paid in full, requires: [paid_on] }
+      - { id: part, label: Part of it, requires: [received] }
+      - { id: later, label: Not yet, recommended: true }
+  # Rent that was marked as paid or waived while the question was open is left alone.
+  again: { type: record, action: get, kind: rent-payment, record: "{{ inputs.payment }}" }
+  update:
+    type: record
+    action: update
+    kind: rent-payment
+    record: "{{ inputs.payment }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'paid' ? 'paid' : null }}"
+      paid_on: "{{ nodes.ask.output.choice == 'paid' ? nodes.ask.output.fields.paid_on : null }}"
+      received: "{{ nodes.ask.output.choice == 'part' ? nodes.ask.output.fields.received : nodes.ask.output.choice == 'paid' ? nodes.again.output.fields.amount : null }}"
+      asked_on: "{{ today() }}"
+  log:
+    type: record
+    action: note
+    kind: rent-payment
+    record: "{{ inputs.payment }}"
+    text: "{{ nodes.ask.output.choice == 'paid' ? 'Paid in full on ' + nodes.ask.output.fields.paid_on : nodes.ask.output.choice == 'part' ? 'Part received: ' + nodes.ask.output.fields.received + ' by ' + today() : 'Not yet on ' + today() }}."
+edges:
+  - payment -> ask -> again
+  - { from: again, to: update, when: "output && output.status == 'due'" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

@@ -2,7 +2,7 @@ version: 1
 title: Buildings
 description: Checks and their reports, meter readings, faults and approved quotes.
 color: "#0f766e"
-flows: [buildings-fault, buildings-quote, buildings-reading, buildings-checks, buildings-check-date]
+flows: [buildings-fault, buildings-quote, buildings-reading, buildings-checks, buildings-check-date, buildings-check]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: checks, width: half }, { screen: consumption }, { screen: spend, width: half }, { screen: state, width: half }, { screen: works } ] }
   - { id: works, type: records, title: Faults and works, kind: building-work, view: board }

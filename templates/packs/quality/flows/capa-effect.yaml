@@ -1,0 +1,36 @@
+version: 1
+title: Check the effect of one corrective action
+description: Has the problem stayed away since the action was done?
+inputs:
+  action: { type: string, title: Action, kind: corrective-action, when: "record.status == 'done'", required: true }
+  check_on: { type: string, title: Date it is asked about, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+# One question for each date.
+one_at_a_time: { key: "{{ inputs.action }} {{ inputs.check_on }}", else: skip }
+nodes:
+  action: { type: record, action: get, kind: corrective-action, record: "{{ inputs.action }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.action }}: {{ nodes.action.output.title }} (for {{ nodes.action.output.fields.nonconformity }}) was done: {{ nodes.action.output.fields.evidence }}
+      Has the problem stayed away? Say what you looked at.
+    fields:
+      seen: { type: string, title: What you checked, format: multiline }
+    options:
+      - { id: effective, label: It worked, requires: [seen] }
+      - { id: ineffective, label: It came back, requires: [seen] }
+      - { id: later, label: Too early to say, recommended: true }
+  # One that was judged or opened again while the question was open is left alone.
+  again: { type: record, action: get, kind: corrective-action, record: "{{ inputs.action }}" }
+  verdict:
+    type: record
+    action: update
+    kind: corrective-action
+    record: "{{ inputs.action }}"
+    fields: { status: "{{ nodes.ask.output.choice == 'later' ? null : nodes.ask.output.choice }}", asked_on: "{{ today() }}" }
+  log: { type: record, action: note, kind: corrective-action, record: "{{ inputs.action }}", text: "Effect check: {{ nodes.ask.output.choice }}. {{ nodes.ask.output.fields.seen }}" }
+edges:
+  - action -> ask -> again
+  - { from: again, to: verdict, when: "output && output.status == 'done'" }
+  - verdict -> log
+outputs:
+  choice: nodes.ask.output.choice

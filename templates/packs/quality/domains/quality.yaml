@@ -2,7 +2,7 @@ version: 1
 title: Quality
 description: Nonconformities, corrective actions and audits. No flow releases, scraps or reworks anything.
 color: "#b91c1c"
-flows: [nc-report, nc-root-cause, capa-follow-up, quality-audit]
+flows: [nc-report, nc-root-cause, capa-follow-up, quality-audit, capa-progress, capa-effect]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: due, width: half }, { screen: trend }, { screen: ncs } ] }
   - { id: ncs, type: records, title: Nonconformities, kind: nonconformity, view: board }

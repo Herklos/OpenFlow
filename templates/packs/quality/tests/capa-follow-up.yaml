@@ -1,27 +1,9 @@
 version: 1
 cases:
-  - name: a finished action waits for its effect check
+  - name: an action that is due and a finished one to check are asked about
     now: 2027-03-10T09:00
     records:
-      corrective-action: [ { title: Limit, due_on: "2027-03-01", owner: Mo }, { title: Gauge, status: done, check_on: "2027-03-01" } ]
-    nodes:
-      progress: { choice: done, fields: { evidence: Limit set, check_on: "2027-06-10" } }
-      effect: { choice: effective, fields: { seen: No burrs in 3 lots } }
+      corrective-action: [ { title: Limit, due_on: "2027-03-01", owner: Mo }, { title: Gauge, status: done, check_on: "2027-03-01" }, { title: Recent, due_on: "2027-03-01", asked_on: "2027-03-08" } ]
     expect:
-      path: [due, check, mark, progress, update, moved]
+      path: [due, check, progress, effect]
       outputs: { asked: 2 }
-      records: { corrective-action: [ { id: CAPA-1, status: done, check_on: "2027-06-10" }, { id: CAPA-2, status: effective } ] }
-  - name: a date is moved with a reason
-    now: 2027-03-10T09:00
-    records: { corrective-action: [ { title: Limit, due_on: "2027-03-01" } ] }
-    nodes:
-      progress: { choice: moved, fields: { new_due: "2027-04-01", why: Part on order } }
-    expect:
-      records: { corrective-action: [ { id: CAPA-1, status: open, due_on: "2027-04-01" } ] }
-  - name: still working keeps the date and is not asked again at once
-    now: 2027-03-10T09:00
-    records: { corrective-action: [ { title: Limit, due_on: "2027-03-01" }, { title: Recent, due_on: "2027-03-01", asked_on: "2027-03-08" } ] }
-    expect:
-      path: [due, check, mark, effect, verdict, seen]
-      outputs: { asked: 1 }
-      records: { corrective-action: [ { id: CAPA-1, status: open, due_on: "2027-03-01", asked_on: "2027-03-10" }, { id: CAPA-2, asked_on: "2027-03-08" } ] }

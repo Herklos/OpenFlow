@@ -1,0 +1,42 @@
+version: 1
+title: Ask about one inspection
+description: Was it done, with what was found, or does it move? You arrange the visit yourself.
+inputs:
+  inspection: { type: string, title: Inspection, kind: inspection, when: "record.status == 'planned'", required: true }
+  day: { type: string, title: Date it is asked about, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+# One question for each date.
+one_at_a_time: { key: "{{ inputs.inspection }} {{ inputs.day }}", else: skip }
+nodes:
+  inspection: { type: record, action: get, kind: inspection, record: "{{ inputs.inspection }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.inspection }} {{ nodes.inspection.output.title }}{{ nodes.inspection.output.fields.on ? ', set for ' + day(nodes.inspection.output.fields.on) : '' }}. How did it go?
+    fields:
+      findings: { type: string, title: "What was found, or why it was cancelled", format: multiline }
+      move_to: { type: string, title: New date, format: date }
+    options:
+      - { id: done, label: Done, requires: [findings] }
+      - { id: moved, label: Another day, requires: [move_to] }
+      - { id: cancelled, label: Cancelled, requires: [findings] }
+      - { id: later, label: Not yet, recommended: true }
+  # One that was closed while the question was open is left alone, and so is a date changed meanwhile.
+  again: { type: record, action: get, kind: inspection, record: "{{ inputs.inspection }}" }
+  update:
+    type: record
+    action: update
+    kind: inspection
+    record: "{{ inputs.inspection }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'done' || nodes.ask.output.choice == 'cancelled' ? nodes.ask.output.choice : null }}"
+      done_on: "{{ nodes.ask.output.choice == 'done' ? today() : null }}"
+      findings: "{{ or(nodes.ask.output.fields.findings, null) }}"
+      "on": "{{ nodes.ask.output.choice == 'moved' ? nodes.ask.output.fields.move_to : null }}"
+      asked_on: "{{ today() }}"
+  log: { type: record, action: note, kind: inspection, record: "{{ inputs.inspection }}", text: "{{ nodes.ask.output.choice }} on {{ today() }}." }
+edges:
+  - inspection -> ask -> again
+  - { from: again, to: update, when: "output && output.status == 'planned' && (nodes.ask.output.choice != 'moved' || output.fields.on == nodes.inspection.output.fields.on)" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

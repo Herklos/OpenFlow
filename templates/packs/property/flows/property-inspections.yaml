@@ -2,7 +2,9 @@ version: 1
 title: Inspections due
 description: Each day, ask about inspections whose date has come. You arrange the visit and give the notice your lease and law ask for.
 triggers:
-  - { type: schedule, cron: "0 8 * * *" }
+  # A question nobody has answered yet does not hold back the next day. It is not asked twice either: the called
+  # flow is not started again for the same record and date.
+  - { type: schedule, cron: "0 8 * * *", while_waiting: start }
 nodes:
   due:
     type: record
@@ -10,39 +12,13 @@ nodes:
     kind: inspection
     where: "record.status == 'planned' && record.on && record.on <= today() && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
     sort: "on"
-  mark: { type: record, action: update, kind: inspection, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+    limit: 1000
   ask:
-    type: human
-    for_each: { items: nodes.due.output, max_parallel: 20 }
-    prompt: |
-      {{ item.id }} {{ item.title }}, set for {{ day(item.fields.on) }}. How did it go?
-    fields:
-      findings: { type: string, title: "What was found, or why it was cancelled", format: multiline }
-      move_to: { type: string, title: New date, format: date }
-    options:
-      - { id: done, label: Done, requires: [findings] }
-      - { id: moved, label: Another day, requires: [move_to] }
-      - { id: cancelled, label: Cancelled, requires: [findings] }
-      - { id: later, label: Not yet, recommended: true }
-  update:
-    type: record
-    action: update
-    kind: inspection
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    fields:
-      status: "{{ nodes.ask.output[index].choice == 'done' ? 'done' : nodes.ask.output[index].choice == 'cancelled' ? 'cancelled' : null }}"
-      done_on: "{{ nodes.ask.output[index].choice == 'done' ? today() : null }}"
-      findings: "{{ or(nodes.ask.output[index].fields.findings, null) }}"
-      "on": "{{ nodes.ask.output[index].choice == 'moved' ? nodes.ask.output[index].fields.move_to : null }}"
-  log:
-    type: record
-    action: note
-    kind: inspection
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    text: "{{ nodes.ask.output[index].choice }} on {{ today() }}."
+    type: flow
+    flow: property-inspection
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue }
+    inputs: { inspection: "{{ item.id }}", day: "{{ item.fields.on }}" }
 edges:
-  - due -> mark -> ask -> update -> log
+  - due -> ask
 outputs:
   asked: len(nodes.due.output)

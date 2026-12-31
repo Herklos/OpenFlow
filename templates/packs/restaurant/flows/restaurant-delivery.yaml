@@ -1,0 +1,40 @@
+version: 1
+title: Ask about one delivery
+description: Has what was ordered arrived? What came is added to the stock.
+inputs:
+  item: { type: string, title: Ordered, kind: kitchen-stock, when: "record.status == 'on-order'", required: true }
+  ordered_on: { type: string, title: Day it was ordered, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+# One question for each order.
+one_at_a_time: { key: "{{ inputs.item }} {{ inputs.ordered_on }}", else: skip }
+nodes:
+  stock: { type: record, action: get, kind: kitchen-stock, record: "{{ inputs.item }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.item }} {{ nodes.stock.output.title }} from {{ or(nodes.stock.output.fields.supplier, 'no supplier named') }}{{ nodes.stock.output.fields.ordered_on ? ', ordered ' + day(nodes.stock.output.fields.ordered_on) + ' (' + days_between(nodes.stock.output.fields.ordered_on, today()) + ' days ago)' : '' }}. Has it arrived?
+    fields:
+      came: { type: number, title: How much came, min: 0, default: "{{ nodes.stock.output.fields.ordered }}" }
+    options:
+      - { id: arrived, label: It arrived, requires: [came] }
+      - { id: cancel, label: It will not come }
+      - { id: later, label: Not yet, recommended: true }
+  # What was received by hand while the question was open is not added a second time.
+  again: { type: record, action: get, kind: kitchen-stock, record: "{{ inputs.item }}" }
+  later: { type: record, action: update, kind: kitchen-stock, record: "{{ inputs.item }}", fields: { chased_on: "{{ today() }}" } }
+  receive:
+    type: record
+    action: update
+    kind: kitchen-stock
+    record: "{{ inputs.item }}"
+    add: { quantity: "{{ nodes.ask.output.choice == 'arrived' ? nodes.ask.output.fields.came : null }}" }
+    fields:
+      status: stocked
+      ordered: "{{ null }}"
+      asked_on: "{{ null }}"
+      chased_on: "{{ null }}"
+edges:
+  - stock -> ask -> again
+  - { from: again, to: later, when: "output && nodes.ask.output.choice == 'later'" }
+  - { from: again, to: receive, when: "output && output.status == 'on-order' && output.fields.ordered_on == nodes.stock.output.fields.ordered_on && nodes.ask.output.choice != 'later'" }
+outputs:
+  choice: nodes.ask.output.choice

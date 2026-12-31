@@ -1,0 +1,55 @@
+version: 1
+title: Ask about one service or inspection
+description: Is it booked, done, or not coming to you? You write to the customer yourself.
+inputs:
+  date: { type: string, title: Service or inspection, kind: vehicle-date, when: "record.status == 'open' || record.status == 'booked'", required: true }
+  due: { type: string, title: Due date it is asked about, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+  booked: { type: string, title: Day it was booked for, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+# One question for each due date, and one for each day it was booked for.
+one_at_a_time: { key: "{{ inputs.date }} {{ inputs.due }} {{ inputs.booked }}", else: skip }
+nodes:
+  date: { type: record, action: get, kind: vehicle-date, record: "{{ inputs.date }}", required: true }
+  car: { type: record, action: get, kind: vehicle, record: "{{ nodes.date.output.fields.vehicle }}" }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.date }} {{ nodes.date.output.fields.type }} of {{ nodes.car.output.title }}, due {{ day(nodes.date.output.fields.due_on) }}{{ nodes.date.output.fields.due_on < today() ? ' (past)' : '' }}.
+      {{ nodes.date.output.status == 'booked' ? 'Booked for ' + day(nodes.date.output.fields.booked_on) + '. Was it done?' : 'Message to send or read, if you wish:' }}
+      {{ nodes.date.output.status == 'booked' ? '' : 'Hello ' + or(nodes.car.output.fields.customer, '') + ', the ' + nodes.date.output.fields.type + ' of ' + or(nodes.car.output.title, 'your vehicle') + ' falls due on ' + day(nodes.date.output.fields.due_on) + '. When can you bring it in?' }}
+      {{ or(nodes.car.output.fields.phone, nodes.car.output.fields.email, '') }}
+    fields:
+      booked_on: { type: string, title: Booked for, format: date }
+      next_on: { type: string, title: "Next due, if it does not come round by itself (as the papers say)", format: date }
+    options:
+      - { id: booked, label: Booked, when: "nodes.date.output.status == 'open'", requires: [booked_on] }
+      - { id: done, label: Done }
+      - { id: stopped, label: Not coming to us }
+      - { id: later, label: Not yet, recommended: true }
+  # One that was closed while the question was open is left alone, and so is a booking made meanwhile.
+  again: { type: record, action: get, kind: vehicle-date, record: "{{ inputs.date }}" }
+  later: { type: record, action: update, kind: vehicle-date, record: "{{ inputs.date }}", fields: { asked_on: "{{ today() }}" } }
+  update:
+    type: record
+    action: update
+    kind: vehicle-date
+    record: "{{ inputs.date }}"
+    fields:
+      status: "{{ nodes.ask.output.choice }}"
+      booked_on: "{{ nodes.ask.output.choice == 'booked' ? nodes.ask.output.fields.booked_on : null }}"
+  # A date that repeats comes by itself. For one entered once, the next is written here.
+  next:
+    type: record
+    action: create
+    kind: vehicle-date
+    fields:
+      title: "{{ nodes.car.output.title }} {{ nodes.date.output.fields.type }}, {{ day(nodes.ask.output.fields.next_on) }}"
+      vehicle: "{{ nodes.date.output.fields.vehicle }}"
+      type: "{{ nodes.date.output.fields.type }}"
+      due_on: "{{ nodes.ask.output.fields.next_on }}"
+edges:
+  - date -> car -> ask -> again
+  - { from: again, to: later, when: "output && nodes.ask.output.choice == 'later'" }
+  - { from: again, to: update, when: "output && (output.status == 'open' || (output.status == 'booked' && nodes.ask.output.choice != 'booked')) && nodes.ask.output.choice != 'later'" }
+  - { from: update, to: next, when: "nodes.ask.output.choice == 'done' && nodes.ask.output.fields.next_on && !nodes.date.output.fields.series" }
+outputs:
+  choice: nodes.ask.output.choice

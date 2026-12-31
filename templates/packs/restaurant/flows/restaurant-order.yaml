@@ -2,8 +2,10 @@ version: 1
 title: Order and receive stock
 description: Each morning, propose one order for each supplier of what is at or below its lowest quantity, and ask whether orders placed earlier have arrived. You send the order yourself.
 triggers:
-  - { type: schedule, cron: "0 7 * * *" }
-# To send an approved order by itself, add a `tool` or `http` node after `approved`.
+  # A question nobody has answered yet does not hold back the next morning.
+  - { type: schedule, cron: "0 7 * * *", while_waiting: start }
+# One order is open for each supplier: what runs low while it waits is in the one after it. A delivery is asked
+# about once for each order. The called flows are not started again while their question is open.
 nodes:
   low:
     type: record
@@ -11,61 +13,28 @@ nodes:
     kind: kitchen-stock
     where: "record.status == 'stocked' && record.lowest != null && record.quantity != null && record.quantity <= record.lowest && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
     sort: supplier
-  mark: { type: record, action: update, kind: kitchen-stock, record: "{{ item.id }}", for_each: { items: nodes.low.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
+    limit: 1000
   suppliers: { type: set, values: { list: "{{ groups(nodes.low.output, 'fields.supplier') }}" } }
   order:
-    type: human
-    for_each: { items: nodes.suppliers.output.list, max_parallel: 20 }
-    prompt: |
-      Order from {{ or(item.key, 'no supplier named') }}. What is left:
-      {{ lines(item.items, '{id} {title}: left {fields.quantity|not counted} {fields.unit}, usual order {fields.order_quantity|not set}') }}
-      Edit the order, send it yourself, then say so.
-    fields:
-      message: { type: string, title: The order, format: multiline, default: "{{ lines(item.items, '{title}: {fields.order_quantity|how many?} {fields.unit}') }}" }
-    options:
-      - { id: sent, label: I sent this order, requires: [message] }
-      - { id: later, label: Not now, recommended: true }
-  sent: { type: set, for_each: { items: nodes.suppliers.output.list }, values: { ids: "{{ nodes.order.output[index].choice == 'sent' ? join(pluck(item.items, 'id'), ' ') : '' }}" } }
-  ordered:
-    type: record
-    action: update
-    kind: kitchen-stock
-    record: "{{ item.id }}"
-    for_each: { items: nodes.low.output, max_parallel: 1, when: "item.id in split(join(pluck(nodes.sent.output, 'ids'), ' '), ' ')" }
-    fields: { status: on-order, ordered: "{{ item.fields.order_quantity }}", ordered_on: "{{ today() }}" }
+    type: flow
+    flow: restaurant-supplier
+    for_each: { items: nodes.suppliers.output.list, max_parallel: 100, on_error: continue }
+    inputs: { supplier: "{{ or(item.key, '') }}", items: "{{ join(pluck(item.items, 'id'), ' ') }}" }
   due:
     type: record
     action: find
     kind: kitchen-stock
     where: "record.status == 'on-order' && record.ordered_on < today() && (!record.chased_on || record.chased_on < today())"
     sort: ordered_on
-  chase: { type: record, action: update, kind: kitchen-stock, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { chased_on: "{{ today() }}" } }
+    limit: 1000
   arrived:
-    type: human
-    for_each: { items: nodes.due.output, max_parallel: 20 }
-    prompt: |
-      {{ item.id }} {{ item.title }} from {{ or(item.fields.supplier, 'no supplier named') }}, ordered {{ day(item.fields.ordered_on) }} ({{ days_between(item.fields.ordered_on, today()) }} days ago). Has it arrived?
-    fields:
-      came: { type: number, title: How much came, min: 0, default: "{{ item.fields.ordered }}" }
-    options:
-      - { id: arrived, label: It arrived, requires: [came] }
-      - { id: cancel, label: It will not come }
-      - { id: later, label: Not yet, recommended: true }
-  receive:
-    type: record
-    action: update
-    kind: kitchen-stock
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1, when: "nodes.arrived.output[index].choice != 'later'" }
-    add: { quantity: "{{ nodes.arrived.output[index].choice == 'arrived' ? nodes.arrived.output[index].fields.came : null }}" }
-    fields:
-      status: stocked
-      ordered: "{{ null }}"
-      asked_on: "{{ null }}"
-      chased_on: "{{ null }}"
+    type: flow
+    flow: restaurant-delivery
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue }
+    inputs: { item: "{{ item.id }}", ordered_on: "{{ item.fields.ordered_on }}" }
 edges:
-  - low -> mark -> suppliers -> order -> sent -> ordered
-  - due -> chase -> arrived -> receive
+  - low -> suppliers -> order
+  - due -> arrived
 outputs:
   low: len(nodes.low.output)
   waiting_for: len(nodes.due.output)
