@@ -8,6 +8,7 @@ import { ownsTree } from "../trees/parse.ts"
 import type { ChatNode, FlowNode, ForEach, Json, NodeError } from "../types.ts"
 import { endNote, resolveEdges, runOutputs } from "./edges.ts"
 import { childOutcome } from "./exec/flow.ts"
+import { peopleFields } from "../people/may.ts"
 import { checkFields, interruptedRequest } from "./exec/human.ts"
 import { fail, messageOf } from "./exec/outcome.ts"
 import { unitKey } from "./fold.ts"
@@ -153,7 +154,8 @@ export function act(host: Host, live: Live, action: Action) {
   if (action.t === "chat_wait") return askPerson(host, live, node as ChatNode, at)
   if (action.t === "remind") return host.emit(live, "node_reminded", { ...at, request: unit.request })
   if (action.t === "expire") {
-    const checked = checkFields(unit.request!.fields, {})
+    const { noPerson, dry, config } = host.options
+    const checked = checkFields(unit.request!.fields, peopleFields(noPerson || dry ? undefined : config().people, unit.request!.fields, {}).fields)
     const fields = "fields" in checked ? checked.fields : {}
     return host.emit(live, "node_decided", { node: node.id, visit: state.visit, index: action.index, choice: unit.request!.on_due, note: "the due date passed", fields, by: "due" })
   }

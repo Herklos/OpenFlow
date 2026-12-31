@@ -60,7 +60,7 @@ nodes:
       {{ nodes.read.output.concerns }}
       VAT is 0 when the receipt shows none.
     fields:
-      claimant: { type: string, title: Claimant, default: "{{ nodes.current.output.fields.claimant }}" }
+      claimant: { type: string, title: Claimant, person: true, default: "{{ nodes.current.output.fields.claimant }}" }
       merchant: { type: string, default: "{{ nodes.current.output.fields.merchant }}" }
       number: { type: string, title: Receipt number, default: "{{ nodes.current.output.fields.number }}" }
       date: { type: string, format: date, default: "{{ nodes.current.output.fields.date }}" }
@@ -104,7 +104,7 @@ nodes:
       {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE OF ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
       {{ days_between(nodes.submit.output.fields.date, today()) > 90 ? 'THE RECEIPT IS OLDER THAN 90 DAYS.' : '' }}
       {{ nodes.read.output.concerns }}
-      WHO STARTED OR FILLED IN THIS CLAIM CANNOT APPROVE IT. THE CLAIMANT IS KEPT OUT ONLY WHEN THE NAME ABOVE IS THEIR ID OR NAME IN people: . IF THIS CLAIM IS YOUR OWN, DO NOT APPROVE IT.
+      Who started or filled in this claim, or makes it, cannot approve it.
       Compare it with the receipt. Approve it to be paid back?
     fields:
       note: { type: string, title: "Why, when sent back or refused" }

@@ -61,7 +61,7 @@ const columns: Schema = either(list(text, 1), {
 
 const input = (types: string[]): Schema => either(oneOf(...types), object("input", {
   type: oneOf(...types), ...look, items: list(text, 1), description: text, required: flag, default: any, enum: { type: "array", minItems: 1 },
-  kind: text, like: flag, when: text, personal: flag, columns, min: { type: "number" }, max: { type: "number" },
+  kind: text, person: flag, like: flag, when: text, personal: flag, columns, min: { type: "number" }, max: { type: "number" },
 }, ["type"]))
 
 const value = object("value", { title: text, value: text, ...pick(["format", "unit"], look) }, ["title", "value"])
