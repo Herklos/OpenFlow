@@ -6,8 +6,12 @@ inputs:
   stage: { type: string, title: Stage, enum: [news, over], default: news }
 # A schedule must not pile up questions.
 one_at_a_time: { key: "{{ inputs.outage }}", else: skip }
+triggers:
+  - { type: record, kind: outage, on: changed, when: "record.status == 'open' && record.news_at", inputs: { outage: "{{ record.id }}" } }
 nodes:
   get: { type: record, action: get, kind: outage, record: "{{ inputs.outage }}", required: true }
+  # Taken up: a later edit of the outage by a person then starts nothing.
+  taking: { type: record, action: update, kind: outage, record: "{{ inputs.outage }}", fields: { news_at: "" } }
   linked:
     type: record
     action: find
@@ -42,7 +46,7 @@ nodes:
     type: set
     for_each: { items: nodes.list.output }
     values: { id: "{{ item.id }}", title: "{{ item.title }}", email: "{{ item.fields.email }}" }
-  # Written before the question, so that `outage-news` does not ask about these again.
+  # So that `outage-news` does not ask about these again.
   mark:
     type: record
     action: update
@@ -93,6 +97,22 @@ nodes:
     where: "contains(pluck(nodes.ask.output.fields.tickets, 'id'), record.id) && (inputs.stage == 'over' ? record.status != 'solved' && record.status != 'closed' : record.status == 'new' || record.status == 'escalated')"
     limit: 1000
   known: { type: record, action: find, kind: ticket, where: "contains(pluck(nodes.ask.output.fields.tickets, 'id'), record.id)", limit: 1000 }
+  # Before the tickets: `ticket-waiting` knows by it that theirs is the reply to all.
+  said: { type: record, action: update, kind: outage, record: "{{ inputs.outage }}", fields: { reply: "{{ nodes.ask.output.fields.reply }}" } }
+  # Linked and taken out of the table by a person: not one of this outage.
+  dropped:
+    type: record
+    action: find
+    kind: ticket
+    where: "record.outage == inputs.outage && contains(pluck(nodes.list.output, 'id'), record.id) && !contains(pluck(nodes.ask.output.fields.tickets, 'id'), record.id) && record.status != 'solved' && record.status != 'closed'"
+    limit: 1000
+  unlink:
+    type: record
+    action: update
+    kind: ticket
+    for_each: { items: nodes.dropped.output, on_error: continue, allow_failed: true }
+    record: "{{ item.id }}"
+    fields: { outage: "" }
   # To send from here instead, add an `http` (or `tool`) node that sends to each, between `known` and `answered`.
   answered:
     type: record
@@ -110,7 +130,6 @@ nodes:
     kind: outage
     record: "{{ inputs.outage }}"
     fields:
-      reply: "{{ nodes.ask.output.fields.reply }}"
       status: "{{ inputs.stage == 'over' ? 'over' : null }}"
       over_at: "{{ inputs.stage == 'over' ? now() : null }}"
   log:
@@ -120,18 +139,18 @@ nodes:
     record: "{{ inputs.outage }}"
     text: "{{ nodes.ask.output.choice == 'sent' ? 'Message sent for: ' + or(join(pluck(nodes.taken.output, 'id'), ', '), 'no ticket') : 'Over, with no ticket left to tell' }}.{{ len(difference(pluck(nodes.ask.output.fields.tickets, 'id'), pluck(nodes.known.output, 'id'))) > 0 ? ' No such ticket, skipped: ' + join(difference(pluck(nodes.ask.output.fields.tickets, 'id'), pluck(nodes.known.output, 'id')), ', ') + '.' : '' }}{{ len(nodes.answered.failed) > 0 ? ' Could not be changed: ' + join(pluck(nodes.answered.failed, 'name'), ', ') + '.' : '' }}"
 edges:
-  - get -> linked -> loose
+  - get -> taking -> linked -> loose
   - { from: loose, to: match, when: "len(output) > 0" }
   - loose -> pick
   - match -> pick
   - pick -> list
   - { from: list, to: rows, when: "len(output) > 0" }
   - { from: list, to: done, when: "len(output) == 0 && inputs.stage == 'over'" }
-  - rows -> mark -> draft -> ask
+  - rows -> draft -> mark -> ask
   - { from: ask, to: draft, when: "output.choice == 'redo'", loop: { max: 3 } }
   - { from: ask, to: gaveup, on: exhausted }
   - { from: ask, to: taken, when: "output.choice == 'sent'" }
-  - taken -> known -> answered -> save
+  - taken -> known -> dropped -> unlink -> said -> answered -> save
   - { from: done, to: save, when: "output.choice == 'over'" }
   - save -> log
 outputs:

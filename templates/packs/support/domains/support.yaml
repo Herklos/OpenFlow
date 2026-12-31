@@ -11,7 +11,7 @@ screens:
   - { id: down, type: records, title: Open outages, kind: outage, where: "record.status == 'open'" }
   - { id: outages, type: records, title: Outages, kind: outage, view: board }
   - { id: declare, type: form, title: Declare an outage, flow: outage-open, submit: Declare it }
-  - { id: over, type: form, title: An outage is over, flow: outage-reply, intro: "Choose the outage and the stage `over`.", submit: Draft the message }
+  - { id: over, type: form, title: An outage is over, flow: outage-reply, intro: "Choose the outage and the stage `over`. While a question about this outage is open, answer it first: until then this is not started.", submit: Draft the message }
   - { id: answer, type: form, title: Answer one ticket, flow: ticket-reply, submit: Draft the reply }
   - { id: dates, type: records, title: Reply times, kind: ticket, view: calendar, date_field: reply_by, where: "record.status == 'new'" }
   - { id: help, type: records, title: Help pages, kind: help-page, view: board }

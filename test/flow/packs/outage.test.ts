@@ -1,4 +1,4 @@
-// The support pack with a running host: tickets that come while the question of an outage is open wait for the next round.
+// The support pack with a running host: an open question holds up its own outage and no other.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { startHost } from "../../../src/flow/host/index.ts"
@@ -8,7 +8,7 @@ import { listRuns } from "../../../src/flow/run/index.ts"
 import { settle, until } from "../host/helpers.ts"
 import { project } from "./helpers.ts"
 
-test("tickets that come while the question is open are asked about in the next round, in one question", async (t) => {
+test("tickets that come while a question is open wait for the next round, and another outage is asked about meanwhile", async (t) => {
   const p = project(t)
   assert.equal(p.cli("init", "--pack", "support", "--provider", "mock").code, 0)
   const host = await startHost({ root: p.dir, log: () => {} })
@@ -19,12 +19,16 @@ test("tickets that come while the question is open are asked about in the next r
     const r = await p.start("record", "new", kind, ...fields)
     assert.equal(r.code, 0, r.out + r.err)
   }
-  const ticket = (title: string) => make("ticket", `title=${title}`, "outage=OUTG-1")
+  const ticket = (title: string, outage = "OUTG-1") => make("ticket", `title=${title}`, `outage=${outage}`)
   const news = async () => {
     const sent = await host.engine.apply({ type: "start", flow: "outage-news", inputs: {} })
     assert.ok(sent.ok, JSON.stringify(sent))
-    return sent.run!
+    await until(() => host.engine.get(sent.run!)?.status === "succeeded", 60_000)
+    // The mark it leaves is seen by the record trigger a moment later.
+    await settle()
   }
+  const followers = () => listRuns(p.dir).filter((r) => r.flow === "ticket-waiting")
+  const at = (run: string, node: string) => host.engine.get(run)?.nodes[node]?.status === "waiting"
   const asked = () => listRuns(p.dir).filter((r) => r.flow === "outage-reply")
   const waiting = () => asked().filter((r) => r.status === "waiting")
   const rows = (run: string) => {
@@ -38,6 +42,7 @@ test("tickets that come while the question is open are asked about in the next r
   }
 
   await make("outage", "title=Sign-in is down")
+  await make("outage", "title=Export is down")
   await ticket("First")
   await ticket("Second")
   await news()
@@ -46,9 +51,13 @@ test("tickets that come while the question is open are asked about in the next r
 
   await ticket("Third")
   await ticket("Fourth")
-  const meanwhile = await news()
-  await until(() => host.engine.get(meanwhile)?.status === "succeeded", 60_000)
-  assert.equal(asked().length, 1, "no second question beside the open one")
+  await ticket("Elsewhere", "OUTG-2")
+  await news()
+  await until(() => waiting().length === 2, 60_000)
+  assert.equal(asked().length, 2, "the other outage is asked about, and no second question beside the open one")
+  const other = waiting().find((r) => r.id !== first)!.id
+  assert.match(rows(other), /Elsewhere/)
+  await send(other)
   await send(first)
 
   await news()
@@ -58,10 +67,26 @@ test("tickets that come while the question is open are asked about in the next r
   assert.doesNotMatch(rows(second), /First|Second/)
   await send(second)
 
-  const last = await news()
-  await until(() => host.engine.get(last)?.status === "succeeded", 60_000)
-  assert.equal(asked().length, 2)
+  await news()
+  assert.equal(asked().length, 3)
+  // Those that got the reply to all wait for the end of their outage, with no question of their own.
+  await until(() => followers().length === 5 && followers().every((r) => at(r.id, "over")), 60_000)
+  const over = await host.engine.apply({ type: "start", flow: "outage-reply", inputs: { outage: "OUTG-1", stage: "over" } })
+  assert.ok(over.ok, JSON.stringify(over))
+  await until(() => at(over.run!, "ask"), 60_000)
+  await send(over.run!)
+  await until(() => followers().filter((r) => r.status === "succeeded").length === 4, 60_000)
+  assert.ok(followers().every((r) => !host.engine.get(r.id)!.nodes.ask?.request))
+
+  // Answered on its own after the outage is over, a ticket is followed as any other.
+  const set = async (...fields: string[]) => {
+    const r = await p.start("record", "set", "TCK-1", ...fields)
+    assert.equal(r.code, 0, r.out + r.err)
+    await settle()
+  }
+  await set("status=new")
+  await set("status=waiting", "reply=Please try again.")
+  await until(() => followers().some((r) => host.engine.get(r.id)!.inputs.ticket === "TCK-1" && at(r.id, "answer")), 60_000)
   const tickets = listRecords(p.dir, "ticket", loadKinds(p.dir)).records
-  assert.deepEqual(tickets.map((r) => r.status), ["waiting", "waiting", "waiting", "waiting"])
-  assert.equal(listRuns(p.dir).filter((r) => r.flow === "ticket-waiting").length, 0, "no question for each ticket later")
+  assert.deepEqual(tickets.map((r) => r.status).sort(), ["solved", "solved", "solved", "waiting", "waiting"])
 })
