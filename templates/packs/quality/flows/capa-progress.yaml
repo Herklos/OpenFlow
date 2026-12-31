@@ -1,0 +1,50 @@
+version: 1
+title: Ask about one corrective action
+description: Is it done, with the evidence, does its date move, or is it still being worked on?
+inputs:
+  action: { type: string, title: Action, kind: corrective-action, when: "record.status == 'open'", required: true }
+  due: { type: string, title: Date it is asked about, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+# One question for each date.
+one_at_a_time: { key: "{{ inputs.action }} {{ inputs.due }}", else: skip }
+nodes:
+  action: { type: record, action: get, kind: corrective-action, record: "{{ inputs.action }}", required: true }
+  ask:
+    type: human
+    assignee: "{{ nodes.action.output.fields.owner }}"
+    prompt: |
+      {{ inputs.action }} for {{ nodes.action.output.fields.nonconformity }}: {{ nodes.action.output.title }}
+      {{ nodes.action.output.fields.due_on ? 'Due ' + day(nodes.action.output.fields.due_on) + ', owner' : 'Owner' }} {{ nodes.action.output.fields.owner }}. Where does it stand?
+    fields:
+      evidence: { type: string, title: Evidence it is done, format: multiline }
+      new_due: { type: string, title: New date, format: date }
+      why: { type: string, title: Why it moves }
+      check_on: { type: string, title: Check the effect on, format: date, default: "{{ add_days(today(), 90) }}" }
+    options:
+      - { id: done, label: Done, requires: [evidence, check_on] }
+      - { id: moved, label: Move the date, requires: [new_due, why] }
+      - { id: open, label: Still working, recommended: true }
+  # One that was closed while the question was open is left alone, and so is a date changed meanwhile.
+  again: { type: record, action: get, kind: corrective-action, record: "{{ inputs.action }}" }
+  update:
+    type: record
+    action: update
+    kind: corrective-action
+    record: "{{ inputs.action }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'done' ? 'done' : null }}"
+      evidence: "{{ nodes.ask.output.fields.evidence }}"
+      check_on: "{{ nodes.ask.output.choice == 'done' ? nodes.ask.output.fields.check_on : null }}"
+      due_on: "{{ nodes.ask.output.choice == 'moved' ? nodes.ask.output.fields.new_due : null }}"
+      asked_on: "{{ today() }}"
+  log:
+    type: record
+    action: note
+    kind: corrective-action
+    record: "{{ inputs.action }}"
+    text: "{{ nodes.ask.output.choice }}: {{ or(nodes.ask.output.fields.why, nodes.ask.output.fields.evidence, 'still working') }}"
+edges:
+  - action -> ask -> again
+  - { from: again, to: update, when: "output && output.status == 'open' && (nodes.ask.output.choice != 'moved' || output.fields.due_on == nodes.action.output.fields.due_on)" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

@@ -2,7 +2,7 @@ version: 1
 title: Veterinary practice
 description: Appointments, visits, reminders and the medicine shelf. A person decides, writes and sends.
 color: "#0f766e"
-flows: [vet-book, vet-visit, vet-reminders, vet-due-date, vet-shelf]
+flows: [vet-book, vet-visit, vet-reminders, vet-remind, vet-due-date, vet-shelf, vet-stock-item]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: diary, width: half }, { screen: due-now }, { screen: shelf } ] }
   - { id: diary, type: records, title: Appointments, kind: vet-appointment, view: calendar, date_field: starts }

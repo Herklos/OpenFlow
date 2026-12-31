@@ -2,7 +2,8 @@ version: 1
 title: Watch contract dates
 description: Each weekday, ask about every open obligation due in the next 45 days, at most once a week. Nothing is sent to anyone outside.
 triggers:
-  - { type: schedule, cron: "0 8 * * 1-5" }
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "0 8 * * 1-5", while_waiting: start }
 nodes:
   soon:
     type: record
@@ -13,7 +14,7 @@ nodes:
   ask:
     type: flow
     flow: contract-obligation
-    for_each: { items: nodes.soon.output, max_parallel: 20, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    for_each: { items: nodes.soon.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
     inputs: { obligation: "{{ item.id }}" }
 edges:
   - soon -> ask

@@ -1,0 +1,48 @@
+version: 1
+title: Ask about one chore
+description: Was it done, does it move to another day, or not yet? The chore is changed as you say, and its turn goes to the next name.
+inputs:
+  chore: { type: string, title: Chore, kind: household-task, when: "record.status == 'active'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.chore }}", else: skip }
+nodes:
+  chore: { type: record, action: get, kind: household-task, record: "{{ inputs.chore }}", required: true }
+  mark: { type: record, action: update, kind: household-task, record: "{{ inputs.chore }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    assignee: "{{ or(nodes.chore.output.fields.who, 'anyone') }}"
+    prompt: |
+      {{ nodes.chore.output.id }} {{ nodes.chore.output.title }}, due {{ day(nodes.chore.output.fields.next_on) }}{{ nodes.chore.output.fields.who ? ', turn of ' + nodes.chore.output.fields.who : '' }}.
+    fields:
+      by: { type: string, title: Who did it, default: "{{ nodes.chore.output.fields.who }}" }
+      move_to: { type: string, title: New date, format: date }
+    options:
+      - { id: done, label: Done }
+      - { id: moved, label: Do it another day, requires: [move_to] }
+      - { id: later, label: Not yet, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: household-task, record: "{{ inputs.chore }}" }
+  update:
+    type: record
+    action: update
+    kind: household-task
+    record: "{{ inputs.chore }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'done' && !nodes.again.output.fields.every_days ? 'finished' : null }}"
+      last_done: "{{ nodes.ask.output.choice == 'done' ? today() : null }}"
+      next_on: "{{ nodes.again.output.fields.next_on != nodes.chore.output.fields.next_on ? null : nodes.ask.output.choice == 'moved' ? nodes.ask.output.fields.move_to : nodes.ask.output.choice == 'done' && nodes.again.output.fields.every_days ? add_days(today(), nodes.again.output.fields.every_days) : null }}"
+      who: "{{ nodes.ask.output.choice == 'done' && nodes.again.output.fields.turns && nodes.again.output.fields.who ? first(split(replace(nodes.again.output.fields.turns, ', ', ','), ',')) : null }}"
+      turns: "{{ nodes.ask.output.choice == 'done' && nodes.again.output.fields.turns && nodes.again.output.fields.who ? join(concat(slice(split(replace(nodes.again.output.fields.turns, ', ', ','), ','), 1), [nodes.again.output.fields.who]), ', ') : null }}"
+  log:
+    type: record
+    action: note
+    kind: household-task
+    record: "{{ inputs.chore }}"
+    text: "{{ nodes.ask.output.choice }} on {{ today() }} {{ nodes.ask.output.fields.by ? 'by ' + nodes.ask.output.fields.by : '' }}"
+edges:
+  - chore -> mark -> ask
+  - ask -> again
+  - { from: again, to: update, when: "output && output.status != 'finished'" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

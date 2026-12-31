@@ -1,0 +1,30 @@
+version: 1
+title: One pupil absent often
+description: List the absences of one pupil in the last weeks, and keep what was agreed with the family. What it means is for people.
+inputs:
+  pupil: { type: string, title: Pupil, kind: pupil, required: true }
+  days: { type: number, title: Within how many days, default: 42, min: 7 }
+one_at_a_time: { key: "{{ inputs.pupil }}", else: skip }
+nodes:
+  absences:
+    type: record
+    action: find
+    kind: pupil-absence
+    where: "record.pupil == inputs.pupil && record.status != 'asked' && record.on >= add_days(today(), 0 - inputs.days) && record.on <= today()"
+    sort: "on"
+  look:
+    type: human
+    prompt: |
+      {{ nodes.absences.output[0].title }} ({{ inputs.pupil }}) was absent {{ len(nodes.absences.output) }} times in {{ inputs.days }} days, {{ count(nodes.absences.output, 'status', 'unexplained') }} of them not explained:
+      {{ lines(nodes.absences.output, '- {fields.on:date}: {fields.reason|no reason}') }}
+    fields:
+      note: { type: string, title: What was agreed, format: multiline, personal: true }
+    options:
+      - { id: talked, label: We talked with the family, requires: [note] }
+      - { id: seen, label: Nothing to do now, recommended: true }
+  noted: { type: record, action: note, kind: pupil, record: "{{ inputs.pupil }}", text: "Absent often, talked with the family: {{ nodes.look.output.fields.note }}" }
+edges:
+  - { from: absences, to: look, when: "len(output) > 0" }
+  - { from: look, to: noted, when: "output.choice == 'talked'" }
+outputs:
+  choice: nodes.look.output.choice

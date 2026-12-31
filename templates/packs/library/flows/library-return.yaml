@@ -33,6 +33,8 @@ nodes:
       - { id: cancel, label: They no longer want it }
       - { id: later, label: I will tell them later, recommended: true }
   told: { type: record, action: note, kind: library-loan, record: "{{ nodes.hold.output.id }}", text: "Told the copy is waiting: {{ nodes.tell.output.fields.message }}" }
+  # The question may have been open for days: a loan collected or given up meanwhile stays as it is.
+  again: { type: record, action: get, kind: library-loan, record: "{{ nodes.hold.output.id }}" }
   cancel: { type: record, action: update, kind: library-loan, record: "{{ nodes.hold.output.id }}", fields: { status: cancelled, closed_on: "{{ today() }}" } }
   # The daily flow offers it to the one after.
   back: { type: record, action: update, kind: library-title, record: "{{ nodes.which.output.book }}", add: { on_shelf: 1 } }
@@ -45,7 +47,8 @@ edges:
   - { from: waiting, to: person, when: "len(output) > 0 && nodes.title.output[0].fields.on_shelf > 0" }
   - person -> take -> hold -> draft -> tell
   - { from: tell, to: told, when: "output.choice == 'told'" }
-  - { from: tell, to: cancel, when: "output.choice == 'cancel'" }
+  - { from: tell, to: again, when: "output.choice == 'cancel'" }
+  - { from: again, to: cancel, when: "output && output.status == 'held'" }
   - cancel -> back
 outputs:
   returned: nodes.close.output.id

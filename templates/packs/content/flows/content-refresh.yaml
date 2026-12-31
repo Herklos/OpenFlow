@@ -2,20 +2,38 @@ version: 1
 title: Refresh old pages
 description: Each week, look at published articles not confirmed for six months and ask what to do with them. It changes nothing on your site.
 triggers:
-  - { type: schedule, cron: "0 9 * * 1" }
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "0 9 * * 1", while_waiting: start }
 nodes:
   stale:
     type: record
     action: find
     kind: article
-    where: "record.status == 'published' && days_between(default(record.checked_on, default(record.publish_on, date(record.created_at))), today()) >= 180 && (!record.asked_on || days_between(record.asked_on, today()) >= 30)"
+    where: "record.status == 'published' && days_between(default(record.checked_on, default(record.publish_on, date(record.created_at))), today()) >= 180 && !record.asked_on"
     limit: 5
+  put_off:
+    type: record
+    action: find
+    kind: article
+    where: "record.status == 'published' && days_between(default(record.checked_on, default(record.publish_on, date(record.created_at))), today()) >= 180 && record.asked_on && days_between(record.asked_on, today()) >= 30"
+    sort: asked_on
+    limit: 5
+  # Five a week, those never asked about first.
+  pick: { type: set, values: { list: "{{ slice(concat(nodes.stale.output, nodes.put_off.output), 0, 5) }}" } }
+  # One whose question is still open goes to the back too, so that it does not take one of the five places each week.
+  mark:
+    type: record
+    action: update
+    kind: article
+    record: "{{ item.id }}"
+    for_each: { items: nodes.pick.output.list, when: item.fields.asked_on, max_parallel: 1 }
+    fields: { asked_on: "{{ today() }}" }
   audit:
     type: flow
     flow: content-refresh-one
-    for_each: { items: nodes.stale.output, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    for_each: { items: nodes.pick.output.list, max_parallel: 5, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
     inputs: { article: "{{ item.id }}" }
 edges:
-  - stale -> audit
+  - stale -> put_off -> pick -> mark -> audit
 outputs:
-  stale: len(nodes.stale.output)
+  stale: len(nodes.pick.output.list)

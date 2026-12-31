@@ -2,7 +2,7 @@ version: 1
 title: Restaurant
 description: Tables, stock, allergens, daily checks and incidents. You send every order and tell every guest.
 color: "#b45309"
-flows: [restaurant-booking, restaurant-order, restaurant-allergen, restaurant-check, restaurant-incident]
+flows: [restaurant-booking, restaurant-order, restaurant-allergen, restaurant-check, restaurant-incident, restaurant-supplier, restaurant-delivery]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: covers, width: half }, { screen: short, width: half }, { screen: unchecked, width: half }, { screen: open } ] }
   - { id: bookings, type: records, title: Bookings, kind: table-booking, view: calendar, date_field: day, where: "record.type == 'booking' && (record.status == 'booked' || record.status == 'seated' || record.status == 'waiting')" }

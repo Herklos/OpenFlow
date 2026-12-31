@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: restocked
+    now: 2027-03-01T09:00
+    inputs: { stock: VMED-1 }
+    records: { vet-stock: [ { title: Tablets, status: ordered, quantity: 1, lowest: 5 } ] }
+    nodes: { ask: { choice: counted, fields: { count: 40, expires_on: "2028-04-01" } } }
+    expect:
+      path: [stock, mark, ask, again, update, log]
+      records: { vet-stock: [ { id: VMED-1, status: stocked, quantity: 40, expires_on: "2028-04-01" } ] }

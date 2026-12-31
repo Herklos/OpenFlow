@@ -1,0 +1,33 @@
+version: 1
+cases:
+  - name: a late rent marked with the day it came
+    now: 2027-03-09T09:00
+    inputs: { payment: RENT-1 }
+    records: { rent-payment: [ { title: March, amount: 900, due_on: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: paid, fields: { paid_on: "2027-03-08" } }
+    expect:
+      path: [payment, ask, again, update, log]
+      records: { rent-payment: [ { id: RENT-1, status: paid, paid_on: "2027-03-08", received: 900 } ] }
+  - name: part of it stays due
+    now: 2027-03-09T09:00
+    inputs: { payment: RENT-1 }
+    records: { rent-payment: [ { title: March, amount: 900, due_on: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: part, fields: { received: 400 } }
+    expect:
+      records: { rent-payment: [ { id: RENT-1, status: due, received: 400 } ] }
+  - name: not yet by default
+    now: 2027-03-09T09:00
+    inputs: { payment: RENT-1 }
+    records: { rent-payment: [ { title: March, amount: 900, due_on: "2027-03-01" } ] }
+    expect:
+      records: { rent-payment: [ { id: RENT-1, status: due, asked_on: "2027-03-09" } ] }
+  - name: rent waived while the question was open stays so
+    now: 2027-03-09T09:00
+    inputs: { payment: RENT-1 }
+    records: { rent-payment: [ { title: March, amount: 900, due_on: "2027-03-01" } ] }
+    nodes:
+      again: { output: { id: RENT-1, status: waived, fields: {} } }
+    expect:
+      skipped: [update, log]

@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: done moves the date and the turn
+    now: 2027-03-01T09:00
+    inputs: { chore: HTSK-1 }
+    records: { household-task: [ { title: Bins, next_on: "2027-03-01", every_days: 7, who: Ada, turns: "Bo, Cy" } ] }
+    nodes: { ask: { choice: done } }
+    expect:
+      path: [chore, mark, ask, again, update, log]
+      records: { household-task: [ { id: HTSK-1, status: active, next_on: "2027-03-08", who: Bo, turns: "Cy, Ada", asked_on: "2027-03-01" } ] }

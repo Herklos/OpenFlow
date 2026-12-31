@@ -2,7 +2,7 @@ version: 1
 title: Passenger transport
 description: Rides, drivers and vehicles. The office plans and answers; nothing is sent by itself.
 color: "#0369a1"
-flows: [transport-request, transport-assign, transport-day, transport-close, transport-out, transport-papers]
+flows: [transport-request, transport-assign, transport-day, transport-close, transport-out, transport-papers, transport-inspection, transport-licence]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: open, width: half }, { screen: today } ] }
   - { id: open, type: records, title: Without driver or vehicle, kind: transport-ride, view: table, columns: [at, pick_up, drop_off, seats], where: "record.status == 'asked'" }

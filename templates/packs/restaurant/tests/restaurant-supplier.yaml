@@ -1,0 +1,17 @@
+version: 1
+cases:
+  - name: what a person sent is marked, except what is on order by now
+    now: 2027-03-01T07:00
+    inputs: { supplier: Mill, items: KSTK-1 KSTK-3 }
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, lowest: 5, order_quantity: 20, unit: kg, supplier: Mill }, { title: Eggs, quantity: 1, lowest: 30, supplier: Mill }, { title: Yeast, quantity: 0, status: on-order, ordered_on: "2027-02-27", supplier: Mill } ] }
+    nodes:
+      ask: { choice: sent, fields: { message: "Flour 20 kg" } }
+    expect:
+      path: [low, ask, again, update]
+      records: { kitchen-stock: [ { id: KSTK-1, status: on-order, ordered: 20, ordered_on: "2027-03-01" }, { id: KSTK-2, status: stocked }, { id: KSTK-3, status: on-order, ordered_on: "2027-02-27" } ] }
+  - name: not now keeps it in stock and does not ask again tomorrow
+    now: 2027-03-02T07:00
+    inputs: { items: KSTK-1 }
+    records: { kitchen-stock: [ { title: Salt, quantity: 1, lowest: 2 } ] }
+    expect:
+      records: { kitchen-stock: [ { id: KSTK-1, status: stocked, asked_on: "2027-03-02", ordered_on: null } ] }

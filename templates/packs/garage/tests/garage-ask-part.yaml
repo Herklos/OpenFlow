@@ -1,0 +1,34 @@
+version: 1
+cases:
+  - name: an order with a supplier and a day
+    now: 2027-03-01T07:30
+    inputs: { part: PART-1 }
+    records: { garage-part: [ { title: Pads, quantity: 2 } ] }
+    nodes:
+      ask: { choice: ordered, fields: { supplier: Parts Co, expected_on: "2027-03-03" } }
+    expect:
+      path: [part, ask, again, update]
+      records: { garage-part: [ { id: PART-1, status: ordered, supplier: Parts Co, ordered_on: "2027-03-01", expected_on: "2027-03-03", asked_on: "" } ] }
+  - name: it came
+    now: 2027-03-01T07:30
+    inputs: { part: PART-1 }
+    records: { garage-part: [ { title: Clip, status: ordered, ordered_on: "2027-02-20", expected_on: "2027-02-25" } ] }
+    nodes: { ask: { choice: arrived } }
+    expect:
+      records: { garage-part: [ { id: PART-1, status: arrived, expected_on: "2027-02-25" } ] }
+  - name: not yet comes back the next day
+    now: 2027-03-01T07:30
+    inputs: { part: PART-1 }
+    records: { garage-part: [ { title: Pads, quantity: 2 } ] }
+    expect:
+      path: [again, later]
+      records: { garage-part: [ { id: PART-1, status: to-order, asked_on: "2027-03-01" } ] }
+  - name: an old answer does not order what came meanwhile
+    now: 2027-03-01T07:30
+    inputs: { part: PART-1 }
+    records: { garage-part: [ { title: Pads, quantity: 2 } ] }
+    nodes:
+      ask: { choice: ordered, fields: { supplier: Parts Co, expected_on: "2027-03-03" } }
+      again: { output: { id: PART-1, status: arrived, fields: {} } }
+    expect:
+      skipped: [later, update]

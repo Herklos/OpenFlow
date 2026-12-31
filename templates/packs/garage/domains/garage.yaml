@@ -2,7 +2,7 @@ version: 1
 title: Vehicle workshop
 description: Jobs, estimates agreed by the customer, parts and dates that come round.
 color: "#b45309"
-flows: [garage-intake, garage-estimate, garage-handover, garage-day, garage-due-date]
+flows: [garage-intake, garage-estimate, garage-handover, garage-day, garage-due-date, garage-ask-part, garage-ask-date]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: parts, width: half }, { screen: open }, { screen: agreed, width: half }, { screen: jobs } ] }
   - { id: jobs, type: records, title: Jobs, kind: garage-job, view: board }

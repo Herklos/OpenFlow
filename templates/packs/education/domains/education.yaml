@@ -2,7 +2,7 @@ version: 1
 title: Teaching
 description: Courses, lessons and marked work. The teacher decides.
 color: "#b45309"
-flows: [course-plan, course-lesson, course-exercises, course-mark, course-prepare, course-session-date, course-sessions]
+flows: [course-plan, course-lesson, course-exercises, course-mark, course-prepare, course-session-date, course-sessions, course-class]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: lessons } ] }
   - { id: courses, type: records, title: Courses, kind: course, view: board }

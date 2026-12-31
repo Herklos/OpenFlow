@@ -1,0 +1,17 @@
+version: 1
+cases:
+  - name: what was agreed is kept with the pupil
+    now: 2027-03-01T09:00
+    inputs: { pupil: PUPL-1 }
+    records: { pupil: [ { name: Mila Berg, status: enrolled } ], pupil-absence: [ { title: a, pupil: PUPL-1, "on": "2027-02-22" } ] }
+    nodes: { look: { choice: talked, fields: { note: The bus is late } } }
+    expect:
+      path: [absences, look, noted]
+      records: { pupil: [ { id: PUPL-1, status: enrolled } ] }
+  - name: nothing to do now
+    now: 2027-03-01T09:00
+    inputs: { pupil: PUPL-1 }
+    records: { pupil: [ { name: Mila Berg, status: enrolled } ], pupil-absence: [ { title: a, pupil: PUPL-1, "on": "2027-02-22" } ] }
+    nodes: { look: { choice: seen } }
+    expect:
+      skipped: [noted]

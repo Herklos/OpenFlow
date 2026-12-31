@@ -1,5 +1,5 @@
 name: garage
-version: "1.0.0"
+version: "1.0.1"
 title: Vehicle workshop
 description: Vehicles and their customers, jobs with photos of the damage, estimates agreed before work starts, parts to order and the dates that come round. You price, send and decide everything. Nothing is ordered or sent by these flows.
 field: garage

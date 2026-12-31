@@ -1,5 +1,5 @@
 name: transport
-version: "1.0.0"
+version: "1.0.1"
 title: Passenger transport
 description: Rides that people ask for, who drives them and in what, the sheet of each driver, and papers that run out. The office confirms every ride and answers the passenger; it says which driver and vehicle are free, and does not work out routes or prices.
 field: passenger transport

@@ -12,11 +12,12 @@ cases:
         - { title: e, pupil: PUPL-1, "on": "2027-03-01" }
         - { title: f, pupil: PUPL-2, "on": "2027-03-02" }
     nodes:
-      look: { choice: talked, fields: { note: The bus is always late } }
+      look: { run: true }
+      look.look: { choice: talked, fields: { note: The bus is always late } }
     expect:
-      path: [absences, look, noted]
+      path: [absences, look]
       outputs: { counted: 6 }
   - name: a quiet month asks nothing
     records: { pupil: [], pupil-absence: [] }
     expect:
-      skipped: [look, noted]
+      skipped: [look]

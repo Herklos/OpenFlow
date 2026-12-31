@@ -3,6 +3,8 @@ title: Draft a recall
 description: Draft the reminder for one patient whose recall is due. A person checks it is still wanted and sends it.
 inputs:
   patient: { type: string, title: Patient, kind: practice-patient, when: "record.status == 'active'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.patient }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: practice-patient, record: "{{ inputs.patient }}", required: true }
   draft:

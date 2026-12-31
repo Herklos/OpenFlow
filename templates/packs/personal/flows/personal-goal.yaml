@@ -1,0 +1,45 @@
+version: 1
+title: Review one goal
+description: Keep, pause, finish or drop it, and say the next step.
+inputs:
+  goal: { type: string, title: Goal, kind: goal, when: "record.status == 'active'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.goal }}", else: skip }
+nodes:
+  goal: { type: record, action: get, kind: goal, record: "{{ inputs.goal }}", required: true }
+  mark: { type: record, action: update, kind: goal, record: "{{ inputs.goal }}", fields: { reviewed_on: "{{ today() }}" } }
+  done: { type: record, action: find, kind: note, where: "record.goal == inputs.goal && record.status == 'done' && date(record.updated_at) >= add_days(today(), -7)" }
+  open: { type: record, action: find, kind: note, where: "record.goal == inputs.goal && (record.status == 'open' || record.status == 'inbox')", sort: due }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.goal.output.id }}: {{ nodes.goal.output.title }}{{ nodes.goal.output.fields.target ? ', by ' + nodes.goal.output.fields.target : '' }}
+      Why: {{ default(nodes.goal.output.fields.why, 'not written down') }}
+      Next step so far: {{ default(nodes.goal.output.fields.next_step, 'none') }}
+      Done this week: {{ default(join(pluck(nodes.done.output, 'title'), '; '), '') }}
+      Still open: {{ join(pluck(nodes.open.output, 'title'), '; ') }}
+
+      Keep it? Say the next thing you will actually do.
+    fields:
+      next_step: { type: string, title: Next step }
+    options:
+      - { id: keep, label: Keep, recommended: true }
+      - { id: pause, label: Pause }
+      - { id: done, label: Reached }
+      - { id: drop, label: Drop }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: goal, record: "{{ inputs.goal }}" }
+  update:
+    type: record
+    action: update
+    kind: goal
+    record: "{{ inputs.goal }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'pause' ? 'paused' : nodes.ask.output.choice == 'done' ? 'done' : nodes.ask.output.choice == 'drop' ? 'dropped' : null }}"
+      next_step: "{{ or(nodes.ask.output.fields.next_step, null) }}"
+edges:
+  - goal -> mark -> done -> open -> ask
+  - ask -> again
+  - { from: again, to: update, when: "output && output.status == 'active'" }
+outputs:
+  choice: nodes.ask.output.choice

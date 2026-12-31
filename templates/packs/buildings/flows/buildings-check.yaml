@@ -1,0 +1,73 @@
+version: 1
+title: Ask about one check
+description: Was it done, with its report file, or does it move? Faults found become a fault record. It is not done until its report file is in the project.
+inputs:
+  check: { type: string, title: Check, kind: building-check, when: "record.status == 'due'", required: true }
+  due: { type: string, title: Date it is asked about, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+# One question for each date.
+one_at_a_time: { key: "{{ inputs.check }} {{ inputs.due }}", else: skip }
+nodes:
+  check: { type: record, action: get, kind: building-check, record: "{{ inputs.check }}", required: true }
+  asset: { type: record, action: get, kind: building-equipment, record: "{{ nodes.check.output.fields.equipment }}" }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.check }} {{ nodes.check.output.title }}{{ nodes.check.output.fields.due_on && nodes.check.output.fields.due_on < today() ? ' (LATE)' : '' }}.
+      {{ nodes.asset.output.fields.location }} {{ nodes.asset.output.fields.contractor }}
+      {{ nodes.asset.output.fields.check_what }}
+    fields:
+      report: { type: string, title: "Report file (such as inbox/buildings/reports/lift-march.pdf)" }
+      note: { type: string, title: "Faults found, or why it did not happen", format: multiline }
+      move_to: { type: string, title: New date, format: date }
+    options:
+      - { id: done, label: "Done, nothing found", requires: [report] }
+      - { id: faults, label: "Done, faults found", requires: [report, note] }
+      - { id: moved, label: Another day, requires: [move_to] }
+      - { id: skipped, label: Not done, requires: [note] }
+      - { id: later, label: Not yet, recommended: true }
+  # One that was closed while the question was open is left alone, and so is a date changed meanwhile.
+  again: { type: record, action: get, kind: building-check, record: "{{ inputs.check }}" }
+  later: { type: record, action: update, kind: building-check, record: "{{ inputs.check }}", fields: { asked_on: "{{ today() }}" } }
+  # A path with no file behind it leaves the check open, and it is asked about again the next time.
+  reports: { type: file, action: list, glob: "{{ nodes.ask.output.fields.report }}" }
+  missing:
+    type: record
+    action: note
+    kind: building-check
+    record: "{{ inputs.check }}"
+    text: "Not marked done: there is no file {{ nodes.ask.output.fields.report }}."
+  update:
+    type: record
+    action: update
+    kind: building-check
+    record: "{{ inputs.check }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'moved' ? null : nodes.ask.output.choice }}"
+      done_on: "{{ nodes.ask.output.choice == 'done' || nodes.ask.output.choice == 'faults' ? today() : null }}"
+      report: "{{ nodes.ask.output.fields.report }}"
+      note: "{{ nodes.ask.output.fields.note }}"
+      due_on: "{{ nodes.ask.output.choice == 'moved' ? nodes.ask.output.fields.move_to : null }}"
+      asked_on: "{{ nodes.ask.output.choice == 'moved' ? '' : null }}"
+  fault:
+    type: record
+    action: create
+    kind: building-work
+    fields:
+      title: "Found at the check: {{ nodes.check.output.title }}"
+      equipment: "{{ nodes.check.output.fields.equipment }}"
+      location: "{{ nodes.asset.output.fields.location }}"
+      contractor: "{{ nodes.asset.output.fields.contractor }}"
+      respond_by: "{{ add_days(today(), 7) }}"
+    body: "{{ nodes.ask.output.fields.note }}"
+edges:
+  - check -> asset -> ask -> again
+  - { from: again, to: later, when: "output && output.status == 'due' && nodes.ask.output.choice == 'later'" }
+  - { from: again, to: reports, when: "output && output.status == 'due' && (nodes.ask.output.choice == 'done' || nodes.ask.output.choice == 'faults')" }
+  - { from: again, to: update, when: "output && output.status == 'due' && (nodes.ask.output.choice == 'skipped' || (nodes.ask.output.choice == 'moved' && output.fields.due_on == nodes.check.output.fields.due_on))" }
+  - { from: reports, to: missing, when: "len(output) == 0" }
+  - { from: reports, to: update, when: "len(output) > 0" }
+  - { from: update, to: fault, when: "nodes.ask.output.choice == 'faults'" }
+outputs:
+  check: inputs.check
+  choice: nodes.ask.output.choice
+  no_report: "nodes.missing.status == 'succeeded'"

@@ -20,7 +20,7 @@ import type { Action } from "./scheduler.ts"
 import { scopeOf, type Scope } from "./scope.ts"
 import { dropTrees, proposalsResult } from "./proposals/finish.ts"
 import { draw, isPicker, isProposing, variant } from "./proposals/units.ts"
-import { onceOnly, type Expanded } from "./state/once.ts"
+import { onceOnly, takenElsewhere, type Expanded } from "./state/once.ts"
 import { readKept } from "./state/store.ts"
 
 export function finishRun(host: Host, live: Live, status: "succeeded" | "failed" | "cancelled", error?: NodeError & { node?: string }, by?: string) {
@@ -72,7 +72,7 @@ function expand(host: Host, live: Live, node: FlowNode, now: string): Partial<Ex
     const needs = node.for_each.key === undefined ? undefined : dependencies(node.for_each, items, scope)
     const { when, once: key } = node.for_each
     const off = new Set(when === undefined ? [] : items.flatMap((item, index) => (truthy(evaluate(when, { ...scope, item, index })) ? [] : [index])))
-    const once = key === undefined ? undefined : onceOnly(host.options.root, live.fold.run.flow, node.id, live.id, node.for_each, items, needs, scope, off)
+    const once = key === undefined ? undefined : onceOnly(host.options.root, live.fold.run.flow, node.id, live.id, node.for_each, items, needs, scope, off, takenElsewhere(host.open(), live.fold.run.flow, node.id, live.id))
     const list: Partial<Expanded> & { items: Json[] } = once ?? { items, ...(needs ? { needs } : {}), ...(off.size ? { off: [...off] } : {}) }
     // Items already kept by this run stay in the list: `once` only leaves out what other runs finished.
     const previous = live.fold.nodes[node.id]!.previous

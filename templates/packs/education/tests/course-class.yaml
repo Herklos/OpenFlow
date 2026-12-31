@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: moved to another day
+    now: 2027-03-01T09:00
+    inputs: { class: SESS-1 }
+    records: { course-session: [ { title: French A2, "on": "2027-03-01" } ] }
+    nodes: { ask: { choice: moved, fields: { move_to: "2027-03-03" } } }
+    expect:
+      path: [class, mark, ask, again, update, log]
+      records: { course-session: [ { id: SESS-1, status: planned, "on": "2027-03-03" } ] }

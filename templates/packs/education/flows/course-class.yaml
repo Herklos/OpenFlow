@@ -1,0 +1,46 @@
+version: 1
+title: Ask about one class
+description: Was it held, cancelled with the reason, or moved to another day?
+inputs:
+  class: { type: string, title: Class, kind: course-session, when: "record.status == 'planned'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.class }}", else: skip }
+nodes:
+  class: { type: record, action: get, kind: course-session, record: "{{ inputs.class }}", required: true }
+  mark: { type: record, action: update, kind: course-session, record: "{{ inputs.class }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.class.output.id }} {{ nodes.class.output.title }}, on {{ day(nodes.class.output.fields.on) }}. Did it take place?
+    fields:
+      reason: { type: string, title: Why it was cancelled }
+      move_to: { type: string, title: New date, format: date }
+    options:
+      - { id: held, label: Held }
+      - { id: cancelled, label: Cancelled, requires: [reason] }
+      - { id: moved, label: Moved, requires: [move_to] }
+      - { id: later, label: Not sure yet, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: course-session, record: "{{ inputs.class }}" }
+  update:
+    type: record
+    action: update
+    kind: course-session
+    record: "{{ inputs.class }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'held' ? 'held' : nodes.ask.output.choice == 'cancelled' ? 'cancelled' : null }}"
+      reason: "{{ nodes.ask.output.choice == 'cancelled' ? nodes.ask.output.fields.reason : null }}"
+      "on": "{{ nodes.ask.output.choice == 'moved' && nodes.again.output.fields['on'] == nodes.class.output.fields['on'] ? nodes.ask.output.fields.move_to : null }}"
+  log:
+    type: record
+    action: note
+    kind: course-session
+    record: "{{ inputs.class }}"
+    text: "{{ nodes.ask.output.choice }} on {{ today() }}{{ nodes.ask.output.choice == 'moved' ? ', was ' + nodes.class.output.fields['on'] : '' }}."
+edges:
+  - class -> mark -> ask
+  - ask -> again
+  - { from: again, to: update, when: "output && output.status == 'planned'" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

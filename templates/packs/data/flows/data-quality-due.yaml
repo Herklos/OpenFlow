@@ -2,7 +2,8 @@ version: 1
 title: Check the datasets that are due
 description: Each weekday, check every dataset whose next check has come, going by its "Check every" field.
 triggers:
-  - { type: schedule, cron: "0 7 * * 1-5" }
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "0 7 * * 1-5", while_waiting: start }
 nodes:
   due:
     type: record
@@ -12,7 +13,7 @@ nodes:
   check:
     type: flow
     flow: data-quality
-    for_each: { items: nodes.due.output, max_parallel: 4, on_error: continue, once: "item.id + ' ' + default(item.fields.last_checked, 'never')" }
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.last_checked, 'never')" }
     inputs: { dataset: "{{ item.id }}" }
 edges:
   - due -> check

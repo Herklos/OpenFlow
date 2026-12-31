@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: a copy given up goes back on the shelf and is offered
+    now: 2027-03-01T09:00
+    inputs: { loan: LOAN-1 }
+    records: { library-title: [ { title: Emma, on_shelf: 0 } ], library-loan: [ { title: a, status: held, book: TTL-1, hold_until: "2027-02-20" } ] }
+    nodes: { ask: { choice: release }, offer: { output: { offered: null } } }
+    expect:
+      path: [loan, mark, ask, again, update, shelve, offer]
+      records: { library-loan: [ { id: LOAN-1, status: cancelled } ], library-title: [ { id: TTL-1, on_shelf: 1 } ] }
+  - name: held longer
+    now: 2027-03-01T09:00
+    inputs: { loan: LOAN-1 }
+    records: { library-title: [ { title: Emma, on_shelf: 0 } ], library-loan: [ { title: a, status: held, book: TTL-1, hold_until: "2027-02-20" } ] }
+    nodes: { ask: { choice: keep, fields: { keep_until: "2027-03-09" } } }
+    expect:
+      path: [ask, again, update]
+      records: { library-loan: [ { id: LOAN-1, status: held, hold_until: "2027-03-09" } ], library-title: [ { id: TTL-1, on_shelf: 0 } ] }

@@ -5,6 +5,8 @@ inputs:
   keep: { type: string, title: Contact, kind: contact, required: true }
   other: { type: string, title: The other contact, kind: contact, required: true }
   same: { type: string, title: What they share, default: "" }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.keep }} {{ inputs.other }}", else: skip }
 nodes:
   first: { type: record, action: get, kind: contact, record: "{{ inputs.keep }}" }
   second: { type: record, action: get, kind: contact, record: "{{ inputs.other }}" }

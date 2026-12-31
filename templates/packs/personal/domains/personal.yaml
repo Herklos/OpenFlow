@@ -2,7 +2,7 @@ version: 1
 title: Personal
 description: Your goals, notes and plans. You decide.
 color: "#be185d"
-flows: [personal-weekly-review, personal-sort-notes, personal-trip, personal-compare]
+flows: [personal-weekly-review, personal-goal, personal-sort-notes, personal-trip, personal-compare]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: goals } ] }
   - { id: goals, type: records, title: Goals, kind: goal, view: board }

@@ -2,7 +2,7 @@ version: 1
 title: Chores and upkeep that are due
 description: Each day, ask who did the chores and upkeep that are due. A repeating chore is asked about two days ahead, so it can be done early. It ends quietly when nothing is due.
 triggers:
-  - { type: schedule, every: 1d }
+  - { type: schedule, every: 1d, while_waiting: start }
 nodes:
   due:
     type: record
@@ -10,46 +10,13 @@ nodes:
     kind: household-task
     where: "record.status == 'active' && record.next_on && !record.first_on && record.next_on <= add_days(today(), record.series ? 2 : 0) && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
     sort: next_on
-  mark:
-    type: record
-    action: update
-    kind: household-task
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    fields: { asked_on: "{{ today() }}" }
+  # `once` leaves out what was answered; the called flow is not started while its question about the same record is open.
   ask:
-    type: human
-    for_each: { items: nodes.due.output, max_parallel: 20 }
-    assignee: "{{ or(item.fields.who, 'anyone') }}"
-    prompt: |
-      {{ item.id }} {{ item.title }}, due {{ day(item.fields.next_on) }}{{ item.fields.who ? ', turn of ' + item.fields.who : '' }}.
-    fields:
-      by: { type: string, title: Who did it, default: "{{ item.fields.who }}" }
-      move_to: { type: string, title: New date, format: date }
-    options:
-      - { id: done, label: Done }
-      - { id: moved, label: Do it another day, requires: [move_to] }
-      - { id: later, label: Not yet, recommended: true }
-  update:
-    type: record
-    action: update
-    kind: household-task
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    fields:
-      status: "{{ nodes.ask.output[index].choice == 'done' && !item.fields.every_days ? 'finished' : null }}"
-      last_done: "{{ nodes.ask.output[index].choice == 'done' ? today() : null }}"
-      next_on: "{{ nodes.ask.output[index].choice == 'moved' ? nodes.ask.output[index].fields.move_to : nodes.ask.output[index].choice == 'done' && item.fields.every_days ? add_days(today(), item.fields.every_days) : null }}"
-      who: "{{ nodes.ask.output[index].choice == 'done' && item.fields.turns && item.fields.who ? first(split(replace(item.fields.turns, ', ', ','), ',')) : null }}"
-      turns: "{{ nodes.ask.output[index].choice == 'done' && item.fields.turns && item.fields.who ? join(concat(slice(split(replace(item.fields.turns, ', ', ','), ','), 1), [item.fields.who]), ', ') : null }}"
-  log:
-    type: record
-    action: note
-    kind: household-task
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    text: "{{ nodes.ask.output[index].choice }} on {{ today() }} {{ nodes.ask.output[index].fields.by ? 'by ' + nodes.ask.output[index].fields.by : '' }}"
+    type: flow
+    flow: household-chore
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.next_on + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { chore: "{{ item.id }}" }
 edges:
-  - due -> mark -> ask -> update -> log
+  - due -> ask
 outputs:
   asked: len(nodes.due.output)

@@ -1,0 +1,44 @@
+version: 1
+title: Ask about one part
+description: Is it ordered, has it come, or is it not needed? You order from the supplier yourself.
+inputs:
+  part: { type: string, title: Part, kind: garage-part, when: "record.status == 'to-order' || record.status == 'ordered'", required: true }
+  expected: { type: string, title: Day it is expected, format: date, default: "", description: Filled in by the daily question. Leave it empty }
+# One question for the order, and one for each day it is expected.
+one_at_a_time: { key: "{{ inputs.part }} {{ inputs.expected }}", else: skip }
+nodes:
+  part: { type: record, action: get, kind: garage-part, record: "{{ inputs.part }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.part }} {{ nodes.part.output.title }}, {{ nodes.part.output.fields.quantity }} off{{ nodes.part.output.fields.supplier ? ', from ' + nodes.part.output.fields.supplier : '' }}.
+      {{ nodes.part.output.status == 'ordered' ? 'Ordered ' + day(nodes.part.output.fields.ordered_on) + ', expected ' + day(nodes.part.output.fields.expected_on) + '. Has it come?' : 'Not ordered yet. Order it from your supplier, then say so here.' }}
+    fields:
+      supplier: { type: string, title: Supplier, default: "{{ nodes.part.output.fields.supplier }}" }
+      expected_on: { type: string, title: Expected on, format: date }
+    options:
+      - { id: ordered, label: I ordered it, when: "nodes.part.output.status == 'to-order'", requires: [supplier, expected_on] }
+      - { id: arrived, label: It is here }
+      - { id: moved, label: Coming later, when: "nodes.part.output.status == 'ordered'", requires: [expected_on] }
+      - { id: cancelled, label: Not needed }
+      - { id: later, label: Not yet, recommended: true }
+  # One that came or was cancelled while the question was open is left alone, and so is a newer order or day.
+  again: { type: record, action: get, kind: garage-part, record: "{{ inputs.part }}" }
+  later: { type: record, action: update, kind: garage-part, record: "{{ inputs.part }}", fields: { asked_on: "{{ today() }}" } }
+  update:
+    type: record
+    action: update
+    kind: garage-part
+    record: "{{ inputs.part }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'moved' ? 'ordered' : nodes.ask.output.choice }}"
+      supplier: "{{ nodes.ask.output.fields.supplier }}"
+      expected_on: "{{ nodes.ask.output.fields.expected_on }}"
+      ordered_on: "{{ nodes.ask.output.choice == 'ordered' ? today() : null }}"
+      asked_on: "{{ nodes.ask.output.choice == 'ordered' || nodes.ask.output.choice == 'moved' ? '' : today() }}"
+edges:
+  - part -> ask -> again
+  - { from: again, to: later, when: "output && nodes.ask.output.choice == 'later'" }
+  - { from: again, to: update, when: "output && (output.status == 'to-order' || output.status == 'ordered') && (nodes.ask.output.choice == 'arrived' || nodes.ask.output.choice == 'cancelled' || (nodes.ask.output.choice != 'later' && output.status == nodes.part.output.status && output.fields.expected_on == nodes.part.output.fields.expected_on))" }
+outputs:
+  choice: nodes.ask.output.choice

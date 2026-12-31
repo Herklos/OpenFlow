@@ -4,6 +4,9 @@ import { evaluate } from "../../def/index.ts"
 import { canonical } from "../../def/functions/index.ts"
 import type { ForEach, Json } from "../../types.ts"
 import { itemLabel, itemName } from "../items/label.ts"
+import type { Live } from "../live.ts"
+import { TERMINAL } from "../fold.ts"
+import { exhaustedUnit } from "../scheduler.ts"
 import type { Scope } from "../scope.ts"
 import { doneElsewhere } from "./store.ts"
 
@@ -14,8 +17,23 @@ const keyOf = (value: Json) => {
   return text.length <= 200 ? text : `sha256:${createHash("sha256").update(text).digest("hex")}`
 }
 
-/** `needs` holds indices into `items`; a need that was left out is already met. Throws on an item without a value. */
-export function onceOnly(root: string, flow: string, node: string, run: string, each: ForEach, items: Json[], needs: number[][] | undefined, scope: Scope, off: Set<number>): Expanded {
+/** The items of `node` that other runs of the flow have taken and not ended: at work, asked about, to be tried again, or still to come. */
+export function takenElsewhere(open: Iterable<Live>, flow: string, node: string, run: string): Set<string> {
+  const keys = new Set<string>()
+  for (const { id, fold } of open) {
+    const meta = fold.nodes[node]
+    const asked = fold.run.def.nodes.find((n) => n.id === node)
+    if (id === run || fold.run.flow !== flow || TERMINAL.has(fold.run.status) || !meta?.active || !asked) continue
+    meta.once?.forEach((key, i) => {
+      const unit = meta.units[String(i)]
+      if (key && !(unit && (unit.state === "done" || exhaustedUnit(asked, unit)))) keys.add(key)
+    })
+  }
+  return keys
+}
+
+/** `needs` holds indices into `items`; a need that an earlier run finished is met, and what needs an item of a run at work waits with it. Throws on an item without a value. */
+export function onceOnly(root: string, flow: string, node: string, run: string, each: ForEach, items: Json[], needs: number[][] | undefined, scope: Scope, off: Set<number>, elsewhere: Set<string>): Expanded {
   const done = doneElsewhere(root, flow, node, run)
   const keys = items.map((item, index) => {
     const value = evaluate(each.once!, Object.assign({ ...scope }, { item, index }))
@@ -24,9 +42,15 @@ export function onceOnly(root: string, flow: string, node: string, run: string, 
     if (value === null || value === "") throw new Error(`for_each.once of ${itemLabel(index, itemName(each, item, index, scope))} is empty: ${each.once}`)
     return keyOf(value)
   })
+  const held = new Set(keys.flatMap((key, i) => (!off.has(i) && !done.has(key) && elsewhere.has(key) ? [i] : [])))
+  for (let size = -1; needs && size !== held.size;) {
+    size = held.size
+    needs.forEach((list, i) => { if (list.some((j) => held.has(j))) held.add(i) })
+  }
   const kept: number[] = []
   const taken = new Set<string>()
   keys.forEach((key, i) => {
+    if (held.has(i)) return
     if (!off.has(i)) {
       if (done.has(key) || taken.has(key)) return
       taken.add(key)

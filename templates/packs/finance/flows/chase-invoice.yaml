@@ -3,6 +3,8 @@ title: Remind one customer
 description: Draft a reminder for one late invoice. A person sends it, or not.
 inputs:
   invoice: { type: string, title: Invoice, kind: invoice, when: "record.status == 'sent'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.invoice }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: invoice, record: "{{ inputs.invoice }}", required: true }
   draft:
@@ -42,7 +44,7 @@ nodes:
     action: update
     kind: invoice
     record: "{{ inputs.invoice }}"
-    fields: { reminders: "{{ default(nodes.get.output.fields.reminders, 0) + 1 }}" }
+    add: { reminders: 1 }
 edges:
   - { from: get, to: draft, when: "output.status == 'sent'" }
   - draft -> mark -> send

@@ -2,7 +2,7 @@ version: 1
 title: Due loans, old holds and waiting readers
 description: Each morning, draft reminders for loans due within two days or late, ask about held copies nobody collected, and offer free copies to readers who wait. It sends nothing.
 triggers:
-  - { type: schedule, cron: "0 8 * * *" }
+  - { type: schedule, cron: "0 8 * * *", while_waiting: start }
 nodes:
   due:
     type: record
@@ -10,85 +10,36 @@ nodes:
     kind: library-loan
     where: "record.status == 'out' && record.due_on && record.due_on <= add_days(today(), 2) && (!record.asked_on || record.asked_on <= add_days(today(), -3)) && (!record.reminded_on || (record.reminded_on < record.due_on && record.due_on < today()) || record.reminded_on <= add_days(today(), -7))"
     sort: due_on
-  mark: { type: record, action: update, kind: library-loan, record: "{{ item.id }}", for_each: { items: nodes.due.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
-  people: { type: record, action: find, kind: contact, for_each: { items: nodes.due.output, max_parallel: 1 }, where: "record.id == item.fields.borrower" }
-  books: { type: record, action: find, kind: library-title, for_each: { items: nodes.due.output, max_parallel: 1 }, where: "record.id == item.fields.book" }
-  queue: { type: record, action: find, kind: library-loan, for_each: { items: nodes.due.output, max_parallel: 1 }, where: "record.status == 'waiting' && record.book == item.fields.book" }
-  draft: { type: set, for_each: { items: nodes.due.output, max_parallel: 1 }, values: { text: "Dear {{ or(nodes.people.output[index][0].title, 'reader') }},\n\n\"{{ nodes.books.output[index][0].title }}\" {{ item.fields.due_on < today() ? 'was' : 'is' }} due back on {{ day(item.fields.due_on) }}." } }
+  # `once` leaves out what was answered; the called flow is not started while its question about the same record is open.
   remind:
-    type: human
-    for_each: { items: nodes.due.output, max_parallel: 20 }
-    prompt: |
-      {{ item.id }}: "{{ nodes.books.output[index][0].title }}" lent to {{ or(nodes.people.output[index][0].title, 'an unknown borrower') }}, due {{ day(item.fields.due_on) }}{{ item.fields.due_on < today() ? ', ' + days_between(item.fields.due_on, today()) + ' days late' : '' }}.
-      {{ or(nodes.people.output[index][0].fields.email, nodes.people.output[index][0].fields.phone, 'NO email or phone on the contact') }}
-      {{ len(nodes.queue.output[index]) > 0 ? 'Someone is waiting for this title.' : '' }}
-      If it is back already, leave this and run "A copy comes back".
-
-      Draft, not sent:
-      {{ nodes.draft.output[index].text }}
-    fields:
-      message: { type: string, title: Message as you sent it, format: multiline, personal: true, default: "{{ nodes.draft.output[index].text }}" }
-      new_due: { type: string, title: New due date, format: date }
-    options:
-      - { id: sent, label: I sent it, requires: [message] }
-      - { id: renewed, label: Renew the loan, requires: [new_due], when: "len(nodes.queue.output[index]) == 0" }
-      - { id: later, label: Not now, recommended: true }
-  reminded:
-    type: record
-    action: update
-    kind: library-loan
-    record: "{{ item.id }}"
-    for_each: { items: nodes.due.output, max_parallel: 1 }
-    fields:
-      reminded_on: "{{ nodes.remind.output[index].choice == 'sent' ? today() : null }}"
-      due_on: "{{ nodes.remind.output[index].choice == 'renewed' ? nodes.remind.output[index].fields.new_due : null }}"
+    type: flow
+    flow: library-remind
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.due_on + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { loan: "{{ item.id }}" }
   lapsed:
     type: record
     action: find
     kind: library-loan
     where: "record.status == 'held' && record.hold_until && record.hold_until < today() && (!record.asked_on || record.asked_on <= add_days(today(), -2))"
     sort: hold_until
-  seen: { type: record, action: update, kind: library-loan, record: "{{ item.id }}", for_each: { items: nodes.lapsed.output, max_parallel: 1 }, fields: { asked_on: "{{ today() }}" } }
   held:
-    type: human
-    for_each: { items: nodes.lapsed.output, max_parallel: 20 }
-    prompt: |
-      {{ item.id }} {{ item.title }}: held until {{ day(item.fields.hold_until) }} and not collected.
-      If they have it, use "Lend a title" instead.
-    fields:
-      keep_until: { type: string, title: Hold until, format: date }
-    options:
-      - { id: release, label: Give up the hold }
-      - { id: keep, label: Hold it longer, requires: [keep_until] }
-      - { id: later, label: Ask me again, recommended: true }
-  decided:
-    type: record
-    action: update
-    kind: library-loan
-    record: "{{ item.id }}"
-    for_each: { items: nodes.lapsed.output, max_parallel: 1 }
-    fields:
-      status: "{{ nodes.held.output[index].choice == 'release' ? 'cancelled' : null }}"
-      closed_on: "{{ nodes.held.output[index].choice == 'release' ? today() : null }}"
-      hold_until: "{{ nodes.held.output[index].choice == 'keep' ? nodes.held.output[index].fields.keep_until : null }}"
-  shelve:
-    type: record
-    action: update
-    kind: library-title
-    record: "{{ item.fields.book }}"
-    for_each: { items: nodes.lapsed.output, max_parallel: 1, when: "nodes.held.output[index].choice == 'release'" }
-    add: { on_shelf: 1 }
-  # After the holds are dealt with, so a copy given up today is offered today. The holds do not wait for reminders.
+    type: flow
+    flow: library-hold
+    for_each: { items: nodes.lapsed.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.hold_until + ' ' + default(item.fields.asked_on, 'never')" }
+    inputs: { loan: "{{ item.id }}" }
+  # Copies on the shelf; one given up by an answer is offered by library-hold. library-return sets the copy aside before
+  # it asks, so the next morning does not offer it again.
   waiting: { type: record, action: find, kind: library-loan, where: "record.status == 'waiting'" }
   free: { type: record, action: find, kind: library-title, where: "record.on_shelf > 0 && record.id in pluck(nodes.waiting.output, 'fields.book')" }
   offer:
     type: flow
     flow: library-return
-    for_each: { items: nodes.free.output, max_parallel: 20, allow_failed: true }
+    for_each: { items: nodes.free.output, max_parallel: 100, allow_failed: true }
     inputs: { book: "{{ item.id }}" }
 edges:
-  - due -> mark -> people -> books -> queue -> draft -> remind -> reminded
-  - lapsed -> seen -> held -> decided -> shelve -> waiting -> free -> offer
+  - due -> remind
+  - lapsed -> held
+  - waiting -> free -> offer
 outputs:
   reminders: len(nodes.due.output)
   uncollected: len(nodes.lapsed.output)

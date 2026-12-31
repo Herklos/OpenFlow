@@ -28,9 +28,8 @@ nodes:
     where: "record.status == 'open' && record.look_on && record.look_on <= today() && !(record.project in pluck(nodes.resting.output, 'id'))"
     sort: look_on
     limit: 1000
-  # `once` leaves out what was answered for this date. While a question is still open, the called flow is not
-  # started again for the same record and date (one_at_a_time, else: skip). The date is given along, because a
-  # skipped start counts as finished for `once`: without it, a date changed meanwhile would never be asked about.
+  # `once` leaves out what was answered for this date, and what is still being asked for it. The date is given along,
+  # so that a date changed meanwhile is a question of its own (one_at_a_time of the called flow).
   ask_task:
     type: flow
     flow: project-late-task

@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: a monthly bill moves on, and its new date may be asked about at once
+    now: 2027-03-01T09:00
+    inputs: { bill: BILL-1 }
+    records: { household-bill: [ { title: Rent, amount: 500, due_on: "2027-03-02", repeats: monthly } ] }
+    nodes: { ask: { choice: paid, fields: { next_due: "2027-04-02" } } }
+    expect:
+      path: [bill, mark, ask, again, update, log]
+      records: { household-bill: [ { id: BILL-1, status: to-pay, due_on: "2027-04-02", asked_on: "2027-02-26" } ] }
+  - name: not yet keeps it
+    now: 2027-03-01T09:00
+    inputs: { bill: BILL-1 }
+    records: { household-bill: [ { title: Repair, amount: 80, due_on: "2027-03-02" } ] }
+    nodes: { ask: { choice: later } }
+    expect:
+      path: [bill, mark, ask, again, update, log]
+      records: { household-bill: [ { id: BILL-1, status: to-pay, due_on: "2027-03-02", asked_on: "2027-03-01" } ] }

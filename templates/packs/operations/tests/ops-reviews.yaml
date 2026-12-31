@@ -7,7 +7,7 @@ cases:
     nodes:
       review: { output: { choice: later } }
     expect:
-      path: [due, review, dates, mark]
+      path: [due, review, mark, repeating]
       outputs: { due: 1 }
   - name: an open review date is asked about
     now: 2026-03-02T09:00

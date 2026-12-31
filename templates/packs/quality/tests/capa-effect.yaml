@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: it worked
+    now: 2027-03-10T09:00
+    inputs: { action: CAPA-1 }
+    records: { corrective-action: [ { title: Gauge, status: done, check_on: "2027-03-01" } ] }
+    nodes: { ask: { choice: effective, fields: { seen: No burrs in 3 lots } } }
+    expect:
+      path: [action, ask, again, verdict, log]
+      records: { corrective-action: [ { id: CAPA-1, status: effective } ] }
+  - name: too early to say is asked again after a week
+    now: 2027-03-10T09:00
+    inputs: { action: CAPA-1 }
+    records: { corrective-action: [ { title: Gauge, status: done, check_on: "2027-03-01" } ] }
+    expect:
+      records: { corrective-action: [ { id: CAPA-1, status: done, asked_on: "2027-03-10" } ] }
+  - name: one that was opened again meanwhile is left alone
+    now: 2027-03-10T09:00
+    inputs: { action: CAPA-1 }
+    records: { corrective-action: [ { title: Gauge, status: done, check_on: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: effective, fields: { seen: No burrs in 3 lots } }
+      again: { output: { id: CAPA-1, status: open, fields: {} } }
+    expect:
+      skipped: [verdict, log]

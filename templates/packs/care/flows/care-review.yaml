@@ -3,6 +3,8 @@ title: Talk over the visits
 description: Show what is agreed with a person, what carers saw and which visits were missed in the last half year. You talk with the person and write down what is agreed now.
 inputs:
   person: { type: string, title: Person, kind: care-person, when: "record.status == 'active'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.person }}", else: skip }
 nodes:
   person: { type: record, action: get, kind: care-person, record: "{{ inputs.person }}", required: true }
   visits: { type: record, action: find, kind: care-visit, where: "record.person == inputs.person && (record.changes || record.status == 'missed') && record.at >= add_days(today(), -182)", sort: at, limit: 200 }

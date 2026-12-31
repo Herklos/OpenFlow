@@ -1,0 +1,40 @@
+version: 1
+title: Order from one supplier
+description: Propose one order of what is low. You send the order yourself, then say so.
+inputs:
+  supplier: { type: string, title: Supplier, default: "" }
+  items: { type: string, title: "What to order (KSTK-1 KSTK-4)", required: true }
+# One open order for each supplier.
+one_at_a_time: { key: "from {{ inputs.supplier }}", else: skip }
+# To send an approved order by itself, add a `tool` or `http` node before `again`.
+nodes:
+  low: { type: record, action: find, kind: kitchen-stock, where: "record.status == 'stocked' && record.id in split(inputs.items, ' ')", limit: 1000 }
+  ask:
+    type: human
+    prompt: |
+      Order from {{ or(inputs.supplier, 'no supplier named') }}. What is left:
+      {{ lines(nodes.low.output, '{id} {title}: left {fields.quantity|not counted} {fields.unit}, usual order {fields.order_quantity|not set}') }}
+      Edit the order, send it yourself, then say so.
+    fields:
+      message: { type: string, title: The order, format: multiline, default: "{{ lines(nodes.low.output, '{title}: {fields.order_quantity|how many?} {fields.unit}') }}" }
+    options:
+      - { id: sent, label: I sent this order, requires: [message] }
+      - { id: later, label: Not now, recommended: true }
+  # What was ordered or dropped while the question was open is left alone.
+  again: { type: record, action: find, kind: kitchen-stock, where: "record.status == 'stocked' && record.id in pluck(nodes.low.output, 'id')", limit: 1000 }
+  update:
+    type: record
+    action: update
+    kind: kitchen-stock
+    record: "{{ item.id }}"
+    for_each: { items: nodes.again.output, max_parallel: 1 }
+    fields:
+      status: "{{ nodes.ask.output.choice == 'sent' ? 'on-order' : null }}"
+      ordered: "{{ nodes.ask.output.choice == 'sent' ? item.fields.order_quantity : null }}"
+      ordered_on: "{{ nodes.ask.output.choice == 'sent' ? today() : null }}"
+      asked_on: "{{ today() }}"
+edges:
+  - { from: low, to: ask, when: "len(output) > 0" }
+  - ask -> again -> update
+outputs:
+  choice: nodes.ask.output.choice

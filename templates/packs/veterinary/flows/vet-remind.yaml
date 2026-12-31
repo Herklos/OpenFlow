@@ -1,0 +1,56 @@
+version: 1
+title: Remind one owner
+description: Drafts a reminder for one vaccination or check. You send it yourself. An animal that is no longer a patient is left out.
+inputs:
+  due: { type: string, title: Due, kind: vet-due, when: "record.status == 'due'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.due }}", else: skip }
+nodes:
+  due: { type: record, action: get, kind: vet-due, record: "{{ inputs.due }}", required: true }
+  mark: { type: record, action: update, kind: vet-due, record: "{{ inputs.due }}", fields: { asked_on: "{{ today() }}" } }
+  pet: { type: record, action: get, kind: vet-patient, record: "{{ nodes.due.output.fields.patient }}" }
+  owner: { type: record, action: get, kind: contact, record: "{{ nodes.pet.output.fields.owner }}" }
+  draft: { type: set, values: { text: "Dear {{ or(nodes.owner.output.title, 'owner') }},\n\n{{ or(nodes.pet.output.title, 'Your animal') }} {{ nodes.due.output.fields.due_on < today() ? 'was' : 'is' }} due on {{ day(nodes.due.output.fields.due_on) }} for: {{ or(nodes.due.output.fields.what, nodes.due.output.title) }}.\nPlease contact us to book a time." } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.due.output.id }}: {{ or(nodes.due.output.fields.what, nodes.due.output.title) }} for {{ or(nodes.pet.output.title, 'an animal not recorded') }}, {{ nodes.due.output.fields.due_on < today() ? 'was due' : 'due' }} {{ day(nodes.due.output.fields.due_on) }}.
+      Owner: {{ or(nodes.owner.output.title, 'NOT RECORDED') }}, {{ or(nodes.owner.output.fields.email, nodes.owner.output.fields.phone, 'no email or phone') }}
+      {{ nodes.due.output.fields.reminded_on ? 'A reminder was sent on ' + day(nodes.due.output.fields.reminded_on) + '.' : '' }}
+
+      Draft, not sent:
+      {{ nodes.draft.output.text }}
+    fields:
+      message: { type: string, title: Message as you sent it, format: multiline, personal: true, default: "{{ nodes.draft.output.text }}" }
+      done_on: { type: string, title: Done on, format: date }
+    options:
+      - { id: sent, label: I sent it, requires: [message] }
+      - { id: done, label: It is done already, requires: [done_on] }
+      - { id: stopped, label: The owner does not want it }
+      - { id: later, label: Not now, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: vet-due, record: "{{ inputs.due }}" }
+  update:
+    type: record
+    action: update
+    kind: vet-due
+    record: "{{ inputs.due }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'done' ? 'done' : nodes.ask.output.choice == 'stopped' ? 'stopped' : null }}"
+      done_on: "{{ nodes.ask.output.choice == 'done' ? nodes.ask.output.fields.done_on : null }}"
+      reminded_on: "{{ nodes.ask.output.choice == 'sent' ? today() : null }}"
+  log:
+    type: record
+    action: note
+    kind: vet-due
+    record: "{{ inputs.due }}"
+    text: "Reminder sent: {{ nodes.ask.output.fields.message }}"
+edges:
+  - due -> mark -> pet
+  - { from: pet, to: owner, when: "output.status != 'gone'" }
+  - owner -> draft -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status == 'due'" }
+  - { from: update, to: log, when: "nodes.ask.output.choice == 'sent'" }
+outputs:
+  choice: nodes.ask.output.choice

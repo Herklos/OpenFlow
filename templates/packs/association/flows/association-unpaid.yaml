@@ -1,0 +1,47 @@
+version: 1
+title: Ask about one unpaid fee
+description: Shows a reminder written out. You send it yourself, or say the fee was paid or is not to be paid.
+inputs:
+  fee: { type: string, title: Fee, kind: association-fee, when: "record.status == 'due'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.fee }}", else: skip }
+nodes:
+  fee: { type: record, action: get, kind: association-fee, record: "{{ inputs.fee }}", required: true }
+  mark: { type: record, action: update, kind: association-fee, record: "{{ inputs.fee }}", fields: { asked_on: "{{ today() }}" } }
+  member: { type: record, action: get, kind: association-member, record: "{{ nodes.fee.output.fields.member }}" }
+  # To send a reminder by itself after your yes, add a `tool` node that mails `message` to the member after `ask`.
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.fee.output.id }} {{ nodes.fee.output.title }}: {{ or(money(nodes.fee.output.fields.amount, 'EUR'), 'no amount recorded') }}, due {{ day(nodes.fee.output.fields.due_on) }}.
+      To: {{ or(nodes.member.output.fields.email, nodes.member.output.fields.phone, 'no email or phone on record') }}
+      {{ nodes.fee.output.fields.reminders ? 'Reminders already sent: ' + nodes.fee.output.fields.reminders + ', last on ' + day(nodes.fee.output.fields.reminded_on) + '.' : '' }}
+      Reminder to send:
+      Hello {{ or(nodes.member.output.title, '') }}, our records show your fee of {{ or(money(nodes.fee.output.fields.amount, 'EUR'), '?') }}, due {{ day(nodes.fee.output.fields.due_on) }}, as not yet paid. If you have paid it, please tell us. Thank you.
+    fields:
+      paid_on: { type: string, title: Paid on, format: date, default: "{{ today() }}" }
+      reason: { type: string, title: Why it is not to be paid }
+    options:
+      - { id: sent, label: I sent the reminder }
+      - { id: paid, label: It was paid, requires: [paid_on] }
+      - { id: waived, label: Not to be paid, requires: [reason] }
+      - { id: later, label: Nothing now, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: association-fee, record: "{{ inputs.fee }}" }
+  update:
+    type: record
+    action: update
+    kind: association-fee
+    record: "{{ inputs.fee }}"
+    add: { reminders: "{{ nodes.ask.output.choice == 'sent' ? 1 : null }}" }
+    fields:
+      status: "{{ nodes.ask.output.choice == 'paid' ? 'paid' : nodes.ask.output.choice == 'waived' ? 'waived' : null }}"
+      paid_on: "{{ nodes.ask.output.choice == 'paid' ? nodes.ask.output.fields.paid_on : null }}"
+      reason: "{{ nodes.ask.output.choice == 'waived' ? nodes.ask.output.fields.reason : null }}"
+      reminded_on: "{{ nodes.ask.output.choice == 'sent' ? today() : null }}"
+edges:
+  - fee -> member -> mark -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status == 'due'" }
+outputs:
+  choice: nodes.ask.output.choice

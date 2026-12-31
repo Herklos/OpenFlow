@@ -1,0 +1,33 @@
+version: 1
+title: Ask for one agenda
+description: A meeting that comes up has no agenda. Write it, or leave it for now.
+inputs:
+  meeting: { type: string, title: Meeting, kind: association-meeting, when: "record.status == 'planned'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.meeting }}", else: skip }
+nodes:
+  meeting: { type: record, action: get, kind: association-meeting, record: "{{ inputs.meeting }}", required: true }
+  mark: { type: record, action: update, kind: association-meeting, record: "{{ inputs.meeting }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.meeting.output.id }} {{ nodes.meeting.output.title }} is on {{ day(nodes.meeting.output.fields.on) }} and has no agenda.
+    fields:
+      agenda: { type: string, title: Agenda, format: multiline }
+    options:
+      - { id: save, label: Save the agenda, requires: [agenda] }
+      - { id: later, label: Not yet, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: association-meeting, record: "{{ inputs.meeting }}" }
+  update:
+    type: record
+    action: update
+    kind: association-meeting
+    record: "{{ inputs.meeting }}"
+    body: "{{ nodes.ask.output.fields.agenda }}"
+edges:
+  - meeting -> mark -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status == 'planned' && !output.body" }
+outputs:
+  choice: nodes.ask.output.choice

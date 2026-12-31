@@ -180,8 +180,9 @@ Found by the same work and still open:
 | Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
 | A flow cannot read what a run cost, and `openflow test` starts no triggers | A line of flows cannot stop itself at a price, and can only be tried with a host |
 | `build-task` gives the same outputs for work that was rejected and work that got stuck, and a called flow that fails gives only its error | The `development` pack says "rejected, or stuck" on the task, and works out the branch from the id of the run |
+| `compliance-watch` marks new gaps in the same run that asks about the whole list | While nobody answers, new gaps and expired exceptions are not marked |
+| The question of `course-prepare` closes just after the next morning's start | An unanswered list holds back that start |
 | A pack can not say that it needs a flow | `development` needs `build-task`, and says so in its description and in an error of `validate` |
-| A start skipped by `one_at_a_time` counts as done for `once` | Cancel the run that asked, and nobody is asked again for that date |
 | A flow test can not change a record between a question and its answer | What happens to an answer that comes too late is tried with a host |
 
 ## The plan by area

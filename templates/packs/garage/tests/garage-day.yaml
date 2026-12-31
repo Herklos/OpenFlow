@@ -1,36 +1,13 @@
 version: 1
 cases:
-  - name: parts are ordered and a visit booked
+  - name: parts to order or overdue and dates within 30 days are asked about
     now: 2027-03-01T07:30
     records:
-      vehicle: [ { registration: AB1, customer: Kim } ]
-      garage-part: [ { title: Pads for JOB-1, quantity: 2 }, { title: Clip, status: ordered, ordered_on: "2027-02-20", expected_on: "2027-02-25" } ]
-      vehicle-date: [ { title: AB1 inspection, vehicle: VEH-1, type: inspection, due_on: "2027-03-20" }, { title: AB1 service, vehicle: VEH-1, due_on: "2027-03-05" } ]
-    nodes:
-      part: { choice: arrived }
-      visit: { choice: booked, fields: { booked_on: "2027-03-04" } }
+      garage-part: [ { title: Pads for JOB-1, quantity: 2 }, { title: Clip, status: ordered, ordered_on: "2027-02-20", expected_on: "2027-02-25" }, { title: Asked today, asked_on: "2027-03-01" } ]
+      vehicle-date: [ { title: AB1 inspection, type: inspection, due_on: "2027-03-20" }, { title: Booked and past, status: booked, due_on: "2027-03-05", booked_on: "2027-02-27" } ]
     expect:
-      path: [parts, dates, cars, mark_parts, part, set_part]
-      records:
-        garage-part: [ { id: PART-1, status: arrived }, { id: PART-2, status: arrived } ]
-        vehicle-date: [ { id: VDUE-1, status: booked, booked_on: "2027-03-04" }, { id: VDUE-2, status: booked } ]
-  - name: an order with a supplier and a day
-    now: 2027-03-01T07:30
-    records: { garage-part: [ { title: Pads, quantity: 2 } ] }
-    nodes:
-      part: { choice: ordered, fields: { supplier: Parts Co, expected_on: "2027-03-03" } }
-    expect:
-      records: { garage-part: [ { id: PART-1, status: ordered, supplier: Parts Co, ordered_on: "2027-03-01", expected_on: "2027-03-03", asked_on: "" } ] }
-  - name: done, with the next date from the papers
-    now: 2027-03-01T07:30
-    records:
-      vehicle: [ { registration: AB1 } ]
-      vehicle-date: [ { title: AB1 inspection, vehicle: VEH-1, type: inspection, due_on: "2027-02-27" } ]
-    nodes:
-      visit: { choice: done, fields: { next_on: "2029-02-27" } }
-    expect:
-      path: [dates, cars, mark_dates, visit, set_date, next]
-      records: { vehicle-date: [ { id: VDUE-1, status: done }, { id: VDUE-2, status: open, due_on: "2029-02-27", type: inspection } ] }
+      path: [parts, dates, part, visit]
+      outputs: { parts: 2, dates: 2 }
   - name: nothing due asks nothing
     now: 2027-03-01T07:30
     records:
@@ -38,9 +15,3 @@ cases:
       vehicle-date: [ { title: Far, due_on: "2027-09-01" }, { title: Asked, due_on: "2027-03-02", asked_on: "2027-02-27" }, { title: Booked later, status: booked, due_on: "2027-03-02", booked_on: "2027-03-04" } ]
     expect:
       outputs: { parts: 0, dates: 0 }
-      records: { vehicle-date: [ { id: VDUE-2, asked_on: "2027-02-27" } ] }
-  - name: not yet keeps it and waits a week
-    now: 2027-03-01T07:30
-    records: { vehicle: [ { registration: AB1 } ], vehicle-date: [ { title: S, vehicle: VEH-1, due_on: "2027-03-02" } ] }
-    expect:
-      records: { vehicle-date: [ { id: VDUE-1, status: open, asked_on: "2027-03-01" } ] }

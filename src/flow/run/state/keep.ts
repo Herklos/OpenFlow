@@ -1,5 +1,7 @@
 // After an event is journaled: writes what the flow keeps for later runs.
+import { existsSync } from "node:fs"
 import type { Json } from "../../types.ts"
+import { journalPath } from "../journal.ts"
 import { unitKey, type Fold } from "../fold.ts"
 import { markDone, saveValues } from "./store.ts"
 
@@ -14,8 +16,10 @@ export function keep(root: string, fold: Fold, type: string, data: Record<string
   // Again when the node ends: a host that died after the journal and before the file catches up.
   const units = type === "node_finished" ? Object.values(meta.units) : [meta.units[unitKey(data.index as number | undefined)]]
   const done = units.filter((unit) => unit?.state === "done")
+  // A called flow that `one_at_a_time` kept from starting did nothing: the item is for a later run.
+  const worked = node.type === "flow" ? done.filter((unit) => (unit!.output ?? null) !== null || !unit!.child || existsSync(journalPath(root, unit!.child))) : done
   if (meta.once) {
-    const keys = done.map((unit) => meta.once![unit!.index!]!)
+    const keys = worked.map((unit) => meta.once![unit!.index!]!)
     if (keys.length) markDone(root, run.flow, node.id, keys, run.id)
   }
   if (node.type !== "set" || !node.save || !done.length) return

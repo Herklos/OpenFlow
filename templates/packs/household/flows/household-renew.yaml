@@ -1,0 +1,38 @@
+version: 1
+title: Ask about one document
+description: Are you renewing it, is it renewed, or is it no longer needed? The record is changed as you say.
+inputs:
+  document: { type: string, title: Document, kind: household-document, when: "record.status != 'lapsed'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.document }}", else: skip }
+nodes:
+  document: { type: record, action: get, kind: household-document, record: "{{ inputs.document }}", required: true }
+  mark: { type: record, action: update, kind: household-document, record: "{{ inputs.document }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.document.output.id }} {{ nodes.document.output.title }} ({{ or(nodes.document.output.fields.holder, 'no holder') }}) {{ nodes.document.output.fields.expires_on < today() ? 'EXPIRED on' : 'expires on' }} {{ day(nodes.document.output.fields.expires_on) }}.
+      Check with the issuer how long renewing takes and what it needs.
+    fields:
+      new_expiry: { type: string, title: New expiry date, format: date }
+    options:
+      - { id: renewing, label: I am renewing it }
+      - { id: valid, label: Renewed, requires: [new_expiry] }
+      - { id: lapsed, label: I no longer need it }
+      - { id: later, label: Remind me again, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: household-document, record: "{{ inputs.document }}" }
+  update:
+    type: record
+    action: update
+    kind: household-document
+    record: "{{ inputs.document }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'renewing' && nodes.again.output.fields.expires_on != nodes.document.output.fields.expires_on ? null : nodes.ask.output.choice }}"
+      expires_on: "{{ nodes.ask.output.choice == 'valid' && nodes.again.output.fields.expires_on == nodes.document.output.fields.expires_on ? nodes.ask.output.fields.new_expiry : null }}"
+edges:
+  - document -> mark -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status != 'lapsed'" }
+outputs:
+  choice: nodes.ask.output.choice

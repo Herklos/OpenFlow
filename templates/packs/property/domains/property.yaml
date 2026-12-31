@@ -2,7 +2,7 @@ version: 1
 title: Property
 description: Units, leases, rent, inspections and repairs. A person decides on each.
 color: "#a16207"
-flows: [property-request, property-overdue, property-renewals, property-renewal, property-repair-done, property-rent-date, property-rent, property-inspection-date, property-inspections]
+flows: [property-request, property-overdue, property-renewals, property-renewal, property-repair-done, property-rent-date, property-rent, property-inspection-date, property-inspections, property-inspection, property-rent-paid]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: ends, width: half }, { screen: rent }, { screen: repairs } ] }
   - { id: repairs, type: records, title: Repairs, kind: repair-request, view: board }

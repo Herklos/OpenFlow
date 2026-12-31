@@ -2,7 +2,7 @@ version: 1
 title: Weekly review
 description: Each Friday, look back at what was done and what is late, then ask about each active goal. You keep, pause, finish or drop it and set its next step.
 triggers:
-  - { type: schedule, cron: "0 17 * * 5" }
+  - { type: schedule, cron: "0 17 * * 5", while_waiting: start }
 nodes:
   period: { type: set, values: { week: "Week to {{ today() }}" } }
   goals:
@@ -27,45 +27,15 @@ nodes:
     access: none
     model: writer
     prompt_file: personal-review.md
-  # Dated before the questions, so that next week's run does not repeat one you have not answered yet.
-  mark:
-    type: record
-    action: update
-    kind: goal
-    for_each: { items: nodes.goals.output }
-    record: "{{ item.id }}"
-    fields: { reviewed_on: "{{ today() }}" }
+  # `once` leaves out what was answered; the called flow is not started while its question about the same record is open.
   ask:
-    type: human
-    for_each: { items: nodes.goals.output }
-    prompt: |
-      {{ item.id }}: {{ item.title }}{{ item.fields.target ? ', by ' + item.fields.target : '' }}
-      Why: {{ default(item.fields.why, 'not written down') }}
-      Next step so far: {{ default(item.fields.next_step, 'none') }}
-      Done this week: {{ default(join(pluck(where(nodes.done.output, 'fields.goal', item.id), 'title'), '; '), '') }}
-      Still open: {{ join(pluck(where(nodes.open.output, 'fields.goal', item.id), 'title'), '; ') }}
-
-      Keep it? Say the next thing you will actually do.
-    fields:
-      next_step: { type: string, title: Next step }
-    options:
-      - { id: keep, label: Keep, recommended: true }
-      - { id: pause, label: Pause }
-      - { id: done, label: Reached }
-      - { id: drop, label: Drop }
-  apply:
-    type: record
-    action: update
-    kind: goal
-    for_each: { items: nodes.goals.output }
-    record: "{{ item.id }}"
-    fields:
-      status: "{{ nodes.ask.output[index].choice == 'pause' ? 'paused' : nodes.ask.output[index].choice == 'done' ? 'done' : nodes.ask.output[index].choice == 'drop' ? 'dropped' : 'active' }}"
-      next_step: "{{ or(nodes.ask.output[index].fields.next_step, null) }}"
+    type: flow
+    flow: personal-goal
+    for_each: { items: nodes.goals.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.reviewed_on, 'never')" }
+    inputs: { goal: "{{ item.id }}" }
 edges:
   - period -> goals -> done -> open
   - { from: open, to: reflect, when: "len(nodes.goals.output) + len(nodes.done.output) + len(output) > 0" }
-  - reflect -> mark
-  - mark -> ask -> apply
+  - reflect -> ask
 outputs:
   goals: len(nodes.goals.output)

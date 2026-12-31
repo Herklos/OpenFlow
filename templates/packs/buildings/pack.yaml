@@ -1,5 +1,5 @@
 name: buildings
-version: "1.0.0"
+version: "1.0.1"
 title: Buildings
 description: Upkeep and energy of buildings. Equipment with checks that come round and a report for each, meter readings compared with the ones before, faults with photos and a contractor's quote approved before work. What to check and how often is what you write; no safety or legal claim is made.
 field: buildings

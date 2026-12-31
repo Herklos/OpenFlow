@@ -1,0 +1,47 @@
+version: 1
+title: Ask about one medicine
+description: Did you order more, count or restock it, or take it off the shelf? Only the count is kept.
+inputs:
+  stock: { type: string, title: Stock, kind: vet-stock, when: "record.status != 'dropped'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.stock }}", else: skip }
+nodes:
+  stock: { type: record, action: get, kind: vet-stock, record: "{{ inputs.stock }}", required: true }
+  mark: { type: record, action: update, kind: vet-stock, record: "{{ inputs.stock }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.stock.output.id }} {{ nodes.stock.output.title }}: {{ or(nodes.stock.output.fields.quantity, 0) }} {{ or(nodes.stock.output.fields.unit, '') }} on the list, lowest {{ or(nodes.stock.output.fields.lowest, 'not set') }}.
+      {{ nodes.stock.output.fields.expires_on ? (nodes.stock.output.fields.expires_on < today() ? 'EXPIRED on ' : 'Expires ') + day(nodes.stock.output.fields.expires_on) + (nodes.stock.output.fields.batch ? ', batch ' + nodes.stock.output.fields.batch : '') + '.' : '' }}
+    fields:
+      count: { type: number, title: Quantity on the shelf now, min: 0 }
+      expires_on: { type: string, title: Expiry of what is there now, format: date }
+    options:
+      - { id: ordered, label: I ordered more }
+      - { id: counted, label: I counted or restocked, requires: [count] }
+      - { id: removed, label: Taken off the shelf, requires: [count] }
+      - { id: later, label: Ask me next week, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: vet-stock, record: "{{ inputs.stock }}" }
+  update:
+    type: record
+    action: update
+    kind: vet-stock
+    record: "{{ inputs.stock }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'ordered' && nodes.again.output.fields.quantity == nodes.stock.output.fields.quantity ? 'ordered' : nodes.ask.output.choice == 'counted' ? 'stocked' : null }}"
+      quantity: "{{ nodes.ask.output.choice == 'counted' || nodes.ask.output.choice == 'removed' ? nodes.ask.output.fields.count : null }}"
+      expires_on: "{{ nodes.ask.output.choice == 'counted' || nodes.ask.output.choice == 'removed' ? or(nodes.ask.output.fields.expires_on, null) : null }}"
+  log:
+    type: record
+    action: note
+    kind: vet-stock
+    record: "{{ inputs.stock }}"
+    text: "{{ nodes.ask.output.choice }} on {{ today() }}: was {{ or(nodes.again.output.fields.quantity, 0) }}{{ nodes.again.output.fields.batch ? ', batch ' + nodes.again.output.fields.batch : '' }}."
+edges:
+  - stock -> mark -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status != 'dropped'" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

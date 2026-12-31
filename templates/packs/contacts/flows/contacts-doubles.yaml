@@ -2,11 +2,11 @@ version: 1
 title: Look for double contacts
 description: Once a month, list the contacts that share an email, a phone number or a name, and ask about each pair. A shared value does not make them one person, so nothing is joined without a yes.
 triggers:
-  - { type: schedule, cron: "0 9 1 * *" }
-# A look that still has questions open is not asked a second time.
-one_at_a_time: doubles
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "0 9 1 * *", while_waiting: start }
 nodes:
   find: { type: record, action: duplicates, kind: contact, limit: 20 }
+  # No `once`: "ask me later" means next month. A pair whose question is still open is left out by the called flow.
   each:
     type: flow
     flow: contacts-pair

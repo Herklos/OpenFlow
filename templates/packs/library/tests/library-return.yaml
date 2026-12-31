@@ -25,7 +25,7 @@ cases:
     nodes:
       tell: { choice: cancel }
     expect:
-      path: [which, waiting, take, hold, draft, tell, cancel, back]
+      path: [which, waiting, take, hold, draft, tell, again, cancel, back]
       skipped: [loan, close]
       records: { library-loan: [ { id: LOAN-1, status: cancelled } ], library-title: [ { id: TTL-1, on_shelf: 1 } ] }
   - name: a loan already returned is not counted twice

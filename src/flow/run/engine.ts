@@ -168,7 +168,7 @@ export class Engine {
       lookup: (id) => this.runs.get(id)?.fold.run ?? readRun(this.options.root, id),
       start: (live, at, work) => this.start(live, at, work),
       busy: (flow, queue, parent) => busyWith(this.runs, flow, queue, parent),
-      live: (id) => this.runs.get(id),
+      live: (id) => this.runs.get(id), open: () => this.runs.values(),
       reopen: (id) => this.reopen(id),
       children: (id) => [...this.runs.values()].filter((l) => l.fold.run.parent?.run === id),
       hold: (live, node) => this.budgets.hold(live, node) || (!this.options.stub && holdSuspended(this.gate(), live, node)),

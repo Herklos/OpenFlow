@@ -1,0 +1,42 @@
+version: 1
+title: Ask about one copy not collected
+description: Give up the hold or keep it longer. A copy given up goes back on the shelf and is offered to the next in line.
+inputs:
+  loan: { type: string, title: Loan, kind: library-loan, when: "record.status == 'held'", required: true }
+# One open question for each: the schedule that calls this starts again while an answer is still open.
+one_at_a_time: { key: "{{ inputs.loan }}", else: skip }
+nodes:
+  loan: { type: record, action: get, kind: library-loan, record: "{{ inputs.loan }}", required: true }
+  mark: { type: record, action: update, kind: library-loan, record: "{{ inputs.loan }}", fields: { asked_on: "{{ today() }}" } }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.loan.output.id }} {{ nodes.loan.output.title }}: held until {{ day(nodes.loan.output.fields.hold_until) }} and not collected.
+      If they have it, use "Lend a title" instead.
+    fields:
+      keep_until: { type: string, title: Hold until, format: date }
+    options:
+      - { id: release, label: Give up the hold }
+      - { id: keep, label: Hold it longer, requires: [keep_until] }
+      - { id: later, label: Ask me again, recommended: true }
+  # What was closed or changed while the question was open is left as it is.
+  again: { type: record, action: get, kind: library-loan, record: "{{ inputs.loan }}" }
+  update:
+    type: record
+    action: update
+    kind: library-loan
+    record: "{{ inputs.loan }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'release' ? 'cancelled' : null }}"
+      closed_on: "{{ nodes.ask.output.choice == 'release' ? today() : null }}"
+      hold_until: "{{ nodes.ask.output.choice == 'keep' && nodes.again.output.fields.hold_until == nodes.loan.output.fields.hold_until ? nodes.ask.output.fields.keep_until : null }}"
+  shelve: { type: record, action: update, kind: library-title, record: "{{ nodes.loan.output.fields.book }}", add: { on_shelf: 1 } }
+  offer: { type: flow, flow: library-return, inputs: { book: "{{ nodes.loan.output.fields.book }}" } }
+edges:
+  - loan -> mark -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status == 'held'" }
+  - { from: update, to: shelve, when: "nodes.ask.output.choice == 'release'" }
+  - shelve -> offer
+outputs:
+  choice: nodes.ask.output.choice

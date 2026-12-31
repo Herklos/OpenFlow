@@ -4,28 +4,33 @@ cases:
     now: 2027-03-01T09:00
     records: { household-bill: [ { title: Rent, amount: 500, due_on: "2027-03-02", repeats: monthly }, { title: Repair, amount: 80, due_on: "2027-03-03" } ] }
     nodes:
-      ask: { choice: paid, fields: { next_due: "2027-04-01" } }
+      ask: { run: true }
+      ask.ask: { choice: paid, fields: { next_due: "2027-04-01" } }
     expect:
-      path: [due, mark, ask, update, log]
+      path: [due, ask]
       outputs: { asked: 2 }
       records: { household-bill: [ { id: BILL-1, status: to-pay, due_on: "2027-04-01" }, { id: BILL-2, status: paid } ] }
   - name: a wrong bill is disputed
     now: 2027-03-01T09:00
     records: { household-bill: [ { title: Phone, amount: 90, due_on: "2027-03-02" } ] }
     nodes:
-      ask: { choice: disputed, fields: { why: Twice } }
+      ask: { run: true }
+      ask.ask: { choice: disputed, fields: { why: Twice } }
     expect:
       records: { household-bill: [ { id: BILL-1, status: disputed } ] }
   - name: nothing due asks nothing
     now: 2027-03-01T09:00
     records: { household-bill: [ { title: Later, amount: 1, due_on: "2027-06-01" } ] }
+    nodes:
+      ask: { run: true }
     expect:
       outputs: { asked: 0 }
   - name: a late rent is asked about and marked with the day it was paid
     now: 2027-03-09T09:00
     records: { household-bill: [ { title: Rent, amount: 500, first_on: "2027-03-01", every: month }, { title: "Rent, 1 March 2027", amount: 500, due_on: "2027-03-01", series: BILL-1 } ] }
     nodes:
-      ask: { choice: paid, fields: { paid_on: "2027-03-08" } }
+      ask: { run: true }
+      ask.ask: { choice: paid, fields: { paid_on: "2027-03-08" } }
     expect:
       outputs: { asked: 1 }
       records: { household-bill: [ { id: BILL-1, status: to-pay }, { id: BILL-2, status: paid, paid_on: "2027-03-08" } ] }

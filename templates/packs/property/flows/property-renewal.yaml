@@ -3,6 +3,8 @@ title: Renew or end a lease
 description: Set out the facts of one lease and draft the letter. A person decides the rent and whether to renew, checks the notice rules and sends it.
 inputs:
   lease: { type: string, title: Lease, kind: lease, when: "record.status == 'active' || record.status == 'offered'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.lease }}", else: skip }
 nodes:
   lease: { type: record, action: get, kind: lease, record: "{{ inputs.lease }}", required: true }
   repairs: { type: record, action: find, kind: repair-request, where: "nodes.lease.output.fields.unit && record.unit == nodes.lease.output.fields.unit", sort: -created_at, limit: 20 }
@@ -33,6 +35,8 @@ nodes:
       - { id: offer, label: I offered a renewal, requires: [rent, letter] }
       - { id: end, label: I gave notice, requires: [letter] }
       - { id: later, label: Not yet, recommended: true }
+  # One that was closed while the question was open is left alone.
+  again: { type: record, action: get, kind: lease, record: "{{ inputs.lease }}" }
   offered: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: offered, offered_rent: "{{ nodes.decide.output.fields.rent }}" } }
   ending: { type: record, action: update, kind: lease, record: "{{ inputs.lease }}", fields: { status: ending } }
   file: { type: file, action: write, path: "out/leases/{{ inputs.lease }}.docx", content: "{{ nodes.decide.output.fields.letter }}", join: any, required: false }
@@ -40,8 +44,9 @@ nodes:
   letter: { type: record, action: note, kind: lease, record: "{{ inputs.lease }}", text: "Sent: {{ nodes.decide.output.fields.letter }}" }
 edges:
   - lease -> repairs -> mark -> prepare -> decide
-  - { from: decide, to: offered, when: "output.choice == 'offer'" }
-  - { from: decide, to: ending, when: "output.choice == 'end'" }
+  - { from: decide, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: offered, when: "(output.status == 'active' || output.status == 'offered') && nodes.decide.output.choice == 'offer'" }
+  - { from: again, to: ending, when: "(output.status == 'active' || output.status == 'offered') && nodes.decide.output.choice == 'end'" }
   - offered -> file
   - ending -> file
   - file -> letter

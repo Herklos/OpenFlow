@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: the next date is written
+    now: 2027-03-01T08:00
+    inputs: { vehicle: TVEH-1, until: "2027-03-20" }
+    records: { transport-vehicle: [ { title: Minibus, seats: 8, inspection_on: "2027-03-20" } ] }
+    nodes: { ask: { choice: done, fields: { next: "2028-03-20" } } }
+    expect:
+      path: [vehicle, ask, again, passed]
+      records: { transport-vehicle: [ { id: TVEH-1, inspection_on: "2028-03-20" } ] }
+  - name: arranged, and nothing changes
+    now: 2027-03-01T08:00
+    inputs: { vehicle: TVEH-1, until: "2027-03-20" }
+    records: { transport-vehicle: [ { title: Minibus, seats: 8, inspection_on: "2027-03-20" } ] }
+    expect:
+      skipped: [again, passed]
+      records: { transport-vehicle: [ { id: TVEH-1, inspection_on: "2027-03-20" } ] }
+  - name: a date changed while the question was open stays
+    now: 2027-03-01T08:00
+    inputs: { vehicle: TVEH-1, until: "2027-03-20" }
+    records: { transport-vehicle: [ { title: Minibus, seats: 8, inspection_on: "2029-01-01" } ] }
+    nodes: { ask: { choice: done, fields: { next: "2028-03-20" } } }
+    expect:
+      skipped: [passed]
+      records: { transport-vehicle: [ { id: TVEH-1, inspection_on: "2029-01-01" } ] }
