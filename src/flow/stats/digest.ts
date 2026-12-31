@@ -12,6 +12,8 @@ export type RunFacts = {
   status: RunStatus
   created: number
   duration?: number
+  /** Set with `duration`. */
+  ended?: number
   visits: Record<string, { type: NodeType; visits: number }>
   attempts: AttemptFact[]
   waits: WaitFact[]
@@ -81,6 +83,7 @@ export function digest(events: FlowEvent[], id: string): RunFacts | undefined {
   return {
     id: run.id, flow: run.flow, parent: run.parent?.run, status: run.status, created: Date.parse(run.created_at),
     duration: ended ? Date.parse(run.ended_at!) - Date.parse(run.first_started_at ?? run.started_at!) : undefined,
+    ...(ended ? { ended: Date.parse(run.ended_at!) } : {}),
     visits, attempts, waits, loops, first_pass: firstPass,
   }
 }

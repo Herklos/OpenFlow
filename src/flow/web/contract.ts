@@ -28,7 +28,9 @@ export type RunSummary = { id: string; flow: string; title?: string; status: Run
 export type RunChain = { runs: number; usage: Usage }
 /** What the runs of the last 30 days that succeeded cost, subflows included: `high_usd` is the 90th percentile. */
 export type FlowCost = { runs: number; median_usd: number; high_usd: number }
-export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary; /** Left out under 3 such runs, or when none cost anything. */ cost?: FlowCost }
+/** How long those runs took, without the time a question to a person was open: `high_ms` is the 90th percentile. */
+export type FlowDuration = { runs: number; median_ms: number; high_ms: number }
+export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary; /** Left out under 3 such runs, or when none cost anything. */ cost?: FlowCost; /** Left out under 3 such runs. */ duration?: FlowDuration }
 
 /** GET /api/flow/flows */
 export type FlowsPayload = { flows: FlowSummary[] }
@@ -163,8 +165,14 @@ export type StatsRow = StatsUsage & {
 }
 export type StatsNode = StatsUsage & { flow: string; node: string; type: NodeType; runs: number; visits: number; attempts: number; failed_attempts: number; median_ms: number | null; p90_ms: number | null; waiting_ms: number }
 export type StatsModel = StatsUsage & { model: string; attempts: number; failed_attempts: number; median_ms: number | null; p90_ms: number | null }
+/** What a row is held against: the same figures of the period of equal length just before. */
+export type StatsPeriod = Pick<StatsRow, "runs" | "succeeded" | "success_rate" | "first_pass_rate" | "median_ms" | "waiting_ms" | "cost_usd" | "loop_rounds">
+/** A figure with the one that guards it. A cost is per succeeded run; rates are 0 to 1. */
+export type StatsPair = { figure: "median_ms" | "cost_per_success_usd" | "runs"; now: number; before: number; guard: "first_pass_rate" | "success_rate"; guard_now: number; guard_before: number; verdict: "better" | "not a gain yet" | "worse" | "same" }
+/** `previous` is left out when that period had no runs, `pairs` when nothing can be said. */
+export type StatsCompared = StatsRow & { previous?: StatsPeriod; pairs?: StatsPair[] }
 /** GET /api/flow/stats?days=&flow= */
-export type StatsPayload = { days: number; since: string; total: StatsRow; flows: (StatsRow & { flow: string })[]; nodes: StatsNode[]; models: StatsModel[] }
+export type StatsPayload = { days: number; since: string; total: StatsCompared; flows: (StatsCompared & { flow: string })[]; nodes: StatsNode[]; models: StatsModel[] }
 
 /** GET /api/flow/kinds. A kind with problems has no `def`. With `?counts=1`: how many records, and how many whose status is not `done`. */
 export type KindsPayload = { kinds: (LoadedKind & { count?: number; open?: number })[] }
@@ -191,7 +199,7 @@ export type RecordRun = { id: string; flow: string; title?: string; status: RunS
 export type RecordHistoryItem = { at: string; by: string; type: "created" | "changed" | "note"; changes?: Record<string, [Json, Json]>; text?: string; flow?: string; /** The record it was on, before a merge. */ from?: string }
 /** GET /api/flow/records/:id : `links` are the records that point at it, `runs` the runs that wrote it. */
 /** A flow that takes a record of this kind: starting it with `input` set to the id. */
-export type RecordFlow = { name: string; title?: string; description?: string; input: string; cost?: FlowCost }
+export type RecordFlow = { name: string; title?: string; description?: string; input: string; cost?: FlowCost; duration?: FlowDuration }
 /** GET /api/flow/kinds/:name/flows?ids=A,B : the flows that can start with some of these records, and which `takes`. The host runs `at_once` runs at a time; the others wait. */
 export type KindFlowsPayload = { flows: (RecordFlow & { takes: string[] })[]; at_once: number }
 export type RecordPayload = {
@@ -331,7 +339,7 @@ export type ScreenPayload = ScreenBase & (
   /** Days are local, `YYYY-MM-DD`. `month` is `?month=YYYY-MM`, else the current one; items cover the weeks it touches. */
   | { type: "calendar"; month: string; from: string; to: string; items: CalendarItem[]; planned: CalendarPlan[]; undated: number }
   | { type: "dashboard"; blocks: (DashboardBlock & ScreenRef)[] }
-  | ({ type: "metrics"; days: number; per_day: { day: string; total: number; succeeded: number; failed: number; cost_usd: number }[]; by_flow: ({ flow: string } & MetricFigures)[] } & MetricFigures)
+  | ({ type: "metrics"; days: number; per_day: { day: string; total: number; succeeded: number; failed: number; cost_usd: number }[]; by_flow: ({ flow: string; pairs?: StatsPair[] } & MetricFigures)[]; pairs?: StatsPair[] } & MetricFigures)
 )
 
 /** Any failure. */
