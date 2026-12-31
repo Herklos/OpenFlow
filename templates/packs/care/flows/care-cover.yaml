@@ -1,0 +1,38 @@
+version: 1
+title: Who goes instead
+description: A visit has no carer. Ask the office who goes, or whether the person agreed to do without it.
+inputs:
+  visit: { type: string, title: Visit, kind: care-visit, when: "record.status == 'planned'", required: true }
+triggers:
+  - { type: record, kind: care-visit, when: "record.status == 'planned' && !record.carer", inputs: { visit: "{{ record.id }}" } }
+nodes:
+  visit: { type: record, action: get, kind: care-visit, record: "{{ inputs.visit }}", required: true }
+  person: { type: record, action: get, kind: care-person, record: "{{ nodes.visit.output.fields.person }}", required: true }
+  same: { type: record, action: find, kind: care-visit, where: "record.status == 'planned' && record.carer && date(record.at) == date(nodes.visit.output.fields.at)", sort: at, limit: 100 }
+  who:
+    type: human
+    due: "{{ nodes.visit.output.fields.at }}"
+    prompt: |
+      Nobody is planned for {{ nodes.person.output.title }} on {{ format_date(nodes.visit.output.fields.at, 'EEEE d MMMM [at] HH:mm') }}, {{ or(nodes.person.output.fields.address, 'no address on the record') }}.
+      What is done: {{ or(nodes.visit.output.fields.tasks, 'not written down') }}
+
+      Visits of that day:
+      {{ or(lines(nodes.same.output, '- {fields.at:time}: {fields.carer}'), 'none') }}
+    fields:
+      carer: { type: string, title: Who goes, personal: true }
+      at: { type: string, title: When, format: datetime, default: "{{ nodes.visit.output.fields.at }}" }
+      reason: { type: string, title: Why no visit is needed, personal: true }
+    options:
+      - { id: goes, label: This carer goes, requires: [carer, at] }
+      - { id: without, label: "No visit: agreed with the person", requires: [reason] }
+      - { id: later, label: "Not found yet: leave it under Without a carer", recommended: true }
+  now: { type: record, action: get, kind: care-visit, record: "{{ inputs.visit }}", required: true }
+  set: { type: record, action: update, kind: care-visit, record: "{{ inputs.visit }}", fields: { carer: "{{ nodes.who.output.fields.carer }}", at: "{{ nodes.who.output.fields.at }}" } }
+  cancel: { type: record, action: update, kind: care-visit, record: "{{ inputs.visit }}", fields: { status: cancelled, reason: "{{ nodes.who.output.fields.reason }}" } }
+edges:
+  - visit -> person -> same -> who
+  - { from: who, to: now, when: "output.choice != 'later'" }
+  - { from: now, to: set, when: "output.status == 'planned' && nodes.who.output.choice == 'goes'" }
+  - { from: now, to: cancel, when: "output.status == 'planned' && nodes.who.output.choice == 'without'" }
+outputs:
+  answer: nodes.who.output.choice

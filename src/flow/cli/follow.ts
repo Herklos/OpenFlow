@@ -10,6 +10,7 @@ import { tableToCsv } from "../files/table/field.ts"
 import type { Gesture, InputSpec, Json, RunState } from "../types.ts"
 import { editorOf, editTable, tableArgument } from "../files/table/terminal.ts"
 import type { NeedItem } from "../web/contract.ts"
+import { listProgress } from "./items/progress.ts"
 import { shownLines } from "./artifacts/shown.ts"
 import { clean, filled, oneLine, projectConfig, projectRoot, type Context } from "./common.ts"
 import { chatAnswer } from "../talk/answer.ts"
@@ -29,6 +30,8 @@ export type Follow = {
   decide?: (gesture: Gesture) => Promise<string | undefined>
   /** Takes the person's answer in place of the question-by-question prompt. */
   ask?: (needs: NeedItem[]) => Promise<Gesture | undefined>
+  /** False: not how far a list is, for `--json`, which prints what it always did. */
+  lists?: boolean
   /** Set when this process runs the attempts: how to answer from elsewhere. Leaving would end an attempt that asks about a write. */
   holds?: (need: NeedItem) => string
 }
@@ -148,6 +151,7 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
   const { root, id, print, signal } = options
   const seen = new Map<string, number>(options.since)
   const names = new Map<string, string>([[id, ""]])
+  const lists = new Map<string, ReturnType<typeof listProgress>>()
   let settled = ""
   let steady = 0
   let queued = false
@@ -160,13 +164,17 @@ export async function follow(context: Context, options: Follow): Promise<Outcome
       const own: (typeof found)[number] = []
       found.push(own)
       if (!names.has(run.id)) names.set(run.id, `${names.get(run.parent?.run ?? "") ?? ""}${run.parent?.node}/`)
+      if (options.lists !== false && !lists.has(run.id) && run.def.nodes.some((node) => node.for_each)) {
+        lists.set(run.id, listProgress(root, run.id, seen.get(run.id) ?? 0, (event) => describe(event.type, event.data)))
+      }
       for (const event of readEvents(root, run.id, seen.get(run.id) ?? 0)) {
         seen.set(run.id, event.seq)
-        const line = describe(event.type, event.data)
-        if (!line) continue
         const depth = names.get(run.id)!.split("/").length
-        // Within one millisecond a parent starts before its subflow and ends after it.
-        own.push({ ts: event.ts, rank: event.type.endsWith("finished") ? -depth : depth, line: `  ${names.get(run.id)}${line}` })
+        for (const line of lists.get(run.id)?.(event) ?? [describe(event.type, event.data)]) {
+          if (!line) continue
+          // Within one millisecond a parent starts before its subflow and ends after it.
+          own.push({ ts: event.ts, rank: event.type.endsWith("finished") ? -depth : depth, line: `  ${names.get(run.id)}${line}` })
+        }
       }
     }
     // Merged, not sorted: the lines of one run stay in the order of its journal.

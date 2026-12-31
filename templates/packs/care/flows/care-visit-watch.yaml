@@ -1,0 +1,73 @@
+version: 1
+title: Is somebody there
+description: Wait for the hour of a visit. When nobody has said half an hour later that the carer is there, ask the office to call, and again every ten minutes. A visit that is moved is waited for anew.
+inputs:
+  visit: { type: string, title: Visit, kind: care-visit, when: "record.status == 'planned'", required: true }
+  grace: { type: string, title: How long a carer may be late, default: 30m }
+triggers:
+  - { type: record, kind: care-visit, when: "record.status == 'planned'", inputs: { visit: "{{ record.id }}" } }
+nodes:
+  visit: { type: record, action: get, kind: care-visit, record: "{{ inputs.visit }}", required: true }
+  hour:
+    type: wait
+    for: { record: { kind: care-visit, id: "{{ inputs.visit }}", when: "record.status != 'planned' || record.at != nodes.visit.output.fields.at" } }
+    up_to: "{{ nodes.visit.output.fields.at }}"
+  there:
+    type: wait
+    for: { record: { kind: care-visit, id: "{{ inputs.visit }}", when: "record.status != 'planned' || record.at != nodes.visit.output.fields.at" } }
+    up_to: "{{ inputs.grace }}"
+  now: { type: record, action: get, kind: care-visit, record: "{{ inputs.visit }}", required: true }
+  person: { type: record, action: get, kind: care-person, record: "{{ nodes.now.output.fields.person }}", required: true }
+  call:
+    type: human
+    due: 10m
+    prompt: |
+      Nobody has said that somebody is with {{ nodes.person.output.title }}. The visit was to begin on {{ format_date(nodes.now.output.fields.at, 'd MMM [at] HH:mm') }}.
+      Carer: {{ or(nodes.now.output.fields.carer, 'NOBODY') }}
+      {{ nodes.person.output.title }}: {{ or(nodes.person.output.fields.contact, 'no number on the record') }}
+      Family: {{ or(nodes.person.output.fields.family, 'nobody on the record') }}
+    fields:
+      carer: { type: string, title: Who goes, default: "{{ nodes.now.output.fields.carer }}", personal: true }
+      at: { type: string, title: When, format: datetime, default: "{{ nodes.now.output.fields.at }}" }
+      reason: { type: string, title: Why there is no visit and who looks after the person, personal: true }
+    options:
+      - { id: there, label: The carer is there }
+      - { id: moved, label: "Somebody comes later: watch the new hour", requires: [carer, at] }
+      - { id: missed, label: "No visit this time", requires: [reason] }
+      - { id: none, label: "Nobody answers: ask me again in ten minutes", recommended: true }
+  arrived: { type: record, action: update, kind: care-visit, record: "{{ inputs.visit }}", fields: { status: there } }
+  move: { type: record, action: update, kind: care-visit, record: "{{ inputs.visit }}", fields: { carer: "{{ nodes.call.output.fields.carer }}", at: "{{ nodes.call.output.fields.at }}" } }
+  missed: { type: record, action: update, kind: care-visit, record: "{{ inputs.visit }}", fields: { status: missed, reason: "{{ nodes.call.output.fields.reason }}" } }
+  pause:
+    type: wait
+    for: { record: { kind: care-visit, id: "{{ inputs.visit }}", when: "record.status != 'planned' || record.at != nodes.now.output.fields.at" } }
+    up_to: 10m
+  go:
+    type: human
+    due: 10m
+    prompt: |
+      Nobody was reached about {{ nodes.person.output.title }}, {{ or(nodes.person.output.fields.address, 'no address on the record') }}. The visit was to begin on {{ format_date(nodes.now.output.fields.at, 'd MMM [at] HH:mm') }}.
+      Decide who goes there now, by your own rules. The visit stays "planned" until someone changes it.
+    fields:
+      done: { type: string, title: What you do, format: multiline, personal: true }
+    options:
+      - { id: taken, label: I take it from here, requires: [done] }
+  noted: { type: record, action: note, kind: care-visit, record: "{{ inputs.visit }}", text: "Nobody was reached: {{ nodes.go.output.fields.done }}" }
+edges:
+  - visit -> hour
+  - { from: hour, to: there, when: "!output.arrived" }
+  - { from: hour, to: visit, when: "output.arrived && output.record.status == 'planned'", loop: { max: 50 } }
+  - { from: there, to: now, when: "!output.arrived" }
+  - { from: there, to: visit, when: "output.arrived && output.record.status == 'planned'", loop: { max: 50 } }
+  - now -> person -> call
+  - { from: call, to: arrived, when: "output.choice == 'there'" }
+  - { from: call, to: move, when: "output.choice == 'moved'" }
+  - { from: move, to: visit, loop: { max: 50 } }
+  - { from: call, to: missed, when: "output.choice == 'missed'" }
+  - { from: call, to: pause, when: "output.choice == 'none'" }
+  - { from: pause, to: visit, when: "output.arrived && output.record.status == 'planned'", loop: { max: 50 } }
+  - { from: pause, to: now, when: "!output.arrived", loop: { max: 2 } }
+  - { from: pause, to: go, on: exhausted }
+  - go -> noted
+outputs:
+  answer: nodes.call.output.choice

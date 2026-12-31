@@ -1,0 +1,19 @@
+version: 1
+title: Home care
+description: Who is visited, by whom, and whether somebody was there. People call, judge and decide; nothing is sent by itself.
+color: "#9f1239"
+flows: [care-visit-date, care-visit-watch, care-cover, care-visit-note, care-carer-away, care-pause, care-reviews, care-review]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: uncovered, width: half }, { screen: today }, { screen: changes } ] }
+  - { id: uncovered, type: records, title: Without a carer, kind: care-visit, view: table, columns: [at, tasks], where: "record.status == 'planned' && !record.carer" }
+  - { id: today, type: records, title: Visits today, kind: care-visit, view: board, where: "record.at >= today() && record.at < add_days(today(), 1)" }
+  - { id: visits, type: records, title: Visits, kind: care-visit, view: calendar, date_field: at }
+  - { id: changes, type: records, title: Changes that carers saw, kind: care-visit, view: table, columns: [at, changes, passed_to], where: "record.changes" }
+  - { id: people, type: records, title: People, kind: care-person, view: table, columns: [status, address, contact, family, review_on], where: "record.status != 'ended'" }
+  - { id: regular, type: records, title: Regular visits, kind: care-regular, view: table, columns: [person, first, every, carer, tasks], where: "record.status == 'running'" }
+  - { id: away, type: records, title: Carers away, kind: care-away, view: calendar, date_field: first, until: last }
+  - { id: count, type: figures, title: Done and missed, kind: care-visit, figures: [ { title: Done, where: "record.status == 'done'" }, { title: Missed, where: "record.status == 'missed'" } ], by: { field: at, every: week } }
+  - { id: note, type: form, title: Note of a visit, flow: care-visit-note, submit: Read it }
+  - { id: ill, type: form, title: A carer is away, flow: care-carer-away, submit: Free the visits }
+  - { id: pause, type: form, title: A person is not at home, flow: care-pause, submit: Set the visits aside }
+  - { id: needs, type: needs }

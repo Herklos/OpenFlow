@@ -1,0 +1,59 @@
+version: 1
+title: Note of a visit
+description: Read what a carer wrote after a visit. Every change the carer saw goes to the person responsible for the care, word for word. You confirm the note, and the visit is done.
+inputs:
+  visit: { type: string, title: Visit, kind: care-visit, when: "record.status == 'planned' || record.status == 'there'", required: true }
+  note: { type: string, title: What the carer wrote or said, format: multiline, required: true, personal: true }
+nodes:
+  visit: { type: record, action: get, kind: care-visit, record: "{{ inputs.visit }}", required: true }
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: care-note.md
+    output:
+      type: object
+      required: [summary]
+      properties:
+        summary: { type: string, format: multiline }
+        changes: { type: string, format: multiline }
+        not_done: { type: array, items: { type: string } }
+  change:
+    type: human
+    due: 4h
+    prompt: |
+      A carer saw this with {{ nodes.visit.output.title }}. Nobody has judged it:
+
+      {{ nodes.read.output.changes }}
+
+      The whole note:
+      {{ inputs.note }}
+    fields:
+      who: { type: string, title: Who has it now, personal: true }
+    options:
+      - { id: passed, label: I passed it on, requires: [who] }
+      - { id: read, label: "I read it: nothing to pass on" }
+  keep: { type: record, action: update, kind: care-visit, record: "{{ inputs.visit }}", fields: { changes: "{{ nodes.read.output.changes }}" } }
+  passed: { type: record, action: update, kind: care-visit, record: "{{ inputs.visit }}", fields: { passed_to: "{{ nodes.change.output.fields.who }}" } }
+  confirm:
+    type: human
+    prompt: |
+      Visit to {{ nodes.visit.output.title }}, {{ format_date(nodes.visit.output.fields.at, 'd MMM [at] HH:mm') }}, by {{ or(nodes.visit.output.fields.carer, 'nobody named') }}. The carer wrote:
+      {{ inputs.note }}
+
+      {{ len(default(nodes.read.output.not_done, [])) ? 'Agreed, and not in the note: ' + join(nodes.read.output.not_done, ', ') : '' }}
+    fields:
+      note: { type: string, title: What was done, format: multiline, default: "{{ nodes.read.output.summary }}", personal: true }
+    options:
+      - { id: done, label: The visit is done, requires: [note] }
+      - { id: later, label: Change nothing, recommended: true }
+  done: { type: record, action: update, kind: care-visit, record: "{{ inputs.visit }}", fields: { status: done, note: "{{ nodes.confirm.output.fields.note }}" } }
+edges:
+  - visit -> read
+  - { from: read, to: keep, when: output.changes }
+  - keep -> change
+  - { from: change, to: passed, when: "output.choice == 'passed'" }
+  - read -> confirm
+  - { from: confirm, to: done, when: "output.choice == 'done'" }
+outputs:
+  choice: nodes.confirm.output.choice

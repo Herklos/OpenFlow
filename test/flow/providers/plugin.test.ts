@@ -74,12 +74,15 @@ test("gestures written by the tools drive a real run", async (t) => {
   const decide = { run: started.run, node: "ask", choice: "approve" }
   await assert.rejects(use("flow_decide", decide), /owner_only/)
   await assert.rejects(use("flow_decide", { ...decide, choice: "maybe" }, { agent: "owner" }), /bad_choice/)
+  // The names of two gestures of one millisecond sort by chance: the new one is the one that was not there.
+  let known = inbox()
   await use("flow_decide", { ...decide, since: "2020-01-01T00:00:00.000Z" }, { agent: "owner" })
-  const stale = inbox().sort().at(-1)!
+  const stale = inbox().find((name) => !known.includes(name))!
+  known = inbox()
   const old = await engine.apply(JSON.parse(readFileSync(join(root, ".flows", "inbox", stale), "utf8")) as Gesture)
   assert.equal(old.ok ? "ok" : old.error, "stale")
   await use("flow_decide", { ...decide, since: needs[0].since }, { agent: "owner" })
-  await take(inbox().sort().at(-1)!)
+  await take(inbox().find((name) => !known.includes(name))!)
   assert.equal((await use("flow_runs")).runs[0].status, "succeeded")
   await assert.rejects(use("flow_status", { run: "../x" }), /unknown_run/)
   // The id of a run of an earlier version.

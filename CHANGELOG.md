@@ -7,6 +7,7 @@
 - `approvals: { of: 2, alone: true }` on an option: two different people where the config names people, the one owner where it names none. A rule, a due date or the owner agent can never choose it.
 - A `record` node with `create` and `key` takes `where`, so that a repeat joins the record that is still open and leaves a closed one alone. The function `gist(text)` gives what a message says without its dates, times and numbers, to compare alerts.
 - `pages:` on an `http` node reads every page of a list (`next` address, `Link` header or changed query) and fails rather than give a list cut short. The data pack (1.1.0) has `data-fetch`, which puts such a list into `data/raw/` as CSV after a person approves.
+- Packs share records for a `project`, a `milestone` and a `task`, as they do for a `contact`: `needs_kinds` writes them once, with the kinds they link to, and then they are the project's. A kind of your own with such a name stays, and `openflow add` and `packs update` say which fields it lacks and for which flow. In the `product` pack, adopting a quarter's plan can make its milestone and first tasks in the same answer.
 - `openflow phone`: answer the questions that wait from a paired phone, over Tailscale. Each answer is confirmed with the phone's fingerprint, face or screen lock, for the question as it was shown; notifications say nothing of the project. Off until you turn it on. `phone: false` keeps a question at the desk.
 - `openflow status` without a run says how the project stands: the host, what needs you, what is open and what ended last. `openflow runs --limit n`.
 - `docs/THREAT_MODEL.md` covers OpenFlow: what threatens a project, what stops it, which test shows it, and what is not defended.
@@ -15,6 +16,7 @@
 - A refused start that is not wanted can be taken off the list: "Leave it" on the page, `openflow needs --leave <flow>` in the terminal.
 - `openflow schema` gives the JSON Schema of a flow file. With `--write` an editor completes the keys of each step, says what they mean and underlines mistakes.
 - Pack `school` for the office of a school: enrolments and the papers they need, absences with a call home for every one nobody explained, leave that the head decides on, and trips with an answer from each family. The office sends every message.
+- Pack `care` for visits to older people at home: a visit nobody has confirmed half an hour after its hour is asked about until somebody goes, visits of a carer who is away are given to another one by one, and what carers notice is passed on in their words.
 - Eleven more packs bring cases to compare models and prompts on (`openflow eval`): finance, sales, hospitality, ecommerce, property, health, product, logistics, community, compliance and public. They say what a mistake costs: a gas smell called routine, a total that was guessed, an order hidden in a message. They have run with the mock provider only, not with a real model.
 - The tests also run on Node 26.
 
@@ -24,8 +26,10 @@
 - When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
 - `openflow retry --accept` was refused while a host was running.
 - A changed record that is not committed no longer stops the merge of `build-task` or the checks of `release`. Changes to other files still do.
+- The check of `build-task` could pass on files that were not in the commit that is reviewed and merged. It now fails and names them when tracked files, or new files git does not ignore, differ from the commit as it starts, or when someone else changes them while it runs. A check may still write such files itself: it then runs a second time, in a copy, to see which are its own.
 - The journal of a run says who cancelled, paused, resumed or retried it, and `status` and the page who cancelled it.
 - A webhook call that is refused says why in the log of the host: no such flow, a flow with errors, no webhook trigger, a secret that is not set, or a signature that does not fit. It blamed the signature for most of them. The caller still learns nothing.
+- A start that a trigger asked for and the flow did not take, such as a day where a date and time is needed, was only in the log of the host. `openflow needs`, `status` and the page list it with the reason. `openflow validate` names the common case, `{{ occurrence }}` given to an input with a time.
 - A chain of `record` triggers stopped after eight starts whatever the work was, so a list of tasks that make each other ready came to a halt. Eight now counts the starts for the same record; flows that go round in a circle, or keep making new records, stop as before, also when a flow they call does the writing.
 - A start that is refused because its chain is too long was only in the log of the host. `openflow needs`, `status` and the page list it, with the way to start it by hand.
 - An answer the owner agent gives with `flow_decide` can say which question it read (`since`), and is refused when another is asked by now.
@@ -52,6 +56,8 @@
 - The reference is one page for each subject (`docs/flows/`), found from `docs/FLOWS.md`.
 - Two libraries used to build the page, `cross-spawn` and `node-forge`, are at versions without their known holes. What `npm audit` still names is read when the page is built, or not at all, and is not in what you install.
 - `openflow status` of an ended run shows a few lines of what each step gave, not the whole log.
+- `openflow run` says how far a list is while it runs (`tests: 30/40 items`, at most ten times), and names a failed item at once, with why.
+- The end of a run, and `status`, show the items of a list by name with the last line of each script, not as JSON: a few that passed and a count. `run` shows those that failed with the command for their log. `--json` is unchanged.
 - OpenBoard: the epic, agent and filter menus stay on the page when the filters wrap to its left edge.
 - `npm test` no longer fails on macOS because its temporary folder is reached through a link. The tests on GitHub install what the tests use, stop and name a test file that never ends, and run once for a commit that is pushed to two branches. Tests of the page no longer click a button before it is ready.
 

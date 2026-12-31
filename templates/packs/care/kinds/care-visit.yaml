@@ -1,0 +1,24 @@
+# One visit. A visit made by hand is watched like one of a regular series. Without a carer the office is asked who goes.
+version: 1
+title: Visits
+prefix: CVIS
+personal: [title, body]
+keep_for: 1825d   # health is spoken of; set the period your rules give
+statuses:
+  - { id: planned }
+  - { id: there, title: Carer is there }
+  - { id: done, done: true }
+  - { id: missed, done: true }
+  - { id: cancelled, done: true }
+  - { id: away, title: Person not at home, done: true }
+fields:
+  person: { type: link, kind: care-person, required: true }
+  at: { type: string, title: Begins, format: datetime, required: true }
+  carer: { type: string, personal: true }
+  tasks: { type: string, title: What is done, format: multiline, personal: true }
+  note: { type: string, title: What was done, format: multiline, personal: true }
+  changes: { type: string, title: Changes, format: multiline, personal: true }
+  passed_to: { type: string, title: Changes passed to, personal: true }
+  reason: { type: string, title: Why there was no visit, personal: true }
+  regular: { type: link, kind: care-regular, title: Regular visit }
+  date_of: { type: string, title: Date of }

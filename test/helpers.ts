@@ -322,7 +322,7 @@ export async function openChromeSession(url: string, release: () => Promise<void
     if (!item) return
     pending.delete(message.id)
     clearTimeout(item.timer)
-    if (message.error && item.method === "Runtime.evaluate" && /Execution context was destroyed|Cannot find default execution context/.test(message.error.message ?? "")) item.resolve({})
+    if (message.error && item.method === "Runtime.evaluate" && /Execution context was destroyed|Cannot find default execution context|Inspected target navigated or closed/.test(message.error.message ?? "")) item.resolve({})
     else if (message.error) item.reject(new Error(message.error.message ?? "debugger command failed"))
     else item.resolve(message)
   })

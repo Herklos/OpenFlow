@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: talked over
+    now: 2027-03-01T08:00
+    inputs: { person: CPRS-1 }
+    records:
+      care-person: [ { name: Edith Lind, status: active, agreed: Breakfast each day } ]
+      care-visit: [ { title: a, person: CPRS-1, at: "2027-02-01T08:00", status: done, changes: Eats little }, { title: b, person: CPRS-1, at: "2027-02-02T08:00", status: missed } ]
+    nodes:
+      talk: { choice: talked, fields: { agreed: Breakfast and supper, next: "2027-09-01" } }
+    expect:
+      path: [person, visits, talk, save]
+      records: { care-person: [ { id: CPRS-1, agreed: Breakfast and supper, review_on: "2027-09-01" } ] }
+  - name: not now
+    inputs: { person: CPRS-1 }
+    records: { care-person: [ { name: Edith Lind, status: active } ], care-visit: [] }
+    expect:
+      skipped: [save]

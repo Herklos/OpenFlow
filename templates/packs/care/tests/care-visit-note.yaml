@@ -1,0 +1,31 @@
+version: 1
+cases:
+  - name: a change goes on, and the visit is done
+    inputs: { visit: CVIS-1, note: Breakfast made. She only took two spoons. }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      read: { output: { summary: Breakfast made., changes: She only took two spoons., not_done: [Help with washing] } }
+      change: { choice: passed, fields: { who: The nurse on duty } }
+      confirm: { choice: done, fields: { note: Breakfast made. } }
+    expect:
+      path: [visit, read]
+      records: { care-visit: [ { id: CVIS-1, status: done, note: Breakfast made., changes: She only took two spoons., passed_to: The nurse on duty } ] }
+  - name: read, and nothing to pass on
+    inputs: { visit: CVIS-1, note: She slept late. }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      read: { output: { summary: Slept late., changes: She slept late. } }
+      change: { choice: read }
+    expect:
+      path: [read, keep, change]
+      skipped: [passed, done]
+      records: { care-visit: [ { id: CVIS-1, status: planned, changes: She slept late. } ] }
+  - name: nothing changed
+    inputs: { visit: CVIS-1, note: All as usual. }
+    records: { care-person: [ { name: Edith Lind, status: active, contact: 555 0101, family: "Jon, 555 0102" } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor } ] }
+    nodes:
+      read: { output: { summary: As usual., changes: "" } }
+      confirm: { choice: done, fields: { note: As usual. } }
+    expect:
+      path: [read, confirm, done]
+      skipped: [keep, change]

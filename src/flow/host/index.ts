@@ -10,13 +10,14 @@ import { refreshCatalog } from "../limits/refresh.ts"
 import { createProviders, skillText } from "../providers/index.ts"
 import { stopLeftovers } from "../providers/leftover.ts"
 import { answerer } from "../rules/judge.ts"
-import { Engine } from "../run/index.ts"
-import type { AgentProvider, FlowsConfig, Gesture, LoadedFlow } from "../types.ts"
+import { Engine, type Applied } from "../run/index.ts"
+import type { AgentProvider, FlowsConfig, Gesture, Json, LoadedFlow } from "../types.ts"
 import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
 import { createNotifier } from "./notify.ts"
 import { createPoller } from "./poll/poller.ts"
 import { createRecordWatch } from "./triggers/record.ts"
 import { createOccurrences } from "./triggers/occurrence.ts"
+import { keepRefused } from "./triggers/refused.ts"
 import { pruneRuns } from "./prune.ts"
 import { Triggers } from "./triggers.ts"
 import { createWatch } from "./watch.ts"
@@ -26,6 +27,8 @@ export { gestureResult, sendGesture } from "./inbox.ts"
 const POLL_MS = 1000
 const CATALOG_AGE_MS = 6 * 3_600_000
 const PRUNE_MS = 60 * 60 * 1000
+/** Refusals that take no work away: the host closes, the flow asked to skip a second run, the run is there already. */
+const MEANT = new Set(["closed", "skipped", "run_exists"])
 
 export class HostRunning extends Error {
   readonly pid?: number
@@ -174,6 +177,13 @@ export async function startHost(options: HostOptions): Promise<Host> {
       for (const id of pruneRuns(root, config.runs.keep_days, at, log)) log(`pruned ${id}`)
     }
 
+    /** What a trigger asks for. A start that is refused is work nobody would miss: it is kept for a person to see. */
+    const begin = async (firing: { flow: string; inputs: Record<string, Json>; run: string; trigger: string }): Promise<Applied> => {
+      const result = await running.apply({ type: "start", ...firing } as unknown as Gesture)
+      if (!result.ok && !MEANT.has(result.error)) keepRefused(root, { flow: firing.flow, inputs: firing.inputs, why: result.message, at: now().toISOString(), trigger: firing.trigger })
+      return result
+    }
+
     let closed = false
     let busy: Promise<void> | undefined
     let again = false
@@ -190,12 +200,12 @@ export async function startHost(options: HostOptions): Promise<Host> {
           running.look()
           if (options.schedule !== false && !closed) {
             await triggers.tick(flows, now(), (flow, inputs, run) =>
-              running.apply({ type: "start", flow, inputs, run, trigger: "schedule" as "manual" }))
+              begin({ flow, inputs, run, trigger: "schedule" }))
             // A run started here may end at once and set off the next one.
-            if (await watching.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
-            if (await dated.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
-            if (await records.fire(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))) again = true
-            poller.tick(flows, now(), (firing) => running.apply({ type: "start", ...firing } as unknown as Gesture))
+            if (await watching.fire(flows, now(), begin)) again = true
+            if (await dated.fire(flows, now(), begin)) again = true
+            if (await records.fire(flows, now(), begin)) again = true
+            poller.tick(flows, now(), begin)
           }
           notifier.tick()
           // A host that only carries one run sends no digest of the project.

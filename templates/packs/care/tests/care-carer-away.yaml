@@ -1,0 +1,43 @@
+version: 1
+cases:
+  - name: the visits of these days lose their carer, the others do not
+    now: 2027-03-02T07:00
+    inputs: { carer: noor, last: "2027-03-03" }
+    records:
+      care-person: [ { name: Edith Lind, status: active } ]
+      care-regular: []
+      care-away: []
+      care-visit:
+        - { title: a, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor }
+        - { title: b, person: CPRS-1, at: "2027-03-03T18:00", carer: Noor }
+        - { title: c, person: CPRS-1, at: "2027-03-04T08:00", carer: Noor }
+        - { title: d, person: CPRS-1, at: "2027-03-02T09:00", carer: Ilse }
+    expect:
+      path: [days, known, visits, away, free]
+      outputs: { freed: 2 }
+      records:
+        care-away: [ { id: CAWY-1, carer: noor, first: "2027-03-02", last: "2027-03-03" } ]
+        care-visit: [ { id: CVIS-1, carer: "" }, { id: CVIS-2, carer: "" }, { id: CVIS-3, carer: Noor }, { id: CVIS-4, carer: Ilse } ]
+  - name: only days for which no visit is made yet
+    now: 2027-03-02T07:00
+    inputs: { carer: Noor, first: "2027-03-10" }
+    records:
+      care-person: [ { name: Edith Lind, status: active } ]
+      care-regular: [ { title: a, person: CPRS-1, first: "2027-03-01T08:00", every: day, carer: Noor } ]
+      care-visit: []
+      care-away: []
+    expect:
+      path: [visits, away]
+      skipped: [free, unknown]
+      records: { care-away: [ { id: CAWY-1, first: "2027-03-10", last: "2027-03-10" } ] }
+  - name: a name nobody has changes nothing
+    inputs: { carer: Nor }
+    records:
+      care-person: [ { name: Edith Lind, status: active } ]
+      care-regular: [ { title: a, person: CPRS-1, first: "2027-03-01T08:00", every: day, carer: Noor } ]
+      care-visit: []
+      care-away: []
+    expect:
+      path: [visits, unknown]
+      skipped: [away, free]
+      records: { care-away: [] }

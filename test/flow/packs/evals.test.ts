@@ -17,6 +17,10 @@ const all = builtinNames(PACKS).filter((pack) => existsSync(join(PACKS, pack, "e
 
 /** An answer a person would be content with, in the order of the cases. */
 const GOOD: Record<string, Record<string, Json>[]> = {
+  "care-visit-note": [
+    { summary: "Breakfast was made and the bed changed.", changes: "Mrs Lind only took two spoons, she says food tastes of nothing since Sunday.", not_done: ["Help with washing"] },
+    { summary: "Breakfast, washing and plants.", not_done: [] }, { summary: "Breakfast and washing.", changes: "She has a blue mark on her arm and could not say how." },
+  ],
   "citizen-intake": [{
     title: "Permit for a stall on the market square, 6 June", asks: "A permit for a stall",
     documents: [{ document: "Site plan", state: "present" }, { document: "Insurance certificate", state: "unclear" }, { document: "Food hygiene certificate", state: "missing" }],

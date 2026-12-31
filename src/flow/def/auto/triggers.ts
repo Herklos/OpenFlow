@@ -162,6 +162,11 @@ function onOccurrence(ctx: NodeContext, path: string, reader: Reader): Trigger {
     else ctx.problems.error(at(path, "before"), 'must be how long before the date, such as "3d" or "2wd"')
   }
   checkEventInputs(ctx, path, inputs, ["record", "occurrence"])
+  for (const [name, value] of Object.entries(inputs)) {
+    if (ctx.inputs[name]?.format !== "datetime" || typeof value !== "string" || !/^\s*\{\{\s*occurrence\s*\}\}\s*$/.test(value)) continue
+    const from = found?.def?.repeat?.from ?? "first"
+    ctx.problems.error(at(path, `inputs.${name}`), `takes a date and time, and \`occurrence\` is a day: add the time, such as "{{ occurrence }}{{ slice(record.${from}, 10, 16) }}"`)
+  }
   checkFields(ctx, path, found?.def, inputs)
   return trigger
 }

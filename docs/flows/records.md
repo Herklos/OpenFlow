@@ -171,7 +171,9 @@ On the page: `GET /api/flow/privacy` gives `{due}`, each record past its time wi
 
 `openflow records about <text>` lists the records, runs and files that hold a name or an address, naming apart the knowledge files (what a source with `paths` reads, and the indexes) and the evaluation cases and results; `--out file.json` writes the records with their history and what the runs say, for the person who asks.
 
-A person can be one record that others link to. `contact` is a kind that packs bring along (see PACKS.md); the property, support, sales, events and finance packs have an optional `person` field that links to it.
+Openflow ships four kinds that several packs share: `contact`, `project`, `milestone` and `task`. A pack that needs one brings it along, and from then on it is the project's; PACKS.md lists what each holds.
+
+A person can be one record that others link to. `contact` is the kind for it; the property, support, sales, events and finance packs have an optional `person` field that links to it.
 
 ### One person in two records
 

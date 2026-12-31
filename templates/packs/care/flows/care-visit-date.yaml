@@ -1,0 +1,33 @@
+version: 1
+title: One date of a regular visit
+description: Make the visit of one date, a day ahead. A carer who is away that day is left out, so the office is asked who goes. For a person who is not at home the visit is set aside.
+inputs:
+  regular: { type: string, title: Regular visit, kind: care-regular, when: "record.status == 'running'", required: true }
+  at: { type: string, title: Begins, format: datetime, required: true }
+triggers:
+  - { type: occurrence, kind: care-regular, before: 1d, inputs: { regular: "{{ record.id }}", at: "{{ occurrence }}{{ slice(record.first, 10, 16) }}" } }
+nodes:
+  get: { type: record, action: get, kind: care-regular, record: "{{ inputs.regular }}", required: true }
+  person: { type: record, action: get, kind: care-person, record: "{{ nodes.get.output.fields.person }}", required: true }
+  have: { type: record, action: find, kind: care-visit, where: "record.date_of == inputs.regular + ' ' + inputs.at" }
+  away: { type: record, action: find, kind: care-away, where: "record.status == 'away' && lower(trim(record.carer)) == lower(trim(or(nodes.get.output.fields.carer, '-'))) && record.first <= date(inputs.at) && record.last >= date(inputs.at)" }
+  make:
+    type: record
+    action: create
+    kind: care-visit
+    fields:
+      title: "{{ nodes.person.output.title }}"
+      status: "{{ nodes.person.output.status == 'paused' ? 'away' : 'planned' }}"
+      person: "{{ nodes.person.output.id }}"
+      at: "{{ inputs.at }}"
+      carer: "{{ len(nodes.away.output) ? '' : or(nodes.get.output.fields.carer, '') }}"
+      tasks: "{{ nodes.get.output.fields.tasks }}"
+      regular: "{{ inputs.regular }}"
+      date_of: "{{ inputs.regular }} {{ inputs.at }}"
+edges:
+  - get -> person
+  - { from: person, to: have, when: "output.status != 'ended' && nodes.get.output.status == 'running'" }
+  - { from: have, to: away, when: "len(output) == 0" }
+  - away -> make
+outputs:
+  made: nodes.make.output.id

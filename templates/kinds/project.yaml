@@ -1,0 +1,20 @@
+# A project, once, that milestones and tasks of several packs link to. It is yours: change it as you like.
+# The body holds what does not fit a field. An amount is in the currency of the record, else in EUR.
+version: 1
+name: project
+title: Projects
+prefix: PROJ
+statuses:
+  - { id: planned }
+  - { id: active }
+  - { id: on_hold, title: On hold }
+  - { id: closed, done: true }
+  - { id: dropped, done: true }
+fields:
+  owner: { type: string }
+  starts: { type: string, format: date }
+  ends: { type: string, format: date }
+  goal: { type: string, title: What it is for, format: multiline }
+  budget: { type: number, format: money, unit: EUR, unit_from: currency, min: 0 }
+  currency: { type: string, description: "Such as USD. Empty is EUR" }
+  budget_hours: { type: number, title: Budget in hours, unit: h, min: 0 }

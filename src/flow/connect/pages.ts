@@ -6,7 +6,7 @@ import type { HttpNode } from "../types.ts"
 
 /** What `items` reads of an answer; what comes after it also reads the list of the page and `link`. */
 const OF_ANSWER = ["status", "headers", "body", "page"]
-const MAX_PAGES = 1000
+export const MAX_PAGES = 1000
 
 export function readPages(ctx: NodeContext, reader: Reader, node: HttpNode, item: boolean): void {
   const raw = reader.object("pages")

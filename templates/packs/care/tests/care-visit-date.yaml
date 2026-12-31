@@ -1,0 +1,47 @@
+version: 1
+cases:
+  - name: a date gets its visit
+    inputs: { regular: CREG-1, at: "2027-03-02T08:00" }
+    records:
+      care-person: [ { name: Edith Lind, status: active } ]
+      care-regular: [ { title: Morning, person: CPRS-1, first: "2027-03-01T08:00", every: day, carer: Noor, tasks: Breakfast } ]
+      care-visit: []
+      care-away: [ { carer: Noor, first: "2027-03-03", last: "2027-03-05" } ]
+    expect:
+      path: [get, person, have, away, make]
+      records: { care-visit: [ { id: CVIS-1, title: Edith Lind, status: planned, person: CPRS-1, at: "2027-03-02T08:00", carer: Noor, tasks: Breakfast } ] }
+  - name: a carer who is away is left out
+    inputs: { regular: CREG-1, at: "2027-03-02T08:00" }
+    records:
+      care-person: [ { name: Edith Lind, status: active } ]
+      care-regular: [ { title: Morning, person: CPRS-1, first: "2027-03-01T08:00", every: day, carer: Noor } ]
+      care-visit: []
+      care-away: [ { carer: "noor ", first: "2027-03-02", last: "2027-03-02" } ]
+    expect:
+      records: { care-visit: [ { id: CVIS-1, status: planned, carer: "" } ] }
+  - name: for a person who is not at home it is set aside
+    inputs: { regular: CREG-1, at: "2027-03-02T08:00" }
+    records:
+      care-person: [ { name: Edith Lind, status: paused } ]
+      care-regular: [ { title: Morning, person: CPRS-1, first: "2027-03-01T08:00", every: day, carer: Noor } ]
+      care-visit: []
+      care-away: []
+    expect:
+      records: { care-visit: [ { id: CVIS-1, status: away, carer: Noor } ] }
+  - name: not made twice
+    inputs: { regular: CREG-1, at: "2027-03-02T08:00" }
+    records:
+      care-person: [ { name: Edith Lind, status: active } ]
+      care-regular: [ { title: Morning, person: CPRS-1, first: "2027-03-01T08:00", every: day } ]
+      care-visit: [ { title: x, person: CPRS-1, at: "2027-03-02T09:30", date_of: "CREG-1 2027-03-02T08:00" } ]
+    expect:
+      skipped: [away, make]
+  - name: no more visits for this person
+    inputs: { regular: CREG-1, at: "2027-03-02T08:00" }
+    records:
+      care-person: [ { name: Edith Lind, status: ended } ]
+      care-regular: [ { title: Morning, person: CPRS-1, first: "2027-03-01T08:00", every: day } ]
+      care-visit: []
+    expect:
+      path: [get, person]
+      skipped: [have, make]

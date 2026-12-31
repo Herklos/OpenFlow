@@ -1,0 +1,22 @@
+# Somebody who is visited at home. Keep health papers, medicine lists and door codes out: say in `see` where they are kept.
+# openflow record new care-person name="Person name" address="Street 1" contact="phone" family="Name and phone" --status active
+version: 1
+title: People visited
+prefix: CPRS
+title_field: name
+personal: [title, body]
+keep_for: 1825d   # set the period your rules give, counted from when the visits ended
+after: status
+statuses:
+  - { id: active }
+  - { id: paused, title: Not at home }
+  - { id: ended, title: No more visits, done: true }
+fields:
+  name: { type: string, required: true, personal: true }
+  address: { type: string, personal: true }
+  contact: { type: string, title: How to reach them, personal: true }
+  family: { type: string, title: Whom to call, personal: true }
+  agreed: { type: string, title: What is agreed, format: multiline, personal: true }
+  review_on: { type: string, title: Talk about it again on, format: date }
+  back_on: { type: string, title: Expected back, format: date }
+  see: { type: string, title: Where other papers are kept }

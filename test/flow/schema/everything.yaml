@@ -62,7 +62,7 @@ nodes:
   ask:
     type: human
     prompt: Fine?
-    options: [{ id: yes }]
+    options: [{ id: yes, approvals: { of: 2 } }]
     fields:
       rows: { type: table, columns: { name: { type: string } } }
   sub: { type: flow, flow: other }
@@ -70,7 +70,7 @@ nodes:
   record: { type: record, action: find, kind: visit }
   file: { type: file, action: read, path: a.txt }
   search: { type: search, in: papers, query: words }
-  http: { type: http, connection: api, url: /items }
+  http: { type: http, connection: api, url: /items, pages: { items: body.items, next: body.next } }
   tool: { type: tool, connection: notes, tool: read }
   chat: { type: chat, prompt: Talk }
   wait-record: { type: wait, for: { record: { kind: visit, id: V-1 } } }

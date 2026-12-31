@@ -1,0 +1,12 @@
+version: 1
+cases:
+  - name: due soon, and without a date
+    now: 2027-03-01T08:00
+    records: { care-person: [ { name: Edith Lind, status: active, review_on: "2027-03-10" }, { name: Karl Moe, status: active }, { name: Ada Voss, status: active, review_on: "2027-08-01" }, { name: Bo Frey, status: ended } ] }
+    expect:
+      path: [due, each]
+      outputs: { due: 2 }
+  - name: nobody
+    records: { care-person: [] }
+    expect:
+      skipped: [each]

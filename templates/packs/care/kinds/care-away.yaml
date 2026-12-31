@@ -1,0 +1,14 @@
+# Days on which a carer cannot go. No reason is asked for.
+version: 1
+title: Carers away
+prefix: CAWY
+title_field: carer
+personal: [title, body]
+keep_for: 365d
+statuses:
+  - { id: away }
+  - { id: over, title: Back early, done: true }
+fields:
+  carer: { type: string, required: true, personal: true }
+  first: { type: string, title: First day, format: date, required: true }
+  last: { type: string, title: Last day, format: date, required: true }

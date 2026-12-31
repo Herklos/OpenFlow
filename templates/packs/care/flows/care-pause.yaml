@@ -1,0 +1,62 @@
+version: 1
+title: A person is not at home
+description: Set the visits aside while somebody is in hospital or with family, and ask on the expected day whether they are home. The visits still to come are then planned again.
+inputs:
+  person: { type: string, title: Person, kind: care-person, when: "record.status == 'active'", required: true }
+  back: { type: string, title: Expected back, format: date, description: Empty asks in a week }
+nodes:
+  person: { type: record, action: get, kind: care-person, record: "{{ inputs.person }}", required: true }
+  pause: { type: record, action: update, kind: care-person, record: "{{ inputs.person }}", fields: { status: paused, back_on: "{{ or(inputs.back, add_days(today(), 7)) }}" } }
+  visits: { type: record, action: find, kind: care-visit, where: "record.status == 'planned' && record.person == inputs.person", limit: 500 }
+  aside:
+    type: record
+    action: update
+    kind: care-visit
+    for_each: { items: nodes.visits.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { status: away }
+  state: { type: record, action: get, kind: care-person, record: "{{ inputs.person }}", required: true }
+  # Home earlier than expected: set the person to active, and the visits come back at once.
+  until:
+    type: wait
+    for: { record: { kind: care-person, id: "{{ inputs.person }}", when: "record.status != 'paused'" } }
+    up_to: "{{ nodes.state.output.fields.back_on }}"
+  ask:
+    type: human
+    due: 4h
+    prompt: |
+      {{ nodes.person.output.title }} was expected back on {{ day(nodes.state.output.fields.back_on) }}. The visits are set aside until you answer.
+      {{ or(nodes.person.output.fields.contact, 'No number on the record') }}. Family: {{ or(nodes.person.output.fields.family, 'nobody on the record') }}
+    fields:
+      back: { type: string, title: New day, format: date, default: "{{ add_days(today(), 7) }}" }
+    options:
+      - { id: home, label: "Home: plan the visits again" }
+      - { id: longer, label: "Not yet: ask me on the new day", requires: [back] }
+      - { id: ended, label: No more visits }
+  longer: { type: record, action: update, kind: care-person, record: "{{ inputs.person }}", fields: { back_on: "{{ nodes.ask.output.fields.back }}" } }
+  end: { type: record, action: update, kind: care-person, record: "{{ inputs.person }}", fields: { status: ended } }
+  home: { type: record, action: update, kind: care-person, record: "{{ inputs.person }}", fields: { status: active, back_on: "" } }
+  coming: { type: record, action: find, kind: care-visit, where: "record.status == 'away' && record.person == inputs.person && record.at > slice(now(), 0, 16)", limit: 500 }
+  again:
+    type: record
+    action: update
+    kind: care-visit
+    for_each: { items: nodes.coming.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { status: planned }
+edges:
+  - person -> pause -> visits
+  - { from: visits, to: aside, when: "len(output) > 0" }
+  - { from: visits, to: state, when: "len(output) == 0" }
+  - aside -> state
+  - state -> until
+  - { from: until, to: ask, when: "!output.arrived" }
+  - { from: until, to: home, when: "output.arrived && output.record.status == 'active'" }
+  - { from: ask, to: longer, when: "output.choice == 'longer'" }
+  - { from: longer, to: state, loop: { max: 50 } }
+  - { from: ask, to: end, when: "output.choice == 'ended'" }
+  - { from: ask, to: home, when: "output.choice == 'home'" }
+  - home -> coming
+  - { from: coming, to: again, when: "len(output) > 0" }
+outputs:
+  answer: nodes.ask.output.choice

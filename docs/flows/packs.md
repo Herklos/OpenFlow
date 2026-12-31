@@ -24,12 +24,15 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 
 `school` (the office of a school): `school-enrol` reads an application and ticks the papers named in `school/enrolment.md`; `school-register` takes the names of who is not in class and asks the office to call home for each absence nobody explained, up to four times, before it goes to the person who protects pupils; `school-absence` reads what a family writes, sends leave to the head, and passes worrying words on as they were written; `school-trip-letter` opens one answer for each pupil of a class. The office sends every message.
 
+`care` (visits to older people at home): `care-visit-date` makes the visit of each date a day ahead, and `care-visit-watch` asks the office to call when nobody has said, half an hour after its hour, that the carer is there; `care-carer-away` takes a carer off the visits of some days, and `care-cover` asks for each visit without a carer who goes; `care-visit-note` reads a carer's note and passes every change on in the carer's words; `care-pause` sets the visits aside while a person is not at home. It decides nothing about care or medicine. The watch works while `openflow up` runs, so it does not replace an alarm the person wears.
+
 `contacts` (the `contact` kind, a page of people, and the monthly look for doubles).
 
 `health` (practice mail, appointments, missing papers, recalls), `public` (requests of residents, deadlines in working days, decisions an official makes), `agriculture` (plots, field jobs, harvest record, stock) and `logistics` (shipments, proof of delivery, carrier claims).
 
 - Before anything is written, `add` lists the files, what the pack needs and whether the project has it, its scripts, and what its flows start by themselves or run. Then it asks; without a terminal it needs `--yes`. Nothing from a pack runs at install.
 - A file that is there with other content is a conflict: all are listed and nothing is written, unless `--replace <path>` names each.
+- The kinds that openflow ships (`contact`, `project`, `milestone`, `task`) are written when a pack needs one and the project has none of that name, together with those it links to. A kind of your own with that name stays as it is; `add` and `update` name the fields it lacks and the flows that do not run without them. See [PACKS.md](../PACKS.md).
 - `update` replaces a file only when it is as the pack wrote it. For one you changed, the new version of a changed file is written beside it as `<file>.new`. A file you deleted stays deleted. A file the pack dropped is deleted when unchanged.
 - A pack in `needs_packs` that is not installed is installed in the same go, before the pack that needs it, also by `packs update`: `add` lists what all of them would write, need and start, asks once, and a conflict in any writes nothing. An installed one is left as it is. A circle or a name that is no built-in pack is an error. `packs remove` of a pack that an installed one needs is refused; `packs.lock` keeps `needs_packs` for that, and `openflow packs --json` shows it.
 - Records and runs are never touched.

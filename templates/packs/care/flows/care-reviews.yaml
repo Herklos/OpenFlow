@@ -1,0 +1,16 @@
+version: 1
+title: Talks that are due
+description: Each Monday, find the people with whom the visits should be talked over in the next two weeks, or with no date for it, and ask for each one.
+triggers:
+  - { type: schedule, cron: "0 8 * * 1" }
+nodes:
+  due: { type: record, action: find, kind: care-person, where: "record.status == 'active' && (!record.review_on || record.review_on <= add_days(today(), 14))", sort: review_on, limit: 200 }
+  each:
+    type: flow
+    flow: care-review
+    for_each: { items: nodes.due.output, once: "item.id + ' ' + or(item.fields.review_on, slice(today(), 0, 7))", max_parallel: 20 }
+    inputs: { person: "{{ item.id }}" }
+edges:
+  - { from: due, to: each, when: "len(output) > 0" }
+outputs:
+  due: len(nodes.due.output)

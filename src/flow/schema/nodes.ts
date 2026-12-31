@@ -1,5 +1,6 @@
 // The nodes of a flow file as JSON Schema: a shape for each key of NODE_KEYS.
 import { NODE_KEYS, NODE_TYPES } from "../def/nodes.ts"
+import { MAX_PAGES } from "../connect/pages.ts"
 import { ACTIONS as FILE_ACTIONS, FORMATS as FILE_FORMATS } from "../files/parse.ts"
 import { ACTIONS as RECORD_ACTIONS } from "../records/node.ts"
 import { JUDGE_KEYS, MAX_PROPOSALS } from "../run/proposals/parse.ts"
@@ -69,6 +70,7 @@ const OWN: Partial<Record<(typeof NODE_TYPES)[number], Record<string, Schema>>> 
   http: {
     connection: text, method: { type: "string", pattern: "^([Gg][Ee][Tt]|[Hh][Ee][Aa][Dd]|[Pp][Oo][Ss][Tt]|[Pp][Uu][Tt]|[Pp][Aa][Tt][Cc][Hh]|[Dd][Ee][Ll][Ee][Tt][Ee])$" },
     url: text, query: map, headers: env, body: any, files: { type: "object", minProperties: 1 }, body_file: text, output_as: oneOf("json", "text", "file"), ok_status: list({ type: "integer", minimum: 100, maximum: 599 }, 1),
+    pages: object("pages", { items: text, next: text, query: mapOf(text), max: { ...whole(1), maximum: MAX_PAGES } }, ["items"]),
   },
   tool: { connection: text, tool: text, arguments: map, effect: oneOf("read", "write") },
 }

@@ -1,4 +1,5 @@
-// Starts that were refused because a chain of triggers went on too long: work that would otherwise stop with nobody told.
+// Starts that were refused, because a chain of triggers went on too long or a trigger gave what the flow does not take:
+// work that would otherwise stop with nobody told.
 // .flows/state/refused.json keeps them for `openflow needs`, `status` and the page.
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
