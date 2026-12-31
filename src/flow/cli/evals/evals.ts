@@ -2,6 +2,8 @@
 import { isAbsolute, join, relative, resolve } from "node:path"
 import { catalogOf } from "../../catalog/cache.ts"
 import { addCase, type AddOptions } from "../../evals/add.ts"
+import { fromCommit } from "../../evals/commit/draft.ts"
+import { prove } from "../../evals/commit/prove.ts"
 import { listEvals } from "../../evals/file.ts"
 import { EvalError, loadEval, planEval, type Plan } from "../../evals/plan.ts"
 import { compareResults } from "../../evals/compare.ts"
@@ -62,6 +64,20 @@ function add(context: Context, root: string, args: string[], into: string | unde
   return 0
 }
 
+function draft(context: Context, root: string, args: string[], into: string | undefined, check: string | undefined, json: boolean): number {
+  if (args.length !== 1) throw new CliError('usage: openflow eval from-commit <commit> [--eval name] [--check "<command>"]')
+  const made = fromCommit(root, args[0]!, { into, check })
+  if (json) context.out(JSON.stringify(made, null, 2))
+  else {
+    context.out(`${made.created ? "wrote" : "added to"} ${made.file}: case "${made.case}"`)
+    context.out(`it starts from ${made.at.slice(0, 10)}, without ${made.tests.join(", ")}`)
+    context.out(`it passes when \`${made.run}\` does, with those files taken from ${made.from.slice(0, 10)}`)
+    context.out("rewrite inputs.task as a goal: it is the commit message, which may say how the work was done")
+    context.out(`next: openflow eval ${made.name} --dry-run`)
+  }
+  return 0
+}
+
 function compare(context: Context, root: string, args: string[], json: boolean): number {
   const usage = "usage: openflow eval compare <name> | <earlier result> <later result>"
   if (args.length < 1 || args.length > 2) throw new CliError(usage)
@@ -94,19 +110,22 @@ async function prepare(root: string, name: string, args: ReturnType<typeof parse
 }
 
 export const evaluate: Command = async (context, argv) => {
-  const args = parse(argv, { models: "string", prompts: "string", repeat: "string", "max-cost": "string", yes: "boolean", "dry-run": "boolean", json: "boolean", eval: "string", omit: "list", keep: "list" }, 0, 3, USAGE.eval)
+  const args = parse(argv, { models: "string", prompts: "string", repeat: "string", "max-cost": "string", yes: "boolean", "dry-run": "boolean", json: "boolean", eval: "string", check: "string", omit: "list", keep: "list" }, 0, 3, USAGE.eval)
   const root = projectRoot(context.cwd)
   const [name, ...rest] = args.args
   const json = args.flag("json")
   try {
     if (name === undefined) return listAll(context, root, json)
     if (name === "add") return add(context, root, rest, args.text("eval"), json, { omit: args.list("omit"), keep: args.list("keep") })
+    if (name === "from-commit") return draft(context, root, rest, args.text("eval"), args.text("check"), json)
     if (name === "compare") return compare(context, root, rest, json)
     if (rest.length) throw new CliError(`usage: openflow ${USAGE.eval}`)
     const maxCost = number(args.text("max-cost"), "--max-cost", 0)
     const plan = await prepare(root, name, args)
     const shown = { total: plan.total, calls: plan.calls, judges: [...plan.judges.values()], notes: plan.notes, max_cost: maxCost }
     if (!json) printPlan(context, plan, maxCost)
+    // The cases are shown to be worth asking about before anyone is asked to pay.
+    await prove(plan)
     if (args.flag("dry-run")) {
       if (json) context.out(JSON.stringify({ plan: shown }, null, 2))
       return 0
