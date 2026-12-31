@@ -1,5 +1,5 @@
 name: accounting
-version: "1.0.1"
+version: "1.0.2"
 title: Accounting
 description: Expense claims, VAT returns and the month close, on top of the invoices of finance. A person approves every claim and confirms what was paid and filed. Nothing is paid or filed by a flow, and no special tax rules are known.
 field: finance

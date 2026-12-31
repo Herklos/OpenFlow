@@ -72,7 +72,7 @@ nodes:
   tell:
     type: human
     prompt: |
-      {{ nodes.close.output.title }} ({{ inputs.close }}) can not be closed. Still open: {{ join(nodes.state.output.open, ', ') }}.
+      {{ nodes.close.output.title }} ({{ inputs.close }}) {{ nodes.ask.output.choice == 'close' ? 'was NOT closed: something opened while the question waited' : 'can not be closed' }}. Still open: {{ join(nodes.state.output.open, ', ') }}.
       {{ lines(where(nodes.tasks.output, 'status', 'todo'), '- {id}: {title}') }}
       {{ lines(concat(nodes.invoices.output, nodes.claims.output), '- {id}: {title}') }}
       {{ lines(nodes.suppliers.output, '- {id}: {title}, bank details being checked') }}
@@ -106,7 +106,7 @@ edges:
   - { from: state, to: reopen, when: "output.dragged && len(output.open) > 0" }
   - reopen -> why
   - { from: state, to: fill, when: "output.dragged && len(output.open) == 0" }
-  - { from: state, to: tell, when: "!output.dragged && len(output.open) > 0 && !inputs.task" }
+  - { from: state, to: tell, when: "!output.dragged && len(output.open) > 0 && (!inputs.task || nodes.ask.output.choice == 'close')" }
   - { from: state, to: mark, when: "!output.dragged && len(output.open) == 0 && nodes.ask.output.choice != 'close' && !(inputs.task && nodes.close.output.fields.asked_for == output.tasks)" }
   - mark -> ask
   # Everything is looked at again after the yes: the question may have waited for days.

@@ -43,6 +43,18 @@ test("a month is closed by finishing its last task", async (t) => {
   assert.equal(p.runs().length, 1, "what the flow wrote starts nothing")
 })
 
+test("a yes that comes after something opened closes nothing and says so", async (t) => {
+  const p = await running(t)
+  p.set("close-task", p.task, "done")
+  await until(() => readNeeds(p.dir).length === 1)
+  p.set("close-task", p.task, "todo")
+  const web = await serve(p.dir)
+  await call(web, "/api/flow/gesture", { method: "POST", body: { gesture: { type: "decide", run: readNeeds(p.dir)[0]!.run, node: "ask", choice: "close" }, click_id: "a" } })
+  await until(() => readNeeds(p.dir)[0]?.node === "tell")
+  assert.match(readNeeds(p.dir)[0]!.request.prompt, /was NOT closed: something opened while the question waited[^]*Bank/)
+  assert.equal(p.all("month-close")[0]!.status, "open")
+})
+
 test("a month put at closed by hand with something open goes back to open", async (t) => {
   const p = await running(t)
   p.set("month-close", p.month, "closed")
