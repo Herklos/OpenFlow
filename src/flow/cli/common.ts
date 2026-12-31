@@ -52,7 +52,7 @@ export const USAGE = {
   verify: "verify [run] [--json]",
   providers: "providers [--all] [--json] | providers check [id] | providers resume <id>",
   models: "models [provider] [--json] | models pick [claude|xai|openai|mistral|mixed]",
-  limits: "limits [--json] | limits set <dollars> | limits off, with [--domain d | --flow f | --provider p]",
+  limits: "limits [--json] | limits set <dollars> | limits off, with [--domain d | --flow f | --provider p | --chain]",
   connections: "connections [--json] | connections test [name] | connections tools <name> [--json]",
   call: "call <connection> <tool> [name=value]... [--write]",
   poll: "poll <flow> [--json]",

@@ -80,11 +80,21 @@ export function setWarnAt(root: string, value: number, base?: string): string {
   return write(root, "all", "", "warn_at", value, base)
 }
 
-/** Returns the file written. */
-export function setLimit(root: string, { level, name, day_cost_usd: value, base }: Change): string {
+function checkAmount(value: number | null): void {
   if (value !== null && !(typeof value === "number" && Number.isFinite(value) && value > 0)) {
     throw new LimitError("invalid", "a cap is a number of dollars above zero; remove it to have none")
   }
+}
+
+/** The most a run and all the runs it sets off may cost together. Returns the file written. */
+export function setChainLimit(root: string, value: number | null, base?: string): string {
+  checkAmount(value)
+  return write(root, "all", "", "chain_cost_usd", value, base)
+}
+
+/** Returns the file written. */
+export function setLimit(root: string, { level, name, day_cost_usd: value, base }: Change): string {
+  checkAmount(value)
   checkName(root, level, name)
   return write(root, level, name, level === "provider" ? name : "day_cost_usd", value, base)
 }

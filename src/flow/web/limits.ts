@@ -2,7 +2,7 @@
 import { cachedCatalog, catalogOf } from "../catalog/cache.ts"
 import { nextStep } from "../catalog/check.ts"
 import { loadConfig, loadDomains, loadFlows } from "../def/index.ts"
-import { LimitError, setLimit, setOnOver, setWarnAt, type Change } from "../limits/edit.ts"
+import { LimitError, setChainLimit, setLimit, setOnOver, setWarnAt, type Change } from "../limits/edit.ts"
 import { openProviders } from "../limits/cover.ts"
 import { limitTable, providersUsed } from "../limits/table.ts"
 import type { LimitsPayload, ProvidersPayload } from "./contract.ts"
@@ -23,6 +23,11 @@ export function saveLimit(root: string, body: Record<string, unknown>): Reply {
     const { warn_at: value, base, ...rest } = body
     if (typeof value !== "number" || typeof base !== "string" || Object.keys(rest).length) throw new HttpError(400, "invalid_body", "Send {warn_at: a part from 0 to 1, base}, with the base of the row `all`.")
     return saved(root, () => setWarnAt(root, value, base))
+  }
+  if (body.chain_cost_usd !== undefined) {
+    const { chain_cost_usd: value, base, ...rest } = body
+    if ((value !== null && typeof value !== "number") || typeof base !== "string" || Object.keys(rest).length) throw new HttpError(400, "invalid_body", "Send {chain_cost_usd: number or null, base}, with the base of the row `all`.")
+    return saved(root, () => setChainLimit(root, value, base))
   }
   const { level, name = "", day_cost_usd: value, base } = body
   if (typeof level !== "string" || !LEVELS.includes(level) || typeof name !== "string" || typeof base !== "string" || (value !== null && typeof value !== "number")) {

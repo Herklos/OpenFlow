@@ -37,7 +37,7 @@ const ACTIONS: Record<RunAction, { label: string; done: string }> = {
   retry: { label: "Retry run", done: "Retrying the run." },
 }
 
-function Header({ run, total, chain }: { run: RunState; total: Usage; chain?: RunPayload["chain"] }) {
+function Header({ run, total, chain, onDetails }: { run: RunState; total: Usage; chain?: RunPayload["chain"]; /** Where the side column has no room. */ onDetails?: () => void }) {
   const flow = useFlow()
   const gesture = useGesture()
   const { send, busy, error } = gesture
@@ -82,6 +82,7 @@ function Header({ run, total, chain }: { run: RunState; total: Usage; chain?: Ru
             {ACTIONS[action].label}
           </Button>
         ))}
+        {onDetails ? <Button testID="run-details" onPress={onDetails}>Details</Button> : null}
         <PrintButton />
       </div>
       <ResendDialog gesture={gesture} />
@@ -114,10 +115,12 @@ function RunView({ run, total, chain, wanted }: { run: RunState; total: Usage; c
   const selected = picked ?? (side ? needsLook(shown) : "")
   const node = run.def.nodes.find((n) => n.id === selected)
   const state = node ? shown.nodes[node.id] ?? { id: node.id, status: "pending" as const, visit: 0, attempts: [], children: [] } : null
+  const [details, setDetails] = useState(false)
+  const summary = <RunSummaryPanel run={shown} total={folded === run ? total : shown.usage} chain={folded === run ? chain : undefined} events={events} at={at} />
   const panel = node && state ? <NodePanel key={`${run.id}/${node.id}`} run={shown} node={node} state={state} at={at} events={events} /> : null
   return (
     <div className="of-screen">
-      <Header run={run} total={total} chain={chain} />
+      <Header run={run} total={total} chain={chain} onDetails={side ? undefined : () => setDetails(true)} />
       <RunReport run={shown} />
       {run.status === "paused" && run.pause?.reason === "provider" ? <div className="of-run-stopped"><StoppedProviders only={run.pause.providers} /></div> : null}
       <div className="of-split">
@@ -132,7 +135,7 @@ function RunView({ run, total, chain, wanted }: { run: RunState; total: Usage; c
                 </div>
                 {panel}
               </>
-            ) : <RunSummaryPanel run={shown} total={folded === run ? total : shown.usage} chain={folded === run ? chain : undefined} events={events} at={at} />}
+            ) : summary}
           </aside>
         ) : null}
       </div>
@@ -140,6 +143,11 @@ function RunView({ run, total, chain, wanted }: { run: RunState; total: Usage; c
       {!side ? (
         <Dialog open={Boolean(node)} onClose={() => setPicked("")} title={node ? nodeTitle(node) : ""} testID="node-sheet" sheet={isPhone ? true : undefined}>
           {panel}
+        </Dialog>
+      ) : null}
+      {!side ? (
+        <Dialog open={details && !node} onClose={() => setDetails(false)} title="Run details" testID="run-details-sheet" sheet={isPhone ? true : undefined}>
+          {summary}
         </Dialog>
       ) : null}
     </div>

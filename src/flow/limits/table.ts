@@ -16,7 +16,7 @@ import { totalOf } from "./totals.ts"
 
 /** `base` is the hash of the file that holds the cap: a change is refused when it is stale. */
 export type LimitRow = { level: LevelKind; name: string; day_cost_usd: number | null; spent: number; left: number | null; unknown: number; base: string; forecast_usd?: number }
-export type LimitTable = { since: string; unpriced: "ask" | "allow"; on_over: OnOver; warn_at: number; rows: LimitRow[] }
+export type LimitTable = { since: string; unpriced: "ask" | "allow"; on_over: OnOver; warn_at: number; /** `limits.chain_cost_usd`: a run with all that it sets off. */ chain_cost_usd: number | null; rows: LimitRow[] }
 
 /** The file that holds the cap of a level, from the project root. */
 export const fileOf = (level: LevelKind, name: string): string =>
@@ -70,6 +70,7 @@ export function limitTable(root: string, now: () => Date = () => new Date()): Li
     unpriced: caps.unpriced,
     on_over: config.limits?.on_over ?? "stop",
     warn_at: config.limits?.warn_at ?? WARN_AT,
+    chain_cost_usd: config.limits?.chain_cost_usd ?? null,
     rows: rows.map((r) => {
       const coming = more.get(keyOf(r.level, r.name))
       return coming === undefined ? r : { ...r, forecast_usd: Math.round((r.spent + coming) * 1e6) / 1e6 }

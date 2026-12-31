@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
-import { Button } from "../ui/button"
-import { Field, Input } from "../ui/field"
+import { Button } from "../../ui/button"
+import { Field, Input } from "../../ui/field"
 
 type Props = {
   title: string

@@ -1,11 +1,11 @@
 // What becomes of an agent at work when a cap is reached, for the whole project.
 import { useState } from "react"
-import type { LimitsPayload } from "../../../../src/flow/web/contract.ts"
-import type { ApiError } from "../api/client.ts"
-import { useFlow } from "../api/live.tsx"
-import { Field } from "../ui/field"
-import { Select } from "../ui/select"
-import { ON_OVER, warnAt, warnOptions } from "./spending.ts"
+import type { LimitsPayload } from "../../../../../src/flow/web/contract.ts"
+import type { ApiError } from "../../api/client.ts"
+import { useFlow } from "../../api/live.tsx"
+import { Field } from "../../ui/field"
+import { Select } from "../../ui/select"
+import { ON_OVER, warnAt, warnOptions } from "../spending.ts"
 
 export function AtCap({ data, base, onSaved }: { data: LimitsPayload; /** Of the row `all`. */ base: string; onSaved: (data: LimitsPayload) => void }) {
   const flow = useFlow()
