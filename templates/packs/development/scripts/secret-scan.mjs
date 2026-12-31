@@ -1,12 +1,12 @@
 // Looks for keys left in the files git tracks, in the current directory. No model, no network.
 // $IGNORE: paths to leave out, one on each line, such as "test/fixtures" or "*.example".
-// stdout: {files, findings: [{key, what, where}]}. What was found is never printed, only where it is.
+// stdout: {files, cut, findings: [{key, what, where}]}, at most 2,000 of them; `cut` says that there are more. What was found is never printed, only where it is.
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { lstatSync, readFileSync } from "node:fs"
 
 const KINDS = [
-  ["a private key", /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----\s*(?:\\n)?\s*[A-Za-z0-9+/=]{40}/],
+  ["a private key", /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----\s*(?:\\n)?\s*(?:(?:Proc-Type|DEK-Info):[^\n]*\s+)*[A-Za-z0-9+/=]{40}[A-Za-z0-9+/=\s\\]*/],
   ["an AWS key", /\bAKIA[0-9A-Z]{16}\b/],
   ["a GitHub token", /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{50,})\b/],
   ["a GitLab token", /\bglpat-[A-Za-z0-9_-]{20,}/],
@@ -40,4 +40,4 @@ for (const path of paths) {
     }
   }
 }
-console.log(JSON.stringify({ files, findings: findings.slice(0, 200) }))
+console.log(JSON.stringify({ files, cut: findings.length > 2000, findings: findings.slice(0, 2000) }))

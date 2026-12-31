@@ -8,8 +8,8 @@ import { project } from "./helpers.ts"
 
 const names = builtinNames(join(import.meta.dirname, "../../../templates/packs"))
 
-/** Packs that call `build-task` of the software templates. A manifest cannot say so, so the project gets that flow first. */
-const CALL_BUILD_TASK = ["development"]
+/** Packs that call flows of the software templates. A manifest cannot say so, so the project gets those flows first. */
+const CALLS: Record<string, string[]> = { development: ["build-task", "release"] }
 
 describe("the built-in packs", { concurrency: availableParallelism() }, () => {
   test("the ones for other fields are there", () => assert.ok(names.includes("finance") && names.includes("support"), names.join()))
@@ -17,8 +17,8 @@ describe("the built-in packs", { concurrency: availableParallelism() }, () => {
   for (const name of names) {
     test(`${name} installs in an empty project, validates with no warning and passes its flow tests`, async (t) => {
       const p = project(t)
-      const calls = CALL_BUILD_TASK.includes(name)
-      if (calls) assert.equal((await p.start("init", "--template", "build-task", "--provider", "mock")).code, 0)
+      const calls = name in CALLS
+      for (const template of CALLS[name] ?? []) assert.equal((await p.start("init", "--template", template, "--provider", "mock")).code, 0)
       const start = calls ? await p.start("add", name, "--yes") : await p.start("init", "--pack", name, "--provider", "mock")
       assert.equal(start.code, 0, start.out + start.err)
       assert.doesNotMatch(start.out, /MISSING/)

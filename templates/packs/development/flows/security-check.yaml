@@ -6,10 +6,20 @@ inputs:
   ignore: { type: string, title: Leave out, format: multiline, description: "Paths where made-up keys are expected, one on each line, such as test/fixtures" }
   repository: { type: string, description: "Another repository to look at, a name under `repositories:` in config.yaml" }
 nodes:
+  where: { type: set, values: { repository: "{{ inputs.repository }}" } }
+  place:
+    # Says where the other repository is checked out. It is looked at there, and the worktree that told it goes again.
+    type: script
+    title: Find the repository
+    worktree: { repository: "{{ inputs.repository }}" }
+    on_interrupt: rerun
+    env: { CHECKOUT: "{{ nodes.place.worktree.checkout }}", TREE: "{{ nodes.place.worktree.path }}", BRANCH: "{{ nodes.place.worktree.branch }}" }
+    run: cd "$CHECKOUT" && git worktree remove "$TREE" && git branch -q -D "$BRANCH"
   secrets:
     type: script
     title: Look for keys in the files
-    worktree: { repository: "{{ inputs.repository }}" }
+    join: any
+    cwd: "{{ inputs.repository ? nodes.place.worktree.checkout : '.' }}"
     on_interrupt: rerun
     run: 'node "$OPENFLOW_ROOT/.flows/scripts/secret-scan.mjs"'
     output_as: json
@@ -17,7 +27,7 @@ nodes:
   audit:
     type: script
     title: Ask about the packages
-    worktree_of: secrets
+    cwd: "{{ inputs.repository ? nodes.place.worktree.checkout : '.' }}"
     on_interrupt: rerun
     timeout: 10m
     env: { COMMAND: "{{ inputs.audit }}" }
@@ -25,7 +35,7 @@ nodes:
   broken:
     type: set
     values:
-      key: "audit {{ slice(trim(nodes.audit.output.stdout), -2000) }}"
+      key: "audit {{ slice(trim(nodes.audit.output.stdout), -4000) }} {{ slice(trim(nodes.audit.output.stderr), -4000) }}"
       what: "The audit command failed. The end of what it printed: {{ slice(trim(nodes.audit.output.stdout), -2000) }} {{ slice(trim(nodes.audit.output.stderr), -500) }}"
       where: "{{ inputs.audit }}"
   result:
@@ -34,6 +44,9 @@ nodes:
     values:
       findings: "{{ nodes.audit.status == 'failed' ? concat(nodes.secrets.output.findings, [nodes.broken.output]) : nodes.secrets.output.findings }}"
 edges:
+  - { from: where, to: place, when: inputs.repository }
+  - { from: where, to: secrets, when: "!inputs.repository" }
+  - place -> secrets
   - { from: secrets, to: audit, when: inputs.audit }
   - { from: secrets, to: result, when: "!inputs.audit" }
   - audit -> result
@@ -41,4 +54,4 @@ edges:
   - broken -> result
 outputs:
   findings: nodes.result.output.findings
-  message: "(len(nodes.result.output.findings) == 0 ? 'No security problem was found' : len(nodes.result.output.findings) + ' security problems:\n' + lines(nodes.result.output.findings, '- {where}: {what}') + '\n') + '. Looked at: keys in ' + nodes.secrets.output.files + ' files' + (inputs.audit ? ', and packages with `' + inputs.audit + '`.' : '. NOT looked at: the packages, since there is no audit command.')"
+  message: "(len(nodes.result.output.findings) == 0 ? 'No security problem was found' : len(nodes.result.output.findings) + ' security problems:\n' + lines(slice(nodes.result.output.findings, 0, 50), '- {where}: {what}') + '\n' + (len(nodes.result.output.findings) > 50 ? 'These are the first 50. The rest is in run ' + run.id + '\n' : '')) + (nodes.secrets.output.cut ? '. There are more keys than are counted here' : '') + '. Looked at: keys in ' + nodes.secrets.output.files + ' files' + (inputs.audit ? ', and packages with `' + inputs.audit + '`.' : '. NOT looked at: the packages, since there is no audit command.')"

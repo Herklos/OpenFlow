@@ -11,7 +11,7 @@ cases:
       ask: { choice: release }
       make: { output: { path: docs/releases/v1.md, tagged: true } }
     expect:
-      path: [release, tasks, left, security, ask, make, reached]
+      path: [release, tasks, left, once, security, ask, still, undone, make, reached]
       skipped: [stays]
       outputs: { released: true }
       records: { milestone: [ { id: MIL-1, status: reached, reached_on: "2027-03-01" } ] }

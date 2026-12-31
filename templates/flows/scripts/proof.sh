@@ -24,4 +24,8 @@ code=$?
 cat "$said"
 [ "$code" = 0 ] || { echo "the proof command failed: $command" >&2; exit "$code"; }
 [ -s "$said" ] || [ -n "$(find "$PROOF_DIR" -type f)" ] || { echo "the proof command printed nothing and left no file in \$PROOF_DIR: $command" >&2; exit 1; }
+[ "$(git rev-parse HEAD)" = "$commit" ] || { echo "the proof command moved the branch away from $commit, so it shows something else: $command" >&2; exit 1; }
+# Such as code the check generates. Said, so that nobody takes the pictures for those of the commit alone.
+changed=$(git -c core.quotePath=false status --porcelain -- . ':(exclude).board/log' ':(exclude).flows/records' | cut -c4- | head -10)
+[ -z "$changed" ] || printf 'These files were not as in the commit:\n%s\n' "$changed"
 echo "Commit $commit"

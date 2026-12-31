@@ -24,7 +24,8 @@ nodes:
     prompt: |
       New since the last look ({{ len(nodes.fresh.output) }}):
 
-      {{ lines(nodes.fresh.output, '{line}') }}
+      {{ lines(slice(nodes.fresh.output, 0, 50), '{line}') }}
+      {{ len(nodes.fresh.output) > 50 ? 'These are the first 50. All of them are in run ' + run.id + ', step fresh.' : '' }}
 
       They are told once. The details stay in run {{ run.id }}.
     options:

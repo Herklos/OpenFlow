@@ -19,3 +19,7 @@ cases:
     expect:
       path: [secrets, audit, result]
       outputs: { message: "No security problem was found. Looked at: keys in 2 files, and packages with `npm audit`." }
+  - name: another repository is looked at where it is checked out
+    inputs: { repository: site }
+    nodes: { place: { output: {} }, secrets: { output: { files: 2, cut: true, findings: [] } } }
+    expect: { path: [where, place, secrets, result] }

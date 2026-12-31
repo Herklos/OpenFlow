@@ -57,7 +57,7 @@ nodes:
       {{ slice(default(nodes.test.output.stdout, ''), -3000) }}
       {{ slice(default(nodes.test.output.stderr, ''), -1500) }}
 
-      {{ inputs.proof ? 'The command `' + inputs.proof + '` shows the work. It ' + (nodes.proof.status == 'succeeded' ? 'left ' + len(nodes.proof.artifacts) + ' files, which the person sees. The end of what it printed:' : 'did not run to its end.') : '' }}
+      {{ inputs.proof ? 'The command `' + inputs.proof + '` ' + (nodes.proof.status == 'succeeded' ? 'ran to show the work to the person. It left ' + len(nodes.proof.artifacts) + ' files' + (len(nodes.proof.artifacts) > 0 ? ': ' + slice(join(pluck(nodes.proof.artifacts, 'name'), ', '), 0, 1500) : '') + '. Look at them, and say when they do not show what the change does. The end of what it printed:' : nodes.proof.status == 'skipped' ? 'was not run, since the check failed.' : 'was to show the work, and failed. The end of what it printed:') : '' }}
       {{ inputs.proof ? slice(default(nodes.proof.output.stdout, ''), -3000) + slice(default(nodes.proof.output.stderr, ''), -1500) : '' }}
 
       Look for faults first, then for what is missing: tests, cases left out, files that do not belong to the change.

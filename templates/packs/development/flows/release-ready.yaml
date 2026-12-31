@@ -2,13 +2,15 @@ version: 1
 title: Release when its tasks are done
 description: When the last task of a release is done or dropped, looks for known security problems and asks a person whether to release it. The flow `release` then checks, writes the notes and asks before it tags. Nothing is pushed or published.
 inputs:
-  milestone: { type: string, title: Release, kind: milestone, when: "record.version && record.status in ['planned', 'active']", required: true }
+  milestone: { type: string, title: Release, kind: milestone, required: true }
   # To use the same ones for every release, write them as the default here.
   check: { type: string, title: Check command, format: code, description: The command that must pass. Empty is the one that release has }
   audit: { type: string, title: Audit command, format: code, description: "Fails when a package has a known hole, such as: npm audit --omit=dev" }
+  ignore: { type: string, title: Leave out, format: multiline, description: "Paths where made-up keys are expected, one on each line" }
   repository: { type: string, description: "Another repository to release, a name under `repositories:` in config.yaml" }
+  by_itself: { type: boolean, title: Started by a task, default: false, description: Filled in by the trigger. Leave it }
 triggers:
-  - { type: record, kind: task, when: "record.status in ['done', 'dropped'] && record.milestone", inputs: { milestone: "{{ record.milestone }}" } }
+  - { type: record, kind: task, when: "record.status in ['done', 'dropped'] && record.milestone", inputs: { milestone: "{{ record.milestone }}", by_itself: true } }
 # The next one waits and looks again: of two tasks done at the same moment, the second is the last one.
 one_at_a_time: "{{ inputs.milestone }}"
 nodes:
@@ -20,10 +22,15 @@ nodes:
       open: "{{ difference(nodes.tasks.output, concat(where(nodes.tasks.output, 'status', 'done'), where(nodes.tasks.output, 'status', 'dropped'))) }}"
       done: "{{ where(nodes.tasks.output, 'status', 'done') }}"
       dropped: "{{ where(nodes.tasks.output, 'status', 'dropped') }}"
+  # The tasks as they are now. A start by a task asks once about them; one by hand always asks.
+  once:
+    type: set
+    for_each: { items: "[inputs.milestone]", once: "inputs.by_itself ? item + ' ' + join(pluck(nodes.left.output.done, 'updated_at'), ' ') : run.id" }
+    values: { ready: true }
   security:
     type: flow
     flow: security-check
-    inputs: { audit: "{{ inputs.audit }}", repository: "{{ inputs.repository }}" }
+    inputs: { audit: "{{ inputs.audit }}", ignore: "{{ inputs.ignore }}", repository: "{{ inputs.repository }}" }
   ask:
     type: human
     join: any
@@ -40,6 +47,9 @@ nodes:
     options:
       - { id: release, label: "Check it, write the notes and ask me about the tag" }
       - { id: later, label: Not yet, recommended: true }
+  # Read again: a task may have been opened again, or added, while the question waited.
+  still: { type: record, action: get, kind: milestone, record: "{{ inputs.milestone }}" }
+  undone: { type: record, action: find, kind: task, where: "record.milestone == inputs.milestone && !(record.status in ['done', 'dropped'])", limit: 10000 }
   make:
     type: flow
     # Written by `openflow init`. "unknown subflow" here means that it is missing: openflow init --template release
@@ -56,13 +66,16 @@ nodes:
 edges:
   - { from: release, to: tasks, when: "output.fields.version && output.status in ['planned', 'active']" }
   - tasks -> left
-  - { from: left, to: security, when: "len(output.open) == 0 && len(output.done) > 0" }
+  - { from: left, to: once, when: "len(output.open) == 0 && len(output.done) > 0" }
+  - { from: once, to: security, when: "len(output) > 0" }
   - security -> ask
   - { from: security, to: ask, on: failure }
-  - { from: ask, to: make, when: "output.choice == 'release'" }
+  - { from: ask, to: still, when: "output.choice == 'release'" }
+  - { from: still, to: undone, when: "output.status in ['planned', 'active']" }
+  - { from: undone, to: make, when: "len(output) == 0" }
   - { from: make, to: reached, when: output.tagged }
   - { from: make, to: stays, when: "!output.tagged" }
   - { from: make, to: stays, on: failure }
 outputs:
   released: "nodes.reached.status == 'succeeded'"
-  message: "nodes.reached.status == 'succeeded' ? nodes.release.output.title + ' is tagged. Push the tag yourself' : nodes.stays.status == 'succeeded' ? 'Not released. The reason is among the notes of ' + inputs.milestone : nodes.ask.status == 'succeeded' ? 'Not released yet. Start release-ready when it is time' : !nodes.release.output.fields.version ? inputs.milestone + ' is no release: it has no version' : nodes.left.status != 'succeeded' ? inputs.milestone + ' is ' + nodes.release.output.status : len(nodes.left.output.open) > 0 ? 'Still open: ' + join(pluck(nodes.left.output.open, 'id'), ', ') : 'None of its tasks is done'"
+  message: "nodes.reached.status == 'succeeded' ? nodes.release.output.title + ' is tagged. Push the tag yourself' : nodes.stays.status == 'succeeded' ? 'Not released. The reason is among the notes of ' + inputs.milestone : len(nodes.undone.output) > 0 ? 'Not released: since the question was asked, there is work to do again: ' + join(pluck(nodes.undone.output, 'id'), ', ') : nodes.ask.status == 'succeeded' ? 'Not released yet. Start release-ready when it is time' : !nodes.release.output.fields.version ? inputs.milestone + ' is no release: it has no version' : nodes.left.status != 'succeeded' ? inputs.milestone + ' is ' + nodes.release.output.status : len(nodes.left.output.open) > 0 ? 'Still open: ' + join(pluck(nodes.left.output.open, 'id'), ', ') : len(nodes.left.output.done) > 0 ? 'It was asked about already' : 'None of its tasks is done'"
