@@ -259,7 +259,8 @@ export type FlowEdge = {
 /** `renew`: taking this edge gives the other loops inside its region their rounds back. */
 export type Loop = { max: number; renew?: boolean }
 
-export type ScheduleTrigger = { type: "schedule"; every_ms?: number; cron?: string; inputs: Record<string, Json> }
+/** `while_waiting: start`: a last run that only waits for people does not hold back the next one. */
+export type ScheduleTrigger = { type: "schedule"; every_ms?: number; cron?: string; while_waiting?: "start"; inputs: Record<string, Json> }
 /** Starts when a run of one of `flows` ends. `when` and `inputs` see `run.{id,flow,status,inputs,outputs,error}`. */
 export type FlowTrigger = { type: "flow"; flows: string[]; on: "succeeded" | "failed" | "finished"; when?: string; inputs: Record<string, Json> }
 /** Starts when `branch` (default: the checked out one) moves. `inputs` see `git.{branch,before,after}`. */

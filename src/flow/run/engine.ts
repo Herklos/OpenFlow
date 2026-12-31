@@ -365,7 +365,7 @@ export class Engine {
   }
 
   /** Nothing will move this run until a person does. */
-  private quiet(id: string): boolean {
+  quiet(id: string): boolean {
     if (this.unwinding.get(id)) return false
     const live = this.runs.get(id)
     if (!live) return true

@@ -114,6 +114,7 @@ const WORDS: Record<string, string> = {
   "pages.max": "How many pages at most. Without it: 100.",
   cron: "Five fields: minute, hour, day, month, weekday.",
   every: "How often, such as 5m or 1d.",
+  while_waiting: "`start`: the next run starts although the last one still waits for people. Without it, it does not.",
   before: "How long before the date, such as 3d or 2wd.",
   secret: "An entry under `secrets:` in .flows/config.yaml.",
   backlog: "Also starts runs for what was there before the first look.",

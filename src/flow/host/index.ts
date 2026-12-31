@@ -200,7 +200,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
           running.look()
           if (options.schedule !== false && !closed) {
             await triggers.tick(flows, now(), (flow, inputs, run) =>
-              begin({ flow, inputs, run, trigger: "schedule" }))
+              begin({ flow, inputs, run, trigger: "schedule" }), (run) => running.get(run)?.status === "waiting" && running.quiet(run))
             // A run started here may end at once and set off the next one.
             if (await watching.fire(flows, now(), begin)) again = true
             if (await dated.fire(flows, now(), begin)) again = true

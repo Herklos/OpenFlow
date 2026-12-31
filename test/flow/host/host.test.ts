@@ -130,6 +130,43 @@ test("triggers count from the first sighting, fire a missed slot once and never 
   assert.equal(fired.length, 3, "only the every trigger is due again")
 })
 
+test("while_waiting: start lets a run that only waits for people not hold back the next one, and one at work still does", async (t) => {
+  const every = (more = "") => `triggers:\n  - { type: schedule, every: 1m${more} }\n`
+  const p = project(t, {
+    held: `${ASK}${every()}`,
+    child: "version: 1\nnodes:\n  a: { type: human, prompt: go }\n  b: { type: wait, duration: 90d }\nedges:\n  - a -> b\n",
+    asks: `version: 1\nnodes:\n  c: { type: flow, flow: child }\n${every(", while_waiting: start")}`,
+  })
+  const flows = () => loadFlows(p.root, loadConfig(p.root).config)
+  const host = await p.host({ schedule: false })
+  const started = { held: [] as string[], asks: [] as string[] }
+  let triggers = new Triggers(p.root, () => {})
+  const tick = async (minute: number) => {
+    await triggers.tick(flows(), new Date(2026, 0, 1, 8, minute), async (flow, inputs, run) => {
+      started[flow as "held" | "asks"].push(run)
+      const result = await host.engine.apply({ type: "start", flow, inputs, run })
+      await host.engine.idle(run)
+      return result
+    }, (run) => host.engine.get(run)?.status === "waiting" && host.engine.quiet(run))
+    return [started.held.length, started.asks.length]
+  }
+  assert.deepEqual(await tick(0), [0, 0])
+  assert.deepEqual(await tick(2), [1, 1])
+  assert.deepEqual(await tick(4), [1, 2], "without the key a run that waits holds back the next")
+  // The older of the two is answered and goes on, to a wait that no person ends. The newer one still asks.
+  const [older, newer] = started.asks as [string, string]
+  const childOf = (run: string) => readRun(p.root, run)!.nodes.c!.children[0]!
+  assert.ok((await host.engine.apply({ type: "decide", run: childOf(older), node: "a", choice: "approve" })).ok)
+  await until(() => readRun(p.root, childOf(older))!.nodes.b!.status === "waiting")
+  triggers = new Triggers(p.root, () => {})
+  assert.deepEqual(await tick(6), [1, 2], "an earlier run that went on holds back the next, also after a restart")
+  assert.equal(readRun(p.root, newer)!.status, "waiting")
+  await host.engine.apply({ type: "cancel", run: older })
+  assert.deepEqual(await tick(8), [1, 3])
+  await host.engine.apply({ type: "pause", run: newer })
+  assert.deepEqual(await tick(10), [1, 3], "a paused run does not only wait for an answer")
+})
+
 test("the host fires a schedule with the trigger recorded", async (t) => {
   const p = project(t, { tick: `${ONE}triggers:\n  - { type: schedule, every: 100ms }\n` })
   await p.host()

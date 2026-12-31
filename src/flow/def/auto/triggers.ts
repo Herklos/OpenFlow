@@ -16,7 +16,7 @@ import { unknownFields } from "../../records/query.ts"
 import { loadKinds } from "../../records/kinds.ts"
 
 export const TRIGGER_KEYS = {
-  schedule: ["type", "every", "every_ms", "cron", "inputs"],
+  schedule: ["type", "every", "every_ms", "cron", "while_waiting", "inputs"],
   flow: ["type", "flow", "flows", "on", "when", "inputs"],
   git: ["type", "branch", "paths", "inputs"],
   files: ["type", "paths", "on", "inputs"],
@@ -79,6 +79,8 @@ function schedule(ctx: RefContext, path: string, reader: Reader): Trigger {
   const trigger: Trigger = { type: "schedule", inputs: reader.object("inputs") ?? {} }
   if (every !== undefined) trigger.every_ms = every
   if (cron !== undefined) trigger.cron = cron
+  const waiting = reader.oneOf("while_waiting", ["start"] as const)
+  if (waiting) trigger.while_waiting = waiting
   for (const problem of checkInputs(ctx, trigger.inputs).problems) problems.error(at(path, problem.path), problem.message)
   return trigger
 }
