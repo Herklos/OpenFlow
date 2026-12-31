@@ -242,6 +242,8 @@ test("planner-first questions, settled review, drawer, and settings", { skip: sk
     assert.equal(await page.read(`document.querySelector("[data-timeout-minutes]")?.value`), "15")
     assert.equal(await page.until(`(document.querySelector(".toast")?.textContent || "").includes("15 minutes")`), true)
     assert.match(readFileSync(join(boardDir, "config.yaml"), "utf8"), /timeout_minutes: 15/)
+    // The message shows a moment before the choices can be used again.
+    assert.equal(await page.until(`document.querySelector("[data-questions-settings] fieldset")?.disabled === false`), true)
     await page.read(`document.querySelector("[data-questions-settings] input[value='owner']").click(); true`)
     assert.equal(await page.until(`(document.querySelector(".toast")?.textContent || "").includes("comes to you")`), true)
     assert.match(readFileSync(join(boardDir, "config.yaml"), "utf8"), /questions: owner/)
