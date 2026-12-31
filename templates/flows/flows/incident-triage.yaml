@@ -4,6 +4,7 @@ description: Write up an incident, have it verified and approved, then decide wh
 inputs:
   incident: { type: string, title: What happened, format: multiline, required: true, description: "What happened, with logs or messages" }
   check: { type: string, title: Check command, format: code, default: npm test }
+  proven: { type: boolean, title: Show that the test of the fix fails without it, default: true, description: Switch it off when no test can show the fault }
 nodes:
   report:
     type: flow
@@ -25,6 +26,7 @@ nodes:
     flow: bug-fix
     inputs:
       check: "{{ inputs.check }}"
+      proven: "{{ inputs.proven }}"
       bug: "{{ inputs.incident }}"
       actual: "See the incident report in {{ nodes.report.output.path }}"
 edges:
