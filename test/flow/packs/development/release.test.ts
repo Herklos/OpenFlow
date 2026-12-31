@@ -87,9 +87,23 @@ test("release-ready asks once about the same tasks, and does not release when on
   await run(0, "record", "set", "TASK-1", "status=done")
   await run(3, ...byTask)
   await run(0, "record", "set", "TASK-1", "status=open")
-  assert.match(await run(0, "decide", (await needs())[0]!.run, "release"), /there is work to do again: TASK-1/)
+  assert.match(await run(0, "decide", (await needs())[0]!.run, "release"), /its tasks changed since the question was asked/)
   assert.equal(git("tag"), "")
   assert.match(await run(0, "record", "MIL-1"), /active/)
+
+  await run(0, "record", "set", "TASK-1", "status=done")
+  const byHand = ["run", "release-ready", "milestone=MIL-1", "check=true"]
+  await run(3, ...byHand)
+  await run(0, "record", "set", "MIL-1", "status=dropped")
+  assert.match(await run(0, "decide", (await needs())[0]!.run, "release"), /MIL-1 is dropped now/)
+  await run(0, "record", "set", "MIL-1", "status=active")
+  commit()
+  await run(3, ...byHand)
+  await run(3, "decide", (await needs())[0]!.run, "release")
+  await run(0, "record", "set", "TASK-1", "status=open")
+  await run(0, "decide", (await needs())[0]!.run, "tag")
+  assert.match(await run(0, "record", "MIL-1"), /active/)
+  assert.match(await run(0, "record", "log", "MIL-1"), /v1\.0\.0 is tagged, but the tasks of this release changed/)
 })
 
 test("security-watch tells a second private key in the same file and what an audit says on stderr, in another repository too", async (t) => {

@@ -2,7 +2,7 @@ version: 1
 title: Release when its tasks are done
 description: When the last task of a release is done or dropped, looks for known security problems and asks a person whether to release it. The flow `release` then checks, writes the notes and asks before it tags. Nothing is pushed or published.
 inputs:
-  milestone: { type: string, title: Release, kind: milestone, required: true }
+  milestone: { type: string, title: Release, kind: milestone, required: true, description: A milestone with a version that is planned or active }
   # To use the same ones for every release, write them as the default here.
   check: { type: string, title: Check command, format: code, description: The command that must pass. Empty is the one that release has }
   audit: { type: string, title: Audit command, format: code, description: "Fails when a package has a known hole, such as: npm audit --omit=dev" }
@@ -47,14 +47,22 @@ nodes:
     options:
       - { id: release, label: "Check it, write the notes and ask me about the tag" }
       - { id: later, label: Not yet, recommended: true }
-  # Read again: a task may have been opened again, or added, while the question waited.
+  # Read again: a task may have been opened again, added or taken out while the question waited.
   still: { type: record, action: get, kind: milestone, record: "{{ inputs.milestone }}" }
-  undone: { type: record, action: find, kind: task, where: "record.milestone == inputs.milestone && !(record.status in ['done', 'dropped'])", limit: 10000 }
+  again: { type: record, action: find, kind: task, where: "record.milestone == inputs.milestone", sort: created_at, limit: 10000 }
   make:
     type: flow
     # Written by `openflow init`. "unknown subflow" here means that it is missing: openflow init --template release
     flow: release
     inputs: { version: "{{ nodes.release.output.fields.version }}", check: "{{ or(trim(inputs.check), null) }}", repository: "{{ inputs.repository }}" }
+  # And once more: the question about the tag may have waited too.
+  after: { type: record, action: find, kind: task, where: "record.milestone == inputs.milestone", sort: created_at, limit: 10000 }
+  late:
+    type: record
+    action: note
+    kind: milestone
+    record: "{{ inputs.milestone }}"
+    text: "{{ nodes.release.output.fields.version }} is tagged, but the tasks of this release changed while the question about the tag waited, so it does not count as reached. Before you push it: to take the tag away, run git tag -d {{ nodes.release.output.fields.version }}, and start release-ready again when the tasks are done. Run {{ run.id }}"
   reached: { type: record, action: update, kind: milestone, record: "{{ inputs.milestone }}", fields: { status: reached, reached_on: "{{ today() }}" } }
   stays:
     type: record
@@ -71,11 +79,13 @@ edges:
   - security -> ask
   - { from: security, to: ask, on: failure }
   - { from: ask, to: still, when: "output.choice == 'release'" }
-  - { from: still, to: undone, when: "output.status in ['planned', 'active']" }
-  - { from: undone, to: make, when: "len(output) == 0" }
-  - { from: make, to: reached, when: output.tagged }
+  - { from: still, to: again, when: "output.status in ['planned', 'active']" }
+  - { from: again, to: make, when: "join(pluck(output, 'id'), ' ') == join(pluck(nodes.tasks.output, 'id'), ' ') && join(pluck(output, 'status'), ' ') == join(pluck(nodes.tasks.output, 'status'), ' ')" }
+  - { from: make, to: after, when: output.tagged }
+  - { from: after, to: reached, when: "join(pluck(output, 'id'), ' ') == join(pluck(nodes.tasks.output, 'id'), ' ') && join(pluck(output, 'status'), ' ') == join(pluck(nodes.tasks.output, 'status'), ' ')" }
+  - { from: after, to: late, when: "!(join(pluck(output, 'id'), ' ') == join(pluck(nodes.tasks.output, 'id'), ' ') && join(pluck(output, 'status'), ' ') == join(pluck(nodes.tasks.output, 'status'), ' '))" }
   - { from: make, to: stays, when: "!output.tagged" }
   - { from: make, to: stays, on: failure }
 outputs:
   released: "nodes.reached.status == 'succeeded'"
-  message: "nodes.reached.status == 'succeeded' ? nodes.release.output.title + ' is tagged. Push the tag yourself' : nodes.stays.status == 'succeeded' ? 'Not released. The reason is among the notes of ' + inputs.milestone : len(nodes.undone.output) > 0 ? 'Not released: since the question was asked, there is work to do again: ' + join(pluck(nodes.undone.output, 'id'), ', ') : nodes.ask.status == 'succeeded' ? 'Not released yet. Start release-ready when it is time' : !nodes.release.output.fields.version ? inputs.milestone + ' is no release: it has no version' : nodes.left.status != 'succeeded' ? inputs.milestone + ' is ' + nodes.release.output.status : len(nodes.left.output.open) > 0 ? 'Still open: ' + join(pluck(nodes.left.output.open, 'id'), ', ') : len(nodes.left.output.done) > 0 ? 'It was asked about already' : 'None of its tasks is done'"
+  message: "nodes.reached.status == 'succeeded' ? nodes.release.output.title + ' is tagged. Push the tag yourself' : nodes.stays.status == 'succeeded' ? 'Not released. The reason is among the notes of ' + inputs.milestone : nodes.late.status == 'succeeded' ? 'Tagged, but its tasks changed meanwhile. See the notes of ' + inputs.milestone + ' before you push the tag' : nodes.again.status == 'succeeded' ? 'Not released: its tasks changed since the question was asked. Start release-ready again when they are done' : nodes.still.status == 'succeeded' ? 'Not released: ' + inputs.milestone + ' is ' + nodes.still.output.status + ' now' : nodes.ask.status == 'succeeded' ? 'Not released yet. Start release-ready when it is time' : !nodes.release.output.fields.version ? inputs.milestone + ' is no release: it has no version' : nodes.left.status != 'succeeded' ? inputs.milestone + ' is ' + nodes.release.output.status : len(nodes.left.output.open) > 0 ? 'Still open: ' + join(pluck(nodes.left.output.open, 'id'), ', ') : len(nodes.left.output.done) > 0 ? 'It was asked about already' : 'None of its tasks is done'"

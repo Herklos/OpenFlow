@@ -14,7 +14,7 @@ nodes:
     worktree: { repository: "{{ inputs.repository }}" }
     on_interrupt: rerun
     env: { CHECKOUT: "{{ nodes.place.worktree.checkout }}", TREE: "{{ nodes.place.worktree.path }}", BRANCH: "{{ nodes.place.worktree.branch }}" }
-    run: cd "$CHECKOUT" && git worktree remove "$TREE" && git branch -q -D "$BRANCH"
+    run: cd "$CHECKOUT" && git worktree remove --force "$TREE" && git branch -q -D "$BRANCH"
   secrets:
     type: script
     title: Look for keys in the files
@@ -54,4 +54,5 @@ edges:
   - broken -> result
 outputs:
   findings: nodes.result.output.findings
+  cut: nodes.secrets.output.cut
   message: "(len(nodes.result.output.findings) == 0 ? 'No security problem was found' : len(nodes.result.output.findings) + ' security problems:\n' + lines(slice(nodes.result.output.findings, 0, 50), '- {where}: {what}') + '\n' + (len(nodes.result.output.findings) > 50 ? 'These are the first 50. The rest is in run ' + run.id + '\n' : '')) + (nodes.secrets.output.cut ? '. There are more keys than are counted here' : '') + '. Looked at: keys in ' + nodes.secrets.output.files + ' files' + (inputs.audit ? ', and packages with `' + inputs.audit + '`.' : '. NOT looked at: the packages, since there is no audit command.')"

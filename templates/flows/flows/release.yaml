@@ -14,7 +14,7 @@ nodes:
     worktree: { repository: "{{ inputs.repository }}" }
     on_interrupt: rerun
     env: { CHECKOUT: "{{ nodes.place.worktree.checkout }}", TREE: "{{ nodes.place.worktree.path }}", BRANCH: "{{ nodes.place.worktree.branch }}" }
-    run: cd "$CHECKOUT" && git worktree remove "$TREE" && git branch -q -D "$BRANCH"
+    run: cd "$CHECKOUT" && git worktree remove --force "$TREE" && git branch -q -D "$BRANCH"
   checks:
     type: script
     join: any

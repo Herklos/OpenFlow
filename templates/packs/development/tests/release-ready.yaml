@@ -11,8 +11,8 @@ cases:
       ask: { choice: release }
       make: { output: { path: docs/releases/v1.md, tagged: true } }
     expect:
-      path: [release, tasks, left, once, security, ask, still, undone, make, reached]
-      skipped: [stays]
+      path: [release, tasks, left, once, security, ask, still, again, make, after, reached]
+      skipped: [stays, late]
       outputs: { released: true }
       records: { milestone: [ { id: MIL-1, status: reached, reached_on: "2027-03-01" } ] }
   - name: with a task still open nobody is asked
@@ -42,3 +42,8 @@ cases:
     records: *ready
     nodes: { security: { output: { findings: [], message: x } }, ask: { choice: release }, make: { output: { path: a.md, tagged: false } } }
     expect: { path: [make, stays], skipped: [reached] }
+  - name: a task taken out while the question waited stops the release
+    inputs: { milestone: MIL-1 }
+    records: *ready
+    nodes: { security: { output: { findings: [], message: x } }, ask: { choice: release }, again: { output: [] } }
+    expect: { path: [again], skipped: [make, stays], outputs: { released: false } }

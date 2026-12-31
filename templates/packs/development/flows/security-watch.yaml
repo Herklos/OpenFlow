@@ -26,6 +26,7 @@ nodes:
 
       {{ lines(slice(nodes.fresh.output, 0, 50), '{line}') }}
       {{ len(nodes.fresh.output) > 50 ? 'These are the first 50. All of them are in run ' + run.id + ', step fresh.' : '' }}
+      {{ nodes.check.output.cut ? 'There are MORE keys in the files than are counted here. Start security-watch again once these are gone.' : '' }}
 
       They are told once. The details stay in run {{ run.id }}.
     options:
