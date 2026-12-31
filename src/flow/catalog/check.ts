@@ -6,7 +6,7 @@ import { PROVIDER_ENV } from "../../credentials.ts"
 import { didYouMean, locate } from "../def/check.ts"
 import type { FlowsConfig, LoadedFlow, Problem } from "../types.ts"
 import { makerOf } from "./families.ts"
-import { judge, levelOf, sameModel } from "./independence.ts"
+import { ignoresModel, judge, levelOf, refusal, sameModel } from "./independence.ts"
 import type { Catalog, ProviderOffer } from "./types.ts"
 
 /** The exact next step when a sign-in is missing. */
@@ -79,7 +79,9 @@ function reviews(config: FlowsConfig, flow: LoadedFlow) {
     if (other?.type !== "agent") return []
     const mine = models(node)
     const theirs = models(other)
-    return mine.length && theirs.length ? [{ node, id, mine, theirs, level: levelOf(node, config) }] : []
+    // One command that is not told the model: no name it is given counts.
+    const program = node.provider === other.provider && ignoresModel(config, node.provider)
+    return program || (mine.length && theirs.length) ? [{ node, id, mine, theirs, program, level: levelOf(node, config) }] : []
   }))
 }
 
@@ -92,9 +94,11 @@ function placed(root: string, flow: LoadedFlow, node: string, source?: string) {
 
 /** A review that `independent_of` will refuse whichever of its models is used: said before the author's work is paid for. */
 export function familyWarnings(root: string, config: FlowsConfig, flow: LoadedFlow, source?: string): Problem[] {
-  return reviews(config, flow).flatMap(({ node, id, mine, theirs, level }): Problem[] => {
+  return reviews(config, flow).flatMap(({ node, id, mine, theirs, program, level }): Problem[] => {
     let message: string
-    if (level === "maker") {
+    if (program) {
+      message = `"${node.id}" and "${id}" both run on "${node.provider}", whose command has no {model}: it is the same program whatever model is named, so "${node.id}" will be refused (${refusal(level)}) after "${id}" has been paid for: put {model} in the command, or use another provider for one of them`
+    } else if (level === "maker") {
       const all = [...mine, ...theirs].map((model) => makerOf(model, config))
       if (!all[0] || all.some((m) => m !== all[0])) return []
       const other = node.independent_at_least === undefined && mine.some((m) => !sameModel(m, theirs[0]!))
@@ -109,7 +113,8 @@ export function familyWarnings(root: string, config: FlowsConfig, flow: LoadedFl
 
 /** Reviews that pass only because another model of the same maker is enough: nothing is wrong, and it is said. */
 export function independenceNotes(root: string, config: FlowsConfig, flow: LoadedFlow, source?: string): Omit<Problem, "severity">[] {
-  return reviews(config, flow).flatMap(({ node, id, mine, theirs, level }) => {
+  return reviews(config, flow).flatMap(({ node, id, mine, theirs, program, level }) => {
+    if (program) return []
     const first = mine.find((m) => !judge(level, id, m, theirs[0], config).refused)
     if (first === undefined || !judge(level, id, first, theirs[0], config).model) return []
     const same = makerOf(first, config) && makerOf(theirs[0]!, config)

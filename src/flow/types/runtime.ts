@@ -13,7 +13,7 @@ export type NodeError = { code: string; message: string; retryable?: boolean; /*
 /** `estimated_usd`: the part of `cost_usd` that is a guess, for calls stopped before their provider said what they cost. */
 export type Usage = { input_tokens?: number; output_tokens?: number; cost_usd?: number; estimated_usd?: number }
 
-export type Attempt = { n: number; /** The item, of a node with `for_each` or `proposals`. */ index?: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; usage?: Usage; exit_code?: number }
+export type Attempt = { n: number; /** The item, of a node with `for_each` or `proposals`. */ index?: number; started_at: string; ended_at?: string; status: "running" | "succeeded" | "failed" | "cancelled" | "interrupted"; error?: NodeError; session?: string; model?: string; /** The command has no `{model}`: `model` is what the config names, and what answered is not known. */ model_unused?: true; usage?: Usage; exit_code?: number }
 /** A file named by `show`, as it was when the question was asked. */
 export type ShownFile = {
   name: string

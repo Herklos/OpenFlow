@@ -2,6 +2,7 @@
 import { useState } from "react"
 import type { AgentNode, NodeState, RunState } from "../../../../src/flow/types.ts"
 import type { NeedItem } from "../../../../src/flow/web/contract.ts"
+import { modelUnknown } from "../../../../src/flow/run/proposals/words.ts"
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useRunStates } from "../api/use-graphs.ts"
@@ -22,7 +23,7 @@ export function Proposals({ node, state, need, onDone }: { node: AgentNode; stat
   const [sent, setSent] = useState(false)
   const sides = (state.proposals ?? []).map((p): Side => ({
     id: p.id, name: `Proposal ${p.id}`, value: p.output, marked: p.picked,
-    about: p.picked ? `Picked${p.model ? `. ${p.model}` : ""}` : p.model,
+    about: [p.picked ? "Picked" : "", modelUnknown(state) ? "" : p.model].filter(Boolean).join(". ") || undefined,
     error: p.error ? p.error.message : p.output === undefined ? "It is not ready." : undefined,
   }))
   const chosen = state.proposals?.find((p) => p.picked)

@@ -40,6 +40,8 @@ export type AgentJob = {
   session?: string
   /** Models already used by the nodes named in independent_of. */
   others: Record<string, (string | undefined)[]>
+  /** The nodes named in independent_of that ran on the same program as this one will, whatever the names say. */
+  same_program?: Record<string, Verdict["refused"]>
   skillText?: (name: string) => string | undefined
   /** Set for `idle_timeout`: called on any sign of life from the provider. */
   touch?: () => void
@@ -94,6 +96,8 @@ function independence(job: AgentJob, model: string | undefined): Verdict {
   const level = levelOf(job.node, job.config)
   let accepted: Verdict = {}
   for (const id of job.node.independent_of) {
+    const refused = job.same_program?.[id]
+    if (refused) return { refused }
     for (const theirs of job.others[id] ?? [undefined]) {
       const verdict = judge(level, id, model, theirs, job.config)
       if (verdict.refused) return verdict

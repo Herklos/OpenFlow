@@ -15,9 +15,10 @@ const awaited = (it: WaitFor): string => ("record" in it ? `a record${it.record.
 
 const recordDetail = (action: string, kind: string): string => `${action.replace(/^./, (c) => c.toUpperCase())} ${kind}`.trim()
 
-/** The one line under a node title: what will do the work. */
-export function nodeDetail(node: FlowNode, model?: string): string {
+/** The one line under a node title: what will do the work. `unknown`: it ran on a command that is not told the model. */
+export function nodeDetail(node: FlowNode, model?: string, unknown?: boolean): string {
   if (node.type === "agent" || node.type === "chat") {
+    if (unknown) return `${node.provider}, model not known`
     const used = model ?? node.model
     if (!used) return node.provider
     return used.startsWith(`${node.provider}/`) ? used : `${used} via ${node.provider}`
@@ -36,8 +37,9 @@ export function nodeDetail(node: FlowNode, model?: string): string {
 }
 
 /** The short line on a stop: the model, the flow or the wait. The type alone when there is nothing shorter. */
-export function stopDetail(node: FlowNode, model?: string): string {
+export function stopDetail(node: FlowNode, model?: string, unknown?: boolean): string {
   if (node.type === "agent") {
+    if (unknown) return node.provider
     const used = model ?? node.model
     return used ? used.slice(used.lastIndexOf("/") + 1) : "Agent"
   }

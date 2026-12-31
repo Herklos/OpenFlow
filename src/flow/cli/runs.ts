@@ -5,7 +5,7 @@ import { hostStatus } from "../host/index.ts"
 import { pollProblems } from "../host/poll/problems.ts"
 import { leaveRefused, refusedStarts } from "../host/triggers/refused.ts"
 import { listRuns, nodeDir, readNeeds, readRun, verifyRun } from "../run/index.ts"
-import { proposalLines, unitName } from "../run/proposals/words.ts"
+import { modelUnknown, proposalLines, unitName } from "../run/proposals/words.ts"
 import { runDir } from "../run/journal.ts"
 import { readUsed } from "../run/state/usage.ts"
 import { runIds } from "../run/read.ts"
@@ -74,7 +74,7 @@ function tried(node: NodeState, live: Usage[]): string {
 /** Duration, model, tokens and cost, over all attempts of the node, then `tried` when this visit was tried again. `below`: what the subflows of a flow node used, and a running attempt. `live`: that attempt alone. */
 function figures(node: NodeState, below: Usage[], live: Usage[], mock: boolean): string {
   if (!node.started_at) return ""
-  return [took(node.started_at, node.ended_at), node.model ? `${mock ? "mock, asked as " : ""}${node.model}` : "", node.independence ? "(another model of the same maker)" : "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ") + tried(node, live)
+  return [took(node.started_at, node.ended_at), node.model && modelUnknown(node) ? "model not known (its command has no {model})" : node.model ? `${mock ? "mock, asked as " : ""}${node.model}` : "", node.independence ? "(another model of the same maker)" : "", spent([...node.attempts.map((a) => a.usage!), ...below])].filter(Boolean).join("  ") + tried(node, live)
 }
 
 /** What the owner can do now, as commands. */

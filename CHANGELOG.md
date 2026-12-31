@@ -29,6 +29,7 @@
 - A start that a trigger asked for and the flow did not take, such as a day where a date and time is needed, was only in the log of the host. `openflow needs`, `status` and the page list it with the reason. `openflow validate` names the common case, `{{ occurrence }}` given to an input with a time.
 - A chain of `record` triggers stopped after eight starts whatever the work was, so a list of tasks that make each other ready came to a halt. Eight now counts the starts for the same record; flows that go round in a circle, or keep making new records, stop as before, also when a flow they call does the writing.
 - A start that is refused because its chain is too long was only in the log of the host. `openflow needs`, `status` and the page list it, with the way to start it by hand.
+- A command provider without `{model}` in its `command` runs one program whatever `model:` says, and two names on it passed as two reviewers. `independent_of` now refuses such a review, `validate` warns of it, and `status` and the page say that the model is not known.
 - An answer the owner agent gives with `flow_decide` can say which question it read (`since`), and is refused when another is asked by now.
 - `openflow run`, `up` and `web` in a git worktree that has a `.flows/` of its own say that they use the main checkout. They did so without a word, and a check of the worktree checked something else.
 - The agent tool `flow_status` said that a run a trigger had started did not exist.

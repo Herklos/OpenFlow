@@ -10,6 +10,7 @@ import type { Host, Live, Position } from "../run/live.ts"
 import { scopeOf, type Scope } from "../run/scope.ts"
 import { asked } from "../run/state/due.ts"
 import type { AgentNode, ChatMessage, ChatNode, ChatState, HumanRequest, Json } from "../types.ts"
+import { ignoresModel } from "../catalog/independence.ts"
 import { chatOf, isFull, owes } from "./transcript.ts"
 
 const RULES = "This is a conversation with a person. Each of your replies is shown to them as it is; they answer in the next message and end the conversation when they are satisfied. Reply in plain words and do not wait or ask with a tool."
@@ -79,7 +80,7 @@ export function launchChat(host: Host, live: Live, node: ChatNode, position: Pos
   if (chat ? !owes(node, chat) : node.opens === "person") return askPerson(host, live, node, position)
   const model = node.model ?? config.providers[node.provider]?.model
   const item = position.index === undefined ? undefined : live.fold.nodes[node.id]!.items?.[position.index]
-  host.emit(live, "attempt_started", { ...position, model, ...(item === undefined ? {} : { item }) })
+  host.emit(live, "attempt_started", { ...position, model, ...(ignoresModel(config, node.provider) ? { model_unused: true } : {}), ...(item === undefined ? {} : { item }) })
   const stubbed = stub?.(node, position, scope)
   if (stubbed) return finishAttempt(host, live, position, stubbed)
 
