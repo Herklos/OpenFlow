@@ -13,6 +13,7 @@ cases:
       audit: { fail: exit 1 }
     expect:
       path: [secrets, audit, broken, result]
+      outputs: { message: "2 security problems:\n- a.js:3: It looks like an AWS key\n- npm audit: The audit command failed. The end of what it printed:  exit 1\nLooked at: keys in 2 files, and packages with `npm audit`." }
   - name: packages in order
     inputs: { audit: npm audit }
     nodes: { secrets: { output: { files: 2, findings: [] } } }
