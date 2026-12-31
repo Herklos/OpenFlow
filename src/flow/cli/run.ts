@@ -88,7 +88,7 @@ export const run: Command = async (context, argv) => {
 
   // A dry run takes any text.
   const { problem } = peopleFields(args.flag("dry") ? undefined : config.people, flow.def.inputs, checked.inputs)
-  if (problem && !offeredStart(root, flow.name, checked.inputs)) throw new CliError(`inputs.${problem.name}: ${problem.message}\nopenflow people lists them`)
+  if (problem && !offeredStart(root, flow.name, flow.def.inputs, checked.inputs)) throw new CliError(`inputs.${problem.name}: ${problem.message}\nopenflow people lists them`)
 
   const missing = missingRecord(root, flow.def.inputs, checked.inputs)
   if (missing) throw new CliError(`inputs.${missing.name}: ${missing.message}\nopenflow records ${flow.def.inputs[missing.name]!.kind} lists them`)

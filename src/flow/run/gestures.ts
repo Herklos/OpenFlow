@@ -99,7 +99,7 @@ function start(host: GestureHost, gesture: HostStart): Applied {
   const persons = host.options.noPerson || host.options.dry ? "any" : trigger === "manual" || trigger === "agent" ? "named" : "kept"
   const prepare = (as: Persons) => prepareFlow(root, host.options.config(), gesture.flow, gesture.inputs ?? {}, host.options.anyRecord, undefined, as)
   let prepared = prepare(persons)
-  if (!prepared.ok && prepared.field && offeredStart(root, gesture.flow, gesture.inputs ?? {})) prepared = prepare("kept")
+  if (!prepared.ok && prepared.persons && offeredStart(root, gesture.flow, prepared.persons, gesture.inputs ?? {})) prepared = prepare("kept")
   if (!prepared.ok) return no(prepared.error, prepared.message, prepared.field)
   // Triggers, agents and flows that call flows are not held to `when`: it says what a person is offered.
   const left = trigger === "manual" && !host.options.noPerson ? notOffered(root, prepared.data.def.inputs, prepared.data.inputs) : undefined

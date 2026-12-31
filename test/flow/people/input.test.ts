@@ -58,6 +58,11 @@ test("what a trigger was refused is started by hand as it is offered, and nothin
   assert.equal((await begin(e, "f", { by: "A. Silva" })).ok, false)
   assert.equal(await got(e, await begin(e, "f", { by: "owner" })), "owner")
 
+  const two = project({ f: plain.replace("inputs: { by", "inputs: { item: { type: string }, by") }, PEOPLE)
+  const other = await two.engine()
+  keepRefused(two.root, { flow: "f", inputs: { item: "desk" }, why: "too many", at: new Date(Date.now() - 1000).toISOString(), trigger: "files" })
+  assert.equal((await begin(other, "f", { item: "desk", by: "A. Silva" })).ok, false, "a name the trigger did not give")
+
   const c = cli(t)
   c.write(".flows/config.yaml", `version: 1\ndefault_provider: mock\nproviders: { mock: { type: mock } }\n${PEOPLE}`)
   c.write(".flows/flows/f.yaml", plain)

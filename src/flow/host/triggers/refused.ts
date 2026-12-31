@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 import { readRun, runIds } from "../../run/read.ts"
-import type { Json } from "../../types.ts"
+import type { InputSpec, Json } from "../../types.ts"
 import type { RefusedStart } from "../../web/contract.ts"
 import { stateFile } from "../state.ts"
 
@@ -37,8 +37,9 @@ const second = (id: string) => id.replace(/^r-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\
 /** A command leaves out what is null. */
 const given = (one: RefusedStart, inputs: Record<string, Json>) => Object.entries(one.inputs).every(([name, value]) => isDeepStrictEqual(inputs[name] ?? null, value ?? null))
 
-/** Whether a person starts just what a trigger was refused: it takes what the trigger gave. */
-export const offeredStart = (root: string, flow: string, inputs: Record<string, Json>) => refusedStarts(root).some((one) => one.flow === flow && given(one, inputs))
+/** Whether a person starts just what a trigger was refused: it takes what the trigger gave. A name they add themselves, at a `person` input the trigger left out, is not that. */
+export const offeredStart = (root: string, flow: string, specs: Record<string, InputSpec>, inputs: Record<string, Json>) =>
+  refusedStarts(root).some((one) => one.flow === flow && given(one, inputs) && Object.keys(specs).every((name) => !specs[name]!.person || (inputs[name] ?? "") === (one.inputs[name] ?? "")))
 
 /** The newest first, without those started since: a run of the flow with the same inputs, whoever asked for it. */
 export function refusedStarts(root: string, now = Date.now()): RefusedStart[] {

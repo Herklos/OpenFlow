@@ -9,7 +9,7 @@ import { loadKinds, repeatsOf } from "../../records/kinds.ts"
 import { zoneOf } from "../../time/zone.ts"
 import { fail, type Outcome } from "./outcome.ts"
 
-export type Prepared = { ok: true; data: { flow: string; def: RunState["def"]; inputs: Record<string, Json>; queue?: RunState["queue"] } } | { ok: false; error: string; message: string; field?: string }
+export type Prepared = { ok: true; data: { flow: string; def: RunState["def"]; inputs: Record<string, Json>; queue?: RunState["queue"] } } | { ok: false; error: string; message: string; field?: string; /** The inputs of the flow, where one names nobody. */ persons?: FlowDef["inputs"] }
 
 /** Replaces names from `config.models` in the def a run pins. The source and the loaded flow keep the names. */
 export function namedModels(def: FlowDef, config: FlowsConfig): FlowDef {
@@ -54,7 +54,7 @@ export function prepareFlow(root: string, config: FlowsConfig, name: string, raw
   const checked = checkInputs(loaded.def, raw)
   if (checked.problems.length) return { ok: false, error: "invalid_inputs", message: checked.problems.map((p) => `${p.path}: ${p.message}`).join("; ") }
   const people = peopleFields(persons === "any" ? undefined : config.people, loaded.def.inputs, checked.inputs)
-  if (people.problem && persons === "named") return { ok: false, error: "invalid_inputs", message: `inputs.${people.problem.name}: ${people.problem.message}`, field: people.problem.name }
+  if (people.problem && persons === "named") return { ok: false, error: "invalid_inputs", message: `inputs.${people.problem.name}: ${people.problem.message}`, field: people.problem.name, persons: loaded.def.inputs }
   // Null is a value that names nobody: it stays as it was given.
   const inputs = Object.fromEntries(Object.entries(checked.inputs).map(([key, value]) => [key, people.fields[key] ?? value]))
   const missing = anyRecord ? undefined : missingRecord(root, loaded.def.inputs, inputs)
