@@ -1,0 +1,57 @@
+version: 1
+title: Pick the next task
+description: Shows the tasks that are ready, the most pressing first, and starts the one a person picks. After a task that was built here is done, it asks for the next one by itself.
+inputs:
+  project: { type: string, title: Project, kind: project, when: "!(record.status in ['on_hold', 'closed', 'dropped'])", description: Empty looks at the tasks of every project }
+triggers:
+  # Only development-task writes a result that begins like this, so a task finished by hand starts nothing.
+  - { type: record, kind: task, when: "record.status == 'done' && starts_with(record.result, 'Built by development-task:')", inputs: { project: "{{ record.project }}" } }
+nodes:
+  open: { type: record, action: find, kind: task, where: "record.status == 'open' && (!inputs.project || record.project == inputs.project)", sort: created_at, limit: 10000 }
+  met: { type: record, action: find, kind: task, where: "record.status == 'done' && contains(json(pluck(nodes.open.output, 'fields.needs')), json(record.id))", limit: 10000 }
+  resting: { type: record, action: find, kind: project, where: "record.status in ['on_hold', 'closed', 'dropped']", limit: 10000 }
+  # The same three reasons as `look` in development-task, which decides when a task is started.
+  judge:
+    type: set
+    for_each: nodes.open.output
+    values:
+      id: "{{ item.id }}"
+      title: "{{ item.title }}"
+      due: "{{ item.fields.due }}"
+      rank: "{{ item.fields.priority == 'urgent' ? 0 : item.fields.priority == 'high' ? 1 : item.fields.priority == 'low' ? 3 : 2 }}"
+      why: "{{ or(item.fields.priority, 'normal') }} priority, {{ item.fields.due ? 'due ' + day(item.fields.due) : 'no due date' }}, on the list since {{ day(item.created_at) }}"
+      held: "{{ !trim(item.body) && !trim(item.fields.done_when) ? 'it does not say what to do (write it in the text of the task or under Done when)' : item.fields.project in pluck(nodes.resting.output, 'id') ? 'its project ' + item.fields.project + ' is on hold or closed' : len(difference(item.fields.needs, pluck(nodes.met.output, 'id'))) > 0 ? 'it needs ' + join(difference(item.fields.needs, pluck(nodes.met.output, 'id')), ', ') + ' done first' : '' }}"
+  # `open` is oldest first, and sort_by keeps that order between equals.
+  order:
+    type: set
+    values:
+      ready: "{{ sort_by(sort_by(where(nodes.judge.output, 'held', ''), 'due'), 'rank') }}"
+      held: "{{ difference(nodes.judge.output, where(nodes.judge.output, 'held', '')) }}"
+  ask:
+    type: human
+    title: Which task is next?
+    prompt: |
+      Ready, the first one first ({{ len(nodes.order.output.ready) }} in all):
+      {{ lines(slice(nodes.order.output.ready, 0, 5), '- {id} {title}: {why}') }}
+
+      {{ len(nodes.order.output.held) > 0 ? 'Not ready (' + len(nodes.order.output.held) + ' in all):' : '' }}
+      {{ lines(slice(nodes.order.output.held, 0, 10), '- {id} {title}: {held}') }}
+    fields:
+      task: { type: string, title: Task, kind: task, when: "record.status == 'open' && (!inputs.project || record.project == inputs.project)", default: "{{ nodes.order.output.ready[0].id }}" }
+    options:
+      - { id: start, label: Build this task, requires: [task] }
+      - { id: none, label: Start nothing now, recommended: true }
+  build:
+    type: flow
+    flow: development-task
+    inputs: { task: "{{ nodes.ask.output.fields.task }}", caller: "{{ run.id }}" }
+edges:
+  - open -> met -> judge -> order
+  - resting -> judge
+  - { from: order, to: ask, when: "len(output.ready) > 0" }
+  - { from: ask, to: build, when: "output.choice == 'start'" }
+outputs:
+  task: "nodes.ask.output.choice == 'start' ? nodes.ask.output.fields.task : null"
+  merged: "nodes.build.output.merged == true"
+  # development-task gives nothing when another run is at work on the same task.
+  message: "nodes.build.status == 'succeeded' ? default(nodes.build.output.message, nodes.ask.output.fields.task + ' is being built by another run: nothing was started') : nodes.ask.status == 'succeeded' ? 'Nothing was started' : len(nodes.order.output.held) == 0 ? 'There is no open task' : 'No task is ready. ' + lines(nodes.order.output.held, '{id} {title}: {held}.')"

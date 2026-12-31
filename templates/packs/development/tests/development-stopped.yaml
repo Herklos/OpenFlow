@@ -1,0 +1,23 @@
+version: 1
+cases:
+  - name: only the task of the stopped run is blocked
+    inputs: { run: r-20270203-100000-aaaaaaaa }
+    records:
+      task:
+        - { title: Its own, status: doing, waits_for: "The build in run r-20270203-100500-bbbbbbbb, started by run r-20270203-100000-aaaaaaaa" }
+        - { title: Of another run, status: doing, waits_for: The build in run r-20270203-100000-cccccccc }
+        - { title: Taken by a person, status: doing }
+        - { title: Over, status: done, waits_for: The build in run r-20270203-100000-aaaaaaaa }
+    expect:
+      path: [left, block]
+      outputs: { tasks: [TASK-1] }
+      records:
+        task:
+          - { id: TASK-1, status: blocked, waits_for: "A person to decide how to go on: the run was stopped before it ended. `openflow status r-20270203-100500-bbbbbbbb` shows the run of its step `build`; the work is on the branch flow/<that run>/prepare" }
+          - { id: TASK-2, status: doing }
+          - { id: TASK-3, status: doing }
+          - { id: TASK-4, status: done }
+  - name: a run that had started no task
+    inputs: { run: r-20270203-100000-aaaaaaaa }
+    records: { task: [ { title: Taken by a person, status: doing } ] }
+    expect: { outputs: { tasks: [] }, records: { task: [ { id: TASK-1, status: doing } ] } }

@@ -8,16 +8,21 @@ import { project } from "./helpers.ts"
 
 const names = builtinNames(join(import.meta.dirname, "../../../templates/packs"))
 
+/** Packs that call `build-task` of the software templates. A manifest cannot say so, so the project gets that flow first. */
+const CALL_BUILD_TASK = ["development"]
+
 describe("the built-in packs", { concurrency: availableParallelism() }, () => {
   test("the ones for other fields are there", () => assert.ok(names.includes("finance") && names.includes("support"), names.join()))
 
   for (const name of names) {
     test(`${name} installs in an empty project, validates with no warning and passes its flow tests`, async (t) => {
       const p = project(t)
-      const start = await p.start("init", "--pack", name, "--provider", "mock")
+      const calls = CALL_BUILD_TASK.includes(name)
+      if (calls) assert.equal((await p.start("init", "--template", "build-task", "--provider", "mock")).code, 0)
+      const start = calls ? await p.start("add", name, "--yes") : await p.start("init", "--pack", name, "--provider", "mock")
       assert.equal(start.code, 0, start.out + start.err)
       assert.doesNotMatch(start.out, /MISSING/)
-      assert.equal(p.has(".flows/flows/build-task.yaml"), false, "init --pack leaves the software templates out")
+      assert.equal(p.has(".flows/flows/build-task.yaml"), calls, "init --pack leaves the software templates out")
       const valid = await p.start("validate")
       assert.equal(valid.code, 0, valid.out)
       assert.doesNotMatch(valid.out + valid.err, /warning|error/)

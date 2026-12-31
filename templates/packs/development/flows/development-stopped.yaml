@@ -1,0 +1,21 @@
+version: 1
+title: Take a stopped task off the board
+description: When a run that builds a task is cancelled or fails, its task is set to blocked, so that nobody thinks it is still being worked on. Starts by itself under `openflow up`.
+inputs:
+  run: { type: string, title: Run that was stopped, required: true }
+triggers:
+  - { type: flow, flows: [development-task, development-next], on: finished, when: "run.status != 'succeeded'", inputs: { run: "{{ run.id }}" } }
+nodes:
+  left: { type: record, action: find, kind: task, where: "record.status == 'doing' && contains(record.waits_for, 'run ' + inputs.run)" }
+  # A stopped run leaves nothing to read the branch from, so the task says where to find it.
+  block:
+    type: record
+    for_each: nodes.left.output
+    action: update
+    kind: task
+    record: "{{ item.id }}"
+    fields: { status: blocked, waits_for: "A person to decide how to go on: the run was stopped before it ended. `openflow status {{ split(split(item.fields.waits_for, 'run ')[1], ',')[0] }}` shows the run of its step `build`; the work is on the branch flow/<that run>/prepare" }
+edges:
+  - left -> block
+outputs:
+  tasks: pluck(nodes.left.output, 'id')

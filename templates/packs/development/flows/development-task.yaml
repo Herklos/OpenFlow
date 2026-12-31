@@ -1,0 +1,92 @@
+version: 1
+title: Build one task of the list
+description: Has agents build and review one open task with `build-task`, asks a person about the merge, and writes on the task what came of it. To build a blocked task again, set it to open first.
+inputs:
+  task: { type: string, title: Task, kind: task, when: "record.status == 'open'", required: true }
+  # To use the same command for every task, write it as the `default` here.
+  check: { type: string, title: Check command, format: code, description: The command that must pass. Empty is the one that build-task has }
+  repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }
+  from: { type: string, title: Start from, description: "The branch to start from and merge into, when it is not the usual one" }
+  caller: { type: string, title: Started by run, description: Filled in by development-next. Leave it empty }
+# Two runs never work on one task. The second is not started, and one that comes later finds the task no longer open.
+one_at_a_time: { key: "{{ inputs.task }}", else: skip }
+nodes:
+  task: { type: record, action: get, kind: task, record: "{{ inputs.task }}", required: true }
+  met: { type: record, action: find, kind: task, where: "record.status == 'done' && record.id in nodes.task.output.fields.needs", limit: 10000 }
+  project: { type: record, action: get, kind: project, record: "{{ nodes.task.output.fields.project }}" }
+  # Asked again here: the list a person picked from may be days old, and a task can be started without it.
+  look:
+    type: set
+    values:
+      held: "{{ nodes.task.output.status != 'open' ? 'it is ' + nodes.task.output.status + ', not open' : !trim(nodes.task.output.body) && !trim(nodes.task.output.fields.done_when) ? 'it does not say what to do (write it in the text of the task or under Done when)' : nodes.project.output.status in ['on_hold', 'closed', 'dropped'] ? 'its project ' + nodes.project.output.id + ' is on hold or closed' : len(difference(nodes.task.output.fields.needs, pluck(nodes.met.output, 'id'))) > 0 ? 'it needs ' + join(difference(nodes.task.output.fields.needs, pluck(nodes.met.output, 'id')), ', ') + ' done first' : '' }}"
+      # build-task names the commit by the first line and cuts it at 72 characters. A longer title is cut between two
+      # words here, and stands in full on the next line.
+      line: "{{ len(nodes.task.output.title) <= 72 ? nodes.task.output.title : or(join(slice(split(slice(nodes.task.output.title, 0, 70), ' '), 0, len(split(slice(nodes.task.output.title, 0, 70), ' ')) - 1), ' '), slice(nodes.task.output.title, 0, 70)) + ' …' }}"
+  # development-stopped finds the task of a stopped run by the run ids written here.
+  # An old `result` goes, or a reopened task that is then finished by hand would look built here.
+  start: { type: record, action: update, kind: task, record: "{{ inputs.task }}", fields: { status: doing, result: "", waits_for: "The build in run {{ run.id }}{{ inputs.caller ? ', started by run ' + inputs.caller : '' }}" } }
+  build:
+    type: flow
+    # Written by `openflow init`. "unknown subflow" here means that it is missing: openflow init --template build-task
+    flow: build-task
+    inputs:
+      task: |
+        {{ nodes.look.output.line }}
+        {{ nodes.look.output.line == nodes.task.output.title ? '' : 'Full title: ' + nodes.task.output.title }}
+
+        {{ trim(nodes.task.output.body) }}
+
+        {{ trim(nodes.task.output.fields.done_when) ? 'Done when: ' + trim(nodes.task.output.fields.done_when) : '' }}
+
+        Task record: {{ inputs.task }}
+      # An empty check would pass whatever was built.
+      check: "{{ or(trim(inputs.check), null) }}"
+      repository: "{{ inputs.repository }}"
+      from: "{{ inputs.from }}"
+  done:
+    type: record
+    action: update
+    kind: task
+    record: "{{ inputs.task }}"
+    fields:
+      status: done
+      done_on: "{{ today() }}"
+      waits_for: ""
+      # development-next asks for the next task when a result begins like this.
+      result: "Built by development-task: merged branch {{ nodes.build.output.branch }}, commit {{ nodes.build.output.commit }}"
+  kept:
+    type: record
+    action: update
+    kind: task
+    record: "{{ inputs.task }}"
+    fields: { status: blocked, waits_for: "Somebody to merge it: the work is approved and was left on the branch {{ nodes.build.output.branch }}, commit {{ nodes.build.output.commit }}" }
+  refused:
+    type: record
+    action: update
+    kind: task
+    record: "{{ inputs.task }}"
+    # build-task gives the same outputs for a rejection and for work that got stuck.
+    fields: { status: blocked, waits_for: "A person to decide how to go on: the work was rejected, or it got stuck and was stopped. {{ nodes.build.output.commit ? 'The branch ' + nodes.build.output.branch + ' holds it, commit ' + nodes.build.output.commit : 'No commit was accepted; what there is, is on the branch ' + nodes.build.output.branch }}. The answers are in run {{ run.id }}" }
+  broke:
+    type: record
+    action: update
+    kind: task
+    record: "{{ inputs.task }}"
+    # A called flow that fails gives no outputs. Its run id is the second word of the message, and names the branch.
+    fields: { status: blocked, waits_for: "A person to look at the build, which did not end well: {{ slice(nodes.build.error.message, 0, 500) }}. {{ nodes.build.error.code in ['subflow_failed', 'subflow_cancelled'] ? 'If it got as far as building, the work is on the branch flow/' + split(nodes.build.error.message, ' ')[1] + '/prepare' : 'No branch was made' }}" }
+edges:
+  - task -> met -> look
+  - task -> project -> look
+  - { from: look, to: start, when: "output.held == ''" }
+  - start -> build
+  - { from: build, to: done, when: output.merged }
+  - { from: build, to: kept, when: "!output.merged && output.approved" }
+  - { from: build, to: refused, when: "!output.merged && !output.approved" }
+  - { from: build, to: broke, on: failure }
+outputs:
+  task: inputs.task
+  started: "nodes.look.output.held == ''"
+  merged: "nodes.done.status == 'succeeded'"
+  branch: nodes.build.output.branch
+  commit: nodes.build.output.commit
+  message: "nodes.look.output.held ? inputs.task + ' was not started: ' + nodes.look.output.held : nodes.done.status == 'succeeded' ? inputs.task + ' is merged and done' : inputs.task + ' is blocked. It waits for: ' + or(nodes.kept.output.fields.waits_for, nodes.refused.output.fields.waits_for, nodes.broke.output.fields.waits_for)"
