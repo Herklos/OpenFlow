@@ -187,7 +187,6 @@ Found by the two releases above and still open:
 | Two tasks built side by side add a line to the same place of the changelog or a list | The second goes back to the builder, and is reviewed and approved again. No longer lost, but it costs a round |
 | Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
 | In a flow test that follows a record, a `wait` with `for: record` does not see what the followed runs write, and schedules do not act | Such a step is given its answer, or tried with a host |
-| On a narrow screen the page of a run shows the cost of what it set off, but not the list of those runs | The list is read on a wide screen or with `openflow status` |
 | `build-task` gives the same outputs for work that was rejected and work that got stuck, and a called flow that fails gives only its error | The `development` pack says "rejected, or stuck" on the task, and works out the branch from the id of the run |
 | A pack can not say that it needs a flow | `development` needs `build-task`, and says so in its description and in an error of `validate` |
 | A flow test gives every item of a `for_each` step the same answer | A step whose items must differ is tried with an engine in a test of the project |
