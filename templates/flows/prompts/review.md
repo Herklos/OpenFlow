@@ -4,13 +4,15 @@ Task:
 {{ inputs.task }}
 
 Commit under review: {{ trim(nodes.commit.output.stdout) }}
-Base: {{ nodes.build.worktree.base }}
-Read the change with: git diff {{ nodes.build.worktree.base }}...{{ trim(nodes.commit.output.stdout) }}
+Base: {{ nodes.prepare.worktree.base }}
+Read the change with: git diff {{ nodes.prepare.worktree.base }}...{{ trim(nodes.commit.output.stdout) }}
 The check command is `{{ inputs.check }}`. It passed in a script. Run it yourself too.
+{{ trim(default(nodes.prepare.output.stdout, '')) }}
 Do not change any file: a review that leaves the tree changed fails. If the check would write files
 git does not ignore, rely on the script's run and say so.
 
-What the builder says (a claim, not proof):
+What the builder says (a claim, not proof). It was written before a script, commit.sh, committed the changes as
+the commit above, so where it says that they are not committed, they are by now:
 {{ nodes.build.output.text }}
 
 What you asked for in your last review of this work, or empty:

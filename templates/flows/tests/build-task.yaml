@@ -6,7 +6,7 @@ cases:
     nodes:
       commit: { output: { stdout: "abc123\n" } }
     expect:
-      path: [build, commit, test, review, approve, merge]
+      path: [prepare, build, commit, test, review, approve, merge]
       skipped: [stuck]
       outputs: { approved: true, merged: true, commit: abc123 }
   - name: a failing check and a rejection go back to the builder

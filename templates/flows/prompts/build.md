@@ -1,26 +1,17 @@
-Implement this task in your working directory.
+{{ trim(default(nodes.commit.output.stdout, '')) ? 'You have worked on this task before. That work is committed on this branch as ' + trim(nodes.commit.output.stdout) + ': build on it. This round fixes what is named below.' : nodes.commit.visit > 0 ? 'You have worked on this task before, in this working directory: build on that work. This round fixes what is named below.' : 'Implement this task in your working directory.' }}
 
 Task:
 {{ inputs.task }}
 
 The project's check command is: {{ inputs.check }}
 A script runs it on your work after you reply.
+{{ trim(default(nodes.prepare.output.stdout, '')) }}
 
 Read the files the task names first, and others when the change needs them. Start writing as soon as you know where the change goes.
 Before you reply, look at `git status` and put back what the task does not call for, such as a lock file changed by an install.
 If the task contradicts itself or cannot be done as it is written, leave the files as they were and begin your reply with `BLOCKED:` and the reason. A person reads it.
-
-Notes from earlier steps of this run (empty on the first pass). Fix each cause they name.
-
-Commit refused:
-{{ nodes.commit.output.exit_code ? nodes.commit.output.stderr : '' }}
-
-Check output when it failed:
-{{ nodes.test.output.exit_code ? slice(nodes.test.output.stdout, -4000) : '' }}
-{{ nodes.test.output.exit_code ? slice(nodes.test.output.stderr, -4000) : '' }}
-
-Reviewer:
-{{ nodes.review.output.verdict == 'reject' ? nodes.review.output.notes : '' }}
-
-Person:
-{{ nodes.approve.output.choice == 'changes' ? nodes.approve.output.note : '' }}
+{{ nodes.commit.visit > 0 ? '\nNotes from earlier steps of this run. Fix each cause they name.' : '' }}
+{{ nodes.commit.error ? '\nCommit refused:\n' + (nodes.commit.error.code == 'exit_code' ? or(trim(nodes.commit.output.stderr), nodes.commit.error.message) : nodes.commit.error.message) : '' }}
+{{ nodes.test.error ? '\nCheck output when it failed:\n' + (nodes.test.error.code == 'exit_code' ? trim(slice(nodes.test.output.stdout, -4000) + '\n' + slice(nodes.test.output.stderr, -4000)) : nodes.test.error.message) : '' }}
+{{ nodes.review.output.verdict == 'reject' ? '\nReviewer:\n' + nodes.review.output.notes : '' }}
+{{ nodes.approve.output.choice == 'changes' ? '\nPerson:\n' + or(nodes.approve.output.note, 'sent the work back without a note') : '' }}

@@ -168,13 +168,13 @@ Then two releases of seven tasks each were run as a chain of flows, with a stand
 | A test of the scripts took a setting from the run it was tested by | It failed only inside `build-task` | It has its own |
 | The check ran on the files of the worktree, the merge takes the commit | A file changed after the commit step was tested and was not in what was merged | The check of `build-task` fails and names the files; those the check writes itself do not count |
 | `independent_of` believes the model named in the config | A `command` provider with one program behind both names passes as two families, and `status` names models that did not answer | Refused when both ran on that provider, and `validate` says it first; `status` and the page say that the model is not known |
+| The commit message was the first 72 characters of the task | A longer first line was cut in the middle of a word | Cut at a word, with the whole line in the body |
 
 Found by the same work and still open:
 
 | Gap | What it costs |
 | --- | --- |
 | A step cannot be handed to a person or an agent that is already at work: it took a command provider that waits for a file | A script for each project |
-| The commit message is the first 72 characters of the task | A longer first line is cut in the middle of a word |
 | Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
 | A flow cannot read what a run cost, and `openflow test` starts no triggers | A line of flows cannot stop itself at a price, and can only be tried with a host |
 

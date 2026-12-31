@@ -8,7 +8,7 @@ screens:
     title: Work
     columns:
       - { id: queued, status: [queued] }
-      - { id: building, nodes: [build, commit, test, investigate] }
+      - { id: building, nodes: [prepare, build, commit, test, investigate] }
       - { id: review, nodes: [review] }
       - { id: working, title: Other work, status: [running] }
       - { id: you, title: Needs you, status: [waiting, paused] }

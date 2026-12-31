@@ -50,6 +50,9 @@
 - The result of a conversation could only be accepted or dropped once the agent had given its last reply. What the person says about a result now has it written again.
 - `openflow talk` on a conversation that has ended prints it, where it refused; `openflow log` had the agent's side alone and now names it.
 - The development server of Expo uses `ws` 8.23.4, without the memory fault of GHSA-rx28-c24h-x234. It was never part of the built page.
+- What the agents of `build-task` are told and given: a later round names the commit that holds the earlier work and only the notes there are, the reviewer knows that the work is committed, and both find the packages installed in the main checkout, so that they can run the check. The worktree is made by a first step, `prepare`, so its branch is `flow/<run>/prepare`.
+- The commits of `build-task` cut a long first line of the task at a word, and keep the whole line in the body.
+- The page offered a "Tree" for records that link to several others of their kind, such as the tasks one waits for, and put each under the first. It is for a link to a single parent.
 
 ### Changed
 - With `people` in the config, a question whose `assignee` turns out empty is for those with `manage: true`, no longer for everybody: an approval by the owner of a record without one could be given by whoever asked for it. Write `anyone` to ask everybody. Without `people` nothing changes, and questions already open keep who they are for.

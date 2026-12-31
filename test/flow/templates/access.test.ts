@@ -10,7 +10,7 @@ const templates = fileURLToPath(new URL("../../../templates", import.meta.url))
 
 const COMPUTES = "computes over the whole file with code; access: read would need git and refuse the helper files it writes"
 const FULL: Record<string, string> = {
-  "flows/build-task build": "writes the change in its own worktree",
+  "flows/build-task build": "writes the change in the worktree of the run",
   "flows/spike investigate": "tries things in a worktree that is thrown away",
   "data/data-clean apply": "writes the cleaned copy",
   "data/data-clean profile": COMPUTES,

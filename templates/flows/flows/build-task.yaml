@@ -7,22 +7,32 @@ inputs:
   repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }
   from: { type: string, title: Start from, description: "The branch to start from and merge into, when it is not the usual one" }
 nodes:
+  prepare:
+    # Makes the worktree that all steps up to the merge work in, with the installed packages of the main checkout.
+    type: script
+    title: Prepare the worktree
+    worktree: { repository: "{{ inputs.repository }}", from: "{{ inputs.from }}" }
+    file: lend-packages.sh
+    on_interrupt: rerun
+    env: { CHECKOUT: "{{ nodes.prepare.worktree.checkout }}" }
   build:
-    # Full access: it writes the change, in its own worktree.
+    # Full access: it writes the change, in a worktree of the run.
     type: agent
     model: builder
     skills: [build]
-    worktree: { repository: "{{ inputs.repository }}", from: "{{ inputs.from }}" }
+    worktree_of: prepare
     session: continue
     prompt_file: build.md
   commit:
     type: script
-    worktree_of: build
+    worktree_of: prepare
     file: commit.sh
     on_interrupt: rerun
     env:
-      BASE: "{{ nodes.build.worktree.base }}"
-      MESSAGE: "{{ slice(trim(inputs.task), 0, 72) }}"
+      BASE: "{{ nodes.prepare.worktree.base }}"
+      # The first line of the task, and as much of it as a subject has room for: commit.sh cuts that at a word.
+      MESSAGE: "{{ slice(trim(first(split(trim(inputs.task), '\\n'))), 0, 20000) }}"
+      SUBJECT: "{{ slice(trim(first(split(trim(inputs.task), '\\n'))), 0, 72) }}"
       # Set once a review or a person has sent the work back. Not after check.sh found files that are not in the
       # commit (75): putting them back is an answer, and leaves the commit as it was.
       PREVIOUS: "{{ nodes.test.output.exit_code != 75 && (nodes.review.output.verdict == 'reject' || nodes.approve.output.choice == 'changes') ? trim(default(nodes.commit.output.stdout, '')) : '' }}"
@@ -30,13 +40,13 @@ nodes:
     ok_codes: [0, 3, 4]
   test:
     type: script
-    worktree_of: build
+    worktree_of: prepare
     file: check.sh
     on_interrupt: rerun
     timeout: 30m
     env:
       CHECK: "{{ inputs.check }}"
-      CHECKOUT: "{{ nodes.build.worktree.checkout }}"
+      CHECKOUT: "{{ nodes.prepare.worktree.checkout }}"
       # The check fails when the files are not those of this commit, see check.sh.
       TESTED_COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
   review:
@@ -45,7 +55,7 @@ nodes:
     skills: [verify]
     independent_of: build
     access: read
-    worktree_of: build
+    worktree_of: prepare
     prompt_file: review.md
     output:
       type: object
@@ -57,12 +67,12 @@ nodes:
     type: human
     title: The task needs a person
     prompt: |
-      The work on {{ nodes.build.worktree.branch }} did not get through.
+      The work on {{ nodes.prepare.worktree.branch }} did not get through.
       Task: {{ inputs.task }}
       Builder: {{ trim(default(nodes.build.output.text, '')) }}
       Commit step: {{ nodes.commit.status }}. Check: {{ nodes.test.status }}. Review: {{ nodes.review.output.notes }}
       {{ trim(default(nodes.commit.output.stderr, '')) }}
-      The worktree is at {{ nodes.build.worktree.path }}.
+      The worktree is at {{ nodes.prepare.worktree.path }}.
     options:
       - { id: override, label: Go on to approval anyway }
       - { id: stop, label: Stop and keep the branch, recommended: true }
@@ -71,7 +81,7 @@ nodes:
     title: Approve the work
     prompt: |
       Task: {{ inputs.task }}
-      Branch {{ nodes.build.worktree.branch }}, commit {{ trim(nodes.commit.output.stdout) }}.
+      Branch {{ nodes.prepare.worktree.branch }}, commit {{ trim(nodes.commit.output.stdout) }}.
       {{ nodes.commit.output.stderr }}
       Review: {{ nodes.review.output.verdict }} {{ nodes.review.output.notes }}
     options:
@@ -83,11 +93,12 @@ nodes:
     type: script
     title: Merge the reviewed commit
     file: merge.sh
-    cwd: "{{ nodes.build.worktree.checkout }}"
+    cwd: "{{ nodes.prepare.worktree.checkout }}"
     env:
-      BASE: "{{ nodes.build.worktree.base }}"
+      BASE: "{{ nodes.prepare.worktree.base }}"
       COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
 edges:
+  - prepare -> build
   # The builder says that the task cannot be done as it is written: nothing is tested or reviewed.
   - { from: build, to: stuck, when: "slice(trim(output.text), 0, 8) == 'BLOCKED:'" }
   - { from: build, to: commit, when: "slice(trim(output.text), 0, 8) != 'BLOCKED:'" }
@@ -109,5 +120,5 @@ edges:
 outputs:
   approved: "nodes.approve.output.choice == 'merge' || nodes.approve.output.choice == 'keep'"
   merged: "nodes.merge.status == 'succeeded'"
-  branch: nodes.build.worktree.branch
+  branch: nodes.prepare.worktree.branch
   commit: "trim(nodes.commit.output.stdout)"
