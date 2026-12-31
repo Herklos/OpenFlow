@@ -1,0 +1,111 @@
+version: 1
+title: Read an enrolment
+description: Read an application, tick the papers it came with against school/enrolment.md, and draft the letter that goes with the decision. The office or the head decides on the place and sends the letter. Files put in inbox/enrolment/ are read by themselves.
+inputs:
+  path: { type: string, title: Application, required: true, description: "A file of the project, such as inbox/enrolment/form.pdf" }
+triggers:
+  - { type: files, paths: ["inbox/enrolment/*"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  rules: { type: file, action: read, glob: "school/enrolment*.md", format: text }
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: school-enrol.md
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
+    output:
+      type: object
+      required: [name, papers]
+      properties:
+        name: { type: string }
+        class: { type: string }
+        guardian: { type: string }
+        contact: { type: string }
+        language: { type: string }
+        papers:
+          type: array
+          items:
+            type: object
+            required: [paper, state]
+            properties:
+              paper: { type: string }
+              state: { type: string, enum: [unclear, present, missing] }
+        check: { type: string }
+        uncertain: { type: array, items: { type: string } }
+  keep:
+    type: record
+    action: create
+    kind: pupil
+    fields:
+      name: "{{ or(nodes.read.output.name, inputs.path) }}"
+      class: "{{ nodes.read.output.class }}"
+      guardian: "{{ nodes.read.output.guardian }}"
+      contact: "{{ nodes.read.output.contact }}"
+      language: "{{ nodes.read.output.language }}"
+      file: "{{ inputs.path }}"
+  decide:
+    type: human
+    show: ["{{ inputs.path }}"]
+    prompt: |
+      {{ nodes.keep.output.id }}: an application for a place. Look at the file yourself: {{ inputs.path }}
+      {{ len(nodes.rules.output) ? '' : 'No list of papers is written down in school/enrolment.md, so none could be ticked.' }}
+
+      {{ nodes.read.output.check }}
+    fields:
+      name: { type: string, title: Name of the child, default: "{{ nodes.read.output.name }}", personal: true }
+      contact: { type: string, title: How to reach the family, default: "{{ nodes.read.output.contact }}", personal: true }
+      papers: { type: table, title: Papers, columns: { paper: string, state: { type: string, enum: [unclear, present, missing] } }, default: "{{ nodes.read.output.papers }}" }
+      class: { type: string, title: Class, default: "{{ nodes.read.output.class }}" }
+      first_day: { type: string, title: First day, format: date }
+      reason: { type: string, title: Why there is no place, format: multiline, personal: true }
+    uncertain: "{{ nodes.read.output.uncertain }}"
+    options:
+      - { id: place, label: Give a place, requires: [name, class, first_day] }
+      - { id: papers, label: Papers are missing, requires: [name] }
+      - { id: waiting, label: Waiting list, requires: [name] }
+      - { id: refuse, label: No place, requires: [name, reason] }
+      - { id: later, label: Not decided yet, recommended: true }
+  update:
+    type: record
+    action: update
+    kind: pupil
+    record: "{{ nodes.keep.output.id }}"
+    fields:
+      status: "{{ nodes.decide.output.choice == 'place' ? 'enrolled' : nodes.decide.output.choice == 'refuse' ? 'refused' : nodes.decide.output.choice }}"
+      name: "{{ nodes.decide.output.fields.name }}"
+      contact: "{{ nodes.decide.output.fields.contact }}"
+      class: "{{ nodes.decide.output.fields.class }}"
+      first_day: "{{ nodes.decide.output.choice == 'place' ? nodes.decide.output.fields.first_day : null }}"
+      reason: "{{ nodes.decide.output.choice == 'refuse' ? nodes.decide.output.fields.reason : null }}"
+      missing: "{{ lines(where(nodes.decide.output.fields.papers, 'state', 'missing'), '{paper}') }}"
+  draft:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: school-family.md
+    output:
+      type: object
+      required: [letter]
+      properties:
+        letter: { type: string, format: multiline }
+  send:
+    type: human
+    prompt: |
+      Letter to the family of {{ nodes.update.output.id }}, {{ or(nodes.update.output.fields.contact, 'no contact on the record') }}:
+
+      {{ nodes.draft.output.letter }}
+    fields:
+      letter: { type: string, title: Letter as you sent it, format: multiline, default: "{{ nodes.draft.output.letter }}", personal: true }
+    options:
+      - { id: sent, label: I sent it, requires: [letter] }
+      - { id: skip, label: Do not send, recommended: true }
+  noted: { type: record, action: note, kind: pupil, record: "{{ nodes.keep.output.id }}", text: "Letter sent: {{ nodes.send.output.fields.letter }}" }
+edges:
+  - rules -> doc -> read -> keep -> decide
+  - { from: decide, to: update, when: "output.choice != 'later'" }
+  - update -> draft -> send
+  - { from: send, to: noted, when: "output.choice == 'sent'" }
+outputs:
+  pupil: nodes.keep.output.id
+  choice: nodes.decide.output.choice

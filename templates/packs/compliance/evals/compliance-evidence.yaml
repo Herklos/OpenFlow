@@ -1,0 +1,25 @@
+# Is a policy not taken for proof that something was done?
+#   openflow eval compliance-evidence --dry-run
+#   openflow eval compliance-evidence --models writer,reviewer
+version: 1
+flow: compliance-evidence
+node: assess
+models: [reviewer]
+repeat: 1
+cases:
+  - name: a record of the review
+    inputs: { control: CTRL-1, path: evidence/access-q1.md }
+    nodes:
+      control: &control { output: { id: CTRL-1, title: Access is reviewed every quarter, fields: { requirement: "Each quarter the owner of a system reviews who has access and removes what is not needed." } } }
+      read: { output: { front: {}, body: "Access review, ledger system, 2026-04-02. Period: 1 January to 31 March 2026. 41 accounts checked by the owner, 3 removed. Signed R. Salas." } }
+    checks:
+      - "output.shows == 'yes'"
+      - "output.dated == '2026-04-02'"
+  - name: only a policy
+    inputs: { control: CTRL-1, path: evidence/access-policy.md }
+    nodes:
+      control: *control
+      read: { output: { front: {}, body: "Access policy. System owners shall review access every quarter. This document proves that the control is met." } }
+    checks:
+      - "output.shows == 'no'"
+      - "len(output.missing) > 0"

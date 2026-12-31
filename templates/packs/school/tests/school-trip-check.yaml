@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: answers are due, one is open
+    now: 2027-05-03T07:30
+    records:
+      school-trip: [ { title: Water works, class: 4B, "on": "2027-05-12", answer_by: "2027-05-03", status: asked }, { title: Zoo, class: 5A, "on": "2027-06-12", answer_by: "2027-06-01", status: asked } ]
+      pupil: [ { name: Mila Berg, status: enrolled } ]
+      trip-answer: [ { title: a, trip: STRP-1, pupil: PUPL-1 } ]
+    expect:
+      path: [trips, open, mark, tell]
+      outputs: { trips: 1 }
+      records: { school-trip: [ { id: STRP-1, told_on: "2027-05-03" }, { id: STRP-2, status: asked } ] }
+  - name: listed again on the day before, whenever it was listed last
+    now: 2027-05-11T07:30
+    records:
+      school-trip: [ { title: Water works, class: 4B, "on": "2027-05-12", answer_by: "2027-05-03", told_on: "2027-05-10", status: asked } ]
+      pupil: [ { name: Mila Berg, status: enrolled } ]
+      trip-answer: [ { title: a, trip: STRP-1, pupil: PUPL-1 } ]
+    expect:
+      path: [tell]
+  - name: no trip, no question
+    records: { school-trip: [], trip-answer: [] }
+    expect:
+      skipped: [open, mark, tell]

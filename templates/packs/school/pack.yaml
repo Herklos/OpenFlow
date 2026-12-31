@@ -1,0 +1,7 @@
+name: school
+version: "1.0.0"
+title: School office
+description: Enrolments and the papers they need, absences with a call home for every one nobody explained, and trips with an answer from each family. The office sends every message, and the head decides on places and leave.
+field: education
+needs:
+  models: [writer]

@@ -1,0 +1,45 @@
+version: 1
+cases:
+  - name: an absence nobody knew of
+    now: 2027-03-02T08:00
+    inputs: { message: Mila is ill today and tomorrow, from: Tom Berg }
+    records: { pupil: [ { name: Mila Berg, class: 4B, status: enrolled } ], pupil-absence: [] }
+    nodes:
+      read: { output: { name: Mila Berg, type: absence, first: "2027-03-02", last: "2027-03-03", reason: ill, reply: Thank you } }
+      confirm: { choice: absent, fields: { pupil: PUPL-1, first: "2027-03-02", last: "2027-03-03", reason: ill } }
+    expect:
+      path: [read, found, confirm, who, have, absent]
+      skipped: [worry, explain, ask, head]
+      records: { pupil-absence: [ { id: ABSN-1, title: Mila Berg, pupil: PUPL-1, status: explained, "on": "2027-03-02", until: "2027-03-03" } ] }
+  - name: the absence the register found is explained, not doubled
+    now: 2027-03-02T11:00
+    inputs: { message: "Sorry, Mila is ill" }
+    records:
+      pupil: [ { name: Mila Berg, status: enrolled } ]
+      pupil-absence: [ { title: a, pupil: PUPL-1, "on": "2027-03-02", until: "2027-03-02" } ]
+    nodes:
+      confirm: { choice: absent, fields: { pupil: PUPL-1, first: "2027-03-02", last: "2027-03-04", reason: ill } }
+    expect:
+      path: [have, explain]
+      skipped: [absent]
+      records: { pupil-absence: [ { id: ABSN-1, status: explained, reason: ill, until: "2027-03-04" } ] }
+  - name: the head refuses leave and says why
+    now: 2027-03-02T08:00
+    inputs: { message: May Jonas be away for a wedding }
+    records: { pupil: [ { name: Jonas Lund, status: enrolled } ], pupil-absence: [] }
+    nodes:
+      confirm: { choice: leave, fields: { pupil: PUPL-1, first: "2027-06-14", last: "2027-06-18", reason: a wedding } }
+      head: { choice: refuse, fields: { note: These are exam days } }
+    expect:
+      path: [confirm, who, ask, head, decided]
+      records: { pupil-absence: [ { id: ABSN-1, status: refused, note: These are exam days } ] }
+  - name: worrying words are passed on, whatever becomes of the absence
+    inputs: { message: She is afraid of the big boys at the gate }
+    records: { pupil: [], pupil-absence: [] }
+    nodes:
+      read: { output: { name: "", type: other, worry: afraid of the big boys at the gate, reply: Thank you } }
+      worry: { choice: passed, fields: { who: The counsellor } }
+    expect:
+      path: [read, worry, found, confirm]
+      skipped: [have, ask]
+      records: { pupil-absence: [] }

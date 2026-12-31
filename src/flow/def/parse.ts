@@ -16,6 +16,8 @@ import { NODE_KEYS, NODE_TYPES, parseNode, withDefaults, type NodeContext } from
 import { checkExpression, checkOutputPaths, checkTemplate, type RefContext } from "./refs.ts"
 import { inputSpecs } from "./spec.ts"
 
+export const FLOW_KEYS = ["version", "name", "title", "description", "inputs", "concurrency", "timeout", "timeout_ms", "triggers", "screens", "budget", "one_at_a_time", "outputs", "nodes", "edges", "defaults"]
+
 export type ParseContext = { root: string; config: FlowsConfig; flowNames?: string[] }
 /** The result, plus what was understood even from a flow with errors, for checks across flows. */
 export type Parsed = { flow: LoadedFlow; inputs?: Record<string, InputSpec>; nodes: FlowNode[]; locate?: Locate }
@@ -62,7 +64,7 @@ function budget(problems: Problems, raw: Record<string, Json>): Budget {
 }
 
 function build(problems: Problems, raw: Record<string, Json>, name: string, ctx: ParseContext): Omit<Parsed, "flow"> & { def: FlowDef } {
-  knownKeys(problems, "", raw, ["version", "name", "title", "description", "inputs", "concurrency", "timeout", "timeout_ms", "triggers", "screens", "budget", "one_at_a_time", "outputs", "nodes", "edges", "defaults"])
+  knownKeys(problems, "", raw, FLOW_KEYS)
   const top = new Reader(problems, "", raw)
   if (top.get("version") !== 1) problems.error("version", top.get("version") === undefined ? 'add "version: 1"' : "must be 1")
   if (top.get("name") !== undefined && top.get("name") !== name) problems.error("name", `the file name is the flow name, "${name}"`)

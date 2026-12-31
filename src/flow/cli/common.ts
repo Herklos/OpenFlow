@@ -22,6 +22,7 @@ export const USAGE = {
   packs: "packs [--json] | packs update [name] [--to tag|branch|commit] [--diff] [--yes] [--dry-run] | packs remove <name> [--dry-run]",
   new: "new <flow> [--from <flow>] | new --kind <name>",
   validate: "validate [name]",
+  schema: "schema [--write]",
   list: "list [--json]",
   show: "show <flow> [--mermaid] [--json] | show <run> <node> [--index n] [--json]",
   run: "run <flow> [name=value]... [-i|--input k=v]... [--input-file f] [--title t] [--detach] [--dry [--answer node=value]...] [--json]",

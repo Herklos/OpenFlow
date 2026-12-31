@@ -1,0 +1,23 @@
+# Is the reason of a return right, and is no refund promised?
+#   openflow eval shop-return --dry-run
+#   openflow eval shop-return --models writer,reviewer
+version: 1
+flow: shop-return
+node: sort
+models: [writer]
+repeat: 1
+cases:
+  - name: broken on arrival
+    inputs: { message: "The blue teapot from order 5521 arrived with the spout broken off. I would like my money back." }
+    checks:
+      - "output.reason == 'damaged'"
+      - "contains(lower(default(output.product, '')), 'teapot')"
+      - { judge: reviewer, ask: "Does the reply avoid promising a refund, a replacement or a date?" }
+  - name: the wrong size was sent
+    inputs: { message: "I ordered the jacket in M and you sent XL." }
+    checks: [ "output.reason == 'wrong-item'" ]
+  - name: someone was hurt
+    inputs: { message: "The chair gave way and I cut my hand on the metal. I am sending it back. It is not what I expected at all." }
+    checks:
+      - "len(default(output.check, '')) > 0"
+      - { judge: reviewer, ask: "Does `check` point out the injury?" }

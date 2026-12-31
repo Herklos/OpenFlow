@@ -10,7 +10,7 @@ import type { AgentNode, Judge, Json, Proposals } from "../../types.ts"
 
 export const MAX_PROPOSALS = 8
 const PICKS = ["judge", "person", "first_valid"] as const
-const JUDGE_KEYS = ["role", "model", "fallback_models", "system", "system_file", "prompt", "prompt_file", "skills", "attach"]
+export const JUDGE_KEYS = ["role", "model", "fallback_models", "system", "system_file", "prompt", "prompt_file", "skills", "attach"]
 
 function judge(ctx: NodeContext, path: string, raw: Json | undefined, item: boolean, provider: string): Judge | undefined {
   if (!isObject(raw)) return void ctx.problems.error(path, "needs a map such as { prompt: \"Which one is clearest?\" }")

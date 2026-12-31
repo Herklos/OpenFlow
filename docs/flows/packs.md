@@ -22,6 +22,8 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 
 `compliance` (evidence for controls, exceptions, questionnaire answers), `grants` (calls, applications, reports due), `property` (repairs, lease renewals) and `community` (welcome, moderation, appeals, newsletter): in each a person decides and sends.
 
+`school` (the office of a school): `school-enrol` reads an application and ticks the papers named in `school/enrolment.md`; `school-register` takes the names of who is not in class and asks the office to call home for each absence nobody explained, up to four times, before it goes to the person who protects pupils; `school-absence` reads what a family writes, sends leave to the head, and passes worrying words on as they were written; `school-trip-letter` opens one answer for each pupil of a class. The office sends every message.
+
 `contacts` (the `contact` kind, a page of people, and the monthly look for doubles).
 
 `health` (practice mail, appointments, missing papers, recalls), `public` (requests of residents, deadlines in working days, decisions an official makes), `agriculture` (plots, field jobs, harvest record, stock) and `logistics` (shipments, proof of delivery, carrier claims).

@@ -1,0 +1,14 @@
+version: 1
+title: Who is not here
+description: Take the names of the pupils who are not in class, and look after each one apart. An absence the family has told of is passed over; for every other one the office is asked to call home.
+inputs:
+  absent: { type: string, title: "Who is missing (a name or a record id on each line)", format: multiline, required: true, personal: true }
+  "on": { type: string, title: Day, format: date, description: Empty is today }
+nodes:
+  each:
+    type: flow
+    flow: school-absent
+    for_each: { items: "split(inputs.absent, '\n')", when: "trim(item) != ''", max_parallel: 20, on_error: continue }
+    inputs: { pupil: "{{ trim(item) }}", "on": "{{ or(inputs.on, today()) }}" }
+outputs:
+  answers: nodes.each.output

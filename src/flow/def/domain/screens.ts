@@ -16,8 +16,8 @@ export type ScreenOwner = { kinds?: () => LoadedKind[] } & (
 )
 
 const TYPES: readonly ScreenType[] = ["graph", "board", "timeline", "table", "needs", "connectors", "metrics", "form", "documents", "calendar", "dashboard", "records", "figures"]
-const STATUSES: readonly RunStatus[] = ["queued", "running", "waiting", "paused", "succeeded", "failed", "cancelled"]
-const KEYS: Record<ScreenType, string[]> = {
+export const STATUSES: readonly RunStatus[] = ["queued", "running", "waiting", "paused", "succeeded", "failed", "cancelled"]
+export const SCREEN_KEYS: Record<ScreenType, string[]> = {
   graph: ["flow"], board: ["columns", "card"], timeline: ["days"], table: ["columns"], needs: [], connectors: [], metrics: ["days"],
   form: ["flow", "intro", "submit"], documents: ["value", "name", "format"], calendar: ["date"], dashboard: ["blocks"], records: RECORDS_SCREEN_KEYS, figures: FIGURES_SCREEN_KEYS,
 }
@@ -148,7 +148,7 @@ function screen(problems: Problems, owner: ScreenOwner, path: string, item: Reco
     if (reader.get("type") === undefined) problems.error(at(path, "type"), "is required")
     return undefined
   }
-  knownKeys(problems, path, item, ["id", "type", "title", "flows", ...KEYS[type]])
+  knownKeys(problems, path, item, ["id", "type", "title", "flows", ...SCREEN_KEYS[type]])
   const id = reader.string("id") ?? type
   if (!ID.test(id)) problems.error(at(path, "id"), `invalid screen id "${id}": use [a-z][a-z0-9_-]*`)
   const base: { id: string; title?: string; flows?: string[] } = { id }

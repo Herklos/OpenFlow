@@ -12,7 +12,7 @@ import { loadKinds } from "../records/kinds.ts"
 import { unknownFields } from "../records/query.ts"
 
 export const FOR = ["record", "check", "files"] as const
-const KEYS = {
+export const WAIT_KEYS = {
   record: ["kind", "id", "when"],
   check: ["connection", "get", "query", "tool", "arguments", "effect", "every", "every_ms", "when"],
   files: ["paths", "when"],
@@ -107,7 +107,7 @@ export function waitingFor(ctx: NodeContext, reader: Reader, item: boolean): { f
   const where = at(path, one!)
   if (!isObject(inner)) problems.error(where, "must be a map")
   else {
-    knownKeys(problems, where, inner, KEYS[one!])
+    knownKeys(problems, where, inner, WAIT_KEYS[one!])
     const given = new Reader(problems, where, inner)
     if (one === "record") out.for = { record: record(ctx, where, given, item) }
     else if (one === "check") out.for = { check: check(ctx, where, given, item) }

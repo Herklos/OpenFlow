@@ -1,0 +1,18 @@
+version: 1
+title: School office
+description: Enrolments, absences and trips. People call, write and decide; nothing is sent to a family by itself.
+color: "#1d4ed8"
+flows: [school-enrol, school-absence, school-register, school-absent, school-often, school-trip-letter, school-trip-check]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: unexplained, width: half }, { screen: enrolments }, { screen: trips } ] }
+  - { id: unexplained, type: records, title: Not explained, kind: pupil-absence, view: table, columns: [pupil, "on", called], where: "record.status == 'unexplained'" }
+  - { id: enrolments, type: records, title: Enrolments, kind: pupil, view: board, where: "record.status != 'left' && record.status != 'enrolled'" }
+  - { id: pupils, type: records, title: Pupils, kind: pupil, view: table, columns: [status, class, guardian, contact], where: "record.status == 'enrolled'" }
+  - { id: absences, type: records, title: Absences by day, kind: pupil-absence, view: calendar, date_field: "on", until: until }
+  - { id: often, type: figures, title: Absences, kind: pupil-absence, figures: [ { title: All }, { title: Not explained, where: "record.status == 'unexplained'" } ], by: { field: "on", every: week } }
+  - { id: trips, type: records, title: Trips, kind: school-trip, view: calendar, date_field: "on" }
+  - { id: answers, type: records, title: Answers for trips, kind: trip-answer, view: table, columns: [status, trip, pupil, class, contact] }
+  - { id: report, type: form, title: A family writes, flow: school-absence, submit: Read it }
+  - { id: register, type: form, title: Who is not here, flow: school-register, submit: Check them }
+  - { id: letter, type: form, title: Letter for a trip, flow: school-trip-letter, submit: Draft it }
+  - { id: needs, type: needs }

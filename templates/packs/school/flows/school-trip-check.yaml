@@ -1,0 +1,31 @@
+version: 1
+title: Answers still open for a trip
+description: Each morning, list the families that have not answered for a trip whose answers are due or that leaves tomorrow. A pupil without a yes does not go, and only a person says so.
+triggers:
+  - { type: schedule, cron: "30 7 * * *" }
+nodes:
+  trips:
+    type: record
+    action: find
+    kind: school-trip
+    where: "record.status == 'asked' && record.on > today() && ((record.answer_by && record.answer_by <= today() && (!record.told_on || days_between(record.told_on, today()) >= 3)) || record.on == add_days(today(), 1))"
+    sort: "on"
+  open: { type: record, action: find, kind: trip-answer, where: "record.status == 'open'", limit: 10000 }
+  mark: { type: record, action: update, kind: school-trip, record: "{{ item.id }}", for_each: { items: nodes.trips.output, max_parallel: 1 }, fields: { told_on: "{{ today() }}" } }
+  tell:
+    type: human
+    for_each: { items: nodes.trips.output, when: "count(nodes.open.output, 'fields.trip', item.id) > 0", max_parallel: 20 }
+    prompt: |
+      {{ item.id }} {{ item.title }}, {{ day(item.fields.on) }}{{ item.fields.on == add_days(today(), 1) ? ', TOMORROW' : '' }}. No answer yet from {{ count(nodes.open.output, 'fields.trip', item.id) }}:
+      {{ lines(where(nodes.open.output, 'fields.trip', item.id), '- {title}, {fields.contact|no contact on the record}') }}
+
+      Set each answer to "May go" or "Stays at school" when you have it.
+    options:
+      - { id: seen, label: Seen }
+    due: 1d
+    on_due: seen
+edges:
+  - { from: trips, to: open, when: "len(output) > 0" }
+  - open -> mark -> tell
+outputs:
+  trips: len(nodes.trips.output)

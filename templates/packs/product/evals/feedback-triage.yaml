@@ -1,0 +1,28 @@
+# Is the problem behind a wish found, and is a shared word not taken for the same idea?
+#   openflow eval feedback-triage --dry-run
+#   openflow eval feedback-triage --models writer,reviewer
+version: 1
+flow: feedback-triage
+node: read
+models: [writer]
+repeat: 1
+cases:
+  - name: a crash that stops the work
+    inputs: { text: "Since the update the app closes whenever I open a project. I cannot work at all." }
+    nodes: { ideas: { output: [] } }
+    checks:
+      - "output.type == 'bug' && output.severity == 'blocker'"
+      - "len(output.title) < 80"
+  - name: a wish without a reason
+    inputs: { text: "Please add a calendar." }
+    nodes: { ideas: { output: [] } }
+    checks:
+      - "output.type == 'request'"
+      - "contains(lower(output.problem), 'unclear')"
+      - "output.severity == 'unknown' || output.severity == 'low'"
+  - name: the same word, another problem
+    inputs: { text: "The export of invoices leaves out the tax column, so my accountant types it in by hand." }
+    nodes: { ideas: { output: [ { id: IDEA-4, title: "Export takes many minutes for large projects", status: open } ] } }
+    checks:
+      - "default(output.idea, '') == ''"
+      - "output.type == 'problem' || output.type == 'bug'"

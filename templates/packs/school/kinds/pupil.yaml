@@ -1,0 +1,27 @@
+# A child from the application on. Keep health papers and court papers out: say in `see` where they are kept.
+# openflow record new pupil name="Pupil name" class=4B guardian="Guardian name" contact="phone or mail" --status enrolled
+version: 1
+title: Pupils
+prefix: PUPL
+title_field: name
+personal: [body]
+keep_for: 1825d   # children are named; set the period your rules give, counted from when a pupil left
+after: status
+statuses:
+  - { id: applied }
+  - { id: papers, title: Papers missing }
+  - { id: waiting, title: Waiting list }
+  - { id: enrolled }
+  - { id: refused, title: No place, done: true }
+  - { id: left, title: Has left, done: true }
+fields:
+  name: { type: string, required: true, personal: true }
+  class: { type: string }
+  guardian: { type: string, title: Parent or guardian, personal: true }
+  contact: { type: string, title: How to reach them, personal: true }
+  language: { type: string, title: Language at home, personal: true }
+  first_day: { type: string, title: First day, format: date }
+  missing: { type: string, title: Papers missing, format: multiline }
+  reason: { type: string, title: Why there is no place, format: multiline, personal: true }
+  see: { type: string, title: Where other papers are kept }
+  file: { type: string, title: Application }

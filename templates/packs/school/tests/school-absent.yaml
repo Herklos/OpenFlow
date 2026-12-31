@@ -1,0 +1,52 @@
+version: 1
+cases:
+  - name: the family has told of it
+    inputs: { pupil: mila berg, "on": "2027-03-03" }
+    records:
+      pupil: [ { name: Mila Berg, status: enrolled } ]
+      pupil-absence: [ { title: a, pupil: PUPL-1, status: explained, "on": "2027-03-02", until: "2027-03-04" } ]
+    expect:
+      path: [who, told]
+      skipped: [make, call, unknown]
+  - name: reached at the second call
+    inputs: { pupil: PUPL-1, "on": "2027-03-02" }
+    records: { pupil: [ { name: Mila Berg, status: enrolled } ], pupil-absence: [] }
+    nodes:
+      call: [ { choice: none }, { choice: explained, fields: { reason: ill, last: "2027-03-03" } } ]
+    expect:
+      path: [make, call, count, pause, still, explain]
+      skipped: [pass]
+      records: { pupil-absence: [ { id: ABSN-1, status: explained, called: 1, until: "2027-03-03" } ] }
+  - name: after four calls it goes to the person who protects pupils
+    inputs: { pupil: PUPL-1, "on": "2027-03-02" }
+    records: { pupil: [ { name: Mila Berg, status: enrolled } ], pupil-absence: [] }
+    nodes:
+      call: { choice: none }
+      pass: { choice: taken, fields: { done: I go to the house } }
+    expect:
+      path: [call, pass, noted]
+      records: { pupil-absence: [ { id: ABSN-1, status: unexplained, called: 4 } ] }
+  - name: a worry does not wait for four calls
+    inputs: { pupil: PUPL-1, "on": "2027-03-02" }
+    records: { pupil: [ { name: Mila Berg, status: enrolled } ], pupil-absence: [] }
+    nodes:
+      call: { choice: worry }
+      pass: { choice: taken, fields: { done: I call the other parent } }
+    expect:
+      path: [call, pass, noted]
+      skipped: [count, pause]
+  - name: a refused leave does not explain it, and the pupil is here after all
+    inputs: { pupil: PUPL-1, "on": "2027-06-14" }
+    records:
+      pupil: [ { name: Mila Berg, status: enrolled } ]
+      pupil-absence: [ { title: a, pupil: PUPL-1, status: refused, "on": "2027-06-14", until: "2027-06-18" } ]
+    nodes:
+      call: { choice: here }
+    expect:
+      path: [told, make, call, here]
+  - name: a name two pupils have calls nobody
+    inputs: { pupil: Mila Berg, "on": "2027-03-02" }
+    records: { pupil: [ { name: Mila Berg, status: enrolled }, { name: Mila Berg, status: enrolled } ], pupil-absence: [] }
+    expect:
+      path: [who, unknown]
+      skipped: [make, call]

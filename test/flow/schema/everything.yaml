@@ -1,0 +1,81 @@
+# Holds every map a flow file can have at least once: the test walks it beside the schema. It is not a flow anyone would run.
+version: 1
+inputs:
+  topic: { type: string, title: Topic }
+outputs: { done: nodes.write.output }
+budget: { cost_usd: 1 }
+one_at_a_time: { key: "{{ inputs.topic }}" }
+defaults:
+  agent: { retry: 1 }
+  script: { retry: 1 }
+  human: { retry: 1 }
+  flow: { retry: 1 }
+  set: { retry: 1 }
+  wait: { retry: 1 }
+  http: { retry: 1 }
+  tool: { retry: 1 }
+  record: { retry: 1 }
+  file: { retry: 1 }
+  search: { retry: 1 }
+  chat: { retry: 1 }
+triggers:
+  - { type: schedule, every: 1h, inputs: { topic: a } }
+  - { type: flow, flow: other, inputs: { topic: a } }
+  - { type: git, inputs: { topic: a } }
+  - { type: files, paths: ["inbox/*"], inputs: { topic: a } }
+  - { type: webhook, secret: hook, inputs: { topic: a } }
+  - { type: occurrence, kind: visit, inputs: { topic: a } }
+  - { type: record, kind: visit, inputs: { topic: a } }
+  - { type: poll, every: 5m, connection: api, get: /items, items: result, key: item.id, inputs: { topic: a } }
+screens:
+  - { id: a, type: graph }
+  - { id: b, type: board, columns: [{ id: now, status: [running] }], card: [{ title: Topic, value: inputs.topic }] }
+  - { id: c, type: timeline }
+  - { id: d, type: table, columns: [{ title: Topic, value: inputs.topic }] }
+  - { id: e, type: needs }
+  - { id: f, type: connectors }
+  - { id: g, type: metrics }
+  - { id: h, type: form }
+  - { id: i, type: documents, value: nodes.write.output }
+  - { id: j, type: calendar }
+  - { id: k, type: dashboard, blocks: [{ screen: a }] }
+  - { id: l, type: records, kind: visit }
+  - { id: m, type: figures, kind: visit, figures: [{ title: All }], by: { field: status }, measure: { as: count } }
+nodes:
+  write:
+    type: agent
+    prompt: Write
+    retry: { max: 1 }
+    for_each: { items: "[1, 2]" }
+    output: { type: object, properties: { text: { type: string } } }
+    worktree: { from: main }
+    connections: [{ name: notes }]
+    knowledge: [{ source: papers }]
+    attach: { files: ["{{ inputs.topic }}"] }
+    independent_of: { nodes: [first] }
+  first:
+    type: agent
+    prompt: First
+    access: { files: ["docs/**"] }
+    proposals: { count: 2, pick: judge, judge: { prompt: Which one } }
+  script: { type: script, run: "true" }
+  ask:
+    type: human
+    prompt: Fine?
+    options: [{ id: yes }]
+    fields:
+      rows: { type: table, columns: { name: { type: string } } }
+  sub: { type: flow, flow: other }
+  set: { type: set, values: { a: 1 } }
+  record: { type: record, action: find, kind: visit }
+  file: { type: file, action: read, path: a.txt }
+  search: { type: search, in: papers, query: words }
+  http: { type: http, connection: api, url: /items }
+  tool: { type: tool, connection: notes, tool: read }
+  chat: { type: chat, prompt: Talk }
+  wait-record: { type: wait, for: { record: { kind: visit, id: V-1 } } }
+  wait-check: { type: wait, for: { check: { connection: api, get: /items, when: "result.done" } } }
+  wait-files: { type: wait, for: { files: { paths: ["inbox/*"] } } }
+edges:
+  - first -> write -> script
+  - { from: script, to: write, loop: { max: 2 }, on: failure }
