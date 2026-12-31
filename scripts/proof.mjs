@@ -27,7 +27,7 @@ function cli(...args) {
 
 // What a pack is shown with: records to make, and a flow to run up to its question.
 const SEED = {
-  development: { records: [["task", "title=Say in the help how to undo", "priority=high", "done_when=The help names the command"], ["task", "title=A task with a long title, to see where the line breaks on a narrow screen", "due=2020-01-31", "--body", "Something to do."]], run: "development-next" },
+  development: { records: [["task", "title=Say in the help how to undo", "priority=high", "done_when=The help names the command"], ["task", "title=A task with a long title, to see where the line breaks on a narrow screen", "due=2020-01-31", "--body", "Something to do."], ["milestone", "title=Release v1.2.0", "version=v1.2.0", "status=active", "done_when=People can export their list"]], run: "development-next" },
   product: { records: [["idea", "title=Export to a file", "mentions=4"], ["feedback", "title=The total is cut off on a phone", "status=defect", "severity=high"], ["persona", "title=Bookkeeper of a small firm", "goal=Close the month by the fifth", "assumptions=2", "review_on=2020-01-31", "--body=- Exports each month (FBK-1)\n- Works on a phone (assumption)"], ["brief", "title=Export to a file", "idea=IDEA-1"]], run: "persona-review", inputs: ["persona=PSA-1"], reply: { situation: "Keeps the books of three small firms, mostly in the evening.", goal: "Close the month by the fifth.", statements: [{ text: "Checks totals on a phone", feedback: ["FBK-1"] }, { text: "Exports to a spreadsheet each month", feedback: [] }] } },
 }
 

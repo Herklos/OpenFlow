@@ -3,7 +3,7 @@ title: Build one task of the list
 description: Has agents build and review one open task with `build-task`, asks a person about the merge, and writes on the task what came of it. To build a blocked task again, set it to open first.
 inputs:
   task: { type: string, title: Task, kind: task, when: "record.status == 'open'", required: true }
-  # To use the same command for every task, write it as the `default` here.
+  # To use the same command for every task, write it as the default here.
   check: { type: string, title: Check command, format: code, description: The command that must pass. Empty is the one that build-task has }
   proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question about the merge, see build-task. Empty is the one that build-task has" }
   repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }

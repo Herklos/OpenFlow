@@ -104,6 +104,16 @@ test("release-ready asks once about the same tasks, and does not release when on
   await run(0, "decide", (await needs())[0]!.run, "tag")
   assert.match(await run(0, "record", "MIL-1"), /active/)
   assert.match(await run(0, "record", "log", "MIL-1"), /v1\.0\.0 is tagged, but the tasks of this release changed/)
+  git("tag", "-d", "v1.0.0")
+
+  await run(0, "record", "set", "TASK-1", "status=done")
+  commit()
+  await run(3, ...byHand)
+  await run(3, "decide", (await needs())[0]!.run, "release")
+  await run(0, "record", "set", "MIL-1", "status=dropped")
+  assert.match(await run(0, "decide", (await needs())[0]!.run, "tag"), /tagged|Tagged/)
+  assert.match(await run(0, "record", "MIL-1"), /dropped/)
+  assert.match(await run(0, "record", "log", "MIL-1"), /this release was set to dropped/)
 })
 
 test("security-watch tells a second private key in the same file and what an audit says on stderr, in another repository too", async (t) => {

@@ -4,7 +4,7 @@ description: Implement a task in its own worktree, test it, have another model f
 inputs:
   task: { type: string, format: multiline, required: true, description: What to build and how to know it is done }
   check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
-  proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question: what it prints, and the files it leaves in the folder $PROOF_DIR, such as screenshots. To use one for every run, write it as the `default` here" }
+  proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question: what it prints, and the files it leaves in the folder $PROOF_DIR, such as screenshots. To use one for every run, write it as the default here" }
   repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }
   from: { type: string, title: Start from, description: "The branch to start from and merge into, when it is not the usual one" }
 nodes:

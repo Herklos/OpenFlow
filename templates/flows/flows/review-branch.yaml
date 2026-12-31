@@ -6,7 +6,7 @@ inputs:
   base: { type: string, title: Compare with, default: main, description: The branch it is to be merged into }
   about: { type: string, format: multiline, title: What it should do, description: "The task or the description of the change, if there is one" }
   check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
-  proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question: what it prints, and the files it leaves in the folder $PROOF_DIR, such as screenshots. To use one for every run, write it as the `default` here" }
+  proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question: what it prints, and the files it leaves in the folder $PROOF_DIR, such as screenshots. To use one for every run, write it as the default here" }
   repository: { type: string, description: "Another repository, a name under `repositories:` in config.yaml" }
 nodes:
   change:
