@@ -2,6 +2,7 @@
 // holds how each record was last seen, and what still has to be started.
 import { evaluate } from "../../def/index.ts"
 import { truthy } from "../../def/expr-eval.ts"
+import { atTime } from "../../def/functions/clock.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { recordView } from "../../records/query.ts"
 import { listRecords } from "../../records/store.ts"
@@ -58,7 +59,7 @@ export function createRecordWatch(root: string, log: (line: string) => void) {
       if (record.broken) continue
       const before = Object.hasOwn(seen.records, record.id) ? seen.records[record.id] : undefined
       if (trigger.on !== "becomes" && before === record.hash) continue
-      const view = { record: recordView(record) }
+      const view = atTime({ record: recordView(record) }, now.toISOString())
       let holds = true
       try { holds = trigger.when === undefined || truthy(evaluate(trigger.when, view)) } catch (e) {
         once(`trigger of ${flow}, ${record.id}: ${(e as Error).message}`)

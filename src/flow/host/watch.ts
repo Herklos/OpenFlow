@@ -88,7 +88,7 @@ export function createWatch(root: string, log: (line: string) => void) {
       for (const { key, flow, trigger } of flowTriggers) {
         const seen = triggers[key]!
         if (seen.done![id] !== undefined) continue
-        const match = matchRun(trigger, seen.since!, run)
+        const match = matchRun(trigger, seen.since!, run, now)
         if (!match) continue
         const next = triggeredId(run.ended_at, key, id)
         seen.done![id] = next

@@ -35,6 +35,24 @@ const say = (to: string, more = "") => `{ think: { output: { to: ${to} }${more} 
 const troubles = (result: FlowResult) => result.cases.map((one) => one.trouble ?? (one.difference ? `${one.difference.what}: expected ${JSON.stringify(one.difference.expected)}, got ${JSON.stringify(one.difference.actual)}` : ""))
 
 describe("a case that follows one record through several flows", () => {
+  test("the triggers see the day the case is set to", async () => {
+    const dated = (day: string) => `version: 1
+inputs: { day: { type: string, required: true } }
+triggers: [ { type: record, kind: ping, when: "record.status == 'b' && today() == '${day}'", inputs: { day: "{{ today() }}" } }, { type: flow, flow: ping, when: "today() == '${day}'", inputs: { day: "{{ today() }}" } } ]
+nodes: { a: { type: record, action: create, kind: ping, fields: { title: "on {{ inputs.day }}", status: end } } }
+`
+    const result = await setup(`
+  - name: that day
+    now: 2031-05-06T12:00
+    records: { ping: [ { title: x } ] }
+    inputs: { id: PING-1 }
+    follow: [then, never]
+    nodes: ${say("b")}
+    expect: { runs: { then: 2, never: 0 }, records: { ping: [ { title: x }, { title: on 2031-05-06 }, { title: on 2031-05-06 } ] } }
+`, { then: dated("2031-05-06"), never: dated("2031-05-07") })()
+    assert.deepEqual(troubles(result), [""])
+  })
+
   test("goes on until nothing is started any more, with steps for each run", async () => {
     const result = await setup(`
   - name: there and back, and to the end
