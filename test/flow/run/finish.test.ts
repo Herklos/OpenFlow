@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { loadConfig, loadFlow } from "../../../src/flow/def/index.ts"
 import { finishClock } from "../../../src/flow/run/exec/resume.ts"
-import type { AgentEvent, AgentRequest, AgentResult } from "../../../src/flow/types.ts"
+import { ProviderError, type AgentEvent, type AgentRequest, type AgentResult } from "../../../src/flow/types.ts"
 import { nodeDir } from "../../../src/flow/run/journal.ts"
 import { Fake, finished, project, start, until, type Reply } from "./helpers.ts"
 
@@ -48,6 +48,15 @@ test("a bad answer still gets its repair turn, and the call is stopped only once
   assert.match(p.fake.calls[2]!.prompt, /did not match the output contract/)
   p.fake.release("work", `{"n": 2}`)
   assert.deepEqual((await finished(e, id)).nodes.work!.output, { n: 2 })
+})
+
+test("when the finishing turn fails, no other model is given the whole task without tools", async () => {
+  const p = project({ f: flow("finish_after: 30ms, model: a/one, fallback_models: [b/two]") })
+  p.fake.script = (_, call) => (call === 1 ? "hang" : call === 2 ? new ProviderError("rate_limited", "429", "provider", true) : "done without tools")
+  const e = await p.engine()
+  const run = await finished(e, await start(e, "f"))
+  assert.equal(run.status, "failed")
+  assert.equal(p.fake.calls.length, 2)
 })
 
 test("what both calls used counts", async () => {

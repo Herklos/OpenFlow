@@ -134,6 +134,8 @@ test("a case of build-task starts from the old commit without history and is jud
   assert.deepEqual(judge, { check: "judge reviewer: Is it done?", ok: false, why: "not asked: a command check failed" })
   assert.equal(judged.length, 1, "no judge is paid after a failed command")
   assert.deepEqual(summarize(result).cells.map((c) => c.front ?? false), [true, false])
+  const free = { ...result, attempts: result.attempts.map((a) => (a.model === "acme/large" ? { ...a, status: "error" as const, cost_usd: 0 } : a)) }
+  assert.ok(!summarize(free).cells[1]!.front, "one that passed nothing is no choice, though it cost nothing")
 })
 
 test("nothing is spent on a case that proves nothing, or on a commit that is not there", async (t) => {

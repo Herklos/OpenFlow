@@ -22,12 +22,16 @@ function verdict(now: number, before: number, fell: boolean, higher: boolean): S
   return moved || fell ? "worse" : "same"
 }
 
+const fellIn = (guard: StatsPair["guard"], now: StatsPeriod, before: StatsPeriod) => (before[guard] ?? 0) - (now[guard] ?? 1) > GUARD_SLACK - 1e-9
+
+/** Runs that fail end sooner: the time is guarded by the runs that succeed as soon as fewer of them do. */
 export function pairsOf(now: StatsPeriod, before: StatsPeriod): StatsPair[] {
   if (now.runs < PAIR_RUNS || before.runs < PAIR_RUNS) return []
   return PAIRS.flatMap(({ figure, guard, of, higher = false }) => {
-    const [a, b, held, was] = [of(now), of(before), now[guard], before[guard]]
+    const by = figure === "median_ms" && fellIn("success_rate", now, before) ? "success_rate" : guard
+    const [a, b, held, was] = [of(now), of(before), now[by], before[by]]
     // Flows that cost nothing have no cost to compare.
     if (a === null || b === null || held === null || was === null || (figure === "cost_per_success_usd" && !a && !b)) return []
-    return [{ figure, now: a, before: b, guard, guard_now: held, guard_before: was, verdict: verdict(a, b, was - held > GUARD_SLACK - 1e-9, higher) }]
+    return [{ figure, now: a, before: b, guard: by, guard_now: held, guard_before: was, verdict: verdict(a, b, fellIn(by, now, before), higher) }]
   })
 }

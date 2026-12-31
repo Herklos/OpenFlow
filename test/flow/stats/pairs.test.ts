@@ -29,6 +29,12 @@ test("a gain is one only when its guard holds", () => {
   assert.equal(verdicts({ median_ms: 30_000, first_pass_rate: 0.78 }).median_ms, "not a gain yet")
 })
 
+test("a flow that fails sooner is not faster: the time is then guarded by the runs that succeed", () => {
+  const [time] = pairsOf(period({ median_ms: 1000, success_rate: 0.1, first_pass_rate: 1 }), period({ success_rate: 1 }))
+  assert.deepEqual([time!.guard, time!.verdict], ["success_rate", "not a gain yet"])
+  assert.equal(pairText(time!).guard, "Success rate 10%, was 100%")
+})
+
 test("nothing is said of few runs, of a figure or a guard that is not there, or of no cost", () => {
   assert.deepEqual(pairsOf(period({ runs: 4 }), period()), [])
   assert.deepEqual(pairsOf(period(), period({ runs: 4 })), [])

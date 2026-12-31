@@ -58,7 +58,8 @@ function markFront(cells: EvalCell[]) {
   })
   if (scored.length < 2) return
   for (const a of scored) {
-    if (!scored.some((b) => b.passed >= a.passed && b.cost <= a.cost && (b.passed > a.passed || b.cost < a.cost))) a.cell.front = true
+    // One that passed nothing is no choice, however little it cost.
+    if (a.passed && !scored.some((b) => b.passed >= a.passed && b.cost <= a.cost && (b.passed > a.passed || b.cost < a.cost))) a.cell.front = true
   }
 }
 

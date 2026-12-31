@@ -302,15 +302,15 @@ async function converse(given: AgentJob, signal: AbortSignal, clock: Clock): Pro
           result = await call(short || whole, model, !short)
         } catch (e) {
           // A session the provider lost: it is all told again to a new one.
-          if (!short || !session || signal.aborted || grant?.wrote || !(e instanceof ProviderError) || e.kind !== "agent") throw e
+          if (!short || !session || signal.aborted || clock.told || grant?.wrote || !(e instanceof ProviderError) || e.kind !== "agent") throw e
           log(`[status] the session could not be continued (${messageOf(e)}): ${job.turn ? "replaying the conversation" : "starting again"}`)
           session = undefined
           result = await call(whole, model)
         }
       } catch (e) {
         if (e instanceof ProviderError && !signal.aborted) strike(job.root, idOf(model), e, new Date())
-        // Another model would make the writes again.
-        const next = e instanceof ProviderError && e.kind === "provider" && !signal.aborted && i + 1 < models.length && !grant?.wrote
+        // Another model would make the writes again, and one told to finish has no tools to do the work with.
+        const next = e instanceof ProviderError && e.kind === "provider" && !signal.aborted && i + 1 < models.length && !grant?.wrote && !clock.told
         if (!next) throw e
         log(`[status] ${model ?? "default"} failed (${messageOf(e)}), trying ${models[i + 1]}`)
         session = job.session
