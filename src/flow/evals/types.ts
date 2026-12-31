@@ -61,6 +61,8 @@ export type EvalCell = {
   unpriced_calls: number
   calls: number
   ms: number
+  /** No other cell is at least as good on both cases passed and cost, and better on one. Unset: beaten, or nothing to compare. */
+  front?: boolean
 }
 
 /** One case where the cells differ, or that did not pass everywhere. `passed of ran` per cell, in the order of `cells`. */
