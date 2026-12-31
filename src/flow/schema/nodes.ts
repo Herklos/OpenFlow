@@ -15,7 +15,7 @@ const SHAPES: Record<string, Schema> = {
   id: text, title: text, description: text,
   join: oneOf("all", "any"),
   retry: either(whole(0), object("retry", { max: whole(0), delay: span, delay_ms: whole(0), backoff: { type: "number", minimum: 1 } })),
-  timeout: span, timeout_ms: whole(0), idle_timeout: span, idle_timeout_ms: whole(0), duration: span, duration_ms: whole(0),
+  timeout: span, timeout_ms: whole(0), idle_timeout: span, idle_timeout_ms: whole(0), finish_after: span, finish_after_ms: whole(0), duration: span, duration_ms: whole(0),
   on_interrupt: oneOf("rerun", "ask", "fail"),
   for_each: either(text, object("for_each", { items: text, max_parallel: whole(1), on_error: oneOf("continue", "stop"), allow_failed: flag, key: text, needs: text, when: text, once: text }, ["items"])),
   ui: { type: "object", properties: { x: { type: "number" }, y: { type: "number" } }, required: ["x", "y"] },

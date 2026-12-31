@@ -25,6 +25,7 @@ const WORDS: Record<string, string> = {
   description: "What it is for, for people.",
   timeout: "How long it may take, such as 30s, 5m or 2h.",
   idle_timeout: "How long it may give no sign of life.",
+  finish_after: "After this much work the agent is told to give its answer now, shorter than the timeout.",
   join: "`all` waits for every incoming edge, `any` for the first.",
   retry: "How often a failed step is tried again, or a map with max, delay and backoff.",
   on_interrupt: "After a stop of the host: run again, ask a person, or fail.",
