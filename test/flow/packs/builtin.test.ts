@@ -37,7 +37,9 @@ describe("the built-in packs", { concurrency: availableParallelism() }, () => {
   test("they sit beside the software templates, and a mock run reaches its question", async (t) => {
     const p = project(t)
     assert.equal((await p.start("init", "--provider", "mock")).code, 0)
-    for (const name of names) {
+    // A pack that another builds on goes first: adding the other installs it, and it can not be added twice.
+    const needed = names.flatMap((n) => readFileSync(join(import.meta.dirname, "../../../templates/packs", n, "pack.yaml"), "utf8").match(/^needs_packs: \[(.*)\]/m)?.[1]!.split(", ") ?? [])
+    for (const name of new Set([...needed, ...names])) {
       const added = await p.start("add", name, "--yes")
       assert.equal(added.code, 0, added.out + added.err)
     }

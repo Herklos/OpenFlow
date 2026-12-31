@@ -1,0 +1,11 @@
+version: 1
+cases:
+  - name: the outage is made and its tickets are answered
+    inputs: { title: Sign-in is down, what: Nobody can sign in. }
+    records: {}
+    nodes:
+      reply: { output: { sent: 0 } }
+    expect:
+      path: [save, reply]
+      outputs: { outage: OUTG-1 }
+      records: { outage: [ { id: OUTG-1, status: open, what: Nobody can sign in. } ] }

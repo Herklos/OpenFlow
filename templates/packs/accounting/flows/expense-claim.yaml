@@ -1,0 +1,165 @@
+version: 1
+title: Claim an expense
+description: Read a receipt from inbox/expenses/ into a claim. The claimant completes it, and a person who is not the claimant approves it. Nothing is paid by this flow.
+inputs:
+  path: { type: string, title: Receipt, required: true, description: "A file of the project, such as inbox/expenses/train.pdf" }
+  claimant: { type: string, title: Claimant }
+  reason: { type: string, title: What it was for }
+triggers:
+  - { type: files, paths: ["inbox/expenses/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: accounting-expense-read.md
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
+    output:
+      type: object
+      required: [merchant, amount, currency]
+      properties:
+        merchant: { type: string }
+        number: { type: string }
+        date: { type: string, format: date }
+        amount: { type: number }
+        vat: { type: number }
+        currency: { type: string }
+        category: { type: string, enum: [travel, meals, supplies, software, other] }
+        concerns: { type: string }
+        uncertain: { type: array, items: { type: string } }
+  # What was not read clearly is left empty, for the claimant to fill in.
+  save:
+    type: record
+    action: create
+    kind: expense-claim
+    fields:
+      title: "{{ nodes.read.output.merchant ? nodes.read.output.merchant : inputs.path }}"
+      claimant: "{{ inputs.claimant }}"
+      reason: "{{ inputs.reason }}"
+      receipt: "{{ inputs.path }}"
+      merchant: "{{ 'merchant' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.merchant }}"
+      number: "{{ 'number' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.number }}"
+      date: "{{ 'date' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.date }}"
+      amount: "{{ 'amount' in or(nodes.read.output.uncertain, []) || nodes.read.output.amount <= 0 ? null : nodes.read.output.amount }}"
+      vat: "{{ 'vat' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.vat }}"
+      currency: "{{ 'currency' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.currency }}"
+      category: "{{ 'category' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.category }}"
+  # The claim as it is now, so that a claim sent back keeps what was entered.
+  current: { type: record, action: get, kind: expense-claim, record: "{{ nodes.save.output.id }}", required: true }
+  complete:
+    type: human
+    assignee: "{{ or(nodes.current.output.fields.claimant, 'anyone') }}"
+    show: ["{{ inputs.path }}"]
+    uncertain: "{{ nodes.read.output.uncertain }}"
+    prompt: |
+      {{ nodes.save.output.id }}: complete and check this expense claim against the receipt {{ inputs.path }}.
+      {{ nodes.approve.output.choice == 'back' ? 'SENT BACK: ' + nodes.approve.output.fields.note : '' }}
+      {{ nodes.doc.output.ocr ? 'The text of this file was read by a machine (OCR): compare every figure with the picture.' : '' }}
+      {{ len(nodes.read.output.uncertain) ? 'NOT SURE OF: ' + join(nodes.read.output.uncertain, ', ') + '. Read these off the receipt yourself.' : '' }}
+      {{ nodes.read.output.concerns }}
+      VAT is 0 when the receipt shows none.
+    fields:
+      claimant: { type: string, title: Claimant, default: "{{ nodes.current.output.fields.claimant }}" }
+      merchant: { type: string, default: "{{ nodes.current.output.fields.merchant }}" }
+      number: { type: string, title: Receipt number, default: "{{ nodes.current.output.fields.number }}" }
+      date: { type: string, format: date, default: "{{ nodes.current.output.fields.date }}" }
+      amount: { type: number, title: Total, default: "{{ nodes.current.output.fields.amount }}" }
+      vat: { type: number, title: VAT on it, default: "{{ nodes.current.output.fields.vat }}" }
+      currency: { type: string, default: "{{ nodes.current.output.fields.currency }}" }
+      category: { type: string, enum: [travel, meals, supplies, software, other], default: "{{ nodes.current.output.fields.category }}" }
+      reason: { type: string, title: What it was for, default: "{{ nodes.current.output.fields.reason }}" }
+    options:
+      - { id: submit, label: Send for approval, requires: [claimant, date, amount, vat, currency, category, reason] }
+      - { id: drop, label: Drop it }
+  submit:
+    type: record
+    action: update
+    kind: expense-claim
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: submitted
+      claimant: "{{ nodes.complete.output.fields.claimant }}"
+      merchant: "{{ nodes.complete.output.fields.merchant }}"
+      number: "{{ nodes.complete.output.fields.number }}"
+      date: "{{ nodes.complete.output.fields.date }}"
+      amount: "{{ nodes.complete.output.fields.amount }}"
+      vat: "{{ nodes.complete.output.fields.vat }}"
+      currency: "{{ upper(nodes.complete.output.fields.currency) }}"
+      category: "{{ nodes.complete.output.fields.category }}"
+      reason: "{{ nodes.complete.output.fields.reason }}"
+  same:
+    type: record
+    action: find
+    kind: expense-claim
+    where: "record.id != nodes.save.output.id && record.status != 'refused' && ((record.amount == nodes.submit.output.fields.amount && record.date == nodes.submit.output.fields.date) || (nodes.submit.output.fields.number != null && record.number == nodes.submit.output.fields.number && lower(record.merchant) == lower(nodes.submit.output.fields.merchant)))"
+  approve:
+    type: human
+    except: "{{ nodes.submit.output.fields.claimant }}, {{ nodes.complete.output.by }}, {{ run.by }}"
+    show: ["{{ inputs.path }}"]
+    prompt: |
+      {{ nodes.save.output.id }}: {{ nodes.submit.output.fields.claimant }} claims {{ money(nodes.submit.output.fields.amount, nodes.submit.output.fields.currency) }} (VAT {{ money(nodes.submit.output.fields.vat, nodes.submit.output.fields.currency) }}).
+      {{ nodes.submit.output.fields.merchant }}, {{ day(nodes.submit.output.fields.date) }}, {{ nodes.submit.output.fields.category }}: {{ nodes.submit.output.fields.reason }}
+      Receipt: {{ inputs.path }}
+      {{ len(nodes.same.output) > 0 ? 'POSSIBLE DUPLICATE OF ' + join(pluck(nodes.same.output, 'id'), ', ') + '.' : '' }}
+      {{ days_between(nodes.submit.output.fields.date, today()) > 90 ? 'THE RECEIPT IS OLDER THAN 90 DAYS.' : '' }}
+      {{ nodes.read.output.concerns }}
+      WHO STARTED OR FILLED IN THIS CLAIM CANNOT APPROVE IT. THE CLAIMANT IS KEPT OUT ONLY WHEN THE NAME ABOVE IS THEIR ID OR NAME IN people: . IF THIS CLAIM IS YOUR OWN, DO NOT APPROVE IT.
+      Compare it with the receipt. Approve it to be paid back?
+    fields:
+      note: { type: string, title: "Why, when sent back or refused" }
+    options:
+      - { id: approve, label: Approve, approvals: { of: 2, alone: true } }
+      - { id: back, label: Send back to the claimant, requires: [note], recommended: true }
+      - { id: refuse, label: Refuse, requires: [note] }
+  approved:
+    type: record
+    action: update
+    kind: expense-claim
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: approved }
+  returned:
+    type: record
+    action: update
+    kind: expense-claim
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: draft }
+  # Sent back too often: a person ends it, or it stays a draft.
+  last:
+    type: human
+    except: "{{ nodes.submit.output.fields.claimant }}, {{ nodes.complete.output.by }}, {{ run.by }}"
+    prompt: |
+      {{ nodes.save.output.id }} was sent back again: {{ nodes.approve.output.fields.note }}
+      It is not asked about any more. Refuse it, or leave it as a draft.
+    fields:
+      note: { type: string, title: Why it is refused }
+    options:
+      - { id: refuse, label: Refuse, requires: [note] }
+      - { id: keep, label: Leave it, recommended: true }
+  refused:
+    type: record
+    action: update
+    kind: expense-claim
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: refused }
+  why:
+    type: record
+    action: note
+    kind: expense-claim
+    record: "{{ nodes.save.output.id }}"
+    text: "{{ nodes.complete.output.choice == 'drop' ? 'Dropped by the claimant: not a claim.' : 'Refused: ' + or(nodes.last.output.fields.note, nodes.approve.output.fields.note) }}"
+  # Nothing is paid here: expense-payback asks a person to pay back what is approved.
+edges:
+  - doc -> read -> save -> current -> complete
+  - { from: complete, to: submit, when: "output.choice == 'submit'" }
+  - { from: complete, to: refused, when: "output.choice == 'drop'" }
+  - submit -> same -> approve
+  - { from: approve, to: approved, when: "output.choice == 'approve'" }
+  - { from: approve, to: refused, when: "output.choice == 'refuse'" }
+  - { from: approve, to: returned, when: "output.choice == 'back'" }
+  - { from: returned, to: current, loop: { max: 3 } }
+  - { from: returned, to: last, on: exhausted }
+  - { from: last, to: refused, when: "output.choice == 'refuse'" }
+  - refused -> why
+outputs:
+  claim: nodes.save.output.id

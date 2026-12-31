@@ -1,0 +1,25 @@
+version: 1
+cases:
+  - name: the claims of one claimant are paid back
+    inputs: { claimant: Ana }
+    now: 2026-03-25T09:00
+    records: &claims
+      expense-claim:
+        - { title: Rail, claimant: Ana, amount: 42, currency: EUR, status: approved }
+        - { title: Cafe, claimant: Ben, amount: 12, currency: EUR, status: approved }
+    nodes:
+      ask: { choice: paid }
+    expect:
+      path: [claims, ask, still, paid]
+      records: { expense-claim: [ { id: ECL-1, status: paid, paid_on: 2026-03-25 }, { id: ECL-2, status: approved } ] }
+  - name: not yet
+    inputs: { claimant: Ana }
+    records: *claims
+    expect:
+      skipped: [still, paid]
+      records: { expense-claim: [ { id: ECL-1, status: approved }, { id: ECL-2, status: approved } ] }
+  - name: nothing to pay asks nothing
+    inputs: { claimant: Cam }
+    records: *claims
+    expect:
+      skipped: [ask, paid]

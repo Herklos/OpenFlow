@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: new linked tickets are asked about together
+    records:
+      outage: [ { title: Sign-in is down } ]
+      ticket: [ { title: A, outage: OUTG-1 }, { title: B, outage: OUTG-1 }, { title: Asked, outage: OUTG-1, outage_asked: OUTG-1 } ]
+    nodes:
+      ask: { output: { sent: 2 } }
+    expect:
+      path: [open, fresh, ask]
+      outputs: { fresh: 2 }
+  - name: without an open outage nothing happens
+    records:
+      outage: [ { title: Past, status: over } ]
+      ticket: [ { title: A, outage: OUTG-1 } ]
+    expect:
+      skipped: [ask]
+      outputs: { fresh: 0 }

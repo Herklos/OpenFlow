@@ -1,0 +1,28 @@
+version: 1
+cases:
+  - name: the close of last month from the project's own steps
+    now: 2027-01-01T07:00
+    records:
+      close-step:
+        - { title: Bank matched, owner: Ana, workday: 3 }
+        - { title: Old step, status: retired }
+        - { title: Stock counted }
+    expect:
+      path: [period, have, end, steps, make, own]
+      skipped: [usual]
+      outputs: { close: CLOS-1 }
+      records:
+        month-close: [ { id: CLOS-1, month: "2026-12", status: open } ]
+        close-task: [ { title: Bank matched, close: CLOS-1, owner: Ana, due: "2027-01-05", status: todo }, { title: Stock counted, close: CLOS-1 } ]
+  - name: a project with no steps gets the short list
+    inputs: { month: "2026-02" }
+    expect:
+      skipped: [own]
+      records: { close-task: [ { title: Bank accounts matched with the books }, { title: Figures compared with the month before } ] }
+  - name: a second start adds nothing
+    inputs: { month: "2026-02" }
+    records: { month-close: [ { title: February, month: "2026-02" } ] }
+    expect:
+      skipped: [make, own, usual]
+      outputs: { close: CLOS-1 }
+      records: { close-task: [] }

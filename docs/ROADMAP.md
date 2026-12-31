@@ -2,7 +2,7 @@
 
 ## Where it stands
 
-OpenFlow 0.24 covers work in any field, agents that work as a team, runs that wait for the world outside, and several people who each answer their own questions. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 41 packs. Claude, OpenAI and Mistral have not been tried. The tests of 0.23.0 ran on a Mac: 821 passed, and the one that failed was a fault of the test, fixed since. No real work was done there yet.
+OpenFlow 0.24 covers work in any field, agents that work as a team, runs that wait for the world outside, and several people who each answer their own questions. It has run with real models: Grok 4.7 and 4.3 of xAI read invoices and scans, answered support mail, wrote a specification, and built, reviewed and merged a small change, at the cost xAI reports (docs/REAL-MODELS.md). New in 0.22: a project with one model maker can have its work reviewed, a flow says what it usually costs and a day what it will have cost by midnight, agents of the packs see only what they need, and places are never given twice. There are 45 packs. Claude, OpenAI and Mistral have not been tried. The tests of 0.23.0 ran on a Mac: 821 passed, and the one that failed was a fault of the test, fixed since. No real work was done there yet.
 
 The work goes in seven steps.
 
@@ -27,7 +27,7 @@ Forty tasks of accounting, support, development, operations, product and project
 
 Left out for now, since the work stays free of outside services: sign-ins that renew themselves (OAuth) with ready-made connections for mail, calendar and code hosts; webhooks in the form each service sends them; and office files as people have them (writing Excel, filling in a Word or Excel template, XML as data, encodings and date formats).
 
-Beside them, packs that need no outside service: accounting (expense claims, VAT, closing a month, a warning when a supplier's bank details change), project management (weekly status, actions with owners, risks, timesheets, budget against actual), operations (an alert opens an incident, repeats are grouped, resolved closes it; built, operations pack 1.3.0) and support (one approval for the many tickets of one outage). Small things on the way: reply times in working hours, reading all the pages of a list, two alerts that say the same.
+Beside them, packs that need no outside service: accounting (expense claims, VAT, closing a month, a warning when a supplier's bank details change; built, accounting pack 1.0.0 and finance pack 1.4.0), project management (weekly status, actions with owners, risks, timesheets, budget against actual), operations (an alert opens an incident, repeats are grouped, resolved closes it; built, operations pack 1.3.0) and support (one approval for the many tickets of one outage; built, support pack 1.9.0). Small things on the way, built: reply times in working hours (support), reading all the pages of a list (data), two alerts that say the same (operations).
 
 The phone (K below) is built and goes into a release once it was tried on a real one. Releases before that leave it out.
 
@@ -175,6 +175,8 @@ Found by the same work and still open:
 | Gap | What it costs |
 | --- | --- |
 | A step cannot be handed to a person or an agent that is already at work: it took a command provider that waits for a file | A script for each project |
+| Two tasks built side by side add a line to the same place of the changelog or a list. The second merge is undone and its run ends as failed, though the work was accepted | Four of nine tasks were merged by hand |
+| The commit step takes a worktree with a merge in progress, conflict marks included, and the check passes on documents | Only the reviewer saw the marks |
 | Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
 | A flow cannot read what a run cost, and `openflow test` starts no triggers | A line of flows cannot stop itself at a price, and can only be tried with a host |
 
@@ -253,7 +255,7 @@ OpenBoard keeps cards with ids, states and links; OpenFlow only keeps runs and M
 
 ## Fields to cover
 
-Built: software (the templates), product, content, support, sales, finance, people, research, operations, data, legal, education, events and personal. Also marketing, e-commerce, procurement, compliance, grants, property, buildings, construction, garages, agriculture, production, logistics, insurance, journalism, translation, laboratory, library, health, veterinary, public offices, community, associations, quality, hospitality, restaurants, contacts and household. Each pack is records, flows, screens and tests that pass without a model. A field is covered when its pack needs no script and no change to the engine; whatever is missing goes back into this plan.
+Built: software (the templates), product, content, support, sales, finance, accounting, people, research, operations, data, legal, education, events and personal. Also marketing, e-commerce, procurement, compliance, grants, property, buildings, construction, garages, agriculture, production, logistics, insurance, journalism, translation, laboratory, library, health, veterinary, public offices, community, associations, quality, hospitality, restaurants, contacts and household. Each pack is records, flows, screens and tests that pass without a model. A field is covered when its pack needs no script and no change to the engine; whatever is missing goes back into this plan.
 
 ## When each step is done
 

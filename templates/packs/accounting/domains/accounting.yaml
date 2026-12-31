@@ -1,0 +1,22 @@
+version: 1
+title: Accounting
+description: Expense claims, VAT returns and the month close. A person approves, pays and files.
+color: "#1d4ed8"
+flows: [expense-claim, expense-payback, expense-payback-claimant, vat-return, month-close, month-close-finish]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: deadlines, width: half }, { screen: claims }, { screen: open_tasks } ] }
+  - { id: claims, type: records, title: Expense claims, kind: expense-claim, view: board }
+  - { id: tasks, type: records, title: Close tasks, kind: close-task, view: board }
+  - { id: open_tasks, type: records, title: Open close tasks, kind: close-task, view: table, where: "record.status == 'todo'", columns: [close, owner, due] }
+  - { id: months, type: records, title: Months, kind: month-close, view: board }
+  - { id: returns, type: records, title: VAT returns, kind: vat-return, view: table, columns: [status, from, to, to_pay, currency, deadline, filed_on] }
+  - { id: schemes, type: records, title: VAT schemes, kind: vat-scheme, view: table, columns: [starts, every, days_to_file, currency] }
+  - { id: steps, type: records, title: Close steps, kind: close-step, view: table, columns: [status, owner, workday] }
+  - { id: deadlines, type: records, title: Deadlines, kind: vat-return, view: calendar, date_field: deadline }
+  - { id: by_category, type: figures, title: Claims by category, kind: expense-claim, by: category, measure: { of: amount } }
+  - { id: vat_due, type: figures, title: VAT to pay by period, kind: vat-return, by: from, measure: { of: to_pay } }
+  - { id: claim, type: form, title: Claim an expense, flow: expense-claim, submit: Read it }
+  - { id: vat, type: form, title: VAT return, flow: vat-return, submit: Work it out }
+  - { id: close, type: form, title: Close a month, flow: month-close, submit: Open it }
+  - { id: finish, type: form, title: Finish a month, flow: month-close-finish, submit: Look at it }
+  - { id: needs, type: needs }

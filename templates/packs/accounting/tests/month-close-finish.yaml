@@ -1,0 +1,80 @@
+version: 1
+cases:
+  - name: a month with something open says what and can not close
+    inputs: { close: CLOS-1 }
+    records:
+      month-close: [ { title: February, month: "2026-02" } ]
+      close-task: [ { title: Bank, close: CLOS-1 } ]
+      invoice: [ { title: Unread, status: received, date: "2026-02-03" }, { title: Held, status: held, date: "2026-02-04" } ]
+      expense-claim: [ { title: Lunch, status: draft, date: "2026-02-03" } ]
+      supplier: [ { name: Acme, status: check } ]
+    expect:
+      path: [close, tasks, invoices, claims, suppliers, state, tell]
+      skipped: [ask, done]
+      outputs: { status: open, open: [CTSK-1, INV-1, INV-2, ECL-1, SUP-1] }
+  - name: the last task done asks, and the month closes
+    inputs: { close: CLOS-1, task: CTSK-1 }
+    now: 2026-03-04T10:00
+    records:
+      month-close: [ { title: February, month: "2026-02" } ]
+      close-task: [ { title: Bank, close: CLOS-1, status: done }, { title: Stock, close: CLOS-1, status: not_needed } ]
+    nodes:
+      ask: { choice: close }
+    expect:
+      path: [state, mark, ask, close, state, done]
+      outputs: { status: closed }
+      records: { month-close: [ { status: closed, closed_on: "2026-03-04" } ] }
+  - name: a task done while others are open says nothing
+    inputs: { close: CLOS-1, task: CTSK-1 }
+    records:
+      month-close: [ { title: February, month: "2026-02" } ]
+      close-task: [ { title: Bank, close: CLOS-1, status: done }, { title: Stock, close: CLOS-1 } ]
+    expect:
+      skipped: [tell, mark, ask]
+  - name: not yet leaves it open
+    inputs: { close: CLOS-1 }
+    records: { month-close: [ { title: February, month: "2026-02" } ] }
+    expect:
+      skipped: [done]
+      outputs: { status: open }
+  - name: put at closed by hand with something open it goes back to open
+    inputs: { close: CLOS-1, by: owner }
+    records:
+      month-close: [ { title: February, month: "2026-02", status: closed } ]
+      close-task: [ { title: Bank, close: CLOS-1 } ]
+    expect:
+      path: [state, reopen, why]
+      skipped: [ask, fill]
+      records: { month-close: [ { status: open } ] }
+  - name: put at closed by hand with nothing open gets its day
+    inputs: { close: CLOS-1, by: owner }
+    now: 2026-03-04T10:00
+    records: { month-close: [ { title: February, month: "2026-02", status: closed } ] }
+    expect:
+      path: [state, fill]
+      skipped: [ask, reopen]
+      records: { month-close: [ { status: closed, closed_on: "2026-03-04", closed_by: owner } ] }
+  - name: a month closed already is left alone
+    inputs: { close: CLOS-1 }
+    records: { month-close: [ { title: February, month: "2026-02", status: closed, closed_on: "2026-03-01" } ] }
+    expect:
+      skipped: [tasks, ask]
+  - name: set back to open, the day it was closed goes
+    inputs: { close: CLOS-1, reopened: true }
+    records: { month-close: [ { title: February, month: "2026-02", closed_on: "2026-03-01", closed_by: owner } ] }
+    expect:
+      path: [close, clear]
+      skipped: [tasks, ask]
+      records: { month-close: [ { status: open, closed_on: null } ] }
+  - name: a reopened month started by hand is cleared and looked at
+    inputs: { close: CLOS-1 }
+    records: { month-close: [ { title: February, month: "2026-02", closed_on: "2026-03-01" } ] }
+    expect:
+      path: [clear, tasks, state, ask]
+  - name: a month that is not YYYY-MM can not close
+    inputs: { close: CLOS-1 }
+    records: { month-close: [ { title: February, month: "2026-2" } ] }
+    expect:
+      path: [state, tell]
+      skipped: [ask, done]
+      outputs: { open: ["the month, which is not YYYY-MM"] }

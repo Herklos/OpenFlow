@@ -1,0 +1,18 @@
+version: 1
+title: Pay back expense claims
+description: On the 25th, ask for each claimant whether their approved claims were paid back. A person pays; this flow only records it.
+triggers:
+  - { type: schedule, cron: "0 9 25 * *" }
+nodes:
+  claims: { type: record, action: find, kind: expense-claim, where: "record.status == 'approved'", sort: claimant, limit: 1000 }
+  who: { type: set, values: { list: "{{ groups(nodes.claims.output, 'fields.claimant') }}" } }
+  # A run for each claimant, so that an answer is recorded without waiting for the others.
+  each:
+    type: flow
+    flow: expense-payback-claimant
+    for_each: { items: nodes.who.output.list, max_parallel: 100, on_error: continue }
+    inputs: { claimant: "{{ or(item.key, '') }}" }
+edges:
+  - claims -> who -> each
+outputs:
+  claimants: len(nodes.who.output.list)

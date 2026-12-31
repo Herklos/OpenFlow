@@ -1,11 +1,17 @@
 version: 1
 title: Follow a ticket that waits for the customer
-description: Wait for the customer's answer, and after five working days without one ask a person whether to close the ticket. Nothing is sent to customers.
+description: Wait for the customer's answer, and after five working days without one ask a person whether to close the ticket. Nothing is sent to customers. A ticket that got the one reply of an open outage is watched only once that outage is over.
 inputs:
   ticket: { type: string, title: Ticket, kind: ticket, required: true }
 triggers:
   - { type: record, kind: ticket, when: record.status == 'waiting', inputs: { ticket: "{{ record.id }}" } }
 nodes:
+  get: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}", required: true }
+  outage: { type: record, action: get, kind: outage, record: "{{ nodes.get.output.fields.outage }}" }
+  over:
+    type: wait
+    for: { record: { kind: outage, id: "{{ nodes.get.output.fields.outage }}", when: record.status != 'open' } }
+  still: { type: record, action: get, kind: ticket, record: "{{ inputs.ticket }}", required: true }
   answer:
     type: wait
     for: { record: { kind: ticket, id: "{{ inputs.ticket }}", when: record.status != 'waiting' } }
@@ -28,6 +34,12 @@ nodes:
     fields: { status: "{{ nodes.ask.output.choice == 'close' ? 'closed' : 'escalated' }}" }
   late: { type: set, values: { choice: answered } }
 edges:
+  - get -> outage
+  - { from: outage, to: over, when: "output.status == 'open' && output.fields.reply == nodes.get.output.fields.reply", label: the reply to all }
+  - { from: outage, to: answer, when: "!(output.status == 'open' && output.fields.reply == nodes.get.output.fields.reply)" }
+  - over -> still
+  # With another reply by now, another run watches it.
+  - { from: still, to: answer, when: "output.status == 'waiting' && output.fields.reply == nodes.get.output.fields.reply" }
   - { from: answer, to: moved, when: output.arrived }
   - { from: answer, to: ask, when: "!output.arrived" }
   - { from: ask, to: answer, when: "output.choice == 'wait'", loop: 6 }

@@ -21,6 +21,7 @@ nodes:
         number: { type: string }
         amount: { type: number }
         currency: { type: string }
+        vat: { type: number }
         date: { type: string, format: date }
         due: { type: string, format: date }
         account: { type: string }
@@ -68,6 +69,7 @@ nodes:
       number: "{{ nodes.read.output.number }}"
       amount: "{{ nodes.read.output.amount }}"
       currency: "{{ nodes.read.output.currency }}"
+      vat: "{{ 'vat' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.vat }}"
       date: "{{ nodes.read.output.date }}"
       due: "{{ nodes.read.output.due }}"
       file: "{{ inputs.path }}"
@@ -120,6 +122,7 @@ nodes:
       Check the total and the lines against the file. Approve it for payment?
     fields:
       amount: { type: number, title: Total, default: "{{ 'amount' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.amount }}" }
+      vat: { type: number, title: VAT on it, default: "{{ 'vat' in or(nodes.read.output.uncertain, []) ? null : nodes.read.output.vat }}" }
       lines: { type: table, title: Lines, columns: { item: string, qty: number, amount: number }, default: "{{ nodes.read.output.lines }}" }
     options:
       - id: approve
@@ -150,7 +153,7 @@ nodes:
     action: update
     kind: invoice
     record: "{{ nodes.save.output.id }}"
-    fields: { status: approved, amount: "{{ nodes.approve.output.fields.amount }}", supplier: "{{ or(nodes.keep.output.id, nodes.again.output[0].id) }}" }
+    fields: { status: approved, amount: "{{ nodes.approve.output.fields.amount }}", vat: "{{ nodes.approve.output.fields.vat }}", supplier: "{{ or(nodes.keep.output.id, nodes.again.output[0].id) }}" }
     body: "{{ md_table(or(nodes.approve.output.fields.lines, nodes.read.output.lines)) }}"
   # To send approved invoices to your accounting or bank system, add here an `http` (or `tool`) node after
   # `approved`. Keep the payment itself behind a person: add a `human` node before anything that pays.
