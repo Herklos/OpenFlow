@@ -53,6 +53,8 @@ export type Host = {
   emit(live: Live, type: string, data: Record<string, unknown>): void
   create(id: string, data: Record<string, unknown>): Live
   lookup(id: string): RunState | undefined
+  /** Every run that is held, those that wait included. */
+  open(): Iterable<Live>
   /** A run that has ended, held again so that it can go on. */
   reopen(id: string): Live | undefined
   /** With `else: skip`: the run that keeps one of this flow and value from being started. */

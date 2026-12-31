@@ -78,3 +78,45 @@ test("two runs ending together lose nothing", async () => {
   for (const id of ids) await engine.idle(id)
   assert.deepEqual(kept(p.root).done.work.map((d: { key: string }) => d.key).sort(), ['"a"', '"b"', '"c"', '"d"'])
 })
+
+const ASKED = `
+version: 1
+inputs: { list: { type: json, required: true } }
+nodes:
+  ask: { type: human, prompt: "{{ item.id }}?", for_each: { items: inputs.list, once: item.id, key: item.id, needs: item.needs } }
+`
+const items = (...ids: string[]) => ids.map((id) => ({ id: id[0]!, needs: id.slice(2) ? [id.slice(2)] : [] }))
+const asked = (engine: Awaited<ReturnType<ReturnType<typeof project>["engine"]>>, id: string) => engine.get(id)!.nodes.ask!.items?.total ?? 0
+
+test("once leaves out what a run that has not ended is still at, and takes it up when that run is cancelled", async () => {
+  const p = project({ f: ASKED })
+  const engine = await p.engine()
+  const first = await start(engine, "f", { list: items("a", "b") })
+  await engine.idle()
+  const second = await start(engine, "f", { list: items("a", "b", "c") })
+  await engine.idle()
+  assert.equal(asked(engine, second), 1)
+  // An item that needs one of a run at work waits with it.
+  const third = await start(engine, "f", { list: items("a", "d>a", "e") })
+  await engine.idle()
+  assert.equal(asked(engine, third), 1)
+  await send(engine, { type: "cancel", run: first })
+  const fourth = await start(engine, "f", { list: items("a", "b", "c") })
+  await engine.idle()
+  assert.equal(asked(engine, fourth), 2)
+})
+
+test("a start that one_at_a_time skipped is not done for once", async () => {
+  const p = project({
+    f: `version: 1\nnodes:\n  call: { type: flow, flow: child, for_each: { items: "['a']", once: item }, inputs: { of: "{{ item }}" } }\n`,
+    child: `version: 1\ninputs: { of: { type: string } }\none_at_a_time: { key: "{{ inputs.of }}", else: skip }\nnodes:\n  ask: { type: human, prompt: "?" }\n`,
+  })
+  const engine = await p.engine()
+  const alone = await start(engine, "child", { of: "a" })
+  await engine.idle()
+  assert.equal((await finished(engine, await start(engine, "f"))).status, "succeeded")
+  await send(engine, { type: "cancel", run: alone })
+  const next = await start(engine, "f")
+  await engine.idle()
+  assert.equal(engine.get(next)!.nodes.call!.items!.total, 1)
+})
