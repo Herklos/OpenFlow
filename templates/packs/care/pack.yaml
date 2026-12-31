@@ -1,5 +1,5 @@
 name: care
-version: "1.0.0"
+version: "1.0.1"
 title: Home care
 description: Visits to older people at home. Each planned visit is watched, and the office is asked when nobody has said that the carer is there. Carers' notes are read for changes, and people judge them. It decides nothing about care or medicine.
 field: elder care

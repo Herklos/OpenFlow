@@ -4,6 +4,8 @@ description: Check a dataset's file against its rules and record the result. Whe
 inputs:
   dataset: { type: string, title: Dataset, kind: dataset, required: true }
   path: { type: string, title: File, default: "", description: "Empty means the file of the dataset" }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.dataset }} {{ inputs.path }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: dataset, record: "{{ inputs.dataset }}", required: true }
   check:
@@ -58,6 +60,8 @@ nodes:
     kind: quality-check
     record: "{{ nodes.save.output.id }}"
     fields: { status: accepted, note: "{{ nodes.decide.output.fields.note }}" }
+  # A dataset that was changed by hand while the question was open is left alone.
+  again: { type: record, action: get, kind: dataset, record: "{{ inputs.dataset }}" }
   usable:
     type: record
     action: update
@@ -69,7 +73,8 @@ edges:
   - check -> save -> mark
   - { from: mark, to: decide, when: "nodes.check.output.verdict != 'pass'" }
   - { from: decide, to: accepted, when: "output.choice == 'accept'" }
-  - accepted -> usable
+  - accepted -> again
+  - { from: again, to: usable, when: "output.status == 'problem'" }
 outputs:
   check: nodes.save.output.id
   verdict: nodes.check.output.verdict

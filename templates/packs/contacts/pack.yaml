@@ -1,5 +1,5 @@
 name: contacts
-version: "1.0.0"
+version: "1.0.1"
 title: Contacts
 description: The people your records link to, and a monthly look for two records of one person. Nothing is joined without a yes.
 field: operations

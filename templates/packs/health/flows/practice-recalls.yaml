@@ -2,7 +2,8 @@ version: 1
 title: Recalls coming due
 description: Each Monday, draft a recall for every patient whose recall falls within two weeks and was not drafted in the last month. A clinician sets the date.
 triggers:
-  - { type: schedule, cron: "0 8 * * 1" }
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "0 8 * * 1", while_waiting: start }
 nodes:
   due:
     type: record
@@ -13,7 +14,7 @@ nodes:
   each:
     type: flow
     flow: practice-recall
-    for_each: { items: nodes.due.output, on_error: continue, once: "item.id + ' ' + default(item.fields.recalled_on, 'never')" }
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.recalled_on, 'never')" }
     inputs: { patient: "{{ item.id }}" }
 edges:
   - due -> each

@@ -3,6 +3,8 @@ title: Settle one obligation
 description: Ask the owner of an obligation where it stands, before its date.
 inputs:
   obligation: { type: string, title: Obligation, kind: obligation, when: "record.status == 'open'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.obligation }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: obligation, record: "{{ inputs.obligation }}", required: true }
   # Marked before the question, so that tomorrow's run does not ask it again.
@@ -24,6 +26,8 @@ nodes:
       - { id: done, label: It is done }
       - { id: dropped, label: Does not apply }
       - { id: open, label: Still open, recommended: true }
+  # One that was closed while the question was open is left alone.
+  again: { type: record, action: get, kind: obligation, record: "{{ inputs.obligation }}" }
   done:
     type: record
     action: update
@@ -39,7 +43,8 @@ nodes:
 edges:
   - { from: get, to: mark, when: "output.status == 'open'" }
   - mark -> ask
-  - { from: ask, to: done, when: "output.choice == 'done'" }
-  - { from: ask, to: dropped, when: "output.choice == 'dropped'" }
+  - { from: ask, to: again, when: "output.choice != 'open'" }
+  - { from: again, to: done, when: "output.status == 'open' && nodes.ask.output.choice == 'done'" }
+  - { from: again, to: dropped, when: "output.status == 'open' && nodes.ask.output.choice == 'dropped'" }
 outputs:
   choice: nodes.ask.output.choice

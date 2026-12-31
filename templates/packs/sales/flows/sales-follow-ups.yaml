@@ -2,7 +2,8 @@ version: 1
 title: Follow up on due next steps
 description: Each weekday, draft a follow-up for every open deal whose next step date has come. A salesperson sends it.
 triggers:
-  - { type: schedule, cron: "30 8 * * 1-5" }
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "30 8 * * 1-5", while_waiting: start }
 nodes:
   due:
     type: record
@@ -13,7 +14,7 @@ nodes:
   follow:
     type: flow
     flow: sales-follow-up
-    for_each: { items: nodes.due.output, on_error: continue, once: "item.id + ' ' + item.fields.next_step_on" }
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.next_step_on" }
     inputs: { deal: "{{ item.id }}" }
 edges:
   - due -> follow

@@ -3,6 +3,8 @@ title: Ask about a milestone
 description: Ask where one milestone stands. A person says it is met, moves the date or drops it.
 inputs:
   milestone: { type: string, title: Milestone, kind: production-milestone, when: "record.status == 'open'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.milestone }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: production-milestone, record: "{{ inputs.milestone }}", required: true }
   mark: { type: record, action: update, kind: production-milestone, record: "{{ inputs.milestone }}", fields: { asked_on: "{{ today() }}" } }
@@ -19,13 +21,16 @@ nodes:
       - { id: moved, label: Move the date, requires: [due, why] }
       - { id: dropped, label: Dropped, requires: [why] }
       - { id: later, label: Still open, recommended: true }
+  # One that was closed while the question was open is left alone.
+  again: { type: record, action: get, kind: production-milestone, record: "{{ inputs.milestone }}" }
   met: { type: record, action: update, kind: production-milestone, record: "{{ inputs.milestone }}", fields: { status: met } }
   moved: { type: record, action: update, kind: production-milestone, record: "{{ inputs.milestone }}", fields: { due: "{{ nodes.ask.output.fields.due }}", note: "{{ nodes.ask.output.fields.why }}" } }
   dropped: { type: record, action: update, kind: production-milestone, record: "{{ inputs.milestone }}", fields: { status: dropped, note: "{{ nodes.ask.output.fields.why }}" } }
 edges:
   - get -> mark -> ask
-  - { from: ask, to: met, when: "output.choice == 'met'" }
-  - { from: ask, to: moved, when: "output.choice == 'moved'" }
-  - { from: ask, to: dropped, when: "output.choice == 'dropped'" }
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: met, when: "output.status == 'open' && nodes.ask.output.choice == 'met'" }
+  - { from: again, to: moved, when: "output.status == 'open' && nodes.ask.output.choice == 'moved'" }
+  - { from: again, to: dropped, when: "output.status == 'open' && nodes.ask.output.choice == 'dropped'" }
 outputs:
   choice: nodes.ask.output.choice

@@ -2,13 +2,14 @@ version: 1
 title: Late milestones
 description: Each weekday, ask about every milestone that has reached its date, again after three days.
 triggers:
-  - { type: schedule, cron: "30 8 * * 1-5" }
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "30 8 * * 1-5", while_waiting: start }
 nodes:
   late: { type: record, action: find, kind: production-milestone, where: "record.status == 'open' && record.due && record.due <= today() && (!record.asked_on || days_between(record.asked_on, today()) >= 3)", sort: due }
   ask:
     type: flow
     flow: production-milestone
-    for_each: { items: nodes.late.output, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    for_each: { items: nodes.late.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
     inputs: { milestone: "{{ item.id }}" }
 edges:
   - late -> ask

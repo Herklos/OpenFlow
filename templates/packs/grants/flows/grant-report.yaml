@@ -3,6 +3,8 @@ title: Prepare a report to a funder
 description: Outline one report from the application and the notes in grants/updates/. A person writes the figures, sends it and records that.
 inputs:
   report: { type: string, title: Report, kind: grant-report, when: "record.status == 'due'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.report }}", else: skip }
 nodes:
   report: { type: record, action: get, kind: grant-report, record: "{{ inputs.report }}", required: true }
   notes: { type: file, action: read, glob: "grants/{updates,applications}/*.md" }
@@ -34,9 +36,12 @@ nodes:
     options:
       - { id: sent, label: I sent it, requires: [submitted_on] }
       - { id: later, label: Remind me again, recommended: true }
+  # One that was closed while the question was open is left alone.
+  again: { type: record, action: get, kind: grant-report, record: "{{ inputs.report }}" }
   sent: { type: record, action: update, kind: grant-report, record: "{{ inputs.report }}", fields: { status: submitted, submitted_on: "{{ nodes.decide.output.fields.submitted_on }}" } }
 edges:
   - report -> notes -> mark -> draft -> decide
-  - { from: decide, to: sent, when: "output.choice == 'sent'" }
+  - { from: decide, to: again, when: "output.choice == 'sent'" }
+  - { from: again, to: sent, when: "output.status == 'due'" }
 outputs:
   choice: nodes.decide.output.choice

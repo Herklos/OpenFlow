@@ -3,6 +3,8 @@ title: Check one outcome
 description: Ask whether what was built did what its brief said it would.
 inputs:
   brief: { type: string, title: Brief, kind: brief, when: "record.status == 'approved'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.brief }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: brief, record: "{{ inputs.brief }}", required: true }
   ask:
@@ -18,6 +20,8 @@ nodes:
       - { id: met, label: Target met, requires: [result] }
       - { id: missed, label: Target missed, requires: [result] }
       - { id: later, label: Too early to tell, recommended: true }
+  # One that was closed while the question was open is left alone.
+  again: { type: record, action: get, kind: brief, record: "{{ inputs.brief }}" }
   measured:
     type: record
     action: update
@@ -31,10 +35,11 @@ nodes:
     action: update
     kind: brief
     record: "{{ inputs.brief }}"
-    fields: { review_on: "{{ nodes.ask.output.fields.next }}" }
+    fields: { review_on: "{{ or(nodes.ask.output.fields.next, add_days(today(), 30)) }}" }
 edges:
   - { from: get, to: ask, when: "output.status == 'approved'" }
-  - { from: ask, to: measured, when: "output.choice != 'later'" }
-  - { from: ask, to: later, when: "output.choice == 'later'" }
+  - ask -> again
+  - { from: again, to: measured, when: "output.status == 'approved' && nodes.ask.output.choice != 'later'" }
+  - { from: again, to: later, when: "output.status == 'approved' && nodes.ask.output.choice == 'later'" }
 outputs:
   choice: nodes.ask.output.choice

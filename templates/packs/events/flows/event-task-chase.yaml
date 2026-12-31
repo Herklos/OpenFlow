@@ -3,6 +3,8 @@ title: Ask about one task
 description: Ask the owner of a late task where it stands.
 inputs:
   task: { type: string, title: Task, kind: event-task, when: "record.status == 'todo' || record.status == 'doing'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.task }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: event-task, record: "{{ inputs.task }}", required: true }
   event: { type: record, action: find, kind: event, where: "record.id == nodes.get.output.fields.event" }
@@ -26,6 +28,8 @@ nodes:
       - { id: moved, label: Move the deadline, requires: [due] }
       - { id: dropped, label: Not needed any more }
       - { id: later, label: Still open, recommended: true }
+  # One that was closed while the question was open is left alone.
+  again: { type: record, action: get, kind: event-task, record: "{{ inputs.task }}" }
   done:
     type: record
     action: update
@@ -48,8 +52,9 @@ edges:
   - { from: get, to: event, when: "output.status == 'todo' || output.status == 'doing'" }
   - { from: event, to: mark, when: "len(where(output, 'status', 'cancelled')) == 0" }
   - mark -> ask
-  - { from: ask, to: done, when: "output.choice == 'done'" }
-  - { from: ask, to: moved, when: "output.choice == 'moved'" }
-  - { from: ask, to: dropped, when: "output.choice == 'dropped'" }
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: done, when: "(output.status == 'todo' || output.status == 'doing') && nodes.ask.output.choice == 'done'" }
+  - { from: again, to: moved, when: "(output.status == 'todo' || output.status == 'doing') && nodes.ask.output.choice == 'moved'" }
+  - { from: again, to: dropped, when: "(output.status == 'todo' || output.status == 'doing') && nodes.ask.output.choice == 'dropped'" }
 outputs:
   choice: nodes.ask.output.choice

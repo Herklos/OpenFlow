@@ -6,5 +6,21 @@ cases:
     nodes:
       audit: { output: { choice: later } }
     expect:
-      path: [stale, audit]
+      path: [stale, put_off, pick, mark, audit]
       outputs: { stale: 1 }
+  - name: five at most, those never asked about first, and one asked about before goes to the back
+    now: 2027-01-01T09:00
+    records:
+      article:
+        - { title: A, status: published, publish_on: 2026-01-01, asked_on: 2026-11-01 }
+        - { title: B, status: published, publish_on: 2026-01-01, asked_on: 2026-10-01 }
+        - { title: C, status: published, publish_on: 2026-01-01, asked_on: 2026-12-20 }
+        - { title: D, status: published, publish_on: 2026-01-01 }
+        - { title: E, status: published, publish_on: 2026-01-01 }
+        - { title: F, status: published, publish_on: 2026-01-01 }
+        - { title: G, status: published, publish_on: 2026-01-01 }
+    nodes:
+      audit: { output: { choice: later } }
+    expect:
+      outputs: { stale: 5 }
+      records: { article: [ { id: ART-1, asked_on: 2026-11-01 }, { id: ART-2, asked_on: 2027-01-01 }, { id: ART-3, asked_on: 2026-12-20 } ] }

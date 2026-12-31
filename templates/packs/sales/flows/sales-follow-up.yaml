@@ -3,6 +3,8 @@ title: Follow up on one deal
 description: Draft the next message of one deal. A salesperson sends it, moves the date, or leaves it.
 inputs:
   deal: { type: string, title: Deal, kind: deal, when: "record.status != 'won' && record.status != 'lost'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.deal }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}", required: true }
   draft:
@@ -38,6 +40,8 @@ nodes:
       - { id: sent, label: I sent it }
       - { id: moved, label: "No message, just move the date", requires: [next_step_on] }
       - { id: later, label: Leave it as it is, recommended: true }
+  # One that was closed while the question was open is left alone.
+  again: { type: record, action: get, kind: deal, record: "{{ inputs.deal }}" }
   sent:
     type: record
     action: update
@@ -58,7 +62,8 @@ nodes:
 edges:
   - { from: get, to: draft, when: "output.status != 'won' && output.status != 'lost'" }
   - draft -> mark -> ask
-  - { from: ask, to: sent, when: "output.choice == 'sent'" }
-  - { from: ask, to: moved, when: "output.choice == 'moved'" }
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: sent, when: "output.status != 'won' && output.status != 'lost' && nodes.ask.output.choice == 'sent'" }
+  - { from: again, to: moved, when: "output.status != 'won' && output.status != 'lost' && nodes.ask.output.choice == 'moved'" }
 outputs:
   choice: nodes.ask.output.choice

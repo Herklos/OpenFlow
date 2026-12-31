@@ -3,6 +3,8 @@ title: Review one old page
 description: List what may be out of date in a published article. A person decides to update, keep or retire it.
 inputs:
   article: { type: string, title: Article, kind: article, when: "record.status == 'published'", required: true }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.article }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: article, record: "{{ inputs.article }}", required: true }
   audit:
@@ -35,6 +37,8 @@ nodes:
       - { id: keep, label: Still up to date }
       - { id: retire, label: "Retire it (take it off the site yourself)" }
       - { id: later, label: Decide later, recommended: true }
+  # One that was closed while the question was open is left alone.
+  again: { type: record, action: get, kind: article, record: "{{ inputs.article }}" }
   update:
     type: record
     action: update
@@ -56,8 +60,9 @@ nodes:
 edges:
   - { from: get, to: audit, when: "output.status == 'published'" }
   - audit -> mark -> ask
-  - { from: ask, to: update, when: "output.choice == 'update'" }
-  - { from: ask, to: keep, when: "output.choice == 'keep'" }
-  - { from: ask, to: retire, when: "output.choice == 'retire'" }
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output.status == 'published' && nodes.ask.output.choice == 'update'" }
+  - { from: again, to: keep, when: "output.status == 'published' && nodes.ask.output.choice == 'keep'" }
+  - { from: again, to: retire, when: "output.status == 'published' && nodes.ask.output.choice == 'retire'" }
 outputs:
   choice: nodes.ask.output.choice

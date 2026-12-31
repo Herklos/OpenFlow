@@ -4,6 +4,8 @@ description: Prepare the access review of a system or the review of a vendor. It
 inputs:
   asset: { type: string, title: Asset, kind: it-asset, required: true }
   evidence: { type: string, title: Evidence file, default: "", description: "Such as an export of accounts, or the vendor's security report" }
+# While its question is open, a second start does not ask again.
+one_at_a_time: { key: "{{ inputs.asset }}", else: skip }
 nodes:
   get: { type: record, action: get, kind: it-asset, record: "{{ inputs.asset }}", required: true }
   mark:
@@ -62,6 +64,8 @@ nodes:
       title: "{{ nodes.get.output.title }}: check the actions"
       asset: "{{ inputs.asset }}"
       due: "{{ add_days(today(), 30) }}"
+  # Read again: it may have been changed or retired by hand while the question was open.
+  now: { type: record, action: get, kind: it-asset, record: "{{ inputs.asset }}" }
   # For a single review date: a high criticality is reviewed every quarter, the rest twice a year. Actions are checked again in 30 days.
   reviewed:
     type: record
@@ -70,16 +74,16 @@ nodes:
     record: "{{ inputs.asset }}"
     fields:
       reviewed_on: "{{ today() }}"
-      review_due: "{{ nodes.get.output.fields.review_from ? null : add_days(today(), nodes.decide.output.choice == 'actions' ? 30 : nodes.get.output.fields.criticality == 'high' ? 90 : 180) }}"
+      review_due: "{{ nodes.now.output.fields.review_from ? null : add_days(today(), nodes.decide.output.choice == 'actions' ? 30 : nodes.get.output.fields.criticality == 'high' ? 90 : 180) }}"
       review_note: "{{ nodes.decide.output.fields.actions }}"
-      status: "{{ nodes.decide.output.choice == 'retire' ? 'retiring' : null }}"
+      status: "{{ nodes.decide.output.choice == 'retire' && nodes.now.output.status != 'retired' ? 'retiring' : null }}"
 edges:
   - get -> mark
   - { from: mark, to: doc, when: "inputs.evidence" }
   - { from: mark, to: prepare, when: "!inputs.evidence" }
   - doc -> prepare -> decide
-  - { from: decide, to: reviewed, when: "output.choice != 'later'" }
-  - reviewed -> open
+  - { from: decide, to: now, when: "output.choice != 'later'" }
+  - now -> reviewed -> open
   - { from: open, to: close, when: "len(output) > 0" }
   - { from: open, to: again, when: "nodes.decide.output.choice == 'actions' && nodes.get.output.fields.review_from" }
 outputs:

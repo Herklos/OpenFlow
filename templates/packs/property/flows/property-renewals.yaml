@@ -2,7 +2,8 @@ version: 1
 title: Leases coming to an end
 description: Once a week, prepare every lease that ends within 120 days and was not raised this month.
 triggers:
-  - { type: schedule, cron: "0 9 * * 1" }
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "0 9 * * 1", while_waiting: start }
 nodes:
   due:
     type: record
@@ -13,7 +14,7 @@ nodes:
   each:
     type: flow
     flow: property-renewal
-    for_each: { items: nodes.due.output, on_error: continue, once: "item.id + ' ' + default(item.fields.reviewed_on, 'never')" }
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.reviewed_on, 'never')" }
     inputs: { lease: "{{ item.id }}" }
 edges:
   - due -> each

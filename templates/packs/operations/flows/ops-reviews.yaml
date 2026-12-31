@@ -2,7 +2,8 @@ version: 1
 title: Start due access and vendor reviews
 description: Each Monday, ask for the review of every asset and vendor whose review date has come, and of every open review date.
 triggers:
-  - { type: schedule, cron: "0 9 * * 1" }
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, cron: "0 9 * * 1", while_waiting: start }
 nodes:
   due:
     type: record
@@ -26,14 +27,16 @@ nodes:
   review:
     type: flow
     flow: ops-review-asset
-    for_each: { items: nodes.due.output, max_parallel: 20, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
     inputs: { asset: "{{ item.id }}" }
   repeating:
     type: flow
     flow: ops-review-asset
-    for_each: { items: nodes.dates.output, max_parallel: 20, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
+    for_each: { items: nodes.dates.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + default(item.fields.asked_on, 'never')" }
     inputs: { asset: "{{ item.fields.asset }}" }
 edges:
-  - due -> review -> dates -> mark -> repeating
+  # Beside each other: the open question about an asset does not hold back the review dates.
+  - due -> review
+  - due -> dates -> mark -> repeating
 outputs:
   due: len(nodes.due.output) + len(nodes.dates.output)
