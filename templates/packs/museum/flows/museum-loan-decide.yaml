@@ -1,0 +1,63 @@
+version: 1
+title: Decide on a loan
+description: Shows the state of the objects and whether another loan or an exhibition needs them at that time. Where the config names people, two of them agree. You send the answer.
+inputs:
+  loan: { type: string, title: Loan, kind: museum-loan, when: "record.status == 'asked'", required: true }
+triggers:
+  - { type: record, kind: museum-loan, when: "record.status == 'asked'", inputs: { loan: "{{ record.id }}" } }
+one_at_a_time: { key: "{{ inputs.loan }}", else: skip }
+nodes:
+  loan: { type: record, action: get, kind: museum-loan, record: "{{ inputs.loan }}", required: true }
+  objects: { type: record, action: find, kind: museum-object, where: "record.id in or(nodes.loan.output.fields.objects, [])", sort: number, limit: 500 }
+  loans: { type: record, action: find, kind: museum-loan, where: "record.id != inputs.loan && (record.status == 'agreed' || record.status == 'away') && record.from <= nodes.loan.output.fields.until && record.until >= nodes.loan.output.fields.from && len(difference(or(nodes.loan.output.fields.objects, []), or(record.objects, []))) < len(or(nodes.loan.output.fields.objects, []))", sort: from, limit: 50 }
+  shows: { type: record, action: find, kind: museum-exhibition, where: "(record.status == 'planned' || record.status == 'open') && record.from <= nodes.loan.output.fields.until && record.until >= nodes.loan.output.fields.from && len(difference(or(nodes.loan.output.fields.objects, []), or(record.objects, []))) < len(or(nodes.loan.output.fields.objects, []))", sort: from, limit: 50 }
+  ask:
+    type: human
+    due: 14d
+    prompt: |
+      {{ inputs.loan }}: {{ nodes.loan.output.fields.direction == 'in' ? 'we borrow from' : 'we lend to' }} {{ nodes.loan.output.fields.partner }}, {{ day(nodes.loan.output.fields.from) }} to {{ day(nodes.loan.output.fields.until) }}, {{ or(nodes.loan.output.fields.venue, 'no venue named') }}. {{ nodes.loan.output.fields.purpose }}
+
+      {{ or(lines(nodes.objects.output, '- {id} {fields.number|} {title}: {fields.state|state not known}, looked over {fields.state_on:date}'), 'No objects on the loan') }}
+
+      {{ len(nodes.loans.output) + len(nodes.shows.output) ? 'NEEDED ELSEWHERE AT THAT TIME:' : '' }}
+      {{ lines(nodes.loans.output, '- {id} {title}, {fields.from:date} to {fields.until:date}') }}
+      {{ lines(nodes.shows.output, '- {id} {title}, {fields.from:date} to {fields.until:date}') }}
+    fields:
+      terms: { type: string, title: "What is agreed (insurance, transport, climate, costs)", format: multiline, default: "{{ nodes.loan.output.fields.terms }}" }
+      insured: { type: number, title: Insured for, min: 0, default: "{{ nodes.loan.output.fields.insured }}" }
+      currency: { type: string, default: "{{ or(nodes.loan.output.fields.currency, 'EUR') }}" }
+      reply:
+        type: string
+        title: What you write to them
+        format: multiline
+        default: |
+          Loan {{ inputs.loan }}, {{ day(nodes.loan.output.fields.from) }} to {{ day(nodes.loan.output.fields.until) }}:
+    options:
+      - { id: agree, label: "Agree: I send the answer", requires: [terms, insured, reply], approvals: { of: 2, alone: true } }
+      - { id: refuse, label: "Refuse: I send the answer", requires: [reply] }
+      - { id: later, label: "Not decided: ask me in a week", recommended: true }
+  wait:
+    type: wait
+    for: { record: { kind: museum-loan, id: "{{ inputs.loan }}", when: "record.status != 'asked'" } }
+    up_to: 7d
+  now: { type: record, action: get, kind: museum-loan, record: "{{ inputs.loan }}", required: true }
+  save:
+    type: record
+    action: update
+    kind: museum-loan
+    record: "{{ inputs.loan }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'agree' ? 'agreed' : 'refused' }}"
+      terms: "{{ nodes.ask.output.fields.terms }}"
+      insured: "{{ nodes.ask.output.fields.insured }}"
+      currency: "{{ upper(nodes.ask.output.fields.currency) }}"
+  note: { type: record, action: note, kind: museum-loan, record: "{{ inputs.loan }}", text: "Sent: {{ nodes.ask.output.fields.reply }}" }
+edges:
+  - loan -> objects -> loans -> shows -> ask
+  - { from: ask, to: wait, when: "output.choice == 'later'" }
+  - { from: wait, to: loan, when: "!output.arrived", loop: { max: 100 } }
+  - { from: ask, to: now, when: "output.choice != 'later'" }
+  - { from: now, to: save, when: "output.status == 'asked'" }
+  - save -> note
+outputs:
+  choice: nodes.ask.output.choice

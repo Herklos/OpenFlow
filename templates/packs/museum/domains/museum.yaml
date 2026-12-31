@@ -1,0 +1,19 @@
+version: 1
+title: Museums and collections
+description: Where every object is, in what state, and who has it.
+color: "#7c2d12"
+flows: [museum-entry, museum-acquire, museum-loan-ask, museum-loan-decide, museum-day, museum-loan-start, museum-loan-end, museum-exhibition, museum-exhibition-day, museum-condition, museum-move, museum-round]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: missing, width: half }, { screen: away }, { screen: shows } ] }
+  - { id: missing, type: records, title: Not found, kind: museum-object, view: table, columns: [number, home, missing_since], where: "record.missing_since && record.status != 'gone'" }
+  - { id: away, type: records, title: Loans, kind: museum-loan, view: board }
+  - { id: shows, type: records, title: Exhibitions, kind: museum-exhibition, view: calendar, date_field: from, until: until }
+  - { id: loans, type: records, title: Loans by day, kind: museum-loan, view: calendar, date_field: from, until: until, where: "record.status == 'agreed' || record.status == 'away'" }
+  - { id: objects, type: records, title: Objects, kind: museum-object, view: table, columns: [status, number, place, state, seen_on, loan], where: "record.status != 'gone'" }
+  - { id: treat, type: records, title: In poor state, kind: museum-object, view: table, columns: [number, state, state_on, place], where: "(record.state == 'poor' || record.state == 'damaged') && record.status != 'gone'" }
+  - { id: reports, type: records, title: Condition reports, kind: museum-condition, view: table, columns: ["on", state, changes, why, photo] }
+  - { id: count, type: figures, title: Objects by state, kind: museum-object, where: "record.status == 'collection'", figures: [ { title: In the collection }, { title: Never seen since they were listed, where: "!record.seen_on" } ], by: state }
+  - { id: move, type: form, title: Move objects, flow: museum-move, submit: Move them }
+  - { id: look, type: form, title: Look an object over, flow: museum-condition, submit: Start }
+  - { id: show, type: form, title: Plan an exhibition, flow: museum-exhibition, submit: Check the objects }
+  - { id: needs, type: needs }

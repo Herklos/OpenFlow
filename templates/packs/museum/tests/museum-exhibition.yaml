@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: planned, without the one that is not here
+    inputs: { title: Clay, from: "2027-06-01", until: "2027-08-01", place: Room 5, objects: "OBJ-1, obj-2, OBJ-3" }
+    records:
+      museum-object: [ { title: Bowl, status: collection, number: "1", home: Room 1, place: Room 1, state: good, state_on: "2027-04-20" }, { title: Vase, status: collection, number: "2", home: Room 2, place: Room 2, state: fair, state_on: "2026-01-01" }, { title: Print, status: entered }, { title: Mask, status: borrowed } ]
+      museum-loan: [ { title: Town, status: agreed, partner: Town, objects: [OBJ-2], from: "2027-07-01", until: "2027-09-01" } ]
+      museum-exhibition: []
+    nodes: { ask: { choice: plan } }
+    expect:
+      path: [found, ids, loans, shows, ask, save]
+      records: { museum-exhibition: [ { id: MEXH-1, status: planned, objects: [OBJ-1, OBJ-2], place: Room 5 } ] }
+  - name: dropped
+    inputs: { title: Clay, from: "2027-06-01", until: "2027-08-01", place: Room 5, objects: OBJ-1 }
+    records:
+      museum-object: [ { title: Bowl, status: collection, number: "1", home: Room 1, place: Room 1, state: good, state_on: "2027-04-20" }, { title: Vase, status: collection, number: "2", home: Room 2, place: Room 2, state: fair, state_on: "2026-01-01" }, { title: Print, status: entered }, { title: Mask, status: borrowed } ]
+      museum-loan: []
+      museum-exhibition: []
+    expect: { skipped: [save] }

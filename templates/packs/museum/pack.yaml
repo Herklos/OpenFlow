@@ -1,0 +1,8 @@
+name: museum
+version: "1.0.0"
+title: Museums and collections
+description: Objects from the day they come in, where each one is and in what state, loans in and out, and exhibitions. Two people decide on what is taken in and what is lent. It values nothing and does not judge whether an owner may give an object. Not legal advice.
+field: museum
+needs_kinds: [task]
+needs:
+  models: [writer]

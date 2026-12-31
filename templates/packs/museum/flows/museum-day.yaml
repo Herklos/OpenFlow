@@ -1,0 +1,31 @@
+version: 1
+title: What starts and ends
+description: Each morning, ask about loans that start in three days or end in two weeks, and about exhibitions that open tomorrow or are over.
+triggers:
+  # A question nobody has answered yet does not hold back the next day; `once` leaves it out there.
+  - { type: schedule, cron: "0 8 * * *", while_waiting: start }
+nodes:
+  starts: { type: record, action: find, kind: museum-loan, where: "record.status == 'agreed' && record.from <= add_days(today(), 3) && (!record.ask_on || record.ask_on <= today())", sort: from, limit: 200 }
+  start:
+    type: flow
+    flow: museum-loan-start
+    for_each: { items: nodes.starts.output, once: "item.id + ' ' + item.fields.from + ' ' + or(item.fields.ask_on, '')", max_parallel: 50, on_error: continue }
+    inputs: { loan: "{{ item.id }}" }
+  ends: { type: record, action: find, kind: museum-loan, where: "record.status == 'away' && record.until <= add_days(today(), 14) && (!record.ask_on || record.ask_on <= today())", sort: until, limit: 200 }
+  end:
+    type: flow
+    flow: museum-loan-end
+    for_each: { items: nodes.ends.output, once: "item.id + ' ' + item.fields.until + ' ' + or(item.fields.ask_on, '')", max_parallel: 50, on_error: continue }
+    inputs: { loan: "{{ item.id }}" }
+  shows: { type: record, action: find, kind: museum-exhibition, where: "((record.status == 'planned' && record.from <= add_days(today(), 1)) || (record.status == 'open' && record.until < today())) && (!record.ask_on || record.ask_on <= today())", sort: from, limit: 100 }
+  show:
+    type: flow
+    flow: museum-exhibition-day
+    for_each: { items: nodes.shows.output, once: "item.id + ' ' + item.status + ' ' + item.fields.from + ' ' + item.fields.until + ' ' + or(item.fields.ask_on, '')", max_parallel: 50, on_error: continue }
+    inputs: { exhibition: "{{ item.id }}" }
+edges:
+  - { from: starts, to: start, when: "len(output) > 0" }
+  - { from: ends, to: end, when: "len(output) > 0" }
+  - { from: shows, to: show, when: "len(output) > 0" }
+outputs:
+  found: len(nodes.starts.output) + len(nodes.ends.output) + len(nodes.shows.output)

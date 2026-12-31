@@ -1,0 +1,14 @@
+# What somebody saw when they looked an object over.
+version: 1
+title: Condition reports
+prefix: MCND
+statuses:
+  - { id: kept, done: true }
+fields:
+  object: { type: link, kind: museum-object, required: true }
+  "on": { type: string, title: Day, format: date }
+  state: { type: string, enum: [good, fair, poor, damaged] }
+  changes: { type: string, title: What is different, format: multiline }
+  why: { type: string, title: Why it was looked at }
+  loan: { type: link, kind: museum-loan }
+  photo: { type: string }

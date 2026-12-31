@@ -1,0 +1,30 @@
+# An object, from the day it comes in. Bring a list you have in with
+#   openflow records import objects.csv --kind museum-object --key number
+version: 1
+title: Objects
+prefix: OBJ
+personal: [body]
+statuses:
+  - { id: entered, title: To decide on }
+  - { id: collection, title: In the collection }
+  - { id: borrowed, title: Lent to us }
+  - { id: gone, title: Left the museum, done: true }
+fields:
+  number: { type: string, title: Object number }
+  maker: { type: string, title: Made by }
+  dated: { type: string, title: Date as known }
+  material: { type: string }
+  size: { type: string }
+  description: { type: string, format: multiline }
+  owner: { type: string, title: Whose it is or was, personal: true }
+  source: { type: string, title: "Where it was before, and how they got it", format: multiline, personal: true }
+  proof: { type: string, title: What shows that it may be ours }
+  place: { type: string, title: Where it is now }
+  home: { type: string, title: Its usual place }
+  loan: { type: link, kind: museum-loan, title: On loan }
+  state: { type: string, enum: [good, fair, poor, damaged] }
+  state_on: { type: string, title: Last looked over, format: date }
+  seen_on: { type: string, title: Last seen, format: date }
+  missing_since: { type: string, title: Not found since, format: date }
+  photo: { type: string }
+  reason: { type: string, title: Why it left }

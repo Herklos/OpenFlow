@@ -1,0 +1,14 @@
+version: 1
+title: Exhibitions
+prefix: MEXH
+statuses:
+  - { id: planned }
+  - { id: open }
+  - { id: closed, done: true }
+  - { id: dropped, done: true }
+fields:
+  from: { type: string, title: First day, format: date, required: true }
+  until: { type: string, title: Last day, format: date, required: true }
+  place: { type: string, title: Room, required: true }
+  objects: { type: link, kind: museum-object, many: true }
+  ask_on: { type: string, title: Ask again on, format: date }

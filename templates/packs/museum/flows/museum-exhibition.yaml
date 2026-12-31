@@ -1,0 +1,36 @@
+version: 1
+title: Plan an exhibition
+description: Check that the objects are here, in a fit state and free at that time, before the exhibition is planned.
+inputs:
+  title: { type: string, title: Name, required: true }
+  from: { type: string, title: First day, format: date, required: true }
+  until: { type: string, title: Last day, format: date, required: true }
+  place: { type: string, title: Room, required: true }
+  objects: { type: string, title: "Objects (record ids with a comma between)", required: true }
+nodes:
+  found: { type: record, action: find, kind: museum-object, where: "(record.status == 'collection' || record.status == 'borrowed') && record.id in split(replace(upper(inputs.objects), ' ', ''), ',')", sort: number, limit: 1000 }
+  ids: { type: set, values: { all: "{{ pluck(nodes.found.output, 'id') }}", unknown: "{{ join(difference(unique(split(replace(upper(inputs.objects), ' ', ''), ',')), pluck(nodes.found.output, 'id')), ', ') }}" } }
+  # A loan to us is what brings an object here, so only loans that take one away count, and loans to us that end too early.
+  loans: { type: record, action: find, kind: museum-loan, where: "(record.status == 'agreed' || record.status == 'away') && len(difference(nodes.ids.output.all, or(record.objects, []))) < len(nodes.ids.output.all) && (record.direction == 'in' ? (record.from > inputs.from || record.until < inputs.until) : (record.from <= inputs.until && record.until >= inputs.from))", sort: from, limit: 100 }
+  shows: { type: record, action: find, kind: museum-exhibition, where: "(record.status == 'planned' || record.status == 'open') && record.from <= inputs.until && record.until >= inputs.from && len(difference(nodes.ids.output.all, or(record.objects, []))) < len(nodes.ids.output.all)", sort: from, limit: 100 }
+  ask:
+    type: human
+    prompt: |
+      {{ inputs.title }}, {{ day(inputs.from) }} to {{ day(inputs.until) }}, {{ inputs.place }}: {{ len(nodes.found.output) }} objects.
+      {{ inputs.until < inputs.from ? 'THE LAST DAY IS BEFORE THE FIRST.' : '' }}
+      {{ nodes.ids.output.unknown ? 'LEFT OUT, unknown or not here: ' + nodes.ids.output.unknown : '' }}
+
+      {{ lines(nodes.found.output, '- {id} {fields.number|} {title}: {fields.state|state not known}') }}
+
+      {{ len(nodes.loans.output) + len(nodes.shows.output) ? 'NEEDED ELSEWHERE, or not here for the whole time:' : '' }}
+      {{ lines(nodes.loans.output, '- {id} {title}, {fields.from:date} to {fields.until:date}') }}
+      {{ lines(nodes.shows.output, '- {id} {title}, {fields.from:date} to {fields.until:date}') }}
+    options:
+      - { id: plan, label: Plan it with these objects, when: "inputs.until >= inputs.from" }
+      - { id: drop, label: "Do not plan it: I choose others", recommended: true }
+  save: { type: record, action: create, kind: museum-exhibition, fields: { title: "{{ inputs.title }}", from: "{{ inputs.from }}", until: "{{ inputs.until }}", place: "{{ inputs.place }}", objects: "{{ nodes.ids.output.all }}" } }
+edges:
+  - found -> ids -> loans -> shows -> ask
+  - { from: ask, to: save, when: "output.choice == 'plan'" }
+outputs:
+  exhibition: nodes.save.output.id

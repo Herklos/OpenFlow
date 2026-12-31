@@ -1,0 +1,88 @@
+version: 1
+title: Somebody asks for a loan
+description: Read a letter that asks to borrow objects (put it in inbox/museum/loans/), and record the request with the ids of the objects. It is decided on apart.
+inputs:
+  path: { type: string, title: Letter, required: true, description: "A file of the project, such as inbox/museum/loans/town-museum.eml" }
+triggers:
+  - { type: files, paths: ["inbox/museum/loans/**"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  doc: { type: file, action: read, path: "{{ inputs.path }}" }
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: museum-loan-ask.md
+    attach: { files: ["{{ nodes.doc.output.scanned ? inputs.path : '' }}", "{{ nodes.doc.artifacts }}"], unsupported: skip }
+    output:
+      type: object
+      required: [partner, objects]
+      properties:
+        partner: { type: string }
+        contact: { type: string }
+        purpose: { type: string }
+        venue: { type: string }
+        from: { type: string, format: date }
+        until: { type: string, format: date }
+        offers: { type: string, format: multiline }
+        objects:
+          type: array
+          items: { type: object, required: [words], properties: { words: { type: string }, number: { type: string } } }
+        missing: { type: array, items: { type: string } }
+  # By the object number that the letter names; what has none is looked up by a person.
+  found: { type: record, action: find, kind: museum-object, where: "record.status == 'collection' && record.number && record.number in pluck(nodes.read.output.objects, 'number')", limit: 100 }
+  check:
+    type: human
+    due: 3d
+    show: ["{{ inputs.path }}"]
+    prompt: |
+      {{ nodes.ids.output.unknown ? 'NOT SAVED. Not in the collection: ' + nodes.ids.output.unknown : '' }}
+      {{ or(nodes.read.output.partner, 'Somebody') }} asks for a loan. {{ nodes.read.output.purpose }}
+      {{ len(nodes.read.output.missing) ? 'Not said: ' + join(nodes.read.output.missing, '; ') : '' }}
+
+      Asked for:
+      {{ or(lines(nodes.read.output.objects, '- {words} ({number|no number})'), 'nothing named') }}
+
+      Found by their number:
+      {{ or(lines(nodes.found.output, '- {id} {fields.number} {title}'), 'none') }}
+    fields:
+      partner: { type: string, title: Who asks, default: "{{ nodes.read.output.partner }}" }
+      contact: { type: string, default: "{{ nodes.read.output.contact }}", personal: true }
+      objects: { type: string, title: "Objects (record ids with a comma between)", default: "{{ join(pluck(nodes.found.output, 'id'), ', ') }}" }
+      from: { type: string, title: First day, format: date, default: "{{ nodes.read.output.from }}" }
+      until: { type: string, title: Back on, format: date, default: "{{ nodes.read.output.until }}" }
+      venue: { type: string, title: Where it is shown, default: "{{ nodes.read.output.venue }}" }
+      purpose: { type: string, default: "{{ nodes.read.output.purpose }}" }
+      terms: { type: string, title: "What they offer or ask (insurance, transport, climate, costs)", format: multiline, default: "{{ nodes.read.output.offers }}" }
+    options:
+      - { id: record, label: "Record it: it is decided on next", requires: [partner, objects, from, until] }
+      - { id: drop, label: "Record nothing, I answer", recommended: true }
+  collection: { type: record, action: find, kind: museum-object, where: "record.status == 'collection' && record.id in split(replace(upper(nodes.check.output.fields.objects), ' ', ''), ',')", limit: 500 }
+  ids:
+    type: set
+    values:
+      unknown: "{{ join(difference(unique(split(replace(upper(nodes.check.output.fields.objects), ' ', ''), ',')), pluck(nodes.collection.output, 'id')), ', ') }}"
+  save:
+    type: record
+    action: create
+    kind: museum-loan
+    fields:
+      title: "{{ nodes.check.output.fields.partner }}, {{ day(nodes.check.output.fields.from) }}"
+      status: asked
+      direction: out
+      partner: "{{ nodes.check.output.fields.partner }}"
+      contact: "{{ nodes.check.output.fields.contact }}"
+      objects: "{{ pluck(nodes.collection.output, 'id') }}"
+      from: "{{ nodes.check.output.fields.from }}"
+      until: "{{ nodes.check.output.fields.until }}"
+      venue: "{{ nodes.check.output.fields.venue }}"
+      purpose: "{{ nodes.check.output.fields.purpose }}"
+      terms: "{{ nodes.check.output.fields.terms }}"
+      letter: "{{ inputs.path }}"
+edges:
+  - doc -> read -> found -> check
+  - { from: check, to: collection, when: "output.choice == 'record'" }
+  - collection -> ids
+  - { from: ids, to: check, when: output.unknown, loop: { max: 20 } }
+  - { from: ids, to: save, when: "!output.unknown" }
+outputs:
+  loan: nodes.save.output.id

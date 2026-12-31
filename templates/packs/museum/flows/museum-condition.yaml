@@ -1,0 +1,52 @@
+version: 1
+title: Look an object over
+description: Shows what was seen the last times, and keeps what you see now. When it needs treatment, a task is made for somebody.
+inputs:
+  object: { type: string, title: Object, kind: museum-object, when: "record.status != 'gone'", required: true }
+  why: { type: string, title: Why it is looked at, default: "" }
+  loan: { type: string, title: Loan, kind: museum-loan, default: "" }
+one_at_a_time: "{{ inputs.object }}"
+nodes:
+  object: { type: record, action: get, kind: museum-object, record: "{{ inputs.object }}", required: true }
+  before: { type: record, action: find, kind: museum-condition, where: "record.object == inputs.object", sort: "-on", limit: 3 }
+  ask:
+    type: human
+    due: 3d
+    show: ["{{ nodes.object.output.fields.photo }}"]
+    prompt: |
+      {{ inputs.object }} {{ nodes.object.output.fields.number }} {{ nodes.object.output.title }}, {{ or(nodes.object.output.fields.place, 'no place on the record') }}. {{ inputs.why }}
+      Take a new photo from the same side, and compare.
+
+      The last times:
+      {{ or(lines(nodes.before.output, '- {fields.on:date}: {fields.state}. {fields.changes|nothing noted} {fields.photo|}'), 'never looked over') }}
+    fields:
+      state: { type: string, title: State now, enum: [good, fair, poor, damaged] }
+      changes: { type: string, title: What is different, format: multiline }
+      photo: { type: string, title: Photo (a file of the project) }
+      task: { type: string, title: What has to be done }
+      owner: { type: string, title: Who does it }
+      due: { type: string, title: By when, format: date, default: "{{ add_days(today(), 30) }}" }
+    options:
+      - { id: keep, label: Keep the report, requires: [state] }
+      - { id: treat, label: "Keep it, and make a task", requires: [state, changes, task, owner, due] }
+      - { id: later, label: "Not looked at: keep nothing", recommended: true }
+  report:
+    type: record
+    action: create
+    kind: museum-condition
+    fields: { title: "{{ nodes.object.output.title }}, {{ day(today()) }}", object: "{{ inputs.object }}", "on": "{{ today() }}", state: "{{ nodes.ask.output.fields.state }}", changes: "{{ nodes.ask.output.fields.changes }}", why: "{{ inputs.why }}", loan: "{{ inputs.loan }}", photo: "{{ nodes.ask.output.fields.photo }}" }
+  save: { type: record, action: update, kind: museum-object, record: "{{ inputs.object }}", fields: { state: "{{ nodes.ask.output.fields.state }}", state_on: "{{ today() }}", seen_on: "{{ today() }}", missing_since: "", photo: "{{ or(nodes.ask.output.fields.photo, null) }}" } }
+  task:
+    type: record
+    action: create
+    kind: task
+    fields: { title: "{{ nodes.ask.output.fields.task }}", owner: "{{ nodes.ask.output.fields.owner }}", due: "{{ nodes.ask.output.fields.due }}" }
+    body: "{{ inputs.object }} {{ nodes.object.output.title }}, {{ nodes.report.output.id }}: {{ nodes.ask.output.fields.changes }}"
+edges:
+  - object -> before -> ask
+  - { from: ask, to: report, when: "output.choice != 'later'" }
+  - report -> save
+  - { from: save, to: task, when: "nodes.ask.output.choice == 'treat'" }
+outputs:
+  report: nodes.report.output.id
+  state: nodes.report.output.fields.state
