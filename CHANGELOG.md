@@ -51,7 +51,6 @@
 - OpenBoard on macOS: closing the journal could fail with "file already exists" on the lock file. The lock is then freed under another name.
 - By keyboard: Escape in the panel beside a graph goes back to its step instead of losing its place, and in a field it leaves the field first. On the graph itself the arrows go to its steps and Enter opens one, as its label says; with Shift they move the picture.
 - On a phone the button that adds a step no longer covers the second line of the step above it.
-- When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
 - `openflow retry --accept` was refused while a host was running.
 - A changed record that is not committed no longer stops the merge of `build-task` or the checks of `release`. Changes to other files still do.
 - The check of `build-task` could pass on files that were not in the commit that is reviewed and merged. It now fails and names them when tracked files, or new files git does not ignore, differ from the commit as it starts, or when someone else changes them while it runs. A check may still write such files itself: it then runs a second time, in a copy, to see which are its own.
@@ -63,7 +62,6 @@
 - A command provider without `{model}` in its `command` runs one program whatever `model:` says, and two names on it passed as two reviewers. `independent_of` now refuses such a review, `validate` warns of it, and `status` and the page say that the model is not known.
 - An answer the owner agent gives with `flow_decide` can say which question it read (`since`), and is refused when another is asked by now.
 - `openflow run`, `up` and `web` in a git worktree that has a `.flows/` of its own say that they use the main checkout. They did so without a word, and a check of the worktree checked something else.
-- The agent tool `flow_status` said that a run a trigger had started did not exist.
 - `sum`, `avg`, `sum_of`, `totals` and the figures of a screen add decimals as they are written: `sum([0.1, 0.2])` is `0.3`, so the two sides of an account can be compared. `totals` keeps the three decimals of currencies that have them.
 - A kind with more than 1,000 records showed its oldest and called them the newest. The page now has the newest, a board the newest 100 of each column with the true count, and a calendar every record of the weeks shown.
 - `prompt.md` of a run, and `openflow log --prompt`, start with the role and the `system` text the model was given.
@@ -80,8 +78,6 @@
 
 ### Changed
 - A step that was at work each of the last three times the host stopped asks a person before it starts again. It ran again without limit.
-- With `people` in the config, a question whose `assignee` turns out empty is for those with `manage: true`, no longer for everybody: an approval by the owner of a record without one could be given by whoever asked for it. Write `anyone` to ask everybody. Without `people` nothing changes, and questions already open keep who they are for.
-- Who asks for a change (`operations`) or a purchase (`procurement`), or starts that run, cannot approve it, and an appeal (`community`) is not for the person who decided, when `people` names them.
 - A list that calls a flow for each item no longer slows down as it grows: 1,000 called runs that took 35 seconds take 7.
 - `Go to` on the page finds records too: by title, by id, or by anything written in them.
 - A long flow says how many steps it has while some are out of sight (`Show all 8 steps`), and one press then shows them all.
@@ -99,6 +95,7 @@
 
 ### Added
 - More than one person: `people:` in the config, with groups. `assignee` then says who alone may answer, `except` who may not (such as `{{ run.by }}`, who started the run), and `approvals: 2` on an option takes two different people. `openflow people key <id>` makes a key that opens the page as that person; only those with `manage: true` change flows and settings there, and they answer where the names leave nobody. Without `people` nothing changes.
+- A question whose `assignee` turns out empty, such as the owner of a record that has none, is for those with `manage: true`; `anyone` asks everybody. Who asks for a change (`operations`) or a purchase (`procurement`), or starts that run, cannot approve it, and an appeal (`community`) is not for the person who decided, when `people` names them.
 - `worktree` on an agent or script step: work that starts from a branch, tag or commit you name (`from`), or on a branch that is there (`branch`), in this repository or in another one named under `repositories:` in the config. The page has it under "Works in".
 - A script can have a named secret: `env: { TOKEN: "${{ secret.deploy }}" }`. It is masked in what the run keeps, and a dry run gives a made-up one.
 - An `http` step sends files: `files` as a form, `body_file` as the whole body. A mail draft takes `attachments`. Both name a file of the project or one the run keeps.
@@ -106,6 +103,8 @@
 - `review-branch`: the check and a review of a branch someone else wrote, read by a person before it is merged. `build-task` takes `repository` and `from`.
 
 ### Fixed
+- When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
+- The agent tool `flow_status` said that a run a trigger had started did not exist.
 - Two runs that start in the same second no longer take the same id. They shared a journal, and the host could stop.
 - The flow editor keeps `unsupported: skip` when the files of an agent step are typed, and a comma inside `{{ }}` or `{a,b}` no longer cuts an entry in two. A comma typed at the end of a list stays.
 
