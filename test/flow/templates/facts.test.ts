@@ -83,6 +83,17 @@ test("build-task: the run without the fix builds in its own copy, and leaves the
   assert.equal(execFileSync("cat", [join(run.nodes.prepare!.worktree!.path, "dist/src.txt")], { encoding: "utf8" }), "good\n")
 })
 
+test("build-task: what a test compares with goes along to the code without the fix, so it does not fail for want of it", async () => {
+  const project = repo({ "say.sh": "echo hi\n" })
+  const { engine, fake } = await open(project, { build: (request, call) => {
+    put(request, { "say.sh": call === 1 ? "# only words\necho hi\n" : "echo hello\n", "tests/want.txt": call === 1 ? "hi\n" : "hello\n", "tests/a.sh": '[ "$(sh say.sh)" = "$(cat tests/want.txt)" ]\n' })
+    return "done"
+  } })
+  const { run } = await drive(engine, "build-task", { task: "x", fails_before: true, check: "sh tests/a.sh" }, { approve: ["keep"] })
+  succeeded(run)
+  assert.match(fake.calls.filter((c) => c.node === "build")[1]!.prompt, /also pass on the code without the fix/)
+})
+
 test("build-task: a quick check that fails saves the whole one", async () => {
   const project = repo()
   const { engine, fake } = await open(project, { build: writes("a.txt", (call) => (call === 1 ? "bad\n" : "good\n")) })

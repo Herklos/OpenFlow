@@ -1,7 +1,7 @@
 // What build-task does when the base branch got other work between the check and the merge.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { drive, open, repo, succeeded, type Repo, type Responder } from "./helpers.ts"
@@ -129,26 +129,59 @@ test("build-task: a commit that came into the branch after the review does not r
   await engine.idle(id)
   assert.ok(!existsSync(join(project.root, "unseen.txt")))
   assert.equal(fake.calls.filter((c) => c.node === "review").length, 2)
-  assert.match(fake.calls.filter((c) => c.node === "build")[1]!.prompt, /commits after [0-9a-f]+, the last one that was reviewed/)
-  assert.match(engine.needs()[0]!.request.prompt, /commits that nobody had reviewed/)
+  assert.match(fake.calls.filter((c) => c.node === "build")[1]!.prompt, /holds more than [0-9a-f]+, the last commit that was reviewed/)
+  assert.match(engine.needs()[0]!.request.prompt, /work that nobody had reviewed/)
 })
 
 test("build-task: a file with no marks to take out has to be decided on, not left as one side had it", async () => {
-  const project = repo({ "a b.txt": lines, "pic.bin": "\0start" })
+  const project = repo({ "a b.txt": lines, "pic\"x.bin": "\0start" })
   const { engine, fake } = await open(project, {
     build: (request, call) => {
-      if (call === 1) { writeFileSync(join(request.cwd, "a b.txt"), "changed\n"); writeFileSync(join(request.cwd, "pic.bin"), "\0mine") }
-      if (call === 3) execFileSync("sh", ["-c", "git rm -qf 'a b.txt' && printf '\\0both' >pic.bin"], { cwd: request.cwd })
+      if (call === 1) { writeFileSync(join(request.cwd, "a b.txt"), "changed\n"); writeFileSync(join(request.cwd, "pic\"x.bin"), "\0mine"); symlinkSync("mine", join(request.cwd, "link")) }
+      if (call === 3) execFileSync("sh", ["-c", "git rm -qf 'a b.txt' && printf '\\0both' >'pic\"x.bin' && ln -sf both link"], { cwd: request.cwd })
       return "done"
     },
     review: (request, call) => {
-      if (call === 1) project.git("rm", "-q", "a b.txt")
-      return meanwhile(project, { "pic.bin": "\0theirs" })(request, call)
+      if (call === 1) { project.git("rm", "-q", "a b.txt"); symlinkSync("theirs", join(project.root, "link")) }
+      return meanwhile(project, { "pic\"x.bin": "\0theirs" })(request, call)
     },
   })
   const { run } = await drive(engine, "build-task", { task: "Change", check: "true" }, { approve: ["merge", "merge"] })
   succeeded(run)
-  assert.match(fake.calls.filter((c) => c.node === "build")[2]!.prompt, /still as one side left it[\s\S]*a b\.txt\npic\.bin/)
-  assert.equal(project.read("pic.bin"), "\0both")
+  assert.match(fake.calls.filter((c) => c.node === "build")[2]!.prompt, /still as one side left it[\s\S]*a b\.txt\nlink\npic"x\.bin/)
+  assert.equal(project.read("pic\"x.bin"), "\0both")
   assert.ok(!existsSync(join(project.root, "a b.txt")))
+})
+
+test("build-task: a conflict half solved by a builder that gave up is not merged when a person goes on with the approved commit", async () => {
+  const project = repo({ "a.txt": lines })
+  const { engine } = await open(project, {
+    build: (request, call) => {
+      if (call === 1) return edit("a.txt", (t) => t.replace("two", "mine"))(request, call)
+      writeFileSync(join(request.cwd, "a.txt"), "one\nHALF DONE\nthree\n")
+      execFileSync("git", ["add", "a.txt"], { cwd: request.cwd })
+      return "BLOCKED: I do not know what they want"
+    },
+    review: meanwhile(project, { "a.txt": lines.replace("two", "theirs") }),
+  })
+  const { run } = await drive(engine, "build-task", { task: "Change two", check: "true" }, { approve: ["merge", "merge"], stuck: ["override", "stop"] })
+  assert.equal(run.outputs!.merged, false)
+  assert.equal(project.read("a.txt"), "one\ntheirs\nthree\n")
+})
+
+test("build-task: what was checked once does not vouch for what came after it", async () => {
+  const project = repo({ "a.txt": lines, "count.txt": "0\n" })
+  // From the first check on both together, the check commits a file in the worktree, and once lets the base move again.
+  const check = `n=$(cat "${project.base}/n" 2>/dev/null || echo 0); echo $((n+1)) >"${project.base}/n"
+    if [ $n = 1 ]; then (cd "${project.root}" && echo 1 >count.txt && git commit -qam again); fi
+    if [ $n -ge 1 ]; then echo x >unseen.txt; git add unseen.txt; git commit -qm unseen; fi; true`
+  const { engine, fake } = await open(project, {
+    build: (request, call) => (call === 1 ? edit("a.txt", (t) => t.replace("one", "ONE"))(request, call) : "BLOCKED: not mine"),
+    review: meanwhile(project, { "b.txt": "other\n" }),
+  })
+  const { run } = await drive(engine, "build-task", { task: "Shout", check }, { approve: ["merge", "merge"], stuck: ["override", "stop"] })
+  assert.equal(run.nodes.caught_up!.visit, 1, "the first check on both together passed")
+  assert.equal(fake.calls.filter((c) => c.node === "review").length, 1)
+  assert.equal(run.outputs!.merged, false)
+  assert.ok(!existsSync(join(project.root, "unseen.txt")))
 })

@@ -15,7 +15,8 @@ const EXCEPT = [":(top,exclude).board/log", ":(top,exclude).flows/records"]
 const list = (...args) => git("diff", "-z", "--no-renames", ...args).split("\0").filter(Boolean)
 
 const TEST_FILE = /(^|\/)(tests?|__tests__|specs?)\/|(^|\/)(test_[^/]*|[^/]*[._-](test|spec)s?)\.[^/.]+$|(Test|Tests|Spec)\.(java|kt|cs|scala|swift|php)$/
-const isTest = (file) => TEST_FILE.test(file) && !/\.(mdx?|txt|rst|adoc)$/i.test(file)
+// A text is one only where tests lie, as what a test compares with: a folder `specs` may hold documents.
+const isTest = (file) => TEST_FILE.test(file) && (!/\.(mdx?|txt|rst|adoc)$/i.test(file) || /(^|\/)(tests?|__tests__)\//.test(file))
 const PACKAGES = /(^|\/)(package(-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|deno\.(json|lock)|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|Pipfile(\.lock)?|setup\.(py|cfg)|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?|composer\.(json|lock)|pom\.xml|build\.gradle(\.kts)?|Package\.(swift|resolved)|[^/]*\.csproj)$/
 const TEST = /^\s*(?:(?:test|it)(?:\.\w+)*\s*\(|(?:async\s+)?def test_|func Test\w*\s*\(|#\[(?:\w+::)?test\]|@(?:Test|ParameterizedTest)\b|\[(?:Fact|Theory|Test|TestMethod)\])/gm
 const OFF = /\b(?:test|it|describe)\.(?:skip|only|todo)\b|\bx(?:it|describe|test)\s*\(|\bskip:\s*(?:true|["'`])|@(?:pytest\.mark\.(?:skip|xfail)|unittest\.skip|Disabled|Ignore)|\bt\.Skip\w*\(|#\[ignore/

@@ -7,7 +7,7 @@ cases:
       commit: { output: { stdout: "abc123\n" } }
     expect:
       path: [prepare, build, commit, test, facts, review, weigh, approve, merge]
-      skipped: [stuck, catch_up, retest]
+      skipped: [stuck, catch_up, retest, caught_up]
       outputs: { approved: true, merged: true, commit: abc123 }
   - name: a failing check and a rejection go back to the builder
     inputs: { task: Add a --quiet flag }
@@ -110,7 +110,7 @@ cases:
       merge: [ { output: { exit_code: 5, stdout: "def456\n" } }, { output: { exit_code: 0 } } ]
       catch_up: { output: { commit: aaa111, conflicts: [], round: 1 } }
     expect:
-      path: [approve, merge, catch_up, retest, merge]
+      path: [approve, merge, catch_up, retest, caught_up, merge]
       visits: { build: 1, approve: 1, merge: 2 }
       outputs: { merged: true, commit: aaa111 }
   - name: the base branch moved on and conflicts, so the work is built, reviewed and approved again

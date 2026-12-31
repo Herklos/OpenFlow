@@ -4,16 +4,8 @@
 # $SUBJECT: the start of that line when it is too long for a subject. It is cut at a word, and the body has the whole line.
 # Exit 3: the branch changes nothing. Exit 4: nothing new since $PREVIOUS, the commit that was sent back.
 set -eu
-# A file that both sides changed and that is still exactly one side's was not looked at: a picture, or a file that one side
-# deleted, has no marks to take out. `git add` or `git rm` says that it was meant.
 if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then
-  untouched=$(git -c core.quotePath=false ls-files --unmerged | while IFS= read -r line; do
-    path=${line#*"	"}
-    entry=${line%%"	"*}
-    entry=${entry#* }
-    [ "${entry#* }" != 1 ] || continue
-    if [ -d "$path" ] || { [ -f "$path" ] && [ "$(git hash-object -- "$path")" = "${entry% *}" ]; }; then printf '%s\n' "$path"; fi
-  done | sort -u)
+  untouched=$(node "$(dirname "$0")/undecided.mjs")
   if [ -n "$untouched" ]; then
     echo "both sides changed these files, and each is still as one side left it. Decide on each: make it what both want, or run git add (or git rm) on it when it is right as it is:" >&2
     printf '%s\n' "$untouched" >&2
