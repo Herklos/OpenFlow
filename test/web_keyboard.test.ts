@@ -168,8 +168,9 @@ test("? sheet, j/k focus and the hint follow the keyboard spec", { skip: chromeB
     assert.equal(first.outline, "2px")
     assert.equal(first.offset, "2px")
     assert.equal(first.hint, "j k move · Enter open · ? all shortcuts")
-    await page.read(`location.reload(); true`)
-    await ready(page, `document.querySelectorAll(".bcard").length >= 2`)
+    // The old page still answers for a moment after the call.
+    await page.read(`window.__obReloadGuard = 1; location.reload(); true`)
+    await ready(page, `!window.__obReloadGuard && document.querySelectorAll(".bcard").length >= 2`)
     await page.read(key("j"))
     assert.equal(await page.read(`document.querySelector(".list-hint") === null`), true)
     await page.read(key("j"))
