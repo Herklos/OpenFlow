@@ -1,0 +1,14 @@
+version: 1
+title: Close a fixed defect
+description: When a task is done, the defects it mends are marked as fixed. It looks once for each task that is done. Nobody is written to.
+inputs:
+  task: { type: string, title: Task, kind: task, required: true }
+triggers:
+  - { type: record, kind: task, when: "record.status == 'done'", inputs: { task: "{{ record.id }}" } }
+nodes:
+  reports: { type: record, action: find, kind: feedback, where: "record.status == 'defect' && record.task == inputs.task" }
+  fixed: { type: record, action: update, kind: feedback, for_each: nodes.reports.output, record: "{{ item.id }}", fields: { status: fixed } }
+edges:
+  - reports -> fixed
+outputs:
+  feedback: pluck(nodes.reports.output, 'id')

@@ -372,7 +372,7 @@ edges:
 
 | Flows | For |
 | --- | --- |
-| `build-task`, `bug-fix`, `chore` | build in a worktree, test, have another model family review, then you decide on the merge |
+| `build-task`, `bug-fix`, `chore` | build in a worktree, test, have another model family review, then you decide on the merge. `build-task` takes a `proof` command that shows the work beside that question, such as one that takes screenshots |
 | `review-branch` | run the check on a branch someone else wrote, and have an agent read the change |
 | `spec-change`, `decision-record`, `spike`, `product-discovery` | think first: specifications split into tasks, reviewed documents, research |
 | `roadmap-plan`, `roadmap-review`, `release`, `deploy` | plan and ship |

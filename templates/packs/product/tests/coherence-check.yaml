@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: a quote that stands nowhere is set apart
+    inputs: { text: "The button is red.\nIt sends at once.", against: "docs/ui.md\n\ndocs/vision.md\n" }
+    nodes:
+      files: [ { output: "Buttons use ink. A hue is\nalways a state." }, { output: "A person decides before anything is sent." } ]
+      compare:
+        output:
+          conflicts:
+            - { says: The button is red., file: docs/ui.md, rule: A hue is always a state., why: Red would say failed }
+            - { says: It sends at once., file: docs/vision.md, rule: Nothing is ever sent., why: x }
+            - { says: "", file: docs/none.md, rule: "", why: x }
+    expect:
+      path: [files, sources, compare, check, result]
+      outputs:
+        files: [docs/ui.md, docs/vision.md]
+        message: "Conflicts:\n- It says “The button is red.”, and docs/ui.md says “A hue is always a state.”: Red would say failed\n\nNamed by the model with words that do not stand there, so check these yourself:\n- It says “It sends at once.”, and docs/vision.md says “Nothing is ever sent.”: x\n- It says “”, and docs/none.md says “”: x"
+  - name: no conflict
+    inputs: { text: Fine, against: docs/ui.md }
+    nodes: { files: { output: Buttons use ink. }, compare: { output: { conflicts: [] } } }
+    expect: { outputs: { conflicts: [], message: No conflict was found. } }

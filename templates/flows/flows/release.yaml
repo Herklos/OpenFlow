@@ -4,9 +4,21 @@ description: Check the tree, write release notes, have them reviewed, get approv
 inputs:
   version: { type: string, title: Version, required: true, description: "Tag name, such as v1.2.0" }
   check: { type: string, title: Check command, format: code, default: npm test }
+  repository: { type: string, description: "Another repository to release, a name under `repositories:` in config.yaml" }
 nodes:
+  where: { type: set, values: { repository: "{{ inputs.repository }}" } }
+  place:
+    # Says where the other repository is checked out. The release is made there, and the worktree that told it goes again.
+    type: script
+    title: Find the repository
+    worktree: { repository: "{{ inputs.repository }}" }
+    on_interrupt: rerun
+    env: { CHECKOUT: "{{ nodes.place.worktree.checkout }}", TREE: "{{ nodes.place.worktree.path }}", BRANCH: "{{ nodes.place.worktree.branch }}" }
+    run: cd "$CHECKOUT" && git worktree remove --force "$TREE" && git branch -q -D "$BRANCH"
   checks:
     type: script
+    join: any
+    cwd: "{{ inputs.repository ? nodes.place.worktree.checkout : '.' }}"
     file: release-checks.sh
     on_interrupt: rerun
     timeout: 30m
@@ -63,17 +75,22 @@ nodes:
   save:
     type: script
     file: save-doc.sh
+    cwd: "{{ inputs.repository ? nodes.place.worktree.checkout : '.' }}"
     output_as: json
     stdin: "{{ nodes.notes.output.text }}"
     env: { DIR: docs/releases, TITLE: "{{ inputs.version }}" }
   tag:
     type: script
     file: tag.sh
+    cwd: "{{ inputs.repository ? nodes.place.worktree.checkout : '.' }}"
     env:
       VERSION: "{{ inputs.version }}"
       CHECKED: "{{ nodes.checks.output.stderr }}"
       NOTES_COMMIT: "{{ nodes.save.output.commit }}"
 edges:
+  - { from: where, to: place, when: inputs.repository }
+  - { from: where, to: checks, when: "!inputs.repository" }
+  - place -> checks
   - checks -> notes -> review
   - { from: review, to: notes, when: "output.verdict == 'reject'", loop: { max: 3 } }
   - { from: review, to: stuck, on: exhausted }

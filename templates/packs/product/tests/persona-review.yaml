@@ -1,0 +1,51 @@
+version: 1
+cases:
+  - name: a statement that names no feedback on file is an assumption, whatever the model says
+    now: 2027-03-01T09:00
+    inputs: { name: Bookkeeper }
+    records: { feedback: [ { title: No export } ] }
+    nodes:
+      draft: { output: { situation: Keeps the books, goal: To be done by the fifth, statements: [ { text: Exports each month, feedback: [FBK-1, FBK-9] }, { text: Works on a phone, feedback: [FBK-9] }, { text: Is in a hurry, feedback: [] } ] } }
+      decide: { choice: keep, fields: { review_on: 2027-06-01 } }
+    expect:
+      path: [get, feedback, draft, judge, decide, created]
+      skipped: [renewed, retired, put_off]
+      outputs: { persona: PSA-1 }
+      records: { persona: [ { id: PSA-1, title: Bookkeeper, assumptions: 2, reviewed_on: "2027-03-01", review_on: "2027-06-01", body: "- Exports each month (FBK-1)\n- Works on a phone (assumption)\n- Is in a hurry (assumption)" } ] }
+  - name: one on file is renewed
+    now: 2027-03-01T09:00
+    inputs: { persona: PSA-1 }
+    records: { persona: [ { title: Bookkeeper, review_on: 2027-03-01 } ] }
+    nodes:
+      draft: { output: { situation: s, goal: g, statements: [] } }
+      decide: { choice: keep, fields: { review_on: 2027-06-01 } }
+    expect:
+      path: [decide, renewed]
+      records: { persona: [ { id: PSA-1, goal: g, assumptions: 0, review_on: "2027-06-01" } ] }
+  - name: by default it is asked again in a month
+    now: 2027-03-01T09:00
+    inputs: { persona: PSA-1 }
+    records: { persona: [ { title: Bookkeeper, review_on: 2027-03-01 } ] }
+    expect:
+      path: [decide, put_off]
+      records: { persona: [ { id: PSA-1, status: current, review_on: "2027-03-31" } ] }
+  - name: nobody like this uses it
+    inputs: { persona: PSA-1 }
+    records: { persona: [ { title: Bookkeeper } ] }
+    nodes: { decide: { choice: retire } }
+    expect: { records: { persona: [ { id: PSA-1, status: retired } ] } }
+  - name: written again three times, nothing is kept
+    inputs: { name: Bookkeeper }
+    nodes: { decide: { choice: redo } }
+    expect:
+      visits: { draft: 4, end: 1 }
+      skipped: [created]
+  - name: a new one is discarded by default
+    inputs: { name: Bookkeeper }
+    expect: { skipped: [created, end] }
+  - name: one on file that is written again three times is asked about in a month
+    now: 2027-03-01T09:00
+    inputs: { persona: PSA-1 }
+    records: { persona: [ { title: Bookkeeper, review_on: 2027-03-01 } ] }
+    nodes: { decide: { choice: redo } }
+    expect: { path: [end, put_off], records: { persona: [ { id: PSA-1, review_on: "2027-03-31" } ] } }

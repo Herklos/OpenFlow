@@ -1,0 +1,62 @@
+version: 1
+title: Open a release
+description: Puts the version, the date, the goal and the tasks of a release into one milestone. A person picks what goes in. When its tasks are done, release-ready asks whether to release it.
+inputs:
+  version: { type: string, title: Version, required: true, description: "Tag name, such as v1.2.0" }
+  project: { type: string, title: Project, kind: project, when: "!(record.status in ['on_hold', 'closed', 'dropped'])", description: Empty offers the tasks of every project }
+# Two people who open the same version get one milestone.
+one_at_a_time: { key: "{{ trim(inputs.version) }}", else: skip }
+nodes:
+  same: { type: record, action: find, kind: milestone, where: "record.version == trim(inputs.version) && record.status != 'dropped'" }
+  # Of a task that belongs to another milestone nothing is taken away.
+  free: { type: record, action: find, kind: task, where: "record.status in ['open', 'doing', 'blocked'] && !record.milestone && (!inputs.project || record.project == inputs.project)", sort: created_at, limit: 200 }
+  order:
+    type: set
+    values:
+      rows: "{{ sort_by(nodes.rank.output, 'rank') }}"
+  rank:
+    type: set
+    for_each: nodes.free.output
+    values:
+      id: "{{ item.id }}"
+      title: "{{ item.title }}"
+      priority: "{{ or(item.fields.priority, 'normal') }}"
+      estimate: "{{ item.fields.estimate }}"
+      rank: "{{ item.fields.priority == 'urgent' ? 0 : item.fields.priority == 'high' ? 1 : item.fields.priority == 'low' ? 3 : 2 }}"
+  ask:
+    type: human
+    title: What goes in?
+    prompt: |
+      Release {{ trim(inputs.version) }}. Tasks without a milestone, the most pressing first ({{ len(nodes.order.output.rows) }} in all). Take out the rows that stay out.
+    fields:
+      goal: { type: string, title: True once it is released, format: multiline }
+      due: { type: string, title: Due on, format: date }
+      owner: { type: string, title: Owner }
+      tasks: { type: table, title: Tasks, columns: { id: { type: string, required: true }, title: string, priority: string, estimate: { type: number, unit: h } }, default: "{{ nodes.order.output.rows }}" }
+    options:
+      - { id: open, label: Open the release with these tasks, requires: [goal, tasks] }
+      - { id: none, label: Open nothing, recommended: true }
+  # Looked up again: the list may be hours old, and an id can be typed wrong.
+  picked: { type: record, action: find, kind: task, where: "record.id in pluck(nodes.ask.output.fields.tasks, 'id') && !record.milestone && !(record.status in ['done', 'dropped'])", limit: 200 }
+  milestone:
+    type: record
+    action: create
+    kind: milestone
+    fields:
+      title: "Release {{ trim(inputs.version) }}"
+      status: active
+      version: "{{ trim(inputs.version) }}"
+      project: "{{ inputs.project }}"
+      owner: "{{ nodes.ask.output.fields.owner }}"
+      due: "{{ nodes.ask.output.fields.due }}"
+      done_when: "{{ nodes.ask.output.fields.goal }}"
+  tasks: { type: record, action: update, kind: task, for_each: { items: nodes.picked.output, max_parallel: 1 }, record: "{{ item.id }}", fields: { milestone: "{{ nodes.milestone.output.id }}" } }
+edges:
+  - { from: same, to: free, when: "len(output) == 0" }
+  - free -> rank -> order -> ask
+  - { from: ask, to: picked, when: "output.choice == 'open'" }
+  - { from: picked, to: milestone, when: "len(output) > 0" }
+  - milestone -> tasks
+outputs:
+  milestone: or(nodes.milestone.output.id, nodes.same.output[0].id)
+  message: "len(nodes.same.output) > 0 ? trim(inputs.version) + ' is there already: ' + nodes.same.output[0].id : nodes.ask.output.choice != 'open' ? 'Nothing was opened' : len(nodes.picked.output) == 0 ? 'Nothing was opened: none of these tasks is open and without a milestone any more' : nodes.milestone.output.id + ' is open with ' + len(nodes.picked.output) + ' tasks' + (len(difference(pluck(nodes.ask.output.fields.tasks, 'id'), pluck(nodes.picked.output, 'id'))) > 0 ? '. Left out, since they are not open and free: ' + join(difference(pluck(nodes.ask.output.fields.tasks, 'id'), pluck(nodes.picked.output, 'id')), ', ') : '')"

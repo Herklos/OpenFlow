@@ -1,11 +1,12 @@
 version: 1
 title: Software development
-description: Tasks that agents build. A person picks the next one and approves each merge.
+description: Tasks that agents build, and the releases they go into. A person picks the next task, approves each merge and decides on a release.
 color: "#0f766e"
-flows: [development-next, development-task, development-stopped]
+flows: [development-next, development-task, development-stopped, release-open, release-ready, security-check, security-watch]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: runs, width: half }, { screen: tasks } ] }
   - { id: tasks, type: records, title: Tasks, kind: task, view: board, where: "record.status != 'dropped'" }
+  - { id: releases, type: records, title: Releases, kind: milestone, view: table, columns: [status, version, due, done_when, reached_on], where: record.version }
   - { id: needs, type: needs, title: Waits for a person }
   - id: runs
     type: board
@@ -18,4 +19,5 @@ screens:
       - { id: merged, when: "run.status == 'succeeded' && nodes.build.output.merged" }
       - { id: open, title: Not merged, status: [succeeded, failed, cancelled] }
   - { id: next, type: form, title: Pick the next task, flow: development-next, submit: Show what is ready }
+  - { id: open, type: form, title: Open a release, flow: release-open, submit: Pick its tasks }
   - { id: map, type: graph, title: How the flows connect }

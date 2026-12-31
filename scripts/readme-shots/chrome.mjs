@@ -18,7 +18,8 @@ export async function launchChrome() {
   const bin = findChrome()
   if (!bin) throw new Error("CHROME is not set and no Chromium binary was found")
   const profile = mkdtempSync(join(tmpdir(), "ob-readme-chrome-"))
-  const chrome = spawn(bin, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] })
+  // Chrome refuses to start as root with its own sandbox, as in a container.
+  const chrome = spawn(bin, [...(process.getuid?.() === 0 ? ["--no-sandbox"] : []), "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] })
   let debug = ""
   chrome.stderr.setEncoding("utf8")
   chrome.stderr.on("data", (chunk) => { debug += chunk })

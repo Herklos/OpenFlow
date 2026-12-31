@@ -43,3 +43,11 @@ cases:
     expect:
       status: failed
       skipped: [notes]
+  - name: another repository is released where it is checked out
+    inputs: { version: v1.2.0, repository: site }
+    nodes:
+      place: { output: {} }
+      save: { output: { path: docs/releases/v1-2-0.md, commit: abc123 } }
+    expect:
+      path: [where, place, checks, notes, review, approve, save, tag]
+      outputs: { tagged: true }

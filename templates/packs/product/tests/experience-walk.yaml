@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: what counts is filed, and a defect gets a task
+    inputs: { walk: ./walk, persona: PSA-1 }
+    records: { persona: [ { title: Bookkeeper } ] }
+    nodes:
+      look: { output: { findings: [ { title: The total is cut off, what: Cannot read it, severity: high, file_as: defect }, { title: Two words for one thing, what: Bill or invoice }, { title: Dull, what: x } ] } }
+      pick: { choice: file, fields: { findings: [ { title: The total is cut off, where: list.png, what: Cannot read it, severity: high, file_as: defect }, { title: Two words for one thing, what: Bill or invoice } ] } }
+      tasks: { output: { task: TASK-1 } }
+    expect:
+      path: [who, known, pictures, look, pick, filed, tasks]
+      outputs: { feedback: [FBK-1, FBK-2], message: 2 of 3 findings are filed }
+      records: { feedback: [ { id: FBK-1, status: defect, type: bug, severity: high, customer: Walk as Bookkeeper, body: "list.png: Cannot read it" }, { id: FBK-2, status: new, type: problem, severity: unknown } ] }
+  - name: by default nothing is filed
+    inputs: { walk: ./walk }
+    nodes: { look: { output: { findings: [ { title: a, what: b } ] } } }
+    expect: { skipped: [filed, tasks], outputs: { message: 0 of 1 findings are filed } }
+  - name: nothing found, nobody asked
+    inputs: { walk: ./walk }
+    nodes: { look: { output: { findings: [] } } }
+    expect: { skipped: [pick], outputs: { message: Nothing new was found } }

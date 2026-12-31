@@ -5,6 +5,7 @@ statuses:
   - { id: new, title: To triage }
   - { id: linked, title: Under an idea, done: true }
   - { id: defect, title: "Defect, for engineering" }
+  - { id: fixed, title: Defect fixed, done: true }
   - { id: aside, title: Set aside, done: true }
 fields:
   source: { type: string, enum: [customer, sales, support, research, internal], default: customer }
@@ -13,3 +14,4 @@ fields:
   problem: { type: string, title: Underlying problem }
   severity: { type: string, enum: [unknown, low, medium, high, blocker], default: unknown }
   idea: { type: link, kind: idea }
+  task: { type: link, kind: task, title: Task that mends it }

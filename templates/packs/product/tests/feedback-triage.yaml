@@ -29,9 +29,12 @@ cases:
     records: { idea: [ { title: Stability } ] }
     nodes:
       read: { output: { title: Crash, type: bug, problem: Crashes, severity: high, idea: IDEA-1 } }
-      ask: { choice: defect }
+      ask: { choice: defect, fields: { severity: blocker } }
+      task: { output: { task: TASK-1 } }
     expect:
-      path: [ask, defect]
+      path: [ask, defect, task]
+      outputs: { task: TASK-1 }
+      records: { feedback: [ { id: FBK-1, status: defect, severity: blocker } ] }
   - name: an unmatched report can be a defect
     inputs: { text: It crashes }
     nodes:

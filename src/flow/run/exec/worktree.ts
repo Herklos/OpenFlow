@@ -49,7 +49,7 @@ export function planWorktree({ root, config, run, node, index, want: said = {}, 
   const want = Object.fromEntries(Object.entries(said).filter(([key, value]) => value || key === "branch")) as WorktreeOf
   for (const [key, value] of Object.entries(want)) if (!value || value.startsWith("-") || /[\s\0]/.test(value)) throw new Error(`worktree.${key} is ${value ? `"${value}", which is not a name git takes` : "empty"}`)
   const repository = want.repository === undefined ? undefined : config.repositories && Object.hasOwn(config.repositories, want.repository) ? config.repositories[want.repository] : undefined
-  if (want.repository !== undefined && !repository) throw new Error(`unknown repository "${want.repository}": declare it under \`repositories:\` in .flows/config.yaml`)
+  if (want.repository !== undefined && !repository && !pretend) throw new Error(`unknown repository "${want.repository}": declare it under \`repositories:\` in .flows/config.yaml`)
   const elsewhere = repository && !pretend ? repositoryPath(root, repository.path) : undefined
   const home = elsewhere ?? root
   const problem = elsewhere && repositoryProblem(elsewhere)

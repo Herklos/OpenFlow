@@ -1,0 +1,54 @@
+version: 1
+cases:
+  - name: the last task done asks, and a tag makes the release reached
+    now: 2027-03-01T09:00
+    records:
+      milestone: [ { title: Release v1.2.0, version: v1.2.0, status: active, done_when: People can export } ]
+      task: [ { title: A, status: done, milestone: MIL-1 }, { title: B, milestone: MIL-1 }, { title: C, status: dropped, milestone: MIL-1 }, { title: Elsewhere } ]
+    change: { task: { id: TASK-2, status: done } }
+    nodes: &yes
+      security: { output: { findings: [], message: No security problem was found. } }
+      ask: { choice: release }
+      make: { output: { path: docs/releases/v1.md, tagged: true } }
+    expect:
+      path: [release, tasks, left, once, security, ask, still, again, make, then, after, reached]
+      skipped: [stays, late]
+      outputs: { released: true }
+      records: { milestone: [ { id: MIL-1, status: reached, reached_on: "2027-03-01" } ] }
+  - name: with a task still open nobody is asked
+    inputs: { milestone: MIL-1 }
+    records: { milestone: [ { title: R, version: v1, status: active } ], task: [ { title: A, status: done, milestone: MIL-1 }, { title: B, status: blocked, milestone: MIL-1 } ] }
+    expect: { skipped: [security, ask], outputs: { released: false, message: "Still open: TASK-2" } }
+  - name: a milestone without a version is no release
+    inputs: { milestone: MIL-1 }
+    records: { milestone: [ { title: Permit, status: active } ], task: [ { title: A, status: done, milestone: MIL-1 } ] }
+    expect: { skipped: [tasks, ask], outputs: { message: "MIL-1 is no release: it has no version" } }
+  - name: all dropped is nothing to release
+    inputs: { milestone: MIL-1 }
+    records: { milestone: [ { title: R, version: v1, status: active } ], task: [ { title: A, status: dropped, milestone: MIL-1 } ] }
+    expect: { skipped: [ask], outputs: { message: None of its tasks is done } }
+  - name: by default it is not released
+    inputs: { milestone: MIL-1 }
+    records: &ready { milestone: [ { title: R, version: v1, status: active } ], task: [ { title: A, status: done, milestone: MIL-1 } ] }
+    nodes: { security: { fail: git is missing } }
+    expect: { path: [security, ask], skipped: [make], records: { milestone: [ { id: MIL-1, status: active } ] } }
+  - name: a release that fails leaves the milestone open and says why
+    inputs: { milestone: MIL-1 }
+    records: *ready
+    nodes: { security: { output: { findings: [], message: x } }, ask: { choice: release }, make: { fail: "the check failed", code: subflow_failed } }
+    expect: { path: [make, stays], skipped: [reached], outputs: { released: false }, records: { milestone: [ { id: MIL-1, status: active } ] } }
+  - name: notes without a tag are no release
+    inputs: { milestone: MIL-1 }
+    records: *ready
+    nodes: { security: { output: { findings: [], message: x } }, ask: { choice: release }, make: { output: { path: a.md, tagged: false } } }
+    expect: { path: [make, stays], skipped: [reached] }
+  - name: a task taken out while the question waited stops the release
+    inputs: { milestone: MIL-1 }
+    records: *ready
+    nodes: { security: { output: { findings: [], message: x } }, ask: { choice: release }, again: { output: [] } }
+    expect: { path: [again], skipped: [make, stays], outputs: { released: false } }
+  - name: a task that changed while the tag waited leaves the milestone open and says so
+    inputs: { milestone: MIL-1 }
+    records: *ready
+    nodes: { security: { output: { findings: [], message: x } }, ask: { choice: release }, make: { output: { path: a.md, tagged: true } }, after: { output: [] } }
+    expect: { path: [make, then, after, late], skipped: [reached], outputs: { released: false }, records: { milestone: [ { id: MIL-1, status: active } ] } }

@@ -6,6 +6,7 @@ inputs:
   base: { type: string, title: Compare with, default: main, description: The branch it is to be merged into }
   about: { type: string, format: multiline, title: What it should do, description: "The task or the description of the change, if there is one" }
   check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
+  proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question: what it prints, and the files it leaves in the folder $PROOF_DIR, such as screenshots. To use one for every run, write it as the default here" }
   repository: { type: string, description: "Another repository, a name under `repositories:` in config.yaml" }
 nodes:
   change:
@@ -27,8 +28,19 @@ nodes:
     on_interrupt: rerun
     timeout: 30m
     env: { CHECK: "{{ inputs.check }}", CHECKOUT: "{{ nodes.change.worktree.checkout }}" }
+  proof:
+    # What the command prints and leaves is shown to the reviewer and to the person, see proof.sh.
+    type: script
+    title: Show the work
+    worktree_of: change
+    file: proof.sh
+    on_interrupt: rerun
+    timeout: 15m
+    env: { PROOF: "{{ inputs.proof }}" }
+    artifacts: [".openflow-proof/files/**"]
   review:
     type: agent
+    join: any
     model: reviewer
     skills: [verify]
     access: read
@@ -44,6 +56,9 @@ nodes:
       The check `{{ inputs.check }}` {{ nodes.test.status == 'succeeded' ? 'passed' : 'FAILED' }} in a script. The end of what it printed:
       {{ slice(default(nodes.test.output.stdout, ''), -3000) }}
       {{ slice(default(nodes.test.output.stderr, ''), -1500) }}
+
+      {{ inputs.proof ? 'The command `' + inputs.proof + '` ' + (nodes.proof.status == 'succeeded' ? 'ran to show the work to the person. It left ' + len(nodes.proof.artifacts) + ' files' + (len(nodes.proof.artifacts) > 0 ? ': ' + slice(join(pluck(nodes.proof.artifacts, 'name'), ', '), 0, 1500) : '') + '. Look at them, and say when they do not show what the change does. The end of what it printed:' : nodes.proof.status == 'skipped' ? 'was not run, since the check failed.' : 'was to show the work, and failed. The end of what it printed:') : '' }}
+      {{ inputs.proof ? slice(default(nodes.proof.output.stdout, ''), -3000) + slice(default(nodes.proof.output.stderr, ''), -1500) : '' }}
 
       Look for faults first, then for what is missing: tests, cases left out, files that do not belong to the change.
       Each finding names the file and line, and what goes wrong. No findings is a fine answer: do not make any up.
@@ -71,12 +86,19 @@ nodes:
       {{ nodes.review.output.summary }}
 
       {{ lines(nodes.review.output.findings, '- **{weight}** {where}: {what}') }}
+
+      {{ !inputs.proof ? '' : nodes.proof.status == 'succeeded' ? 'Proof made with `' + inputs.proof + '`. The end of what it printed:' : 'There is NO proof: the command `' + inputs.proof + '` ' + (nodes.proof.status == 'skipped' ? 'was not run, since the check failed.' : 'failed.') }}
+      {{ inputs.proof ? slice(trim(default(nodes.proof.output.stdout, '')), -3000) : '' }}
+    show: ["{{ inputs.proof ? nodes.proof.artifacts : '' }}"]
     options:
       - { id: accept, label: The branch is good }
       - { id: changes, label: It needs changes }
 edges:
   - { from: change, to: test, when: "trim(output.stdout) != ''" }
-  - test -> review
+  - { from: test, to: review, when: "!inputs.proof" }
+  - { from: test, to: proof, when: inputs.proof }
+  - proof -> review
+  - { from: proof, to: review, on: failure }
   - { from: test, to: review, on: failure }
   - review -> read
 outputs:

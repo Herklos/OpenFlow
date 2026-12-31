@@ -1,0 +1,17 @@
+version: 1
+title: Ask for persona reviews
+description: Once a day, starts the review of each persona whose date has come.
+triggers:
+  # A question nobody has answered yet does not hold back the next start.
+  - { type: schedule, every: 1d, while_waiting: start }
+nodes:
+  due: { type: record, action: find, kind: persona, where: "record.status == 'current' && record.review_on && record.review_on <= today()", sort: review_on }
+  review:
+    type: flow
+    flow: persona-review
+    for_each: { items: nodes.due.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.review_on" }
+    inputs: { persona: "{{ item.id }}" }
+edges:
+  - due -> review
+outputs:
+  due: len(nodes.due.output)

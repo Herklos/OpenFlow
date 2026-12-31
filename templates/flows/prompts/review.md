@@ -11,6 +11,8 @@ The check command is `{{ inputs.check }}`. It passed in a script. Run it yoursel
 Do not change any file: a review that leaves the tree changed fails. If the check would write files
 git does not ignore, rely on the script's run and say so.
 
+{{ inputs.proof ? 'The command `' + inputs.proof + '` ran on this commit to show the work. It left ' + len(nodes.proof.artifacts) + ' files' + (len(nodes.proof.artifacts) > 0 ? ': ' + slice(join(pluck(nodes.proof.artifacts, 'name'), ', '), 0, 1500) : '') + '. Look at them. The end of what it printed:\n' + slice(nodes.proof.output.stdout, -3000) + '\nReject when it does not show what the task changes, or shows something wrong: a person decides on it.' : '' }}
+
 What the builder says (a claim, not proof). It was written before a script, commit.sh, committed the changes as
 the commit above, so where it says that they are not committed, they are by now:
 {{ nodes.build.output.text }}

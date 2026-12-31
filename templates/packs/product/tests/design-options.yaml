@@ -1,0 +1,35 @@
+version: 1
+cases:
+  - name: the design that is picked stands on the brief
+    inputs: { brief: BRF-1 }
+    records: { brief: [ { title: Export } ] }
+    nodes:
+      draft: { output: { designs: [ { name: One button, idea: Export at once, good: small, bad: no choice, page: "<p>1</p>" }, { name: A form, idea: Ask first, good: exact, bad: slower, page: "<p>2</p>" } ] } }
+      pages: { output: { path: a.html } }
+      pick: { choice: second }
+    expect:
+      path: [get, rules, draft, pages, pick, chosen, keep]
+      skipped: [shoot, end]
+      records: { brief: [ { id: BRF-1, design: "A form: Ask first\nKnown weakness: slower\n\nPage: a.html\n" } ] }
+  - name: with a command there are pictures
+    inputs: { brief: BRF-1, pictures: ./shoot }
+    records: { brief: [ { title: Export } ] }
+    expect:
+      path: [pages, shoot, pick]
+      skipped: [keep]
+  - name: pictures that fail hold nothing up
+    inputs: { brief: BRF-1, pictures: ./shoot }
+    records: { brief: [ { title: Export } ] }
+    nodes: { shoot: { fail: no browser } }
+    expect:
+      status: succeeded
+      path: [shoot, pick]
+  - name: others are drawn three times
+    inputs: { brief: BRF-1 }
+    records: { brief: [ { title: Export } ] }
+    nodes: { pick: { choice: redo } }
+    expect: { visits: { draft: 4, end: 1 } }
+  - name: a parked brief gets no designs
+    inputs: { brief: BRF-1 }
+    records: { brief: [ { title: Export, status: parked } ] }
+    expect: { skipped: [draft, pick] }

@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Added
+- The development pack (1.2.0) goes on to the release. `release-open` puts a version, its goal and the tasks a person picks into one milestone, `release-ready` asks whether to release when the last of them is done, and `security-check` looks for keys left in the files and, with a command of yours, for packages with a known hole; `security-watch` does it each Monday and tells each finding once. The shared kind `milestone` has a `version`: add that field to a `milestone` kind you have already.
+- The flow `release` takes a `repository`, and saves the notes and the tag there.
+- The product pack (1.2.0) knows who uses the product and looks at it as they do. A defect becomes a task, and its feedback is fixed when the task is done. `persona-review` keeps what is known about a user, and marks what no feedback shows as an assumption. `design-options` draws two or three designs for an approved brief. `coherence-check` finds what a text says against the vision or the rules of the interface, also while a brief is written. `experience-walk` looks at pictures of the program as a persona would, and a person picks which findings count.
+- Proof beside the question about a merge. `build-task`, `review-branch` and `development-task` take a `proof` command that runs on the commit in question: what it prints and the files it leaves in `$PROOF_DIR`, such as screenshots, are shown to the reviewer and to the person. One that fails or shows nothing sends the work back. Without it, `build-task` shows the end of what the check printed.
 - `limits: { chain_cost_usd: 10 }` in `config.yaml`: a money limit for a run and all the runs that triggers start after it. The chain pauses where the next model call would begin, or while one works, and one `openflow resume` allows the whole chain as much again. Without the key nothing changes.
 - A flow test can follow one record through several flows. `follow` names the flows whose triggers act, `flows` gives the steps of their runs, `change` starts the first flow as a person's change of a record would, and `expect.runs` says how each run ended. A chain that goes round, a start that is refused and a later run that fails all fail the case. Eight packs whose flows hand work to each other have such cases.
 - What a chain of flows cost: `openflow status`, its `--json` and the page show how many runs a run set off and what all of them cost with it, and link one run to the next.
@@ -43,6 +47,7 @@
 - `doctor` warns when flows start by themselves and no service is installed, and `service install` on Linux offers to let it run while you are logged out.
 
 ### Fixed
+- `openflow test` runs a step in another repository also when its name comes from an input and is not declared, as the reference said.
 - A run that had ended and went on after a retry could count for a limit with what it had used before the retry only.
 - A power cut could leave a state file empty, and scheduled starts were then missed without a word. Files are now written to the disk first, and one that cannot be read is set aside and named.
 - A scheduled start was lost when the host died between noting it and making the run.
