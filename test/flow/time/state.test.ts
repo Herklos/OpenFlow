@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { test } from "node:test"
 import { foldRun } from "../../../src/flow/run/fold.ts"
 import { readEvents } from "../../../src/flow/run/index.ts"
-import { finished, project, send, start } from "../run/helpers.ts"
+import { finished, project, send, start, until } from "../run/helpers.ts"
 
 const kept = (root: string, flow = "f") => JSON.parse(readFileSync(join(root, ".flows", "state", "flows", `${flow}.json`), "utf8"))
 
@@ -119,4 +119,30 @@ test("a start that one_at_a_time skipped is not done for once", async () => {
   const next = await start(engine, "f")
   await engine.idle()
   assert.equal(engine.get(next)!.nodes.call!.items!.total, 1)
+})
+
+test("an item that waits for its next try is still taken, and free once the tries are used up", async () => {
+  const p = project({ f: `
+version: 1
+inputs: { list: { type: json, required: true }, bad: { type: string, default: none } }
+nodes:
+  work:
+    type: script
+    sandbox: false
+    run: test {{ item }} != {{ inputs.bad }}
+    retry: { max: 1, delay: 1h }
+    for_each: { items: inputs.list, once: item, on_error: continue }
+  hold: { type: human, prompt: "?" }
+` })
+  const engine = await p.engine()
+  const first = await start(engine, "f", { list: ["a", "b"], bad: "b" })
+  await until(() => engine.get(first)!.nodes.work!.attempts.filter((a) => a.ended_at).length === 2)
+  const second = await start(engine, "f", { list: ["a", "b"] })
+  await until(() => engine.get(second)!.nodes.work!.status === "succeeded")
+  assert.equal(engine.get(second)!.nodes.work!.items!.total, 0)
+  await p.clock.advance(3_600_000)
+  await until(() => engine.get(first)!.nodes.work!.status === "failed")
+  const third = await start(engine, "f", { list: ["a", "b"] })
+  await until(() => engine.get(third)!.nodes.work!.status === "succeeded")
+  assert.equal(engine.get(third)!.nodes.work!.items!.total, 1)
 })

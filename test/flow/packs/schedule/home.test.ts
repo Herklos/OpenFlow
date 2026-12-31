@@ -199,3 +199,16 @@ test("a trip whose answers are due is listed the next morning, while the list of
   await s.at(`${day(2)}T07:30:00Z`, ["school-trip-check"])
   assert.deepEqual(open(), ["STRP-1", "STRP-2"])
 })
+
+test("an offer answered after its hold was given up puts no second copy on the shelf", { timeout: 60_000 }, async (t) => {
+  const s = await schedule(t, ["library"], "2027-02-28T06:00:00Z")
+  await s.known(["library-daily"])
+  s.create("library-title", { title: "Emma", fields: { copies: 1, on_shelf: 1 } })
+  s.create("library-loan", { title: "b", status: "waiting", fields: { book: "TTL-1" } })
+  await s.at(`${day(1)}T08:00:00Z`, ["library-daily"])
+  assert.deepEqual([s.get("library-loan", "LOAN-1").status, s.get("library-title", "TTL-1").fields.on_shelf], ["held", 0])
+  await s.at(`${day(9)}T08:00:00Z`, ["library-daily"])
+  await s.answer("library-hold", "LOAN-1", "release")
+  await s.answer("library-return", undefined, "cancel")
+  assert.deepEqual([s.get("library-loan", "LOAN-1").status, s.get("library-title", "TTL-1").fields.on_shelf], ["cancelled", 1])
+})

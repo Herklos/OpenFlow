@@ -6,6 +6,7 @@ import type { ForEach, Json } from "../../types.ts"
 import { itemLabel, itemName } from "../items/label.ts"
 import type { Live } from "../live.ts"
 import { TERMINAL } from "../fold.ts"
+import { exhaustedUnit } from "../scheduler.ts"
 import type { Scope } from "../scope.ts"
 import { doneElsewhere } from "./store.ts"
 
@@ -16,13 +17,17 @@ const keyOf = (value: Json) => {
   return text.length <= 200 ? text : `sha256:${createHash("sha256").update(text).digest("hex")}`
 }
 
-/** The items of `node` that other runs of the flow have taken and not ended: at work, asked about, or still to come. */
+/** The items of `node` that other runs of the flow have taken and not ended: at work, asked about, to be tried again, or still to come. */
 export function takenElsewhere(open: Iterable<Live>, flow: string, node: string, run: string): Set<string> {
   const keys = new Set<string>()
   for (const { id, fold } of open) {
     const meta = fold.nodes[node]
-    if (id === run || fold.run.flow !== flow || TERMINAL.has(fold.run.status) || !meta?.active) continue
-    meta.once?.forEach((key, i) => { if (key && !["done", "failed"].includes(meta.units[String(i)]?.state ?? "")) keys.add(key) })
+    const asked = fold.run.def.nodes.find((n) => n.id === node)
+    if (id === run || fold.run.flow !== flow || TERMINAL.has(fold.run.status) || !meta?.active || !asked) continue
+    meta.once?.forEach((key, i) => {
+      const unit = meta.units[String(i)]
+      if (key && !(unit && (unit.state === "done" || exhaustedUnit(asked, unit)))) keys.add(key)
+    })
   }
   return keys
 }
