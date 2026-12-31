@@ -138,7 +138,7 @@ test("sse events carry the transcript generation", async () => {
   const watch = watchSessionLogs(dir, (event) => events.push(event), { readOnly: () => false, roots: [], show: () => ["text", "output"] })
   writeFileSync(file, JSON.stringify({ ts: "2026-06-01T00:00:00.000Z", id: "a", type: "text", add: "live", end: true }) + "\n")
   let hit = false
-  for (let i = 0; i < 20 && !hit; i++) {
+  for (let i = 0; i < 125 && !hit; i++) {
     await new Promise((resolve) => setTimeout(resolve, 40))
     hit = events.some((event) => event.lines.some((line) => line.add === "live") && typeof event.gen === "string" && event.gen.includes(":"))
   }

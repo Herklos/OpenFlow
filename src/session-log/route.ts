@@ -192,8 +192,12 @@ export function watchSessionLogs(boardDir: string, emit: (event: LogSseEvent) =>
       if (mark) offsets.set(path, mark)
     }
   } catch { /* missing */ }
+  // On macOS a watcher begins a moment after watch() returns: look once for what was written in between.
+  const late = setTimeout(() => { if (timer) clearTimeout(timer); pending.clear(); flush() }, 1000)
+  late.unref?.()
   return {
     close() {
+      clearTimeout(late)
       if (timer) clearTimeout(timer)
       if (poll) clearInterval(poll)
       watcher?.close()

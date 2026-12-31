@@ -25,6 +25,7 @@
 - The tests also run on Node 26.
 
 ### Fixed
+- OpenBoard on macOS: a line written to a session's log just as the page server started was shown only with the next one.
 - By keyboard: Escape in the panel beside a graph goes back to its step instead of losing its place, and in a field it leaves the field first. On the graph itself the arrows go to its steps and Enter opens one, as its label says; with Shift they move the picture.
 - On a phone the button that adds a step no longer covers the second line of the step above it.
 - When many starts arrived within a second (a burst of webhook calls), two could get the same run id, and the second was answered as accepted and never ran. The random part of a run id has eight digits in place of four; runs with the shorter ids stay as they are.
