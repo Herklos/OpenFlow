@@ -14,6 +14,10 @@ export type InfoPayload = { project: string; root: string; version: string; writ
 export type RunSummary = { id: string; flow: string; title?: string; status: RunStatus; trigger: RunState["trigger"]; parent?: RunState["parent"]; created_at: string; started_at?: string; first_started_at?: string; ended_at?: string; usage: Usage; nodes: Partial<Record<NodeStatus, number>>; active: string[]; error?: RunState["error"]
   /** `usage` of the run and of every subflow run it started. Do not add it up over a run and its children. */
   usage_total: Usage
+  /** The run whose end or whose writing started this one. */
+  after?: string
+  /** Set when triggers started runs after this one, or after a run it called: how many, counting those that came after them, and what this run and all of those have used. */
+  chain?: RunChain
   /** From the definition the run pinned. `def_hash` is equal for runs of the same pinned definition. */
   flow_title?: string; def_hash: string
   steps: Record<string, NodeStatus>; track: Record<string, EdgeStatus>
@@ -21,6 +25,7 @@ export type RunSummary = { id: string; flow: string; title?: string; status: Run
   waits_for?: string
   /** Steps a pause holds: their status is `waiting`. */
   held?: string[] }
+export type RunChain = { runs: number; usage: Usage }
 /** What the runs of the last 30 days that succeeded cost, subflows included: `high_usd` is the 90th percentile. */
 export type FlowCost = { runs: number; median_usd: number; high_usd: number }
 export type FlowSummary = { name: string; title?: string; description?: string; nodes: number; valid: boolean; problems: Problem[]; triggers: number; runs: { total: number; active: number; waiting: number }; last?: RunSummary; /** Left out under 3 such runs, or when none cost anything. */ cost?: FlowCost }
@@ -38,7 +43,9 @@ export type ValidatePayload = { flow: LoadedFlow }
 /** GET /api/flow/runs?flow=&status=&limit= (newest first) */
 export type RunsPayload = { runs: RunSummary[] }
 /** GET /api/flow/runs/:id */
-export type RunPayload = { run: RunState; usage_total: Usage }
+export type RunPayload = { run: RunState; usage_total: Usage
+  /** `next`: those that came straight after this run or a run it called, the newest first and 50 at most of `count`; `usage` and `runs` of each are with what came after it. */
+  chain?: RunChain & { count: number; next: (RunChain & Pick<RunSummary, "id" | "flow" | "title" | "flow_title" | "status">)[] } }
 /** GET /api/flow/runs/:id/events?after=<seq> */
 export type EventsPayload = { events: FlowEvent[] }
 /** GET /api/flow/runs/:id/log?node=&visit=&index=&offset= : bytes from offset, at most 256 KB. */

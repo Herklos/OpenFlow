@@ -134,7 +134,7 @@ A list is the model and then its fallbacks, which go before the node's own `fall
 
 `{{ expr }}` inside a string is replaced; a string that is exactly one `{{ expr }}` keeps the value's type. `when`, `for_each.items` and `outputs` strings take a bare expression (`outputs` also takes templates).
 
-Scope: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|artifacts|messages`, `run.id|flow`, `state.<key>` (see [Keeping things between runs](#keeping-things-between-runs)), `item` and `index` under `for_each`, and on an edge `output`, `status` and `error` of the source node.
+Scope: `inputs`, `nodes.<id>.output|status|error|visit|worktree|failed|artifacts|messages|cost_usd`, `run.id|flow|cost_usd` (see [What a run has cost](flows/running.md#what-a-run-has-cost)), `state.<key>` (see [Keeping things between runs](#keeping-things-between-runs)), `item` and `index` under `for_each`, and on an edge `output`, `status` and `error` of the source node.
 
 Grammar: literals (`'x'`, `"x"`, numbers, `true`, `false`, `null`, `[a, b]`), paths with `.name`, `[0]` (also written `.0`), `['key']`, operators `|| && ! == != < <= > >= in + - * / %`, ternary, and the functions `len contains starts_with ends_with lower upper trim split join default json parse_json keys first last slice` and those below. No assignment, no host access. A missing path is `null`, never an error. A template prints `null` as an empty string and objects as JSON. In an agent's `prompt` and `system`, a `human` prompt and a record `body`, a line that holds only one placeholder which gives empty text is left out, so `{{ inputs.urgent ? 'Answer today.' : '' }}` on its own line leaves no gap. Scripts and every other value keep the line.
 
