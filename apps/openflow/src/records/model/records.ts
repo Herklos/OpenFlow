@@ -4,6 +4,7 @@ import type { RecordRef, RecordsPayload, ScreenPayload } from "../../../../../sr
 import { add, round } from "../../../../../src/flow/def/functions/add.ts"
 import { byUnit } from "../../../../../src/flow/def/value/unit.ts"
 import { plainName, valueText } from "../../data/format.ts"
+import { plural } from "../../model/format.ts"
 import { localDay } from "../../views/model/calendar.ts"
 import type { Stay } from "../../views/model/stays.ts"
 import { nextDate, repeatsOn } from "./repeats.ts"
@@ -113,12 +114,25 @@ export function totalText(kind: KindDef, name: string, records: RecordRow[]): st
 
 const DAY = 86_400_000
 
-/** How many days an open record is past the day of a `deadline` field. The first of many dates is never late: the next one comes. */
-export function daysLate(kind: KindDef, record: { status: string; fields: Record<string, Json> }, name: string, today: string): number {
+/** The value of a `deadline` field that can be late. The first of many dates is never late: the next one comes. */
+function deadlineValue(kind: KindDef, record: { status: string; fields: Record<string, Json> }, name: string): Json {
   const spec = fieldSpec(kind, name)
-  if (!spec || isLink(spec) || !spec.deadline || kind.repeat?.from === name || kind.statuses.find((s) => s.id === record.status)?.done) return 0
-  const day = dayOf(fieldValue(record, name))
-  return day && day < today ? Math.round((Date.parse(day < today ? today : day) - Date.parse(day)) / DAY) : 0
+  if (!spec || isLink(spec) || !spec.deadline || kind.repeat?.from === name || kind.statuses.find((s) => s.id === record.status)?.done) return null
+  return fieldValue(record, name)
+}
+
+/** How many days an open record is past the day of a `deadline` field. */
+export function daysLate(kind: KindDef, record: { status: string; fields: Record<string, Json> }, name: string, today: string): number {
+  const day = dayOf(deadlineValue(kind, record, name))
+  return day && day < today ? Math.round((Date.parse(today) - Date.parse(day)) / DAY) : 0
+}
+
+/** The late mark: the days past, or only "late" once a time of today has passed. Empty when it is not late. */
+export function lateText(kind: KindDef, record: { status: string; fields: Record<string, Json> }, name: string, today: string, now = Date.now()): string {
+  const days = daysLate(kind, record, name, today)
+  if (days) return `${plural(days, "day")} late`
+  const value = deadlineValue(kind, record, name)
+  return typeof value === "string" && /^.{10}[T ]/.test(value) && Date.parse(value) <= now ? "late" : ""
 }
 
 /** The nearest day an open record has to meet, and which field says so. */

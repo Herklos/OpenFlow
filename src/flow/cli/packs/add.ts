@@ -1,12 +1,14 @@
 // `openflow add`, and what `init --pack` shares with it.
 import { join } from "node:path"
 import { loadConfig, loadDomains, loadFlows } from "../../def/index.ts"
-import { readLock } from "../../packs/lock.ts"
+import { readLock, type Lock } from "../../packs/lock.ts"
+import { planWithNeeded, type Part } from "../../packs/needs.ts"
 import { apply, planAdd, type Changes } from "../../packs/plan.ts"
-import { fetchPack, sourceOf } from "../../packs/source.ts"
+import type { Pack } from "../../packs/manifest.ts"
+import { fetchPack, sourceOf, type Source } from "../../packs/source.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { CliError, formatProblem, packageRoot, parse, projectConfig, projectRoot, USAGE, type Command, type Context } from "../common.ts"
-import { confirm, hasTerminal, showChanges, showPack } from "./show.ts"
+import { confirm, hasTerminal, showParts } from "./show.ts"
 
 export const packsDir = () => process.env.OPENFLOW_PACKS || join(packageRoot(), "templates", "packs")
 
@@ -22,9 +24,16 @@ export function report(context: Context, root: string, paths: string[]): boolean
   return !found.length
 }
 
-export function install(context: Context, root: string, changes: Changes, name: string) {
+/** The pack and those it needs that are missing: nothing is written yet. */
+export function planInstall(root: string, lock: Lock, pack: Pack, source: Source, replace: string[] = []) {
+  return planWithNeeded(root, packsDir(), lock, pack, (lock, pending) => planAdd(root, lock, pack, source, replace, pending), replace)
+}
+
+export const installedLine = ({ pack, changes }: Part) => `installed ${pack.manifest.name}: ${changes.writes.length} files`
+
+export function install(context: Context, root: string, parts: Part[], changes: Changes) {
   apply(root, changes)
-  context.out(`installed ${name}: ${changes.writes.length} files`)
+  for (const part of parts) context.out(installedLine(part))
   const flows = changes.writes.map((w) => /^flows\/([^/]+)\.yaml$/.exec(w.path)?.[1]).filter(Boolean)
   report(context, root, changes.writes.map((w) => `.flows/${w.path}`))
   if (flows.length) context.out(`flows: ${flows.join(", ")}\nnext: openflow validate, openflow test, openflow list`)
@@ -40,9 +49,8 @@ export const add: Command = async (context, argv) => {
   const source = sourceOf(args.args[0]!, packsDir(), root, context.cwd)
   const pack = fetchPack(source, packsDir(), root)
   const replace = args.list("replace").map((path) => path.replace(/^(\.\/)?\.flows\//, ""))
-  const changes = planAdd(root, lock, pack, source, replace)
-  showPack(context, root, config, pack)
-  showChanges(context, changes)
+  const { parts, all: changes } = planInstall(root, lock, pack, source, replace)
+  showParts(context, root, config, parts)
   if (pack.ignored.length) context.out(`not copied: ${pack.ignored.slice(0, 10).map((p) => JSON.stringify(p)).join(", ")}${pack.ignored.length > 10 ? ", ..." : ""}`)
   if (changes.conflicts.length) {
     throw new CliError(`nothing written: ${changes.conflicts.length} file${changes.conflicts.length > 1 ? "s differ" : " differs"}. Rename yours, or take the pack's with ${changes.conflicts.map((c) => `--replace ${c.path}`).join(" ")}`)
@@ -52,6 +60,6 @@ export const add: Command = async (context, argv) => {
     return 0
   }
   if (!(await confirm(context, "Install?", args.flag("yes")))) return 1
-  install(context, root, changes, pack.manifest.name)
+  install(context, root, parts, changes)
   return 0
 }

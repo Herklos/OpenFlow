@@ -5,8 +5,8 @@ import { parseWhen } from "../functions/dates.ts"
 import { isTemplated } from "../spec.ts"
 import { checkTemplate, type RefContext } from "../refs.ts"
 
-/** `wd` counts working days of `calendar:`. */
-export const DURATION = /^(\d+)(ms|s|m|h|d|wd)$/
+/** `wd` counts working days of `calendar:`, `wh` its working hours. */
+export const DURATION = /^(\d+)(ms|s|m|h|d|wd|wh)$/
 
 /** A literal date, or a template giving one. */
 function dateText(ctx: RefContext, path: string, value: Json, item: boolean, what: string): string | undefined {

@@ -92,7 +92,7 @@ export function WaitForm({ bound }: { bound: Bound }) {
         <>
           <Segmented label="What it waits for" value={what} onChange={(next) => { if (next !== what) bound.set(["for"], { [next]: START[next] }) }} options={[{ value: "record", label: "A record" }, { value: "check", label: "A service" }, { value: "files", label: "A file" }]} />
           {what === "record" ? <Record bound={bound} /> : what === "check" ? <Check bound={bound} /> : <Files bound={bound} />}
-          <TextSetting bound={bound} path={["up_to"]} label="At most" placeholder="14d" hint="Such as 3d, 2wd for working days, or a date. Then it goes on with arrived: false. Empty waits for ever." />
+          <TextSetting bound={bound} path={["up_to"]} label="At most" placeholder="14d" hint="Such as 3d, 2wd for working days, 4wh for working hours, or a date. Then it goes on with arrived: false. Empty waits for ever." />
         </>
       ) : null}
       <More><CommonSettings bound={bound} refs={refs} /></More>

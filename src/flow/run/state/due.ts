@@ -1,6 +1,6 @@
 // Dates that act: `wait.until`, and the due date and reminder of a question.
 import { renderTemplate } from "../../def/index.ts"
-import { afterWorkdays, calendarOf } from "../../calendar/work.ts"
+import { afterWorkdays, afterWorkhours, calendarOf } from "../../calendar/work.ts"
 import { DURATION } from "../../def/auto/timing.ts"
 import { parseWhen, timeText } from "../../def/functions/dates.ts"
 import { dayStart, zoneOf } from "../../time/zone.ts"
@@ -34,6 +34,7 @@ function moment(what: "due" | "remind" | "up_to", text: string, scope: Scope, si
   // A template may give a duration too, such as "{{ item.urgent ? '4h' : '2d' }}".
   const match = typeof value === "string" ? DURATION.exec(value.trim()) : null
   if (match?.[2] === "wd") return afterWorkdays(calendarOf(scope), new Date(since), Number(match[1]), zoneOf(scope)).toISOString()
+  if (match?.[2] === "wh") return afterWorkhours(calendarOf(scope), new Date(since), Number(match[1]), zoneOf(scope)).toISOString()
   if (match) return new Date(Date.parse(since) + Number(match[1]) * UNITS[match[2]!]!).toISOString()
   return instant(what, value, scope, what !== "remind")
 }

@@ -10,3 +10,20 @@ cases:
     expect:
       skipped: [tell]
       outputs: { late: 0 }
+  - name: in working time a ticket past its time is found, an older one by its day
+    now: 2026-03-03T10:00
+    records:
+      ticket:
+        - { title: Past its time, reply_by: "2026-03-03T09:00" }
+        - { title: Past its day, reply_by: "2026-03-02" }
+        - { title: Later today, reply_by: "2026-03-03T11:00" }
+        - { title: Due today, reply_by: "2026-03-03" }
+    expect:
+      path: [late, escalate, tell]
+      outputs: { late: 2 }
+  - name: outside working time nobody is woken
+    now: 2026-03-07T10:00
+    records: { ticket: [ { title: Past its time, reply_by: "2026-03-03T09:00" }, { title: Past its day, reply_by: "2026-03-02" } ] }
+    expect:
+      skipped: [tell]
+      outputs: { late: 0 }

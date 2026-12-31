@@ -74,7 +74,7 @@ export const shared: Record<string, Schema> = {
   output: object("output", {
     type: oneOf("object", "array", "string", "number", "boolean"), ...look, properties: mapOf(ref("output")), required: texts, items: ref("output"), enum: { type: "array", minItems: 1 }, description: text,
   }, ["type"]),
-  option: either(text, object("option", { id: text, label: text, description: text, recommended: flag, when: text, requires: texts, approvals: whole(1) }, ["id"])),
+  option: either(text, object("option", { id: text, label: text, description: text, recommended: flag, when: text, requires: texts, approvals: either(whole(1), object("approvals", { of: whole(1), alone: flag }, ["of"])) }, ["id"])),
   grant: either(text, object("grant", { name: text, tools: texts, write: oneOf("refuse", "ask", "allow") }, ["name"])),
   knowledge: either(text, object("knowledge", { source: text, query: text, limit: whole(1), max_chars: whole(1) }, ["source"])),
   attach: either(text, list(text, 1), object("attach", { files: either(text, list(text, 1)), unsupported: oneOf("skip") }, ["files"])),

@@ -2,7 +2,7 @@
 
 A pack is a folder that adds a field of work to a project. The commands are in [flows/packs.md](flows/packs.md). Built-in packs are `templates/packs/<name>/`; `finance` and `support` are the ones to copy.
 
-Also built in: `marketing` (brief in conversation, assets signed off, results from a CSV), `ecommerce` (products from a CSV, descriptions, returns, reviews), `procurement` (requests, quotes compared, orders, supplier review), `journalism` (pitches, claim by claim fact check, corrections), `laboratory` (protocols, experiments, samples, results against criteria), `quality` (nonconformities, root cause, corrective actions, audits), `hospitality` (bookings, special requests, reviews, daily briefing) `household` (bills, chores, documents that expire), `health` (practice mail, appointments, papers, recalls), `public` (requests of residents, deadlines, decisions), `agriculture` (plots, field jobs and their record, stock), `logistics` (shipments, proof of delivery, claims), `translation` (jobs, glossary, segments checked), `production` (scenes, call sheets, assets, milestones), `construction` (site reports, defects, requests for information, permits) `insurance` (claims from the side of the insured), `school` (enrolments, absences with a call home, trips), `care` (visits to older people at home, each watched at its hour) and `transport` (rides asked for, who and what is free, driver sheets).
+Also built in: `operations` (changes approved, incidents; an alert given to `ops-alert`, or as a file in `inbox/alerts/`, opens an incident, a repeat joins it, resolved closes it; reviews of access and vendors), `marketing` (brief in conversation, assets signed off, results from a CSV), `ecommerce` (products from a CSV, descriptions, returns, reviews), `procurement` (requests, quotes compared, orders, supplier review), `journalism` (pitches, claim by claim fact check, corrections), `laboratory` (protocols, experiments, samples, results against criteria), `quality` (nonconformities, root cause, corrective actions, audits), `hospitality` (bookings, special requests, reviews, daily briefing) `household` (bills, chores, documents that expire), `health` (practice mail, appointments, papers, recalls), `public` (requests of residents, deadlines, decisions), `agriculture` (plots, field jobs and their record, stock), `logistics` (shipments, proof of delivery, claims), `translation` (jobs, glossary, segments checked), `production` (scenes, call sheets, assets, milestones), `construction` (site reports, defects, requests for information, permits) `insurance` (claims from the side of the insured), `school` (enrolments, absences with a call home, trips), `care` (visits to older people at home, each watched at its hour) and `transport` (rides asked for, who and what is free, driver sheets).
 
 ## Layout
 
@@ -29,6 +29,7 @@ title: Finance
 description: One or two sentences that say what a person still decides.
 field: finance
 needs_kinds: [contact]   # optional: built-in kinds its files link to
+needs_packs: [finance]   # optional: built-in packs whose kinds, flows or screens its files use
 needs:                   # each optional; names only
   models: [writer]       # roles of `models:` in config.yaml
   connections: []        # names under `connections:`
@@ -49,11 +50,14 @@ needs:                   # each optional; names only
 
 A project that has a kind of that name keeps its own, and nothing is added to it. When that kind lacks a field that a flow of the pack writes, `add` and `packs update` say which field and which flow before they ask. The pack is installed all the same, but that flow is not valid and does not run until you add the field to your kind; the other flows work. When another kind of the project already has the prefix of a kind that would be written, nothing is installed and the message names both.
 
+`needs_packs` names built-in packs, also for a pack from a folder or git. `add`, `init --pack` and `packs update` install a missing one first, with the ones it needs itself, all or nothing; an installed one stays as it is, whatever its version. A circle or an unknown name is an error. While the pack is installed, those it needs cannot be removed. Do not write their files again: the same path with other content is a conflict.
+
 ## Rules
 
 - All packs share one project with the software templates. Flow, domain and prompt names must be unique across them (prefix prompts with the pack name), and so must kind names and record id prefixes. Taken prompts: `build.md`, `review.md`.
 - No script and no connection where records, `set` and expressions do. Name models by role: `writer`, `reviewer`. `independent_of` is refused when both roles are of one vendor, so use it only when the flow is worthless without it.
 - A person decides before money moves, a message reaches a customer, or something is published. Give the question a `recommended` option that does nothing: it is also what a test answers by default.
+- A pack that wants two people writes `approvals: { of: 2, alone: true }`: `approvals: 2` warns where no people are named (see [More than one person](flows/people.md#more-than-one-person)).
 - A flow does not pay or send. Leave one comment where an `http` or `tool` node would.
 - A pack cannot write `config.yaml`, records, or folders outside `.flows/`. Say in the flow's description what folder it watches. Triggers start only under `openflow up`, and `add` lists them.
 
@@ -74,6 +78,7 @@ The mock answers with `mock` for each required text, `0` for a number, the first
 
 ## Patterns
 
+- A value that money depends on, such as a bank account: keep the one people confirmed beside the one that was typed or read, compare with the confirmed one, and give the question that changes it `approvals: { of: 2, alone: true }`. `finance`, `supplier-account`.
 - One question per item: a parent flow with `find` and then a `flow` node with `for_each` over a child flow that takes a record id. `chase-late` and `chase-invoice`.
 - Something that comes round: give the standing record `repeat:` and an `occurrence` trigger whose flow makes one dated record (`series` or a link, and `date_of: "<id> <date>"` so it is made once). Questions, reminders and "was March done" all use that record. Never move a "next date" on. A date that passed more than a week ago, with no host running, starts nothing. Old records are turned over by a flow that asks once (`household-repeats`).
 - A scan: show the file, take `uncertain: [field]` from the agent, name those in the question, give them as its `uncertain:` (as names of its fields), leave an unsure value empty for the person, and say when `ocr` is set that a machine read the text.

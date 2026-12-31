@@ -1,0 +1,14 @@
+version: 1
+title: When a ticket is due
+description: The time by which a ticket of this priority is to be answered, in the working hours of the project.
+inputs:
+  priority: { type: string, title: Priority, enum: [low, normal, high, urgent], default: normal }
+nodes:
+  # The one place that says how fast a reply is promised.
+  due:
+    type: set
+    values:
+      at: "{{ add_workhours(now(), inputs.priority == 'urgent' ? 2 : inputs.priority == 'high' ? 4 : inputs.priority == 'low' ? 40 : 16) }}"
+outputs:
+  reply_by: nodes.due.output.at
+  shown: format_date(nodes.due.output.at, 'yyyy-MM-dd HH:mm')

@@ -5,6 +5,7 @@ import { packsDir } from "../cli/packs/add.ts"
 import { loadConfig } from "../def/index.ts"
 import { LOCK, readLock, type Installed, type Lock } from "../packs/lock.ts"
 import { PackError, readPack, type Pack } from "../packs/manifest.ts"
+import { planWithNeeded, type Part } from "../packs/needs.ts"
 import { apply, changed, current, hashOf, planAdd, planUpdate, type Changes } from "../packs/plan.ts"
 import { builtinNames } from "../packs/source.ts"
 import { actionsOf, needsOf, triggersOf } from "../packs/summary.ts"
@@ -61,39 +62,43 @@ export function packList(root: string): PacksPayload {
   })
 }
 
-function planned(root: string, name: string): { lock: Lock; pack: Pack; changes: Changes } {
+function planned(root: string, name: string): { lock: Lock; pack: Pack; parts: Part[]; changes: Changes } {
   if (!builtinNames(packsDir()).includes(name)) throw new HttpError(404, "unknown_pack", "There is no built-in pack of this name.")
   const lock = readLock(root)
   if (elsewhere(lock, name)) {
     throw new HttpError(409, "pack_elsewhere", `The installed pack ${name} does not come from openflow (see ${LOCK}).`, { next: `Update it with openflow packs update ${name}.` })
   }
   const pack = readPack(join(packsDir(), name))
-  const changes = lock.has(name) ? planUpdate(root, lock, name, pack) : planAdd(root, lock, pack, { type: "builtin", location: name }, [])
-  return { lock, pack, changes }
+  const source = { type: "builtin" as const, location: name }
+  const { parts, all } = planWithNeeded(root, packsDir(), lock, pack, (lock, pending) => (lock.has(name) ? planUpdate(root, lock, name, pack, undefined, pending) : planAdd(root, lock, pack, source, [], pending)))
+  return { lock, pack, parts, changes: all }
 }
 
 export function packPlan(root: string, name: string): Reply {
   return reading(() => {
-    const { lock, pack, changes } = planned(root, name)
-    const files = [...pack.files].map(([path, data]): PackPlanPayload["files"][number] => {
+    const { lock, pack, parts, changes } = planned(root, name)
+    const packs = parts.map((part) => part.pack)
+    const conflicting = new Set(changes.conflicts.map((c) => c.path))
+    const files = [...new Map(packs.flatMap((one) => [...one.files]))].map(([path, data]): PackPlanPayload["files"][number] => {
       const have = current(root, path)
-      return { path, state: !have ? "new" : hashOf(have) === hashOf(data) ? "same" : "changed" }
+      return { path, state: conflicting.has(path) ? "changed" : !have ? "new" : hashOf(have) === hashOf(data) ? "same" : "changed" }
     })
-    const plan: PackPlanPayload = { name, version: pack.manifest.version, installed: lock.get(name)?.version ?? null, files, deletes: changes.deletes, conflicts: changes.conflicts, triggers: triggersOf(pack), actions: actionsOf(pack) }
+    const also = packs.slice(0, -1).map((one) => ({ name: one.manifest.name, title: one.manifest.title, needs: needsOf(root, loadConfig(root).config, one) }))
+    const plan: PackPlanPayload = { name, version: pack.manifest.version, installed: lock.get(name)?.version ?? null, also, files, deletes: changes.deletes, conflicts: changes.conflicts, triggers: packs.flatMap(triggersOf), actions: packs.flatMap(actionsOf) }
     return ok(plan)
   })
 }
 
 export function installPack(root: string, name: string): Reply {
   return reading(() => {
-    const { lock, changes } = planned(root, name)
+    const { lock, parts, changes } = planned(root, name)
     if (changes.conflicts.length) {
       throw new HttpError(409, "pack_conflicts", `Nothing was written: ${changes.conflicts.length} of its files are already there with other content.`, {
         problems: changes.conflicts.map(({ path, why }) => ({ path: `.flows/${path}`, message: why, severity: "error" as const })),
         next: `Rename yours, or run openflow add ${name} --replace <path> to take the pack's.`,
       })
     }
-    const writes = !lock.has(name) || changed(lock, name, changes)
+    const writes = !lock.has(name) || parts.length > 1 || changed(lock, name, changes)
     if (writes) apply(root, changes)
     const done: PackInstallPayload = {
       pack: row(root, name, readLock(root), readPack(join(packsDir(), name))),

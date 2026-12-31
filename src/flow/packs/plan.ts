@@ -42,8 +42,12 @@ export function current(root: string, path: string): Buffer | undefined {
 const stateOf = (root: string, { writes, deletes }: Changes) =>
   JSON.stringify([lockText(readLock(root)), ...[...writes.map((w) => w.path), ...deletes].map((path) => { const data = current(root, path); return data ? hashOf(data) : null })])
 
+/** What earlier packs of the same go will write, which is not on disk yet. */
+export type Pending = Map<string, Buffer>
+const there = (root: string, path: string, pending: Pending) => pending.get(path) ?? current(root, path)
+
 /** Someone may be asked between planning and writing: what changed meanwhile would be lost. */
-const planned = (root: string, changes: Changes): Changes => ({ ...changes, seen: stateOf(root, changes) })
+export const planned = (root: string, changes: Changes): Changes => ({ ...changes, seen: stateOf(root, changes) })
 
 /** The kinds that a shipped kind links to. */
 function linkedKinds(source: string): string[] {
@@ -65,7 +69,7 @@ function lacking(own: KindDef, pack: Pack): string | undefined {
  * kinds it links to itself. It belongs to the project, not to the pack: no lock holds it, so updating or removing a
  * pack never touches it.
  */
-function needKinds(root: string, pack: Pack, changes: Changes) {
+function needKinds(root: string, pack: Pack, changes: Changes, pending: Pending) {
   if (!pack.manifest.needs_kinds.length) return
   const have = loadKinds(root)
   const names = new Set(pack.manifest.needs_kinds)
@@ -73,7 +77,7 @@ function needKinds(root: string, pack: Pack, changes: Changes) {
   for (const name of names) {
     const path = `kinds/${name}.yaml`
     if (pack.files.has(path)) continue
-    if (current(root, path) !== undefined) {
+    if (there(root, path, pending) !== undefined) {
       const own = have.find((kind) => kind.name === name)?.def
       const why = own && lacking(own, pack)
       if (why) changes.kept.push({ path, why })
@@ -93,14 +97,14 @@ function needKinds(root: string, pack: Pack, changes: Changes) {
 
 const others = (lock: Lock, name: string) => [...lock].filter(([other]) => other !== name)
 
-export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, replace: string[]): Changes {
+export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, replace: string[], pending: Pending = new Map()): Changes {
   const { name, version, title } = pack.manifest
   if (lock.has(name)) throw new PackError(`${name} is already installed: openflow packs update ${name}`)
   const changes: Changes = { writes: [], deletes: [], conflicts: [], kept: [], lock: new Map(lock) }
   const files: Record<string, string> = {}
   const replaced = new Set<string>()
   for (const [path, data] of pack.files) {
-    const have = current(root, path)
+    const have = there(root, path, pending)
     files[path] = hashOf(data)
     if (have === undefined) changes.writes.push({ path, data, how: "create" })
     else if (hashOf(have) !== files[path]) {
@@ -111,9 +115,7 @@ export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, re
       } else changes.conflicts.push({ path, why: owner ? `installed by the pack ${owner}, with other content` : "is already there, with other content" })
     }
   }
-  needKinds(root, pack, changes)
-  const unused = replace.filter((path) => !replaced.has(path))
-  if (unused.length) throw new PackError(`--replace ${unused[0]}: that file is not in conflict`)
+  needKinds(root, pack, changes, pending)
   changes.lock.set(name, { version, title, source, ...from(pack), files })
   // A replaced file is no longer the one the other pack wrote.
   for (const [other, one] of others(lock, name)) {
@@ -122,16 +124,16 @@ export function planAdd(root: string, lock: Lock, pack: Pack, source: Source, re
   return planned(root, changes)
 }
 
-const from = ({ commit }: Pack) => (commit === undefined ? {} : { commit })
+const from = ({ commit, manifest: { needs_packs } }: Pack) => ({ ...(commit === undefined ? {} : { commit }), ...(needs_packs.length ? { needs_packs } : {}) })
 
 /** `source` is another tag, branch or commit to take it from, from now on. */
-export function planUpdate(root: string, lock: Lock, name: string, pack: Pack, source: Source = lock.get(name)!.source): Changes {
+export function planUpdate(root: string, lock: Lock, name: string, pack: Pack, source: Source = lock.get(name)!.source, pending: Pending = new Map()): Changes {
   const installed = lock.get(name)!
   if (pack.manifest.name !== name) throw new PackError(`the source of ${name} now holds a pack named ${pack.manifest.name}: remove ${name} and add that one`)
   const changes: Changes = { writes: [], deletes: [], conflicts: [], kept: [], lock: new Map(lock) }
   const files: Record<string, string> = {}
   for (const [path, data] of pack.files) {
-    const have = current(root, path)
+    const have = there(root, path, pending)
     const want = hashOf(data)
     const was = installed.files[path]
     files[path] = want
@@ -152,13 +154,15 @@ export function planUpdate(root: string, lock: Lock, name: string, pack: Pack, s
     if (hashOf(have) === was) changes.deletes.push(path)
     else changes.kept.push({ path, why: "no longer in the pack; you changed it, so it stays" })
   }
-  needKinds(root, pack, changes)
+  needKinds(root, pack, changes, pending)
   const { version, title } = pack.manifest
   changes.lock.set(name, { version, title, source, ...from(pack), files })
   return planned(root, changes)
 }
 
 export function planRemove(root: string, lock: Lock, name: string): Changes {
+  const needing = others(lock, name).filter(([, one]) => one.needs_packs?.includes(name)).map(([other]) => other)
+  if (needing.length) throw new PackError(`${name} is needed by ${needing.join(", ")}: remove ${needing.length > 1 ? "them" : "it"} first. Nothing was removed`)
   const changes: Changes = { writes: [], deletes: [], conflicts: [], kept: [], lock: new Map(lock) }
   for (const [path, was] of Object.entries(lock.get(name)!.files)) {
     const have = current(root, path)

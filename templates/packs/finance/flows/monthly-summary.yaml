@@ -24,7 +24,7 @@ nodes:
       to_pay: "{{ totals(where(where(nodes.invoices.output, 'fields.direction', 'to_pay'), 'status', 'approved'), 'fields.amount', 'fields.currency', 'EUR') }}"
       paid_all_time: "{{ totals(where(where(nodes.invoices.output, 'fields.direction', 'to_pay'), 'status', 'paid'), 'fields.amount', 'fields.currency', 'EUR') }}"
       owed_to_us: "{{ totals(where(where(nodes.invoices.output, 'fields.direction', 'to_collect'), 'status', 'sent'), 'fields.amount', 'fields.currency', 'EUR') }}"
-      waiting_for_a_decision: "{{ pluck(where(nodes.invoices.output, 'status', 'received'), 'title') }}"
+      waiting_for_a_decision: "{{ concat(pluck(where(nodes.invoices.output, 'status', 'received'), 'title'), pluck(where(nodes.invoices.output, 'status', 'held'), 'title')) }}"
   month:
     type: record
     action: find

@@ -151,10 +151,12 @@ Template values are data. Values placed into a script's `run` are shell-quoted, 
 | `groups(list, 'key')` | `[{key, items}]` in the order met, so that under `for_each` there is `item.key`; what has no key is one group, whose `key` is `null` |
 | `unique(list)`, `concat(a, b, ...)`, `range(n)`, `merge(a, b, ...)`, `values(map)` | a later map wins in `merge`; `range(3)` is `[0, 1, 2]` |
 | `replace(text, from, to)`, `slug(text)` | every occurrence; `slug` gives `deja-vu-again` |
+| `gist(text)` | what a message says without what differs each time, so that two alerts that say the same can be told: `Disk 91% full on db-1 at 11:02` gives `disk full on db-1 at`. Lower case, accents off; dates, times, durations, numbers (also with `%` or a unit, joined or after a space: `4.5GB`, `512 MB`), UUIDs and hexadecimal strings of 8 or more with a digit are dropped; punctuation becomes a space. Names with a digit (`db-1`, `http2`) and IP addresses stay. At most 200 characters, from the first 10,000; nothing gives `''` |
 | `or(a, b, ...)` | the first that is not `null`, empty text or an empty list |
 | `difference(a, b)`, `count(list, key, value)` | the items of `a` that are not in `b`; how many items have that value |
 | `md_table(rows)`, `md_table(rows, columns)` | a list of maps as a Markdown table, for a document |
 | `is_workday(d)`, `add_workdays(d, n)`, `workdays_between(a, b)` | by `calendar:` of the config (else Monday to Friday); `add_workdays` keeps the time of day, and `workdays_between` counts after `a` up to `b`, so it undoes it |
+| `add_workhours(d, n)`, `workhours_between(a, b)` | working hours by the same calendar; `n` may be a fraction or negative, and the result is a datetime with its offset, as `now()` gives. Time outside working time does not count (without `hours`, a working day counts whole). `workhours_between` gives at most 2 decimals, negative when `b` is earlier, and undoes `add_workhours`. A plain date means its start |
 | `money(x, 'EUR')` | `1,234.50 EUR`, with the currency's decimals; `null` for a missing amount |
 | `doc_text(output)`, `doc_text(output, 'words for a scan')` | what a `file` node read, whatever the format, as text for a prompt: the text of a document, a mail with its headers, a table in Markdown, a page with its front matter, the files of a `glob` under their paths. A scan nobody read gives `See the attached file.`, or the words given |
 | `totals(list, 'fields.amount', 'fields.currency', 'EUR')` | the sum in each currency, as `[{currency, amount, count}]`: amounts in two currencies are never added together. The last word is the currency of an item that names none. `lines(totals(...), '{amount:money currency}')` writes them |
@@ -176,7 +178,7 @@ A readable date is `day(d)`, or `format_date(d, 'd MMM yyyy')` for another shape
 
 It is the zone of `today()`, `now()`, `day()`, `format_date` and the other date functions, of a datetime written without a zone (also in the calendar address, which gives the right moment), of cron schedules, working hours, `due`, `wait.until` and domain screens. The midnight of daily caps, `quiet` and the `at` of a digest go by the config's alone. `GET /api/flow/config` and the domain payload give `timezone`.
 
-When the clocks change, a time of day that does not exist is the one as long after the jump (02:30 becomes 03:30), and of a time that comes twice the first is meant: a schedule runs once. A cron that names every hour keeps running every real hour.
+Working hours are hours of the zone's clock, and on a day it changes, those that really pass count. When the clocks change, a time of day that does not exist is the one as long after the jump (02:30 becomes 03:30), and of a time that comes twice the first is meant: a schedule runs once. A cron that names every hour keeps running every real hour.
 
 ## Keeping things between runs
 

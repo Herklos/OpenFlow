@@ -16,6 +16,20 @@ export const nameOf = (people: People | undefined, id: string) => (people && Obj
 
 export const approvalsOf = (option: HumanOption | undefined) => option?.approvals ?? 1
 
+/** Whether an option with `alone` is the one owner's to choose: the config names nobody. */
+export const aloneNow = (people: People | undefined, option: HumanOption) => !!option.alone && !Object.keys(people ?? {}).length
+
+/** The option as a question carries it: for one owner as if it had no `approvals`. */
+export function askedOption(people: People | undefined, option: HumanOption): HumanOption {
+  const { alone, approvals, ...plain } = option
+  return approvals === undefined || aloneNow(people, option) ? plain : { ...plain, approvals }
+}
+
+/** A question asked of one owner carries no `approvals`, but the option as written still takes no rule, no due date and not the owner agent, which is a model and not the owner. */
+export function unattended(written: HumanOption | undefined, by: string): Refused | undefined {
+  if (approvalsOf(written) > 1 && ["rule", "due", "gateway", "owner_agent"].includes(by)) return { error: "sign_in", message: `"${written!.id}" asks for ${written!.approvals} people: a person has to choose it` }
+}
+
 /** Written as `assignee`, this opens a question to everybody. */
 export const ANYONE = "anyone"
 

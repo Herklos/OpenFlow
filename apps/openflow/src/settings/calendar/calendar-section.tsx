@@ -31,7 +31,7 @@ function Week({ config }: { config: Config }) {
   return (
     <section className="of-settings-group" aria-labelledby="h-week">
       <h2 id="h-week">Working days</h2>
-      <p className="of-settings-note">Due times in working days, such as "2 working days", count these. A run keeps the week it started with.</p>
+      <p className="of-settings-note">Due times in working days or hours, such as "2 working days" or "4 working hours", count these. A run keeps the week it started with.</p>
       <div className="of-week" role="group" aria-label="Working days">
         {weekFrom(weekStart(navigator.language)).map((name) => <Button key={name} small pressed={draft.days.includes(name)} onPress={() => toggle(name)}>{DAY_NAMES[name]}</Button>)}
       </div>

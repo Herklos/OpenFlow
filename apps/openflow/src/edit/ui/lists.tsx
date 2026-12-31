@@ -163,6 +163,14 @@ export function PairsEditor({ bound, path, title, add, empty, base = "name", ini
 
 const slug = (label: string) => label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "")
 
+/** `approvals` is a number, or `{of, alone}`: a new number keeps the rest of the map. */
+function HowMany({ option, onChange }: { option: Raw; onChange: (next: Plain | undefined) => void }) {
+  const map = isRaw(option.approvals) ? option.approvals : undefined
+  const count = asText(map ? map.of : option.approvals) || "1"
+  const label = (n: string) => (n === "1" ? "One person is enough" : `Takes ${n} different people${map?.alone === true ? ", or the owner while no people are named" : ""}`)
+  return <Select label={`How many people choose ${asText(option.label)}`} value={count} options={[...new Set(["1", "2", "3", count])].map((n) => ({ value: n, label: label(n) }))} onChange={(n) => onChange(n === "1" ? undefined : map ? { ...map, of: Number(n) } : Number(n))} />
+}
+
 /** `usual`: the choices there are when none are written. */
 export function ChoicesEditor({ bound, usual = [{ id: "approve", label: "Approve" }, { id: "reject", label: "Reject" }], title = "Choices", many }: { bound: Bound; usual?: { id: string; label: string }[]; title?: string; /** A choice may take several people. */ many?: boolean }) {
   const ids: Plain[] = usual.map((o) => o.id)
@@ -192,7 +200,7 @@ export function ChoicesEditor({ bound, usual = [{ id: "approve", label: "Approve
             <Switch label="Recommended" checked={option.recommended === true} onChange={(on) => set(i, "recommended", on || undefined)} />
             <Button kind="quiet" small disabled={rows.length < 2} label={`Remove choice ${asText(option.label)}`} onPress={() => remove(i)}>Remove</Button>
           </div>
-          {many ? <Select label={`How many people choose ${asText(option.label)}`} value={asText(option.approvals) || "1"} options={[...new Set(["1", "2", "3", asText(option.approvals) || "1"])].map((n) => ({ value: n, label: n === "1" ? "One person is enough" : `Takes ${n} different people` }))} onChange={(n) => set(i, "approvals", n === "1" ? undefined : Number(n))} /> : null}
+          {many ? <HowMany option={option} onChange={(next) => set(i, "approvals", next)} /> : null}
         </div>
       ))}
       <Problem bound={bound} path="options" />

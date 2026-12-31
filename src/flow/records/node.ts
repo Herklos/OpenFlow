@@ -11,7 +11,7 @@ import { sortProblem, unknownFields } from "./query.ts"
 
 export const RECORD_KEYS = ["action", "kind", "record", "fields", "body", "key", "text", "where", "sort", "limit", "required", "add", "with"]
 export const ACTIONS: readonly RecordAction[] = ["create", "update", "get", "find", "delete", "note", "duplicates", "merge", "ignore"]
-const USED: Record<RecordAction, string[]> = { create: ["fields", "body", "key"], update: ["record", "fields", "body", "add"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"], duplicates: ["limit"], merge: ["record", "with"], ignore: ["record", "with"] }
+const USED: Record<RecordAction, string[]> = { create: ["fields", "body", "key", "where"], update: ["record", "fields", "body", "add"], get: ["record", "required"], find: ["where", "sort", "limit"], delete: ["record"], note: ["record", "text"], duplicates: ["limit"], merge: ["record", "with"], ignore: ["record", "with"] }
 
 const literal = (value: Json) => !JSON.stringify(value).includes("{{")
 
@@ -75,6 +75,7 @@ export function parseRecordNode(ctx: NodeContext, reader: Reader, base: NodeBase
     }
     if (USED[action].includes("with") && reader.get("with") === undefined) problems.error(at(path, "with"), `\`${action}\` needs \`with\`, the id of the other record`)
     if (USED[action].includes("record") && reader.get("record") === undefined) problems.error(at(path, "record"), `\`${action}\` needs \`record\`, the id of the record such as INV-1`)
+    if (action === "create" && where !== undefined && key === undefined) problems.error(at(path, "where"), "`create` does not use \"where\" without `key`: it says which records with that key may be taken")
     if (action === "note") {
       if (reader.get("text") === undefined) problems.error(at(path, "text"), "`note` needs `text`, what the note says")
       else if (text !== undefined && !text.trim()) problems.error(at(path, "text"), "is empty")

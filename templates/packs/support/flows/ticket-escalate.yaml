@@ -1,6 +1,6 @@
 version: 1
 title: Escalate late tickets
-description: Mark the new tickets that are past their reply date as escalated and tell a person. Nothing is sent to customers.
+description: In working hours, mark the new tickets that are past their reply time as escalated and tell a person. Nothing is sent to customers.
 triggers:
   - { type: schedule, every: 1h }
 nodes:
@@ -8,7 +8,9 @@ nodes:
     type: record
     action: find
     kind: ticket
-    where: "record.status == 'new' && record.reply_by && record.reply_by < today()"
+    # One hour on and back is now only inside working hours: outside them nobody is woken. A plain date, as older
+    # tickets hold, is late when its day is over.
+    where: "record.status == 'new' && record.reply_by && add_workhours(add_workhours(now(), 1), -1) == now() && (len(record.reply_by) == 10 ? record.reply_by < today() : workhours_between(record.reply_by, now()) > 0)"
     sort: reply_by
   escalate:
     type: record
@@ -20,8 +22,8 @@ nodes:
   tell:
     type: human
     prompt: |
-      Past their reply date and now escalated:
-      {{ lines(nodes.late.output, '- {id}: {title} (due {fields.reply_by:date})') }}
+      Past their reply time and now escalated:
+      {{ lines(nodes.late.output, '- {id}: {title} (due {fields.reply_by:time})') }}
     options:
       - { id: seen, label: Seen }
 edges:

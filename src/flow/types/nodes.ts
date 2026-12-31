@@ -157,7 +157,7 @@ export type ScriptNode = NodeBase & {
   sandbox: boolean
 }
 
-export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string; /** Fields that must be filled in to choose it. */ requires?: string[]; /** How many different people have to choose it. */ approvals?: number }
+export type HumanOption = { id: string; label: string; description?: string; recommended?: boolean; /** Expression. The option is offered only when it is truthy; a request never carries it. */ when?: string; /** Fields that must be filled in to choose it. */ requires?: string[]; /** How many different people have to choose it. */ approvals?: number; /** While the config names no people, the one owner is enough; a request never carries it. */ alone?: boolean }
 export type HumanNode = NodeBase & {
   type: "human"
   prompt: string
@@ -227,7 +227,7 @@ export type WaitFiles = { paths: string[]; when?: string }
 export type WaitFor = { record: WaitRecord } | { check: WaitCheck } | { files: WaitFiles }
 /** Exactly one of `duration_ms`, `until` (a template giving a date or datetime) and `for`. With `for` the output is {arrived, record | result | file}. */
 export type WaitNode = NodeBase & { type: "wait"; duration_ms?: number; until?: string; for?: WaitFor; /** With `for`: a duration or a date, after which the run goes on with `arrived: false`. */ up_to?: string }
-export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; url: string; query: Record<string, Json>; headers: Record<string, string>; body?: Json; /** Sent as a form (`multipart/form-data`) with the fields of `body`: by field, what `attach` may name. */ files?: Record<string, Json>; /** One file as the whole body. */ body_file?: string; output_as: "json" | "text" | "file"; output?: OutputSchema; ok_status?: number[] }
+export type HttpNode = NodeBase & { type: "http"; connection?: string; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE"; url: string; query: Record<string, Json>; headers: Record<string, string>; body?: Json; /** Sent as a form (`multipart/form-data`) with the fields of `body`: by field, what `attach` may name. */ files?: Record<string, Json>; /** One file as the whole body. */ body_file?: string; output_as: "json" | "text" | "file"; output?: OutputSchema; ok_status?: number[]; /** A list in pages: `body` is then the joined list. */ pages?: { items: string; next?: string; query?: Record<string, string>; max: number } }
 /** Calls one tool of an MCP server. */
 export type ToolNode = NodeBase & { type: "tool"; connection: string; tool: string; arguments: Record<string, Json>; /** Left out: the server's readOnlyHint decides, else it is a write. */ effect?: "read" | "write"; output?: OutputSchema }
 export type RecordAction = "create" | "update" | "get" | "find" | "delete" | "note" | "duplicates" | "merge" | "ignore"

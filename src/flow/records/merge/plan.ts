@@ -67,7 +67,7 @@ export function planOf(root: string, both: Pair): MergePlanPayload {
     gone: { id: gone.id, title: gone.title },
     fields: rows(both),
     links: backlinks(root, kinds, def.name, gone.id).filter((l) => l.id !== gone.id && l.id !== keep.id).map(({ id, kind, field }) => ({ id, kind, field })),
-    history: readLog(root, def.name, gone.id).entries.filter((e) => e.type !== "created").length,
+    history: readLog(root, def.name, gone.id).entries.filter((e) => e.type !== "created" && e.type !== "joined").length,
   }
   const agreed = [keep.hash, gone.hash, plan.fields, plan.links, plan.history]
   return { ...plan, plan: createHash("sha256").update(JSON.stringify(agreed)).digest("hex") }

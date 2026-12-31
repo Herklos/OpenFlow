@@ -1,6 +1,6 @@
 version: 1
 title: Triage a ticket
-description: Record a customer message as a ticket with a category, a priority and a date to reply by, then draft the reply for a person to approve.
+description: Record a customer message as a ticket with a category, a priority and a time to reply by, then draft the reply for a person to approve.
 inputs:
   message: { type: string, title: What the customer wrote, format: multiline, required: true, personal: true }
   customer: { type: string, title: Customer name, default: "", personal: true }
@@ -24,6 +24,10 @@ nodes:
         category: { type: string, enum: [question, bug, refund, billing, other] }
         priority: { type: string, enum: [normal, low, high, urgent] }
         summary: { type: string }
+  due:
+    type: flow
+    flow: ticket-due
+    inputs: { priority: "{{ nodes.sort.output.priority }}" }
   save:
     type: record
     action: create
@@ -36,14 +40,14 @@ nodes:
       category: "{{ nodes.sort.output.category }}"
       priority: "{{ nodes.sort.output.priority }}"
       summary: "{{ nodes.sort.output.summary }}"
-      reply_by: "{{ add_workdays(today(), nodes.sort.output.priority == 'urgent' ? 0 : nodes.sort.output.priority == 'high' ? 1 : nodes.sort.output.priority == 'low' ? 5 : 2) }}"
+      reply_by: "{{ nodes.due.output.reply_by }}"
     body: "{{ inputs.message }}"
   reply:
     type: flow
     flow: ticket-reply
     inputs: { ticket: "{{ nodes.save.output.id }}" }
 edges:
-  - sort -> save -> reply
+  - sort -> due -> save -> reply
 outputs:
   ticket: nodes.save.output.id
   priority: nodes.sort.output.priority

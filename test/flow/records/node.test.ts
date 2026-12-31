@@ -5,9 +5,9 @@ import { join } from "node:path"
 import { describe, test } from "node:test"
 import { loadConfig, loadFlows } from "../../../src/flow/def/index.ts"
 import { loadKinds } from "../../../src/flow/records/kinds.ts"
-import { logPath, readLog } from "../../../src/flow/records/log.ts"
+import { historyOf, logPath, readLog } from "../../../src/flow/records/log.ts"
 import { listRecords } from "../../../src/flow/records/store.ts"
-import { addNote, addToRecord } from "../../../src/flow/records/write.ts"
+import { addNote, addToRecord, updateRecord, upsertRecord } from "../../../src/flow/records/write.ts"
 import { readEvents, readRun, verifyRun } from "../../../src/flow/run/index.ts"
 import { testFlow, validFlows } from "../../../src/flow/testing/index.ts"
 import { finished, start } from "../run/helpers.ts"
@@ -272,5 +272,58 @@ outputs: { created: "pluck(nodes.save.output, 'created')" }
     const engine = await p.engine()
     const run = await finished(engine, await start(engine, "g"))
     assert.match(JSON.stringify(run), /key \\+"supplier\\+" is empty/)
+  })
+})
+
+describe("record create with a key and where", () => {
+  const ALERT = `version: 1
+inputs: { text: { type: string } }
+nodes:
+  save:
+    type: record
+    action: create
+    kind: invoice
+    key: supplier
+    where: record.status != 'paid'
+    fields: { title: "{{ inputs.text }}", supplier: "{{ gist(inputs.text) }}" }
+outputs: { id: nodes.save.output.id, created: nodes.save.output.created }
+`
+  const closed = "---\ntitle: Old\nstatus: paid\nfields:\n  supplier: disk full on db-1\n---\n"
+
+  test("leaves a closed record alone, and two runs at the same moment make one record", async () => {
+    const p = records({ f: ALERT })
+    p.write(".flows/records/invoice/INV-1.md", closed)
+    const engine = await p.engine()
+    const ids = await Promise.all(["Disk 91% full on db-1", "Disk 94% full on DB-1"].map((text) => start(engine, "f", { text })))
+    const done = await Promise.all(ids.map((id) => finished(engine, id)))
+    assert.deepEqual(done.map((run) => run.outputs!.id), ["INV-2", "INV-2"], JSON.stringify(done[0]!.error))
+    assert.deepEqual(done.map((run) => run.outputs!.created).sort(), [false, true])
+    assert.equal(readFileSync(join(p.root, ".flows/records/invoice/INV-1.md"), "utf8"), closed)
+  })
+
+  test("a node run again takes what it made or joined, also when that no longer fits", () => {
+    const p = records()
+    const only = { where: "record.status != 'paid' && item == 1", scope: { item: 1 } }
+    const save = (run: string, visit = 1, via?: string) => upsertRecord(p.writer(), "invoice", "supplier", { fields: { title: "t", supplier: "a" } }, { run, node: "save", visit, ...(via ? { via } : {}) }, 1, only)
+    const close = (id: string) => updateRecord(p.writer(), "invoice", id, { status: "paid" })
+    assert.deepEqual([save("r1").record.id, save("r2", 1, "parent/call.@1").record.id], ["INV-1", "INV-1"])
+    close("INV-1")
+    assert.equal(save("r1").record.id, "INV-1", "made, run again after a crash")
+    // A retry of the parent calls a new run, which has the same way to it.
+    assert.deepEqual([save("r3", 1, "parent/call.@1").record.id, save("r3", 1, "parent/call.@1").created], ["INV-1", false])
+    assert.equal(save("r4").record.id, "INV-2")
+    assert.equal(save("r5").record.id, "INV-2")
+    close("INV-2")
+    assert.equal(save("r5", 2).record.id, "INV-2", "joined, run again by retry")
+    assert.equal(listRecords(p.root, "invoice").records.length, 2)
+    assert.doesNotMatch(JSON.stringify(historyOf(listRecords(p.root, "invoice").records[0]!, readLog(p.root, "invoice", "INV-1").entries)), /joined/)
+    assert.equal(readLog(p.root, "invoice", "INV-1").problems.length, 0)
+  })
+
+  test("`where` needs `key`, and is checked as that of `find`", () => {
+    const p = records({ f: ALERT.replace("    key: supplier\n", ""), g: ALERT.replace("record.status", "record.stauts") })
+    const said = (name: string) => loadFlows(p.root, loadConfig(p.root).config).find((f) => f.name === name)!.problems.map((x) => `${x.path}: ${x.message}`).join()
+    assert.match(said("f"), /nodes\.save\.where: `create` does not use "where" without `key`/)
+    assert.match(said("g"), /no field "stauts" in invoice, did you mean "status"/)
   })
 })

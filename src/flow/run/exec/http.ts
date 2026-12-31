@@ -16,6 +16,7 @@ import { nodeDir } from "../journal.ts"
 import { textOf, type Scope } from "../scope.ts"
 import { keepFile, namedFile, safeName } from "./kept.ts"
 import { fail, messageOf, type Outcome } from "./outcome.ts"
+import { runPages, type Page } from "./pages/run.ts"
 
 export type ConnectJob<Node> = {
   root: string
@@ -130,10 +131,10 @@ function parseBody(job: ConnectJob<HttpNode>, response: Response, bytes: Buffer)
   }
 }
 
-async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (line: string) => void): Promise<Outcome> {
+async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (line: string) => void, page?: Page): Promise<Outcome> {
   const { node } = job
   const write = isWrite(node)
-  const ready = prepare(job)
+  const ready = page?.ready ?? prepare(job)
   const { url, headers, connection } = ready
   const { body, said } = upload(job, ready)
   const timeoutMs = node.timeout_ms ?? connection?.timeout_ms ?? DEFAULT_TIMEOUT
@@ -170,6 +171,7 @@ async function exchange(job: ConnectJob<HttpNode>, signal: AbortSignal, log: (li
     if (after !== undefined) outcome.error!.retry_after_ms = after
     return { ...outcome, output: output(parsed) }
   }
+  if (page) return page.took(response.status, reply, parseBody(job, response, bytes), opened.url, bytes.length)
   const read = node.method === "HEAD" ? null : node.output_as === "file" ? undefined : parseBody(job, response, bytes)
   const file = read === undefined ? keepFile(job, fileName(response, opened.url), response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream", bytes) : undefined
   if (file && node.output_as !== "file") log(`the answer is no text: kept as ${file.value.path}`)
@@ -194,6 +196,7 @@ export async function runHttp(job: ConnectJob<HttpNode>, signal: AbortSignal): P
   let sent = false
   const log = logger(job)
   try {
+    if (job.node.pages) return await runPages(job, prepare(job), (page) => exchange(job, signal, log, page))
     return await exchange({ ...job, sending: () => { job.sending(); sent = true } }, signal, log)
   } catch (e) {
     log(messageOf(e))

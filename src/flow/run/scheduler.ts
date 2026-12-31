@@ -140,7 +140,8 @@ export function plan(fold: Fold, world: World): Plan {
       // Neither the person's turn nor the agent's: ask the person.
       if (node.type === "chat" && ((unit.state === "running" && !unit.request && !talk?.replying) || spent(node, unit))) return give({ t: "chat_wait", ...at })
       if (unit.state === "running") {
-        if (node.timeout_ms !== undefined && unit.request?.kind !== "tool" && !unit.request?.picking && (node.type !== "chat" || talk?.replying)) {
+        // Under `pages` the timeout is that of each request, and `max` bounds how many there are.
+        if (node.timeout_ms !== undefined && !(node.type === "http" && node.pages) && unit.request?.kind !== "tool" && !unit.request?.picking && (node.type !== "chat" || talk?.replying)) {
           const deadline = Date.parse(unit.started_at!) + node.timeout_ms + (unit.waited ?? 0)
           if (deadline <= world.now) return give({ t: "fail_unit", ...at, error: { code: "timeout", message: `timed out after ${node.timeout_ms} ms` } })
           wake(deadline)

@@ -2,12 +2,12 @@ version: 1
 title: Support
 description: Tickets, replies and help pages. A person approves every message to a customer.
 color: "#7c3aed"
-flows: [ticket-mail, ticket-followup, ticket-triage, ticket-reply, ticket-escalate, help-pages, help-page]
+flows: [ticket-mail, ticket-followup, ticket-due, ticket-triage, ticket-reply, ticket-escalate, help-pages, help-page]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: tickets } ] }
   - { id: tickets, type: records, title: Tickets, kind: ticket, view: board }
   - { id: new, type: form, title: New ticket, flow: ticket-triage, submit: Triage it }
   - { id: needs, type: needs }
-  - { id: dates, type: records, title: Reply dates, kind: ticket, view: calendar, date_field: reply_by, where: "record.status == 'new'" }
+  - { id: dates, type: records, title: Reply times, kind: ticket, view: calendar, date_field: reply_by, where: "record.status == 'new'" }
   - { id: help, type: records, title: Help pages, kind: help-page, view: board }
   - { id: runs, type: calendar }
