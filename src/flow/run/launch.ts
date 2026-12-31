@@ -1,7 +1,7 @@
 // Starts one attempt of one node: journals it, then does the work.
 import { resolve } from "node:path"
 import { isDeepStrictEqual } from "node:util"
-import { authorsOf, levelOf } from "../catalog/independence.ts"
+import { authorsOf, ignoresModel, levelOf, sameProgram, withoutUnused } from "../catalog/independence.ts"
 import { ConnectError } from "../connect/error.ts"
 import { describe } from "../waits/look.ts"
 import { placeOf } from "../dry/place.ts"
@@ -95,7 +95,7 @@ export function launch(host: Host, live: Live, declared: FlowNode, index?: numbe
   if (node.type === "chat") return launchChat(host, live, node, at, scope)
   const model = node.type === "agent" ? node.model ?? config.providers[node.provider]?.model : undefined
   const item = index === undefined ? undefined : meta.items?.[index]
-  host.emit(live, "attempt_started", { ...at, model, worktree, ...(item === undefined ? {} : { item }) })
+  host.emit(live, "attempt_started", { ...at, model, ...(node.type === "agent" && ignoresModel(config, node.provider) ? { model_unused: true } : {}), worktree, ...(item === undefined ? {} : { item }) })
   const stubbed = host.options.stub?.(node, at, scope)
   if (stubbed) return finishAttempt(host, live, at, stubbed)
   const instead = host.options.dry?.instead(node, scope, placeOf(host, live, at))
@@ -191,13 +191,16 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
   const provider = providers.get(node.provider)
   if (!provider) return finishAttempt(host, live, at, fail("unknown_provider", `no provider "${node.provider}"`, false))
   const stopped = live.fold.nodes[node.id]!.units[unitKey(at.index)]?.stopped
+  const level = levelOf(node, config)
+  const alike = (id: string) => run.def.nodes.some((n) => n.id === id && n.type === "agent" && n.provider === node.provider)
   const job = {
     root, config, node, ...where, attempt: at.attempt, provider, skillText,
     used: () => host.used(), resume: stopped && { doing: stopped.doing },
     appendix, refusal: (model: string) => host.refusal(live, node, model),
     title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree,
     session: stopped ? (resumes(config, node.provider) ? stopped.session : undefined) : node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
-    others: Object.fromEntries(node.independent_of.map((id) => [id, authorsOf(run.nodes[id], levelOf(node, config))])),
+    others: Object.fromEntries(node.independent_of.map((id) => [id, authorsOf(alike(id) ? withoutUnused(run.nodes[id]) : run.nodes[id], level)])),
+    same_program: Object.fromEntries(node.independent_of.filter(alike).map((id) => [id, sameProgram(level, node.provider, id, run.nodes[id], live.fold.nodes[id]?.units ?? {}, config)])),
   }
   start((signal) => runAgent({ ...job, journal: journalHooks(host, live, at, signal) }, signal))
 }

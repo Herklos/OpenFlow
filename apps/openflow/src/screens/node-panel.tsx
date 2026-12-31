@@ -8,6 +8,7 @@ import { Proposals } from "../forms/proposals"
 import { Talk } from "../forms/talk"
 import { ResendDialog } from "../forms/resend-dialog"
 import { elapsed, plural, usageText } from "../model/format.ts"
+import { modelUnknown } from "../../../../src/flow/run/proposals/words.ts"
 import { needItem, nodeDetail, TYPE_NAMES } from "../model/node-text.ts"
 import { canRetryFrom } from "../model/status.ts"
 import { runKey } from "../model/stream.ts"
@@ -62,7 +63,7 @@ export function NodePanel({ run, node, state, at, events }: { events: FlowEvent[
   const files = filesOf(run, node.id)
   const facts: [string, string, boolean][] = [
     ["Type", TYPE_NAMES[node.type], false],
-    [node.type === "human" ? "" : does, node.type === "human" ? "" : secret ? `${proposals.length || "Several"} proposals` : nodeDetail(node, model), command],
+    [node.type === "human" ? "" : does, node.type === "human" ? "" : secret ? `${proposals.length || "Several"} proposals` : nodeDetail(node, model, modelUnknown(state)), command],
     ["Visit", state.visit > 1 ? String(state.visit) : "", false],
     ["Time", elapsed(state.started_at, state.ended_at, now), false],
     ["Usage", Object.values(usage).some(Boolean) ? usageText(usage) : "", false],

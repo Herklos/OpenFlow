@@ -30,7 +30,7 @@ export type Unit = {
   child?: string
   childWaiting?: boolean
   /** This attempt let a write leave: it is never made again without a person or a new run. */
-  sent?: boolean
+  sent?: boolean; /** Its last attempt ran on a command without `{model}`. A kept item carries this along, though not its attempt. */ model_unused?: true
   artifacts?: Artifact[]
   /** The reminder of its question went out. */
   reminded?: boolean
@@ -287,8 +287,8 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     fold.forced = fold.forced.filter((id) => id !== node.id)
   } else if (event.type === "attempt_started" && node && meta && current) {
     const next: Unit = unit ?? { index: d.index, state: "running", attempts: 0, failures: 0 }
-    const attempt: Attempt = { n: d.attempt, ...(d.index === undefined ? {} : { index: d.index as number }), started_at: ts, status: "running", model: d.model }
-    Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false, sent: false, waited: 0 })
+    const attempt: Attempt = { n: d.attempt, ...(d.index === undefined ? {} : { index: d.index as number }), started_at: ts, status: "running", model: d.model, ...(d.model_unused ? { model_unused: true as const } : {}) }
+    Object.assign(next, { state: "running", attempts: d.attempt, attempt, started_at: ts, ended_at: undefined, error: undefined, child: undefined, childWaiting: false, sent: false, waited: 0, model_unused: attempt.model_unused })
     meta.units[unitKey(d.index)] = next
     delete meta.held
     node.attempts.push(attempt)

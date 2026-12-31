@@ -11,6 +11,7 @@ import { gatewayHooks } from "./gateway/hooks.ts"
 import { shellHooks } from "./gateway/shell.ts"
 import { newId, writeGesture } from "./host/inbox.ts"
 import { listRuns, readRun } from "./run/index.ts"
+import { modelUnknown } from "./run/proposals/words.ts"
 import type { RunState } from "./types.ts"
 import { createRunIndex } from "./web/runs.ts"
 
@@ -79,7 +80,7 @@ export default {
           const run = findRun(root, i.run)
           return {
             ...brief(run), inputs: run.inputs, outputs: run.outputs, error: run.error, usage: run.usage, usage_total: createRunIndex(root).list().find((r) => r.id === run.id)?.usage_total, needs: needs(run),
-            nodes: Object.values(run.nodes).map((n) => ({ id: n.id, status: n.status, visit: n.visit, error: n.error, output: n.output, model: n.model, items: n.items, children: n.children.length ? n.children : undefined })),
+            nodes: Object.values(run.nodes).map((n) => ({ id: n.id, status: n.status, visit: n.visit, error: n.error, output: n.output, model: modelUnknown(n) ? undefined : n.model, items: n.items, children: n.children.length ? n.children : undefined })),
           }
         },
       },

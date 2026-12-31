@@ -41,7 +41,7 @@ export function Attempts({ node, state, flow, now, past }: { node: FlowNode; sta
               <span>Attempt {a.n}</span>
               {cutByCap(a.error?.code) ? <Status status="paused" label="Stopped at a cap" /> : <Status status={a.status} />}
               <span className="time">{facts.filter(Boolean).join(", ")}</span>
-              {models.size > 1 && a.model ? <span className="why">{a.model}</span> : null}
+              {models.size > 1 && a.model && !a.model_unused ? <span className="why">{a.model}</span> : null}
               {told ? <span className="why">{errorHelp(a.error!, flow)?.say ?? a.error!.message}</span> : null}
             </li>
           )

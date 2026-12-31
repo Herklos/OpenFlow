@@ -45,6 +45,39 @@ export function sameModel(a: string, b: string): boolean {
   return x.name === y.name || (x.open && covers(x.name, y.name)) || (y.open && covers(y.name, x.name))
 }
 
+/** A command without `{model}` runs the same program whatever `model:` says, so the name tells nothing of what answered. */
+export function ignoresModel(config: FlowsConfig, provider: string): boolean {
+  const found = config.providers[provider]
+  return found?.type === "command" && !found.command.some((arg) => arg.includes("{model}"))
+}
+
+export const refusal = (level: Level) => (level === "maker" ? "same_family" : "same_model")
+
+/** Whether any of the work a node now stands for came from a command that was not told its model. `units` are those of its last visit, kept items included. */
+function writtenUnnamed(state: NodeState | undefined, units: Record<string, { model_unused?: true }>): boolean {
+  if (!state) return false
+  const picked = state.proposals?.find((p) => p.picked)
+  if (picked) return !!units[String(picked.index)]?.model_unused
+  const now = Object.values(units)
+  if (now.length) return now.some((unit) => unit.model_unused)
+  // Sent back and then skipped: what it wrote last still stands.
+  return [...new Map(state.attempts.map((a) => [a.index, a])).values()].some((a) => a.model_unused)
+}
+
+/** Why a review may not judge the node `id` when both run on `provider` and a model named there was not passed on. Undefined: the names are judged. */
+export function sameProgram(level: Level, provider: string, id: string, state: NodeState | undefined, units: Record<string, { model_unused?: true }>, config: FlowsConfig): Verdict["refused"] {
+  if (ignoresModel(config, provider)) {
+    return { code: refusal(level), message: `this step and "${id}" both run on "${provider}", whose command has no {model}: it is the same program whatever model is named. Put {model} in the command, or use another provider for one of them` }
+  }
+  // The command may have been given its {model} since.
+  if (!writtenUnnamed(state, units)) return
+  const again = state?.items ? `run every item of "${id}" again (retry <run> ${id} --all)` : `run "${id}" again (retry <run> ${id})`
+  return { code: refusal(level), message: `"${id}" ran on "${provider}" when its command had no {model}, so which model answered is not known: ${again}, or use another provider for this step` }
+}
+
+/** The author as a review on the same provider sees it: a name that its command was not told says nothing of who wrote the work. */
+export const withoutUnused = (state: NodeState | undefined): NodeState | undefined => state && { ...state, attempts: state.attempts.filter((a) => !a.model_unused) }
+
 export type Verdict = {
   refused?: { code: "same_family" | "same_model"; message: string }
   /** Accepted only because the level is `model`. */

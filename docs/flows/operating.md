@@ -96,4 +96,4 @@ The web page reads and changes `quiet`, the digest entries, `knowledge` and `cal
 - `loops` counts loop edges taken.
 - `first pass` is over runs in which a node with `independent_of` reached its first result: the share where each such node succeeded and took no loop edge then.
 - A node row has `runs` (runs that started it), `visits`, `attempts`, `failed` attempts, median and p90 duration of succeeded and failed attempts, waiting and cost. A `flow` node has no cost of its own; it is in the rows of the child flow.
-- A model row counts the attempts of agent nodes by the model they used; `(provider default)` when none is known.
+- A model row counts the attempts of agent nodes by the model they used; `(provider default)` when none is known, as for a command without `{model}`.
