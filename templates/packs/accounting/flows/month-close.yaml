@@ -1,0 +1,54 @@
+version: 1
+title: Start a month close
+description: Make the close of a month with one task for each close step, on the first of the next month. A second start adds nothing.
+inputs:
+  month: { type: string, title: Month, description: "YYYY-MM; empty means last month", default: "" }
+one_at_a_time: month-close
+triggers:
+  - { type: schedule, cron: "0 7 1 * *" }
+nodes:
+  period:
+    type: set
+    values:
+      month: "{{ or(inputs.month, slice(add_months(today(), -1), 0, 7)) }}"
+  have: { type: record, action: find, kind: month-close, where: "record.month == nodes.period.output.month" }
+  # The last day of the month: the due days count from it.
+  end:
+    type: set
+    values: { day: "{{ add_days(add_months(nodes.period.output.month + '-01', 1), -1) }}" }
+  steps: { type: record, action: find, kind: close-step, where: "record.status == 'active'", sort: workday, limit: 200 }
+  make:
+    type: record
+    action: create
+    kind: month-close
+    fields:
+      title: "Month close {{ nodes.period.output.month }}"
+      month: "{{ nodes.period.output.month }}"
+  own:
+    type: record
+    action: create
+    kind: close-task
+    for_each: { items: nodes.steps.output }
+    fields:
+      title: "{{ item.title }}"
+      close: "{{ nodes.make.output.id }}"
+      owner: "{{ item.fields.owner }}"
+      due: "{{ item.fields.workday ? add_workdays(nodes.end.output.day, item.fields.workday) : '' }}"
+  usual:
+    type: record
+    action: create
+    kind: close-task
+    for_each:
+      items: "['Bank accounts matched with the books', 'Supplier invoices all in', 'Sales invoices all sent', 'Expense claims in', 'Salaries and taxes booked', 'Stock or work in progress looked at', 'Figures compared with the month before']"
+    fields:
+      title: "{{ item }}"
+      close: "{{ nodes.make.output.id }}"
+      due: "{{ add_workdays(nodes.end.output.day, 5) }}"
+edges:
+  - period -> have
+  - { from: have, to: end, when: "len(output) == 0" }
+  - end -> steps -> make
+  - { from: make, to: own, when: "len(nodes.steps.output) > 0" }
+  - { from: make, to: usual, when: "len(nodes.steps.output) == 0" }
+outputs:
+  close: or(nodes.make.output.id, nodes.have.output[0].id)

@@ -1,0 +1,12 @@
+version: 1
+title: Month closes
+prefix: CLOS
+statuses:
+  - { id: open }
+  - { id: closed, done: true }
+fields:
+  month: { type: string, title: Month, description: YYYY-MM }
+  closed_on: { type: string, title: Closed on, format: date }
+  closed_by: { type: string, title: Closed by }
+  note: { type: string, format: multiline }
+  asked_for: { type: string, title: Asked for, description: The tasks as they were when closing was last asked about }

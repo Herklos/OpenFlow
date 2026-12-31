@@ -1,0 +1,10 @@
+# Your own list of what a month close takes. With none, month-close has a short list of its own.
+version: 1
+title: Close steps
+prefix: CSTP
+statuses:
+  - { id: active }
+  - { id: retired, done: true }
+fields:
+  owner: { type: string }
+  workday: { type: number, title: "Due, working days after the month's end" }

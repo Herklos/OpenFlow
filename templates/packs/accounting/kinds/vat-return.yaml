@@ -1,0 +1,19 @@
+version: 1
+title: VAT returns
+prefix: VRET
+keep_for: 3650d   # set what your law asks you to keep
+statuses:
+  - { id: draft }
+  - { id: filed, done: true }
+fields:
+  scheme: { type: link, kind: vat-scheme }
+  from: { type: string, format: date }
+  to: { type: string, format: date }
+  sales_vat: { type: number, title: VAT on sales, format: money, unit: EUR, unit_from: currency }
+  purchase_vat: { type: number, title: VAT on purchases, format: money, unit: EUR, unit_from: currency }
+  to_pay: { type: number, title: "To pay (negative: to get back)", format: money, unit: EUR, unit_from: currency }
+  currency: { type: string }
+  deadline: { type: string, title: File by, format: date, deadline: true }
+  filed_on: { type: string, title: Filed on, format: date }
+  reference: { type: string }
+  period_of: { type: string, title: Period of }
