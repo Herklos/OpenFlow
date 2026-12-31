@@ -71,8 +71,9 @@ export function statusTitle(kind: KindDef, id: string): string {
 /** The kind's order, finished ones last. */
 export const orderedStatuses = (kind: KindDef) => [...kind.statuses].sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)))
 
+/** The link a tree hangs on. One to many records is no parent: a task waits for several others. */
 export const selfLink = (kind: KindDef): string | undefined => {
-  const own = Object.entries(kind.fields).filter(([, spec]) => isLink(spec) && spec.kind === kind.name).map(([name]) => name)
+  const own = Object.entries(kind.fields).filter(([, spec]) => isLink(spec) && !spec.many && spec.kind === kind.name).map(([name]) => name)
   return own.includes("parent") ? "parent" : own[0]
 }
 

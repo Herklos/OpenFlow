@@ -54,6 +54,12 @@ test("the calendar places records by their date and counts the rest", () => {
   assert.deepEqual(defaultColumns(kind), ["parent", "size", "due", "urgent"])
 })
 
+test("a tree is offered for a link to one parent, not for one that takes several", () => {
+  const link = { type: "link", kind: "task" } as const
+  assert.equal(selfLink({ ...kind, fields: { needs: { ...link, many: true } } }), undefined)
+  assert.equal(selfLink({ ...kind, fields: { needs: { ...link, many: true }, under: link } }), "under")
+})
+
 test("a new record needs a title, and a save sends only what changed", () => {
   assert.equal(createGesture(kind, startDraft(kind)).errors.title, "Required")
   const made = createGesture(kind, { ...startDraft(kind), title: " New ", links: { parent: ["A"] }, values: { size: "3" } })
