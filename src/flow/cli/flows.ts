@@ -15,6 +15,7 @@ import { roleFile } from "../roles/load.ts"
 import { listRuns } from "../run/index.ts"
 import { runIds } from "../run/read.ts"
 import { costText, flowCosts } from "../stats/cost.ts"
+import { durationText, flowDurations } from "../stats/duration.ts"
 import { cronWords } from "../host/cron-words.ts"
 import { summaries } from "../web/reads.ts"
 import { createRunIndex } from "../web/runs.ts"
@@ -92,6 +93,7 @@ export const list: Command = (context, argv) => {
   if (!flows.length) context.out("no flows in .flows/flows/")
   const runs = listRuns(root)
   const costs = flowCosts(runs)
+  const durations = flowDurations(root, runs)
   for (const flow of flows) {
     const bad = problemsOf(root, flow).some((p) => p.severity === "error")
     const about = bad ? "invalid: see openflow validate" : `${flow.def!.nodes.length} node${flow.def!.nodes.length === 1 ? "" : "s"}  ${oneLine(flow.def!.title ?? "")}`
@@ -100,11 +102,13 @@ export const list: Command = (context, argv) => {
     const triggers = (flow.def?.triggers ?? []).map(triggerText)
     const last = runs.find((run) => run.flow === flow.name)
     const cost = costs.get(flow.name)
+    const duration = durations.get(flow.name)
     const more = [
       needed.length ? `requires: ${needed.join(", ")}` : "",
       triggers.length ? `triggers: ${triggers.join(", ")}` : "",
       last ? `last: ${last.id} ${last.status}, ${span(Date.now() - Date.parse(last.created_at))} ago` : "",
       cost ? costText(cost) : "",
+      duration ? durationText(duration) : "",
     ].filter(Boolean)
     if (more.length) context.out(`${" ".repeat(21)}${more.join("  ")}`)
   }
@@ -152,9 +156,11 @@ export const show: Command = (context, argv) => {
   const flow = pickFlow(flows, ref)
   if (!flow.def) throw new CliError(`${flow.name} is invalid: openflow validate ${flow.name}`)
   const def = flow.def
-  const cost = flowCosts(listRuns(root)).get(flow.name)
+  const runs = listRuns(root)
+  const cost = flowCosts(runs).get(flow.name)
+  const duration = flowDurations(root, runs).get(flow.name)
   if (args.flag("json")) {
-    context.out(JSON.stringify({ flow, ...(cost ? { cost } : {}) }, null, 2))
+    context.out(JSON.stringify({ flow, ...(cost ? { cost } : {}), ...(duration ? { duration } : {}) }, null, 2))
     return 0
   }
   if (args.flag("mermaid")) {
@@ -163,6 +169,7 @@ export const show: Command = (context, argv) => {
   }
   context.out(`${def.name}${def.title ? `: ${oneLine(def.title)}` : ""}`)
   if (cost) context.out(`cost: ${costText(cost)}`)
+  if (duration) context.out(`time: ${durationText(duration)}, without waiting for people`)
   const inputs = Object.entries(def.inputs)
   if (inputs.length) context.out(`inputs: ${inputs.map(([k, v]) => `${k} (${v.type}${v.required ? ", required" : ""})`).join(", ")}`)
   if (def.triggers.length) context.out(`triggers: ${def.triggers.map(triggerText).join(", ")}`)

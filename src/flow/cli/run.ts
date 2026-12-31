@@ -13,6 +13,7 @@ import { hostStatus } from "../host/index.ts"
 import { gestureResult, newId, sendGesture } from "../host/inbox.ts"
 import { listRuns } from "../run/read.ts"
 import { costText, flowCosts } from "../stats/cost.ts"
+import { durationText, flowDurations } from "../stats/duration.ts"
 import type { FlowDef, Gesture, InputSpec, Json, LoadedFlow } from "../types.ts"
 import { runDry } from "./ops/dry.ts"
 import { CliError, formatNote, formatProblem, oneLine, pairs, parse, pickFlow, projectConfig, projectRoot, QUEUED, runningRoot, USAGE, type Command, type Context } from "./common.ts"
@@ -102,8 +103,11 @@ export const run: Command = async (context, argv) => {
     for (const note of independenceNotes(root, config, each)) context.err(formatNote(each.file, note))
   }
 
-  const cost = flowCosts(listRuns(root)).get(name)
+  const runs = listRuns(root)
+  const cost = flowCosts(runs).get(name)
   if (cost) context.err(`${name} costs ${costText(cost)}`)
+  const duration = flowDurations(root, runs).get(name)
+  if (duration) context.err(`${name} ${durationText(duration)}, without waiting for people`)
 
   if (args.flag("dry")) {
     if (args.flag("detach")) throw new CliError("--dry and --detach do not go together: the copy a dry run works in is removed when it ends")

@@ -5,7 +5,7 @@ import type { FlowPayload, FlowsPayload } from "../../../../src/flow/web/contrac
 import { useFlow } from "../api/live.tsx"
 import { useGesture } from "../api/use-gesture.ts"
 import { useResource } from "../api/use-resource.ts"
-import { costOf, costSentence } from "../data/cost.ts"
+import { costOf, costSentence, durationOf, durationSentence } from "../data/cost.ts"
 import { coerceForm, initialForm, untouched, type FormValues } from "../model/inputs.ts"
 import { Loading, LoadError } from "../ui/banner"
 import { Button } from "../ui/button"
@@ -18,7 +18,9 @@ import { InputsForm } from "./inputs-form"
 function RunForm({ def, given, onClose }: { def: FlowDef; given?: FormValues; onClose: () => void }) {
   const router = useRouter()
   const { blocked, client } = useFlow()
-  const cost = costOf(useResource<FlowsPayload>(client, "/flows", "").data?.flows.find((f) => f.name === def.name))
+  const listed = useResource<FlowsPayload>(client, "/flows", "").data?.flows.find((f) => f.name === def.name)
+  const cost = costOf(listed)
+  const took = durationOf(listed)
   const [values, setValues] = useState<FormValues>(() => ({ ...initialForm(def.inputs), ...given }))
   const [errors, setErrors] = useState<Record<string, string>>({})
   const change = (next: FormValues) => { setErrors((last) => untouched(last, values, next)); setValues(next) }
@@ -37,6 +39,7 @@ function RunForm({ def, given, onClose }: { def: FlowDef; given?: FormValues; on
       {Object.keys(def.inputs).length ? <InputsForm autoFocus specs={def.inputs} values={values} errors={errors} onChange={change} /> : <Text tone="ink2">This flow takes no inputs.</Text>}
       {error ? <Text size={13} tone="failed" alert>{error}</Text> : null}
       {cost ? <Text size={13} tone="ink2">{costSentence(cost)}</Text> : null}
+      {took ? <Text size={13} tone="ink2">{durationSentence(took)}</Text> : null}
       {blocked ? <Text size={13} tone="ink2">{blocked}</Text> : null}
       <Row justify="end">
         <Button kind="quiet" onPress={onClose}>Cancel</Button>
