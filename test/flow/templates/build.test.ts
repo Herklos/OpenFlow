@@ -180,3 +180,24 @@ test("build-task: no new change after a review comment or a note goes to stuck",
     assert.match(asked.find((a) => a.node === "stuck")!.prompt, /nothing after the work was sent back/)
   }
 })
+
+test("build-task: after a rejection, a check that failed for the computer's sake runs again on the unchanged work", async () => {
+  // The second review accepts, or rejects work that then comes back unchanged.
+  for (const rejections of [1, 9]) {
+    const project = repo()
+    const ran = join(project.base, "ran")
+    const { engine, fake } = await open(project, {
+      build: (request, call) => (call <= 2 ? changing(request, call) : "nothing to change"),
+      review: rejectFirst(rejections),
+    })
+    const overloaded = `${check} && echo ran >> '${ran}' && test "$(grep -c ran '${ran}')" != 2`
+    const { run, asked } = await drive(engine, "build-task", { task: task.task, check: overloaded }, rejections === 1 ? { approve: ["keep"] } : { stuck: ["stop"] })
+    succeeded(run)
+    assert.equal(project.read("../ran"), "ran\n".repeat(3))
+    assert.equal(fake.calls.filter((c) => c.node === "review").length, 2)
+    assert.equal(fake.calls.filter((c) => c.node === "build").length, rejections === 1 ? 3 : 4)
+    assert.equal(project.git("rev-list", "--count", `main..${run.outputs!.branch}`), "2")
+    assert.deepEqual(asked.map((a) => a.node), [rejections === 1 ? "approve" : "stuck"])
+    if (rejections > 1) assert.match(asked[0]!.prompt, /nothing after the work was sent back/)
+  }
+})

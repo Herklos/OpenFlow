@@ -54,6 +54,7 @@
 - `openflow talk` on a conversation that has ended prints it, where it refused; `openflow log` had the agent's side alone and now names it.
 - The development server of Expo uses `ws` 8.23.4, without the memory fault of GHSA-rx28-c24h-x234. It was never part of the built page.
 - What the agents of `build-task` are told and given: a later round names the commit that holds the earlier work and only the notes there are, the reviewer knows that the work is committed, and both find the packages installed in the main checkout, so that they can run the check. The worktree is made by a first step, `prepare`, so its branch is `flow/<run>/prepare`.
+- When the check of `build-task` failed for a reason that was the computer's, after a review or a person had sent earlier work back, a builder that rightly changed nothing ended the run at `stuck`. The check now runs again, within the limit of its loop. Work that a review or a person sent back and that comes back unchanged still goes to `stuck`.
 - The commits of `build-task` cut a long first line of the task at a word, and keep the whole line in the body.
 - The page offered a "Tree" for records that link to several others of their kind, such as the tasks one waits for, and put each under the first. It is for a link to a single parent.
 
