@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
-import { MANIFEST, pack, project } from "./helpers.ts"
+import { MANIFEST, pack, project } from "../helpers.ts"
 
 const CONTACT = ".flows/kinds/contact.yaml"
 

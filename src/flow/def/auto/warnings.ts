@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { cachedCatalog } from "../../catalog/cache.ts"
 import { familyWarnings, modelWarnings } from "../../catalog/check.ts"
 import { parseCron } from "../../host/cron.ts"
+import { peopleFields } from "../../people/may.ts"
 import type { LoadedFlow, Problem, ScriptNode } from "../../types.ts"
 import { locate } from "../check.ts"
 import { loadConfig } from "../config.ts"
@@ -20,7 +21,9 @@ export function problemsOf(root: string, flow: LoadedFlow, source?: string): Pro
   })
   const config = loadConfig(root).config
   const models = modelWarnings(root, config, flow, cachedCatalog(root), source)
-  return [...flow.problems, ...cron, ...models, ...familyWarnings(root, config, flow, source)]
+  const { problem } = peopleFields(config.people, flow.def?.inputs ?? {}, {})
+  const nobody: Problem[] = problem ? [{ path: `inputs.${problem.name}.default`, message: problem.message, severity: "warning", ...locate(source ?? readFileSync(join(root, flow.file), "utf8"))(`inputs.${problem.name}.default`) }] : []
+  return [...flow.problems, ...cron, ...nobody, ...models, ...familyWarnings(root, config, flow, source)]
 }
 
 const COMMITS = /\bgit\b[^\n]*?\s(commit|merge|push|rebase|cherry-pick)(\s|$)/

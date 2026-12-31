@@ -5,7 +5,7 @@ inputs:
   supplier: { type: string, title: Supplier, kind: supplier, required: true }
   account: { type: string, title: New bank account, description: Empty means the one now on the record, personal: true }
   source: { type: string, title: Where it came from, description: "Such as an invoice id or a file" }
-  by: { type: string, title: Entered by }
+  by: { type: string, title: Entered by, person: true }
 one_at_a_time: "{{ inputs.supplier }}"
 # Somebody typed or imported an account. What the flows of this pack write never fits `when`: they leave the account
 # equal to the checked one, or the supplier at `check` or blocked.
