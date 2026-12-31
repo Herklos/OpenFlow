@@ -243,10 +243,16 @@ test("attachments render in the composer, the drawer and on the card", { skip: s
     assert.ok(removedSha)
     await page.read(`document.querySelector("[aria-label='Close']")?.click(); true`)
     assert.equal(await page.until(`!document.querySelector(".drawer")`), true)
-    const afterClose = Board.open(project.log, loadConfig(boardDir))
-    try { await drainInbox(afterClose, boardDir) } finally { afterClose.close() }
-    const persisted = await (await fetch(`http://127.0.0.1:${web.port}/api/record/${withFile}`, { headers: { Authorization: `Bearer ${web.token}` } })).json() as { attachments?: { sha256?: string }[] }
-    assert.equal((persisted.attachments ?? []).some((file) => file.sha256 === removedSha), false)
+    // The page sends the removal as it closes: it may reach the inbox after the drawer is gone.
+    let kept = true
+    for (const until = Date.now() + 10_000; kept && Date.now() < until;) {
+      const afterClose = Board.open(project.log, loadConfig(boardDir))
+      try { await drainInbox(afterClose, boardDir) } finally { afterClose.close() }
+      const persisted = await (await fetch(`http://127.0.0.1:${web.port}/api/record/${withFile}`, { headers: { Authorization: `Bearer ${web.token}` } })).json() as { attachments?: { sha256?: string }[] }
+      kept = (persisted.attachments ?? []).some((file) => file.sha256 === removedSha)
+      if (kept) await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    assert.equal(kept, false)
     await page.read(`location.hash = ${JSON.stringify(`#/board&card=${withFile}`)}; true`)
     assert.equal(await page.until(`document.querySelector(".drawer [aria-label='Attachments']")`), true)
     assert.equal(await page.until(`document.querySelectorAll(".att-th").length === 1`), true)

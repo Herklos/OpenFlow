@@ -130,7 +130,7 @@ test("a case of build-task starts from the old commit without history and is jud
   assert.deepEqual(result.attempts.map((a) => [a.model, a.status]), [["acme/small", "passed"], ["acme/large", "failed"]])
   const [command, judge] = result.attempts[1]!.checks
   assert.equal(command!.check, `run: ${CHECK}`)
-  assert.match(command!.why!, /exit code 1: [\s\S]*adds/)
+  assert.match(command!.why!, /exit code 1: [\s\S]*add\.test\.mjs[\s\S]*expected: 5/, "the hidden test ran; its name may be cut off where folders have long names")
   assert.deepEqual(judge, { check: "judge reviewer: Is it done?", ok: false, why: "not asked: a command check failed" })
   assert.equal(judged.length, 1, "no judge is paid after a failed command")
   assert.deepEqual(summarize(result).cells.map((c) => c.front ?? false), [true, false])

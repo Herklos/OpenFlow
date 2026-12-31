@@ -302,7 +302,8 @@ test("phone search is a sheet with a Close button above the field", { skip: chro
     assert.equal(desktop.close, null)
     assert.ok(Math.abs(desktop.dialogWidth - 600) <= 2, String(desktop.dialogWidth))
     await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: true })
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    // The page answers a new width in its own time, longer on a busy machine.
+    assert.equal(await waitFor(async () => { const now = await page.read(probe) as { title: boolean; close: unknown; dialogWidth: number }; return now.title && Boolean(now.close) && now.dialogWidth === 390 }, { timeout: 10_000, interval: 50 }), true, "the sheet of a phone")
     const phone = await page.read(probe) as { title: boolean; close: { w: number; h: number; above: boolean } | null; row: boolean; dialogWidth: number }
     assert.equal(phone.title, true)
     assert.ok(phone.close)
