@@ -34,6 +34,8 @@ What this does not stop: a supplier name that is only nearly the same is a new s
 
 `transport` (rides for passengers): `transport-request` reads what somebody asks for and records the ride, there and back as two; `transport-assign` shows for each ride the vehicles with room and the drivers who are free, and asks again when a choice clashes with another ride; `transport-day` writes one sheet for each driver into `out/transport/` every afternoon; `transport-out` takes a vehicle or a driver off the rides; `transport-papers` asks before an inspection or a licence runs out. It works out no routes and no prices.
 
+`development` (from the list of tasks to merged work): `development-next` shows the `task` records that are ready, the most pressing first, and starts the one a person picks; after a task that was built this way is done, it asks for the next. `development-task` calls `build-task`, where a person decides on the merge, and sets the task to done, or to blocked with what happened and where the work is. `development-stopped` does the latter for a run that was cancelled or failed, under `openflow up`. It calls the flow `build-task` that `openflow init` writes: after `openflow init --pack development`, run `openflow init --template build-task`. The check is that of `build-task` unless `development-task` gets one: write yours there once, as the `default` of `check`.
+
 `contacts` (the `contact` kind, a page of people, and the monthly look for doubles).
 
 `health` (practice mail, appointments, missing papers, recalls), `public` (requests of residents, deadlines in working days, decisions an official makes), `agriculture` (plots, field jobs, harvest record, stock) and `logistics` (shipments, proof of delivery, carrier claims).

@@ -1,0 +1,82 @@
+# openflow test development-next. `build` answers with nothing unless a case says otherwise.
+version: 1
+cases:
+  - name: by priority, then the due date, then age, and the person starts the first
+    records:
+      task:
+        - { title: No hurry, priority: low, due: "2027-01-01", done_when: It is there }
+        - { title: Normal, done_when: It is there }
+        - { title: High and undated, priority: high, done_when: It is there }
+        - { title: High and due, priority: high, due: "2027-03-01", done_when: It is there }
+        - { title: High and due too, priority: high, due: "2027-03-01", body: Do it like the other. }
+        - { title: Urgent, priority: urgent, done_when: It is there }
+    nodes:
+      ask: { choice: start }
+      build: { output: { merged: true, message: TASK-6 is merged and done } }
+    expect:
+      path: [open, met, judge, order, ask, build]
+      outputs: { task: TASK-6, merged: true, message: TASK-6 is merged and done }
+  - name: two of the same priority, the older one first
+    records:
+      task: [ { title: Older, priority: high, done_when: x }, { title: Newer, priority: high, done_when: x } ]
+    nodes: { ask: { choice: start } }
+    expect: { outputs: { task: TASK-1, message: "TASK-1 is being built by another run: nothing was started" } }
+  # The one that must win is always the newest, so nothing but the rule in the name can put it first.
+  - name: high before normal, whatever is due
+    records:
+      task: [ { title: Normal and due, priority: normal, due: "2027-01-01", done_when: x }, { title: High, priority: high, done_when: x } ]
+    nodes: { ask: { choice: start } }
+    expect: { outputs: { task: TASK-2 } }
+  - name: normal before low, whatever is due, and no priority is normal
+    records:
+      task: [ { title: Low and due, priority: low, due: "2027-01-01", done_when: x }, { title: Without a priority, done_when: x } ]
+    nodes: { ask: { choice: start } }
+    expect: { outputs: { task: TASK-2 } }
+  - name: of the same priority, the one that is due first
+    records:
+      task: [ { title: Due later, priority: high, due: "2027-03-01", done_when: x }, { title: Due sooner, priority: high, due: "2027-02-01", done_when: x } ]
+    nodes: { ask: { choice: start } }
+    expect: { outputs: { task: TASK-2 } }
+  - name: of the same priority, one with a due date before one without
+    records:
+      task: [ { title: Undated, priority: high, done_when: x }, { title: Dated, priority: high, due: "2027-03-01", done_when: x } ]
+    nodes: { ask: { choice: start } }
+    expect: { outputs: { task: TASK-2 } }
+  - name: a need that is not done, a project on hold and a task that says nothing are passed over
+    records:
+      project: [ { title: Paused, status: on_hold }, { title: Goes on, status: active } ]
+      task:
+        - { title: Says nothing, priority: urgent }
+        - { title: Of the paused project, priority: urgent, project: PROJ-1, done_when: x }
+        - { title: Being built, status: doing, done_when: x }
+        - { title: Finished, status: done, done_when: x }
+        - { title: Needs both, priority: urgent, needs: [TASK-3, TASK-4], done_when: x }
+        - { title: Needs the finished one, project: PROJ-2, needs: [TASK-4], done_when: x }
+    nodes: { ask: { choice: start } }
+    expect: { outputs: { task: TASK-6 } }
+  - name: only the tasks of the project that was named
+    inputs: { project: PROJ-2 }
+    records:
+      project: [ { title: One, status: active }, { title: Two, status: planned } ]
+      task: [ { title: Of one, priority: urgent, project: PROJ-1, done_when: x }, { title: Of two, project: PROJ-2, done_when: x } ]
+    nodes: { ask: { choice: start } }
+    expect: { outputs: { task: TASK-2 } }
+  - name: the person starts none
+    records: { task: [ { title: Ready, done_when: x } ] }
+    nodes: { ask: { choice: none } }
+    expect:
+      skipped: [build]
+      outputs: { task: null, merged: false, message: Nothing was started }
+  - name: nothing is ready, and it says why
+    records:
+      project: [ { title: Over, status: closed } ]
+      task: [ { title: Says nothing }, { title: Too late, project: PROJ-1, done_when: x }, { title: Too early, needs: [TASK-1], done_when: x } ]
+    expect:
+      skipped: [ask, build]
+      outputs:
+        message: |-
+          No task is ready. TASK-1 Says nothing: it does not say what to do (write it in the text of the task or under Done when).
+          TASK-2 Too late: its project PROJ-1 is on hold or closed.
+          TASK-3 Too early: it needs TASK-1 done first.
+  - name: an empty list
+    expect: { skipped: [ask, build], outputs: { message: There is no open task } }
