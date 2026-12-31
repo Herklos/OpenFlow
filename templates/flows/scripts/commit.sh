@@ -6,7 +6,22 @@
 set -eu
 # OpenBoard's log is not the work of the builder.
 git add -A -- . ':(exclude).board/log'
-if ! git diff --cached --quiet; then
+# A merge that catch-up.mjs left open for the builder ends with this commit, once git's marks are gone from the files.
+merging=
+if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then merging=1; fi
+other=
+if [ -n "$merging" ]; then other=MERGE_HEAD
+elif git rev-parse --verify --quiet HEAD^2 >/dev/null && ! git merge-base --is-ancestor HEAD "$BASE"; then other=HEAD^2; fi # The builder ended it.
+if [ -n "$other" ]; then
+  # What came unchanged from the other side may hold such lines for a reason, as a test of a merge tool does.
+  marks=$(git diff --cached --name-only --diff-filter=d -z "$other" | xargs -0 sh -c '[ $# = 0 ] || git --literal-pathspecs grep --cached -lE "^(<{7}|>{7}) " -- "$@"' sh || :)
+  if [ -n "$marks" ]; then
+    echo "these files still have the marks of a conflict (<<<<<<< and >>>>>>>). Resolve each, keeping what both sides want:" >&2
+    printf '%s\n' "$marks" >&2
+    exit 1
+  fi
+fi
+if [ -n "$merging" ] || ! git diff --cached --quiet; then
   line=$(printf '%s\n' "$MESSAGE" | sed -n '/[^[:space:]]/{s/^[[:space:]]*//;s/[[:space:]]*$//;p;q;}')
   subject=$line
   if [ -n "${SUBJECT:-}" ] && [ "$SUBJECT" != "$line" ]; then
@@ -17,7 +32,7 @@ if ! git diff --cached --quiet; then
   fi
   set -- # The body, when there is one.
   [ "$subject" = "$line" ] || set -- -m "$line"
-  round=$(($(git rev-list --count "$BASE..HEAD") + 1))
+  round=$(($(git rev-list --count --no-merges "$BASE..HEAD") + 1))
   [ "$round" = 1 ] || subject="$subject (round $round)"
   if ! git commit -q -m "$subject" "$@"; then
     [ "$round" = 1 ] || echo "the changes of this round are not committed. The work of earlier rounds is in the commit $(git rev-parse HEAD)" >&2

@@ -4,6 +4,10 @@ description: Implement a task in its own worktree, test it, have another model f
 inputs:
   task: { type: string, format: multiline, required: true, description: What to build and how to know it is done }
   check: { type: string, title: Check command, format: code, default: npm test, description: The command that must pass }
+  quick: { type: string, title: Quick check, format: code, description: "A shorter command that runs before the check and saves it when it fails, such as npm run lint. To use one for every run, write it as the default here" }
+  fails_before: { type: boolean, title: Its tests must fail without it, default: false, description: "For the repair of a fault: the tests that come with the change are run on the code as it was, and have to fail there" }
+  sensitive: { type: string, title: Sensitive files, format: multiline, description: "Named beside the question about the merge when they change. One pattern on each line, such as src/billing/** or **/*.sql. To use the same for every run, write them as the default here" }
+  rules: { type: string, title: Rules for the review, format: multiline, description: What the reviewer looks for besides the task }
   proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question: what it prints, and the files it leaves in the folder $PROOF_DIR, such as screenshots. To use one for every run, write it as the default here" }
   repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }
   from: { type: string, title: Start from, description: "The branch to start from and merge into, when it is not the usual one" }
@@ -48,10 +52,25 @@ nodes:
     on_interrupt: rerun
     timeout: 30m
     env:
+      QUICK: "{{ inputs.quick }}"
       CHECK: "{{ inputs.check }}"
+      BASE: "{{ nodes.prepare.worktree.base }}"
+      FAILS_BEFORE: "{{ inputs.fails_before }}"
       CHECKOUT: "{{ nodes.prepare.worktree.checkout }}"
       # The check fails when the files are not those of this commit, see check.sh.
       TESTED_COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
+  facts:
+    # Counted by a script, so that nobody has to take an agent's word for it.
+    type: script
+    title: Count what changed
+    worktree_of: prepare
+    on_interrupt: rerun
+    run: 'node "$OPENFLOW_ROOT/.flows/scripts/facts.mjs"'
+    output_as: json
+    env:
+      BASE: "{{ nodes.prepare.worktree.base }}"
+      COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
+      SENSITIVE: "{{ inputs.sensitive }}"
   proof:
     # What the command prints and leaves is shown to the reviewer and to the person, see proof.sh.
     type: script
@@ -64,7 +83,7 @@ nodes:
     artifacts: [".openflow-proof/files/**"]
   review:
     type: agent
-    # Straight after the check, or after the proof when there is a command for it.
+    # Straight after the facts, or after the proof when there is a command for it.
     join: any
     model: reviewer
     skills: [verify]
@@ -78,6 +97,27 @@ nodes:
       properties:
         verdict: { type: string, enum: [accept, reject, blocked] }
         notes: { type: string, format: markdown }
+        findings:
+          type: array
+          items:
+            type: object
+            required: [weight, what]
+            properties:
+              weight: { type: string, enum: [blocker, should_fix, minor] }
+              where: { type: string, description: File and line }
+              what: { type: string, description: What goes wrong }
+              rule: { type: string, description: "The id of the rule it comes from, when it comes from one" }
+        hindered: { type: string, description: "What made this review harder than it had to be: a tool, an unclear prompt, a missing fact. Leave it out when nothing did" }
+  weigh:
+    # Keeps what each review found, since the next one replaces it, and holds a rule on trial against the person.
+    # `against`: why a rule would not have merged this without asking; an empty list says that it would have. Nothing acts on
+    # it, and the question does not tell, so that the answer is the person's own. `wrong`: it would have merged work that was sent back.
+    type: set
+    values:
+      findings: "{{ concat(or(nodes.weigh.output.findings, []), or(nodes.review.output.findings, [])) }}"
+      hindered: "{{ concat(or(nodes.weigh.output.hindered, []), contains(nodes.build.output.text, 'HINDERED:') ? ['Builder: ' + slice(trim(first(split(split(nodes.build.output.text, 'HINDERED:')[1], '\n'))), 0, 500)] : [], trim(default(nodes.review.output.hindered, '')) ? ['Reviewer: ' + slice(trim(nodes.review.output.hindered), 0, 500)] : []) }}"
+      against: "{{ concat(nodes.review.output.verdict == 'accept' ? [] : ['the reviewer did not accept it'], len(difference(pluck(nodes.review.output.findings, 'weight'), ['minor'])) > 0 ? ['the reviewer found more than minor things'] : [], nodes.facts.output.commit != trim(nodes.commit.output.stdout) ? ['nothing was counted for this commit'] : concat(nodes.facts.output.added + nodes.facts.output.removed > 200 ? ['more than 200 lines changed'] : [], nodes.facts.output.tests.after < nodes.facts.output.tests.before ? ['there are fewer tests'] : [], len(nodes.facts.output.skipped) > 0 ? ['tests were switched off'] : [], len(nodes.facts.output.dependencies) > 0 ? ['package files changed'] : [], len(nodes.facts.output.sensitive) > 0 ? ['sensitive files changed'] : [])) }}"
+      wrong: "{{ nodes.weigh.output.wrong == true || (nodes.weigh.visit > 1 && len(nodes.weigh.output.against) == 0 && nodes.approve.output.choice == 'changes') }}"
   stuck:
     type: human
     title: The task needs a person
@@ -85,6 +125,7 @@ nodes:
       The work on {{ nodes.prepare.worktree.branch }} did not get through.
       Task: {{ inputs.task }}
       Builder: {{ trim(default(nodes.build.output.text, '')) }}
+      {{ nodes.catch_up.output.round == nodes.build.visit - 1 ? 'It was approved before, and ' + nodes.prepare.worktree.base + ' has moved on since: ' + (len(nodes.catch_up.output.conflicts) > 0 ? 'the two conflict in ' + join(nodes.catch_up.output.conflicts, ', ') : 'the check fails on both together') + '.' : '' }}
       Commit step: {{ nodes.commit.status }}. Check: {{ nodes.test.status }}. {{ inputs.proof ? 'Proof: ' + nodes.proof.status + '. ' : '' }}Review: {{ nodes.review.output.notes }}
       {{ trim(default(nodes.commit.output.stderr, '')) }}
       {{ nodes.proof.error ? slice(trim(default(nodes.proof.output.stderr, '')), -1500) : '' }}
@@ -99,7 +140,11 @@ nodes:
       Task: {{ inputs.task }}
       Branch {{ nodes.prepare.worktree.branch }}, commit {{ trim(nodes.commit.output.stdout) }}.
       {{ nodes.commit.output.stderr }}
+      {{ nodes.catch_up.visit > 0 ? 'You approved an earlier commit. ' + nodes.prepare.worktree.base + ' had moved on by then, and ' + (len(nodes.catch_up.output.conflicts) > 0 ? 'the two conflicted in ' + join(nodes.catch_up.output.conflicts, ', ') : 'the check failed on both together') + ', so the builder went on from there.' : '' }}
+      {{ nodes.facts.output.commit == trim(nodes.commit.output.stdout) ? nodes.facts.output.text : 'Nothing was counted for this commit.' }}
+      {{ inputs.fails_before && nodes.test.status == 'succeeded' ? 'Its tests fail on the code without this change.' : '' }}
       Review: {{ nodes.review.output.verdict }} {{ nodes.review.output.notes }}
+      {{ lines(nodes.review.output.findings, '- {weight}: {what} ({where|no place given})') }}
 
       {{ !inputs.proof ? 'The check `' + inputs.check + '` ' + (nodes.test.status == 'succeeded' ? 'passed' : 'did NOT pass') + '. The end of what it printed:' : !nodes.proof.error && contains(nodes.proof.output.stdout, trim(nodes.commit.output.stdout)) ? 'Proof made on this commit with `' + inputs.proof + '`. The end of what it printed:' : 'There is NO proof for this commit.' }}
       {{ !inputs.proof ? slice(trim(default(nodes.test.output.stdout, '')), -1500) : !nodes.proof.error && contains(nodes.proof.output.stdout, trim(nodes.commit.output.stdout)) ? slice(trim(nodes.proof.output.stdout), -3000) : '' }}
@@ -115,9 +160,37 @@ nodes:
     title: Merge the reviewed commit
     file: merge.sh
     cwd: "{{ nodes.prepare.worktree.checkout }}"
+    # 5: the base branch moved on since the check ran, see merge.sh.
+    ok_codes: [0, 5]
     env:
       BASE: "{{ nodes.prepare.worktree.base }}"
       COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
+      CATCH_UP: "true"
+      CAUGHT_UP: "{{ nodes.retest.visit > 0 && !nodes.retest.error ? nodes.catch_up.output.commit : '' }}"
+  catch_up:
+    type: script
+    title: Bring in what was merged meanwhile
+    worktree_of: prepare
+    on_interrupt: rerun
+    run: 'node "$OPENFLOW_ROOT/.flows/scripts/catch-up.mjs"'
+    output_as: json
+    env:
+      MOVED: "{{ trim(nodes.merge.output.stdout) }}"
+      BASE: "{{ nodes.prepare.worktree.base }}"
+      ROUND: "{{ nodes.build.visit }}"
+  retest:
+    # On the work and the base branch together. When it passes, that commit is merged without asking again.
+    type: script
+    title: Check both together
+    worktree_of: prepare
+    file: check.sh
+    on_interrupt: rerun
+    timeout: 30m
+    env:
+      QUICK: "{{ inputs.quick }}"
+      CHECK: "{{ inputs.check }}"
+      CHECKOUT: "{{ nodes.prepare.worktree.checkout }}"
+      TESTED_COMMIT: "{{ nodes.catch_up.output.commit }}"
 edges:
   - prepare -> build
   # The builder says that the task cannot be done as it is written: nothing is tested or reviewed.
@@ -125,25 +198,42 @@ edges:
   - { from: build, to: commit, when: "slice(trim(output.text), 0, 8) != 'BLOCKED:'" }
   - { from: commit, to: test, when: "output.exit_code == 0" }
   - { from: commit, to: stuck, when: "output.exit_code != 0" }
-  - { from: test, to: review, when: "!inputs.proof" }
-  - { from: test, to: proof, when: inputs.proof }
+  - test -> facts
+  # Counting never holds up the work.
+  - { from: facts, to: review, on: always, when: "!inputs.proof" }
+  - { from: facts, to: proof, on: always, when: inputs.proof }
   - proof -> review
   - { from: commit, to: build, on: failure, loop: { max: 3 } }
   - { from: test, to: build, on: failure, loop: { max: 3 } }
   - { from: proof, to: build, on: failure, loop: { max: 3 } }
-  - { from: review, to: build, when: "output.verdict == 'reject'", loop: { max: 3 } }
+  - review -> weigh
+  - { from: weigh, to: build, when: "nodes.review.output.verdict == 'reject'", loop: { max: 3 } }
   - { from: commit, to: stuck, on: exhausted }
   - { from: test, to: stuck, on: exhausted }
   - { from: proof, to: stuck, on: exhausted }
-  - { from: review, to: stuck, on: exhausted }
-  - { from: review, to: stuck, when: "output.verdict == 'blocked'" }
-  - { from: review, to: approve, when: "output.verdict == 'accept'" }
+  - { from: weigh, to: stuck, on: exhausted }
+  - { from: weigh, to: stuck, when: "nodes.review.output.verdict == 'blocked'" }
+  - { from: weigh, to: approve, when: "nodes.review.output.verdict == 'accept'" }
   # With no difference from the base there is nothing to approve, whatever was chosen.
   - { from: stuck, to: approve, when: "output.choice == 'override' && nodes.commit.visit > 0 && nodes.commit.output.exit_code != 3" }
   - { from: approve, to: build, when: "output.choice == 'changes'", loop: { max: 5, renew: true } }
   - { from: approve, to: merge, when: "output.choice == 'merge'" }
+  # Two changes that each passed the check can break it together, so the work first takes in what others merged.
+  - { from: merge, to: catch_up, when: "output.exit_code == 5" }
+  - { from: catch_up, to: retest, when: "len(output.conflicts) == 0" }
+  - { from: retest, to: merge, loop: { max: 5, renew: true } }
+  # The builder solves it, and what it makes of it is checked, reviewed and approved like any other work.
+  - { from: catch_up, to: build, when: "len(output.conflicts) > 0", loop: { max: 3, renew: true } }
+  - { from: retest, to: build, on: failure, loop: { max: 3, renew: true } }
 outputs:
   approved: "nodes.approve.output.choice == 'merge' || nodes.approve.output.choice == 'keep'"
-  merged: "nodes.merge.status == 'succeeded'"
+  merged: "nodes.merge.status == 'succeeded' && nodes.merge.output.exit_code == 0"
   branch: nodes.prepare.worktree.branch
-  commit: "trim(nodes.commit.output.stdout)"
+  # The commit that was checked last: with what others merged meanwhile, when the work had to take that in.
+  commit: "nodes.merge.status == 'succeeded' && nodes.retest.visit > 0 && !nodes.retest.error && nodes.catch_up.output.round == nodes.build.visit ? nodes.catch_up.output.commit : trim(nodes.commit.output.stdout)"
+  findings: "default(nodes.weigh.output.findings, [])"
+  hindered: "default(nodes.weigh.output.hindered, [])"
+  # What the rule on trial would have done, held against the answer: agreed, wrong (it would have merged what was sent back
+  # or rejected), asked (it would have asked too), or empty when nobody was asked.
+  trial: "nodes.approve.visit == 0 ? '' : nodes.weigh.output.wrong || (len(nodes.weigh.output.against) == 0 && nodes.approve.output.choice in ['changes', 'reject']) ? 'wrong' : len(nodes.weigh.output.against) == 0 ? 'agreed' : 'asked'"
+  against: "default(nodes.weigh.output.against, [])"
