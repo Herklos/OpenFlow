@@ -35,6 +35,9 @@ async function openChrome(browser: string) {
   return { send, read, until, close: async () => { ws.close(); await page.close() } }
 }
 
+// What the page did, for a run whose machine cannot be looked at afterwards.
+const settingsState = `JSON.stringify({ puts: window.__settingsPuts, card: document.querySelector("[data-questions-settings]")?.innerText, owner: document.querySelector("[data-questions-settings] input[value='owner']")?.checked, disabled: document.querySelector("[data-questions-settings] fieldset")?.disabled, toast: document.querySelector(".toast")?.textContent, hidden: document.hidden })`
+
 test("planner-first questions, settled review, drawer, and settings", { skip: skip(findChrome(), process.env), timeout: 120_000 }, async (t) => {
   const browser = findChrome()
   assert.ok(browser)
@@ -245,7 +248,7 @@ test("planner-first questions, settled review, drawer, and settings", { skip: sk
     // The message shows a moment before the choices can be used again.
     assert.equal(await page.until(`document.querySelector("[data-questions-settings] fieldset")?.disabled === false`), true)
     await page.read(`document.querySelector("[data-questions-settings] input[value='owner']").click(); true`)
-    assert.equal(await page.until(`(document.querySelector(".toast")?.textContent || "").includes("comes to you")`), true)
+    assert.equal(await page.until(`(document.querySelector(".toast")?.textContent || "").includes("comes to you")`), true, String(await page.read(settingsState)))
     assert.match(readFileSync(join(boardDir, "config.yaml"), "utf8"), /questions: owner/)
     await page.read(`(() => { const input = document.querySelector("#max_sessions_per_day"); input.focus(); input.value = "4"; input.dispatchEvent(new Event("input", { bubbles: true })); return true })()`)
     assert.equal(await page.until(`document.querySelector("#max_sessions_per_day")?.value === "4"`), true)
