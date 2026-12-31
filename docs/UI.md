@@ -63,7 +63,7 @@ A flow without inputs starts at once; one with inputs asks for them first.
 - **Table**: the columns as declared, with status and a link to the run; it scrolls sideways in its own frame.
 - **Needs you**: the rows of Overview.
 - **Connectors**: a block per flow, what it touches grouped by kind, each with a mark and OK, Missing or Problem. What is wrong comes first.
-- **Metrics**: four figures, runs per day as plain bars with a readout for the day pointed at or picked with the arrow keys, and figures by flow.
+- **Metrics**: four figures, a table of each figure against the days before with the one that guards it and a verdict in words, runs per day as plain bars with a readout for the day pointed at or picked with the arrow keys, and figures by flow.
 
 - **Form**: a page to start a flow from, with an intro, the fields and one button. The latest runs from it are beside it.
 - **Documents**: a list on the left and the chosen page on the right, set for reading. A phone shows the list, then the page.
