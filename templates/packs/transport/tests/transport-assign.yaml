@@ -1,0 +1,37 @@
+version: 1
+cases:
+  - name: free and with room
+    inputs: { ride: RIDE-1 }
+    records: { transport-vehicle: [ { title: Minibus, seats: 8, wheelchairs: 1 }, { title: Car, seats: 3 } ], transport-driver: [ { name: Ana Ruiz }, { name: Bo Lind } ], transport-ride: [ { title: Ruth Hale, pick_up: a, drop_off: b, at: "2027-03-04T09:15", until: "2027-03-04T10:00", wheelchairs: 1 }, { title: x, pick_up: a, drop_off: b, at: "2027-03-04T10:00", until: "2027-03-04T11:00", status: planned, driver: TDRV-1, vehicle: TVEH-1 } ] }
+    nodes:
+      who: { choice: plan, fields: { driver: TDRV-1, vehicle: TVEH-1 } }
+    expect:
+      path: [ride, busy, vehicles, drivers, who, clash, room, plan]
+      skipped: [sure]
+      records: { transport-ride: [ { id: RIDE-1, status: planned, driver: TDRV-1, vehicle: TVEH-1 }, { id: RIDE-2 } ] }
+  - name: the driver has another ride then, so another one goes
+    inputs: { ride: RIDE-1 }
+    records: { transport-vehicle: [ { title: Minibus, seats: 8, wheelchairs: 1 }, { title: Car, seats: 3 } ], transport-driver: [ { name: Ana Ruiz }, { name: Bo Lind } ], transport-ride: [ { title: Ruth Hale, pick_up: a, drop_off: b, at: "2027-03-04T09:15", until: "2027-03-04T10:00" }, { title: x, pick_up: a, drop_off: b, at: "2027-03-04T09:30", until: "2027-03-04T11:00", status: planned, driver: TDRV-1, vehicle: TVEH-1 } ] }
+    nodes:
+      who: [ { choice: plan, fields: { driver: TDRV-1, vehicle: TVEH-2 } }, { choice: plan, fields: { driver: TDRV-2, vehicle: TVEH-2 } } ]
+      sure: { choice: again }
+    expect:
+      path: [who, clash, room, sure, ride, who, clash, room, plan]
+      records: { transport-ride: [ { id: RIDE-1, status: planned, driver: TDRV-2, vehicle: TVEH-2 }, { id: RIDE-2 } ] }
+  - name: too little room, and the office says that it works
+    inputs: { ride: RIDE-1 }
+    records: { transport-vehicle: [ { title: Minibus, seats: 8, wheelchairs: 1 }, { title: Car, seats: 3 } ], transport-driver: [ { name: Ana Ruiz }, { name: Bo Lind } ], transport-ride: [ { title: Ruth Hale, pick_up: a, drop_off: b, at: "2027-03-04T09:15", until: "2027-03-04T10:00", seats: 1, wheelchairs: 1 } ] }
+    nodes:
+      who: { choice: plan, fields: { driver: TDRV-1, vehicle: TVEH-2 } }
+      sure: { choice: both }
+    expect:
+      path: [room, sure, plan]
+      records: { transport-ride: [ { id: RIDE-1, status: planned, vehicle: TVEH-2 } ] }
+  - name: no ride
+    inputs: { ride: RIDE-1 }
+    records: { transport-vehicle: [ { title: Minibus, seats: 8, wheelchairs: 1 }, { title: Car, seats: 3 } ], transport-driver: [ { name: Ana Ruiz }, { name: Bo Lind } ], transport-ride: [ { title: Ruth Hale, pick_up: a, drop_off: b, at: "2027-03-04T09:15", until: "2027-03-04T10:00" } ] }
+    nodes:
+      who: { choice: cancel, fields: { reason: No vehicle that day } }
+    expect:
+      path: [who, cancel]
+      records: { transport-ride: [ { id: RIDE-1, status: cancelled, reason: No vehicle that day } ] }

@@ -61,6 +61,11 @@ const GOOD: Record<string, Record<string, Json>[]> = {
     { title: "Blue teapot, broken spout", reason: "damaged", product: "Blue teapot", reply: "Please send a photo" }, { title: "Jacket in the wrong size", reason: "wrong-item", product: "Jacket", reply: "Sorry" },
     { title: "Chair gave way", reason: "not-as-described", product: "Chair", reply: "Sorry", check: "The customer cut a hand" },
   ],
+  "transport-request": [
+    { passenger: "Ruth Hale", pick_up: "8 Elm Road", drop_off: "Eye clinic", at: "2027-03-04T09:15", back_at: "2027-03-04T11:30", seats: 1, wheelchairs: 1, reply: "It arrived" },
+    { passenger: "Karl Moe", pick_up: "3 Quay Street", drop_off: "Town hall", seats: 1, needs: "Walking frame", missing: ["Pick-up time"], reply: "When shall we pick you up?" },
+    { pick_up: "Harbour Hotel", drop_off: "The airport", at: "2027-03-05T06:00", seats: 1, reply: "It arrived" },
+  ],
   "support-triage": [
     { title: "Charged twice for March", category: "billing", priority: "high" }, { title: "The app closes at sign-in", category: "bug", priority: "urgent" }, { title: "Export contacts", category: "question", priority: "low" },
     { title: "A dark theme", category: "question", priority: "low" },

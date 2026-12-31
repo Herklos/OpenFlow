@@ -1,0 +1,17 @@
+version: 1
+title: Passenger transport
+description: Rides, drivers and vehicles. The office plans and answers; nothing is sent by itself.
+color: "#0369a1"
+flows: [transport-request, transport-assign, transport-day, transport-close, transport-out, transport-papers]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: open, width: half }, { screen: today } ] }
+  - { id: open, type: records, title: Without driver or vehicle, kind: transport-ride, view: table, columns: [at, pick_up, drop_off, seats], where: "record.status == 'asked'" }
+  - { id: today, type: records, title: Rides today, kind: transport-ride, view: table, columns: [status, at, pick_up, drop_off, driver, vehicle], where: "record.at >= today() && record.at < add_days(today(), 1)" }
+  - { id: rides, type: records, title: Rides, kind: transport-ride, view: calendar, date_field: at, until: until }
+  - { id: board, type: records, title: Asked and planned, kind: transport-ride, view: board }
+  - { id: vehicles, type: records, title: Vehicles, kind: transport-vehicle, view: table, columns: [status, seats, wheelchairs, inspection_on], where: "record.status != 'gone'" }
+  - { id: drivers, type: records, title: Drivers, kind: transport-driver, view: table, columns: [status, contact, licence_until], where: "record.status != 'left'" }
+  - { id: count, type: figures, title: Rides by week, kind: transport-ride, figures: [ { title: Done, where: "record.status == 'done'" }, { title: Cancelled, where: "record.status == 'cancelled'" } ], by: { field: at, every: week } }
+  - { id: ask, type: form, title: Somebody asks for a ride, flow: transport-request, submit: Read it }
+  - { id: out, type: form, title: A vehicle or a driver is out, flow: transport-out, submit: Free the rides }
+  - { id: needs, type: needs }

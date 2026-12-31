@@ -26,6 +26,8 @@ Built in: `finance` (check and approve invoices from `inbox/invoices/`, chase la
 
 `care` (visits to older people at home): `care-visit-date` makes the visit of each date a day ahead, and `care-visit-watch` asks the office to call when nobody has said, half an hour after its hour, that the carer is there; `care-carer-away` takes a carer off the visits of some days, and `care-cover` asks for each visit without a carer who goes; `care-visit-note` reads a carer's note and passes every change on in the carer's words; `care-pause` sets the visits aside while a person is not at home. It decides nothing about care or medicine. The watch works while `openflow up` runs, so it does not replace an alarm the person wears.
 
+`transport` (rides for passengers): `transport-request` reads what somebody asks for and records the ride, there and back as two; `transport-assign` shows for each ride the vehicles with room and the drivers who are free, and asks again when a choice clashes with another ride; `transport-day` writes one sheet for each driver into `out/transport/` every afternoon; `transport-out` takes a vehicle or a driver off the rides; `transport-papers` asks before an inspection or a licence runs out. It works out no routes and no prices.
+
 `contacts` (the `contact` kind, a page of people, and the monthly look for doubles).
 
 `health` (practice mail, appointments, missing papers, recalls), `public` (requests of residents, deadlines in working days, decisions an official makes), `agriculture` (plots, field jobs, harvest record, stock) and `logistics` (shipments, proof of delivery, carrier claims).

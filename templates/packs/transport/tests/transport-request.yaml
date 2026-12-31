@@ -1,0 +1,29 @@
+version: 1
+cases:
+  - name: there and back are two rides
+    inputs: { message: My mother to the clinic and back, contact: 555 0142 }
+    records: { transport-ride: [] }
+    nodes:
+      read: { output: { passenger: Ruth Hale, reply: It arrived, missing: [pick-up time] } }
+      check: { choice: both, fields: { passenger: Ruth Hale, pick_up: 8 Elm Road, drop_off: Eye clinic, at: "2027-03-04T09:15", until: "2027-03-04T10:00", back_at: "2027-03-04T11:30", back_until: "2027-03-04T12:15", seats: 1, wheelchairs: 1 } }
+    expect:
+      path: [read, check, there, back]
+      records:
+        transport-ride:
+          - { id: RIDE-1, title: Ruth Hale, status: asked, pick_up: 8 Elm Road, drop_off: Eye clinic, at: "2027-03-04T09:15", wheelchairs: 1 }
+          - { id: RIDE-2, status: asked, pick_up: Eye clinic, drop_off: 8 Elm Road, at: "2027-03-04T11:30", until: "2027-03-04T12:15" }
+  - name: one way
+    inputs: { message: Hotel to the airport }
+    records: { transport-ride: [] }
+    nodes:
+      check: { choice: one, fields: { pick_up: Hotel, drop_off: Airport, at: "2027-03-05T06:00", until: "2027-03-05T07:00", seats: 2, wheelchairs: 0 } }
+    expect:
+      path: [read, check, there]
+      skipped: [back]
+      records: { transport-ride: [ { id: RIDE-1, title: Passenger, seats: 2 } ] }
+  - name: nothing is recorded
+    inputs: { message: How much is a ride }
+    records: { transport-ride: [] }
+    expect:
+      skipped: [there]
+      records: { transport-ride: [] }

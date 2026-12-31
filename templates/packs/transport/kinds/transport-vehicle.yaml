@@ -1,0 +1,13 @@
+# openflow record new transport-vehicle title="Minibus, AB-123" seats=8 wheelchairs=1 inspection_on=2027-09-01
+version: 1
+title: Vehicles
+prefix: TVEH
+statuses:
+  - { id: ready }
+  - { id: out, title: Out of use }
+  - { id: gone, title: Sold, done: true }
+fields:
+  seats: { type: number, title: Seats for passengers, required: true, min: 0 }
+  wheelchairs: { type: number, title: Wheelchair places, default: 0, min: 0 }
+  inspection_on: { type: string, title: Inspection before, format: date }
+  note: { type: string, format: multiline }

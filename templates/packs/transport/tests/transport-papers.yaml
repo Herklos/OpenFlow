@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: one inspection and one licence
+    now: 2027-03-01T08:00
+    records:
+      transport-vehicle: [ { title: Minibus, seats: 8, inspection_on: "2027-03-20" }, { title: Car, seats: 3, inspection_on: "2027-09-01" } ]
+      transport-driver: [ { name: Ana Ruiz, licence_until: "2027-03-15" }, { name: Bo Lind } ]
+    nodes:
+      inspection: { choice: done, fields: { next: "2028-03-20" } }
+      licence: { choice: done, fields: { next: "2032-03-15" } }
+    expect:
+      outputs: { found: 2 }
+      records:
+        transport-vehicle: [ { id: TVEH-1, inspection_on: "2028-03-20" }, { id: TVEH-2, inspection_on: "2027-09-01" } ]
+        transport-driver: [ { id: TDRV-1, licence_until: "2032-03-15" }, { id: TDRV-2 } ]
+  - name: arranged, and nothing changes
+    now: 2027-03-01T08:00
+    records: { transport-vehicle: [ { title: Minibus, seats: 8, inspection_on: "2027-03-20" } ], transport-driver: [] }
+    expect:
+      skipped: [licence, renewed]
+      records: { transport-vehicle: [ { id: TVEH-1, inspection_on: "2027-03-20" } ] }

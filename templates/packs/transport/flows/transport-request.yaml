@@ -1,0 +1,86 @@
+version: 1
+title: Take a ride request
+description: Read what a passenger asks for, and record the ride, there and back if they want both, once the office has checked it. You answer the passenger yourself.
+inputs:
+  message: { type: string, title: What they wrote or said, format: multiline, required: true, personal: true }
+  contact: { type: string, title: Phone or mail, default: "", personal: true }
+nodes:
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: transport-request.md
+    output:
+      type: object
+      required: [reply]
+      properties:
+        passenger: { type: string }
+        pick_up: { type: string }
+        drop_off: { type: string }
+        at: { type: string }
+        back_at: { type: string }
+        seats: { type: number }
+        wheelchairs: { type: number }
+        needs: { type: string }
+        missing: { type: array, items: { type: string } }
+        reply: { type: string, format: multiline }
+  check:
+    type: human
+    due: 1d
+    prompt: |
+      From {{ or(inputs.contact, 'no phone or mail given') }}:
+      {{ inputs.message }}
+
+      {{ len(default(nodes.read.output.missing, [])) ? 'Not said: ' + join(nodes.read.output.missing, ', ') : '' }}
+    fields:
+      passenger: { type: string, default: "{{ nodes.read.output.passenger }}", personal: true }
+      pick_up: { type: string, title: From, default: "{{ nodes.read.output.pick_up }}", personal: true }
+      drop_off: { type: string, title: To, default: "{{ nodes.read.output.drop_off }}", personal: true }
+      at: { type: string, title: Begins, format: datetime, default: "{{ nodes.read.output.at }}" }
+      until: { type: string, title: "Driver and vehicle free again", format: datetime }
+      back_at: { type: string, title: "Way back begins (empty: one way)", format: datetime, default: "{{ nodes.read.output.back_at }}" }
+      back_until: { type: string, title: "Free again after the way back", format: datetime }
+      seats: { type: number, title: Seats beside wheelchairs, min: 0, default: "{{ or(nodes.read.output.seats, 1) }}" }
+      wheelchairs: { type: number, title: Wheelchair places, min: 0, default: "{{ or(nodes.read.output.wheelchairs, 0) }}" }
+      needs: { type: string, title: Help needed, default: "{{ nodes.read.output.needs }}", personal: true }
+      reply: { type: string, title: Your reply, format: multiline, default: "{{ nodes.read.output.reply }}", personal: true }
+    options:
+      - { id: one, label: "One way: record it, I reply", requires: [pick_up, drop_off, at, until] }
+      - { id: both, label: "There and back: record both, I reply", requires: [pick_up, drop_off, at, until, back_at, back_until] }
+      - { id: no, label: "Record nothing, I reply", recommended: true }
+  there:
+    type: record
+    action: create
+    kind: transport-ride
+    fields:
+      title: "{{ or(nodes.check.output.fields.passenger, inputs.contact, 'Passenger') }}"
+      passenger: "{{ nodes.check.output.fields.passenger }}"
+      contact: "{{ inputs.contact }}"
+      pick_up: "{{ nodes.check.output.fields.pick_up }}"
+      drop_off: "{{ nodes.check.output.fields.drop_off }}"
+      at: "{{ nodes.check.output.fields.at }}"
+      until: "{{ nodes.check.output.fields.until }}"
+      seats: "{{ nodes.check.output.fields.seats }}"
+      wheelchairs: "{{ nodes.check.output.fields.wheelchairs }}"
+      needs: "{{ nodes.check.output.fields.needs }}"
+  back:
+    type: record
+    action: create
+    kind: transport-ride
+    fields:
+      title: "{{ or(nodes.check.output.fields.passenger, inputs.contact, 'Passenger') }}"
+      passenger: "{{ nodes.check.output.fields.passenger }}"
+      contact: "{{ inputs.contact }}"
+      pick_up: "{{ nodes.check.output.fields.drop_off }}"
+      drop_off: "{{ nodes.check.output.fields.pick_up }}"
+      at: "{{ nodes.check.output.fields.back_at }}"
+      until: "{{ nodes.check.output.fields.back_until }}"
+      seats: "{{ nodes.check.output.fields.seats }}"
+      wheelchairs: "{{ nodes.check.output.fields.wheelchairs }}"
+      needs: "{{ nodes.check.output.fields.needs }}"
+edges:
+  - read -> check
+  - { from: check, to: there, when: "output.choice != 'no'" }
+  - { from: there, to: back, when: "nodes.check.output.choice == 'both'" }
+outputs:
+  choice: nodes.check.output.choice

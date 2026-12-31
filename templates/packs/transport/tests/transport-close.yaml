@@ -1,0 +1,18 @@
+version: 1
+cases:
+  - name: one did not take place
+    now: 2027-03-04T20:30
+    records:
+      transport-ride:
+        - { title: a, pick_up: a, drop_off: b, at: "2027-03-04T09:00", until: "2027-03-04T10:00", status: planned }
+        - { title: b, pick_up: a, drop_off: b, at: "2027-03-04T11:00", until: "2027-03-04T12:00", status: planned }
+        - { title: c, pick_up: a, drop_off: b, at: "2027-03-04T20:00", until: "2027-03-04T21:00", status: planned }
+    nodes:
+      ask: { choice: done, fields: { missed: "ride-2 , RIDE-9" } }
+    expect:
+      path: [over, ask, close]
+      records: { transport-ride: [ { id: RIDE-1, status: done }, { id: RIDE-2, status: cancelled, reason: Did not take place }, { id: RIDE-3, status: planned } ] }
+  - name: none over
+    records: { transport-ride: [] }
+    expect:
+      skipped: [ask, close]

@@ -1,0 +1,26 @@
+version: 1
+cases:
+  - name: one sheet for each driver
+    now: 2027-03-03T16:00
+    records:
+      transport-vehicle: [ { title: Minibus, seats: 8 } ]
+      transport-driver: [ { name: Ana Ruiz }, { name: Bo Lind } ]
+      transport-ride:
+        - { title: Ruth Hale, pick_up: 8 Elm Road, drop_off: Eye clinic, at: "2027-03-04T09:15", until: "2027-03-04T10:00", status: planned, driver: TDRV-1, vehicle: TVEH-1 }
+        - { title: Karl Moe, pick_up: 3 Quay Street, drop_off: Town hall, at: "2027-03-04T11:00", until: "2027-03-04T11:30", status: planned, driver: TDRV-2, vehicle: TVEH-1 }
+        - { title: Nobody yet, pick_up: a, drop_off: b, at: "2027-03-04T12:00", until: "2027-03-04T13:00" }
+        - { title: Another day, pick_up: a, drop_off: b, at: "2027-03-05T12:00", until: "2027-03-05T13:00", status: planned, driver: TDRV-1, vehicle: TVEH-1 }
+    expect:
+      path: [day, rides, drivers, vehicles, sheet, tell]
+      outputs: { rides: 3 }
+  - name: rides and nobody to drive them
+    now: 2027-03-03T16:00
+    records: { transport-vehicle: [], transport-driver: [], transport-ride: [ { title: x, pick_up: a, drop_off: b, at: "2027-03-04T12:00", until: "2027-03-04T13:00" } ] }
+    expect:
+      path: [vehicles, tell]
+      skipped: [sheet]
+  - name: a day without rides
+    now: 2027-03-03T16:00
+    records: { transport-ride: [] }
+    expect:
+      skipped: [drivers, sheet, tell]

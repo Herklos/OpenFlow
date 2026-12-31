@@ -1,0 +1,33 @@
+version: 1
+title: A vehicle or a driver is out
+description: Take a vehicle or a driver off the rides up to a day. Each of these rides is then asked about anew. Set the vehicle to ready or the driver to working when they are back.
+inputs:
+  vehicle: { type: string, title: Vehicle, kind: transport-vehicle, when: "record.status == 'ready'" }
+  driver: { type: string, title: Driver, kind: transport-driver, when: "record.status == 'working'" }
+  last: { type: string, title: Last day, format: date, description: Empty is today }
+nodes:
+  rides: { type: record, action: find, kind: transport-ride, where: "record.status == 'planned' && record.until > slice(now(), 0, 16) && date(record.at) <= or(inputs.last, today()) && ((inputs.vehicle && record.vehicle == inputs.vehicle) || (inputs.driver && record.driver == inputs.driver))", sort: at, limit: 500 }
+  nobody:
+    type: human
+    prompt: Choose a vehicle or a driver, and start this again. Nothing was changed.
+    options:
+      - { id: seen, label: Seen }
+  vehicle: { type: record, action: update, kind: transport-vehicle, record: "{{ inputs.vehicle }}", fields: { status: out } }
+  driver: { type: record, action: update, kind: transport-driver, record: "{{ inputs.driver }}", fields: { status: away } }
+  free:
+    type: record
+    action: update
+    kind: transport-ride
+    for_each: { items: nodes.rides.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields:
+      status: asked
+      vehicle: "{{ inputs.vehicle && item.fields.vehicle == inputs.vehicle ? '' : item.fields.vehicle }}"
+      driver: "{{ inputs.driver && item.fields.driver == inputs.driver ? '' : item.fields.driver }}"
+edges:
+  - { from: rides, to: nobody, when: "!inputs.vehicle && !inputs.driver" }
+  - { from: rides, to: vehicle, when: inputs.vehicle }
+  - { from: rides, to: driver, when: inputs.driver }
+  - { from: rides, to: free, when: "len(output) > 0" }
+outputs:
+  freed: len(nodes.rides.output)

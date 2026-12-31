@@ -1,0 +1,24 @@
+# One way. There and back are two rides, so that each can have its own driver.
+version: 1
+title: Rides
+prefix: RIDE
+personal: [title, body]
+keep_for: 1095d   # set the period your rules give
+statuses:
+  - { id: asked, title: Without driver or vehicle }
+  - { id: planned }
+  - { id: done, done: true }
+  - { id: cancelled, done: true }
+fields:
+  passenger: { type: string, personal: true }
+  contact: { type: string, title: How to reach them, personal: true }
+  pick_up: { type: string, title: From, required: true, personal: true }
+  drop_off: { type: string, title: To, required: true, personal: true }
+  at: { type: string, title: Begins, format: datetime, required: true }
+  until: { type: string, title: "Driver and vehicle free again", format: datetime, required: true }
+  seats: { type: number, title: Seats, default: 1, min: 0 }
+  wheelchairs: { type: number, title: Wheelchair places, default: 0, min: 0 }
+  needs: { type: string, title: Help needed, personal: true }
+  driver: { type: link, kind: transport-driver }
+  vehicle: { type: link, kind: transport-vehicle }
+  reason: { type: string, title: Why it was cancelled, personal: true }

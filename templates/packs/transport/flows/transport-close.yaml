@@ -1,0 +1,32 @@
+version: 1
+title: Did the rides take place
+description: Each evening, show the planned rides that are over and close them in one answer. Name the ones that did not take place.
+triggers:
+  - { type: schedule, cron: "30 20 * * *" }
+nodes:
+  over: { type: record, action: find, kind: transport-ride, where: "record.status == 'planned' && record.until < slice(now(), 0, 16)", sort: at, limit: 500 }
+  ask:
+    type: human
+    due: 12h
+    prompt: |
+      These rides should be over:
+      {{ lines(nodes.over.output, '- {id} {title}, {fields.at:time}: {fields.pick_up} to {fields.drop_off}') }}
+    fields:
+      missed: { type: string, title: "Ids of those that did not take place, with a comma between (RIDE-3, RIDE-7)" }
+    options:
+      - { id: done, label: "All others took place" }
+      - { id: later, label: Not now, recommended: true }
+  close:
+    type: record
+    action: update
+    kind: transport-ride
+    for_each: { items: nodes.over.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields:
+      status: "{{ item.id in split(replace(upper(or(nodes.ask.output.fields.missed, '')), ' ', ''), ',') ? 'cancelled' : 'done' }}"
+      reason: "{{ item.id in split(replace(upper(or(nodes.ask.output.fields.missed, '')), ' ', ''), ',') ? 'Did not take place' : null }}"
+edges:
+  - { from: over, to: ask, when: "len(output) > 0" }
+  - { from: ask, to: close, when: "output.choice == 'done'" }
+outputs:
+  over: len(nodes.over.output)

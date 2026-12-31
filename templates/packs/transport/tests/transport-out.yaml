@@ -1,0 +1,35 @@
+version: 1
+cases:
+  - name: a vehicle breaks down, its rides keep their driver
+    now: 2027-03-04T09:30
+    inputs: { vehicle: TVEH-1 }
+    records:
+      transport-vehicle: [ { title: Minibus, seats: 8 }, { title: Car, seats: 3 } ]
+      transport-driver: [ { name: Ana Ruiz } ]
+      transport-ride:
+        - { title: over, pick_up: a, drop_off: b, at: "2027-03-04T08:00", until: "2027-03-04T09:00", status: planned, driver: TDRV-1, vehicle: TVEH-1 }
+        - { title: next, pick_up: a, drop_off: b, at: "2027-03-04T11:00", until: "2027-03-04T12:00", status: planned, driver: TDRV-1, vehicle: TVEH-1 }
+        - { title: tomorrow, pick_up: a, drop_off: b, at: "2027-03-05T11:00", until: "2027-03-05T12:00", status: planned, driver: TDRV-1, vehicle: TVEH-1 }
+        - { title: the car, pick_up: a, drop_off: b, at: "2027-03-04T11:00", until: "2027-03-04T12:00", status: planned, driver: TDRV-1, vehicle: TVEH-2 }
+    expect:
+      path: [rides]
+      skipped: [nobody, driver]
+      outputs: { freed: 1 }
+      records:
+        transport-vehicle: [ { id: TVEH-1, status: out }, { id: TVEH-2, status: ready } ]
+        transport-ride: [ { id: RIDE-1, status: planned }, { id: RIDE-2, status: asked, driver: TDRV-1, vehicle: "" }, { id: RIDE-3, status: planned }, { id: RIDE-4, status: planned } ]
+  - name: a driver is ill for two days
+    now: 2027-03-04T06:00
+    inputs: { driver: TDRV-1, last: "2027-03-05" }
+    records:
+      transport-vehicle: [ { title: Minibus, seats: 8 } ]
+      transport-driver: [ { name: Ana Ruiz } ]
+      transport-ride: [ { title: x, pick_up: a, drop_off: b, at: "2027-03-05T11:00", until: "2027-03-05T12:00", status: planned, driver: TDRV-1, vehicle: TVEH-1 } ]
+    expect:
+      skipped: [vehicle, nobody]
+      records: { transport-driver: [ { id: TDRV-1, status: away } ], transport-ride: [ { id: RIDE-1, status: asked, driver: "", vehicle: TVEH-1 } ] }
+  - name: neither is named
+    records: { transport-ride: [] }
+    expect:
+      path: [rides, nobody]
+      skipped: [vehicle, driver, free]

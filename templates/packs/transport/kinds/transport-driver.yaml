@@ -1,0 +1,17 @@
+# openflow record new transport-driver name="Driver name" contact="phone" licence_until=2028-05-01
+version: 1
+title: Drivers
+prefix: TDRV
+title_field: name
+personal: [title, body]
+keep_for: 1095d
+after: status
+statuses:
+  - { id: working }
+  - { id: away }
+  - { id: left, title: Has left, done: true }
+fields:
+  name: { type: string, required: true, personal: true }
+  contact: { type: string, personal: true }
+  licence_until: { type: string, title: Licence valid until, format: date }
+  note: { type: string, format: multiline, personal: true }

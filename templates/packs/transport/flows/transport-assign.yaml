@@ -1,0 +1,58 @@
+version: 1
+title: Who drives, and in what
+description: For each ride without a driver or a vehicle, show which are free at that time and have room, and ask who goes. A choice that clashes with another ride or has too little room is asked about again.
+inputs:
+  ride: { type: string, title: Ride, kind: transport-ride, when: "record.status == 'asked'", required: true }
+triggers:
+  - { type: record, kind: transport-ride, when: "record.status == 'asked'", inputs: { ride: "{{ record.id }}" } }
+nodes:
+  ride: { type: record, action: get, kind: transport-ride, record: "{{ inputs.ride }}", required: true }
+  busy: { type: record, action: find, kind: transport-ride, where: "record.status != 'cancelled' && record.id != inputs.ride && record.at < nodes.ride.output.fields.until && record.until > nodes.ride.output.fields.at", sort: at, limit: 500 }
+  vehicles: { type: record, action: find, kind: transport-vehicle, where: "record.status == 'ready' && record.seats >= or(nodes.ride.output.fields.seats, 0) && or(record.wheelchairs, 0) >= or(nodes.ride.output.fields.wheelchairs, 0) && !(record.id in pluck(nodes.busy.output, 'fields.vehicle')) && (!record.inspection_on || record.inspection_on >= date(nodes.ride.output.fields.at))", sort: seats, limit: 200 }
+  drivers: { type: record, action: find, kind: transport-driver, where: "record.status == 'working' && !(record.id in pluck(nodes.busy.output, 'fields.driver')) && (!record.licence_until || record.licence_until >= date(nodes.ride.output.fields.at))", sort: name, limit: 200 }
+  who:
+    type: human
+    due: "{{ nodes.ride.output.fields.at }}"
+    prompt: |
+      {{ nodes.ride.output.title }}, {{ format_date(nodes.ride.output.fields.at, 'EEEE d MMMM, HH:mm') }} to {{ format_date(nodes.ride.output.fields.until, 'HH:mm') }}
+      From {{ nodes.ride.output.fields.pick_up }} to {{ nodes.ride.output.fields.drop_off }}. Seats: {{ or(nodes.ride.output.fields.seats, 0) }}, wheelchair places: {{ or(nodes.ride.output.fields.wheelchairs, 0) }}. {{ nodes.ride.output.fields.needs }}
+
+      Vehicles that are free and have room:
+      {{ or(lines(nodes.vehicles.output, '- {id} {title}, {fields.seats} seats, {fields.wheelchairs|0} wheelchair places'), 'none') }}
+
+      Drivers who are free:
+      {{ or(lines(nodes.drivers.output, '- {id} {title}'), 'none') }}
+    fields:
+      driver: { type: string, title: Driver, kind: transport-driver, when: "record.status == 'working'", default: "{{ nodes.ride.output.fields.driver }}" }
+      vehicle: { type: string, title: Vehicle, kind: transport-vehicle, when: "record.status == 'ready'", default: "{{ nodes.ride.output.fields.vehicle }}" }
+      reason: { type: string, title: Why there is no ride, personal: true }
+    options:
+      - { id: plan, label: Plan it, requires: [driver, vehicle] }
+      - { id: cancel, label: "No ride: I tell the passenger", requires: [reason] }
+      - { id: later, label: "Not yet: leave it on the list", recommended: true }
+  # Another ride may have been planned while this question was open.
+  clash: { type: record, action: find, kind: transport-ride, where: "record.status == 'planned' && record.id != inputs.ride && record.at < nodes.ride.output.fields.until && record.until > nodes.ride.output.fields.at && (record.driver == nodes.who.output.fields.driver || record.vehicle == nodes.who.output.fields.vehicle)", limit: 5 }
+  room: { type: record, action: get, kind: transport-vehicle, record: "{{ nodes.who.output.fields.vehicle }}", required: true }
+  sure:
+    type: human
+    due: 4h
+    prompt: |
+      {{ nodes.room.output.title }} has {{ nodes.room.output.fields.seats }} seats and {{ or(nodes.room.output.fields.wheelchairs, 0) }} wheelchair places. This ride needs {{ or(nodes.ride.output.fields.seats, 0) }} and {{ or(nodes.ride.output.fields.wheelchairs, 0) }}.
+      {{ len(nodes.clash.output) ? 'The driver or the vehicle has another ride at that time:' : '' }}
+      {{ lines(nodes.clash.output, '- {id} {title}, {fields.at:time}: {fields.pick_up} to {fields.drop_off}') }}
+    options:
+      - { id: again, label: Choose again, recommended: true }
+      - { id: both, label: "It works: the rides go together" }
+  plan: { type: record, action: update, kind: transport-ride, record: "{{ inputs.ride }}", fields: { status: planned, driver: "{{ nodes.who.output.fields.driver }}", vehicle: "{{ nodes.who.output.fields.vehicle }}" } }
+  cancel: { type: record, action: update, kind: transport-ride, record: "{{ inputs.ride }}", fields: { status: cancelled, reason: "{{ nodes.who.output.fields.reason }}" } }
+edges:
+  - ride -> busy -> vehicles -> drivers -> who
+  - { from: who, to: clash, when: "output.choice == 'plan'" }
+  - clash -> room
+  - { from: room, to: plan, when: "len(nodes.clash.output) == 0 && output.fields.seats >= or(nodes.ride.output.fields.seats, 0) && or(output.fields.wheelchairs, 0) >= or(nodes.ride.output.fields.wheelchairs, 0)" }
+  - { from: room, to: sure, when: "len(nodes.clash.output) > 0 || output.fields.seats < or(nodes.ride.output.fields.seats, 0) || or(output.fields.wheelchairs, 0) < or(nodes.ride.output.fields.wheelchairs, 0)" }
+  - { from: sure, to: plan, when: "output.choice == 'both'" }
+  - { from: sure, to: ride, when: "output.choice == 'again'", loop: { max: 20 } }
+  - { from: who, to: cancel, when: "output.choice == 'cancel'" }
+outputs:
+  answer: nodes.who.output.choice

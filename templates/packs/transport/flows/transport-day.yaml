@@ -1,0 +1,43 @@
+version: 1
+title: Sheets for tomorrow
+description: Each afternoon, write one sheet for each driver with the rides of tomorrow, and name the rides that still have nobody. You hand the sheets out.
+inputs:
+  "on": { type: string, title: Day, format: date, description: Empty is tomorrow }
+triggers:
+  - { type: schedule, cron: "0 16 * * *" }
+nodes:
+  day: { type: set, values: { "on": "{{ or(inputs.on, add_days(today(), 1)) }}" } }
+  rides: { type: record, action: find, kind: transport-ride, where: "(record.status == 'planned' || record.status == 'asked') && date(record.at) == nodes.day.output.on", sort: at, limit: 1000 }
+  drivers: { type: record, action: find, kind: transport-driver, where: "record.id in pluck(nodes.rides.output, 'fields.driver')", limit: 500 }
+  vehicles: { type: record, action: find, kind: transport-vehicle, where: "record.id in pluck(nodes.rides.output, 'fields.vehicle')", limit: 500 }
+  sheet:
+    type: file
+    action: write
+    for_each: { items: "groups(where(nodes.rides.output, 'status', 'planned'), 'fields.driver')", max_parallel: 5 }
+    path: "out/transport/{{ nodes.day.output.on }}/{{ item.key }}.md"
+    content: |
+      # {{ or(where(nodes.drivers.output, 'id', item.key)[0].title, item.key) }}, {{ format_date(nodes.day.output.on, 'EEEE d MMMM yyyy') }}
+
+      {{ lines(item.items, '- {fields.at:time} to {fields.until:time}, {fields.vehicle}: {title}, {fields.contact|no phone}\n  From {fields.pick_up} to {fields.drop_off}. Seats {fields.seats|0}, wheelchair places {fields.wheelchairs|0}. {fields.needs|}') }}
+
+      ## Vehicles
+      {{ lines(nodes.vehicles.output, '- {id}: {title}') }}
+  tell:
+    type: human
+    due: 4h
+    prompt: |
+      {{ day(nodes.day.output.on) }}: {{ count(nodes.rides.output, 'status', 'planned') }} rides planned, sheets for {{ len(groups(where(nodes.rides.output, 'status', 'planned'), 'fields.driver')) }} drivers in out/transport/{{ nodes.day.output.on }}/.
+
+      Without a driver or a vehicle:
+      {{ or(lines(where(nodes.rides.output, 'status', 'asked'), '- {id} {title}, {fields.at:time}: {fields.pick_up} to {fields.drop_off}'), 'none') }}
+    options:
+      - { id: seen, label: "Seen: I hand them out" }
+edges:
+  - day -> rides
+  - { from: rides, to: drivers, when: "len(output) > 0" }
+  - drivers -> vehicles
+  - { from: vehicles, to: sheet, when: "count(nodes.rides.output, 'status', 'planned') > 0" }
+  - { from: vehicles, to: tell, when: "count(nodes.rides.output, 'status', 'planned') == 0" }
+  - sheet -> tell
+outputs:
+  rides: len(nodes.rides.output)
