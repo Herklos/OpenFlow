@@ -98,6 +98,7 @@ const WORDS: Record<string, string> = {
   up_to: "How long to wait for it at most.",
   "record.action": "What to do with records.",
   kind: "A kind of .flows/kinds/.",
+  person: "The value names one of `people` by id or name; the id is kept.",
   "record.key": "A field that tells records apart: one with the same value is changed, not doubled.",
   "record.where": "Which records, such as `record.status == 'open'`.",
   "record.sort": "The field to sort by; `-field` for the largest first.",

@@ -1,5 +1,5 @@
 // Who a question is for, and whether this person may answer it. Used by the engine and by the page.
-import type { HumanOption, HumanRequest, Json, Person } from "../types.ts"
+import type { HumanOption, HumanRequest, InputSpec, Json, Person } from "../types.ts"
 
 export type People = Record<string, Person>
 export type Approval = NonNullable<HumanRequest["approvals"]>[number]
@@ -10,6 +10,36 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 export function named(people: People, text: string | undefined): string[] {
   const parts = (text ?? "").split(",").map((part) => part.trim()).filter(Boolean)
   return Object.keys(people).filter((id) => parts.some((part) => same(part, id) || same(part, people[id]!.name ?? "") || people[id]!.groups.some((group) => same(part, group))))
+}
+
+/** The one person a text names by id or name, not by group. An id comes first: it is what was kept before, and is nobody else's. */
+export function onePerson(people: People, text: string): string | undefined {
+  const typed = text.trim()
+  const ids = Object.keys(people)
+  const id = ids.find((one) => same(one, typed))
+  if (id !== undefined) return id
+  const found = ids.filter((one) => same(people[one]!.name ?? "", typed))
+  return found.length === 1 ? found[0] : undefined
+}
+
+/**
+ * The answer with the id at each `person` field that has a value, typed or proposed, and the first that names no one person.
+ * Such a value is null in `fields`, so that a due date, which can not be refused, leaves it out. Without `people` as given.
+ */
+export function peopleFields(people: People | undefined, specs: Record<string, InputSpec>, given: Record<string, Json>): { fields: Record<string, Json>; problem?: { name: string; message: string } } {
+  const fields = { ...given }
+  let problem: { name: string; message: string } | undefined
+  const all = Object.entries(people ?? {})
+  for (const [name, spec] of Object.entries(specs)) {
+    const value = Object.hasOwn(given, name) ? given[name] : spec.default
+    if (!all.length || !spec.person || typeof value !== "string") continue
+    const id = value.trim() ? onePerson(people!, value) : ""
+    fields[name] = id ?? null
+    if (id !== undefined) continue
+    const can = all.slice(0, 20).map(([one, person]) => (person.name ? `${person.name} (${one})` : one)).join(", ")
+    problem ??= { name, message: `"${value.slice(0, 100)}" does not name one person: give the id or the name of one of ${can}${all.length > 20 ? ` and ${all.length - 20} more` : ""}` }
+  }
+  return { fields, ...(problem ? { problem } : {}) }
 }
 
 export const nameOf = (people: People | undefined, id: string) => (people && Object.hasOwn(people, id) ? people[id]!.name ?? id : id)

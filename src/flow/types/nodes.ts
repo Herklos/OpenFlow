@@ -25,6 +25,8 @@ export type InputSpec = Look & {
   max?: number
   /** About a person: left out of knowledge sources, digests, notifications and evaluation cases. */
   personal?: boolean
+  /** On a field of a question: the value names one of `people`, and their id is kept. */
+  person?: boolean
   /** The value is the id of a record of this kind. `when`, over `record`, says which records are offered. */
   kind?: string
   when?: string
