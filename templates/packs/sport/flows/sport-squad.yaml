@@ -10,10 +10,11 @@ one_at_a_time: { key: "{{ inputs.match }}", else: skip }
 nodes:
   match: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
   team: { type: record, action: get, kind: sport-team, record: "{{ nodes.match.output.fields.team }}", required: true }
-  answers: { type: record, action: find, kind: sport-answer, where: "record.match == inputs.match", limit: 200 }
   # Players of other teams may help out, so all who may play are looked at.
   allowed: { type: record, action: find, kind: sport-player, where: "record.status == 'available' && (!record.licence_until || record.licence_until >= date(nodes.match.output.fields.at))", sort: name, limit: 5000 }
   barred: { type: record, action: find, kind: sport-player, where: "record.team == nodes.team.output.id && record.status != 'left' && !(record.id in pluck(nodes.allowed.output, 'id'))", sort: name, limit: 200 }
+  # Whoever said yes and was hurt since is shown below, not among those who can play.
+  answers: { type: record, action: find, kind: sport-answer, where: "record.match == inputs.match && !(record.player in pluck(nodes.barred.output, 'id'))", limit: 200 }
   ask:
     type: human
     due: "{{ nodes.match.output.fields.at }}"
@@ -31,7 +32,7 @@ nodes:
       Must not play, or the licence has run out by then:
       {{ or(lines(nodes.barred.output, '- {id} {title}, licence until {fields.licence_until:date}'), 'nobody') }}
     fields:
-      squad: { type: string, title: "Squad (record ids with a comma between)", default: "{{ join(or(nodes.check.output.ids, nodes.match.output.fields.squad, difference(pluck(where(nodes.answers.output, 'status', 'yes'), 'fields.player'), pluck(nodes.barred.output, 'id'))), ', ') }}" }
+      squad: { type: string, title: "Squad (record ids with a comma between)", default: "{{ join(or(nodes.check.output.ids, nodes.match.output.fields.squad, pluck(where(nodes.answers.output, 'status', 'yes'), 'fields.player')), ', ') }}" }
       reason: { type: string, title: Why there is no match }
     options:
       - { id: pick, label: This is the squad, requires: [squad] }
@@ -69,7 +70,7 @@ nodes:
       {{ lines(nodes.squad.output, '- {title}') }}
   cancel: { type: record, action: update, kind: sport-match, record: "{{ inputs.match }}", fields: { status: cancelled, reason: "{{ nodes.ask.output.fields.reason }}" } }
 edges:
-  - match -> team -> answers -> allowed -> barred -> ask
+  - match -> team -> allowed -> barred -> answers -> ask
   - { from: ask, to: current, when: "output.choice == 'pick'" }
   - current -> check
   - { from: check, to: ask, when: "output.wrong || output.many", loop: { max: 20 } }

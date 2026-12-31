@@ -45,6 +45,7 @@ test("a squad is asked for each morning, and at once when a player of it is hurt
   for (const name of ["Lena Voss", "Nora Berg"]) s.create("sport-player", { title: name, fields: { name, team: "TEAM-1" } })
   const match = (title: string, at: string) => s.create("sport-match", { title, status: "asked", fields: { team: "TEAM-1", at } })
   match("First", "2027-03-03T19:00")
+  for (const player of ["PLYR-1", "PLYR-2"]) s.create("sport-answer", { title: player, status: "yes", fields: { match: "MTCH-1", player } })
   await s.at("2027-03-01T10:00:00Z", ["sport-squads"])
   match("Second", "2027-03-05T19:00")
   await s.at("2027-03-02T10:00:00Z", ["sport-squads"])
@@ -57,6 +58,8 @@ test("a squad is asked for each morning, and at once when a player of it is hurt
   assert.ok(done.ok, JSON.stringify(done))
   await s.until(() => s.says().length === 1, "the squad to be asked for again")
   assert.match(s.says()[0]!, /First/)
+  assert.match(s.says()[0]!, /Can play:\s+- PLYR-1 [^]*Perhaps[^]*Must not play[^]*- PLYR-2 /, "whoever is hurt is not among those who can play, though they said yes")
+  assert.equal(s.says()[0]!.match(/PLYR-2/g)!.length, 1)
   assert.deepEqual(s.get("sport-match", "MTCH-1").fields.squad, ["PLYR-1"])
 })
 
