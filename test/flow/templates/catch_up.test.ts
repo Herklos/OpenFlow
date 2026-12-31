@@ -153,13 +153,14 @@ test("build-task: a file with no marks to take out has to be decided on, not lef
   assert.ok(!existsSync(join(project.root, "a b.txt")))
 })
 
-test("build-task: a conflict half solved by a builder that gave up is not merged when a person goes on with the approved commit", async () => {
+for (const [how, commits] of [["left open", false], ["ended by the builder", true]] as const) test(`build-task: a conflict half solved and ${how} is not merged when a person goes on with the approved commit`, async () => {
   const project = repo({ "a.txt": lines })
   const { engine } = await open(project, {
     build: (request, call) => {
       if (call === 1) return edit("a.txt", (t) => t.replace("two", "mine"))(request, call)
       writeFileSync(join(request.cwd, "a.txt"), "one\nHALF DONE\nthree\n")
       execFileSync("git", ["add", "a.txt"], { cwd: request.cwd })
+      if (commits) execFileSync("git", ["commit", "-q", "--no-edit"], { cwd: request.cwd })
       return "BLOCKED: I do not know what they want"
     },
     review: meanwhile(project, { "a.txt": lines.replace("two", "theirs") }),

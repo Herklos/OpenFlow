@@ -14,9 +14,8 @@ const open = () => spawnSync("git", ["rev-parse", "--verify", "--quiet", "MERGE_
 const unmerged = () => git("diff", "--name-only", "--diff-filter=U", "-z").split("\0").filter(Boolean)
 const say = (unreviewed) => { console.log(JSON.stringify({ commit: git("rev-parse", "HEAD"), conflicts: unmerged(), unreviewed, round: Number(ROUND) })); process.exit(0) }
 const known = [COMMIT, CAUGHT_UP].filter(Boolean)
-const [head, first, second] = git("rev-list", "--parents", "-n", "1", "HEAD").split(" ")
-// The second is what this script made before it was cut off.
-if (!known.includes(head) && !(known.includes(first) && second === MOVED)) say(true)
+// Also when this script was cut off after its merge: that looks like one the builder made, so it costs a review.
+if (!known.includes(git("rev-parse", "HEAD"))) say(true)
 // A merge that is open already was left by an attempt that was cut off, or by a builder that gave up. When nothing in it
 // conflicts any more, somebody solved it and nobody reviewed how.
 if (!open()) {
