@@ -1,0 +1,16 @@
+# Hours somebody worked on a project. Only approved ones count against its budget.
+version: 1
+title: Hours worked
+prefix: HRS
+statuses:
+  - { id: filed, title: To approve }
+  - { id: approved, done: true }
+  - { id: refused, title: Not counted, done: true }
+fields:
+  project: { type: link, kind: project, required: true }
+  task: { type: link, kind: task }
+  person: { type: string }
+  date: { type: string, format: date }
+  hours: { type: number, unit: h, min: 0, required: true }
+  approved_by: { type: string, title: Approved by }
+  why: { type: string, title: Why not }

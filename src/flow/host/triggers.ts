@@ -7,7 +7,8 @@ import { nextMatch, parseCron } from "./cron.ts"
 import { newId } from "./inbox.ts"
 import { configZone } from "../time/zone.ts"
 
-export type Fired = { last: string; run?: string }
+/** `earlier`: runs before `run` that had not ended when it was started (`while_waiting: start`). */
+export type Fired = { last: string; run?: string; earlier?: string[] }
 export type Start = (flow: string, inputs: Record<string, Json>, run: string) => Promise<Applied>
 
 const ENDED = new Set(["succeeded", "failed", "cancelled"])
@@ -42,16 +43,15 @@ export class Triggers {
     return !!nextMatch(parseCron(trigger.cron!), last, now, zone)
   }
 
-  private busy(run?: string): boolean {
-    if (!run) return false
+  private unended(run: string): boolean {
     try {
       const found = readRun(this.root, run)
       return !!found && !ENDED.has(found.status)
     } catch { return false }
   }
 
-  /** A trigger seen for the first time counts from now. A slot missed several times fires once. */
-  async tick(flows: LoadedFlow[], now: Date, start: Start): Promise<void> {
+  /** A trigger seen for the first time counts from now. A slot missed several times fires once. `waitsForPeople` says so of a run that has not ended. */
+  async tick(flows: LoadedFlow[], now: Date, start: Start, waitsForPeople: (run: string) => boolean = () => false): Promise<void> {
     for (const flow of flows) {
       for (const [i, trigger] of (flow.def?.triggers ?? []).entries()) {
         if (trigger.type !== "schedule") continue
@@ -59,18 +59,19 @@ export class Triggers {
         try {
           const known = this.state[key]
           if (!known || Date.parse(known.last) > now.getTime()) {
-            this.state[key] = { last: now.toISOString(), run: known?.run }
+            this.state[key] = { ...known, last: now.toISOString() }
             this.save()
             continue
           }
           if (!this.due(trigger, new Date(known.last), now, flow.def!.timezone ?? configZone())) continue
-          const overlap = this.busy(known.run)
-          const run = overlap ? known.run : newId(now)
+          const open = [...(known.earlier ?? []), ...(known.run ? [known.run] : [])].filter((id) => this.unended(id))
+          const overlap = open.some((id) => trigger.while_waiting !== "start" || !waitsForPeople(id))
+          const run = newId(now)
           // Saved first: a crash here loses one firing and never repeats one.
-          this.state[key] = { last: now.toISOString(), run }
+          this.state[key] = { ...(overlap ? known : { run, ...(open.length ? { earlier: open } : {}) }), last: now.toISOString() }
           this.save()
           if (overlap) continue
-          const result = await start(flow.name, trigger.inputs, run!)
+          const result = await start(flow.name, trigger.inputs, run)
           if (!result.ok) this.log(`trigger of ${flow.name}: ${result.message}`)
         } catch (e) {
           const line = `trigger of ${flow.name}: ${(e as Error).message}`

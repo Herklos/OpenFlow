@@ -1,0 +1,39 @@
+version: 1
+cases:
+  - name: an owner or a date the notes do not give is taken out, and a person fills in what they know
+    inputs: { project: PROJ-1, notes: "Bo sends the offer by Friday. Somebody should call the city soon.", held_on: 2027-03-01 }
+    records: { project: [ { title: Roof, status: active } ], task: [] }
+    nodes:
+      read: { output: { actions: [ { title: Send the offer, owner: Bo, due: 2027-03-05, due_words: by Friday }, { title: Call the city, owner: Ann, due: 2027-03-08, due_words: next Monday, unclear: '"somebody", "soon"' } ] } }
+      check: { choice: make }
+    expect:
+      path: [project, doc, text, read, rows, check, tasks]
+      outputs: { tasks: [TASK-1, TASK-2] }
+      records:
+        task:
+          - { id: TASK-1, title: Send the offer, owner: Bo, due: 2027-03-05, project: PROJ-1, status: open, body: From the meeting of 2027-03-01. }
+          - { id: TASK-2, title: Call the city, owner: '', due: '', body: "From the meeting of 2027-03-01.\nNot clear: \"somebody\", \"soon\"" }
+  - name: a date without the words that give it is not taken either
+    inputs: { project: PROJ-1, notes: Bo calls the city. }
+    records: { project: [ { title: Roof } ], task: [] }
+    nodes:
+      read: { output: { actions: [ { title: Call the city, owner: Bo, due: 2027-03-08 } ] } }
+      check: { choice: make }
+    expect:
+      records: { task: [ { title: Call the city, owner: Bo, due: '' } ] }
+  - name: the person names the owner and the date
+    inputs: { project: PROJ-1, path: inbox/meetings/monday.md }
+    records: { project: [ { title: Roof } ], task: [] }
+    nodes:
+      doc: { output: { front: {}, body: Somebody calls the city. } }
+      read: { output: { actions: [ { title: Call the city, unclear: somebody } ] } }
+      check: { choice: make, fields: { tasks: [ { title: Call the city, owner: Cy, due: 2027-03-09, unclear: somebody } ] } }
+    expect:
+      records: { task: [ { title: Call the city, owner: Cy, due: 2027-03-09 } ] }
+  - name: no task is made unless a person says so
+    inputs: { project: PROJ-1, notes: We talked. }
+    records: { project: [ { title: Roof } ], task: [] }
+    expect:
+      path: [check]
+      skipped: [tasks]
+      records: { task: [] }

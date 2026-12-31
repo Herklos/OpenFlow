@@ -13,7 +13,7 @@ import { byType, either, flag, list, map, mapOf, money, object, oneOf, pick, ref
 const TRIGGER_ON: Record<string, Schema> = { flow: oneOf("succeeded", "failed", "finished"), files: oneOf("added", "changed"), record: oneOf("becomes", "created", "changed") }
 const TRIGGER: Record<string, Schema> = {
   every: span, every_ms: whole(1), cron: { type: "string", pattern: "^\\s*\\S+(\\s+\\S+){4}\\s*$" }, inputs: map, flow: text, flows: list(text, 1), when: text, branch: text, paths: list(text, 1), secret: text, kind: text, before: text,
-  connection: text, tool: text, arguments: map, effect: oneOf("read"), get: text, query: map, items: text, key: text, max: whole(1), backlog: flag,
+  connection: text, tool: text, arguments: map, effect: oneOf("read"), get: text, query: map, items: text, key: text, max: whole(1), backlog: flag, while_waiting: oneOf("start"),
 }
 const TRIGGER_NEEDS: Record<string, string[]> = { files: ["paths"], webhook: ["secret"], poll: ["connection", "key"], occurrence: ["kind"], record: ["kind"] }
 

@@ -1,0 +1,45 @@
+version: 1
+cases:
+  - name: a task that is done gets the day it was done, and is no longer blocked
+    now: 2027-03-10T08:00
+    inputs: { task: TASK-1 }
+    records: { project: [ { title: Roof, owner: Ann } ], task: [ { title: Call, project: PROJ-1, due: "2027-03-01", owner: Bo, status: blocked, waits_for: The city } ] }
+    nodes: { ask: { choice: done, fields: { done_on: 2027-03-08 } } }
+    expect:
+      path: [task, project, ask, again, update, log]
+      records: { task: [ { id: TASK-1, status: done, done_on: 2027-03-08, waits_for: '', due: 2027-03-01, owner: Bo } ] }
+  - name: a new date with a reason, for a task without an owner or a project
+    now: 2027-03-10T08:00
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Call, due: "2027-03-01", status: doing } ] }
+    nodes: { ask: { choice: moved, fields: { due: 2027-03-20, why: The office was closed, owner: Cy } } }
+    expect:
+      records: { task: [ { id: TASK-1, status: doing, due: 2027-03-20, owner: Cy, done_on: '' } ] }
+  - name: a blocked task that gets a new date is open again
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Call, due: "2027-03-01", status: blocked, waits_for: The city } ] }
+    nodes: { ask: { choice: moved, fields: { due: 2027-03-20, why: They answered } } }
+    expect:
+      records: { task: [ { id: TASK-1, status: open, due: 2027-03-20, waits_for: '' } ] }
+  - name: a blocked task says what it waits for
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Call, due: "2027-03-01" } ] }
+    nodes: { ask: { choice: blocked, fields: { waits_for: The number of the office } } }
+    expect:
+      records: { task: [ { id: TASK-1, status: blocked, waits_for: The number of the office, due: 2027-03-01 } ] }
+  - name: nothing changes when it is left
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Call, due: "2027-03-01" } ] }
+    expect:
+      skipped: [again, update, log]
+      records: { task: [ { id: TASK-1, status: open } ] }
+  - name: a task that was done while the question was open stays done
+    inputs: { task: TASK-1 }
+    records: { task: [ { title: Call, due: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: blocked, fields: { waits_for: The city } }
+      again: { output: { id: TASK-1, status: done, fields: {} } }
+    expect:
+      path: [ask, again]
+      skipped: [update, log]
+      records: { task: [ { id: TASK-1, status: open, waits_for: null } ] }

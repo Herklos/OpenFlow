@@ -1,0 +1,17 @@
+# Money spent on a project, in the currency it was spent in. Only approved costs count. A credit is below zero.
+version: 1
+title: Project costs
+prefix: PCST
+statuses:
+  - { id: filed, title: To approve }
+  - { id: approved, done: true }
+  - { id: refused, title: Not counted, done: true }
+fields:
+  project: { type: link, kind: project, required: true }
+  amount: { type: number, format: money, unit: EUR, unit_from: currency, required: true }
+  currency: { type: string, description: "Such as USD. Empty is EUR" }
+  date: { type: string, format: date }
+  person: { type: string, title: Filed by }
+  file: { type: string, title: Receipt }
+  approved_by: { type: string, title: Approved by }
+  why: { type: string, title: Why not }

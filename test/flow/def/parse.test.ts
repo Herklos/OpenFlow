@@ -67,7 +67,7 @@ test("the example in FLOWS.md loads, with its graph", () => {
 test("shorthands and node defaults", () => {
   const def = ok(`version: 1
 timeout: 2h
-triggers: [{type: schedule, every: 1d}]
+triggers: [{type: schedule, every: 1d, while_waiting: start}]
 defaults:
   agent: {model: m1, timeout: 5m, retry: 2, prompt: from-defaults}
   script: {sandbox: false, run: echo}
@@ -92,7 +92,7 @@ edges:
   assert.deepEqual([e.duration_ms, e.on_interrupt, e.join], [30000, "rerun", "all"])
   assert.equal(f.output_as, "json")
   assert.equal(def.timeout_ms, 7200000)
-  assert.equal(def.triggers[0]!.every_ms, 86400000)
+  assert.deepEqual(def.triggers[0], { type: "schedule", every_ms: 86400000, while_waiting: "start", inputs: {} })
   assert.deepEqual(def.edges.map((x) => x.id), ["a->b", "b->c", "a->b#2", "c->b"])
   assert.deepEqual(def.edges[3]!.loop, { max: 3 })
 })
@@ -135,6 +135,8 @@ test("each validation error", () => {
     [flow("  a: {type: wait}"), /duration: is required/],
     [flow("  a: {type: nope}"), /type: must be one of/],
     [flow(two, "triggers: [{type: schedule}]"), /exactly one of `every` and `cron`/],
+    [flow(two, "triggers: [{type: schedule, every: 1d, while_waiting: skip}]"), /triggers.0.while_waiting: .*one of start/],
+    [flow(two, "triggers: [{type: files, paths: [a], while_waiting: start}]"), /unknown key/],
     [flow(two, "inputs: {n: {type: number, default: x}}"), /inputs.n.default/],
     ["version: 2\nnodes:\n" + two, /version: must be 1/],
     ["- a", /must be a map/],

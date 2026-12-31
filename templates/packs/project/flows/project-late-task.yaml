@@ -1,0 +1,56 @@
+version: 1
+title: Ask about one task
+description: Is it done, does it get a new date, or what is it waiting for? The task is changed as its owner says.
+inputs:
+  task: { type: string, title: Task, kind: task, when: "record.status != 'done' && record.status != 'dropped'", required: true }
+  due: { type: string, title: Date it is asked about, format: date, default: "", description: Filled in by the daily reminder. Leave it empty }
+# One question for each date: a date changed while the old question is open is asked about too.
+one_at_a_time: { key: "{{ inputs.task }} {{ inputs.due }}", else: skip }
+nodes:
+  task: { type: record, action: get, kind: task, record: "{{ inputs.task }}", required: true }
+  project: { type: record, action: get, kind: project, record: "{{ nodes.task.output.fields.project }}" }
+  ask:
+    type: human
+    assignee: "{{ or(nodes.task.output.fields.owner, nodes.project.output.fields.owner) }}"
+    prompt: |
+      {{ inputs.task }} {{ nodes.task.output.title }}{{ nodes.project.output ? ' (' + nodes.project.output.title + ')' : '' }}{{ nodes.task.output.fields.due ? ', due ' + day(nodes.task.output.fields.due) : '' }}.
+      {{ nodes.task.output.fields.due < today() ? 'It is ' + days_between(nodes.task.output.fields.due, today()) + ' days late.' : '' }}
+      {{ nodes.task.output.fields.owner ? '' : 'NOBODY OWNS IT. Say who does.' }}
+      {{ nodes.task.output.fields.waits_for ? 'It waits for: ' + nodes.task.output.fields.waits_for : '' }}
+    fields:
+      done_on: { type: string, title: Done on, format: date, default: "{{ today() }}" }
+      due: { type: string, title: New date, format: date }
+      why: { type: string, title: Why it moves }
+      waits_for: { type: string, title: What blocks it, default: "{{ nodes.task.output.fields.waits_for }}" }
+      owner: { type: string, title: Owner, default: "{{ nodes.task.output.fields.owner }}" }
+    options:
+      - { id: done, label: It is done }
+      - { id: moved, label: Give it a new date, requires: [due, why] }
+      - { id: blocked, label: It is blocked, requires: [waits_for] }
+      - { id: later, label: Leave it as it is, recommended: true }
+  # One that was closed while the question was open, by hand or by the answer for a newer date, is left alone.
+  again: { type: record, action: get, kind: task, record: "{{ inputs.task }}" }
+  update:
+    type: record
+    action: update
+    kind: task
+    record: "{{ inputs.task }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'moved' ? (nodes.again.output.status == 'blocked' ? 'open' : null) : nodes.ask.output.choice }}"
+      done_on: "{{ nodes.ask.output.choice == 'done' ? or(nodes.ask.output.fields.done_on, today()) : null }}"
+      due: "{{ nodes.ask.output.choice == 'moved' ? nodes.ask.output.fields.due : null }}"
+      waits_for: "{{ nodes.ask.output.choice == 'blocked' ? nodes.ask.output.fields.waits_for : '' }}"
+      owner: "{{ nodes.ask.output.fields.owner && nodes.ask.output.fields.owner != nodes.task.output.fields.owner ? nodes.ask.output.fields.owner : null }}"
+  log:
+    type: record
+    action: note
+    kind: task
+    record: "{{ inputs.task }}"
+    text: "{{ nodes.ask.output.choice == 'moved' ? 'Moved from ' + or(nodes.again.output.fields.due, 'no date') + ' to ' + nodes.ask.output.fields.due + ': ' + nodes.ask.output.fields.why : nodes.ask.output.choice == 'blocked' ? 'Blocked: ' + nodes.ask.output.fields.waits_for : 'Done' }}"
+edges:
+  - task -> project -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status != 'done' && output.status != 'dropped'" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

@@ -1,0 +1,157 @@
+version: 1
+title: Status of one project
+description: What was done since the last status, what is late, what comes next, the risks that grew and the budget, from the records only. The figures are computed, not written by a model. A person corrects and approves the text, and it is kept as a record and a file.
+inputs:
+  project: { type: string, title: Project, kind: project, when: "record.status == 'active'", required: true }
+  day: { type: string, title: Written for, format: date, default: "", description: Empty is today }
+one_at_a_time: { key: "{{ inputs.project }} {{ inputs.day }}", else: skip }
+nodes:
+  project: { type: record, action: get, kind: project, record: "{{ inputs.project }}", required: true }
+  before: { type: record, action: find, kind: project-report, where: "record.project == inputs.project && record.type == 'weekly'", sort: day, limit: 10000 }
+  # Finished work is told once, in the first status after it, also when it was finished later that same Friday
+  # or a week was left out. The first status looks back seven days.
+  period:
+    type: set
+    values:
+      day: "{{ or(inputs.day, today()) }}"
+      from: "{{ add_days(or(min(pluck(nodes.before.output, 'fields.day')), inputs.day, today()), -6) }}"
+      told: "{{ split(join(pluck(nodes.before.output, 'fields.told'), ' '), ' ') }}"
+  milestones: { type: record, action: find, kind: milestone, where: "record.project == inputs.project && record.status != 'dropped'", sort: due, limit: 10000 }
+  done:
+    type: record
+    action: find
+    kind: task
+    where: "(record.project == inputs.project || !record.project && record.milestone in pluck(nodes.milestones.output, 'id')) && record.status == 'done' && !(record.id in nodes.period.output.told) && or(record.done_on, date(record.updated_at)) >= nodes.period.output.from && or(record.done_on, date(record.updated_at)) <= nodes.period.output.day"
+    limit: 1000
+  reached:
+    type: record
+    action: find
+    kind: milestone
+    where: "record.project == inputs.project && record.status == 'reached' && !(record.id in nodes.period.output.told) && or(record.reached_on, date(record.updated_at)) >= nodes.period.output.from && or(record.reached_on, date(record.updated_at)) <= nodes.period.output.day"
+    limit: 1000
+  late:
+    type: record
+    action: find
+    kind: task
+    where: "(record.project == inputs.project || !record.project && record.milestone in pluck(nodes.milestones.output, 'id')) && record.status != 'done' && record.status != 'dropped' && (record.status == 'blocked' || record.due && record.due < nodes.period.output.day)"
+    sort: due
+    limit: 1000
+  late_milestones: { type: record, action: find, kind: milestone, where: "record.project == inputs.project && record.status != 'reached' && record.status != 'dropped' && record.due && record.due < nodes.period.output.day", sort: due, limit: 1000 }
+  next:
+    type: record
+    action: find
+    kind: task
+    where: "(record.project == inputs.project || !record.project && record.milestone in pluck(nodes.milestones.output, 'id')) && record.status != 'done' && record.status != 'dropped' && record.status != 'blocked' && record.due && record.due >= nodes.period.output.day && record.due <= add_days(nodes.period.output.day, 7)"
+    sort: due
+    limit: 1000
+  next_milestones: { type: record, action: find, kind: milestone, where: "record.project == inputs.project && record.status != 'reached' && record.status != 'dropped' && record.due && record.due >= nodes.period.output.day && record.due <= add_days(nodes.period.output.day, 7)", sort: due, limit: 1000 }
+  risks: { type: record, action: find, kind: project-risk, where: "record.project == inputs.project && record.status == 'open'", limit: 1000 }
+  # Likelihood times effect, each 1 to 3, against what it was in the last status. A new risk has none yet.
+  levels:
+    type: set
+    for_each: { items: nodes.risks.output }
+    values:
+      id: "{{ item.id }}"
+      title: "{{ item.title }}"
+      likelihood: "{{ item.fields.likelihood }}"
+      effect: "{{ item.fields.effect }}"
+      response: "{{ item.fields.response }}"
+      level: "{{ (item.fields.likelihood == 'high' ? 3 : item.fields.likelihood == 'low' ? 1 : 2) * (item.fields.effect == 'high' ? 3 : item.fields.effect == 'low' ? 1 : 2) }}"
+      grew: "{{ (item.fields.likelihood == 'high' ? 3 : item.fields.likelihood == 'low' ? 1 : 2) * (item.fields.effect == 'high' ? 3 : item.fields.effect == 'low' ? 1 : 2) > or(item.fields.told_level, 0) }}"
+  budget: { type: flow, flow: project-budget, inputs: { project: "{{ inputs.project }}", tell: false } }
+  facts:
+    type: set
+    values:
+      quiet: "{{ len(nodes.done.output) + len(nodes.reached.output) + len(nodes.late.output) + len(nodes.late_milestones.output) + len(nodes.next.output) + len(nodes.next_milestones.output) + len(where(nodes.levels.output, 'grew', true)) == 0 }}"
+      text: |-
+        **Done since the last status**
+
+        {{ or(trim(lines(nodes.reached.output, '- Milestone reached: {title}') + '\n' + lines(nodes.done.output, '- {title}')), '- Nothing') }}
+
+        **Late or blocked**
+
+        {{ or(trim(lines(nodes.late_milestones.output, '- Milestone: {title}, was due {fields.due:date}') + '\n' + lines(nodes.late.output, '- {title} ({fields.owner|no owner}), due {fields.due:date|no date}, waits for {fields.waits_for|nothing named}')), '- Nothing') }}
+
+        **Due in the next seven days**
+
+        {{ or(trim(lines(nodes.next_milestones.output, '- Milestone: {title}, {fields.due:date}') + '\n' + lines(nodes.next.output, '- {title} ({fields.owner|no owner}), {fields.due:date}')), '- Nothing') }}
+
+        **Risks that are new or grew**
+
+        {{ or(lines(where(nodes.levels.output, 'grew', true), '- {title}: likelihood {likelihood}, effect {effect}. {response}'), '- None') }}
+  write:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: project-status.md
+  check:
+    type: human
+    assignee: "{{ nodes.project.output.fields.owner }}"
+    prompt: |
+      Status of {{ nodes.project.output.title }}, {{ day(nodes.period.output.day) }}. Check the text against the records below, which were not written by a model.
+
+      {{ nodes.facts.output.text }}
+
+      **Figures**
+
+      {{ nodes.budget.output.text }}
+    fields:
+      text: { type: string, title: Status, format: markdown, default: "{{ nodes.facts.output.quiet ? 'Nothing was finished since the last status. Nothing is late or blocked, nothing is due in the next seven days, and no risk grew.' : nodes.write.output.text }}" }
+    options:
+      - { id: keep, label: Approve and keep it, requires: [text] }
+      - { id: drop, label: Do not keep it, recommended: true }
+  file:
+    type: file
+    action: write
+    path: "out/projects/{{ inputs.project }}/status-{{ nodes.period.output.day }}.md"
+    content: |
+      # {{ nodes.project.output.title }}: status of {{ day(nodes.period.output.day) }}
+
+      {{ nodes.check.output.fields.text }}
+
+      ## Figures
+
+      {{ nodes.budget.output.text }}
+  keep:
+    type: record
+    action: create
+    kind: project-report
+    key: about
+    fields:
+      title: "{{ nodes.project.output.title }}: status of {{ day(nodes.period.output.day) }}"
+      about: "{{ inputs.project }} {{ nodes.period.output.day }}"
+      type: weekly
+      status: kept
+      project: "{{ inputs.project }}"
+      day: "{{ nodes.period.output.day }}"
+      told: "{{ join(concat(pluck(nodes.done.output, 'id'), pluck(nodes.reached.output, 'id')), ' ') }}"
+      file: "out/projects/{{ inputs.project }}/status-{{ nodes.period.output.day }}.md"
+    body: |
+      {{ nodes.check.output.fields.text }}
+
+      ## Figures
+
+      {{ nodes.budget.output.text }}
+  # A status approved after a later one must not set back what the later one told.
+  later: { type: record, action: find, kind: project-report, where: "record.project == inputs.project && record.type == 'weekly' && record.day > nodes.period.output.day", limit: 1 }
+  told:
+    type: record
+    action: update
+    kind: project-risk
+    for_each: { items: nodes.levels.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { told_level: "{{ item.level }}" }
+edges:
+  - project -> before -> period
+  - { from: period, to: milestones, when: "!len(where(nodes.before.output, 'fields.day', output.day))" }
+  - milestones -> done -> reached -> late -> late_milestones -> next -> next_milestones -> risks -> levels -> budget -> facts
+  - { from: facts, to: write, when: "!output.quiet" }
+  - { from: facts, to: check, when: output.quiet }
+  - write -> check
+  - { from: check, to: file, when: "output.choice == 'keep'" }
+  - file -> keep -> later
+  - { from: later, to: told, when: "!len(output)" }
+outputs:
+  report: nodes.keep.output.id
+  choice: nodes.check.output.choice
+  facts: nodes.facts.output.text

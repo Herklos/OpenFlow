@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: a cost without a currency is in the currency of the project
+    now: 2027-03-01T09:00
+    inputs: { project: PROJ-1, what: Tiles, amount: 400 }
+    records: { project: [ { title: Roof, currency: USD } ], project-cost: [] }
+    nodes: { approve: { choice: approve } }
+    expect:
+      path: [project, save, approve, decided]
+      outputs: { cost: PCST-1, decision: approve }
+      records: { project-cost: [ { title: Tiles, amount: 400, currency: USD, date: 2027-03-01, status: approved } ] }
+  - name: a cost in another currency keeps it, and is not counted unless a person says so
+    inputs: { project: PROJ-1, what: Tiles, amount: 400, currency: CHF }
+    records: { project: [ { title: Roof } ], project-cost: [] }
+    expect:
+      records: { project-cost: [ { amount: 400, currency: CHF, status: refused } ] }

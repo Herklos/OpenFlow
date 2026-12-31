@@ -1,0 +1,88 @@
+version: 1
+cases:
+  - name: the text a person approved is kept with the figures, for this project only
+    now: 2027-03-05T15:00
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, status: active, owner: Ann, budget_hours: 100 }, { title: Garden, status: active } ]
+      milestone:
+        - { title: Permit, project: PROJ-1, status: reached, reached_on: "2027-03-04" }
+        - { title: Tiles on, project: PROJ-1, due: "2027-03-10" }
+        - { title: Beds, project: PROJ-2, due: "2027-03-01" }
+      task:
+        - { title: Asked the city, project: PROJ-1, status: done, done_on: "2027-03-03" }
+        - { title: Long done, project: PROJ-1, status: done, done_on: "2027-02-01" }
+        - { title: Order tiles, project: PROJ-1, due: "2027-03-04" }
+        - { title: Dig beds, project: PROJ-2, status: done, done_on: "2027-03-03" }
+        - { title: Buy seeds, project: PROJ-2, due: "2027-03-01" }
+        - { title: Rent a crane, milestone: MIL-2, due: "2027-03-08", owner: Bo }
+        - { title: Plant, project: PROJ-2, milestone: MIL-3, due: "2027-03-08" }
+      project-risk:
+        - { title: Rain, project: PROJ-1, likelihood: high, effect: medium, told_level: 4, response: Tent }
+        - { title: Strike, project: PROJ-1, likelihood: low, effect: high, told_level: 3 }
+        - { title: Snails, project: PROJ-2, likelihood: high, effect: high }
+      project-hours: [ { title: x, project: PROJ-1, hours: 12, status: approved } ]
+      project-report: []
+    nodes:
+      budget: { run: true }
+      write: { output: { text: The permit is here. } }
+      check: { choice: keep, fields: { text: The permit came on Thursday. } }
+    expect:
+      path: [project, before, period, milestones, done, reached, late, late_milestones, next, next_milestones, risks, levels, budget, facts, write, check, file, keep, later, told]
+      outputs:
+        report: PREP-1
+        facts: "**Done since the last status**\n\n- Milestone reached: Permit\n- Asked the city\n\n**Late or blocked**\n\n- Order tiles (no owner), due 4 Mar 2027, waits for nothing named\n\n**Due in the next seven days**\n\n- Milestone: Tiles on, 10 Mar 2027\n- Rent a crane (Bo), 8 Mar 2027\n\n**Risks that are new or grew**\n\n- Rain: likelihood high, effect medium. Tent"
+      records:
+        project-report: [ { id: PREP-1, type: weekly, status: kept, day: 2027-03-05, about: PROJ-1 2027-03-05, told: TASK-1 MIL-1, body: "The permit came on Thursday.\n\n## Figures\n\n- Hours: 12 h used of 100 h (12 %), 88 h left.\n- Money: nothing used, no budget in money.\n- Milestones: 1 of 2 reached (50 %)." } ]
+        project-risk: [ { id: RISK-1, told_level: 6 }, { id: RISK-2, told_level: 3 }, { id: RISK-3, told_level: '' } ]
+  - name: a week with nothing gets a true short status without a model
+    now: 2027-03-05T15:00
+    inputs: { project: PROJ-1 }
+    records: { project: [ { title: Roof, status: active } ], task: [ { title: Some day, project: PROJ-1 } ], project-report: [] }
+    nodes:
+      budget: { run: true }
+      check: { choice: keep }
+    expect:
+      path: [facts, check, file, keep]
+      skipped: [write]
+      records: { project-report: [ { body: "Nothing was finished since the last status. Nothing is late or blocked, nothing is due in the next seven days, and no risk grew.\n\n## Figures\n\n- Hours: 0 h used, no budget in hours.\n- Money: nothing used, no budget in money.\n- Milestones: none set." } ] }
+  - name: work finished after last Friday's status is told, and what it told is not told again
+    now: 2027-03-12T15:00
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, status: active } ]
+      task: [ { title: Told, project: PROJ-1, status: done, done_on: "2027-03-05" }, { title: Late that Friday, project: PROJ-1, status: done, done_on: "2027-03-05" } ]
+      project-report: [ { title: Before, type: weekly, project: PROJ-1, day: "2027-03-05", told: TASK-1, status: kept } ]
+    nodes:
+      check: { choice: keep }
+    expect:
+      records: { project-report: [ { id: PREP-1 }, { id: PREP-2, day: 2027-03-12, told: TASK-2 } ] }
+  - name: the status of a day is written once
+    now: 2027-03-05T15:00
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, status: active } ]
+      project-report: [ { title: Before, type: weekly, project: PROJ-1, day: "2027-03-05", status: kept } ]
+    expect:
+      path: [project, before, period]
+      skipped: [milestones, check]
+  - name: a status that is not approved is not kept
+    now: 2027-03-05T15:00
+    inputs: { project: PROJ-1 }
+    records: { project: [ { title: Roof, status: active } ], project-risk: [ { title: Rain, project: PROJ-1 } ], project-report: [] }
+    expect:
+      path: [write, check]
+      skipped: [file, keep, told]
+      records: { project-report: [], project-risk: [ { id: RISK-1, told_level: '' } ] }
+  - name: an old status approved after a later one does not set back what the later one told of the risks
+    now: 2027-03-05T15:00
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, status: active } ]
+      project-risk: [ { title: Rain, project: PROJ-1, likelihood: low, effect: low, told_level: 9 } ]
+      project-report: [ { title: Later, type: weekly, project: PROJ-1, day: "2027-03-12", status: kept } ]
+    nodes: { check: { choice: keep } }
+    expect:
+      path: [file, keep, later]
+      skipped: [told]
+      records: { project-risk: [ { id: RISK-1, told_level: 9 } ] }

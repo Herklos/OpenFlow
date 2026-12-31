@@ -1,0 +1,17 @@
+version: 1
+title: Weekly status of every project
+description: Every Friday, write the status of each active project. A person reads, corrects and approves each one.
+triggers:
+  # A status nobody has approved yet does not hold back the next Friday.
+  - { type: schedule, cron: "0 15 * * 5", while_waiting: start }
+nodes:
+  projects: { type: record, action: find, kind: project, where: "record.status == 'active'", sort: title, limit: 1000 }
+  status:
+    type: flow
+    flow: project-status
+    for_each: { items: nodes.projects.output, max_parallel: 100, on_error: continue }
+    inputs: { project: "{{ item.id }}", day: "{{ today() }}" }
+edges:
+  - projects -> status
+outputs:
+  projects: len(nodes.projects.output)

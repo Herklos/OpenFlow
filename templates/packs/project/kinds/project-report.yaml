@@ -1,0 +1,15 @@
+# What was said about a project: the status of a week, a budget that was passed, the closing report.
+# `about` names it once ("PROJ-1 2027-03-05"), so that nothing is said twice.
+version: 1
+title: Project reports
+prefix: PREP
+statuses:
+  - { id: waiting, title: To read }
+  - { id: kept, title: Read and kept, done: true }
+fields:
+  type: { type: string, enum: [weekly, budget, closing] }
+  project: { type: link, kind: project, required: true }
+  day: { type: string, title: Written for, format: date }
+  about: { type: string }
+  told: { type: string, title: Finished work it names, format: multiline }
+  file: { type: string }

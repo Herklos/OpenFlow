@@ -1,0 +1,35 @@
+version: 1
+cases:
+  - name: approved hours on a task of the project
+    now: 2027-03-01T09:00
+    inputs: { project: PROJ-1, hours: 3.5, task: TASK-1, person: Bo }
+    records: { project: [ { title: Roof, owner: Ann } ], task: [ { title: Measure, project: PROJ-1 } ], project-hours: [] }
+    nodes: { approve: { choice: approve } }
+    expect:
+      path: [task, save, project, approve, decided]
+      skipped: [wrong]
+      records: { project-hours: [ { id: HRS-1, title: Measure, project: PROJ-1, task: TASK-1, person: Bo, hours: 3.5, date: 2027-03-01, status: approved } ] }
+  - name: hours without a task that are not approved do not count
+    inputs: { project: PROJ-1, hours: 2 }
+    records: { project: [ { title: Roof } ], project-hours: [] }
+    expect:
+      records: { project-hours: [ { hours: 2, status: refused, task: '' } ] }
+  - name: hours on a task of another project go where the person says
+    inputs: { project: PROJ-1, hours: 2, task: TASK-1 }
+    records: { project: [ { title: Roof }, { title: Garden } ], task: [ { title: Dig, project: PROJ-2 } ], project-hours: [] }
+    nodes: { wrong: { choice: other }, approve: { choice: approve } }
+    expect:
+      path: [task, wrong, save, project, approve]
+      records: { project-hours: [ { project: PROJ-2, task: TASK-1, status: approved } ] }
+  - name: or stay on the project without that task
+    inputs: { project: PROJ-1, hours: 2, task: TASK-1 }
+    records: { project: [ { title: Roof }, { title: Garden } ], task: [ { title: Dig, project: PROJ-2 } ], project-hours: [] }
+    nodes: { wrong: { choice: without } }
+    expect:
+      records: { project-hours: [ { project: PROJ-1, task: '' } ] }
+  - name: or are not filed at all
+    inputs: { project: PROJ-1, hours: 2, task: TASK-1 }
+    records: { project: [ { title: Roof }, { title: Garden } ], task: [ { title: Dig, project: PROJ-2 } ], project-hours: [] }
+    expect:
+      skipped: [save, approve]
+      records: { project-hours: [] }

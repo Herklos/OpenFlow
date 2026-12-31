@@ -1,0 +1,65 @@
+version: 1
+cases:
+  - name: two currencies are never added, and what is not approved or of another project does not count
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, status: active, budget: 1000, currency: USD, budget_hours: 100 }, { title: Garden } ]
+      milestone: [ { title: A, project: PROJ-1, status: reached }, { title: B, project: PROJ-1 }, { title: C, project: PROJ-1, status: dropped }, { title: D, project: PROJ-2 } ]
+      project-hours: [ { title: x, project: PROJ-1, hours: 10.1, status: approved }, { title: x, project: PROJ-1, hours: 0.2, status: approved }, { title: x, project: PROJ-1, hours: 90 }, { title: x, project: PROJ-2, hours: 80, status: approved } ]
+      project-cost: [ { title: x, project: PROJ-1, amount: 300, currency: usd, status: approved }, { title: x, project: PROJ-1, amount: 900, status: approved }, { title: x, project: PROJ-1, amount: 5000, currency: USD, status: refused } ]
+      project-report: []
+    expect:
+      path: [project, hours, costs, milestones, sums, used, figures, words]
+      skipped: [notices, tell, seen]
+      outputs:
+        figures: { hours: 10.3, hours_left: 89.7, hours_share: 10.3, money: 300, money_left: 700, money_share: 30, milestones_share: 50, passed: [] }
+        text: "- Hours: 10.3 h used of 100 h (10.3 %), 89.7 h left.\n- Money: 300.00 USD used of 1,000.00 USD (30 %), 700.00 USD left. In other currencies, not part of the budget: 900.00 EUR.\n- Milestones: 1 of 2 reached (50 %).\n- Waiting for approval, so not counted: 90 h."
+      records: { project-report: [] }
+  - name: a project without a budget says what was used and warns of nothing
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof } ]
+      project-cost: [ { title: x, project: PROJ-1, amount: 30, currency: USD, status: approved }, { title: x, project: PROJ-1, amount: 20, status: approved } ]
+    expect:
+      skipped: [notices]
+      outputs:
+        figures: { hours: 0, hours_left: null, hours_share: null, money: null, money_left: null, money_share: null, milestones_share: null, passed: [] }
+        text: "- Hours: 0 h used, no budget in hours.\n- Money: 30.00 USD and 20.00 EUR used, no budget in money.\n- Milestones: none set."
+  - name: at 80 % the owner is told, and 79.9 % is not 80 %
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, owner: Ann, budget: 1000, budget_hours: 100 } ]
+      project-hours: [ { title: x, project: PROJ-1, hours: 80, status: approved } ]
+      project-cost: [ { title: x, project: PROJ-1, amount: 799.99, status: approved } ]
+      project-report: []
+    expect:
+      path: [words, notices, tell, seen]
+      records: { project-report: [ { id: PREP-1, type: budget, project: PROJ-1, about: PROJ-1 80 % of 100 h, status: kept } ] }
+  - name: from 70 to 110 % in one step, both shares are told in one question
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, budget: 1000 } ]
+      project-cost: [ { title: x, project: PROJ-1, amount: 700, status: approved }, { title: x, project: PROJ-1, amount: 400, status: approved } ]
+      project-report: []
+    expect:
+      visits: { tell: 1 }
+      records: { project-report: [ { id: PREP-1, about: "PROJ-1 80 % of 1,000.00 EUR", status: kept }, { id: PREP-2, about: "PROJ-1 100 % of 1,000.00 EUR", status: kept } ] }
+  - name: what was told is not told again
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, budget_hours: 10 } ]
+      project-hours: [ { title: x, project: PROJ-1, hours: 9, status: approved } ]
+      project-report: [ { title: Roof, about: PROJ-1 80 % of 10 h, type: budget, project: PROJ-1, status: kept } ]
+    expect:
+      path: [words, notices]
+      skipped: [tell, seen]
+      records: { project-report: [ { id: PREP-1, status: kept } ] }
+  - name: a closed project, or a flow that only wants the figures, warns of nothing
+    inputs: { project: PROJ-1, tell: false }
+    records:
+      project: [ { title: Roof, budget_hours: 10 } ]
+      project-hours: [ { title: x, project: PROJ-1, hours: 12, status: approved } ]
+      project-report: []
+    expect:
+      skipped: [notices]
+      outputs: { text: "- Hours: 12 h used of 10 h (120 %), 2 h over.\n- Money: nothing used, no budget in money.\n- Milestones: none set." }

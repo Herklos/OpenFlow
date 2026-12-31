@@ -1,0 +1,42 @@
+version: 1
+cases:
+  - name: late tasks, near milestones with open tasks and risks of their day are asked about, and nothing else
+    now: 2027-03-10T08:00
+    records:
+      project: [ { title: Roof, status: active }, { title: Asleep, status: on_hold } ]
+      milestone:
+        - { title: Near with open tasks, project: PROJ-1, due: "2027-03-17" }
+        - { title: Near and all done, project: PROJ-1, due: "2027-03-12" }
+        - { title: Far, project: PROJ-1, due: "2027-03-18" }
+      task:
+        - { title: Late, project: PROJ-1, due: "2027-03-09", owner: Bo }
+        - { title: Late and nobody's, due: "2027-03-01" }
+        - { title: Due today, project: PROJ-1, due: "2027-03-10", milestone: MIL-1 }
+        - { title: Done in time, project: PROJ-1, due: "2027-03-01", milestone: MIL-2, status: done }
+        - { title: Of a project on hold, project: PROJ-2, due: "2027-03-01" }
+        - { title: No date, project: PROJ-1, milestone: MIL-3 }
+      project-risk:
+        - { title: Rain, project: PROJ-1, look_on: "2027-03-10" }
+        - { title: Snow, project: PROJ-1, look_on: "2027-03-11" }
+        - { title: Asleep too, project: PROJ-2, look_on: "2027-03-01" }
+        - { title: Past, project: PROJ-1, look_on: "2027-03-01", status: closed }
+    nodes:
+      ask_task: { run: true }
+      ask_task.ask: { choice: done }
+      ask_milestone: { run: true }
+      ask_milestone.ask: { choice: reached }
+      ask_risk: { run: true }
+      ask_risk.ask: { choice: closed }
+    expect:
+      path: [resting, late, open, near, risks]
+      visits: { ask_task: 1, ask_milestone: 1, ask_risk: 1 }
+      outputs: { tasks: 2, milestones: 1, risks: 1 }
+      records:
+        task: [ { id: TASK-1, status: done }, { id: TASK-2, status: done }, { id: TASK-3, status: open }, { id: TASK-5, status: open }, { id: TASK-6, status: open } ]
+        milestone: [ { id: MIL-1, status: reached }, { id: MIL-2, status: planned }, { id: MIL-3, status: planned } ]
+        project-risk: [ { id: RISK-1, status: closed }, { id: RISK-2, status: open }, { id: RISK-3, status: open } ]
+  - name: a day with nothing due asks nothing
+    now: 2027-03-10T08:00
+    records: { project: [ { title: Roof, status: active } ], task: [ { title: Later, project: PROJ-1, due: "2027-04-01" } ] }
+    expect:
+      outputs: { tasks: 0, milestones: 0, risks: 0 }

@@ -1,0 +1,23 @@
+version: 1
+title: Projects
+description: Tasks, milestones, risks, hours and budgets of every project. A person decides on each change.
+color: "#4338ca"
+flows: [project-start, project-actions, project-reminders, project-late-task, project-near-milestone, project-risk, project-hours, project-cost, project-budget, project-weekly, project-status, project-close]
+screens:
+  - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: dates, width: half }, { screen: tasks }, { screen: projects } ] }
+  - { id: tasks, type: records, title: Tasks, kind: task, view: board }
+  - { id: dates, type: records, title: Tasks by date, kind: task, view: calendar, date_field: due, where: "record.status != 'done' && record.status != 'dropped'" }
+  - { id: projects, type: records, title: Projects, kind: project, view: table, columns: [status, owner, ends, budget, budget_hours] }
+  - { id: milestones, type: records, title: Milestones, kind: milestone, view: table, columns: [status, project, owner, due, reached_on] }
+  - { id: risks, type: records, title: Risks, kind: project-risk, view: table, columns: [status, project, likelihood, effect, response, owner, look_on] }
+  - { id: hours, type: records, title: Hours, kind: project-hours, view: table, columns: [status, project, person, date, hours, task] }
+  - { id: hours-used, type: figures, title: Hours by project, kind: project-hours, where: "record.status == 'approved'", figures: [ { title: Approved hours, of: hours } ], by: project, measure: { of: hours } }
+  - { id: costs, type: records, title: Costs, kind: project-cost, view: table, columns: [status, project, amount, date] }
+  - { id: costs-used, type: figures, title: Costs by project, kind: project-cost, where: "record.status == 'approved'", figures: [ { title: Approved costs, of: amount } ], by: project, measure: { of: amount } }
+  - { id: budgets, type: documents, title: Budget against actual, flows: [project-budget], value: nodes.words.output.text, name: nodes.project.output.title, format: markdown }
+  - { id: reports, type: records, title: Weekly statuses and closing reports, kind: project-report, view: table, columns: [type, project, day, file], where: "record.type != 'budget'" }
+  - { id: start, type: form, title: Start a project, flow: project-start, submit: Propose a plan }
+  - { id: meeting, type: form, title: Actions from a meeting, flow: project-actions, submit: Find the actions }
+  - { id: file-hours, type: form, title: File hours, flow: project-hours, submit: File them }
+  - { id: file-cost, type: form, title: File a cost, flow: project-cost, submit: File it }
+  - { id: needs, type: needs }

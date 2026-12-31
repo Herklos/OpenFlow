@@ -18,6 +18,12 @@ triggers:
     inputs: { issue: "{{ git.branch }} moved from {{ git.before }} to {{ git.after }}" }
 ```
 
+A schedule starts no run while the last one it started has not ended, also when that one waits for a person: the start is left out, not made up for later. With `while_waiting: start` on the schedule, a run that only waits for people does not hold back the next one. Every earlier run that has not ended counts: one that is still working, is paused, or waits for a date, a file or a service (also in a flow it called) still holds it back. Without the key nothing starts beside a run that waits. It goes with `type: schedule` only, and `start` is its one value. Such a flow can have several runs open at once, so it needs something against asking twice; see [Patterns](../PACKS.md#patterns).
+
+```yaml
+- { type: schedule, cron: "0 8 * * 1-5", while_waiting: start }
+```
+
 `inputs` of flow and git triggers are templates over `run` (`id, flow, status, inputs, outputs, error`) or `git` (`branch, before, after`). Loading a flow checks the names they read, the input names, and that every required input is given. A value that turns out wrong when the trigger fires is logged and the run is not started; the host goes on.
 
 A flow trigger watches top-level runs, never subflow runs. `finished` means succeeded, failed or cancelled. It fires once for a run and trigger: a run that is retried and ends again fires only if it has not fired for it before. A triggered run records `trigger` and `cause`, with the run before it and how deep the chain is; the ninth in a chain is refused, which also stops a flow that triggers itself (see [Chains](#chains)).

@@ -1,0 +1,90 @@
+version: 1
+title: Budget against actual
+description: Hours and money used against the budget of a project, what is left, and how many milestones are reached. Runs after each approved hour or cost. When 80 % or 100 % of a budget is reached, the owner of the project is told once for each.
+inputs:
+  project: { type: string, title: Project, kind: project, required: true }
+  tell: { type: boolean, title: Tell the owner when a budget is passed, default: true }
+triggers:
+  - { type: record, kind: project-hours, when: record.status == 'approved', inputs: { project: "{{ record.project }}" } }
+  - { type: record, kind: project-cost, when: record.status == 'approved', inputs: { project: "{{ record.project }}" } }
+  - { type: record, kind: project, on: changed, when: "record.budget || record.budget_hours", inputs: { project: "{{ record.id }}" } }
+nodes:
+  project: { type: record, action: get, kind: project, record: "{{ inputs.project }}", required: true }
+  hours: { type: record, action: find, kind: project-hours, where: "record.project == inputs.project && record.status != 'refused'", limit: 10000 }
+  costs: { type: record, action: find, kind: project-cost, where: "record.project == inputs.project && record.status != 'refused'", limit: 10000 }
+  milestones: { type: record, action: find, kind: milestone, where: "record.project == inputs.project && record.status != 'dropped'", limit: 10000 }
+  # One amount for each currency. A cost that names none is in EUR, as its kind says, and so is a budget.
+  sums:
+    type: set
+    values:
+      hours: "{{ sum(pluck(where(nodes.hours.output, 'status', 'approved'), 'fields.hours')) }}"
+      hours_waiting: "{{ sum(pluck(where(nodes.hours.output, 'status', 'filed'), 'fields.hours')) }}"
+      costs: "{{ totals(where(nodes.costs.output, 'status', 'approved'), 'fields.amount', 'fields.currency', 'EUR') }}"
+      costs_waiting: "{{ totals(where(nodes.costs.output, 'status', 'filed'), 'fields.amount', 'fields.currency', 'EUR') }}"
+      budget_hours: "{{ or(nodes.project.output.fields.budget_hours, 0) }}"
+      budget: "{{ nodes.project.output.fields.budget ? first(totals([nodes.project.output], 'fields.budget', 'fields.currency', 'EUR')) : null }}"
+  used:
+    type: set
+    values:
+      money: "{{ nodes.sums.output.budget ? or(first(where(nodes.sums.output.costs, 'currency', nodes.sums.output.budget.currency)).amount, 0) : null }}"
+      other: "{{ replace(lines(nodes.sums.output.budget ? difference(nodes.sums.output.costs, where(nodes.sums.output.costs, 'currency', nodes.sums.output.budget.currency)) : nodes.sums.output.costs, '{amount:money currency}'), '\n', ' and ') }}"
+      waiting: "{{ replace(trim((nodes.sums.output.hours_waiting ? nodes.sums.output.hours_waiting + ' h' : '') + '\n' + lines(nodes.sums.output.costs_waiting, '{amount:money currency}')), '\n', ' and ') }}"
+      reached: "{{ count(nodes.milestones.output, 'status', 'reached') }}"
+  figures:
+    type: set
+    values:
+      hours: "{{ nodes.sums.output.hours }}"
+      hours_left: "{{ nodes.sums.output.budget_hours ? round(nodes.sums.output.budget_hours - nodes.sums.output.hours, 2) : null }}"
+      hours_share: "{{ nodes.sums.output.budget_hours ? round(nodes.sums.output.hours * 100 / nodes.sums.output.budget_hours, 1) : null }}"
+      money: "{{ nodes.used.output.money }}"
+      money_left: "{{ nodes.sums.output.budget ? round(nodes.sums.output.budget.amount - nodes.used.output.money, 3) : null }}"
+      money_share: "{{ nodes.sums.output.budget ? round(nodes.used.output.money * 100 / nodes.sums.output.budget.amount, 1) : null }}"
+      milestones_share: "{{ len(nodes.milestones.output) ? round(nodes.used.output.reached * 100 / len(nodes.milestones.output), 0) : null }}"
+      # The budget is part of the words: a budget that is raised is a new one, with warnings of its own.
+      passed: "{{ concat(nodes.sums.output.budget_hours && round(nodes.sums.output.hours * 100, 4) >= round(nodes.sums.output.budget_hours * 80, 4) ? ['80 % of ' + nodes.sums.output.budget_hours + ' h'] : [], nodes.sums.output.budget_hours && nodes.sums.output.hours >= nodes.sums.output.budget_hours ? ['100 % of ' + nodes.sums.output.budget_hours + ' h'] : [], nodes.sums.output.budget && round(nodes.used.output.money * 100, 4) >= round(nodes.sums.output.budget.amount * 80, 4) ? ['80 % of ' + money(nodes.sums.output.budget.amount, nodes.sums.output.budget.currency)] : [], nodes.sums.output.budget && nodes.used.output.money >= nodes.sums.output.budget.amount ? ['100 % of ' + money(nodes.sums.output.budget.amount, nodes.sums.output.budget.currency)] : []) }}"
+  words:
+    type: set
+    values:
+      text: |-
+        - Hours: {{ nodes.figures.output.hours }} h used{{ nodes.sums.output.budget_hours ? ' of ' + nodes.sums.output.budget_hours + ' h (' + nodes.figures.output.hours_share + ' %), ' + abs(nodes.figures.output.hours_left) + ' h ' + (nodes.figures.output.hours_left < 0 ? 'over' : 'left') : ', no budget in hours' }}.
+        - Money: {{ nodes.sums.output.budget ? money(nodes.figures.output.money, nodes.sums.output.budget.currency) + ' used of ' + money(nodes.sums.output.budget.amount, nodes.sums.output.budget.currency) + ' (' + nodes.figures.output.money_share + ' %), ' + money(abs(nodes.figures.output.money_left), nodes.sums.output.budget.currency) + ' ' + (nodes.figures.output.money_left < 0 ? 'over' : 'left') : or(nodes.used.output.other, 'nothing') + ' used, no budget in money' }}.{{ nodes.sums.output.budget && nodes.used.output.other ? ' In other currencies, not part of the budget: ' + nodes.used.output.other + '.' : '' }}
+        - Milestones: {{ len(nodes.milestones.output) ? nodes.used.output.reached + ' of ' + len(nodes.milestones.output) + ' reached (' + nodes.figures.output.milestones_share + ' %)' : 'none set' }}.{{ nodes.used.output.waiting ? '\n- Waiting for approval, so not counted: ' + nodes.used.output.waiting + '.' : '' }}
+  # A record for each budget and share, made once whatever runs at the same moment: `created` says who was first.
+  notices:
+    type: record
+    action: create
+    kind: project-report
+    key: about
+    for_each: { items: nodes.figures.output.passed, max_parallel: 1 }
+    fields:
+      title: "{{ nodes.project.output.title }}: {{ item }} used"
+      about: "{{ inputs.project }} {{ item }}"
+      type: budget
+      project: "{{ inputs.project }}"
+  tell:
+    type: human
+    assignee: "{{ nodes.project.output.fields.owner }}"
+    prompt: |
+      {{ inputs.project }} {{ nodes.project.output.title }} has reached:
+      {{ lines(where(nodes.notices.output, 'created', true), '- {title}') }}
+
+      {{ nodes.words.output.text }}
+
+      You are told this once. A new budget is written on the project.
+    options:
+      - { id: seen, label: Seen }
+  seen:
+    type: record
+    action: update
+    kind: project-report
+    for_each: { items: "where(nodes.notices.output, 'created', true)", max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { status: kept }
+edges:
+  - project -> hours -> costs -> milestones -> sums -> used -> figures -> words
+  - { from: words, to: notices, when: "inputs.tell && len(nodes.figures.output.passed) && nodes.project.output.status != 'closed' && nodes.project.output.status != 'dropped'" }
+  - { from: notices, to: tell, when: "len(where(output, 'created', true))" }
+  - tell -> seen
+outputs:
+  figures: nodes.figures.output
+  text: nodes.words.output.text

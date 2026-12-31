@@ -1,0 +1,38 @@
+version: 1
+cases:
+  - name: the plan is made as the person corrected it
+    now: 2027-03-01T09:00
+    inputs: { title: New roof, brief: "New roof for the school by 30 June, 20000 USD." }
+    records: { project: [], milestone: [], task: [], project-risk: [] }
+    nodes:
+      draft: { output: { goal: A dry school, ends: 2027-06-30, budget: 20000, currency: USD, milestones: [ { title: Permit } ], tasks: [ { title: Ask for the permit, milestone: Permit } ], risks: [ { title: Rain, likelihood: high, effect: medium } ] } }
+      check:
+        choice: start
+        fields:
+          owner: Ann
+          milestones: [ { title: Permit granted, due: 2027-04-01, done_when: The letter is here }, { title: Roof on } ]
+          tasks: [ { title: Ask for the permit, milestone: Permit granted, owner: Bo, due: 2027-03-05, estimate: 3 }, { title: Order tiles, milestone: Nowhere } ]
+          risks: [ { title: Rain, likelihood: high, effect: medium, response: Rent a tent }, { title: Late tiles, owner: Bo, look_on: 2027-03-20 } ]
+    expect:
+      path: [begin, draft, check, project, milestones, tasks, risks]
+      outputs: { project: PROJ-1 }
+      records:
+        project: [ { id: PROJ-1, title: New roof, status: active, owner: Ann, goal: A dry school, ends: 2027-06-30, starts: 2027-03-01, budget: 20000, currency: USD } ]
+        milestone: [ { id: MIL-1, title: Permit granted, project: PROJ-1, due: 2027-04-01, owner: Ann }, { id: MIL-2, title: Roof on, project: PROJ-1 } ]
+        task: [ { title: Ask for the permit, project: PROJ-1, milestone: MIL-1, owner: Bo, due: 2027-03-05, estimate: 3 }, { title: Order tiles, project: PROJ-1, milestone: '', owner: '', body: "The plan names a milestone that was not made: Nowhere" } ]
+        project-risk: [ { title: Rain, project: PROJ-1, owner: Ann, likelihood: high, look_on: 2027-03-15 }, { title: Late tiles, owner: Bo, likelihood: medium, effect: medium, look_on: 2027-03-20 } ]
+  - name: without a brief no model is asked, and a project needs no budget and no tasks
+    inputs: { title: Summer party }
+    records: { project: [], task: [] }
+    nodes:
+      check: { choice: start, fields: { owner: Ann } }
+    expect:
+      path: [begin, check, project]
+      skipped: [draft]
+      records: { project: [ { title: Summer party, status: active, budget: '', budget_hours: '' } ], task: [] }
+  - name: a plan that is discarded makes nothing
+    inputs: { title: New roof, brief: A roof }
+    records: { project: [] }
+    expect:
+      skipped: [project, milestones, tasks, risks]
+      records: { project: [] }
