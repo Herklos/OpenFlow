@@ -1,7 +1,7 @@
 // A node with its own worktree. Worktrees are never removed here, so uncommitted work is never lost.
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync } from "node:fs"
+import { existsSync, mkdirSync, rmSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join, resolve, sep } from "node:path"
 import { gitBin, gitEnv } from "../../../root.ts"
@@ -86,12 +86,23 @@ export function takeChosen(root: string, run: string, tree: Worktree): void {
   if (git(tree.path, ["status", "--porcelain"]).stdout.trim()) throw new Error(`${tree.path} holds changes an earlier run did not commit: commit or remove them`)
 }
 
+const HOST_START = Date.now() - process.uptime() * 1000
+
+/** A git cut off while it wrote leaves its lock, and every later command refuses. One older than this host is nobody's: what the last host had at work was stopped. */
+function unlock(path: string) {
+  for (const name of ["index.lock", "HEAD.lock"]) {
+    const file = git(path, ["rev-parse", "--path-format=absolute", "--git-path", name]).stdout.trim()
+    try { if (file && statSync(file).mtimeMs < HOST_START) rmSync(file) } catch { /* there is none */ }
+  }
+}
+
 /** Creates the worktree on first use; later visits find it. Throws with git's message. */
 export function ensureTree(root: string, tree: Worktree): void {
   const home = homeOf(root, tree)
   if ([root, home].some((one) => resolve(tree.path).startsWith(resolve(one) + sep))) throw new Error("worktrees_dir is inside the checkout")
   if (existsSync(tree.path)) {
     if (!existsSync(join(tree.path, ".git"))) throw new Error(`${tree.path} exists and is not a worktree`)
+    unlock(tree.path)
     return
   }
   mkdirSync(dirname(tree.path), { recursive: true })
