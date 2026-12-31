@@ -137,7 +137,8 @@ test("epic menu apply and escape, chips, and the phone filters sheet", { skip: c
     assert.equal(String(await page.read(`(document.querySelector("[data-board-count]")?.textContent || "").trim()`)), `${expectedTotal} cards`)
     assert.match(String(await page.read(`document.body.innerText`)), /Done 7d/)
     await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 900, deviceScaleFactor: 1, mobile: true })
-    await new Promise((resolve) => setTimeout(resolve, 80))
+    const drawn = Date.now() + 10_000
+    while (Date.now() < drawn && !String(await page.read(`document.querySelector("[data-filter-sheet]")?.innerText || ""`)).includes("Type")) await new Promise((resolve) => setTimeout(resolve, 40))
     const phone = await page.read(`(() => ({
       epic: document.body.innerText.includes("Epic"),
       agent: document.body.innerText.includes("Agent"),
