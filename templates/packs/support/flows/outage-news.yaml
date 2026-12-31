@@ -1,0 +1,27 @@
+version: 1
+title: Ask about new tickets of an outage
+description: Every half hour, draft one answer for the tickets that came for each open outage since the last question. A person decides.
+triggers:
+  - { type: schedule, every: 30m }
+nodes:
+  open: { type: record, action: find, kind: outage, where: "record.status == 'open'" }
+  fresh:
+    type: record
+    action: find
+    kind: ticket
+    where: "record.outage && contains(pluck(nodes.open.output, 'id'), record.outage) && (record.status == 'new' || record.status == 'escalated') && record.outage_asked != record.outage"
+    limit: 1000
+  # Only a mark, so that this run ends at once: a schedule is skipped while its last run waits for a person. The
+  # mark starts `outage-reply`; while its question is open that start is skipped, and the next round marks anew.
+  ask:
+    type: record
+    action: update
+    kind: outage
+    for_each: { items: "unique(pluck(nodes.fresh.output, 'fields.outage'))", on_error: continue, allow_failed: true }
+    record: "{{ item }}"
+    fields: { news_at: "{{ now() }}" }
+edges:
+  - open -> fresh
+  - { from: fresh, to: ask, when: "len(output) > 0" }
+outputs:
+  fresh: len(nodes.fresh.output)

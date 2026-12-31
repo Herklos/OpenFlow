@@ -1,0 +1,12 @@
+version: 1
+title: Outages
+prefix: OUTG
+statuses:
+  - { id: open }
+  - { id: over, done: true }
+fields:
+  what: { type: string, title: What we know, format: multiline }
+  since: { type: string, format: datetime }
+  over_at: { type: string, title: Over at, format: datetime }
+  news_at: { type: string, title: New tickets to ask about, format: datetime }
+  reply: { type: string, title: Last message to customers, format: multiline }

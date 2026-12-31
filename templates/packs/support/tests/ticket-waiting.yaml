@@ -17,3 +17,13 @@ cases:
       ask: { choice: close }
       now: { output: { id: TCK-1, status: new } }
     expect: { status: succeeded, skipped: [close] }
+  - name: the reply to all of an open outage is watched once it is over
+    inputs: { ticket: TCK-1 }
+    records: { outage: [ { title: Down, reply: We are on it. } ], ticket: [ { title: A, status: waiting, outage: OUTG-1, reply: We are on it. } ] }
+    nodes:
+      answer: { output: { arrived: true } }
+    expect: { status: succeeded, path: [get, outage, over, still, answer, moved] }
+  - name: a reply of its own is watched at once
+    inputs: { ticket: TCK-1 }
+    records: { outage: [ { title: Down, reply: We are on it. } ], ticket: [ { title: A, status: waiting, outage: OUTG-1, reply: Try again. } ] }
+    expect: { status: succeeded, path: [outage, answer], skipped: [over] }

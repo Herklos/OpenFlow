@@ -7,3 +7,9 @@ cases:
     expect:
       path: [solved, write]
       outputs: { solved: 2 }
+  - name: tickets of an outage make no page
+    records:
+      outage: [ { title: Down } ]
+      ticket: [ { title: A, status: solved, reply: Fixed., outage: OUTG-1 } ]
+    expect:
+      outputs: { solved: 0 }

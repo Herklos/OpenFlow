@@ -1,6 +1,6 @@
 version: 1
 title: Triage a ticket
-description: Record a customer message as a ticket with a category, a priority and a time to reply by, then draft the reply for a person to approve.
+description: Record a customer message as a ticket with a category, a priority and a time to reply by, then draft the reply for a person to approve. A ticket about an open outage is only linked to it, and answered with the others by `outage-reply`; when a person clears the link, answer it with the form of `ticket-reply`.
 inputs:
   message: { type: string, title: What the customer wrote, format: multiline, required: true, personal: true }
   customer: { type: string, title: Customer name, default: "", personal: true }
@@ -11,6 +11,7 @@ one_at_a_time: "{{ lower(or(inputs.email, inputs.customer, '')) }}"
 # To take tickets from a help desk, add a flow with a `schedule` trigger that reads them with an `http`
 # (or `tool`) node and starts this flow for each, or point its webhook at this flow.
 nodes:
+  open: { type: record, action: find, kind: outage, where: "record.status == 'open'" }
   sort:
     type: agent
     access: none
@@ -24,6 +25,7 @@ nodes:
         category: { type: string, enum: [question, bug, refund, billing, other] }
         priority: { type: string, enum: [normal, low, high, urgent] }
         summary: { type: string }
+        outage: { type: string }
   due:
     type: flow
     flow: ticket-due
@@ -41,13 +43,16 @@ nodes:
       priority: "{{ nodes.sort.output.priority }}"
       summary: "{{ nodes.sort.output.summary }}"
       reply_by: "{{ nodes.due.output.reply_by }}"
+      # Only an id that is open counts.
+      outage: "{{ contains(pluck(nodes.open.output, 'id'), nodes.sort.output.outage) ? nodes.sort.output.outage : '' }}"
     body: "{{ inputs.message }}"
   reply:
     type: flow
     flow: ticket-reply
     inputs: { ticket: "{{ nodes.save.output.id }}" }
 edges:
-  - sort -> due -> save -> reply
+  - open -> sort -> due -> save
+  - { from: save, to: reply, when: "!output.fields.outage" }
 outputs:
   ticket: nodes.save.output.id
   priority: nodes.sort.output.priority

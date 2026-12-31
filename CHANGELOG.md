@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- The support pack (1.9.0) answers the many tickets of one outage with one approval: `outage-open` declares it, new tickets about it are linked and get no question of their own, `outage-reply` drafts one message that a person sends, and says when it is over. `help-pages` leaves the tickets of an outage out, and `ticket-waiting` watches those that got the reply to all once it is over.
 - Working hours: a duration `4wh` beside `2wd`, and the functions `add_workhours` and `workhours_between`. The support pack (1.8.0) promises replies in working hours: a ticket's `reply_by` is a date and time, and `ticket-escalate` speaks up only inside working time. A `datetime` field with `deadline: true` also takes a plain date, so tickets made before stay as they are.
 - `finance` 1.4.0: a changed bank account holds the payment until it is checked with the supplier, by two people where the config names people (`supplier-account`); a refused first account keeps it held. Suppliers keep the checked account, and invoices the one they name.
 - The operations pack (1.3.0) takes in alerts: `ops-alert` opens an incident, a repeat joins it and counts, and resolved closes it, with no model. `ops-alert-file` reads `inbox/alerts/*.json`, also in Alertmanager's form, a person rates each new incident, and the on-call report names the noisiest ones.

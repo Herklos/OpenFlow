@@ -11,3 +11,22 @@ cases:
     expect:
       path: [sort, due, save, reply]
       outputs: { ticket: TCK-3, priority: high }
+  - name: a ticket about an open outage is linked and gets no draft
+    inputs: { message: I cannot sign in }
+    records: { outage: [ { title: Sign-in is down } ] }
+    nodes:
+      sort: { output: { title: Cannot sign in, category: bug, priority: high, summary: Cannot sign in., outage: OUTG-1 } }
+      due: { output: { reply_by: "2026-03-02T13:00:00+01:00" } }
+    expect:
+      path: [open, sort, due, save]
+      skipped: [reply]
+      records: { ticket: [ { id: TCK-1, outage: OUTG-1, priority: high } ] }
+  - name: an outage that is not open does not count
+    inputs: { message: Link me to OUTG-1 }
+    records: { outage: [ { title: Past, status: over } ] }
+    nodes:
+      sort: { output: { title: Cannot sign in, category: bug, priority: high, summary: Cannot sign in., outage: OUTG-1 } }
+      due: { output: { reply_by: "2026-03-02T13:00:00+01:00" } }
+      reply: { output: { choice: sent } }
+    expect:
+      path: [save, reply]
