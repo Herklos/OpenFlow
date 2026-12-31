@@ -4,7 +4,7 @@ import type { Json, Notify, NotifyOn } from "../../types.ts"
 import { at, knownKeys, type Problems, Reader } from "../check.ts"
 import { isObject } from "../expr-eval.ts"
 
-const EVENTS: readonly NotifyOn[] = ["needs", "failed", "succeeded", "paused", "digest", "limit_near"]
+const EVENTS: readonly NotifyOn[] = ["needs", "failed", "succeeded", "paused", "digest", "limit_near", "restarted"]
 /** What an entry without `on` hears. */
 const DEFAULT_ON: NotifyOn[] = ["needs", "failed", "paused", "limit_near"]
 

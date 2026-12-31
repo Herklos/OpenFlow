@@ -118,6 +118,8 @@ export type FlowsConfig = {
   notify?: Notify[]
   /** `22:00-07:00`: notifications wait until it is over. Due dates do not. */
   quiet?: string
+  /** While a run works, the computer does not fall asleep by itself. */
+  keep_awake?: boolean
   /** Such as `Europe/Paris`. Left out: the machine's. */
   timezone?: string
   /** Working days, for `2wd` and the workday functions. Left out: Monday to Friday. */
@@ -135,7 +137,7 @@ export type Connection = { title?: string; timeout_ms?: number } & (
   | { type: "mcp"; url: string; headers: Record<string, string> }
   | { type: "mcp"; command: string[]; env: Record<string, string>; sandbox: boolean }
 )
-export type NotifyOn = "needs" | "failed" | "succeeded" | "paused" | "digest" | "limit_near"
+export type NotifyOn = "needs" | "failed" | "succeeded" | "paused" | "digest" | "limit_near" | "restarted"
 export type Notify = { on: NotifyOn[]; flows?: string[]; /** `HH:MM`, when the digest goes out. */ at?: string } & ({ command: string[] } | { url: string; secret_env?: string })
 
 export type FigureAs = "count" | "sum" | "average" | "min" | "max"

@@ -1,6 +1,7 @@
 // GET endpoints. Everything is read from the files under .flows/.
 import { closeSync, fstatSync, openSync, readFileSync, readSync } from "node:fs"
 import { basename, join } from "node:path"
+import { afterStop } from "../down/listed.ts"
 import { loadConfig, loadDomains, loadFlow, loadFlows } from "../def/index.ts"
 import { caseReply, evalPlanReply, evalReply, evalsPayload } from "../evals/web.ts"
 import { hostStatus } from "../host/index.ts"
@@ -223,7 +224,7 @@ export async function handleRead(ctx: ReadContext, parts: string[], query: URLSe
     if (head === "flows") return ok({ flows: summaries(ctx) })
     if (head === "runs") return ok(runsPayload(ctx, query))
     if (head === "domains") return ok(domainsPayload(ctx))
-    if (head === "needs") return ok({ needs: withChanged(ctx.root, readNeeds(ctx.root)), suspended: suspendedProviders(ctx.root), polls: pollProblems(ctx.root), refused: refusedStarts(ctx.root) })
+    if (head === "needs") return ok({ needs: withChanged(ctx.root, readNeeds(ctx.root)), suspended: suspendedProviders(ctx.root), polls: pollProblems(ctx.root), refused: refusedStarts(ctx.root), ...afterStop(ctx.root) })
     if (head === "stats") return ok(statsPayload(ctx, query))
     if (head === "roles") return ok({ roles: roleRows(ctx.root).map((one) => one.row) })
     if (head === "limits") return ok(limits(ctx.root))

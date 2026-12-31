@@ -5,6 +5,7 @@ import { resolve } from "node:path"
 import { calendarAddress } from "../calendar/api.ts"
 import { sendCalendar } from "../calendar/web.ts"
 import { handleHook } from "../host/triggers/webhook.ts"
+import { leaveLost } from "../down/broken.ts"
 import { leaveRefused } from "../host/triggers/refused.ts"
 import { loadExpoBundle } from "../../web/expo/assets.ts"
 import { serveExpo } from "../../web/expo/serve.ts"
@@ -120,7 +121,11 @@ export async function startFlowWeb(options: FlowWebOptions): Promise<FlowWebHand
       return resumeProvider(root, parts[1]!)
     } else if (method === "POST" && parts.length === 2 && parts[0] === "refused" && parts[1] === "leave") {
       writable(req)
-      const { flow, at } = await readJson(req, GESTURE_BODY_MAX)
+      const { flow, at, file } = await readJson(req, GESTURE_BODY_MAX)
+      if (typeof file === "string") {
+        if (!leaveLost(root, file)) throw new HttpError(404, "not_found", "This file is no longer listed.")
+        return ok({ left: file })
+      }
       if (typeof flow !== "string" || typeof at !== "string" || !leaveRefused(root, flow, at)) throw new HttpError(404, "not_found", "This start is no longer listed.")
       return ok({ left: flow })
     } else if (method === "POST" && parts.length === 2 && parts[0] === "records" && parts[1] === "import") {

@@ -7,6 +7,8 @@ import { hide, runNeedles } from "../privacy/fields.ts"
 import { readEvents, readNeeds, readRun } from "../run/read.ts"
 import { configZone, wallOf } from "../time/zone.ts"
 import type { FlowEvent, FlowsConfig, HumanRequest, Notify, NotifyOn, RunState } from "../types.ts"
+import type { Restart } from "../web/contract.ts"
+import { damagedRuns } from "../down/broken.ts"
 import { deliver } from "./send.ts"
 import { hasJournal, journalScanner, stateFile } from "./state.ts"
 
@@ -27,7 +29,7 @@ export type Notification = {
   node_title?: string
   index?: number
   status: RunState["status"]
-  reason?: "owner" | "budget" | "provider"
+  reason?: "owner" | "budget" | "provider" | "damaged"
   options?: { id: string; label: string }[]
   assignee?: string
   due?: string
@@ -50,6 +52,9 @@ export type LimitWarning = {
   spent_usd: number
   hint: string
 }
+
+/** Nothing ran for a while. It is about no run. */
+export type RestartNote = { id: string; event: "restarted"; at: string; project: string; from: string; to: string; how: Restart["how"]; steps_cut: number; waiting: number; starts_missed: number; hint: string }
 
 const WARNING = "n-limit-"
 
@@ -94,11 +99,11 @@ const questionOf = (e: FlowEvent) => `${e.data.node}/${e.data.visit}/${e.data.in
 
 type Sent = { sent?: string; tries?: number; gave_up?: string }
 type State = { targets: Record<string, string>; sent: Record<string, Sent & { run: string }> }
-type Queued = { key: string; target: Notify; body: Notification | LimitWarning; due: number }
+type Queued = { key: string; target: Notify; body: Notification | LimitWarning | RestartNote; due: number }
 
 const targetKey = (target: Notify) => createHash("sha256").update(JSON.stringify(target)).digest("hex").slice(0, 12)
 
-export type NotifierOptions = { root: string; targets: () => Notify[]; /** Left out: no `limit_near`. */ config?: () => FlowsConfig; quiet?: () => string | undefined; log: (line: string) => void; now: () => Date; retryMs?: number }
+export type NotifierOptions = { root: string; targets: () => Notify[]; /** Left out: no `limit_near`. */ config?: () => FlowsConfig; quiet?: () => string | undefined; log: (line: string) => void; now: () => Date; retryMs?: number; /** The last time nothing ran. */ restart?: () => Restart | undefined }
 
 export function createNotifier(options: NotifierOptions) {
   const { root, log, now } = options
@@ -160,6 +165,25 @@ export function createNotifier(options: NotifierOptions) {
     })
   }
 
+  /** A stop of the host, and runs that it can not carry on. */
+  function stops(current: Map<string, Notify>) {
+    const project = basename(resolve(root))
+    const found = options.restart?.()
+    const bodies: (Notification | RestartNote)[] = found ? [{
+      id: `n-restart-${found.to}`, event: "restarted", at: found.to, project, from: found.from, to: found.to, how: found.how, steps_cut: found.cut.length, waiting: found.cut.filter((one) => one.asks).length,
+      starts_missed: found.missed.reduce((sum, one) => sum + one.times, 0), hint: "openflow status",
+    }] : []
+    for (const { run, flow } of damagedRuns(root)) bodies.push({ id: `n-damaged-${run}`, event: "needs", at: now().toISOString(), project, run, flow: flow ?? "", status: "paused", reason: "damaged", hint: `openflow repair ${run}` })
+    for (const body of bodies) {
+      for (const [hash, target] of current) {
+        const key = `${body.id}@${hash}`
+        if (body.at < since[hash]! || !target.on.includes(body.event) || sent[key]?.sent || sent[key]?.gave_up || queue.has(key)) continue
+        if (body.event !== "restarted" && target.flows && !target.flows.includes(body.flow)) continue
+        queue.set(key, { key, target, body, due: 0 })
+      }
+    }
+  }
+
   /** Once a day for each level and target; `sent` keeps it over a restart. */
   function warn(current: Map<string, Notify>) {
     const config = options.config?.()
@@ -183,7 +207,7 @@ export function createNotifier(options: NotifierOptions) {
     }
   }
 
-  const runOf = (body: Queued["body"]) => (body.event === "limit_near" ? "" : body.run)
+  const runOf = (body: Queued["body"]) => (body.event === "limit_near" || body.event === "restarted" ? "" : body.run)
 
   async function attempt(item: Queued) {
     const problem = await deliver(root, item.target, item.body)
@@ -206,6 +230,7 @@ export function createNotifier(options: NotifierOptions) {
   function settled({ body }: Queued, quiet: string | undefined): boolean {
     // Held over night, a warning is about a day that is over.
     if (body.event === "limit_near") return !body.id.startsWith(`${WARNING}${dayOf(now())}-`)
+    if (body.event === "restarted") return false
     if (body.event !== "needs" || body.node === undefined || !isQuiet(quiet, new Date(body.at))) return false
     return !readNeeds(root).some((n) => n.run === body.run && n.node === body.node && n.index === body.index)
   }
@@ -241,6 +266,7 @@ export function createNotifier(options: NotifierOptions) {
       const current = see()
       collect(current)
       warn(current)
+      stops(current)
       launch()
     },
     /** Before the host closes: each delivery not yet tried gets one try; retries are left to the next host. */
@@ -248,6 +274,7 @@ export function createNotifier(options: NotifierOptions) {
       const current = see()
       collect(current)
       warn(current)
+      stops(current)
       for (const item of queue.values()) if (sent[item.key]?.tries) item.due = Infinity
       for (;;) {
         launch()

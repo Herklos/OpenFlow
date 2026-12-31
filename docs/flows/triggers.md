@@ -18,6 +18,8 @@ triggers:
     inputs: { issue: "{{ git.branch }} moved from {{ git.before }} to {{ git.after }}" }
 ```
 
+What came due while OpenFlow was not running starts once at the next `openflow up`, however many times it was due. A schedule writes the start down, with the id of the run, before it makes it: a host that dies in between makes that run at its next start, and never two.
+
 A schedule starts no run while the last one it started has not ended, also when that one waits for a person: the start is left out, not made up for later. With `while_waiting: start` on the schedule, a run that only waits for people does not hold back the next one. Every earlier run that has not ended counts: one that is still working, is paused, or waits for a date, a file or a service (also in a flow it called) still holds it back. Without the key nothing starts beside a run that waits. It goes with `type: schedule` only, and `start` is its one value. Such a flow can have several runs open at once, so it needs something against asking twice; see [Patterns](../PACKS.md#patterns).
 
 ```yaml
@@ -59,7 +61,7 @@ triggers:
   - { type: webhook, secret: hook, inputs: { title: "{{ request.body.title }}" } }
 ```
 
-`POST /hook/<flow>` on the server of `openflow up` (or `web`, which queues the start for the next host), loopback only; `up` prints the address. The body is JSON, at most 1 MB, with `content-type: application/json`. The caller sends `x-openflow-signature: sha256=<hex HMAC-SHA256 of the body>`, or `authorization: Bearer <secret>`; the page's token is not asked for, and `--read-only` refuses hooks. The answer is 202 with `{run}`. An unknown flow, a flow without a webhook and a wrong signature all get the same 401. `inputs` see `request.{body,query}`; the query is not covered by the signature. Missing or wrong inputs get 400. A repeated `x-openflow-delivery` id starts nothing and answers the first run with `repeated: true`, also after a restart. A flow has one webhook trigger. Reaching the server from another machine needs a tunnel that sends a local `Host` header.
+`POST /hook/<flow>` on the server of `openflow up` (or `web`, which queues the start for the next host), loopback only; `up` prints the address. The body is JSON, at most 1 MB, with `content-type: application/json`. The caller sends `x-openflow-signature: sha256=<hex HMAC-SHA256 of the body>`, or `authorization: Bearer <secret>`; the page's token is not asked for, and `--read-only` refuses hooks. The answer is 202 with `{run}`. An unknown flow, a flow without a webhook and a wrong signature all get the same 401. `inputs` see `request.{body,query}`; the query is not covered by the signature. Missing or wrong inputs get 400. A repeated `x-openflow-delivery` id starts nothing and answers the first run with `repeated: true`, also after a restart. A flow has one webhook trigger. Reaching the server from another machine needs a tunnel that sends a local `Host` header. A call that comes while nothing runs is lost unless the caller sends it again: where the service can also be asked, a [poll](#poll) trigger beside the webhook catches up after a stop.
 
 Templates come with no flow or git trigger switched on. `spec-change.yaml` has a commented one that takes over from `incident-triage`.
 

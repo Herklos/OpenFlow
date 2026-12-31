@@ -13,6 +13,9 @@ import { answerer } from "../rules/judge.ts"
 import { Engine, type Applied } from "../run/index.ts"
 import type { AgentProvider, FlowsConfig, Gesture, Json, LoadedFlow } from "../types.ts"
 import { drainInbox, inboxDir, pruneInbox } from "./inbox.ts"
+import { createAlive, lastRestart } from "../down/alive.ts"
+import { createAwake } from "../down/awake.ts"
+import { damagedRuns, lostStates } from "../down/broken.ts"
 import { createNotifier } from "./notify.ts"
 import { createPoller } from "./poll/poller.ts"
 import { createRecordWatch } from "./triggers/record.ts"
@@ -154,7 +157,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     const evals = hostedEvals(root, { log, lasting: options.schedule !== false })
     mkdirSync(inboxDir(root), { recursive: true })
     const watching = createWatch(root, log)
-    const notifier = createNotifier({ root, log, now, config: () => config, targets: () => config.notify ?? [], quiet: () => config.quiet, retryMs: options.notifyRetryMs })
+    const notifier = createNotifier({ root, log, now, config: () => config, targets: () => config.notify ?? [], quiet: () => config.quiet, retryMs: options.notifyRetryMs, restart: () => (options.schedule === false ? undefined : lastRestart(root, now().getTime())) })
     const digests = createDigests({ root, log, now, config: () => config, retryMs: options.notifyRetryMs })
     // Baselines come first: runs can end while the engine opens or takes a gesture.
     const records = createRecordWatch(root, log)
@@ -163,7 +166,12 @@ export async function startHost(options: HostOptions): Promise<Host> {
     notifier.see()
     // Before the first attempt: without prices a cap has to ask.
     if (anyCap(readCaps(root, config))) await refreshCatalog(root, config, flows, CATALOG_AGE_MS)
+    // Only a host that is meant to stay says that it was away. Made first: opening the runs notes the steps that were cut.
+    const alive = options.schedule === false ? undefined : createAlive(root, now, log)
     await running.open()
+    alive?.up(flows)
+    for (const one of damagedRuns(root)) log(`run ${one.run} is not carried on, its journal is damaged (${one.why}): openflow repair ${one.run}`)
+    const awake = createAwake(log)
 
     const triggers = new Triggers(root, log)
     const poller = createPoller(root, log, () => config)
@@ -207,6 +215,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
             if (await records.fire(flows, now(), begin)) again = true
             poller.tick(flows, now(), begin)
           }
+          alive?.tick(flows)
+          awake.tick(!!config.keep_awake && running.working())
           notifier.tick()
           // A host that only carries one run sends no digest of the project.
           if (options.schedule !== false && !closed) digests.tick()
@@ -224,6 +234,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
 
     kick()
     await busy
+    // Once every part has read its own.
+    for (const one of lostStates(root)) log(`.flows/state/${one.file} could not be read and was started anew: ${one.means}`)
     const poll = setInterval(kick, POLL_MS)
     let watcher: FSWatcher | undefined
     try {
@@ -242,6 +254,8 @@ export async function startHost(options: HostOptions): Promise<Host> {
       await running.close()
       await notifier.flush()
       await digests.flush()
+      awake.stop()
+      alive?.end()
       await providers.close()
       lock.release()
     })()

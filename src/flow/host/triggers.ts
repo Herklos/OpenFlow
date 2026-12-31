@@ -1,14 +1,14 @@
 // Schedule triggers. The last fire of each one is kept in .flows/state/triggers.json.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { readRun, type Applied } from "../run/index.ts"
 import type { Json, LoadedFlow, ScheduleTrigger } from "../types.ts"
 import { nextMatch, parseCron } from "./cron.ts"
 import { newId } from "./inbox.ts"
+import { hasJournal, stateFile } from "./state.ts"
 import { configZone } from "../time/zone.ts"
 
 /** `earlier`: runs before `run` that had not ended when it was started (`while_waiting: start`). */
-export type Fired = { last: string; run?: string; earlier?: string[] }
+export type Fired = { last: string; run?: string; earlier?: string[]; /** `run` was still to be started when this was written. */ due?: boolean }
 export type Start = (flow: string, inputs: Record<string, Json>, run: string) => Promise<Applied>
 
 const ENDED = new Set(["succeeded", "failed", "cancelled"])
@@ -19,7 +19,7 @@ export const triggersFile = (root: string) => join(root, ".flows", "state", "tri
 
 export class Triggers {
   private root: string
-  private file: string
+  private save: () => void
   private state: Record<string, Fired>
   private log: (line: string) => void
   private reported = new Set<string>()
@@ -27,15 +27,21 @@ export class Triggers {
   constructor(root: string, log: (line: string) => void) {
     this.root = root
     this.log = log
-    this.file = triggersFile(root)
-    try { this.state = JSON.parse(readFileSync(this.file, "utf8")) as Record<string, Fired> } catch { this.state = {} }
+    const file = stateFile<Record<string, Fired>>(root, "triggers.json", {})
+    this.state = file.data
+    this.save = file.save
   }
 
-  private save() {
-    mkdirSync(join(this.root, ".flows", "state"), { recursive: true })
-    const temp = `${this.file}.${process.pid}.tmp`
-    writeFileSync(temp, JSON.stringify(this.state, null, 2))
-    renameSync(temp, this.file)
+  /** On disk before it is asked for, under an id of its own: a host that dies here starts it once, at the next start. */
+  private async begin(key: string, flow: string, trigger: ScheduleTrigger, start: Start) {
+    const run = this.state[key]!.run!
+    if (!hasJournal(this.root, run)) {
+      const result = await start(flow, trigger.inputs, run)
+      if (!result.ok && result.error === "closed") return
+      if (!result.ok) this.log(`trigger of ${flow}: ${result.message}`)
+    }
+    delete this.state[key]!.due
+    this.save()
   }
 
   private due(trigger: ScheduleTrigger, last: Date, now: Date, zone: string | undefined): boolean {
@@ -63,16 +69,18 @@ export class Triggers {
             this.save()
             continue
           }
+          if (known.due) {
+            await this.begin(key, flow.name, trigger, start)
+            continue
+          }
           if (!this.due(trigger, new Date(known.last), now, flow.def!.timezone ?? configZone())) continue
           const open = [...(known.earlier ?? []), ...(known.run ? [known.run] : [])].filter((id) => this.unended(id))
           const overlap = open.some((id) => trigger.while_waiting !== "start" || !waitsForPeople(id))
           const run = newId(now)
-          // Saved first: a crash here loses one firing and never repeats one.
-          this.state[key] = { ...(overlap ? known : { run, ...(open.length ? { earlier: open } : {}) }), last: now.toISOString() }
+          this.state[key] = { ...(overlap ? known : { run, due: true, ...(open.length ? { earlier: open } : {}) }), last: now.toISOString() }
           this.save()
           if (overlap) continue
-          const result = await start(flow.name, trigger.inputs, run)
-          if (!result.ok) this.log(`trigger of ${flow.name}: ${result.message}`)
+          await this.begin(key, flow.name, trigger, start)
         } catch (e) {
           const line = `trigger of ${flow.name}: ${(e as Error).message}`
           if (!this.reported.has(line)) this.log(line)
