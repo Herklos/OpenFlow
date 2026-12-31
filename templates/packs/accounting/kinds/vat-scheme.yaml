@@ -1,0 +1,13 @@
+# How VAT is returned: one record for each registration. Each period gets its own `vat-return`.
+version: 1
+title: VAT schemes
+prefix: VSCH
+statuses:
+  - { id: active }
+  - { id: retired, done: true }
+fields:
+  starts: { type: string, title: First day of a period, format: date }
+  every: { type: string, title: A return every, enum: [month, "3 months", year] }
+  days_to_file: { type: number, title: Days to file after the period, default: 20 }
+  currency: { type: string, default: EUR }
+repeat: { from: starts, every: every }

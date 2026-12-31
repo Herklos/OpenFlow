@@ -1,0 +1,72 @@
+version: 1
+cases:
+  - name: a claim is completed and approved
+    inputs: { path: inbox/expenses/train.txt, claimant: Ana, reason: Visit a customer }
+    now: 2026-03-10T09:00
+    records: { expense-claim: [] }
+    nodes:
+      doc: { output: "Rail ticket 42.00" }
+      read: { output: &train { merchant: Rail, number: T-1, date: 2026-03-02, amount: 42, vat: 3.82, currency: EUR, category: travel } }
+      complete: { choice: submit }
+      approve: { choice: approve }
+    expect:
+      path: [doc, read, save, current, complete, submit, same, approve, approved]
+      skipped: [returned, refused, why, last]
+      outputs: { claim: ECL-1 }
+      records: { expense-claim: [ { id: ECL-1, status: approved, amount: 42, vat: 3.82, currency: EUR, claimant: Ana } ] }
+  - name: what was not read clearly is left empty and filled in by the claimant
+    inputs: { path: inbox/expenses/faded.jpg }
+    now: 2026-03-10T09:00
+    records: { expense-claim: [] }
+    nodes:
+      doc: { output: { text: "Cafe ###", scanned: true, ocr: true } }
+      read: { output: { merchant: Cafe, amount: 0, currency: EUR, uncertain: [amount] } }
+      complete: { choice: submit, fields: { claimant: Ben, date: 2026-03-01, amount: 12, vat: 0, category: meals, reason: Lunch on the road } }
+      approve: { choice: approve }
+    expect:
+      records: { expense-claim: [ { id: ECL-1, status: approved, amount: 12, date: 2026-03-01 } ] }
+  - name: a receipt that is not a claim is dropped
+    inputs: { path: inbox/expenses/flyer.txt }
+    records: { expense-claim: [] }
+    nodes:
+      read: { output: { merchant: "", amount: 0, currency: "" } }
+      complete: { choice: drop }
+    expect:
+      path: [complete, refused, why]
+      skipped: [submit, approve]
+      records: { expense-claim: [ { id: ECL-1, status: refused } ] }
+  - name: a possible duplicate and an old receipt are still asked about, and can be refused
+    inputs: { path: inbox/expenses/again.txt, claimant: Ana, reason: Visit }
+    now: 2026-08-10T09:00
+    records: { expense-claim: [ { title: Rail, merchant: Rail, number: T-1, date: 2026-03-02, amount: 42, currency: EUR, status: paid } ] }
+    nodes:
+      read: { output: *train }
+      complete: { choice: submit }
+      approve: { choice: refuse, fields: { note: Claimed before } }
+    expect:
+      path: [same, approve, refused, why]
+      skipped: [approved]
+      records: { expense-claim: [ { id: ECL-1, status: paid }, { id: ECL-2, status: refused } ] }
+  - name: sent back to the claimant and approved the second time
+    inputs: { path: inbox/expenses/train.txt, claimant: Ana, reason: Visit }
+    records: { expense-claim: [] }
+    nodes:
+      read: { output: *train }
+      complete: { choice: submit }
+      approve: [ { choice: back, fields: { note: Which customer } }, { choice: approve } ]
+    expect:
+      visits: { complete: 2, approve: 2 }
+      path: [approve, returned, current, complete, approve, approved]
+      records: { expense-claim: [ { id: ECL-1, status: approved } ] }
+  - name: sent back too often, a person refuses it
+    inputs: { path: inbox/expenses/train.txt, claimant: Ana, reason: Visit }
+    records: { expense-claim: [] }
+    nodes:
+      read: { output: *train }
+      complete: { choice: submit }
+      approve: { choice: back, fields: { note: Which customer } }
+      last: { choice: refuse, fields: { note: No answer } }
+    expect:
+      visits: { approve: 4 }
+      path: [returned, last, refused, why]
+      records: { expense-claim: [ { id: ECL-1, status: refused } ] }

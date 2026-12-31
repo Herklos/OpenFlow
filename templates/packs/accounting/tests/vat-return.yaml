@@ -1,0 +1,75 @@
+version: 1
+cases:
+  - name: a month balances to the cent, and what is left out is named
+    inputs: { scheme: VSCH-1, "on": "2026-03-01" }
+    now: 2026-03-02T09:00
+    records:
+      vat-scheme: [ { title: VAT, starts: "2026-01-01", every: month } ]
+      invoice:
+        - { title: Sale A, direction: to_collect, status: sent, date: "2026-02-03", amount: 1, vat: 0.1, currency: EUR }
+        - { title: Sale B, direction: to_collect, status: paid, date: "2026-02-28", amount: 2, vat: 0.2 }
+        - { title: Sale dollars, direction: to_collect, status: sent, date: "2026-02-10", amount: 10, vat: 2, currency: USD }
+        - { title: Sale bare, direction: to_collect, status: sent, date: "2026-02-10", amount: 10 }
+        - { title: Sale refused, direction: to_collect, status: refused, date: "2026-02-10", amount: 10, vat: 5 }
+        - { title: Sale March, direction: to_collect, status: sent, date: "2026-03-01", amount: 10, vat: 7 }
+        - { title: Paper, status: approved, date: "2026-02-05", amount: 1, vat: 0.05 }
+        - { title: Unread, status: received, date: "2026-02-05", amount: 1, vat: 9 }
+        - { title: No day, status: approved, amount: 1, vat: 9 }
+      expense-claim:
+        - { title: Train, status: paid, date: "2026-02-07", amount: 1, vat: 0.03, currency: EUR }
+        - { title: Lunch, status: submitted, date: "2026-02-08", amount: 1, vat: 9 }
+        - { title: Taxi, status: approved, date: "2026-02-08", amount: 1, vat: 9, currency: USD }
+        - { title: Pens, status: approved, date: "2026-02-08", amount: 1 }
+    nodes:
+      ask: { choice: filed, fields: { filed_on: "2026-03-02", reference: R-1 } }
+    expect:
+      path: [scheme, day, period, have, sales, purchases, claims, other_currency, other_claims, no_vat, no_vat_claims, waiting, waiting_claims, undated, figures, save, ask, latest, file]
+      outputs: { vat_return: VRET-1, to_pay: 0.22 }
+      records:
+        vat-return: [ { id: VRET-1, status: filed, from: "2026-02-01", to: "2026-02-28", sales_vat: 0.3, purchase_vat: 0.08, to_pay: 0.22, deadline: "2026-03-20", filed_on: "2026-03-02", reference: R-1 } ]
+  - name: three months over a year's end, with more to get back than to pay
+    inputs: { scheme: VSCH-1, "on": "2027-02-01" }
+    records:
+      vat-scheme: [ { title: VAT, starts: "2026-11-01", every: "3 months", days_to_file: 30, currency: USD } ]
+      invoice:
+        - { title: Sale, direction: to_collect, status: sent, date: "2026-12-31", amount: 10, vat: 1, currency: usd }
+        - { title: Stock, status: paid, date: "2027-01-31", amount: 10, vat: 4, currency: USD }
+    expect:
+      skipped: [left, latest, file]
+      outputs: { to_pay: -3 }
+      records: { vat-return: [ { status: draft, from: "2026-11-01", to: "2027-01-31", deadline: "2027-03-02" } ] }
+  - name: a month that starts on 31 January
+    inputs: { scheme: VSCH-1, "on": "2027-02-28" }
+    records: { vat-scheme: [ { title: VAT, starts: "2027-01-31", every: month } ] }
+    expect:
+      records: { vat-return: [ { from: "2027-01-31", to: "2027-02-27" } ] }
+  - name: with no day given it is the last period that ended
+    inputs: { scheme: VSCH-1 }
+    now: 2027-01-15T09:00
+    records: { vat-scheme: [ { title: VAT, starts: "2026-01-01", every: month } ] }
+    expect:
+      records: { vat-return: [ { from: "2026-12-01", to: "2026-12-31" } ] }
+  - name: the very first date starts nothing
+    inputs: { scheme: VSCH-1, "on": "2026-01-01" }
+    records: { vat-scheme: [ { title: VAT, starts: "2026-01-01", every: month } ] }
+    expect:
+      skipped: [period, save, ask]
+      records: { vat-return: [] }
+  - name: a filed return is left alone and says so
+    inputs: { scheme: VSCH-1, "on": "2026-03-01" }
+    records:
+      vat-scheme: [ { title: VAT, starts: "2026-01-01", every: month } ]
+      vat-return: [ { title: February, status: filed, to_pay: 5, period_of: "VSCH-1 2026-02-01" } ]
+    expect:
+      path: [scheme, day, period, have, left]
+      skipped: [sales, save, ask]
+      outputs: { message: VRET-1 is filed already and was left as it is. }
+      records: { vat-return: [ { id: VRET-1, status: filed, to_pay: 5 } ] }
+  - name: worked out again updates the draft
+    inputs: { scheme: VSCH-1, "on": "2026-03-01" }
+    records: { vat-scheme: [ { title: VAT, starts: "2026-01-01", every: month } ] }
+    nodes:
+      ask: [ { choice: again }, { choice: wait } ]
+    expect:
+      visits: { save: 2, ask: 2 }
+      records: { vat-return: [ { id: VRET-1, status: draft } ] }

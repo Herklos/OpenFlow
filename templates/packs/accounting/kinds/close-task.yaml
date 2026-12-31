@@ -1,0 +1,11 @@
+version: 1
+title: Close tasks
+prefix: CTSK
+statuses:
+  - { id: todo, title: To do }
+  - { id: done, done: true }
+  - { id: not_needed, title: Not needed, done: true }
+fields:
+  close: { type: link, kind: month-close }
+  owner: { type: string }
+  due: { type: string, format: date, deadline: true }

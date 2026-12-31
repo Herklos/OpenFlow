@@ -1,0 +1,29 @@
+version: 1
+cases:
+  - name: each claimant is asked once, and what was paid is marked
+    now: 2026-03-25T09:00
+    records: &claims
+      expense-claim:
+        - { title: Rail, claimant: Ana, merchant: Rail, date: 2026-03-02, amount: 42, currency: EUR, status: approved }
+        - { title: Cafe, claimant: Ben, amount: 12, currency: EUR, status: approved }
+        - { title: Cab, claimant: Ana, amount: 30, currency: CHF, status: approved }
+        - { title: Pen, claimant: Ana, amount: 3, currency: EUR, status: submitted }
+    nodes:
+      ask: [ { choice: paid } ]
+    expect:
+      path: [claims, who, ask, still, paid]
+      outputs: { claimants: 2 }
+      records:
+        expense-claim:
+          - { id: ECL-1, status: paid, paid_on: 2026-03-25 }
+          - { id: ECL-2, status: paid }
+          - { id: ECL-3, status: paid }
+          - { id: ECL-4, status: submitted }
+  - name: not yet, so nothing changes
+    records: *claims
+    expect:
+      records: { expense-claim: [ { id: ECL-1, status: approved }, { id: ECL-2, status: approved }, { id: ECL-3, status: approved }, { id: ECL-4, status: submitted } ] }
+  - name: nothing to pay back asks nothing
+    records: { expense-claim: [] }
+    expect:
+      outputs: { claimants: 0 }

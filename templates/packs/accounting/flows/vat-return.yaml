@@ -1,0 +1,170 @@
+version: 1
+title: VAT return of a period
+description: Add up the VAT of one period from invoices and expense claims and ask a person to file it. Nothing is filed by this flow, and it knows no special rules.
+inputs:
+  scheme: { type: string, title: VAT scheme, kind: vat-scheme, required: true }
+  "on": { type: string, title: First day after the period, format: date, description: Empty means the last period that ended }
+triggers:
+  - { type: occurrence, kind: vat-scheme, inputs: { scheme: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  scheme: { type: record, action: get, kind: vat-scheme, record: "{{ inputs.scheme }}", required: true }
+  day:
+    type: set
+    values:
+      "on": "{{ or(inputs.on, last(occurrences(nodes.scheme.output, nodes.scheme.output.fields.starts, today()))) }}"
+      currency: "{{ upper(or(nodes.scheme.output.fields.currency, 'EUR')) }}"
+  # Nothing is over on the first date, and a day inside a period is not the day after one.
+  period:
+    type: set
+    values:
+      from: "{{ last(occurrences(nodes.scheme.output, nodes.scheme.output.fields.starts, add_days(nodes.day.output.on, -1))) }}"
+      to: "{{ add_days(nodes.day.output.on, -1) }}"
+      deadline: "{{ add_days(nodes.day.output.on, or(nodes.scheme.output.fields.days_to_file, 20) - 1) }}"
+  have: { type: record, action: find, kind: vat-return, where: "record.period_of == inputs.scheme + ' ' + nodes.period.output.from" }
+  left:
+    type: set
+    values: { message: "{{ nodes.have.output[0].id }} is filed already and was left as it is." }
+  sales:
+    type: record
+    action: find
+    kind: invoice
+    where: "record.direction == 'to_collect' && record.status != 'refused' && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to && record.vat != null && upper(replace(or(record.currency, 'EUR'), '€', 'EUR')) == nodes.day.output.currency"
+    sort: date
+    limit: 10000
+  purchases:
+    type: record
+    action: find
+    kind: invoice
+    where: "record.direction != 'to_collect' && record.status in ['approved', 'paid'] && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to && record.vat != null && upper(replace(or(record.currency, 'EUR'), '€', 'EUR')) == nodes.day.output.currency"
+    sort: date
+    limit: 10000
+  claims:
+    type: record
+    action: find
+    kind: expense-claim
+    where: "record.status in ['approved', 'paid'] && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to && record.vat != null && upper(replace(or(record.currency, 'EUR'), '€', 'EUR')) == nodes.day.output.currency"
+    sort: date
+    limit: 10000
+  other_currency:
+    type: record
+    action: find
+    kind: invoice
+    where: "(record.direction == 'to_collect' ? record.status != 'refused' : record.status in ['approved', 'paid']) && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to && upper(replace(or(record.currency, 'EUR'), '€', 'EUR')) != nodes.day.output.currency"
+    limit: 10000
+  other_claims:
+    type: record
+    action: find
+    kind: expense-claim
+    where: "record.status in ['approved', 'paid'] && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to && upper(replace(or(record.currency, 'EUR'), '€', 'EUR')) != nodes.day.output.currency"
+    limit: 10000
+  no_vat:
+    type: record
+    action: find
+    kind: invoice
+    where: "(record.direction == 'to_collect' ? record.status != 'refused' : record.status in ['approved', 'paid']) && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to && record.vat == null && upper(replace(or(record.currency, 'EUR'), '€', 'EUR')) == nodes.day.output.currency"
+    limit: 10000
+  no_vat_claims:
+    type: record
+    action: find
+    kind: expense-claim
+    where: "record.status in ['approved', 'paid'] && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to && record.vat == null && upper(replace(or(record.currency, 'EUR'), '€', 'EUR')) == nodes.day.output.currency"
+    limit: 10000
+  # A sales invoice that is not refused counts already, so only what we pay can wait for a decision.
+  waiting:
+    type: record
+    action: find
+    kind: invoice
+    where: "record.direction != 'to_collect' && record.status in ['received', 'held'] && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to"
+    limit: 10000
+  waiting_claims:
+    type: record
+    action: find
+    kind: expense-claim
+    where: "record.status in ['draft', 'submitted'] && record.date && record.date >= nodes.period.output.from && record.date <= nodes.period.output.to"
+    limit: 10000
+  undated: { type: record, action: find, kind: invoice, where: "record.status != 'refused' && !record.date", limit: 10000 }
+  figures:
+    type: set
+    values:
+      sales_vat: "{{ round(sum(pluck(nodes.sales.output, 'fields.vat')), 2) }}"
+      purchase_vat: "{{ round(sum(concat(pluck(nodes.purchases.output, 'fields.vat'), pluck(nodes.claims.output, 'fields.vat'))), 2) }}"
+      to_pay: "{{ round(sum(pluck(nodes.sales.output, 'fields.vat')) - sum(concat(pluck(nodes.purchases.output, 'fields.vat'), pluck(nodes.claims.output, 'fields.vat'))), 2) }}"
+      not_counted: |-
+        {{ lines(concat(nodes.other_currency.output, nodes.other_claims.output), 'NOT COUNTED, another currency: {id} {title}, {fields.amount} {fields.currency}') }}
+        {{ lines(concat(nodes.no_vat.output, nodes.no_vat_claims.output), 'NOT COUNTED, no VAT amount: {id} {title}') }}
+        {{ lines(concat(nodes.waiting.output, nodes.waiting_claims.output), 'NOT COUNTED, waiting for a decision: {id} {title}') }}
+        {{ lines(nodes.undated.output, 'NOT COUNTED, no date: {id} {title}') }}
+  save:
+    type: record
+    action: create
+    kind: vat-return
+    key: period_of
+    fields:
+      title: "{{ nodes.scheme.output.title }}, {{ day(nodes.period.output.from) }} to {{ day(nodes.period.output.to) }}"
+      scheme: "{{ inputs.scheme }}"
+      from: "{{ nodes.period.output.from }}"
+      to: "{{ nodes.period.output.to }}"
+      sales_vat: "{{ nodes.figures.output.sales_vat }}"
+      purchase_vat: "{{ nodes.figures.output.purchase_vat }}"
+      to_pay: "{{ nodes.figures.output.to_pay }}"
+      currency: "{{ nodes.day.output.currency }}"
+      deadline: "{{ nodes.period.output.deadline }}"
+      period_of: "{{ inputs.scheme }} {{ nodes.period.output.from }}"
+    body: |
+      Amounts in {{ nodes.day.output.currency }}.
+
+      ## VAT on sales: {{ nodes.figures.output.sales_vat }}
+
+      | Record | Date | What | Total | VAT |
+      | --- | --- | --- | --- | --- |
+      {{ lines(nodes.sales.output, '| {id} | {fields.date} | {title} | {fields.amount} | {fields.vat} |') }}
+
+      ## VAT on purchases: {{ nodes.figures.output.purchase_vat }}
+
+      | Record | Date | What | Total | VAT |
+      | --- | --- | --- | --- | --- |
+      {{ lines(concat(nodes.purchases.output, nodes.claims.output), '| {id} | {fields.date} | {title} | {fields.amount} | {fields.vat} |') }}
+
+      ## Not counted
+
+      {{ nodes.figures.output.not_counted }}
+  ask:
+    type: human
+    remind: "{{ add_workdays(nodes.period.output.deadline, -3) }}"
+    prompt: |
+      {{ nodes.save.output.id }}: {{ nodes.save.output.title }}
+      VAT on sales: {{ money(nodes.figures.output.sales_vat, nodes.day.output.currency) }}
+      VAT on purchases: {{ money(nodes.figures.output.purchase_vat, nodes.day.output.currency) }}
+      {{ nodes.figures.output.to_pay < 0 ? 'To get back: ' + money(abs(nodes.figures.output.to_pay), nodes.day.output.currency) : 'To pay: ' + money(nodes.figures.output.to_pay, nodes.day.output.currency) }}
+      File by {{ day(nodes.period.output.deadline) }}.
+      {{ nodes.figures.output.not_counted }}
+      This knows no special rules (VAT that can not be reclaimed, reverse charge, cash accounting): check them.
+      File it yourself. This flow files and pays nothing.
+    fields:
+      filed_on: { type: string, title: Filed on, format: date }
+      reference: { type: string }
+    options:
+      - { id: filed, label: Filed, requires: [filed_on] }
+      - { id: again, label: Work it out again }
+      - { id: wait, label: Not yet, recommended: true }
+  latest: { type: record, action: get, kind: vat-return, record: "{{ nodes.save.output.id }}", required: true }
+  file:
+    type: record
+    action: update
+    kind: vat-return
+    record: "{{ nodes.save.output.id }}"
+    fields: { status: filed, filed_on: "{{ nodes.ask.output.fields.filed_on }}", reference: "{{ nodes.ask.output.fields.reference }}" }
+edges:
+  - scheme -> day
+  - { from: day, to: period, when: "output.on > nodes.scheme.output.fields.starts && len(occurrences(nodes.scheme.output, output.on, output.on)) == 1" }
+  - period -> have
+  - { from: have, to: left, when: "output[0].status == 'filed'" }
+  - { from: have, to: sales, when: "output[0].status != 'filed'" }
+  - sales -> purchases -> claims -> other_currency -> other_claims -> no_vat -> no_vat_claims -> waiting -> waiting_claims -> undated -> figures -> save -> ask
+  - { from: ask, to: have, when: "output.choice == 'again'", loop: { max: 20 } }
+  - { from: ask, to: latest, when: "output.choice == 'filed'" }
+  - { from: latest, to: file, when: "output.status != 'filed'" }
+outputs:
+  vat_return: nodes.save.output.id
+  to_pay: nodes.figures.output.to_pay
+  message: nodes.left.output.message

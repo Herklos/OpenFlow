@@ -1,0 +1,103 @@
+version: 1
+title: Close a month
+description: Close a month once its list is done and a person says so. A month put at closed by hand with something open goes back to open.
+inputs:
+  close: { type: string, title: Month close, kind: month-close, required: true }
+  task: { type: string, title: Task just finished, kind: close-task }
+  by: { type: string, title: Closed by hand by }
+# Runs from tasks wait for each other, so that two finished at once do not both ask. A drag is not held up by them.
+one_at_a_time: "{{ inputs.close }} {{ inputs.task ? 'task' : inputs.by ? 'hand' : 'asked' }}"
+triggers:
+  - type: record
+    kind: close-task
+    when: "record.status == 'done' || record.status == 'not_needed'"
+    inputs: { close: "{{ record.close }}", task: "{{ record.id }}" }
+  # What this flow writes has `closed_on`, or is not closed, so it does not set this off.
+  - type: record
+    kind: month-close
+    when: "record.status == 'closed' && !record.closed_on"
+    inputs: { close: "{{ record.id }}", by: "{{ record.updated_by }}" }
+nodes:
+  close: { type: record, action: get, kind: month-close, record: "{{ inputs.close }}", required: true }
+  tasks: { type: record, action: find, kind: close-task, where: "record.close == inputs.close", limit: 1000 }
+  invoices:
+    type: record
+    action: find
+    kind: invoice
+    where: "record.status in ['received', 'held'] && record.date && starts_with(record.date, nodes.close.output.fields.month)"
+    limit: 10000
+  claims:
+    type: record
+    action: find
+    kind: expense-claim
+    where: "record.status in ['draft', 'submitted'] && record.date && starts_with(record.date, nodes.close.output.fields.month)"
+    limit: 10000
+  suppliers: { type: record, action: find, kind: supplier, where: "record.status == 'check'", limit: 10000 }
+  state:
+    type: set
+    values:
+      open: "{{ concat(pluck(where(nodes.tasks.output, 'status', 'todo'), 'id'), pluck(nodes.invoices.output, 'id'), pluck(nodes.claims.output, 'id'), pluck(nodes.suppliers.output, 'id')) }}"
+      dragged: "{{ nodes.close.output.status == 'closed' }}"
+      tasks: "{{ join(pluck(nodes.tasks.output, 'updated_at'), ' ') }}"
+  reopen:
+    type: record
+    action: update
+    kind: month-close
+    record: "{{ inputs.close }}"
+    fields: { status: open }
+  why:
+    type: record
+    action: note
+    kind: month-close
+    record: "{{ inputs.close }}"
+    text: "Put back to open, still open: {{ join(nodes.state.output.open, ', ') }}"
+  fill:
+    type: record
+    action: update
+    kind: month-close
+    record: "{{ inputs.close }}"
+    fields: { closed_on: "{{ today() }}", closed_by: "{{ or(inputs.by, nodes.close.output.updated_by) }}" }
+  tell:
+    type: human
+    prompt: |
+      {{ nodes.close.output.title }} ({{ inputs.close }}) can not be closed. Still open: {{ join(nodes.state.output.open, ', ') }}.
+      {{ lines(where(nodes.tasks.output, 'status', 'todo'), '- {id}: {title}') }}
+      {{ lines(concat(nodes.invoices.output, nodes.claims.output), '- {id}: {title}') }}
+      {{ lines(nodes.suppliers.output, '- {id}: {title}, bank details being checked') }}
+    options:
+      - { id: seen, label: Seen, recommended: true }
+  # Written before the question, so that the next run from the same finished tasks does not ask again.
+  mark:
+    type: record
+    action: update
+    kind: month-close
+    record: "{{ inputs.close }}"
+    fields: { asked_for: "{{ nodes.state.output.tasks }}" }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.close.output.title }} ({{ inputs.close }}): nothing is open. Close the month?
+    options:
+      - { id: close, label: Close the month }
+      - { id: wait, label: Not yet, recommended: true }
+  done:
+    type: record
+    action: update
+    kind: month-close
+    record: "{{ inputs.close }}"
+    fields: { status: closed, closed_on: "{{ today() }}", closed_by: "{{ nodes.ask.output.by }}" }
+edges:
+  - { from: close, to: tasks, when: "output.status == 'open' || !output.fields.closed_on" }
+  - tasks -> invoices -> claims -> suppliers -> state
+  - { from: state, to: reopen, when: "output.dragged && len(output.open) > 0" }
+  - reopen -> why
+  - { from: state, to: fill, when: "output.dragged && len(output.open) == 0" }
+  - { from: state, to: tell, when: "!output.dragged && len(output.open) > 0 && !inputs.task" }
+  - { from: state, to: mark, when: "!output.dragged && len(output.open) == 0 && nodes.ask.output.choice != 'close' && !(inputs.task && nodes.close.output.fields.asked_for == output.tasks)" }
+  - mark -> ask
+  # Everything is looked at again after the yes: the question may have waited for days.
+  - { from: ask, to: close, when: "output.choice == 'close'", loop: { max: 3 } }
+  - { from: state, to: done, when: "!output.dragged && len(output.open) == 0 && nodes.ask.output.choice == 'close'" }
+outputs:
+  open: nodes.state.output.open
+  status: or(nodes.done.output.status, nodes.close.output.status)

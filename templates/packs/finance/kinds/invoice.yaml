@@ -18,6 +18,7 @@ fields:
   number: { type: string, title: Invoice number }
   amount: { type: number, format: money, unit: EUR, unit_from: currency }
   currency: { type: string, title: Currency on the invoice }
+  vat: { type: number, title: VAT on it, format: money, unit: EUR, unit_from: currency }
   date: { type: string, format: date }
   due: { type: string, format: date, deadline: true }
   file: { type: string }

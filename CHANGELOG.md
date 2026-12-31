@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- The `accounting` pack (1.0.0), on top of `finance`: expense claims from a receipt to approval and payback, VAT returns added up by expressions, and a month close that closes only when its list is done. Nothing is paid or filed by a flow. Invoices of `finance` now keep the VAT on them (`vat`), read by `invoice-intake` and corrected in its question.
 - Working hours: a duration `4wh` beside `2wd`, and the functions `add_workhours` and `workhours_between`. The support pack (1.8.0) promises replies in working hours: a ticket's `reply_by` is a date and time, and `ticket-escalate` speaks up only inside working time. A `datetime` field with `deadline: true` also takes a plain date, so tickets made before stay as they are.
 - `finance` 1.4.0: a changed bank account holds the payment until it is checked with the supplier, by two people where the config names people (`supplier-account`); a refused first account keeps it held. Suppliers keep the checked account, and invoices the one they name.
 - The operations pack (1.3.0) takes in alerts: `ops-alert` opens an incident, a repeat joins it and counts, and resolved closes it, with no model. `ops-alert-file` reads `inbox/alerts/*.json`, also in Alertmanager's form, a person rates each new incident, and the on-call report names the noisiest ones.

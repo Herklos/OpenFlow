@@ -114,3 +114,11 @@ cases:
       approve: { choice: approve }
     expect:
       records: { supplier: [ { id: SUP-1, title: Newco } ], invoice: [ { id: INV-1, status: approved } ] }
+  - name: the VAT on it is saved, as the person corrected it
+    inputs: { path: inbox/invoices/h.pdf }
+    records: { invoice: [], supplier: [] }
+    nodes:
+      read: { output: { supplier: Acme, number: C-6, amount: 120, vat: 2, currency: EUR } }
+      approve: { choice: approve, fields: { vat: 20 } }
+    expect:
+      records: { invoice: [ { id: INV-1, amount: 120, vat: 20, status: approved } ] }

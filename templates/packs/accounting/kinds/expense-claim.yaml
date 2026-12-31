@@ -1,0 +1,22 @@
+# One receipt of one person. Change `unit` to your currency.
+version: 1
+title: Expense claims
+prefix: ECL
+statuses:
+  - { id: draft, title: To complete }
+  - { id: submitted, title: To approve }
+  - { id: approved, title: To pay back }
+  - { id: paid, done: true }
+  - { id: refused, done: true }
+fields:
+  claimant: { type: string, title: Claimant }
+  merchant: { type: string }
+  date: { type: string, format: date }
+  category: { type: string, enum: [travel, meals, supplies, software, other] }
+  amount: { type: number, format: money, unit: EUR, unit_from: currency }
+  vat: { type: number, title: VAT on it, format: money, unit: EUR, unit_from: currency }
+  currency: { type: string }
+  reason: { type: string }
+  receipt: { type: string, title: Receipt file }
+  number: { type: string, title: Receipt number }
+  paid_on: { type: string, title: Paid back on, format: date }
