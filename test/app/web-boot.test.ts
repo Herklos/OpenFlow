@@ -428,8 +428,8 @@ test("runtime hash navigation drops stale board filters and keeps a card overlay
     }, { timeout: 8_000, interval: 50 }), true)
     await send("Page.navigate", { url: `http://127.0.0.1:${web.port}/product/signals?filter=recent&filter=queued#t=${web.token}` })
     assert.equal(await waitFor(async () => String(await read("location.pathname")).includes("/product/signals"), { timeout: 30_000, interval: 50 }), true)
-    // The address is there before the page listens to it.
-    assert.equal(await waitFor(async () => Boolean(await read("document.querySelector('h1')")) && !String(await read("location.hash")).includes("t="), { timeout: 30_000, interval: 50 }), true)
+    // The heading is in the page as it is sent; its shell is drawn when it is at work. Only then does it listen to its address.
+    assert.equal(await waitFor(async () => Boolean(await read("!location.hash && Boolean(document.querySelector(\"[data-testid='app-shell']\"))")), { timeout: 30_000, interval: 50 }), true)
     await read(`location.hash = "#record=S-1"; true`)
     assert.equal(await waitFor(async () => {
       const search = String(await read("location.search"))
