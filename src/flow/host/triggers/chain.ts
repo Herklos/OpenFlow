@@ -1,6 +1,7 @@
 // How far a chain of triggers has come. It must end when flows set each other off for ever, and may go on while the work
 // moves to other records: a run that finishes one task and makes the next one ready is not a loop.
 import { readRun } from "../../run/index.ts"
+import { chainOf } from "../../run/state/chains.ts"
 import type { StoredRecord } from "../../records/store.ts"
 import type { RunState } from "../../types.ts"
 
@@ -26,9 +27,6 @@ function top(root: string, run: RunState): RunState {
   }
   return at
 }
-
-/** The run a chain began with. The second run of a chain names it as `run`, as every run of an earlier version did. */
-export const chainOf = (run: RunState): string => run.cause?.root ?? run.cause?.run ?? run.id
 
 const named = (run: RunState, chain: string) => ({ run: run.id, ...(chain === run.id ? {} : { root: chain }) })
 

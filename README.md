@@ -442,7 +442,7 @@ models:                                # the names your flows use
   builder: xai/grok-4.7
   reviewer: [openai/gpt-6.2-sol, google/gemini-3-pro]    # a model, then its fallbacks
   writer: xai/grok-4.5
-limits: { run_cost_usd: 5, day_cost_usd: 20 }
+limits: { run_cost_usd: 5, chain_cost_usd: 10, day_cost_usd: 20 }   # a run, a run with all that triggers start after it, a day
 timezone: Europe/Paris
 calendar: { days: [mon-fri], holidays: [2026-12-25], hours: "09:00-18:00" }
 sandbox: { network: allow }

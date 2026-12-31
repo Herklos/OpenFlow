@@ -188,7 +188,6 @@ Found by the two releases above and still open:
 | Two tasks built side by side add a line to the same place of the changelog or a list. The second merge is undone and its run ends as failed, though the work was accepted | Five of nine tasks were merged by hand |
 | The commit step takes a worktree with a merge in progress, conflict marks included, and the check passes on documents | Only the reviewer saw the marks |
 | Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
-| No limit applies to a line of flows as a whole: a flow reads what its own run cost, and a trigger can hand that on one run at a time | A long line is held by the daily caps only |
 | In a flow test that follows a record, a `wait` with `for: record` does not see what the followed runs write, and schedules do not act | Such a step is given its answer, or tried with a host |
 | On a narrow screen the page of a run shows the cost of what it set off, but not the list of those runs | The list is read on a wide screen or with `openflow status` |
 | `build-task` gives the same outputs for work that was rejected and work that got stuck, and a called flow that fails gives only its error | The `development` pack says "rejected, or stuck" on the task, and works out the branch from the id of the run |

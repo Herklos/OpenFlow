@@ -64,8 +64,9 @@ models:
 # A run pauses when it goes over one of these, and an agent at work is stopped
 # (`on_over: finish` lets it end);
 # `openflow resume` allows as much again. A flow can also set `budget:`.
+# `chain_cost_usd` is for a run and all the runs that triggers start after it.
 # Daily caps are easier to set with `openflow limits set 20` (--provider, --domain, --flow).
-# limits: { run_cost_usd: 5, run_tokens: 2000000, day_cost_usd: 20, day_cost_by_provider: { xai: 10 }, unpriced: ask }
+# limits: { run_cost_usd: 5, run_tokens: 2000000, chain_cost_usd: 10, day_cost_usd: 20, day_cost_by_provider: { xai: 10 }, unpriced: ask }
 
 # Who may review whom (`independent_of`). `maker`, the default: a model of another
 # maker. `model`: another model of the same maker is enough, for when one provider
