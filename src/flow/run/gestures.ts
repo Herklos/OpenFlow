@@ -16,7 +16,7 @@ import { finishRun } from "./act.ts"
 import { checkFields } from "./exec/human.ts"
 import { prepareFlow } from "./exec/flow.ts"
 import { TERMINAL, unitKey, type Unit } from "./fold.ts"
-import { counted, nameOf, refused, approvalsOf, unattended } from "../people/may.ts"
+import { counted, nameOf, refused, approvalsOf, unattended, peopleFields } from "../people/may.ts"
 import { answer } from "../gateway/asks.ts"
 import { journalPath } from "./journal.ts"
 import { readEvents } from "./read.ts"
@@ -131,7 +131,10 @@ function decide(host: GestureHost, live: Live, gesture: Extract<Gesture, { type:
   const node = live.fold.run.def.nodes.find((n) => n.id === gesture.node)!
   const not = all ? undefined : refused(people, request, by, option) ?? unattended(node.type === "human" ? node.options.find((o) => o.id === option.id) : undefined, by)
   if (not) return no(not.error, not.message)
-  const checked = checkFields(request.fields, (gesture.fields ?? {}) as Record<string, Json>, option)
+  // A test case and a dry run take any text.
+  const persons = peopleFields(all ? undefined : people, request.fields, (gesture.fields ?? {}) as Record<string, Json>)
+  if (persons.problem) return no("invalid_fields", `field "${persons.problem.name}": ${persons.problem.message}`, persons.problem.name)
+  const checked = checkFields(request.fields, persons.fields, option)
   if ("problem" in checked) return no("invalid_fields", checked.problem)
   const missing = missingRecord(host.options.root, request.fields, checked.fields)
   if (missing) return no("invalid_fields", `field "${missing.name}": ${missing.message}`)

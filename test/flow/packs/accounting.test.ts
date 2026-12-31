@@ -35,7 +35,7 @@ test("a receipt becomes a claim that two people approve, neither of them the cla
   const values = { claimant: "ana", date: "2026-03-02", amount: 42, vat: 3.82, currency: "EUR", category: "travel", reason: "Visit a customer" }
   assert.equal((await decide(ana, "complete", "submit", "c", values)).status, 200)
   await until(() => asked("approve"))
-  assert.match(asked("approve")!.request.prompt, /IF THIS CLAIM IS YOUR OWN, DO NOT APPROVE IT/)
+  assert.match(asked("approve")!.request.prompt, /Who started or filled in this claim, or makes it, cannot approve it\./)
   assert.deepEqual([claim().status, claim().fields.amount, claim().fields.receipt], ["submitted", 42, "inbox/expenses/train.txt"])
 
   const own = await decide(ana, "approve", "approve", "a")
@@ -45,6 +45,43 @@ test("a receipt becomes a claim that two people approve, neither of them the cla
   await settle()
   assert.equal(claim().status, "submitted", "one alone approves nothing")
   assert.equal((await decide(cam, "approve", "approve", "d")).status, 200)
+  await until(() => claim().status === "approved")
+})
+
+test("a claimant is one of the people, typed or given as an input, and does not approve their own claim", async (t) => {
+  const p = project(t)
+  const init = p.cli("init", "--pack", "accounting", "--provider", "mock")
+  assert.equal(init.code, 0, init.out + init.err)
+  // ana may manage: a question proposed to a name that is nobody goes to those who do.
+  appendFileSync(join(p.dir, ".flows/config.yaml"), "people:\n  ana: { name: Ana Silva, manage: true }\n  ben: {}\n  cam: {}\n")
+  const host = await startHost({ root: p.dir, log: () => {} })
+  t.after(() => host.close())
+  const web = await serve(p.dir)
+  const [ana, ben, cam] = ["ana", "ben", "cam"].map((id) => ({ port: web.port, token: makePersonKey(p.dir, id) })) as [typeof web, typeof web, typeof web]
+  const asked = (node: string) => readNeeds(p.dir).find((n) => n.flow === "expense-claim" && n.node === node)
+  let click = 0
+  const send = (who: typeof web, gesture: Record<string, Json>) => call(who, "/api/flow/gesture", { method: "POST", body: { gesture, click_id: `c${click++}` } })
+  const decide = (who: typeof web, node: string, choice: string, fields: Record<string, Json> = {}) => send(who, { type: "decide", run: asked(node)!.run, node, choice, fields })
+
+  await settle()
+  p.write("train.txt", "Rail ticket, 2 March, 42.00 EUR")
+  assert.equal((await send(ana, { type: "start", flow: "expense-claim", inputs: { path: "train.txt", claimant: "A. Silva" } })).status, 200)
+  await until(() => asked("complete"), 20_000)
+  const values = { date: "2026-03-02", amount: 42, vat: 3.82, currency: "EUR", category: "travel", reason: "Visit a customer" }
+  // As proposed, then typed again.
+  for (const fields of [values, { ...values, claimant: "A. Silva" }]) {
+    const no = await decide(ana, "complete", "submit", fields)
+    assert.deepEqual([no.status, no.json.error, no.json.field], [422, "invalid_fields", "claimant"])
+  }
+  assert.equal((await decide(ana, "complete", "submit", { ...values, claimant: "Ana Silva" })).status, 200)
+  await until(() => asked("approve"))
+  const claim = () => listRecords(p.dir, "expense-claim", loadKinds(p.dir)).records[0]!
+  assert.equal(claim().fields.claimant, "ana")
+  const own = await decide(ana, "approve", "approve")
+  assert.deepEqual([own.status, own.json.error], [403, "not_yours"])
+  assert.equal((await decide(ben, "approve", "approve")).status, 200)
+  await until(() => asked("approve")?.request.approvals?.length === 1)
+  assert.equal((await decide(cam, "approve", "approve")).status, 200)
   await until(() => claim().status === "approved")
 })
 

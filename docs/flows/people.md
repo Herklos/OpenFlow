@@ -95,6 +95,13 @@ approve:
 - `approvals: { of: 2, alone: true }` is for a flow that must also work for somebody who works alone. While the config names no people, the one owner is enough: `validate` does not warn, and the question is asked as if the option had no `approvals`, so the output has no `approvals` either. With `people:` it is exactly `approvals: 2`. A rule, a gateway, `on_due` and the owner agent can not give such an answer in either case. A question that is open when `people:` is added keeps what it was asked with.
 - Several people are told of a question by its notification, which names the `assignee`.
 
+**A field that names a person.** A field of a `human` step with `person: true` takes one of the people, so that `except` or `assignee` made from it names somebody: `claimant: { type: string, person: true }`. It goes with `type: string` alone (no `format`, `enum` or `kind`), and not on `inputs`.
+
+- With `people:`, the answer holds the id or the name of exactly one person, in capitals or not, and the id is what is kept. A group, a name nobody has and a name two people have are refused (`invalid_fields`), with the people that can be named. A proposed value is checked like a typed one. An empty value is as for any field.
+- The people are those of the config when the answer is given: one added while the question is open can be named.
+- Without `people:`, and in a test case or a dry run, any text is taken. A due date leaves out a proposed value that names nobody.
+- It checks answers only. An input, a record typed by hand and a question that was asked before the field had `person: true` hold what was written. An `assignee` made from a name that nobody has still goes to those with `manage: true`.
+
 **Signing in.** `openflow people` lists the people and says who you are. On the command line you are the person whose `login` is your account on the machine, or the one whose key is in `OPENFLOW_KEY`. `openflow people key ben` makes a key and prints it once, with the address that opens the page as Ben: `http://127.0.0.1:<port>/#t=<key>`. Making another ends the last one, and so does `--remove`. The address that `openflow up` prints belongs to whoever started it.
 
 On the page everybody who signs in sees everything, starts, pauses, cancels and retries runs, changes records and answers their own questions. The journal of a run keeps who did each of these. Changing flows, kinds, domains, settings and rules, installing packs, running evaluations, and merging or forgetting records take `manage: true`. The page shows who has already said yes, and why you may not answer.
