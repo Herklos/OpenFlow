@@ -2,14 +2,16 @@
 import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
-import { at, knownKeys, Problems, Reader, readYaml } from "../def/check.ts"
+import { at, duration, knownKeys, Problems, Reader, readYaml } from "../def/check.ts"
 import { isObject } from "../def/expr-eval.ts"
+import { globProblem } from "../run/artifacts/glob.ts"
 import { parseExpression, references } from "../def/index.ts"
 import { testCase, type Case } from "../testing/file.ts"
 import type { FlowDef, Json, Problem } from "../types.ts"
 import type { EvalCheck } from "./types.ts"
 
-export type EvalCase = Case & { checks: EvalCheck[]; expected?: Json; hash: string }
+/** `at`: the commit whose files the case starts from. `hide`: files left out of them. */
+export type EvalCase = Case & { checks: EvalCheck[]; expected?: Json; hash: string; at?: string; hide?: string[] }
 
 export type EvalFile = {
   name: string
@@ -35,6 +37,34 @@ export function listEvals(root: string): string[] {
 
 export const hashOf = (value: unknown): string => createHash("sha256").update(typeof value === "string" ? value : JSON.stringify(value) ?? "").digest("hex").slice(0, 12)
 
+/** A commit, tag or branch as git takes it, never read as an option. */
+function refName(problems: Problems, path: string, raw: Json | undefined): string | undefined {
+  if (typeof raw === "string" && /^[^-\s\0][^\s\0]*$/.test(raw)) return raw
+  problems.error(path, "must be a commit or a tag, in quotes when it reads as a number")
+}
+
+function globList(problems: Problems, path: string, raw: Json | undefined): string[] | undefined {
+  if (!Array.isArray(raw) || !raw.length || !raw.every((g) => typeof g === "string")) return void problems.error(path, 'must be a non-empty list of globs, such as ["test/**"]')
+  for (const [i, glob] of (raw as string[]).entries()) {
+    const why = globProblem(glob)
+    if (why) problems.error(at(path, i), why)
+  }
+  return raw as string[]
+}
+
+function runCheck(problems: Problems, path: string, raw: Record<string, Json>): EvalCheck[] {
+  knownKeys(problems, path, raw, ["run", "from", "files", "timeout", "timeout_ms"])
+  if (typeof raw.run !== "string" || !raw.run.trim()) {
+    problems.error(at(path, "run"), "must be a command")
+    return []
+  }
+  if ((raw.from === undefined) !== (raw.files === undefined)) problems.error(path, "`from` and `files` go together: the files and the commit they are taken from")
+  const from = raw.from === undefined ? undefined : refName(problems, at(path, "from"), raw.from)
+  const files = raw.files === undefined ? undefined : globList(problems, at(path, "files"), raw.files)
+  const timeout_ms = duration(new Reader(problems, path, raw), "timeout")
+  return [{ run: raw.run, ...(from ? { from } : {}), ...(files ? { files } : {}), ...(timeout_ms === undefined ? {} : { timeout_ms }) }]
+}
+
 function checkList(problems: Problems, path: string, raw: Json | undefined): EvalCheck[] {
   if (!Array.isArray(raw) || !raw.length) {
     problems.error(path, 'needs a non-empty list, such as ["output.category == \'billing\'"]')
@@ -56,19 +86,23 @@ function checkList(problems: Problems, path: string, raw: Json | undefined): Eva
       knownKeys(problems, where, check, ["judge", "ask"])
       return [{ judge: check.judge, ask: check.ask }]
     }
-    problems.error(where, "must be an expression or {judge: <model name>, ask: <question>}")
+    if (isObject(check) && check.run !== undefined) return runCheck(problems, where, check)
+    problems.error(where, "must be an expression, {judge: <model name>, ask: <question>} or {run: <command>}")
     return []
   })
 }
 
 function evalCase(problems: Problems, path: string, flows: Map<string, FlowDef>, def: FlowDef, raw: Json, i: number): EvalCase | undefined {
   if (!isObject(raw)) return void problems.error(path, "must be a map")
-  knownKeys(problems, path, raw, ["name", "inputs", "now", "records", "nodes", "checks", "expected"])
-  const { checks, expected, ...rest } = raw
+  knownKeys(problems, path, raw, ["name", "inputs", "now", "records", "nodes", "checks", "expected", "at", "hide"])
+  const { checks, expected, at: from, hide, ...rest } = raw
+  const commit = from === undefined ? undefined : refName(problems, at(path, "at"), from)
+  const hidden = hide === undefined ? undefined : globList(problems, at(path, "hide"), hide)
   // The rest of a case is a case of `openflow test` without `expect`.
   const parsed = testCase(problems, path, flows, def, { name: `case ${i + 1}`, ...rest } as Json)
   const list = checkList(problems, at(path, "checks"), checks)
-  return parsed && { ...parsed, checks: list, ...(expected === undefined ? {} : { expected }), hash: hashOf({ ...rest, checks }) }
+  const start = { ...(commit ? { at: commit } : {}), ...(hidden ? { hide: hidden } : {}) }
+  return parsed && { ...parsed, ...start, checks: list, ...(expected === undefined ? {} : { expected }), hash: hashOf({ ...rest, ...start, checks }) }
 }
 
 export function parseEval(source: string, name: string, flows: Map<string, FlowDef>): { file?: EvalFile; problems: Problem[] } {

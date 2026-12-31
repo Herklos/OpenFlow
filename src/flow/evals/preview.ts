@@ -1,6 +1,7 @@
 // The plan as the page shows it before anyone agrees, with a hash of what it depends on.
 import { cachedCatalog, catalogOf } from "../catalog/cache.ts"
 import { loadConfig } from "../def/index.ts"
+import { prove } from "./commit/prove.ts"
 import { hashOf } from "./file.ts"
 import { planEval, type Plan, type PlanOptions } from "./plan.ts"
 import type { EvalPlanPayload } from "../web/contract.ts"
@@ -23,6 +24,7 @@ export async function previewEval(root: string, name: string, options: PlanOptio
     await catalogOf(root, config, { maxAgeMs: 24 * 3_600_000, timeoutMs: 10_000 }).catch(() => undefined)
   }
   const plan = planEval(root, name, options)
+  await prove(plan)
   return {
     name, flow: plan.file.flow, node: plan.file.node,
     models: [...new Set(plan.combos.map((c) => c.modelLabel))], prompts: [...new Set(plan.combos.map((c) => c.promptLabel))],

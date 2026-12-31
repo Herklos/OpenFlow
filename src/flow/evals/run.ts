@@ -1,6 +1,8 @@
 // Runs a plan: each case on the real engine, once per model, prompt and repeat, one call at a time.
 import { truthy } from "../def/expr-eval.ts"
 import { evaluate, references } from "../def/index.ts"
+import { runCommand, type Ran } from "./commit/command.ts"
+import { prove, runChecks } from "./commit/prove.ts"
 import { createProviders } from "../providers/index.ts"
 import { runCase } from "../testing/run.ts"
 import type { AgentProvider, FlowEvent, FlowsConfig, Json, NodeError, RunState } from "../types.ts"
@@ -9,8 +11,8 @@ import { askJudge } from "./judge.ts"
 import { Meter, tally, type MeterOptions } from "./meter.ts"
 import type { Combo, Plan } from "./plan.ts"
 import { saveResult } from "./results.ts"
-import type { CheckResult, EvalAttempt, EvalResult } from "./types.ts"
-import { workspace, type Workspace } from "./variant.ts"
+import type { CheckResult, EvalAttempt, EvalResult, RunCheck } from "./types.ts"
+import { agentNodes, workspace, type Workspace } from "./variant.ts"
 
 export type RunOptions = {
   maxCost?: number
@@ -36,6 +38,14 @@ function saw(check: string, scope: Record<string, Json>): string {
 
 type Answer = { output: Json; nodes: Record<string, { output: Json }> } | { failed: string } | { error: string }
 
+/** Where the evaluated agent left its work: its worktree when it has one. */
+function workFolder(plan: Plan, run: RunState, root: string): string {
+  const owners = agentNodes(plan.def, plan.file.node).map((n) => n.worktree_of ?? n.id)
+  return owners.map((id) => run.nodes[id]?.worktree?.path).find(Boolean) ?? root
+}
+
+const labelOf = (check: EvalCase["checks"][number]) => (typeof check === "string" ? check : "run" in check ? `run: ${check.run}` : `judge ${check.judge}: ${check.ask}`)
+
 function answerOf(plan: Plan, run: RunState | undefined, events: FlowEvent[], trouble: string | undefined): Answer {
   if (!run) return { error: trouble ?? "the run did not start" }
   const nodes = Object.fromEntries(Object.entries(run.nodes).map(([id, n]) => [id, { output: n.output ?? null }]))
@@ -58,49 +68,65 @@ function answerOf(plan: Plan, run: RunState | undefined, events: FlowEvent[], tr
   return { output, nodes: { ...nodes, [target]: { output } } }
 }
 
-async function attempt(plan: Plan, space: Workspace, meter: Meter, providers: (root: string) => Map<string, AgentProvider>, combo: Combo, test: EvalCase, n: number): Promise<EvalAttempt> {
+async function attempt(plan: Plan, space: Workspace, meter: Meter, providers: (root: string) => Map<string, AgentProvider>, combo: Combo, test: EvalCase, n: number, signal?: AbortSignal): Promise<EvalAttempt> {
   const started = Date.now()
   const { file } = plan
   meter.current = tally()
   let events: FlowEvent[] = []
   let run: RunState | undefined
+  // A case that hides something, or has a command to hide, starts from a repository that holds none of it.
+  const sealed = file.cases.some((c) => c.at !== undefined || c.hide || runChecks(c.checks).length)
+  const commands = new Map<RunCheck, Ran>()
   const pool = {
-    open: (whole: boolean, repo: boolean) => space.open(combo, whole, repo),
+    open: (whole: boolean, repo: boolean) => space.open(combo, whole, repo, sealed ? { at: test.at, hide: test.hide } : undefined),
     close: () => {},
   }
   const done = await runCase(plan.root, file.flow, { ...test, expect: { status: "succeeded" } }, new Map([[file.flow, plan.def]]), pool, {
     providers,
     asks: (key, _node, visit) => (file.node === undefined ? !test.nodes[key] : key === file.node && visit === 1),
-    done: (_root, state, all) => { run = state; events = all },
+    done: async (root, state, all) => {
+      run = state
+      events = all
+      if (!("output" in answerOf(plan, state, all, undefined))) return
+      const where = { project: plan.root, config: plan.config, root, folder: workFolder(plan, state, root), signal }
+      for (const check of runChecks(test.checks)) commands.set(check, await runCommand({ ...where, check }))
+    },
     timeoutMs: 30 * 60_000,
   })
   const answer = answerOf(plan, run, events, done.trouble)
   const inputs: Json = run?.inputs ?? test.inputs
 
   const result: EvalAttempt = { case: test.name, model: combo.modelLabel, prompt: combo.promptLabel, n, status: "error", checks: [], ...tally(), ms: 0 }
-  const label = (check: EvalCase["checks"][number]) => (typeof check === "string" ? check : `judge ${check.judge}: ${check.ask}`)
   if ("error" in answer) result.error = answer.error
   else if ("failed" in answer) {
     result.status = "failed"
     result.error = answer.failed
-    result.checks = test.checks.map((check) => ({ check: label(check), ok: false, why: "there is no usable answer" }))
+    result.checks = test.checks.map((check) => ({ check: labelOf(check), ok: false, why: "there is no usable answer" }))
   } else {
     result.output = answer.output
     const scope = { output: answer.output, inputs, nodes: answer.nodes }
     // The case's own project is gone: a judge needs only a folder to stand in.
     const stand = space.open(combo, false, false)
     try {
-      for (const check of test.checks) {
+      const unrun = [...commands.values()].find((r) => r.broken)
+      if (unrun) result.error = `a command check could not run: ${unrun.why}`
+      // The commands come first: after one that failed, no judge is paid for.
+      const gated = [...commands.values()].some((r) => !r.ok)
+      for (const check of unrun ? [] : test.checks) {
         let checked: CheckResult
         try {
           if (typeof check === "string") {
             const ok = truthy(evaluate(check, scope))
             checked = { check, ok, ...(ok ? {} : { why: saw(check, scope) }) }
-          }
-          else {
+          } else if ("run" in check) {
+            const { ok, why } = commands.get(check)!
+            checked = { check: labelOf(check), ok, ...(why ? { why } : {}) }
+          } else if (gated) {
+            checked = { check: labelOf(check), ok: false, why: "not asked: a command check failed" }
+          } else {
             const judge = plan.judges.get(check.judge)!
             const provider = providers(stand.root).get(judge.adapter)!
-            checked = { check: label(check), ...(await askJudge(provider, stand.root, judge.ref, check.ask, inputs, answer.output, judge.body)) }
+            checked = { check: labelOf(check), ...(await askJudge(provider, stand.root, judge.ref, check.ask, inputs, answer.output, judge.body)) }
           }
         } catch (e) {
           // An expression that cannot read the answer says the answer is wrong; a judge that cannot answer says nothing.
@@ -119,6 +145,8 @@ async function attempt(plan: Plan, space: Workspace, meter: Meter, providers: (r
 
 export async function runEval(plan: Plan, options: RunOptions = {}): Promise<{ result: EvalResult; path: string }> {
   const { root, config, file } = plan
+  // Nothing is spent on a case that proves nothing.
+  await prove(plan)
   const meter = new Meter({
     root, config, flow: file.flow, maxCost: options.maxCost, allowUnpriced: options.allowUnpriced ?? false,
     limitName: options.limitName, halted: options.halted, signal: options.signal, onSpent: options.onSpent,
@@ -153,7 +181,7 @@ export async function runEval(plan: Plan, options: RunOptions = {}): Promise<{ r
             result.stopped = `${meter.stopped}. ${result.attempts.length} of ${of} case runs were done`
             break all
           }
-          const done = await attempt(plan, space, meter, providers, combo, test, n)
+          const done = await attempt(plan, space, meter, providers, combo, test, n, options.signal)
           Object.assign(result, meter.total)
           // A case cut short by a limit is neither passed nor failed.
           if (meter.stopped) {
