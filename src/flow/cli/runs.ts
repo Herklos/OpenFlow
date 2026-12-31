@@ -26,6 +26,9 @@ import { decideCommand, ending } from "./hosting.ts"
 import { failedItems, itemCount, logOf } from "./items/words.ts"
 import { projectStatus } from "./ops/project.ts"
 import { refusedNeeds } from "./ops/refused.ts"
+import { stopNeeds } from "./ops/stopped.ts"
+import { leaveLost } from "../down/broken.ts"
+import { afterStop } from "../down/listed.ts"
 import { awaitsWords, heldWords } from "../run/state/held.ts"
 import { acceptable } from "../run/items/onward.ts"
 
@@ -155,6 +158,11 @@ export const needs: Command = (context, argv) => {
   const root = projectRoot(context.cwd)
   const left = args.text("leave")
   if (left !== undefined) {
+    const lost = left.endsWith(".json") ? leaveLost(root, left) : 0
+    if (lost) {
+      context.out(`${left} no longer listed`)
+      return 0
+    }
     const count = leaveRefused(root, left)
     if (!count) throw new CliError(`no start of "${left}" was refused`)
     context.out(`${count === 1 ? "one refused start" : `${count} refused starts`} of ${left} no longer listed`)
@@ -165,12 +173,12 @@ export const needs: Command = (context, argv) => {
   if (args.flag("mine") && !me) throw new CliError(people ? "OpenFlow does not know who you are: openflow people says how" : "--mine needs `people` in .flows/config.yaml")
   const found = readNeeds(root).filter((n) => !args.flag("mine") || forMe(people!, n.request, me!))
   if (args.flag("json")) {
-    context.out(JSON.stringify({ needs: found, suspended: suspendedProviders(root), polls: pollProblems(root), refused: refusedStarts(root) }, null, 2))
+    context.out(JSON.stringify({ needs: found, suspended: suspendedProviders(root), polls: pollProblems(root), refused: refusedStarts(root), ...afterStop(root) }, null, 2))
     return 0
   }
   const waiting = suspendedNeeds(root)
   for (const one of pollProblems(root)) waiting.push(`the poll of ${one.flow} through "${one.connection}" failed ${one.failures} times: ${oneLine(one.message, 300)}\n  > openflow connections tools ${one.connection}`)
-  waiting.push(...refusedNeeds(root))
+  waiting.push(...refusedNeeds(root), ...stopNeeds(root))
   if (!found.length && !waiting.length) context.out("nothing waits for you")
   for (const line of waiting) context.out(line)
   for (const need of found) {

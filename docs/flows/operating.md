@@ -38,7 +38,7 @@ Inside a git worktree that has its own `.flows/`, `validate` and `test` check th
 
 Agents and sandboxed scripts cannot write `.flows/`. Gestures come from the CLI, the web page in write mode, or the owner agent; an agent node cannot decide a human node. Text from inputs, outputs and people is data.
 
-`openflow doctor` fails on a problem of a provider that an agent node names, and only warns about one no flow uses. It also lists problems of `rules.yaml` and says whether the service of Running unattended is installed. It warns when a project was set up by another version of openflow, and names files of `init` that are missing: `openflow init` brings both up to date.
+`openflow doctor` fails on a problem of a provider that an agent node names, and only warns about one no flow uses. It also lists problems of `rules.yaml` and says whether the service of Running unattended is installed: that is a warning when a flow has a trigger or an answer at a due date, because after a restart of the computer nothing starts it. It warns when a project was set up by another version of openflow, and names files of `init` that are missing: `openflow init` brings both up to date.
 
 ## Notifications
 
@@ -51,9 +51,11 @@ notify:
 
 Every host notifies, also the one of `openflow run`. A `command` is run without a shell in the project directory and gets one line of JSON on stdin; exit code 0 is success. A `url` gets it by POST; a 2xx answer is success and redirects are not followed. Both have 10 seconds. With `secret_env` the request carries `X-OpenFlow-Signature: sha256=<hex hmac of the body>`; while the variable is not set nothing is sent there (`validate` and `doctor` warn). Its value is masked like a secret's.
 
-The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, files?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded` or `paused`, `reason` of a pause is `owner` or `budget` (a suspended provider asks as `needs` with reason `provider`), `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent. An entry without `on` hears `needs`, `failed`, `paused` and `limit_near`.
+The object is `{id, event, at, project, run, flow, flow_title?, title?, node?, node_title?, index?, status, reason?, options?, assignee?, due?, files?, reminder?, hint}`: `event` is `needs`, `failed`, `succeeded`, `paused` or `restarted`, `reason` of a pause is `owner` or `budget` (a suspended provider asks as `needs` with reason `provider`, and a run with a damaged journal with reason `damaged`), `options` are the ids and labels of a decision, and `hint` is the command to type. It never holds prompts, inputs, outputs, logs or error messages. `needs` comes from any run, the others from top-level runs; `flows` matches the run's flow or the flow of its parent. An entry without `on` hears `needs`, `failed`, `paused` and `limit_near`.
 
 `limit_near` is about a level of the daily caps and no run (see [Daily caps](running.md#daily-caps)): `{id, event, at, project, level, name, day_cost_usd, spent_usd, hint}`, with `level` `all`, `provider`, `domain` or `flow`. With `flows`, a target hears of those flows' caps and their domains', and of the caps on everything and on a provider. It is sent once a day for each level, also across a restart of the host.
+
+`restarted` says that the host was away and is not in the default list: `{id, event, at, from, to, how, steps_cut, waiting, starts_missed, hint}`, with `how` `cut` (a crash, a kill or a power cut), `stopped` or `slept`, and `waiting` the cut steps that ask a person. See [After a stop](#after-a-stop).
 
 Delivery never holds up a run. Each event gets up to three tries per target, and is delivered at least once: what was sent or given up is kept in `.flows/state/notify.json`, and a host that starts again sends what is missing, with the same `id`. A target seen for the first time (or changed) hears only what happens from then on. A host that closes gives each untried notification one try and leaves retries to the next one.
 
@@ -73,7 +75,7 @@ The web page reads and changes `quiet`, the digest entries, `knowledge` and `cal
 
 ## Running unattended
 
-`openflow service install [--yes] [--env-file f]` keeps `openflow up` running: a systemd user unit on Linux, a LaunchAgent on macOS, one per project. It prints the file and the commands, asks, then writes and starts it. The unit holds absolute paths of node, openflow and the project, and no keys: settings and keys come as `NAME=value` lines from a file of yours (`~/.config/openflow/<name>.env`, made private, with your `PATH`). A LaunchAgent does not get your shell's `PATH` or keys, only what that file sets. On Linux it stops at logout unless `loginctl enable-linger` allows it to stay. The host writes to `.flows/state/service.log` (5 MB, two older kept), which has the address of the page. `service status` shows the unit, the host, the log and that address; `service remove` takes it out and keeps the env file and the log.
+`openflow service install [--yes] [--env-file f]` keeps `openflow up` running: a systemd user unit on Linux, a LaunchAgent on macOS, one per project. It prints the file and the commands, asks, then writes and starts it. The unit holds absolute paths of node, openflow and the project, and no keys: settings and keys come as `NAME=value` lines from a file of yours (`~/.config/openflow/<name>.env`, made private, with your `PATH`). A LaunchAgent does not get your shell's `PATH` or keys, only what that file sets. On Linux it stops at logout, and starts at login only, unless `loginctl enable-linger` allows it to stay: `install` asks whether to run that. It is a setting of your whole account, so `--yes` does not cover it. A LaunchAgent starts when you log in. The host writes to `.flows/state/service.log` (5 MB, two older kept), which has the address of the page. `service status` shows the unit, the host, the log and that address; `service remove` takes it out and keeps the env file and the log.
 
 | Command | Does |
 | --- | --- |
@@ -82,6 +84,14 @@ The web page reads and changes `quiet`, the digest entries, `knowledge` and `cal
 | `openflow backup [file]` | `.flows/` into one private file, without `secrets.env` and other `*.env`, caches, the lock and gestures not yet applied; links are not followed. It never overwrites a file |
 | `openflow restore <file> [--force]` | puts it back, after checking every file against its hash. Refused while a host runs, and, without `--force`, where there are runs, records that differ, or flows of its own (not in the backup, or different there). Files the backup does not have stay |
 | `openflow repair <run>` | cuts a damaged journal after its last good event and keeps the rest beside it (`events.ndjson.cut-<time>`). An unfinished run is left paused: steps whose end was cut run again, and may send their writes twice. Not while a host runs |
+
+### After a stop
+
+A crash, a power cut or a sleep loses no run. A host notes each minute that it is alive (`.flows/state/host.json`). When it starts again, or wakes after more than 5 minutes, it says from when to when it was away, which steps were cut and how many scheduled starts were missed: in its log, for a day in `status` and on the page, and to targets with `restarted`. A stop by a person with nothing cut or missed is not reported. What happens to the steps is in [Agents](agents.md#after-a-stop), and to the schedules in [Triggers](triggers.md).
+
+- State files are written to the disk before they take their name, so a power cut leaves the old or the new one. One that still cannot be read is not taken for a first start in silence: it is set aside as `<file>.broken-<time>` in `.flows/state/`, and `needs`, `status` and the page say what may be missing. `openflow needs --leave <file>`, or **I have seen it** on the page, deletes it.
+- `keep_awake: true` in `config.yaml` keeps the computer from falling asleep by itself while a run is at work, with `caffeinate` on macOS and `systemd-inhibit` on Linux. A run that only waits does not count. Closing the lid still puts it to sleep.
+- OpenFlow receives nothing while it is down, and keeps no second copy on another machine: `openflow backup` is yours to run.
 
 ## Statistics
 

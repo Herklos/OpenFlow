@@ -18,6 +18,8 @@ export type Service = {
   install: string[][]
   remove: string[][]
   status: string[]
+  /** Linux: whether the service stays when its person logs out, and what makes it stay. */
+  linger?: { ask: string[]; set: string[] }
 }
 
 export const serviceLog = (root: string) => join(root, ".flows", "state", "service.log")
@@ -104,6 +106,7 @@ export function serviceFor(options: ServiceOptions): Service {
       install: [ctl("daemon-reload"), ctl("enable", unit), ctl("restart", unit)],
       remove: [ctl("disable", "--now", unit), ctl("daemon-reload")],
       status: ctl("is-active", unit),
+      linger: { ask: ["loginctl", "show-user", String(uid), "--property=Linger", "--value"], set: ["loginctl", "enable-linger", String(uid)] },
     }
   }
   const label = `dev.openflow.${name}`

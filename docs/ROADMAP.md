@@ -170,7 +170,17 @@ Then two releases of seven tasks each were run as a chain of flows, with a stand
 | `independent_of` believes the model named in the config | A `command` provider with one program behind both names passes as two families, and `status` names models that did not answer | Refused when both ran on that provider, and `validate` says it first; `status` and the page say that the model is not known |
 | The commit message was the first 72 characters of the task | A longer first line was cut in the middle of a word | Cut at a word, with the whole line in the body |
 
-Found by the same work and still open:
+Then OpenFlow was killed at work, on Linux, again and again:
+
+| Problem | Effect | Fix |
+| --- | --- | --- |
+| A step that was cut started again without limit | A step that takes the computer down does so for ever, and is paid each time | A person is asked after three |
+| A script outside the sandbox outlived the host | Two copies at work on the same files | Stopped before the second starts |
+| An empty state file was read as a first start | Scheduled starts and changes missed in silence | Written to the disk first, and named when it cannot be read |
+| A damaged journal hid its run everywhere but in `doctor` | Work that stood still and nobody knew | In `needs`, `status`, on the page and in a notification |
+| A cut agent began its task again | Its work so far was paid twice | It goes on in its session |
+
+Found by the two releases above and still open:
 
 | Gap | What it costs |
 | --- | --- |

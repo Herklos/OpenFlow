@@ -25,6 +25,8 @@ export type Flow = {
   polls: PollProblem[]
   /** Starts that a trigger did not make: its chain went on too long. */
   refused: RefusedStart[]
+  /** What a stop of the host left: runs and files it could not read, and when it was away. */
+  stop: Pick<NeedsPayload, "damaged" | "lost" | "restart">
   needsError?: ApiError
   needsLoading: boolean
   hostRunning: boolean
@@ -91,7 +93,7 @@ export function FlowProvider({ children }: { children: ReactNode }) {
   const value: Flow = {
     client, live, hostRunning, blocked, locked, notice, say,
     info: info.data, infoError: info.error,
-    needs: withHeld(needs.data?.needs ?? [], held), asked: (needs.data?.needs ?? []).filter((n) => !info.data?.people || !info.data.me?.id || forMe(info.data.people, n.request, info.data.me.id)).length, hold, suspended: needs.data?.suspended ?? [], polls: needs.data?.polls ?? [], refused: needs.data?.refused ?? [], needsError: needs.error, needsLoading: needs.loading,
+    needs: withHeld(needs.data?.needs ?? [], held), asked: (needs.data?.needs ?? []).filter((n) => !info.data?.people || !info.data.me?.id || forMe(info.data.people, n.request, info.data.me.id)).length, hold, suspended: needs.data?.suspended ?? [], polls: needs.data?.polls ?? [], refused: needs.data?.refused ?? [], stop: needs.data ?? {}, needsError: needs.error, needsLoading: needs.loading,
     refresh: () => dispatch({ type: "poll" }),
   }
   return <Context.Provider value={value}>{children}</Context.Provider>

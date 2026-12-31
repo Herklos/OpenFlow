@@ -49,7 +49,15 @@ async function install(context: Context, root: string, service: Service, yes: bo
   context.out(`started. Log: ${service.log}; openflow service status shows how it does`)
   context.out(`keys and other settings the flows need go into ${service.envFile} (NAME=value lines), then install again to restart`)
   if (service.platform === "darwin") context.out("a LaunchAgent does not get your shell's PATH or API keys: only what that file sets. It runs while you are logged in")
-  else context.out('it stops when you log out, unless you allow it to stay: loginctl enable-linger "$USER"')
+  else if (service.linger && call(service.linger.ask).said !== "yes") {
+    const set = shown(service.linger.set)
+    // It is a setting of the whole account, so `--yes` to the service does not cover it.
+    if (yes || !(await confirm(context, `It stops when you log out and does not start before you log in. Let it stay? This runs: ${set}`, false))) context.out(`it stops when you log out, unless you allow it to stay: ${set}`)
+    else {
+      const done = call(service.linger.set)
+      context.out(done.ok ? "it stays when you log out, and starts with the computer" : `that did not work: ${done.said}`)
+    }
+  }
   const host = hostStatus(root)
   if (host.running) context.out(`note: a host already runs (pid ${host.pid}). If it is an "openflow up" of yours, stop it: the service takes over within a minute`)
   return 0

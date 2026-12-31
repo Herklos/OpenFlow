@@ -1,11 +1,11 @@
 // State is a pure fold of the journal. RunState is what others see; `Fold.nodes` is the scheduler's bookkeeping.
-import { pickProposal, proposalsOf } from "./proposals/fold.ts"
+import { pickProposal } from "./proposals/fold.ts"
 import { foldChat, restartChats, stopReplies } from "../talk/transcript.ts"
 import { remember, restore, type Previous } from "./items/remember.ts"
 import { foldCalled, foldUsage } from "./state/cost.ts"
 import { derive } from "./state/derive.ts"
 import { foldHeld } from "./state/held.ts"
-import { foldStopped } from "./state/stopped.ts"
+import { foldCut, foldStopped } from "./state/stopped.ts"
 import type { Artifact, Attempt, Awaits, FlowDef, FlowEvent, Held, HumanRequest, Json, NodeError, NodeState, RunState, Tree, Usage } from "../types.ts"
 import { withApprovals, type Approval } from "../people/may.ts"
 
@@ -35,8 +35,8 @@ export type Unit = {
   artifacts?: Artifact[]
   /** The reminder of its question went out. */
   reminded?: boolean
-  /** A cap stopped the last attempt: the next one goes on in its session. */
-  stopped?: { session?: string; doing?: string }
+  /** A cap or (`cut`) the end of the host stopped the last attempt: the next one goes on in its session. `cuts`: how often in a row the host ended under it. */
+  stopped?: { session?: string; doing?: string; cut?: true }; cuts?: number
 }
 
 export type NodeMeta = {
@@ -336,7 +336,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     // The attempt is still at work: only the time it waited is kept.
     if (kind === "tool") unit.waited = (unit.waited ?? 0) + Date.parse(ts) - Date.parse(unit.asked_at!)
     else if (kind === "human") settle(unit, true, ts, d.output ?? { choice: d.choice, note: d.note, fields: d.fields, by: d.by, ...(d.approvals ? { approvals: d.approvals.map(({ by, at, note }: Approval) => ({ by, at, note })) } : {}) })
-    else if (d.choice === "rerun") unit.state = "approved"
+    else if (d.choice === "rerun") Object.assign(unit, { state: "approved", cuts: 0 })
     else if (d.choice === "skip") settle(unit, true, ts, null)
     else settle(unit, false, ts, null, { code: "interrupted", message: d.note || "failed by a person after an interruption", retryable: false })
   } else if (event.type === "child_started" && node && current && unit) {
@@ -359,8 +359,7 @@ export function applyEvent(fold: Fold, event: FlowEvent) {
     foldUsage(fold, node.id, d.usage)
     endAttempt(unit, "interrupted", ts)
     if (unit.attempt && d.usage) unit.attempt.usage = d.usage
-    unit.request = undefined
-    unit.state = "interrupted"
+    foldCut(unit, d)
   } else if (event.type === "node_finished" && node && meta) {
     node.status = d.status
     if (d.output !== undefined) node.output = d.output

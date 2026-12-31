@@ -11,6 +11,7 @@ import { unusableModels } from "../catalog/check.ts"
 import { uncovered } from "../limits/cover.ts"
 import { refreshCatalog } from "../limits/refresh.ts"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
+import type { FlowDef } from "../types.ts"
 import { loadConfig, loadFlows } from "../def/index.ts"
 import { hostStatus } from "../host/index.ts"
 import { rejectedDir } from "../host/inbox.ts"
@@ -28,6 +29,9 @@ import { homedir } from "node:os"
 import { checks } from "./providers/providers.ts"
 import { suspendedNote } from "./providers/suspended.ts"
 import { spawnSync } from "node:child_process"
+
+/** It has something to do at a time, or when something happens, with nobody there. */
+const actsAlone = (def: FlowDef) => def.triggers.length > 0 || def.nodes.some((node) => node.type === "human" && node.on_due !== undefined)
 
 export const doctor: Command = async (context, argv) => {
   const json = parse(argv, { json: "boolean" }, 0, 0, USAGE.doctor).flag("json")
@@ -81,7 +85,10 @@ export const doctor: Command = async (context, argv) => {
   // Only linux and macOS have a service to install.
   if (process.platform === "linux" || process.platform === "darwin") {
     const service = serviceFor({ platform: process.platform, root, node: process.execPath, bin: commandPath(), home: homedir(), env: process.env, uid: process.getuid?.() ?? 0 })
-    row("ok", "service", existsSync(service.file) ? `installed: ${service.file}` : "not installed: schedules and due dates need a running host (openflow service install)")
+    const alone = flows.filter((flow) => flow.def && actsAlone(flow.def)).map((flow) => flow.name)
+    const named = `${alone.slice(0, 3).join(", ")}${alone.length > 3 ? ` and ${alone.length - 3} more` : ""}`
+    if (existsSync(service.file)) row("ok", "service", `installed: ${service.file}`)
+    else row(alone.length ? "warn" : "ok", "service", `not installed: ${alone.length ? `after a restart of the computer nothing starts ${named} until you run openflow up` : "schedules and due dates need a running host"} (openflow service install)`)
   }
   if (existsSync(join(root, INSTALL))) {
     const { files, version: by } = JSON.parse(readFileSync(join(root, INSTALL), "utf8")) as { files: Record<string, string>; version?: string }

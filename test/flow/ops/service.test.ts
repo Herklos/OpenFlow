@@ -55,6 +55,31 @@ test("install shows the file and asks; with --yes it writes and calls systemctl;
   assert.match(readFileSync(join(p.root, "calls"), "utf8"), new RegExp(`--user disable --now ${name}\\n--user daemon-reload\\n$`))
 })
 
+test("the service may stay after a logout only with a yes of its own", { skip: process.platform !== "linux" }, (t) => {
+  const p = project(t, {})
+  for (const [name, said] of [["systemctl", "active"], ["loginctl", "no"]]) {
+    p.write(`fake/${name}`, `#!/bin/sh\necho "${name} $@" >> "${p.root}/calls"\necho ${said}\n`)
+    chmodSync(join(p.root, "fake", name!), 0o755)
+  }
+  const env = { XDG_CONFIG_HOME: join(p.root, "xdg"), PATH: `${join(p.root, "fake")}:${process.env.PATH}` }
+  const done = p.cli(["service", "install", "--yes"], env)
+  assert.equal(done.code, 0, done.err)
+  assert.match(done.out, /it stops when you log out, unless you allow it to stay: loginctl enable-linger \d+/)
+  const calls = readFileSync(join(p.root, "calls"), "utf8")
+  assert.match(calls, /loginctl show-user \d+ --property=Linger/)
+  assert.doesNotMatch(calls, /enable-linger/)
+  p.write("fake/loginctl", "#!/bin/sh\necho yes\n")
+  assert.doesNotMatch(p.cli(["service", "install", "--yes"], env).out, /log out/)
+})
+
+test("doctor warns when a flow acts alone and nothing starts OpenFlow again", { skip: process.platform !== "linux" }, (t) => {
+  const p = project(t, { quiet: "version: 1\nnodes:\n  a: { type: set, values: { x: 1 } }\n" })
+  const env = { XDG_CONFIG_HOME: join(p.root, "xdg") }
+  assert.match(p.cli(["doctor"], env).out, /^ok +service +not installed/m)
+  p.write(".flows/flows/daily.yaml", "version: 1\nnodes:\n  a: { type: set, values: { x: 1 } }\ntriggers: [{ type: schedule, every: 1d }]\n")
+  assert.match(p.cli(["doctor"], env).out, /^warn +service +not installed: after a restart of the computer nothing starts daily until you run openflow up/m)
+})
+
 test("the log is moved aside when it grows, and keeps the page address", (t) => {
   const p = project(t, {})
   const file = join(p.root, "service.log")

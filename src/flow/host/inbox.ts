@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto"
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { writeSafely } from "../disk/write.ts"
 import type { Applied } from "../run/index.ts"
 import { newRunId } from "../run/live.ts"
 import { isEvalGesture, readEvalGesture } from "../evals/gesture.ts"
@@ -25,10 +26,7 @@ export const rejectedDir = (root: string) => join(inboxDir(root), "rejected")
 export const newId = (now: Date = new Date()) => newRunId(now, randomBytes(4).toString("hex"))
 
 function publish(dir: string, name: string, text: string) {
-  mkdirSync(dir, { recursive: true })
-  const temp = join(dir, `.${name}.${process.pid}.tmp`)
-  writeFileSync(temp, text, { flag: "wx" })
-  renameSync(temp, join(dir, name))
+  writeSafely(join(dir, name), text)
 }
 
 export function writeGesture(root: string, gesture: HostGesture): string {

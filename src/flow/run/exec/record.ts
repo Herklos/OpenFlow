@@ -1,6 +1,7 @@
 // `record` nodes. The host runs them itself, at once, so the lock it holds covers the write.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { writeSafely } from "../../disk/write.ts"
 import { renderTemplate } from "../../def/index.ts"
 import { loadKinds } from "../../records/kinds.ts"
 import { duplicates } from "../../records/merge/duplicates.ts"
@@ -52,8 +53,7 @@ function marked(job: RecordJob): AddMark | undefined {
 }
 
 function keep(job: RecordJob, mark: AddMark) {
-  mkdirSync(nodeDir(job.root, job.run, job.node.id, job.visit, job.index), { recursive: true })
-  writeFileSync(markPath(job, job.visit), JSON.stringify(mark))
+  writeSafely(markPath(job, job.visit), JSON.stringify(mark))
 }
 
 function perform(job: RecordJob): Json {

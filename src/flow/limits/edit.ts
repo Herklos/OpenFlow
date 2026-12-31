@@ -1,7 +1,7 @@
 // Sets or removes a cap in the file that holds it, keeping comments and layout as the editor does.
-import { randomBytes } from "node:crypto"
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { writeSafely } from "../disk/write.ts"
 import { isMap, type YAMLMap } from "yaml"
 import { edit, ensureMap, root as top } from "../../../apps/openflow/src/edit/model/doc.ts"
 import { didYouMean } from "../def/check.ts"
@@ -106,10 +106,6 @@ function write(root: string, level: LevelKind, name: string, key: string, value:
   const before = errors(root, level, name, source)
   const added = errors(root, level, name, next).filter((e) => !before.includes(e))
   if (added.length) throw new LimitError("invalid", `${file} would not load: ${added.join("; ")}`)
-  const temp = join(dirname(path), `.limits.${randomBytes(6).toString("hex")}.tmp`)
-  try {
-    writeFileSync(temp, next, { flag: "wx" })
-    renameSync(temp, path)
-  } finally { rmSync(temp, { force: true }) }
+  writeSafely(path, next)
   return file
 }

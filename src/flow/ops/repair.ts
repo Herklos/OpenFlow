@@ -1,6 +1,7 @@
 // Cuts a damaged journal at the last good event. The cut part is kept beside it, and the run waits for a person.
-import { readFileSync, renameSync, writeFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { writeSafely } from "../disk/write.ts"
 import { EventLog } from "../../events.ts"
 import { acquireLock, LockHeld } from "../../lock.ts"
 import { foldAll, TERMINAL } from "../run/fold.ts"
@@ -34,9 +35,7 @@ export function repairRun(root: string, id: string, now = new Date()): Repaired 
     const rest = bytes.subarray(end)
     const file = `${path}.cut-${now.toISOString().replace(/[-:.]/g, "")}`
     writeFileSync(file, rest, { flag: "wx" })
-    const temp = `${path}.${process.pid}.tmp`
-    writeFileSync(temp, bytes.subarray(0, end))
-    renameSync(temp, path)
+    writeSafely(path, bytes.subarray(0, end))
     const lines = rest.toString("utf8").split("\n").filter(Boolean)
 
     const journal = Journal.open(path)

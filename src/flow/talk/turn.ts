@@ -105,7 +105,7 @@ export function launchChat(host: Host, live: Live, node: ChatNode, position: Pos
     title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree, others: {},
     // A command that cannot take a session would forget: it is told everything each time.
     session: resumes(config, node.provider) ? now.session : undefined, turn: turnOf(node, now),
-    used: () => host.used(), resume: stopped && { doing: stopped.doing },
+    used: () => host.used(), resume: stopped && { doing: stopped.doing, cut: stopped.cut },
     refusal: (other) => host.refusal(live, node, other),
   }
   host.start(live, position, async (signal) => {

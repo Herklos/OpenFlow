@@ -5,6 +5,7 @@ import { basename, join, resolve, sep } from "node:path"
 import { gitEnv } from "../../../root.ts"
 import { readDenies, sandboxEnv, sandboxUsable, wrapShell } from "../../../sandbox.ts"
 import { renderTemplate, validateOutput } from "../../def/index.ts"
+import { noteWork } from "../../providers/leftover.ts"
 import type { FlowsConfig, Json, ScriptNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
 import { parseAnswer } from "../../connect/answer.ts"
@@ -139,6 +140,7 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
     const stdout = new Tail()
     const stderr = new Tail()
     const child = spawn(argv[0]!, argv.slice(1), { cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] })
+    const forget = noteWork(job.root, child.pid)
     let hard: NodeJS.Timeout | undefined
     let linger: NodeJS.Timeout | undefined
     let finished = false
@@ -155,6 +157,7 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
       finished = true
       clearTimeout(linger)
       clearTimeout(hard)
+      forget()
       guard.done()
       if (guard.signal.aborted) kill("SIGKILL")
       guard.signal.removeEventListener("abort", stop)

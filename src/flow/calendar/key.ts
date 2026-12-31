@@ -1,7 +1,8 @@
 // The key of the calendar address. Only its hash is kept: it is shown once, when it is made.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
+import { writeSafely } from "../disk/write.ts"
 
 const file = (root: string) => join(root, ".flows", "state", "calendar.json")
 const digest = (text: string) => createHash("sha256").update(text).digest()
@@ -12,10 +13,7 @@ export function keyMade(root: string): string | undefined {
 
 export function makeKey(root: string, now = new Date()): string {
   const key = randomBytes(24).toString("base64url")
-  mkdirSync(join(root, ".flows", "state"), { recursive: true })
-  const temp = `${file(root)}.${process.pid}.tmp`
-  writeFileSync(temp, JSON.stringify({ hash: digest(key).toString("hex"), made: now.toISOString() }), { mode: 0o600 })
-  renameSync(temp, file(root))
+  writeSafely(file(root), JSON.stringify({ hash: digest(key).toString("hex"), made: now.toISOString() }), { mode: 0o600 })
   return key
 }
 

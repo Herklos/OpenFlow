@@ -1,8 +1,9 @@
 // The `kind` gesture: a kind's file is written, and records follow a status or field that was renamed. The caller
 // holds .flows/.lock.
-import { createHash, randomBytes } from "node:crypto"
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs"
 import { join } from "node:path"
+import { writeSafely, writeTogether } from "../disk/write.ts"
 import type { Applied } from "../run/gestures.ts"
 import type { Gesture, KindDef, LoadedKind } from "../types.ts"
 import { isNothing } from "./fields.ts"
@@ -100,14 +101,15 @@ export function applyKind(root: string, gesture: KindGesture, now: Date, by = "o
       if (other.def || other.name === name || !kinds.some((k) => k.name === other.name && k.def)) continue
       throw new RecordError("invalid_kind", `kind "${other.name}" would no longer load: ${other.problems.map((p) => `${p.path}: ${p.message}`).join("; ")}`)
     }
-    const temp = `${path.slice(0, -".yaml".length)}.${randomBytes(6).toString("hex")}.tmp`
-    try { writeFileSync(temp, source, { flag: "wx" }); renameSync(temp, path) } finally { rmSync(temp, { force: true }) }
+    writeSafely(path, source)
     let changed = 0
-    for (const record of records) {
-      try { if (moveRecord(root, made.def, record, moves, now.toISOString(), by)) changed++ } catch (error) {
-        throw new RecordError("moved_partly", `The kind was saved and ${changed} record(s) were changed, then ${record.id} could not be: ${(error as Error).message}`)
+    writeTogether(() => {
+      for (const record of records) {
+        try { if (moveRecord(root, made.def!, record, moves, now.toISOString(), by)) changed++ } catch (error) {
+          throw new RecordError("moved_partly", `The kind was saved and ${changed} record(s) were changed, then ${record.id} could not be: ${(error as Error).message}`)
+        }
       }
-    }
+    })
     return { ok: true, data: { kind: name, hash: digest(source), changed } }
   } catch (error) {
     return { ok: false, error: error instanceof RecordError ? error.code : "kind_failed", message: (error as Error).message }

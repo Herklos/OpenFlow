@@ -6,6 +6,7 @@ import { privatePaths } from "../connect/secrets.ts"
 import { mcpConfig } from "../gateway/inject.ts"
 import { ProviderError, type AgentEvent, type AgentProvider, type AgentRequest, type AgentResult, type FlowsConfig, type ProviderConfig, type Usage } from "../types.ts"
 import { cancelled, clean, fromText, nodeSecrets } from "./errors.ts"
+import { noteWork } from "./leftover.ts"
 import { killGroup, stopGroup } from "./process.ts"
 
 type Config = Extract<ProviderConfig, { type: "command" }>
@@ -125,6 +126,7 @@ export class CommandProvider implements AgentProvider {
     const boxed = config.sandbox ? this.boxed(args, request, env) : { argv: args, env }
     const child = spawn(boxed.argv[0]!, boxed.argv.slice(1), { cwd: request.cwd, env: boxed.env, detached: true, stdio: ["pipe", "pipe", "pipe"] })
     this.opts.log(`${this.name}: started ${args[0]} for ${request.run}/${request.node}`)
+    const forget = noteWork(request.root, child.pid)
     let stdout = "", stderr = "", overflow = false
     child.stdout!.setEncoding("utf8").on("data", (chunk: string) => {
       if (stdout.length + chunk.length > OUTPUT_LIMIT) { overflow = true; killGroup(child, "SIGKILL"); return }
@@ -150,6 +152,7 @@ export class CommandProvider implements AgentProvider {
     signal.removeEventListener("abort", onAbort)
     await stopping
     killGroup(child, "SIGKILL")
+    forget()
     if (signal.aborted) throw cancelled()
     if (typeof code === "string" && !child.pid) throw new ProviderError("spawn_failed", clean(`cannot start ${args[0]}: ${code}`, secrets), "provider", false)
     if (overflow) throw new ProviderError("output_too_large", "the command printed more than 32 MB", "agent", false)

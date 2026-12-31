@@ -103,12 +103,18 @@ export type NeedItem = { run: string; flow: string; title?: string; node: string
 /** A provider no run uses until a person lifts it, and the runs that need it wait. */
 export type SuspendedProvider = { provider: string; since: string; code: string; message: string }
 /** A poll trigger that has failed three times or more. */
-export type NeedsPayload = { needs: NeedItem[]; suspended: SuspendedProvider[]; polls?: PollProblem[]; refused?: RefusedStart[] }
+export type NeedsPayload = { needs: NeedItem[]; suspended: SuspendedProvider[]; polls?: PollProblem[]; refused?: RefusedStart[]; damaged?: DamagedRun[]; lost?: LostState[]; /** Of the last day. */ restart?: Restart }
 /**
  * A start that did not happen though a trigger asked for it: its chain went on too long (`after` is the run that would
  * have caused it), or the flow did not take what the trigger gave (`trigger` is its type).
  */
 export type RefusedStart = { flow: string; inputs: Record<string, Json>; why: string; at: string; after?: string; trigger?: string; record?: string }
+/** A run whose journal does not hold together: it is not carried on. `openflow repair <run>` cuts it at the last good event. */
+export type DamagedRun = { run: string; flow?: string; why: string }
+/** A file of .flows/state/ that could not be read: it was set aside and started anew. */
+export type LostState = { file: string; at: string; means: string }
+/** The last time nothing ran. `cut`: OpenFlow or the computer went down; `stopped`: a person did it; `slept`: the computer did. */
+export type Restart = { from: string; to: string; how: "cut" | "stopped" | "slept"; cut: { run: string; flow: string; node: string; index?: number; /** A person has to say whether it is made again. */ asks: boolean }[]; missed: { flow: string; times: number }[] }
 export type PollProblem = { flow: string; connection: string; failures: number; since: string; message: string }
 
 /** GET /api/flow/providers. `offered` is what opencode has; empty when it cannot be asked. `next` says how to sign in. */

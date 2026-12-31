@@ -190,15 +190,18 @@ function startProcess(host: Host, live: Live, node: AgentNode | ScriptNode, at: 
   }
   const provider = providers.get(node.provider)
   if (!provider) return finishAttempt(host, live, at, fail("unknown_provider", `no provider "${node.provider}"`, false))
-  const stopped = live.fold.nodes[node.id]!.units[unitKey(at.index)]?.stopped
+  const goingOn = node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined
+  const before = live.fold.nodes[node.id]!.units[unitKey(at.index)]?.stopped
+  // Cut before it said a word: the session of the last visit does not know this task yet, so it is told all of it.
+  const stopped = before?.cut && !before.session && goingOn ? undefined : before
   const level = levelOf(node, config)
   const alike = (id: string) => run.def.nodes.some((n) => n.id === id && n.type === "agent" && n.provider === node.provider)
   const job = {
     root, config, node, ...where, attempt: at.attempt, provider, skillText,
-    used: () => host.used(), resume: stopped && { doing: stopped.doing },
+    used: () => host.used(), resume: stopped && { doing: stopped.doing, cut: stopped.cut },
     appendix, refusal: (model: string) => host.refusal(live, node, model),
     title: node.title ?? `${run.flow}: ${node.id}`, cwd: tree?.path ?? root, isolated: !!tree,
-    session: stopped ? (resumes(config, node.provider) ? stopped.session : undefined) : node.session === "continue" ? live.fold.nodes[node.id]!.sessions[unitKey(at.index)] : undefined,
+    session: stopped ? (resumes(config, node.provider) ? stopped.session : undefined) : goingOn,
     others: Object.fromEntries(node.independent_of.map((id) => [id, authorsOf(alike(id) ? withoutUnused(run.nodes[id]) : run.nodes[id], level)])),
     same_program: Object.fromEntries(node.independent_of.filter(alike).map((id) => [id, sameProgram(level, node.provider, id, run.nodes[id], live.fold.nodes[id]?.units ?? {}, config)])),
   }

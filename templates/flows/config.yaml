@@ -107,6 +107,10 @@ families:
 # repositories:
 #   site: { path: ../site, base_branch: main }
 
+# While a run works, the computer does not fall asleep by itself (caffeinate on macOS,
+# systemd-inhibit on Linux). Closing the lid still puts it to sleep.
+# keep_awake: true
+
 runs:
   keep_days: 30
 

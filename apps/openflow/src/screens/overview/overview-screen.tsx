@@ -19,6 +19,7 @@ import { Section } from "../../blocks/section"
 import { Status } from "../../ui/status"
 import { domainHref } from "../../views/model/screens.ts"
 import { FailingPolls } from "../../settings/kit/failing-polls"
+import { AfterStop, LastStop, leftByStop } from "../../settings/kit/after-stop"
 import { RefusedStarts } from "../../settings/kit/refused-starts"
 import { StoppedProviders } from "../../settings/kit/stopped-providers"
 import { FlowGroups } from "./flow-groups"
@@ -79,13 +80,15 @@ export function OverviewScreen() {
     <div className="of-page">
       <div className="of-column">
         <h1 className="of-hidden">Overview</h1>
+        <LastStop />
         {found.error ? <LoadError error={found.error} /> : null}
         {!flows && found.loading ? <Loading lines={6} /> : null}
-        {flow.needs.length || flow.suspended.length || flow.polls.length || flow.refused.length ? (
-          <Section title="Waiting for you" count={flow.asked + flow.suspended.length + flow.refused.length}>
+        {flow.needs.length || flow.suspended.length || flow.polls.length || flow.refused.length || leftByStop(flow.stop) ? (
+          <Section title="Waiting for you" count={flow.asked + flow.suspended.length + flow.refused.length + leftByStop(flow.stop)}>
             <StoppedProviders />
             <FailingPolls />
             <RefusedStarts />
+            <AfterStop />
             {flow.needs.length ? <WaitingList needs={flow.needs} limit={5} more="/needs" /> : null}
           </Section>
         ) : null}

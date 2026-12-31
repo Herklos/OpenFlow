@@ -29,7 +29,7 @@ export const USAGE = {
   runs: "runs [--flow <name>] [--status <status>] [--limit n] [--json]",
   status: "status [run] [--json]",
   log: "log <run> <node> [--follow] [--prompt] [--output] [--visit n] [--index n]",
-  needs: "needs [--mine] [--json] | needs --leave <flow>",
+  needs: "needs [--mine] [--json] | needs --leave <flow|state file>",
   files: "files <run> [--copy dir] [--json]",
   kinds: "kinds [--json]",
   records: "records [kind] [--where expr] [--sort [-]field] [--limit n] [--json] | records check [kind] | records import <file.csv|json> --kind k [--map \"Column=field\"]... [--key field] [--dry-run] [--skip-invalid] | records export [kind] [--where expr] [--format csv|json] | records due-to-delete [--json] | records purge [--yes] | records forget <id> [--yes] [--cases] [--cancel] [--linked] | records duplicates [--ignore a b] [kind] [--json] | records merge <keep> <gone> [--yes] | records about <text> [--out file.json]",

@@ -35,8 +35,17 @@
 - Pack `development` from the list of tasks to merged work: it shows which `task` records are ready and why the first is first, has `build-task` build the one you pick, and writes on the task what came of it. A task whose work was rejected, left on its branch, failed or was stopped is set to blocked and says where the work is. It needs the flow `build-task` of `openflow init`.
 - Eleven more packs bring cases to compare models and prompts on (`openflow eval`): finance, sales, hospitality, ecommerce, property, health, product, logistics, community, compliance and public. They say what a mistake costs: a gas smell called routine, a total that was guessed, an order hidden in a message. They have run with the mock provider only, not with a real model.
 - The tests also run on Node 26.
+- After a crash or a power cut an agent goes on in the session it had, where the provider keeps one, and is told that it was cut off. One that starts again is told to look at what is there first.
+- `needs`, `status`, the page and a notification show a run whose journal is damaged, with `openflow repair <run>`. Until now only `doctor` did.
+- OpenFlow says when it was away: from when to when, which steps were cut, how many scheduled starts were missed. In the log, in `status`, on the page, and with `restarted` in `notify`.
+- `keep_awake: true` in `config.yaml` keeps the computer awake while a run is at work.
+- `doctor` warns when flows start by themselves and no service is installed, and `service install` on Linux offers to let it run while you are logged out.
 
 ### Fixed
+- A power cut could leave a state file empty, and scheduled starts were then missed without a word. Files are now written to the disk first, and one that cannot be read is set aside and named.
+- A scheduled start was lost when the host died between noting it and making the run.
+- After `kill -9` a script outside the sandbox went on beside its own second copy. What a dead host left at work is now stopped first.
+- A `git` cut in a run's worktree left a lock that failed the step when it was made again.
 - OpenBoard on macOS: a line written to a session's log just as the page server started was shown only with the next one.
 - OpenBoard on macOS: closing the journal could fail with "file already exists" on the lock file. The lock is then freed under another name.
 - By keyboard: Escape in the panel beside a graph goes back to its step instead of losing its place, and in a field it leaves the field first. On the graph itself the arrows go to its steps and Enter opens one, as its label says; with Shift they move the picture.
@@ -69,6 +78,7 @@
 - The page offered a "Tree" for records that link to several others of their kind, such as the tasks one waits for, and put each under the first. It is for a link to a single parent.
 
 ### Changed
+- A step that was at work each of the last three times the host stopped asks a person before it starts again. It ran again without limit.
 - With `people` in the config, a question whose `assignee` turns out empty is for those with `manage: true`, no longer for everybody: an approval by the owner of a record without one could be given by whoever asked for it. Write `anyone` to ask everybody. Without `people` nothing changes, and questions already open keep who they are for.
 - Who asks for a change (`operations`) or a purchase (`procurement`), or starts that run, cannot approve it, and an appeal (`community`) is not for the person who decided, when `people` names them.
 - A list that calls a flow for each item no longer slows down as it grows: 1,000 called runs that took 35 seconds take 7.

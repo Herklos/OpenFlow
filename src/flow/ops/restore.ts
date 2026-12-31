@@ -1,6 +1,7 @@
 // Puts a backup into a project: never under a running host, and not over runs, records or flows unless forced.
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { writeTogether } from "../disk/write.ts"
 import { acquireLock, LockHeld } from "../../lock.ts"
 import { readRun, runIds } from "../run/read.ts"
 import { TERMINAL } from "../run/fold.ts"
@@ -50,15 +51,17 @@ export function restore(root: string, archive: Archive, force: boolean): Restore
     }
     for (const entry of archive.entries) plain(root, entry.path)
     let replaced = 0
-    for (const entry of archive.entries) {
-      const path = join(root, entry.path)
-      if (existsSync(path) && !readFileSync(path).equals(entry.data)) replaced++
-      mkdirSync(dirname(path), { recursive: true })
-      const temp = `${path}.${process.pid}.tmp`
-      writeFileSync(temp, entry.data, { flag: "wx" })
-      chmodSync(temp, entry.mode || 0o644)
-      renameSync(temp, path)
-    }
+    writeTogether(() => {
+      for (const entry of archive.entries) {
+        const path = join(root, entry.path)
+        if (existsSync(path) && !readFileSync(path).equals(entry.data)) replaced++
+        mkdirSync(dirname(path), { recursive: true })
+        const temp = `${path}.${process.pid}.tmp`
+        writeFileSync(temp, entry.data, { flag: "wx" })
+        chmodSync(temp, entry.mode || 0o644)
+        renameSync(temp, path)
+      }
+    })
     const unfinished = archive.entries.flatMap((e) => journalOf(e.path) ?? []).filter((id) => {
       try { return !TERMINAL.has(readRun(root, id)!.status) } catch { return false }
     })
