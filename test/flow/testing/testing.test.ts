@@ -68,6 +68,8 @@ describe("openflow test", () => {
 `))
     const git = (...args: string[]) => execFileSync("git", args, { cwd: p.root, encoding: "utf8" })
     git("init", "-q")
+    // A new git tidies up in the background after a commit, and its lock would come and go among the files.
+    git("config", "maintenance.auto", "false")
     git("add", "-A")
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "start")
     const before = snapshot(p.root)
