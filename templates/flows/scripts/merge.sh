@@ -135,7 +135,7 @@ if [ "${CATCH_UP:-}" = true ] && [ "$(git rev-parse --verify --quiet "$ours^2" |
   git update-ref -m "take back the merge of $COMMIT" HEAD "$theirs" "$ours" ||
     no "$BASE got a commit during the merge, and both were never checked together: run the check on $BASE"
   git update-index -q --refresh >/dev/null 2>&1 || :
-  git read-tree -m -u "$ours" "$theirs" || no "$BASE got a commit during the merge, so the merge was taken back, but its files are still staged: undo them with 'git reset --merge', then retry"
+  git read-tree -m -u "$ours" "$theirs" || no "$BASE got a commit during the merge, so the merge was taken back. Its files are still staged, and some were changed since: keep what is yours, put the rest aside with 'git stash', then retry"
   echo "$BASE moved on during the merge: both have to be checked together first" >&2
   echo "$theirs"
   exit 5
