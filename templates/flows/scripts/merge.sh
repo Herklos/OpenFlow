@@ -44,6 +44,8 @@ elif git show-ref --verify --quiet "refs/remotes/$BASE"; then
 elif [ -n "$branch" ] || ! git merge-base --is-ancestor "$BASE" HEAD 2>/dev/null; then
   no "there is no branch '$BASE' any more: merge $COMMIT by hand where it belongs"
 fi
+# Read before anything is compared with it: what comes in after this is seen below.
+from=$(git rev-parse HEAD)
 has() { git merge-base --is-ancestor "$COMMIT" "$into"; }
 if has; then
   # A stop between the commit and the end of git's own work: the next commit of a person would become a second merge.
@@ -60,15 +62,14 @@ fi
 if ! git diff --quiet "HEAD...$COMMIT" -- .flows; then
   no "the commit changes .flows/: merge it by hand if you mean to"
 fi
-if [ "${CATCH_UP:-}" = true ] && ! git merge-base --is-ancestor HEAD "$COMMIT"; then
+if [ "${CATCH_UP:-}" = true ] && ! git merge-base --is-ancestor "$from" "$COMMIT"; then
   echo "$BASE moved on since this work was checked: both have to be checked together first" >&2
-  git rev-parse HEAD
+  echo "$from"
   exit 5
 fi
-from=$(git rev-parse HEAD)
 
 # When a stop cut this very merge off, git has its files already and no commit. Only when that is all there is, the
-# commit is made from a copy of the index that was looked at: nothing is undone, and nothing that somebody stages now gets in.
+# commit is made of exactly the files that git merges by itself: nothing is undone, and nothing that a hook or a person adds gets in.
 index="$git_dir/openflow-merge.index"
 staged() { ! git diff --cached --quiet --ignore-submodules=none; }
 # OpenBoard, in the same project, writes its log whenever opencode runs, and flows and people write records at
@@ -76,45 +77,64 @@ staged() { ! git diff --cached --quiet --ignore-submodules=none; }
 edited() { ! git diff --quiet -- . ':(exclude).board/log' ':(exclude).flows/records'; }
 half=
 if staged && ! edited; then
-  whole=$(git merge-tree --write-tree HEAD "$COMMIT" 2>/dev/null || :)
+  whole=$(git merge-tree --write-tree "$from" "$COMMIT" 2>/dev/null || :)
+  rm -f "$index.lock"
   cp "$git_dir/index" "$index"
   if [ -n "$whole" ] && [ "$whole" = "$(GIT_INDEX_FILE="$index" git write-tree 2>/dev/null || :)" ]; then half=true; fi
 fi
 if [ -n "$half" ]; then
   echo "a merge of $COMMIT that was cut off is brought to its end" >&2
-  echo "$COMMIT" >"$git_dir/MERGE_HEAD"
-  said=$(GIT_INDEX_FILE="$index" git commit --quiet -m "Merge commit '$COMMIT'" 2>&1) || { rm -f "$index"; no "a merge of $COMMIT was cut off, and git could not end it. Undo it with 'git merge --abort', then retry. $said"; }
   rm -f "$index"
+  sign=
+  if [ "$(git config --type=bool commit.gpgsign || :)" = true ]; then sign=-S; fi
+  said=$(git hook run --ignore-missing pre-merge-commit 2>&1) || no "a merge of $COMMIT was cut off, and the hook pre-merge-commit refuses it now: undo it with 'git reset --merge', then retry. $said"
+  # Not `git commit`: it would leave out the first parent, and run hooks that a merge does not run.
+  made=$(git commit-tree $sign "$whole" -p "$from" -p "$COMMIT" -m "Merge commit '$COMMIT'") &&
+    git update-ref -m "merge $COMMIT" HEAD "$made" "$from" || no "a merge of $COMMIT was cut off, and git could not end it: undo it with 'git reset --merge', then retry"
+  if [ -n "$open" ]; then git merge --quit; fi
 else
   rm -f "$index"
   if [ -n "$open" ]; then
     no "a merge of $COMMIT is open in the checkout, and there is more in it: keep what is yours elsewhere, undo it with 'git merge --abort', then retry"
   fi
-  if staged || edited; then no "the checkout has uncommitted changes: put them aside with 'git stash', or commit them if they are yours, and retry"; fi
-  # git writes over a file that it ignores without a word.
+  if staged || edited; then no "the checkout has uncommitted changes: put them aside with 'git stash', or commit them if they are yours, and retry. A merge that was cancelled halfway leaves some that are not yours"; fi
+  # git writes over a file that it ignores without a word, also when a folder takes its name.
   top=$(git rev-parse --show-toplevel)
-  git -c core.quotePath=false diff --name-only --diff-filter=A "HEAD...$COMMIT" | while IFS= read -r path; do
-    if [ -e "$top/$path" ] && ! git -C "$top" ls-files --error-unmatch -- ":(literal)$path" >/dev/null 2>&1; then echo "$path is in the checkout and not in git, and the commit brings a file of that name: move yours away and retry" >&2; exit 1; fi
+  as=literal
+  if [ "$(git config --type=bool core.ignorecase || :)" = true ]; then as=literal,icase; fi
+  git diff -z --name-only --no-renames --diff-filter=A "HEAD...$COMMIT" | tr '\0' '\n' | while IFS= read -r path; do
+    at=$path
+    while :; do
+      if [ -L "$top/$at" ] || { [ -e "$top/$at" ] && { [ "$at" = "$path" ] || [ ! -d "$top/$at" ]; }; }; then
+        git -C "$top" ls-files --error-unmatch -- ":($as)$at" >/dev/null 2>&1 || { echo "$at is in the checkout and not in git, and the commit brings $path: move yours away and retry" >&2; exit 1; }
+      fi
+      case $at in */*) at=${at%/*} ;; *) break ;; esac
+    done
   done || exit 1
-  if ! said=$(git -c merge.autoStash=false merge --no-ff --commit --no-squash --no-edit "$COMMIT" 2>&1); then
+  # Settings of the branch could leave out the commit, or its changes.
+  if ! said=$(git -c merge.autoStash=false -c "branch.$BASE.mergeOptions=" merge --no-ff --commit --no-squash --no-edit "$COMMIT" 2>&1); then
     if has; then :
     elif [ "$(cat "$git_dir/MERGE_HEAD" 2>/dev/null || :)" != "$COMMIT" ]; then
       no "git did not start the merge of $COMMIT: $said"
     else
       why="could not be made"
       if [ -n "$(git diff --name-only --diff-filter=U)" ]; then why="has conflicts"; fi
-      git merge --abort 2>/dev/null || no "the merge $why and is still open: undo it with 'git merge --abort'. $said"
+      git merge --abort 2>/dev/null || [ ! -e "$git_dir/MERGE_HEAD" ] || no "the merge $why and is still open: undo it with 'git merge --abort'. $said"
       no "the merge $why and was undone: merge $COMMIT by hand. $said"
     fi
   fi
 fi
 # Settings of git, or somebody at work in the checkout at this moment, can make it end elsewhere.
 has || no "git ended without $COMMIT in '$BASE': look at 'git status' and 'git log' before you retry"
-if [ "${CATCH_UP:-}" = true ] && [ "$(git rev-parse --verify --quiet HEAD^2)" = "$COMMIT" ] && [ "$(git rev-parse HEAD^1)" != "$from" ]; then
-  # A commit came in at the last moment. Ours is taken back, theirs stays, and both are checked together.
-  git reset --quiet --keep HEAD^1 || no "$BASE got a commit during the merge, and both were never checked together: run the check on $BASE"
+ours=$(git rev-parse HEAD)
+if [ "${CATCH_UP:-}" = true ] && [ "$(git rev-parse --verify --quiet "$ours^2" || :)" = "$COMMIT" ] && [ "$(git rev-parse "$ours^1")" != "$from" ]; then
+  # A commit came in at the last moment. Ours is taken back, theirs stays, and both are checked together. Only while ours
+  # is the last one: update-ref looks.
+  theirs=$(git rev-parse "$ours^1")
+  git update-ref -m "take back the merge of $COMMIT" HEAD "$theirs" "$ours" && git read-tree -m -u "$ours" "$theirs" ||
+    no "$BASE got a commit during the merge, and both were never checked together: run the check on $BASE"
   echo "$BASE moved on during the merge: both have to be checked together first" >&2
-  git rev-parse HEAD
+  echo "$theirs"
   exit 5
 fi
 echo "merged $COMMIT"

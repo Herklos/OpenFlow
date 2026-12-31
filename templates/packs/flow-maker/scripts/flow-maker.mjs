@@ -222,14 +222,14 @@ function merge() {
     if (!clean()) endCutOff(dir, commit, open)
     else {
       if (open) refuse(`a merge of ${commit} is open in the checkout: undo it with 'git merge --abort', then retry`)
-      for (const path of git(["diff", "--name-only", "--diff-filter=A", "-z", `HEAD...${commit}`]).split("\0").filter(Boolean)) {
+      for (const path of git(["diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", `HEAD...${commit}`]).split("\0").filter(Boolean)) {
         const top = git(["rev-parse", "--show-toplevel"]).trim()
         if (existsSync(join(top, path)) && !holds("-C", top, "ls-files", "--error-unmatch", "--", `:(literal)${path}`)) refuse(`${path} is in the checkout and not in git, and the commit brings a file of that name: move yours away and retry`)
       }
-      const done = run("-c", "merge.autoStash=false", "merge", "--no-ff", "--commit", "--no-squash", "--no-edit", commit)
+      const done = run("-c", "merge.autoStash=false", "-c", `branch.${base}.mergeOptions=`, "merge", "--no-ff", "--commit", "--no-squash", "--no-edit", commit)
       if (done.code !== 0 && !has()) {
         // Only a merge that was begun here is undone here.
-        if (mergeHead() === commit && !holds("merge", "--abort")) refuse(`git could not merge, and the merge is still open: undo it with 'git merge --abort'.\n${done.all.trim()}`)
+        if (mergeHead() === commit && !holds("merge", "--abort") && mergeHead()) refuse(`git could not merge, and the merge is still open: undo it with 'git merge --abort'.\n${done.all.trim()}`)
         refuse(`git could not merge and nothing was changed. Merge ${commit} by hand.\n${done.all.trim()}`)
       }
     }
@@ -238,20 +238,26 @@ function merge() {
   })
 }
 
-/** A stop can leave the files of this very merge staged with no commit. When they are all that is staged, the commit is made from a copy of that index. */
+/** A stop can leave the files of this very merge staged with no commit. When they are all that is staged, the commit is made of exactly those. */
 function endCutOff(dir, commit, open) {
   const index = join(dir, "openflow-merge.index")
   const inCopy = (...args) => exec("env", [`GIT_INDEX_FILE=${index}`, "git", ...args], process.cwd())
   try {
+    rmSync(`${index}.lock`, { force: true })
     cpSync(join(dir, "index"), index)
-    const whole = run("merge-tree", "--write-tree", "HEAD", commit)
+    const from = git(["rev-parse", "HEAD"]).trim()
+    const whole = run("merge-tree", "--write-tree", from, commit)
     if (whole.code !== 0 || inCopy("write-tree").out.trim() !== whole.out.trim()) {
       refuse(open ? `a merge of ${commit} is open in the checkout, and there is more in it: keep what is yours elsewhere, undo it with 'git merge --abort', then retry`
         : "the checkout has staged changes: put them aside with 'git stash', or commit them if they are yours, and retry")
     }
-    writeFileSync(join(dir, "MERGE_HEAD"), `${commit}\n`)
-    const done = inCopy("commit", "--quiet", "-m", `Merge commit '${commit}'`)
-    if (done.code !== 0) refuse(`a merge of ${commit} was cut off, and git could not end it. Undo it with 'git merge --abort', then retry.\n${done.all.trim()}`)
+    const sign = run("config", "--type=bool", "commit.gpgsign").out.trim() === "true" ? ["-S"] : []
+    const hook = run("hook", "run", "--ignore-missing", "pre-merge-commit")
+    if (hook.code !== 0) refuse(`a merge of ${commit} was cut off, and the hook pre-merge-commit refuses it now: undo it with 'git reset --merge', then retry.\n${hook.all.trim()}`)
+    // Not `git commit`: it would leave out the first parent, and run hooks that a merge does not run.
+    const made = git(["commit-tree", ...sign, whole.out.trim(), "-p", from, "-p", commit, "-m", `Merge commit '${commit}'`]).trim()
+    git(["update-ref", "-m", `merge ${commit}`, "HEAD", made, from])
+    if (open) git(["merge", "--quit"])
   } finally { rmSync(index, { force: true }) }
 }
 

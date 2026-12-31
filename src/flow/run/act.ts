@@ -17,6 +17,7 @@ import { itemLabel, itemName } from "./items/label.ts"
 import type { Kept } from "./items/remember.ts"
 import { createChild, finishAttempt, launch } from "./launch.ts"
 import type { Host, Live, Position } from "./live.ts"
+import { freeMergeLock } from "./merge-lock.ts"
 import type { Action } from "./scheduler.ts"
 import { scopeOf, type Scope } from "./scope.ts"
 import { dropTrees, proposalsResult } from "./proposals/finish.ts"
@@ -34,6 +35,10 @@ export function finishRun(host: Host, live: Live, status: "succeeded" | "failed"
   }
   const note = status === "succeeded" ? endNote(live.fold) : undefined
   host.emit(live, "run_finished", { status, outputs, error, ...(note ? { note } : {}), ...(by === undefined ? {} : { by }) })
+  // A step still at work sees to it when it has stopped.
+  if (status === "succeeded" || live.jobs.size || host.options.stub) return
+  const places = Object.values(live.fold.run.nodes).flatMap((node) => node.worktree?.checkout ?? [])
+  for (const dir of new Set([host.options.root, ...places])) freeMergeLock(dir, live.id)
 }
 
 /** Keys and needs are read once, here, and journaled as indices. Throws on a bad list. */

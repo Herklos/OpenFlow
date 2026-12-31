@@ -5,7 +5,8 @@ import { spawn, spawnSync } from "node:child_process"
 import { chmodSync, lstatSync, mkdirSync, readlinkSync, rmSync, symlinkSync } from "node:fs"
 import { join } from "node:path"
 import { describe, test } from "node:test"
-import { repo, type Repo } from "./helpers.ts"
+import { sandboxUsable } from "../../../src/sandbox.ts"
+import { open, repo, type Repo } from "./helpers.ts"
 
 const SCRIPTS = join(import.meta.dirname, "../../../templates")
 const KINDS = {
@@ -34,10 +35,11 @@ async function until(check: () => boolean) {
   assert.ok(check())
 }
 
-/** Work on a branch of its own, and a base branch that has gone on. */
-function ready(kind: Kind) {
+/** Work on a branch of its own, and a base branch that has gone on, unless it stands still. */
+function ready(kind: Kind, still = false) {
   const p = repo()
   const env = { BASE: "main", COMMIT: work(p, kind, "work") }
+  if (still) return { p, env }
   p.write("other.txt", "other\n")
   p.git("add", "-A")
   p.git("commit", "-qm", "other")
@@ -55,8 +57,8 @@ function work(p: Repo, kind: Kind, name: string) {
   return commit
 }
 /** The files are there and staged, the commit is not: what a power cut in a slow hook leaves. */
-function cutOff(kind: Kind) {
-  const { p, env } = ready(kind)
+function cutOff(kind: Kind, still = false) {
+  const { p, env } = ready(kind, still)
   p.git("merge", "-q", "--no-commit", "--no-ff", env.COMMIT)
   symlinkSync("r-one.merge", lockOf(p))
   return { p, env }
@@ -73,9 +75,13 @@ function slowHook(p: Repo, then = "sleep 30") {
 
 for (const kind of Object.keys(KINDS) as Kind[]) describe(`${kind}, a merge`, { concurrency: true }, () => {
   test("goes on after a stop that left its files and no commit", () => {
-    for (const state of ["open", "files only"]) {
-      const { p, env } = cutOff(kind)
+    for (const [state, still] of [["open", false], ["files only", false], ["files only", true], ["open", true]] as const) {
+      const { p, env } = cutOff(kind, still)
       if (state === "files only") rmSync(join(p.root, ".git/MERGE_HEAD"))
+      // git commit runs this hook and git merge does not: what it adds was reviewed by nobody.
+      p.write(".git/hooks/pre-commit", "#!/bin/sh\necho more >>README.md; git add README.md\n")
+      chmodSync(join(p.root, ".git/hooks/pre-commit"), 0o755)
+      p.write(".git/openflow-merge.index.lock", "")
       const done = merge(kind, p, env)
       assert.equal(done.code, 0, `${state}: ${done.err}`)
       assert.ok(inBase(p, env.COMMIT) && free(p))
@@ -171,6 +177,13 @@ for (const kind of Object.keys(KINDS) as Kind[]) describe(`${kind}, a merge`, { 
     assert.ok(free(p))
   })
 
+  test("that was cut off still asks the hook of a merge", () => {
+    const { p, env } = cutOff(kind)
+    slowHook(p, "echo not today >&2; exit 1")
+    assert.match(merge(kind, p, env).err, /refuses it now[^]*not today/)
+    assert.ok(!inBase(p, env.COMMIT) && free(p))
+  })
+
   test("that a hook refuses says so, and is undone", () => {
     const { p, env } = ready(kind)
     slowHook(p, "echo not today >&2; exit 1")
@@ -180,6 +193,53 @@ for (const kind of Object.keys(KINDS) as Kind[]) describe(`${kind}, a merge`, { 
     assert.doesNotMatch(refused.err, /conflicts/)
     assert.equal(p.git("status", "--porcelain"), "")
   })
+})
+
+test("merge.sh: an ignored file is safe from a renamed one, a folder of its name and an odd name", () => {
+  for (const [mine, brings, from] of [["kept.txt", "kept.txt", "README.md"], ["dd", "dd/x.txt", undefined], ['a"b', 'a"b', undefined]] as const) {
+    const p = repo()
+    p.git("checkout", "-qb", "work")
+    if (from) p.git("mv", from, brings)
+    else p.write(brings, "theirs\n")
+    p.git("add", "-A")
+    p.git("commit", "-qm", "work")
+    const env = { BASE: "main", COMMIT: p.git("rev-parse", "HEAD") }
+    p.git("checkout", "-q", "main")
+    if (mine === "dd") rmSync(join(p.root, "dd"), { recursive: true, force: true })
+    p.write(".git/info/exclude", `${mine}\n`)
+    p.write(mine, "my own\n")
+    assert.match(merge("merge.sh", p, env).err, /move yours away/, mine)
+    assert.equal(p.read(mine), "my own\n")
+  }
+})
+
+test("a run that is cancelled in the middle of a merge does not keep the lock from the others", async () => {
+  for (const sandbox of sandboxUsable() ? [true, false] : [false]) {
+    const { p, env } = ready("merge.sh")
+    const hook = slowHook(p)
+    p.write(".flows/flows/just-merge.yaml", `version: 1\nnodes:\n  merge: { type: script, file: merge.sh, sandbox: ${sandbox}, on_interrupt: rerun, env: { BASE: main, COMMIT: ${env.COMMIT} } }\n`)
+    const flow = await open(p)
+    const started = await flow.engine.apply({ type: "start", flow: "just-merge", inputs: {} })
+    assert.ok(started.ok, JSON.stringify(started))
+    const run = started.run!
+    await until(hook.runs)
+    assert.equal(readlinkSync(lockOf(p)), `${run}.merge`)
+    await flow.engine.apply({ type: "cancel", run })
+    await until(() => free(p))
+    await flow.engine.close()
+  }
+  // After a crash of the host nothing of the run is at work, and a person gives it up.
+  const p = repo()
+  p.write(".flows/flows/just-ask.yaml", "version: 1\nnodes:\n  ask: { type: human, prompt: Go on?, options: [ { id: yes } ] }\n")
+  const flow = await open(p)
+  const [one, two] = [await flow.engine.apply({ type: "start", flow: "just-ask", inputs: {} }), await flow.engine.apply({ type: "start", flow: "just-ask", inputs: {} })]
+  assert.ok(one.ok && two.ok)
+  await flow.engine.idle(one.run!)
+  symlinkSync(`${one.run}.merge`, lockOf(p))
+  await flow.engine.apply({ type: "cancel", run: two.run! })
+  assert.ok(!free(p), "not that of another run")
+  await flow.engine.apply({ type: "cancel", run: one.run! })
+  assert.ok(free(p))
 })
 
 test("merge.sh: the lock of an earlier OpenFlow is a folder, and holds too", async () => {
@@ -197,7 +257,7 @@ test("merge.sh: a commit that comes into the base branch during the merge is not
   const p = repo()
   const env = { BASE: "main", CATCH_UP: "true", COMMIT: work(p, "merge.sh", "work") }
   // git has looked at HEAD only after this: the wrapper commits first, as somebody at work in the checkout could.
-  p.write("../bin/git", `#!/bin/sh\nreal=${spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim()}\nif [ "$1 $3" = "-c merge" ]; then echo late >late.txt; $real add late.txt; $real commit -qm late; fi\nexec $real "$@"\n`)
+  p.write("../bin/git", `#!/bin/sh\nreal=${spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim()}\nif [ "$1 $5" = "-c merge" ]; then echo late >late.txt; $real add late.txt; $real commit -qm late; fi\nexec $real "$@"\n`)
   chmodSync(join(p.base, "bin/git"), 0o755)
   const moved = merge("merge.sh", p, { ...env, PATH: `${join(p.base, "bin")}:${process.env.PATH}` })
   assert.equal(moved.code, 5, moved.err)
