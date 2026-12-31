@@ -36,6 +36,8 @@ nodes:
       suspended: "{{ difference(unique(split(replace(upper(or(nodes.ask.output.fields.suspended, '')), ' ', ''), ',')), ['']) }}"
   players: { type: record, action: find, kind: sport-player, where: "record.id in concat(nodes.ids.output.head, nodes.ids.output.hurt, nodes.ids.output.suspended)", limit: 200 }
   check: { type: set, values: { unknown: "{{ join(difference(concat(nodes.ids.output.head, nodes.ids.output.hurt, nodes.ids.output.suspended), pluck(nodes.players.output, 'id')), ', ') }}" } }
+  # The match may have been moved or closed while the question was open.
+  now: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
   save:
     type: record
     action: update
@@ -57,7 +59,10 @@ edges:
   - { from: ask, to: ids, when: "output.choice != 'later'" }
   - ids -> players -> check
   - { from: check, to: ask, when: output.unknown, loop: { max: 20 } }
-  - { from: check, to: save, when: "!output.unknown" }
+  - { from: check, to: now, when: "!output.unknown" }
+  - { from: now, to: save, when: "output.status != 'played' && output.status != 'cancelled' && (nodes.ask.output.choice == 'played' || output.fields.at == nodes.match.output.fields.at)" }
+  # Whoever was hurt is out in any case.
+  - { from: now, to: suspended, when: "output.status == 'played' || output.status == 'cancelled' || (nodes.ask.output.choice != 'played' && output.fields.at != nodes.match.output.fields.at)" }
   - save -> suspended -> hurt -> head
 outputs:
   choice: nodes.ask.output.choice

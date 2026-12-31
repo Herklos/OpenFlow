@@ -32,3 +32,19 @@ cases:
       sport-player: [ { name: Lena Voss, team: TEAM-1, licence_until: "2028-06-30" }, { name: Maja Lind, team: TEAM-1, status: paused }, { name: Ida Moe, team: TEAM-1, licence_until: "2027-09-03" }, { name: Nora Berg }, { name: Eva Dahl, team: TEAM-1 } ]
       sport-match: [ { title: a, status: picked, team: TEAM-1, at: "2027-09-04T15:00" } ]
     expect: { skipped: [ids, save] }
+  - name: closed by somebody else meanwhile, and the hurt player is out all the same
+    now: 2027-09-04T21:00
+    inputs: { match: MTCH-1 }
+    records:
+      sport-team: [ { title: Women 1 } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1 } ]
+      sport-match: [ { title: a, status: picked, team: TEAM-1, at: "2027-09-04T15:00", squad: [PLYR-1] } ]
+    nodes:
+      ask: { choice: played, fields: { score: "2:1", hurt: PLYR-1 } }
+      now: { output: { id: MTCH-1, status: played, fields: { at: "2027-09-04T15:00" } } }
+      suspended: { run: true }
+      hurt: { run: true }
+      head: { run: true }
+    expect:
+      skipped: [save]
+      records: { sport-player: [ { id: PLYR-1, status: paused, why: injury } ] }

@@ -3,6 +3,9 @@ title: Pick the squad
 description: Shows who can play, who has not answered and who must not. A squad with a player who must not play, or whose licence has run out, is refused. The sheet is written to out/sport/.
 inputs:
   match: { type: string, title: Match, kind: sport-match, when: "record.status == 'asked' || record.status == 'picked'", required: true }
+triggers:
+  # A player was taken out of a squad that was picked.
+  - { type: record, kind: sport-match, when: "record.status == 'asked' && len(or(record.squad, [])) > 0", inputs: { match: "{{ record.id }}" } }
 one_at_a_time: { key: "{{ inputs.match }}", else: skip }
 nodes:
   match: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
@@ -50,6 +53,8 @@ nodes:
     options:
       - { id: again, label: Pick again, recommended: true }
       - { id: keep, label: Play with these }
+  # The match may have been moved or called off while a question was open.
+  now: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
   save: { type: record, action: update, kind: sport-match, record: "{{ inputs.match }}", fields: { status: picked, squad: "{{ nodes.check.output.ids }}" } }
   squad: { type: record, action: find, kind: sport-player, where: "record.id in nodes.check.output.ids", sort: name, limit: 200 }
   sheet:
@@ -68,12 +73,15 @@ edges:
   - { from: ask, to: current, when: "output.choice == 'pick'" }
   - current -> check
   - { from: check, to: ask, when: "output.wrong || output.many", loop: { max: 20 } }
-  - { from: check, to: few, when: "!output.wrong && !output.many && nodes.team.output.fields.least != null && len(output.ids) < nodes.team.output.fields.least" }
-  - { from: check, to: save, when: "!output.wrong && !output.many && (nodes.team.output.fields.least == null || len(output.ids) >= nodes.team.output.fields.least)" }
+  - { from: check, to: few, when: "!output.wrong && !output.many && nodes.few.output.choice != 'keep' && nodes.team.output.fields.least != null && len(output.ids) < nodes.team.output.fields.least" }
+  - { from: check, to: now, when: "!output.wrong && !output.many && (nodes.few.output.choice == 'keep' || nodes.team.output.fields.least == null || len(output.ids) >= nodes.team.output.fields.least)" }
   - { from: few, to: ask, when: "output.choice == 'again'", loop: { max: 20 } }
-  - { from: few, to: save, when: "output.choice == 'keep'" }
+  - { from: few, to: current, when: "output.choice == 'keep'", loop: { max: 20 } }
   - save -> squad -> sheet
-  - { from: ask, to: cancel, when: "output.choice == 'cancel'" }
+  - { from: ask, to: now, when: "output.choice == 'cancel'" }
+  - { from: now, to: save, when: "nodes.ask.output.choice == 'pick' && output.status in ['asked', 'picked'] && output.fields.at == nodes.match.output.fields.at" }
+  - { from: now, to: cancel, when: "nodes.ask.output.choice == 'cancel' && output.status in ['asked', 'picked'] && output.fields.at == nodes.match.output.fields.at" }
+  - { from: now, to: match, when: "output.status in ['asked', 'picked'] && output.fields.at != nodes.match.output.fields.at", loop: { max: 20 } }
 outputs:
   choice: nodes.ask.output.choice
   sheet: nodes.sheet.output.path

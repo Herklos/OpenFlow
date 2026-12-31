@@ -34,11 +34,13 @@ nodes:
     options:
       - { id: keep, label: Keep these names, requires: [names] }
       - { id: later, label: Nobody yet, recommended: true }
+  # A task may have been given to somebody, or dropped, while the question was open.
+  still: { type: record, action: find, kind: place-duty, where: "record.booking == inputs.booking && record.status == 'open'", limit: 100 }
   keep:
     type: record
     action: update
     kind: place-duty
-    for_each: { items: nodes.ask.output.fields.names, when: "nodes.ask.output.choice == 'keep' && trim(or(item.who, '')) != '' && item.id in pluck(nodes.open.output, 'id')", max_parallel: 1 }
+    for_each: { items: nodes.ask.output.fields.names, when: "nodes.ask.output.choice == 'keep' && trim(or(item.who, '')) != '' && item.id in pluck(nodes.still.output, 'id')", max_parallel: 1 }
     record: "{{ item.id }}"
     fields: { who: "{{ trim(item.who) }}", status: taken }
   left: { type: record, action: find, kind: place-duty, where: "record.booking == inputs.booking && record.status == 'open'", limit: 100 }
@@ -53,7 +55,7 @@ edges:
   - { from: soon, to: booking, when: "output.arrived && output.record.status == 'confirmed'", loop: { max: 50 } }
   - duties -> open
   - { from: open, to: others, when: "len(output) > 0" }
-  - others -> ask -> keep -> left
+  - others -> ask -> still -> keep -> left
   - { from: left, to: pause, when: "len(output) > 0 && slice(nodes.booking.output.fields.at, 0, 16) > slice(now(), 0, 16)" }
   - { from: pause, to: open, when: "!output.arrived", loop: { max: 60 } }
   - { from: pause, to: booking, when: "output.arrived && output.record.status == 'confirmed'", loop: { max: 50 } }

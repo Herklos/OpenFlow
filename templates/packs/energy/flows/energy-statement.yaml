@@ -39,7 +39,7 @@ nodes:
     fields:
       plant: { type: string, title: Plant, kind: energy-plant, default: "{{ 'meter' in or(nodes.read.output.uncertain, []) ? '' : nodes.plants.output[0].id }}" }
       month: { type: string, title: A day of the month, format: date, default: "{{ 'month' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.month }}" }
-      kwh: { type: number, title: Energy on it, unit: kWh, min: 0, default: "{{ 'kwh' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.kwh }}" }
+      kwh: { type: number, title: Energy on it, unit: kWh, default: "{{ 'kwh' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.kwh }}" }
       amount: { type: number, title: "Amount before tax, as paid", default: "{{ 'amount' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.amount }}" }
       currency: { type: string, default: "{{ 'currency' in or(nodes.read.output.uncertain, []) ? '' : nodes.read.output.currency }}" }
     options:
@@ -62,7 +62,7 @@ nodes:
       {{ nodes.compare.output.metered == null ? 'NOTHING METERED IS ON RECORD for this month: take the readings in first, or compare by hand.' : 'Your meter: ' + nodes.compare.output.metered + ' kWh, a difference of ' + nodes.compare.output.less + ' kWh.' }}
       {{ nodes.have.output[0].fields.days_missing > 0 ? 'Your own figure lacks ' + nodes.have.output[0].fields.days_missing + ' days.' : '' }}
       {{ nodes.compare.output.due == null ? 'No price is on the plant.' : 'At the agreed price of ' + nodes.plant.output.fields.price + ' the energy on it comes to ' + money(nodes.compare.output.due, upper(or(nodes.plant.output.fields.currency, 'EUR'))) + '.' }}
-      {{ nodes.have.output[0].fields.statement && nodes.have.output[0].fields.statement != inputs.path ? 'THIS MONTH HAS A STATEMENT ALREADY: ' + nodes.have.output[0].fields.statement : '' }}
+      {{ nodes.have.output[0].fields.statement ? 'THIS MONTH HAS A STATEMENT ALREADY: ' + nodes.have.output[0].fields.statement + ', ' + nodes.have.output[0].fields.paid_kwh + ' kWh and ' + nodes.have.output[0].fields.amount + '. Accepting replaces it; a correction is added to it.' : '' }}
       Buyer: {{ or(nodes.plant.output.fields.buyer, 'nobody on the record') }}
     fields:
       letter:
@@ -73,8 +73,11 @@ nodes:
           Meter {{ nodes.plant.output.fields.meter }}, {{ slice(nodes.figures.output.fields.month, 0, 7) }}: your statement shows {{ nodes.figures.output.fields.kwh }} kWh and {{ money(nodes.figures.output.fields.amount, upper(nodes.figures.output.fields.currency)) }}. Our meter shows {{ or(nodes.compare.output.metered, '?') }} kWh. Please check it and tell us how you came to your figures.
     options:
       - { id: accept, label: Accept the statement }
+      - { id: add, label: "Accept as a correction: add it to the statement before" }
       - { id: object, label: I objected with this letter, requires: [letter] }
-      - { id: later, label: Decide later, recommended: true }
+      - { id: later, label: "Not decided: ask me in a week", recommended: true }
+  week: { type: wait, duration: 7d }
+  before: { type: record, action: find, kind: energy-month, where: "record.date_of == nodes.plant.output.id + ' ' + slice(nodes.figures.output.fields.month, 0, 7)", limit: 1 }
   save:
     type: record
     action: create
@@ -82,11 +85,11 @@ nodes:
     key: date_of
     fields:
       title: "{{ nodes.plant.output.title }}, {{ slice(nodes.figures.output.fields.month, 0, 7) }}"
-      status: "{{ nodes.decide.output.choice == 'accept' ? 'settled' : 'disputed' }}"
+      status: "{{ nodes.decide.output.choice == 'object' ? 'disputed' : 'settled' }}"
       plant: "{{ nodes.plant.output.id }}"
       month: "{{ slice(nodes.figures.output.fields.month, 0, 7) }}-01"
-      paid_kwh: "{{ nodes.figures.output.fields.kwh }}"
-      amount: "{{ nodes.figures.output.fields.amount }}"
+      paid_kwh: "{{ round(nodes.figures.output.fields.kwh + (nodes.decide.output.choice == 'add' ? or(nodes.before.output[0].fields.paid_kwh, 0) : 0), 3) }}"
+      amount: "{{ round(nodes.figures.output.fields.amount + (nodes.decide.output.choice == 'add' ? or(nodes.before.output[0].fields.amount, 0) : 0), 2) }}"
       currency: "{{ upper(nodes.figures.output.fields.currency) }}"
       statement: "{{ inputs.path }}"
       chased_on: "{{ nodes.decide.output.choice == 'object' ? today() : null }}"
@@ -96,7 +99,10 @@ edges:
   - doc -> read -> plants -> figures
   - { from: figures, to: plant, when: "output.choice == 'right'" }
   - plant -> have -> compare -> decide
-  - { from: decide, to: save, when: "output.choice != 'later'" }
+  - { from: decide, to: week, when: "output.choice == 'later'" }
+  - { from: week, to: plant, loop: { max: 200 } }
+  - { from: decide, to: before, when: "output.choice != 'later'" }
+  - before -> save
   - { from: save, to: sent, when: "nodes.decide.output.choice == 'object'" }
 outputs:
   month: nodes.save.output.id

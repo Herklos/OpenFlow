@@ -8,7 +8,7 @@ The document:
 - summary: one sentence that says who sent it, for which plant and period
 - meter: the number of the meter or metering point, exactly as printed; leave it out when none is printed
 - month: the first day of the month it is for, as YYYY-MM-DD; leave it out when it covers several months or does not say
-- kwh: the energy paid for, in kWh. Turn MWh into kWh (1 MWh is 1000 kWh). Energy taken from the grid by the plant is not it
+- kwh: the energy paid for, in kWh; below zero when a correction takes some back. Turn MWh into kWh (1 MWh is 1000 kWh). Energy taken from the grid by the plant is not it
 - amount: what is paid for the energy before tax, after anything taken off
 - currency: three letters, such as EUR
 - deductions: fees, corrections or curtailment taken off, in the words of the document; leave it out when there are none

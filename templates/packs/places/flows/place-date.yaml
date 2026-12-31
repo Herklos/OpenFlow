@@ -9,12 +9,14 @@ triggers:
 nodes:
   get: { type: record, action: get, kind: place-regular, record: "{{ inputs.regular }}", required: true }
   have: { type: record, action: find, kind: place-booking, where: "record.date_of == inputs.regular + ' ' + inputs.on", limit: 1 }
+  # 9:00 is 09:00, and 24:00 is 00:00 of the next day.
+  ends: { type: set, values: { ends: "{{ replace(slice('0' + trim(nodes.get.output.fields.ends), len(trim(nodes.get.output.fields.ends)) - 4), '24:', '00:') }}" } }
   # A use that ends after midnight ends on the next day.
   time:
     type: set
     values:
       at: "{{ inputs.on }}T{{ slice(nodes.get.output.fields.first, 11, 16) }}"
-      until: "{{ nodes.get.output.fields.ends <= slice(nodes.get.output.fields.first, 11, 16) ? add_days(inputs.on, 1) : inputs.on }}T{{ nodes.get.output.fields.ends }}"
+      until: "{{ nodes.ends.output.ends <= slice(nodes.get.output.fields.first, 11, 16) ? add_days(inputs.on, 1) : inputs.on }}T{{ nodes.ends.output.ends }}"
   book:
     type: flow
     flow: place-book
@@ -46,8 +48,8 @@ nodes:
   out: { type: record, action: note, kind: place-regular, record: "{{ inputs.regular }}", text: "{{ day(inputs.on) }} was left out: {{ nodes.book.output.problem }}" }
 edges:
   - get -> have
-  - { from: have, to: time, when: "len(output) == 0 && nodes.get.output.status == 'running'" }
-  - time -> book
+  - { from: have, to: ends, when: "len(output) == 0 && nodes.get.output.status == 'running'" }
+  - ends -> time -> book
   - { from: book, to: ask, when: "!output.booking" }
   - { from: ask, to: book, when: "output.choice == 'other'", loop: { max: 20 } }
   - { from: ask, to: out, when: "output.choice == 'out'" }

@@ -32,7 +32,7 @@ nodes:
 edges:
   - before -> free -> booking -> same -> ask
   - { from: ask, to: pause, when: "output.choice == 'later'" }
-  - { from: pause, to: booking, when: "!output.arrived && slice(nodes.booking.output.fields.at, 0, 16) > slice(now(), 0, 16)", loop: { max: 60 } }
+  - { from: pause, to: booking, when: "!output.arrived && slice(nodes.booking.output.fields.at, 0, 16) > slice(now(), 0, 16)", loop: { max: 400 } }
   - { from: ask, to: now, when: "output.choice != 'later'" }
   - { from: now, to: save, when: "output.status == 'open'" }
 outputs:

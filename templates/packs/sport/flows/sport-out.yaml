@@ -1,6 +1,6 @@
 version: 1
 title: A player must not play
-description: Take a player out until somebody clears them, also out of the squads that are picked. Those matches ask for a squad again. Write no diagnosis here.
+description: Take a player out until somebody clears them, also out of the squads that are picked. Those matches ask for a squad again at once. Write no diagnosis here.
 inputs:
   player: { type: string, title: Player, kind: sport-player, when: "record.status != 'left'", required: true }
   why: { type: string, title: Why, enum: [injury, head injury, suspension, other], required: true }

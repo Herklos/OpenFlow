@@ -76,10 +76,11 @@ edges:
   - { from: plant, to: now, when: "nodes.stop.output.status == 'open'" }
   - days -> ask
   - { from: ask, to: tomorrow, when: "output.choice == 'later'" }
-  - { from: tomorrow, to: days, when: "!output.arrived", loop: { max: 60 } }
+  - { from: tomorrow, to: days, when: "!output.arrived", loop: { max: 400 } }
   - { from: tomorrow, to: now, when: "output.arrived && output.record.status == 'open'" }
   - { from: ask, to: still, when: "output.choice != 'later'" }
   - { from: still, to: save, when: "output.status == 'suspected'" }
+  - { from: still, to: now, when: "output.status == 'open'" }
   - { from: save, to: now, when: "output.status == 'open'" }
   - now -> runs
   - { from: runs, to: now, when: "output.arrived && output.record.status == 'open'", loop: { max: 60 } }

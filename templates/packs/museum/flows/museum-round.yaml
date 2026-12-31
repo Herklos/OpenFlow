@@ -19,7 +19,7 @@ nodes:
 
       {{ lines(nodes.pick.output.objects, '- {id} {fields.number|} {title}: {fields.place|NO PLACE ON THE RECORD}, last seen {fields.seen_on:date}') }}
     fields:
-      objects: { type: table, title: Objects, columns: { id: string, title: string, there: { type: boolean, title: Is there } }, default: "{{ nodes.pick.output.objects }}" }
+      objects: { type: table, title: Objects, columns: { id: string, title: string, there: { type: string, title: Is there, enum: ["yes", "no"] } }, default: "{{ nodes.pick.output.objects }}" }
     options:
       - { id: done, label: Keep what I found, requires: [objects] }
       - { id: later, label: Not this month, recommended: true }
@@ -27,14 +27,14 @@ nodes:
     type: record
     action: update
     kind: museum-object
-    for_each: { items: nodes.ask.output.fields.objects, when: "item.there == true && item.id in pluck(nodes.pick.output.objects, 'id')", max_parallel: 1 }
+    for_each: { items: nodes.ask.output.fields.objects, when: "item.there == 'yes' && item.id in pluck(nodes.pick.output.objects, 'id')", max_parallel: 1 }
     record: "{{ item.id }}"
     fields: { seen_on: "{{ today() }}" }
   missing:
     type: record
     action: update
     kind: museum-object
-    for_each: { items: nodes.ask.output.fields.objects, when: "item.there == false && item.id in pluck(nodes.pick.output.objects, 'id')", max_parallel: 1 }
+    for_each: { items: nodes.ask.output.fields.objects, when: "item.there == 'no' && item.id in pluck(nodes.pick.output.objects, 'id')", max_parallel: 1 }
     record: "{{ item.id }}"
     fields: { missing_since: "{{ today() }}" }
   search:

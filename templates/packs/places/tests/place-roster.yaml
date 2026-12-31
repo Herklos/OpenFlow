@@ -12,7 +12,7 @@ cases:
       pause: { output: { arrived: false } }
       ask: [ { choice: keep, fields: { names: [ { id: PDTY-1, title: Reader, who: " Ruth " }, { id: PDTY-2, title: Music, who: "" } ] } }, { choice: later }, { choice: keep, fields: { names: [ { id: PDTY-2, title: Music, who: Tom }, { id: PDTY-1, title: Reader, who: Nobody } ] } } ]
     expect:
-      path: [booking, soon, duties, open, others, ask, keep, left, pause, open, others, ask, keep, left, pause, open, others, ask, keep, left]
+      path: [booking, soon, duties, open, others, ask, still, keep, left, pause, open, others, ask, still, keep, left, pause, open, others, ask, still, keep, left]
       outputs: { open: 0 }
       records: { place-duty: [ { id: PDTY-1, title: Reader, status: taken, who: Ruth, booking: PBKG-1 }, { id: PDTY-2, title: Music, status: taken, who: Tom } ] }
   - name: moved while it waits, then cancelled
@@ -37,3 +37,16 @@ cases:
       soon: { output: { arrived: false } }
       ask: { choice: keep, fields: { names: [ { id: PDTY-1, title: Reader, who: Ruth } ] } }
     expect: { records: { place-duty: [ { id: PDTY-1, status: taken, who: Ruth } ] } }
+  - name: a task that was dropped while the question was open stays so
+    now: 2027-03-08T09:00
+    inputs: { booking: PBKG-1 }
+    records:
+      place-room: [ { title: Great hall, status: open } ]
+      place-booking: [ { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", roles: Reader } ]
+      place-duty: []
+    nodes:
+      soon: { output: { arrived: false } }
+      pause: { output: { arrived: true, record: { status: cancelled } } }
+      ask: { choice: keep, fields: { names: [ { id: PDTY-1, title: Reader, who: Ruth } ] } }
+      still: { output: [] }
+    expect: { records: { place-duty: [ { id: PDTY-1, status: open } ] } }

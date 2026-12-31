@@ -1,5 +1,6 @@
 # An object, from the day it comes in. Bring a list you have in with
 #   openflow records import objects.csv --kind museum-object --key number
+# with a column `status` that says `collection`: without it, each object is asked about as new.
 version: 1
 title: Objects
 prefix: OBJ

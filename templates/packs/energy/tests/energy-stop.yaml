@@ -49,3 +49,16 @@ cases:
       runs: { output: { arrived: true, record: { status: over } } }
     expect:
       path: [ask, tomorrow, now, runs]
+  - name: opened by hand while the question was open
+    inputs: { stop: ESTP-1 }
+    records:
+      energy-plant: [ { title: Hill, status: running, meter: "1" } ]
+      energy-stop: [ { title: Hill, status: suspected, plant: PLNT-1, from: "2027-03-02" } ]
+      energy-day: []
+    nodes:
+      ask: { choice: none }
+      still: { output: { id: ESTP-1, status: open, fields: {} } }
+      runs: { output: { arrived: true, record: { status: over } } }
+    expect:
+      path: [ask, still, now, runs]
+      skipped: [save]

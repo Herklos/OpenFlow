@@ -6,7 +6,7 @@ cases:
     records:
       museum-object: [ { title: Bowl, status: collection, seen_on: "2025-01-01", place: Room 1 }, { title: Vase, status: collection, seen_on: "2027-01-01" }, { title: Clock, status: collection, seen_on: "2026-01-01" }, { title: Map, status: collection }, { title: Lost, status: collection, missing_since: "2027-01-01" } ]
       task: []
-    nodes: { ask: { choice: done, fields: { objects: [ { id: OBJ-4, title: Map, there: true }, { id: OBJ-1, title: Bowl, there: false }, { id: OBJ-3, title: Clock }, { id: OBJ-2, title: Vase, there: false } ] } } }
+    nodes: { ask: { choice: done, fields: { objects: [ { id: OBJ-4, title: Map, there: "yes" }, { id: OBJ-1, title: Bowl, there: "no" }, { id: OBJ-3, title: Clock }, { id: OBJ-2, title: Vase, there: "no" } ] } } }
     expect:
       path: [never, longest, pick, ask, seen, missing, search]
       outputs: { missing: 1 }
