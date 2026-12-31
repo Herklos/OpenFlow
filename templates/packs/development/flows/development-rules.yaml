@@ -1,10 +1,10 @@
 version: 1
 title: Learn from the reviews
-description: Each Monday, looks for mistakes that reviews found more than once and that no rule covers, and has a rule for the reviewer worked out for each. A person decides on each rule.
+description: Each Monday, looks for mistakes that reviews found in more than one task and that no rule covers, and has a rule for the reviewer worked out for each. A person decides on each rule.
 triggers:
   - { type: schedule, cron: "30 9 * * 1" }
 nodes:
-  open: { type: record, action: find, kind: finding, where: "record.status == 'open' && record.weight != 'minor' && !record.rule", sort: created_at, limit: 300 }
+  open: { type: record, action: find, kind: finding, where: "record.status == 'open' && record.weight != 'minor' && !record.rule", sort: -created_at, limit: 300 }
   group:
     type: agent
     title: Find what came again
@@ -30,14 +30,16 @@ nodes:
     values:
       lesson: "{{ item.lesson }}"
       ids: "{{ difference(pluck(nodes.open.output, 'id'), difference(pluck(nodes.open.output, 'id'), item.ids)) }}"
+  members: { type: record, for_each: nodes.counted.output, action: find, kind: finding, where: "record.id in item.ids", limit: 300 }
   rule:
     type: flow
-    for_each: { items: nodes.counted.output, when: "len(item.ids) >= 2" }
+    # Two rounds of one task that name the same fault are not a mistake that came again.
+    for_each: { items: nodes.counted.output, when: "len(unique(pluck(nodes.members.output[index], 'fields.task'))) >= 2" }
     flow: development-rule
     inputs: { lesson: "{{ item.lesson }}", findings: "{{ join(item.ids, ' ') }}" }
 edges:
   - { from: open, to: group, when: "len(output) >= 2" }
-  - group -> counted -> rule
+  - group -> counted -> members -> rule
 outputs:
   open: len(nodes.open.output)
   rules: "difference(pluck(default(nodes.rule.output, []), 'rule'), [null])"

@@ -11,5 +11,5 @@ fields:
   where: { type: string }
   rule: { type: string, title: Rule it broke, description: The id of a review rule }
   task: { type: link, kind: task }
-  commit: { type: string, title: Commit it was seen in }
-  accepted: { type: string, title: Commit that was accepted after it }
+  commit: { type: string, title: Change it was seen in }
+  accepted: { type: string, title: Change that was accepted after it }

@@ -4,6 +4,22 @@
 # $SUBJECT: the start of that line when it is too long for a subject. It is cut at a word, and the body has the whole line.
 # Exit 3: the branch changes nothing. Exit 4: nothing new since $PREVIOUS, the commit that was sent back.
 set -eu
+# A file that both sides changed and that is still exactly one side's was not looked at: a picture, or a file that one side
+# deleted, has no marks to take out. `git add` or `git rm` says that it was meant.
+if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then
+  untouched=$(git -c core.quotePath=false ls-files --unmerged | while IFS= read -r line; do
+    path=${line#*"	"}
+    entry=${line%%"	"*}
+    entry=${entry#* }
+    [ "${entry#* }" != 1 ] || continue
+    if [ -d "$path" ] || { [ -f "$path" ] && [ "$(git hash-object -- "$path")" = "${entry% *}" ]; }; then printf '%s\n' "$path"; fi
+  done | sort -u)
+  if [ -n "$untouched" ]; then
+    echo "both sides changed these files, and each is still as one side left it. Decide on each: make it what both want, or run git add (or git rm) on it when it is right as it is:" >&2
+    printf '%s\n' "$untouched" >&2
+    exit 1
+  fi
+fi
 # OpenBoard's log is not the work of the builder.
 git add -A -- . ':(exclude).board/log'
 # A merge that catch-up.mjs left open for the builder ends with this commit, once git's marks are gone from the files.
@@ -11,7 +27,11 @@ merging=
 if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then merging=1; fi
 other=
 if [ -n "$merging" ]; then other=MERGE_HEAD
-elif git rev-parse --verify --quiet HEAD^2 >/dev/null && ! git merge-base --is-ancestor HEAD "$BASE"; then other=HEAD^2; fi # The builder ended it.
+else
+  # Or the builder ended it, against what it was told.
+  other=$(git rev-list --merges --first-parent -n 1 "$BASE..HEAD")
+  [ -z "$other" ] || other=$other^2
+fi
 if [ -n "$other" ]; then
   # What came unchanged from the other side may hold such lines for a reason, as a test of a merge tool does.
   marks=$(git diff --cached --name-only --diff-filter=d -z "$other" | xargs -0 sh -c '[ $# = 0 ] || git --literal-pathspecs grep --cached -lE "^(<{7}|>{7}) " -- "$@"' sh || :)

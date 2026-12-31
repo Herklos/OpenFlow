@@ -1,6 +1,6 @@
 # Runs the project's check ($CHECK) in the current directory.
-# $QUICK: a shorter command that runs first, such as lint and types. When it fails the check is not run, which may take long.
-# $FAILS_BEFORE=true: once the check has passed, the tests that came with $TESTED_COMMIT must fail on $BASE, see unfixed.sh.
+# $QUICK_CHECK: a shorter command that runs first, such as lint and types. When it fails the check is not run, which may take long.
+# $FAILS_BEFORE=true: once the check has passed, the tests that came with $TESTED_COMMIT must fail on $CHECK_BASE, see unfixed.sh.
 # $TESTED_COMMIT: the commit that is reviewed and merged after it. The check then passes only when the tracked
 # files, and new files git does not ignore, are those of the commit when it starts, and nobody but the check changes them
 # while it runs. Exit 75: they differ. The files are named on stderr. Without it nothing is compared.
@@ -14,11 +14,11 @@
 set -u
 # The check does not see it: a setting of this script must not change what the project's own check does.
 commit=${TESTED_COMMIT:-}
-quick=${QUICK:-}
+quick=${QUICK_CHECK:-}
 before=${FAILS_BEFORE:-}
-base=${BASE:-}
+base=${CHECK_BASE:-}
 here=$(cd "$(dirname "$0")" && pwd)
-unset TESTED_COMMIT QUICK FAILS_BEFORE BASE
+unset TESTED_COMMIT QUICK_CHECK FAILS_BEFORE CHECK_BASE
 linked=
 tmp=
 # $CHECKOUT: the main checkout when the worktree is of another repository.

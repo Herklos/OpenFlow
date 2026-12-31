@@ -75,7 +75,8 @@ cases:
           approved: true
           merged: true
           branch: b
-          commit: bbbbbbb
+          commit: ccccccc
+          reviewed: bbbbbbb
           findings: [ { weight: blocker, where: "a.js:3", what: No lock is taken, rule: RULE-1, commit: aaaaaaa }, { weight: minor, where: null, what: A typo, rule: null, commit: bbbbbbb } ]
           hindered: ["Builder: the lint prints nothing"]
           trial: asked

@@ -4,7 +4,7 @@ description: Each Monday, groups what builders and reviewers said made their wor
 triggers:
   - { type: schedule, cron: "0 9 * * 1" }
 nodes:
-  open: { type: record, action: find, kind: papercut, where: "record.status == 'open'", sort: created_at, limit: 300 }
+  open: { type: record, action: find, kind: papercut, where: "record.status == 'open'", sort: -created_at, limit: 300 }
   group:
     type: agent
     title: Put the same trouble together

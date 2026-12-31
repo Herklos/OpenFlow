@@ -52,9 +52,9 @@ nodes:
     on_interrupt: rerun
     timeout: 30m
     env:
-      QUICK: "{{ inputs.quick }}"
+      QUICK_CHECK: "{{ inputs.quick }}"
       CHECK: "{{ inputs.check }}"
-      BASE: "{{ nodes.prepare.worktree.base }}"
+      CHECK_BASE: "{{ nodes.prepare.worktree.base }}"
       FAILS_BEFORE: "{{ inputs.fails_before }}"
       CHECKOUT: "{{ nodes.prepare.worktree.checkout }}"
       # The check fails when the files are not those of this commit, see check.sh.
@@ -118,7 +118,8 @@ nodes:
       where: "{{ item.where }}"
       what: "{{ item.what }}"
       rule: "{{ item.rule }}"
-      commit: "{{ trim(nodes.commit.output.stdout) }}"
+      # With where the work began, so that the whole change can be shown later.
+      commit: "{{ nodes.facts.output.commit == trim(nodes.commit.output.stdout) ? nodes.facts.output.base + '..' : '' }}{{ trim(nodes.commit.output.stdout) }}"
   weigh:
     # Keeps what each review found, since the next one replaces it, and holds a rule on trial against the person.
     # `against`: why a rule would not have merged this without asking; an empty list says that it would have. Nothing acts on
@@ -136,7 +137,7 @@ nodes:
       The work on {{ nodes.prepare.worktree.branch }} did not get through.
       Task: {{ inputs.task }}
       Builder: {{ trim(default(nodes.build.output.text, '')) }}
-      {{ nodes.catch_up.output.round == nodes.build.visit - 1 ? 'It was approved before, and ' + nodes.prepare.worktree.base + ' has moved on since: ' + (len(nodes.catch_up.output.conflicts) > 0 ? 'the two conflict in ' + join(nodes.catch_up.output.conflicts, ', ') : 'the check fails on both together') + '.' : '' }}
+      {{ nodes.catch_up.output.round == nodes.build.visit - 1 ? 'It was approved before, and ' + nodes.prepare.worktree.base + ' has moved on since: ' + (nodes.catch_up.output.unreviewed ? 'the branch has commits that nobody reviewed' : len(nodes.catch_up.output.conflicts) > 0 ? 'the two conflict in ' + join(nodes.catch_up.output.conflicts, ', ') : 'the check fails on both together') + '.' : '' }}
       Commit step: {{ nodes.commit.status }}. Check: {{ nodes.test.status }}. {{ inputs.proof ? 'Proof: ' + nodes.proof.status + '. ' : '' }}Review: {{ nodes.review.output.notes }}
       {{ trim(default(nodes.commit.output.stderr, '')) }}
       {{ nodes.proof.error ? slice(trim(default(nodes.proof.output.stderr, '')), -1500) : '' }}
@@ -151,7 +152,7 @@ nodes:
       Task: {{ inputs.task }}
       Branch {{ nodes.prepare.worktree.branch }}, commit {{ trim(nodes.commit.output.stdout) }}.
       {{ nodes.commit.output.stderr }}
-      {{ nodes.catch_up.visit > 0 ? 'You approved an earlier commit. ' + nodes.prepare.worktree.base + ' had moved on by then, and ' + (len(nodes.catch_up.output.conflicts) > 0 ? 'the two conflicted in ' + join(nodes.catch_up.output.conflicts, ', ') : 'the check failed on both together') + ', so the builder went on from there.' : '' }}
+      {{ nodes.catch_up.visit > 0 ? 'You approved an earlier commit. ' + nodes.prepare.worktree.base + ' had moved on by then, and ' + (nodes.catch_up.output.unreviewed ? 'the branch had commits that nobody had reviewed' : len(nodes.catch_up.output.conflicts) > 0 ? 'the two conflicted in ' + join(nodes.catch_up.output.conflicts, ', ') : 'the check failed on both together') + ', so the builder went on from there.' : '' }}
       {{ nodes.facts.output.commit == trim(nodes.commit.output.stdout) ? nodes.facts.output.text : 'Nothing was counted for this commit.' }}
       {{ inputs.fails_before && nodes.test.status == 'succeeded' ? 'Its tests fail on the code without this change.' : '' }}
       Review: {{ nodes.review.output.verdict }} {{ nodes.review.output.notes }}
@@ -188,6 +189,8 @@ nodes:
     env:
       MOVED: "{{ trim(nodes.merge.output.stdout) }}"
       BASE: "{{ nodes.prepare.worktree.base }}"
+      COMMIT: "{{ trim(nodes.commit.output.stdout) }}"
+      CAUGHT_UP: "{{ nodes.retest.visit > 0 && !nodes.retest.error ? nodes.catch_up.output.commit : '' }}"
       ROUND: "{{ nodes.build.visit }}"
   retest:
     # On the work and the base branch together. When it passes, that commit is merged without asking again.
@@ -198,7 +201,7 @@ nodes:
     on_interrupt: rerun
     timeout: 30m
     env:
-      QUICK: "{{ inputs.quick }}"
+      QUICK_CHECK: "{{ inputs.quick }}"
       CHECK: "{{ inputs.check }}"
       CHECKOUT: "{{ nodes.prepare.worktree.checkout }}"
       TESTED_COMMIT: "{{ nodes.catch_up.output.commit }}"
@@ -231,10 +234,10 @@ edges:
   - { from: approve, to: merge, when: "output.choice == 'merge'" }
   # Two changes that each passed the check can break it together, so the work first takes in what others merged.
   - { from: merge, to: catch_up, when: "output.exit_code == 5" }
-  - { from: catch_up, to: retest, when: "len(output.conflicts) == 0" }
+  - { from: catch_up, to: retest, when: "len(output.conflicts) == 0 && !output.unreviewed" }
   - { from: retest, to: merge, loop: { max: 5, renew: true } }
   # The builder solves it, and what it makes of it is checked, reviewed and approved like any other work.
-  - { from: catch_up, to: build, when: "len(output.conflicts) > 0", loop: { max: 3, renew: true } }
+  - { from: catch_up, to: build, when: "len(output.conflicts) > 0 || output.unreviewed", loop: { max: 3, renew: true } }
   - { from: retest, to: build, on: failure, loop: { max: 3, renew: true } }
 outputs:
   approved: "nodes.approve.output.choice == 'merge' || nodes.approve.output.choice == 'keep'"
@@ -242,6 +245,8 @@ outputs:
   branch: nodes.prepare.worktree.branch
   # The commit that was checked last: with what others merged meanwhile, when the work had to take that in.
   commit: "nodes.merge.status == 'succeeded' && nodes.retest.visit > 0 && !nodes.retest.error && nodes.catch_up.output.round == nodes.build.visit ? nodes.catch_up.output.commit : trim(nodes.commit.output.stdout)"
+  # The change as it was reviewed last, from where it began: <commit>..<commit>.
+  reviewed: "nodes.facts.output.commit == trim(nodes.commit.output.stdout) ? nodes.facts.output.base + '..' + nodes.facts.output.commit : trim(nodes.commit.output.stdout)"
   findings: "default(nodes.weigh.output.findings, [])"
   hindered: "default(nodes.weigh.output.hindered, [])"
   # What the rule on trial would have done, held against the answer: agreed, wrong (it would have merged what was sent back

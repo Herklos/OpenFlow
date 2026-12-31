@@ -1,5 +1,5 @@
 // What can be counted about a change, for the person who decides on the merge. No model, and no judgement.
-// Prints JSON about the difference between $BASE and $COMMIT: `commit`, `files`, `added`, `removed`, `tests` (how many
+// Prints JSON about the difference between $BASE and $COMMIT: `commit`, `base` (where the work left it), `files`, `added`, `removed`, `tests` (how many
 // tests the changed test files had and have), `skipped` (lines that switch a test off), `dependencies` (package files),
 // `sensitive` (files under $SENSITIVE, one git path pattern on each line, such as src/billing/** or *.sql) and `text`,
 // the same in words. With the argument `tests` it prints only the test files added or changed, for unfixed.sh.
@@ -15,12 +15,13 @@ const EXCEPT = [":(top,exclude).board/log", ":(top,exclude).flows/records"]
 const list = (...args) => git("diff", "-z", "--no-renames", ...args).split("\0").filter(Boolean)
 
 const TEST_FILE = /(^|\/)(tests?|__tests__|specs?)\/|(^|\/)(test_[^/]*|[^/]*[._-](test|spec)s?)\.[^/.]+$|(Test|Tests|Spec)\.(java|kt|cs|scala|swift|php)$/
+const isTest = (file) => TEST_FILE.test(file) && !/\.(mdx?|txt|rst|adoc)$/i.test(file)
 const PACKAGES = /(^|\/)(package(-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|deno\.(json|lock)|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|Pipfile(\.lock)?|setup\.(py|cfg)|go\.(mod|sum)|Cargo\.(toml|lock)|Gemfile(\.lock)?|composer\.(json|lock)|pom\.xml|build\.gradle(\.kts)?|Package\.(swift|resolved)|[^/]*\.csproj)$/
 const TEST = /^\s*(?:(?:test|it)(?:\.\w+)*\s*\(|(?:async\s+)?def test_|func Test\w*\s*\(|#\[(?:\w+::)?test\]|@(?:Test|ParameterizedTest)\b|\[(?:Fact|Theory|Test|TestMethod)\])/gm
 const OFF = /\b(?:test|it|describe)\.(?:skip|only|todo)\b|\bx(?:it|describe|test)\s*\(|\bskip:\s*(?:true|["'`])|@(?:pytest\.mark\.(?:skip|xfail)|unittest\.skip|Disabled|Ignore)|\bt\.Skip\w*\(|#\[ignore/
 
 if (process.argv[2] === "tests") {
-  process.stdout.write(list("--name-only", "--diff-filter=AM", ...range).filter((file) => TEST_FILE.test(file)).map((file) => `${file}\0`).join(""))
+  process.stdout.write(list("--name-only", "--diff-filter=AM", ...range).filter(isTest).map((file) => `${file}\0`).join(""))
   process.exit(0)
 }
 
@@ -32,7 +33,7 @@ for (const line of list("--numstat", ...range, "--", ":/", ...EXCEPT)) {
   added += Number(plus) || 0
   removed += Number(minus) || 0
 }
-const tested = files.filter((file) => TEST_FILE.test(file))
+const tested = files.filter(isTest)
 const at = (commit, file) => { const r = spawnSync("git", ["show", `${commit}:${file}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); return r.status === 0 ? r.stdout : "" }
 const count = (commit) => tested.reduce((sum, file) => sum + (at(commit, file).match(TEST)?.length ?? 0), 0)
 const tests = { before: count(range[0]), after: count(range[1]) }
@@ -55,4 +56,4 @@ const text = [
   dependencies.length ? `**Package files changed:** ${some(dependencies)}.` : "",
   sensitive.length ? `**Sensitive files changed:** ${some(sensitive)}.` : "",
 ].filter(Boolean).join("\n")
-console.log(JSON.stringify({ commit: range[1], files: files.length, added, removed, tests, skipped, dependencies, sensitive, text }))
+console.log(JSON.stringify({ commit: range[1], base: range[0], files: files.length, added, removed, tests, skipped, dependencies, sensitive, text }))

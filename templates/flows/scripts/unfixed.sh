@@ -17,7 +17,12 @@ git -c core.hooksPath=/dev/null worktree add --quiet --detach "$tmp/tree" "$from
 git -c core.quotePath=false ls-files --others --ignored --exclude-standard --directory | while IFS= read -r path; do
   path=${path%/}
   [ ! -e "$tmp/tree/$path" ] || continue
-  mkdir -p "$(dirname "$tmp/tree/$path")" && ln -s "$PWD/$path" "$tmp/tree/$path"
+  mkdir -p "$(dirname "$tmp/tree/$path")"
+  # Packages are lent. The rest is copied, or a build made here would replace the one of the fix.
+  case ${path##*/} in
+    node_modules | .venv | venv) ln -s "$PWD/$path" "$tmp/tree/$path" ;;
+    *) cp -RPp "$path" "$tmp/tree/$path" || : ;;
+  esac
 done
 cd "$tmp/tree" || exit 1
 xargs -0 git checkout --quiet "$COMMIT" -- <"$tmp/tests" || exit 1
@@ -26,6 +31,7 @@ unset BASE COMMIT CHECK
 if sh -c "$command" </dev/null >"$tmp/said" 2>&1; then
   echo "the new tests also pass on the code without the fix, so they do not show the fault. They have to fail without the change and pass with it:" >&2
   tr '\0' '\n' <"$tmp/tests" | sed 's/^/  /' >&2
+  echo "If the tests read a build, the check has to make it: here they read the one made with the fix." >&2
   exit 1
 fi
 echo "Without the fix the new tests fail, as they should. The end of what they said:"

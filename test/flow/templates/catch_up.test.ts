@@ -1,6 +1,7 @@
 // What build-task does when the base branch got other work between the check and the merge.
 import assert from "node:assert/strict"
-import { readFileSync, writeFileSync } from "node:fs"
+import { execFileSync } from "node:child_process"
+import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { test } from "node:test"
 import { drive, open, repo, succeeded, type Repo, type Responder } from "./helpers.ts"
@@ -106,4 +107,48 @@ test("build-task: files that the check itself writes are not in the way of catch
   succeeded(run)
   assert.equal(run.outputs!.merged, true)
   assert.equal(project.read("made.txt"), "1\n")
+})
+
+test("build-task: a commit that came into the branch after the review does not ride along to the base branch", async () => {
+  const project = repo({ "a.txt": lines })
+  const { engine, fake } = await open(project, {
+    build: edit("a.txt", (t) => t.replace("one", "ONE")),
+    review: (request, call) => {
+      if (call > 1) return { verdict: "accept", notes: "fine" }
+      const reply = meanwhile(project, { "b.txt": "other\n" })(request, call)
+      return reply
+    },
+  })
+  const started = await engine.apply({ type: "start", flow: "build-task", inputs: { task: "Shout", check: "true" } })
+  const id = started.ok ? started.run! : ""
+  await engine.idle(id)
+  const tree = engine.get(id)!.nodes.prepare!.worktree!.path
+  writeFileSync(join(tree, "unseen.txt"), "x\n")
+  execFileSync("git", ["add", "-A"], { cwd: tree }); execFileSync("git", ["commit", "-qm", "unseen"], { cwd: tree })
+  await engine.apply({ type: "decide", run: id, node: "approve", choice: "merge", note: "" })
+  await engine.idle(id)
+  assert.ok(!existsSync(join(project.root, "unseen.txt")))
+  assert.equal(fake.calls.filter((c) => c.node === "review").length, 2)
+  assert.match(fake.calls.filter((c) => c.node === "build")[1]!.prompt, /commits after [0-9a-f]+, the last one that was reviewed/)
+  assert.match(engine.needs()[0]!.request.prompt, /commits that nobody had reviewed/)
+})
+
+test("build-task: a file with no marks to take out has to be decided on, not left as one side had it", async () => {
+  const project = repo({ "a b.txt": lines, "pic.bin": "\0start" })
+  const { engine, fake } = await open(project, {
+    build: (request, call) => {
+      if (call === 1) { writeFileSync(join(request.cwd, "a b.txt"), "changed\n"); writeFileSync(join(request.cwd, "pic.bin"), "\0mine") }
+      if (call === 3) execFileSync("sh", ["-c", "git rm -qf 'a b.txt' && printf '\\0both' >pic.bin"], { cwd: request.cwd })
+      return "done"
+    },
+    review: (request, call) => {
+      if (call === 1) project.git("rm", "-q", "a b.txt")
+      return meanwhile(project, { "pic.bin": "\0theirs" })(request, call)
+    },
+  })
+  const { run } = await drive(engine, "build-task", { task: "Change", check: "true" }, { approve: ["merge", "merge"] })
+  succeeded(run)
+  assert.match(fake.calls.filter((c) => c.node === "build")[2]!.prompt, /still as one side left it[\s\S]*a b\.txt\npic\.bin/)
+  assert.equal(project.read("pic.bin"), "\0both")
+  assert.ok(!existsSync(join(project.root, "a b.txt")))
 })

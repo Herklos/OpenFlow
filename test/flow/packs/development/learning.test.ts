@@ -93,7 +93,7 @@ test("development-task: the active rules reach the reviewer, and the finding bec
   assert.match(fake.calls.find((c) => c.node === "review")!.prompt, /- RULE-1: A write takes the lock/)
   const [finding] = listRecords(p.root, "finding").records
   assert.equal(finding!.fields.rule, "RULE-1")
-  assert.equal(p.git("show", "-s", "--format=%s", String(finding!.fields.commit)), "Add a file")
+  assert.equal(p.git("show", "-s", "--format=%s", String(finding!.fields.commit).split("..")[1]!), "Add a file")
   assert.deepEqual(listRecords(p.root, "papercut").records.map((r) => r.title), ["Builder: no example to follow"], "said twice in one build, it counts once")
   assert.equal(listRecords(p.root, "merge-trial").records[0]!.fields.outcome, "agreed")
   assert.equal(listRecords(p.root, "task").records[0]!.status, "done")

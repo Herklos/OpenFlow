@@ -83,7 +83,7 @@ nodes:
     record: "{{ inputs.task }}"
     # A called flow that fails gives no outputs. Its run id is the second word of the message, and names the branch.
     fields: { status: blocked, waits_for: "A person to look at the build, which did not end well: {{ slice(nodes.build.error.message, 0, 500) }}. {{ nodes.build.error.code in ['subflow_failed', 'subflow_cancelled'] ? 'If it got as far as building, the work is on the branch flow/' + split(nodes.build.error.message, ' ')[1] + '/prepare' : 'No branch was made' }}" }
-  # What the build taught. A build-task of your own, made before these outputs, gives none of it.
+  # What the build taught.
   findings:
     type: record
     for_each: default(nodes.build.output.findings, [])
@@ -96,7 +96,7 @@ nodes:
       rule: "{{ item.rule }}"
       task: "{{ inputs.task }}"
       commit: "{{ item.commit }}"
-      accepted: "{{ nodes.build.output.approved ? nodes.build.output.commit : '' }}"
+      accepted: "{{ nodes.build.output.approved ? nodes.build.output.reviewed : '' }}"
   papercuts:
     type: record
     for_each: default(nodes.build.output.hindered, [])

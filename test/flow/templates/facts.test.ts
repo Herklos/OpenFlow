@@ -75,6 +75,14 @@ test("bug-fix: a test that also passes without the fix is sent back, and one tha
   assert.equal(project.git("worktree", "list").split("\n").filter((l) => l.includes("/tree")).length, 0)
 })
 
+test("build-task: the run without the fix builds in its own copy, and leaves the build of the fix alone", async () => {
+  const project = repo({ ".gitignore": "dist/\n", "src.txt": "bad\n" })
+  const { engine } = await open(project, { build: (request) => { put(request, { "src.txt": "good\n", "tests/a.sh": "grep -q good dist/src.txt\n" }); return "done" } })
+  const { run } = await drive(engine, "build-task", { task: "x", fails_before: true, check: "mkdir -p dist && cp src.txt dist/ && sh tests/a.sh" }, { approve: ["keep"] })
+  succeeded(run)
+  assert.equal(execFileSync("cat", [join(run.nodes.prepare!.worktree!.path, "dist/src.txt")], { encoding: "utf8" }), "good\n")
+})
+
 test("build-task: a quick check that fails saves the whole one", async () => {
   const project = repo()
   const { engine, fake } = await open(project, { build: writes("a.txt", (call) => (call === 1 ? "bad\n" : "good\n")) })
@@ -96,7 +104,7 @@ test("build-task: findings and what hindered are kept over the rounds, and the r
   const kept = run.outputs!.findings as { commit: string; where: string | null; what: string }[]
   assert.deepEqual({ ...finding, commit: kept[0]!.commit }, kept[0])
   assert.deepEqual(kept.map((f) => f.what), ["too short", "a typo", "a typo"])
-  assert.deepEqual(kept.map((f) => project.git("show", "--format=%s", "-s", f.commit)), ["x", "x (round 2)", "x (round 3)"], "each with the commit it was seen in")
+  assert.deepEqual(kept.map((f) => project.git("show", "--format=%s", "-s", f.commit.split("..")[1]!)), ["x", "x (round 2)", "x (round 3)"], "each with the commit it was seen in")
   assert.deepEqual(run.outputs!.hindered, ["Builder: the lint prints nothing", "Reviewer: no way to run it"])
   assert.equal(run.outputs!.trial, "wrong")
   assert.match(asked[0]!.prompt, /- minor: a typo \(no place given\)/)
