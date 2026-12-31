@@ -401,7 +401,7 @@ openflow packs update support        # keeps the files you changed
 | Writing and knowledge | `content`, `journalism`, `translation`, `research`, `education`, `school`, `library`, `laboratory` |
 | Places and trades | `property`, `buildings`, `construction`, `garage`, `agriculture`, `production`, `health`, `care`, `veterinary`, `public` |
 | Yourself | `personal`, `household` |
-| Software | `development`: from the list of tasks to merged work, with the flow `build-task` that `openflow init` writes |
+| Software | `development`: from the list of tasks to merged work and a release, rules for reviews learned from what they found, with the flow `build-task` that `openflow init` writes |
 | Making flows | `flow-maker`: say what you want done, and get a tested flow for it |
 
 In every pack a person decides before money moves, a message goes out or something is published. `openflow add` also takes a folder or a git address. To write a pack, see [docs/PACKS.md](docs/PACKS.md).

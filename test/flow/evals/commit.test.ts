@@ -111,9 +111,14 @@ test("from-commit drafts a case of the parent, hides the tests and keeps the mes
 test("a case of build-task starts from the old commit without history and is judged by the hidden test", async (t) => {
   const p = repository(t)
   p.write(".flows/evals/add.yaml", EVAL(p.before, p.merged, "      - { judge: reviewer, ask: Is it done? }\n"))
+  p.write("node_modules/lent/index.js", "module.exports = 'lent'\n")
   const seen: Seen[] = []
   const judged: AgentRequest[] = []
-  const { result } = await runEval(planEval(p.root, "add"), { providers: builder(seen, judged, p.merged) })
+  const lent: string[] = []
+  const { result } = await runEval(planEval(p.root, "add"), { providers: builder(seen, judged, p.merged, (cwd) => {
+    lent.push(execFileSync(process.execPath, ["-p", "require('lent')"], { cwd, encoding: "utf8" }).trim(), execFileSync("git", ["status", "--porcelain", "--", "node_modules"], { cwd, encoding: "utf8" }))
+  }) })
+  assert.deepEqual(lent, ["lent", "", "lent", ""], "the packages of the project are found, and are no change of the work")
   assert.equal(seen.length, 2)
   for (const s of seen) {
     assert.notEqual(s.request.cwd, s.request.root, "the builder works in its worktree")

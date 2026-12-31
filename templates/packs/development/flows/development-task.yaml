@@ -5,6 +5,8 @@ inputs:
   task: { type: string, title: Task, kind: task, when: "record.status == 'open'", required: true }
   # To use the same command for every task, write it as the default here.
   check: { type: string, title: Check command, format: code, description: The command that must pass. Empty is the one that build-task has }
+  quick: { type: string, title: Quick check, format: code, description: "A shorter command that runs before the check, see build-task. Empty is the one that build-task has" }
+  sensitive: { type: string, title: Sensitive files, format: multiline, description: "Named beside the question about the merge when they change, see build-task. Empty is what build-task has" }
   proof: { type: string, title: Proof command, format: code, description: "Shows the work beside the question about the merge, see build-task. Empty is the one that build-task has" }
   repository: { type: string, description: "Another repository to build in, a name under `repositories:` in config.yaml" }
   from: { type: string, title: Start from, description: "The branch to start from and merge into, when it is not the usual one" }
@@ -15,6 +17,8 @@ nodes:
   task: { type: record, action: get, kind: task, record: "{{ inputs.task }}", required: true }
   met: { type: record, action: find, kind: task, where: "record.status == 'done' && record.id in nodes.task.output.fields.needs", limit: 10000 }
   project: { type: record, action: get, kind: project, record: "{{ nodes.task.output.fields.project }}" }
+  # What was learned from earlier reviews, see development-rule.
+  rules: { type: record, action: find, kind: review-rule, where: "record.status == 'active'", sort: created_at, limit: 30 }
   # Asked again here: the list a person picked from may be days old, and a task can be started without it.
   look:
     type: set
@@ -42,7 +46,10 @@ nodes:
         Task record: {{ inputs.task }}
       # An empty check would pass whatever was built.
       check: "{{ or(trim(inputs.check), null) }}"
+      quick: "{{ or(trim(inputs.quick), null) }}"
+      sensitive: "{{ or(trim(inputs.sensitive), null) }}"
       proof: "{{ or(trim(inputs.proof), null) }}"
+      rules: "{{ or(lines(nodes.rules.output, '- {id}: {fields.rule}'), null) }}"
       repository: "{{ inputs.repository }}"
       from: "{{ inputs.from }}"
   done:
@@ -76,8 +83,34 @@ nodes:
     record: "{{ inputs.task }}"
     # A called flow that fails gives no outputs. Its run id is the second word of the message, and names the branch.
     fields: { status: blocked, waits_for: "A person to look at the build, which did not end well: {{ slice(nodes.build.error.message, 0, 500) }}. {{ nodes.build.error.code in ['subflow_failed', 'subflow_cancelled'] ? 'If it got as far as building, the work is on the branch flow/' + split(nodes.build.error.message, ' ')[1] + '/prepare' : 'No branch was made' }}" }
+  # What the build taught. A build-task of your own, made before these outputs, gives none of it.
+  findings:
+    type: record
+    for_each: default(nodes.build.output.findings, [])
+    action: create
+    kind: finding
+    fields:
+      title: "{{ or(slice(trim(item.what), 0, 300), 'A finding without words') }}"
+      weight: "{{ item.weight }}"
+      where: "{{ item.where }}"
+      rule: "{{ item.rule }}"
+      task: "{{ inputs.task }}"
+      commit: "{{ item.commit }}"
+      accepted: "{{ nodes.build.output.approved ? nodes.build.output.commit : '' }}"
+  papercuts:
+    type: record
+    for_each: default(nodes.build.output.hindered, [])
+    action: create
+    kind: papercut
+    fields: { title: "{{ item }}", seen_in: "{{ inputs.task }}" }
+  trial:
+    type: record
+    action: create
+    kind: merge-trial
+    fields: { title: "{{ nodes.look.output.line }}", outcome: "{{ nodes.build.output.trial }}", why: "{{ join(nodes.build.output.against, ', ') }}", task: "{{ inputs.task }}" }
 edges:
   - task -> met -> look
+  - rules -> look
   - task -> project -> look
   - { from: look, to: start, when: "output.held == ''" }
   - start -> build
@@ -85,6 +118,9 @@ edges:
   - { from: build, to: kept, when: "!output.merged && output.approved" }
   - { from: build, to: refused, when: "!output.merged && !output.approved" }
   - { from: build, to: broke, on: failure }
+  - build -> findings
+  - build -> papercuts
+  - { from: build, to: trial, when: output.trial }
 outputs:
   task: inputs.task
   started: "nodes.look.output.held == ''"

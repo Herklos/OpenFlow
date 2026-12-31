@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - name: a task is made and named on each
+    inputs: { title: Have the lint say why, done_when: It prints a reason, ids: PCUT-1 PCUT-2 }
+    records: { papercut: [ { title: the lint says nothing }, { title: no reason }, { title: other } ] }
+    nodes: { ask: { choice: task } }
+    expect:
+      path: [cuts, ask, task, mended]
+      skipped: [aside]
+      outputs: { task: TASK-1 }
+      records:
+        task: [ { id: TASK-1, title: Have the lint say why, done_when: It prints a reason } ]
+        papercut: [ { id: PCUT-1, status: task, mended_by: TASK-1 }, { id: PCUT-2, status: task }, { id: PCUT-3, status: open } ]
+  - name: set aside
+    inputs: { title: x, ids: PCUT-1 }
+    records: { papercut: [ { title: a } ] }
+    nodes: { ask: { choice: aside } }
+    expect: { skipped: [task, mended], records: { papercut: [ { id: PCUT-1, status: aside } ] } }
+  - name: by default they stay on the list
+    inputs: { title: x, ids: PCUT-1 }
+    records: { papercut: [ { title: a } ] }
+    expect: { skipped: [task, aside], records: { papercut: [ { id: PCUT-1, status: open } ] } }

@@ -1,0 +1,75 @@
+version: 1
+title: Watch how the flows are doing
+description: Each morning, looks for runs that failed and runs that cost far more than usual, and puts them to a person as one question with the likely cause. Nothing is asked when there is nothing new. It changes no flow.
+inputs:
+  days: { type: number, title: Days back, default: 7, min: 1, max: 60 }
+triggers:
+  # What is new is told also while an older list is unread.
+  - { type: schedule, cron: "0 8 * * *", while_waiting: start }
+nodes:
+  scan:
+    type: script
+    title: Look at the runs
+    on_interrupt: rerun
+    run: 'node "$OPENFLOW_ROOT/.flows/scripts/health-scan.mjs"'
+    output_as: json
+    env: { DAYS: "{{ inputs.days }}" }
+  # Each one is told once.
+  fresh:
+    type: set
+    for_each: { items: nodes.scan.output.findings, once: item.key }
+    values: { run: "{{ item.run }}", flow: "{{ item.flow }}", what: "{{ item.what }}", why: "{{ item.why }}" }
+  cause:
+    type: agent
+    title: Say what is behind it
+    model: writer
+    access: none
+    prompt_file: development-health.md
+    output:
+      type: object
+      required: [title, cause]
+      properties:
+        title: { type: string, description: "The trouble in at most ten words" }
+        cause: { type: string, format: markdown, description: "The likely cause, and what it rests on" }
+        next: { type: string, format: markdown, description: "What to look at or change first" }
+  tell:
+    type: human
+    title: Runs that need a look
+    # The list comes from a script. When no model answers, the question is asked without a cause.
+    join: any
+    prompt: |
+      New since the last look ({{ len(nodes.fresh.output) }}):
+
+      {{ lines(slice(nodes.fresh.output, 0, 20), '- {flow} {what} ({run}). {why}') }}
+      {{ len(nodes.fresh.output) > 20 ? 'These are the first 20. All of them are in run ' + run.id + ', step fresh.' : '' }}
+      {{ nodes.scan.output.cut ? 'There are more than are counted here.' : '' }}
+
+      {{ nodes.cause.status == 'succeeded' ? 'Likely cause, as an agent reads it from this list alone:' : 'No agent could say what is behind it.' }}
+      {{ nodes.cause.output.cause }}
+      {{ nodes.cause.output.next ? 'First: ' + nodes.cause.output.next : '' }}
+    fields:
+      title: { type: string, title: Task, default: "{{ nodes.cause.output.title }}" }
+    options:
+      - { id: task, label: Make a task of it, requires: [title] }
+      - { id: seen, label: Seen, recommended: true }
+  task:
+    type: record
+    action: create
+    kind: task
+    fields:
+      title: "{{ nodes.tell.output.fields.title }}"
+      done_when: "The cause is mended, and the runs named here would not fail or cost this much again."
+    body: |
+      {{ lines(slice(nodes.fresh.output, 0, 20), '- {flow} {what} ({run})') }}
+
+      {{ nodes.cause.output.cause }}
+      {{ nodes.cause.output.next }}
+edges:
+  - scan -> fresh
+  - { from: fresh, to: cause, when: "len(output) > 0" }
+  - cause -> tell
+  - { from: cause, to: tell, on: failure }
+  - { from: tell, to: task, when: "output.choice == 'task'" }
+outputs:
+  new: len(nodes.fresh.output)
+  task: nodes.task.output.id

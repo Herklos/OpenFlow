@@ -136,6 +136,8 @@ export function startSpace(project: string, branch: string, { at, hide }: Start)
     rmSync(join(root, ".flows", "evals"), { recursive: true, force: true })
     if (hide) removeHidden(root, hide)
     freshRepo(root, branch, true, at !== undefined)
+    // Beside the folder, where Node.js and npm look for packages from it and from its worktrees, and git does not.
+    if (existsSync(join(project, "node_modules"))) symlinkSync(join(project, "node_modules"), join(base, "node_modules"))
   } catch (e) {
     remove()
     throw e

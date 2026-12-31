@@ -108,14 +108,25 @@ nodes:
               what: { type: string, description: What goes wrong }
               rule: { type: string, description: "The id of the rule it comes from, when it comes from one" }
         hindered: { type: string, description: "What made this review harder than it had to be: a tool, an unclear prompt, a missing fact. Leave it out when nothing did" }
+  seen:
+    # Each finding with the commit it was seen in, which a later round replaces.
+    type: set
+    title: Keep the findings
+    for_each: default(nodes.review.output.findings, [])
+    values:
+      weight: "{{ item.weight }}"
+      where: "{{ item.where }}"
+      what: "{{ item.what }}"
+      rule: "{{ item.rule }}"
+      commit: "{{ trim(nodes.commit.output.stdout) }}"
   weigh:
     # Keeps what each review found, since the next one replaces it, and holds a rule on trial against the person.
     # `against`: why a rule would not have merged this without asking; an empty list says that it would have. Nothing acts on
     # it, and the question does not tell, so that the answer is the person's own. `wrong`: it would have merged work that was sent back.
     type: set
     values:
-      findings: "{{ concat(or(nodes.weigh.output.findings, []), or(nodes.review.output.findings, [])) }}"
-      hindered: "{{ concat(or(nodes.weigh.output.hindered, []), contains(nodes.build.output.text, 'HINDERED:') ? ['Builder: ' + slice(trim(first(split(split(nodes.build.output.text, 'HINDERED:')[1], '\n'))), 0, 500)] : [], trim(default(nodes.review.output.hindered, '')) ? ['Reviewer: ' + slice(trim(nodes.review.output.hindered), 0, 500)] : []) }}"
+      findings: "{{ concat(or(nodes.weigh.output.findings, []), default(nodes.seen.output, [])) }}"
+      hindered: "{{ unique(concat(or(nodes.weigh.output.hindered, []), contains(nodes.build.output.text, 'HINDERED:') ? ['Builder: ' + slice(trim(first(split(split(nodes.build.output.text, 'HINDERED:')[1], '\n'))), 0, 500)] : [], trim(default(nodes.review.output.hindered, '')) ? ['Reviewer: ' + slice(trim(nodes.review.output.hindered), 0, 500)] : [])) }}"
       against: "{{ concat(nodes.review.output.verdict == 'accept' ? [] : ['the reviewer did not accept it'], len(difference(pluck(nodes.review.output.findings, 'weight'), ['minor'])) > 0 ? ['the reviewer found more than minor things'] : [], nodes.facts.output.commit != trim(nodes.commit.output.stdout) ? ['nothing was counted for this commit'] : concat(nodes.facts.output.added + nodes.facts.output.removed > 200 ? ['more than 200 lines changed'] : [], nodes.facts.output.tests.after < nodes.facts.output.tests.before ? ['there are fewer tests'] : [], len(nodes.facts.output.skipped) > 0 ? ['tests were switched off'] : [], len(nodes.facts.output.dependencies) > 0 ? ['package files changed'] : [], len(nodes.facts.output.sensitive) > 0 ? ['sensitive files changed'] : [])) }}"
       wrong: "{{ nodes.weigh.output.wrong == true || (nodes.weigh.visit > 1 && len(nodes.weigh.output.against) == 0 && nodes.approve.output.choice == 'changes') }}"
   stuck:
@@ -206,7 +217,7 @@ edges:
   - { from: commit, to: build, on: failure, loop: { max: 3 } }
   - { from: test, to: build, on: failure, loop: { max: 3 } }
   - { from: proof, to: build, on: failure, loop: { max: 3 } }
-  - review -> weigh
+  - review -> seen -> weigh
   - { from: weigh, to: build, when: "nodes.review.output.verdict == 'reject'", loop: { max: 3 } }
   - { from: commit, to: stuck, on: exhausted }
   - { from: test, to: stuck, on: exhausted }

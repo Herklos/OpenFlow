@@ -1,0 +1,15 @@
+# Something a review of a built task found. development-task writes them, and development-rules makes rules of those that come again.
+version: 1
+title: Findings of reviews
+prefix: FND
+statuses:
+  - { id: open, title: Not looked at }
+  - { id: covered, title: A rule looks for it, done: true }
+  - { id: aside, title: Set aside, done: true }
+fields:
+  weight: { type: string, enum: [blocker, should_fix, minor], default: minor }
+  where: { type: string }
+  rule: { type: string, title: Rule it broke, description: The id of a review rule }
+  task: { type: link, kind: task }
+  commit: { type: string, title: Commit it was seen in }
+  accepted: { type: string, title: Commit that was accepted after it }

@@ -1,0 +1,42 @@
+version: 1
+cases:
+  - name: a rule that is weak at first, then misses an old case, then holds, is accepted
+    now: 2027-02-03T10:00
+    inputs: { lesson: Writes without the lock, findings: FND-1 FND-2 }
+    records: { finding: [ { title: no lock, weight: blocker, commit: aaaaaaa, accepted: bbbbbbb }, { title: lock missing, weight: blocker }, { title: other, weight: blocker } ] }
+    nodes:
+      cases: { output: { cases: [ { commit: aaaaaaa, faulty: true, diff: "+write()" } ] } }
+      propose:
+        - { output: { title: Lock, rule: Use locks, reasons: r } }
+        - { output: { title: Lock, rule: Every write takes the lock, reasons: r } }
+        - { output: { title: Lock writes, rule: A write to a record is inside withLock, reasons: r } }
+      attack:
+        - { output: { verdict: weak, problems: too wide } }
+        - { output: { verdict: holds, problems: "" } }
+      replay:
+        - { output: { broken: false } }
+        - { output: { broken: true, where: "a.js:1" } }
+      ask: { choice: accept }
+    expect:
+      visits: { propose: 3, attack: 3, replay: 2, ask: 1 }
+      skipped: [aside]
+      outputs: { rule: RULE-1 }
+      records:
+        review-rule: [ { id: RULE-1, title: Lock writes, status: active, rule: A write to a record is inside withLock, accepted_on: "2027-02-03", tried: "It finds the fault in 1 of 1 old changes that had it, and objects to 0 of 0 that were accepted." } ]
+        finding: [ { id: FND-1, status: covered, rule: RULE-1 }, { id: FND-2, status: covered }, { id: FND-3, status: open } ]
+  - name: a rule that stays weak is shown as such, and set aside
+    inputs: { lesson: Slow, findings: FND-1 }
+    records: { finding: [ { title: slow, weight: blocker } ] }
+    nodes:
+      attack: { output: { verdict: weak, problems: a matter of taste } }
+      ask: { choice: aside }
+    expect:
+      visits: { propose: 3, attack: 3, ask: 1 }
+      skipped: [replay, save, covered]
+      records: { finding: [ { id: FND-1, status: aside } ] }
+  - name: a fault that got through, with no old change to try the rule on
+    inputs: { lesson: The date was read in the wrong zone }
+    nodes:
+      cases: { output: { cases: [] } }
+      attack: { output: { verdict: holds, problems: "" } }
+    expect: { path: [propose, attack, replay, score, tried, ask], skipped: [save, aside] }

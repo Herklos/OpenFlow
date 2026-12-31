@@ -1,0 +1,13 @@
+# What a rule would have answered to the question about a merge, held against what the person said. Nothing acts on it.
+version: 1
+title: Merges the rule was tried on
+prefix: MTRL
+statuses:
+  - { id: noted, done: true }
+fields:
+  outcome:
+    type: string
+    enum: [agreed, wrong, asked]
+    description: "agreed: it would have merged what the person approved. wrong: it would have merged what the person sent back or rejected. asked: it would have asked too"
+  why: { type: string, title: Why it would have asked }
+  task: { type: link, kind: task }

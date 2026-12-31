@@ -1,0 +1,19 @@
+version: 1
+cases:
+  - name: what is new is told once with a cause, and becomes a task
+    nodes:
+      scan: { output: { findings: [ { key: failed r-1, run: r-1, flow: build-task, what: failed at test, why: no space left }, { key: cost r-2, run: r-2, flow: build-task, what: "cost $9.00, where $1.00 is usual", why: succeeded } ], cut: false } }
+      cause: { output: { title: Make room on the disk, cause: The disk is full. } }
+      tell: { choice: task }
+    expect:
+      path: [scan, fresh, cause, tell, task]
+      outputs: { new: 2, task: TASK-1 }
+      records: { task: [ { id: TASK-1, title: Make room on the disk, status: open } ] }
+  - name: without a model the list is told all the same
+    nodes:
+      scan: { output: { findings: [ { key: failed r-1, run: r-1, flow: build-task, what: failed, why: x } ], cut: false } }
+      cause: { fail: no model answers }
+    expect: { path: [cause, tell], skipped: [task], outputs: { new: 1 } }
+  - name: nothing new, nobody asked
+    nodes: { scan: { output: { findings: [], cut: false } } }
+    expect: { skipped: [cause, tell, task], outputs: { new: 0 } }

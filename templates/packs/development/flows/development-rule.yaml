@@ -1,0 +1,123 @@
+version: 1
+title: Make a rule for reviews
+description: Turns a mistake into one rule for the reviewer. Another agent attacks the rule without being told the reasons for it, then it is tried on old changes, and a person accepts it. Start it by hand for a fault that got through a review.
+inputs:
+  lesson: { type: string, title: What went wrong, format: multiline, required: true }
+  findings: { type: string, title: Findings, description: "Ids of findings that are this mistake, with a space between them. Empty for a fault that got through" }
+  commits: { type: string, title: Commits with the fault, format: multiline, description: "One on each line, such as the one that brought it in. The rule is tried on them" }
+nodes:
+  seen: { type: record, action: find, kind: finding, where: "record.id in split(default(inputs.findings, ''), ' ')", limit: 300 }
+  rules: { type: record, action: find, kind: review-rule, where: "record.status == 'active'", sort: created_at, limit: 200 }
+  good: { type: record, action: find, kind: finding, where: "record.accepted", sort: -created_at, limit: 20 }
+  cases:
+    # The same old changes for every version of the rule.
+    type: script
+    title: Fetch old changes
+    on_interrupt: rerun
+    run: 'node "$OPENFLOW_ROOT/.flows/scripts/old-cases.mjs"'
+    output_as: json
+    env:
+      FAULTY: "{{ trim(default(inputs.commits, '')) + '\\n' + join(difference(pluck(nodes.seen.output, 'fields.commit'), [null]), '\\n') }}"
+      GOOD: "{{ join(difference(pluck(concat(nodes.seen.output, nodes.good.output), 'fields.accepted'), [null]), '\\n') }}"
+  propose:
+    type: agent
+    title: Write the rule
+    model: writer
+    access: read
+    prompt_file: development-rule.md
+    output:
+      type: object
+      required: [title, rule, reasons]
+      properties:
+        title: { type: string, description: "The rule in at most ten words" }
+        rule: { type: string, description: "What a reviewer looks for, and when it does not apply. At most three sentences" }
+        reasons: { type: string, description: Why this rule and not another }
+  attack:
+    # It is told neither the reasons nor the mistake, so that it reads the rule as a reviewer will.
+    type: agent
+    title: Attack the rule
+    model: reviewer
+    access: read
+    prompt_file: development-rule-attack.md
+    output:
+      type: object
+      required: [verdict, problems]
+      properties:
+        verdict: { type: string, enum: [holds, weak] }
+        problems: { type: string, description: "What is wrong with it, with an example from the code. Empty when it holds" }
+  replay:
+    type: agent
+    title: Try it on old changes
+    for_each: nodes.cases.output.cases
+    model: reviewer
+    access: none
+    prompt_file: development-rule-replay.md
+    output:
+      type: object
+      required: [broken]
+      properties:
+        broken: { type: boolean, description: Whether this change breaks the rule }
+        where: { type: string, description: "File and line, when it does" }
+  # Counted here, not by an agent.
+  score:
+    type: set
+    values:
+      faulty: "{{ count(nodes.cases.output.cases, 'faulty', true) }}"
+      caught: "{{ count(slice(nodes.replay.output, 0, count(nodes.cases.output.cases, 'faulty', true)), 'broken', true) }}"
+      good: "{{ count(nodes.cases.output.cases, 'faulty', false) }}"
+      false_alarms: "{{ count(slice(nodes.replay.output, count(nodes.cases.output.cases, 'faulty', true)), 'broken', true) }}"
+  tried:
+    type: set
+    values:
+      ok: "{{ nodes.score.output.caught == nodes.score.output.faulty && nodes.score.output.false_alarms == 0 }}"
+      text: "{{ nodes.score.output.faulty + nodes.score.output.good == 0 ? 'It was tried on no old change: none was found.' : 'It finds the fault in ' + nodes.score.output.caught + ' of ' + nodes.score.output.faulty + ' old changes that had it, and objects to ' + nodes.score.output.false_alarms + ' of ' + nodes.score.output.good + ' that were accepted.' }}"
+  ask:
+    type: human
+    title: Take this rule?
+    join: any
+    prompt: |
+      What went wrong: {{ inputs.lesson }}
+      {{ lines(nodes.seen.output, '- {id} {title} ({fields.where|no place given})') }}
+
+      Reasons for the rule: {{ nodes.propose.output.reasons }}
+      {{ nodes.attack.output.verdict == 'weak' ? 'The agent that attacked it still finds it WEAK: ' + nodes.attack.output.problems : 'Another agent attacked it, and it held.' }}
+      {{ nodes.attack.output.verdict == 'weak' ? 'This version was not tried on old changes.' : nodes.tried.output.text }}
+
+      There are {{ len(nodes.rules.output) }} active rules. The oldest 30 go to the reviewer: retire one that no longer helps.
+    fields:
+      title: { type: string, title: Short, default: "{{ nodes.propose.output.title }}" }
+      rule: { type: string, title: Rule, format: multiline, default: "{{ nodes.propose.output.rule }}" }
+    options:
+      - { id: accept, label: Give it to the reviewers, requires: [title, rule] }
+      - { id: aside, label: No rule for this }
+      - { id: later, label: Not now, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: review-rule
+    fields:
+      title: "{{ nodes.ask.output.fields.title }}"
+      rule: "{{ nodes.ask.output.fields.rule }}"
+      learned_from: "{{ inputs.lesson }}{{ inputs.findings ? ' (' + inputs.findings + ')' : '' }}"
+      # The figures are about the rule as it was tried, not as a person changed it.
+      tried: "{{ nodes.ask.output.fields.rule != nodes.propose.output.rule ? 'Changed by a person after it was tried' : nodes.attack.output.verdict == 'weak' ? 'Not tried on old changes' : nodes.tried.output.text }}"
+      accepted_on: "{{ today() }}"
+  covered: { type: record, for_each: nodes.seen.output, action: update, kind: finding, record: "{{ item.id }}", fields: { status: covered, rule: "{{ nodes.save.output.id }}" } }
+  aside: { type: record, for_each: nodes.seen.output, action: update, kind: finding, record: "{{ item.id }}", fields: { status: aside } }
+edges:
+  - seen -> good -> cases
+  - rules -> cases
+  - cases -> propose -> attack
+  - { from: attack, to: propose, when: "output.verdict == 'weak'", loop: { max: 2 } }
+  - { from: attack, to: replay, when: "output.verdict == 'holds'" }
+  - replay -> score -> tried
+  - { from: tried, to: propose, when: "!output.ok", loop: { max: 2 } }
+  - { from: tried, to: ask, when: output.ok }
+  # A person sees what is wrong with it.
+  - { from: attack, to: ask, on: exhausted }
+  - { from: tried, to: ask, on: exhausted }
+  - { from: ask, to: save, when: "output.choice == 'accept'" }
+  - save -> covered
+  - { from: ask, to: aside, when: "output.choice == 'aside'" }
+outputs:
+  rule: nodes.save.output.id

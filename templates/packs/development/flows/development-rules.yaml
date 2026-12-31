@@ -1,0 +1,43 @@
+version: 1
+title: Learn from the reviews
+description: Each Monday, looks for mistakes that reviews found more than once and that no rule covers, and has a rule for the reviewer worked out for each. A person decides on each rule.
+triggers:
+  - { type: schedule, cron: "30 9 * * 1" }
+nodes:
+  open: { type: record, action: find, kind: finding, where: "record.status == 'open' && record.weight != 'minor' && !record.rule", sort: created_at, limit: 300 }
+  group:
+    type: agent
+    title: Find what came again
+    model: writer
+    access: none
+    prompt_file: development-rules.md
+    output:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [lesson, ids]
+            properties:
+              lesson: { type: string, description: The mistake that all of them are }
+              ids: { type: array, items: { type: string }, description: The ids of all findings that are this mistake }
+  # Only ids that are on the list count, and each once.
+  counted:
+    type: set
+    for_each: nodes.group.output.groups
+    values:
+      lesson: "{{ item.lesson }}"
+      ids: "{{ difference(pluck(nodes.open.output, 'id'), difference(pluck(nodes.open.output, 'id'), item.ids)) }}"
+  rule:
+    type: flow
+    for_each: { items: nodes.counted.output, when: "len(item.ids) >= 2" }
+    flow: development-rule
+    inputs: { lesson: "{{ item.lesson }}", findings: "{{ join(item.ids, ' ') }}" }
+edges:
+  - { from: open, to: group, when: "len(output) >= 2" }
+  - group -> counted -> rule
+outputs:
+  open: len(nodes.open.output)
+  rules: "difference(pluck(default(nodes.rule.output, []), 'rule'), [null])"

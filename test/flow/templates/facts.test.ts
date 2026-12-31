@@ -93,7 +93,10 @@ test("build-task: findings and what hindered are kept over the rounds, and the r
   })
   const { run, asked } = await drive(engine, "build-task", { task: "x", check: "true", rules: "RULE-1: files are long", sensitive: "secret/**" }, { approve: [{ choice: "changes", note: "longer" }, "merge"] })
   succeeded(run)
-  assert.deepEqual(run.outputs!.findings, [finding, { weight: "minor", what: "a typo" }, { weight: "minor", what: "a typo" }])
+  const kept = run.outputs!.findings as { commit: string; where: string | null; what: string }[]
+  assert.deepEqual({ ...finding, commit: kept[0]!.commit }, kept[0])
+  assert.deepEqual(kept.map((f) => f.what), ["too short", "a typo", "a typo"])
+  assert.deepEqual(kept.map((f) => project.git("show", "--format=%s", "-s", f.commit)), ["x", "x (round 2)", "x (round 3)"], "each with the commit it was seen in")
   assert.deepEqual(run.outputs!.hindered, ["Builder: the lint prints nothing", "Reviewer: no way to run it"])
   assert.equal(run.outputs!.trial, "wrong")
   assert.match(asked[0]!.prompt, /- minor: a typo \(no place given\)/)

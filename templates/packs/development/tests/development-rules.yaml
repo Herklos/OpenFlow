@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: a mistake seen twice gets a rule, one seen once does not; minor ones and those with a rule are not looked at
+    records: { finding: [ { title: no lock, weight: blocker }, { title: lock missing, weight: should_fix }, { title: typo }, { title: slow, weight: blocker }, { title: again, weight: blocker, rule: RULE-1 } ] }
+    nodes:
+      group: { output: { groups: [ { lesson: Writes without the lock, ids: [FND-1, FND-2] }, { lesson: Slow, ids: [FND-4, FND-3, FND-5] } ] } }
+      rule: { output: { rule: RULE-2 } }
+    expect:
+      path: [open, group, counted, rule]
+      outputs: { open: 3, rules: [RULE-2] }
+  - name: one finding is not worth a model
+    records: { finding: [ { title: no lock, weight: blocker } ] }
+    expect: { skipped: [group, counted, rule], outputs: { open: 1, rules: [] } }

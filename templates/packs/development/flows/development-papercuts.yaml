@@ -1,0 +1,45 @@
+version: 1
+title: Group the paper cuts
+description: Each Monday, groups what builders and reviewers said made their work harder. What came three times is proposed as a task, one question for each. Less than that stays on the list.
+triggers:
+  - { type: schedule, cron: "0 9 * * 1" }
+nodes:
+  open: { type: record, action: find, kind: papercut, where: "record.status == 'open'", sort: created_at, limit: 300 }
+  group:
+    type: agent
+    title: Put the same trouble together
+    model: writer
+    access: none
+    prompt_file: development-papercuts.md
+    output:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [title, ids]
+            properties:
+              title: { type: string, description: "What to do about it, as the title of a task" }
+              ids: { type: array, items: { type: string }, description: The ids of all that are about it }
+              done_when: { type: string, description: How to know that it is mended }
+  # Only ids that are on the list count, and each once: the agent does not decide what came three times.
+  counted:
+    type: set
+    for_each: nodes.group.output.groups
+    values:
+      title: "{{ item.title }}"
+      done_when: "{{ item.done_when }}"
+      ids: "{{ difference(pluck(nodes.open.output, 'id'), difference(pluck(nodes.open.output, 'id'), item.ids)) }}"
+  ask:
+    type: flow
+    for_each: { items: nodes.counted.output, when: "len(item.ids) >= 3" }
+    flow: development-papercut
+    inputs: { title: "{{ item.title }}", done_when: "{{ item.done_when }}", ids: "{{ join(item.ids, ' ') }}" }
+edges:
+  - { from: open, to: group, when: "len(output) >= 3" }
+  - group -> counted -> ask
+outputs:
+  open: len(nodes.open.output)
+  tasks: "difference(pluck(default(nodes.ask.output, []), 'task'), [null])"
