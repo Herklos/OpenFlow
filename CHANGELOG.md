@@ -10,6 +10,8 @@
 - The development pack (1.3.0) learns from its work. Findings, paper cuts and the rule on trial become records. `development-papercuts` proposes a task for what held agents up three times, `development-rules` and `development-rule` turn a mistake that came again into a rule for the reviewer, attacked by another agent, tried on old changes and accepted by a person, and `development-health` tells each morning which runs failed or cost far more than usual.
 - `openflow stats` and the page hold each figure against the period before, together with the one that guards it: faster counts as better only while as much passes the first review. `openflow list` and the page show how long a flow usually takes, without the time a question was open.
 - A benchmark from your own merged work. `openflow eval from-commit <commit>` drafts a case that starts from the commit before and is judged by the tests that came with it; `run` checks a case with a command, `at` and `hide` say what the agent starts from. A case that proves nothing is refused before anything is spent, and the result names the models that no other beats on price and success.
+- `openflow limits set 10 --chain`, and **Settings > Spending**, set the money limit for a run and all that it sets off. It could only be written in `config.yaml`.
+- On a narrow screen a run has **Details**: its inputs, cost, the runs it set off and its outputs, which only a wide one showed.
 - `finish_after` on an agent step, shorter than `timeout`: the agent is told to finish with what it has before it is stopped. The review of `review-branch` uses it.
 - The development pack (1.2.0) goes on to the release. `release-open` puts a version, its goal and the tasks a person picks into one milestone, `release-ready` asks whether to release when the last of them is done, and `security-check` looks for keys left in the files and, with a command of yours, for packages with a known hole; `security-watch` does it each Monday and tells each finding once. The shared kind `milestone` has a `version`: add that field to a `milestone` kind you have already.
 - The flow `release` takes a `repository`, and saves the notes and the tag there.
@@ -59,6 +61,13 @@
 - `doctor` warns when flows start by themselves and no service is installed, and `service install` on Linux offers to let it run while you are logged out.
 
 ### Fixed
+- `build-task` and the flow maker said "merged" when the project was on a branch made from the work and the base branch did not have it. Only the base branch counts now, and a checkout on another branch is refused.
+- A power cut in the middle of a merge left a lock and half a merge behind, and every retry was refused. The retry takes over the lock of a dead process, undoes a half merge that is its own, and merges again. It undoes nothing that somebody else changed.
+- The question of the flow `release` names the branch and the commit that would be released, and a tag that was made just before a stop is no longer a failure.
+- A yes to closing a month (`accounting` 1.0.2) that came after something had opened again ended without a word. It now says that the month was not closed, and why.
+- `security-watch` (`development` 1.3.1) told the same audit result again each week when only a notice on the error output had changed.
+- After two stops in a night, the second of which lost nothing, the page and `status` no longer showed what the first one cost.
+- `today()` and `now()` in the `when` and `inputs` of a record or flow trigger go by the `now` of a flow test.
 - `openflow test` runs a step in another repository also when its name comes from an input and is not declared, as the reference said.
 - A run that had ended and went on after a retry could count for a limit with what it had used before the retry only.
 - A power cut could leave a state file empty, and scheduled starts were then missed without a word. Files are now written to the disk first, and one that cannot be read is set aside and named.
