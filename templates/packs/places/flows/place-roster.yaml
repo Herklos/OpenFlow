@@ -1,0 +1,61 @@
+version: 1
+title: Who serves
+description: Two weeks before a booking that needs people, ask who does what. What is still open is asked about again three days before, and then each day.
+inputs:
+  booking: { type: string, title: Booking, kind: place-booking, when: "record.status == 'confirmed'", required: true }
+triggers:
+  - { type: record, kind: place-booking, when: "record.status == 'confirmed' && record.roles && record.at >= today()", inputs: { booking: "{{ record.id }}" } }
+one_at_a_time: { key: "{{ inputs.booking }}", else: skip }
+nodes:
+  booking: { type: record, action: get, kind: place-booking, record: "{{ inputs.booking }}", required: true }
+  soon:
+    type: wait
+    for: { record: { kind: place-booking, id: "{{ inputs.booking }}", when: "record.status != 'confirmed' || record.at != nodes.booking.output.fields.at" } }
+    up_to: "{{ date(add_days(nodes.booking.output.fields.at, -14)) }}"
+  duties:
+    type: record
+    action: create
+    kind: place-duty
+    key: of
+    for_each: { items: "unique(split(nodes.booking.output.fields.roles, '\n'))", when: "trim(item) != ''", max_parallel: 1 }
+    fields: { title: "{{ trim(item) }}", booking: "{{ inputs.booking }}", at: "{{ nodes.booking.output.fields.at }}", of: "{{ inputs.booking }} {{ trim(item) }}" }
+  open: { type: record, action: find, kind: place-duty, where: "record.booking == inputs.booking && record.status == 'open'", limit: 100 }
+  others: { type: record, action: find, kind: place-duty, where: "record.status == 'taken' && record.at >= add_days(nodes.booking.output.fields.at, -28) && record.at <= add_days(nodes.booking.output.fields.at, 1)", sort: at, limit: 200 }
+  ask:
+    type: human
+    due: "{{ add_days(nodes.booking.output.fields.at, -2) }}"
+    prompt: |
+      {{ nodes.booking.output.title }}, {{ format_date(nodes.booking.output.fields.at, 'EEEE d MMMM [at] HH:mm') }}: {{ len(nodes.open.output) }} tasks have nobody yet. Ask the people first, then write the names down.
+
+      Who served or serves in these weeks:
+      {{ or(lines(nodes.others.output, '- {fields.at:time} {title}: {fields.who}'), 'nobody on record') }}
+    fields:
+      names: { type: table, title: Who does what, columns: { id: string, title: { type: string, title: Task }, who: string }, default: "{{ nodes.open.output }}" }
+    options:
+      - { id: keep, label: Keep these names, requires: [names] }
+      - { id: later, label: Nobody yet, recommended: true }
+  keep:
+    type: record
+    action: update
+    kind: place-duty
+    for_each: { items: nodes.ask.output.fields.names, when: "nodes.ask.output.choice == 'keep' && trim(or(item.who, '')) != '' && item.id in pluck(nodes.open.output, 'id')", max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { who: "{{ trim(item.who) }}", status: taken }
+  left: { type: record, action: find, kind: place-duty, where: "record.booking == inputs.booking && record.status == 'open'", limit: 100 }
+  # Until three days before; from then on, day by day.
+  pause:
+    type: wait
+    for: { record: { kind: place-booking, id: "{{ inputs.booking }}", when: "record.status != 'confirmed' || record.at != nodes.booking.output.fields.at" } }
+    up_to: "{{ date(add_days(nodes.booking.output.fields.at, -3)) > today() ? date(add_days(nodes.booking.output.fields.at, -3)) : '1d' }}"
+edges:
+  - booking -> soon
+  - { from: soon, to: duties, when: "!output.arrived" }
+  - { from: soon, to: booking, when: "output.arrived && output.record.status == 'confirmed'", loop: { max: 50 } }
+  - duties -> open
+  - { from: open, to: others, when: "len(output) > 0" }
+  - others -> ask -> keep -> left
+  - { from: left, to: pause, when: "len(output) > 0 && slice(nodes.booking.output.fields.at, 0, 16) > slice(now(), 0, 16)" }
+  - { from: pause, to: open, when: "!output.arrived", loop: { max: 60 } }
+  - { from: pause, to: booking, when: "output.arrived && output.record.status == 'confirmed'", loop: { max: 50 } }
+outputs:
+  open: len(nodes.left.output)

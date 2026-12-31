@@ -1,0 +1,39 @@
+version: 1
+cases:
+  - name: one is found, the other a round later
+    now: 2027-03-08T09:00
+    inputs: { booking: PBKG-1 }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", roles: "Reader\nMusic\n" } ]
+      place-duty: []
+    nodes:
+      soon: { output: { arrived: false } }
+      pause: { output: { arrived: false } }
+      ask: [ { choice: keep, fields: { names: [ { id: PDTY-1, title: Reader, who: " Ruth " }, { id: PDTY-2, title: Music, who: "" } ] } }, { choice: later }, { choice: keep, fields: { names: [ { id: PDTY-2, title: Music, who: Tom }, { id: PDTY-1, title: Reader, who: Nobody } ] } } ]
+    expect:
+      path: [booking, soon, duties, open, others, ask, keep, left, pause, open, others, ask, keep, left, pause, open, others, ask, keep, left]
+      outputs: { open: 0 }
+      records: { place-duty: [ { id: PDTY-1, title: Reader, status: taken, who: Ruth, booking: PBKG-1 }, { id: PDTY-2, title: Music, status: taken, who: Tom } ] }
+  - name: moved while it waits, then cancelled
+    now: 2027-03-08T09:00
+    inputs: { booking: PBKG-1 }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", roles: Reader } ]
+      place-duty: []
+    nodes:
+      soon: [ { output: { arrived: true, record: { status: confirmed } } }, { output: { arrived: false } }, { output: { arrived: true, record: { status: cancelled } } } ]
+      pause: { output: { arrived: true, record: { status: confirmed } } }
+    expect:
+      visits: { soon: 3, ask: 1, pause: 1 }
+      records: { place-duty: [ { id: PDTY-1, status: open } ] }
+  - name: from a booking to its people
+    now: 2027-03-08T09:00
+    change: { place-booking: { title: Service, status: confirmed, room: ROOM-1, at: "2027-03-21T10:00", until: "2027-03-21T12:00", roles: Reader } }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+    nodes:
+      soon: { output: { arrived: false } }
+      ask: { choice: keep, fields: { names: [ { id: PDTY-1, title: Reader, who: Ruth } ] } }
+    expect: { records: { place-duty: [ { id: PDTY-1, status: taken, who: Ruth } ] } }

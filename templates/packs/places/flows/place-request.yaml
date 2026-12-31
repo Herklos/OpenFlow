@@ -1,0 +1,81 @@
+version: 1
+title: Somebody asks for a room or a ceremony
+description: Read what they ask for, check the room, and book it. For a ceremony, what has to be ready before becomes tasks. You answer them yourself.
+inputs:
+  message: { type: string, title: What they wrote or said, format: multiline, required: true, personal: true }
+  contact: { type: string, title: Phone or mail, default: "", personal: true }
+nodes:
+  rooms: { type: record, action: find, kind: place-room, where: "record.status == 'open'", sort: title, limit: 200 }
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: place-request.md
+    output:
+      type: object
+      required: [title, reply]
+      properties:
+        title: { type: string }
+        who: { type: string }
+        room: { type: string }
+        at: { type: string }
+        until: { type: string }
+        people: { type: number }
+        type: { type: string, enum: [own, guest] }
+        note: { type: string, format: multiline }
+        missing: { type: array, items: { type: string } }
+        reply: { type: string, format: multiline }
+  check:
+    type: human
+    due: 2d
+    prompt: |
+      {{ nodes.book.output.problem ? 'NOT BOOKED: ' + nodes.book.output.problem : '' }}
+      From {{ or(inputs.contact, 'no phone or mail given') }}:
+      {{ inputs.message }}
+
+      {{ len(default(nodes.read.output.missing, [])) ? 'Not said: ' + join(nodes.read.output.missing, ', ') : '' }}
+      Rooms:
+      {{ or(lines(nodes.rooms.output, '- {id} {title}, up to {fields.seats|?} people, {fields.fee|no price}. {fields.about|}'), 'none on record') }}
+    fields:
+      title: { type: string, title: What it is, default: "{{ or(nodes.check.output.fields.title, nodes.read.output.title) }}" }
+      type: { type: string, title: Whose it is, enum: [own, guest], default: "{{ or(nodes.check.output.fields.type, nodes.read.output.type) }}" }
+      who: { type: string, title: Who asks, default: "{{ or(nodes.check.output.fields.who, nodes.read.output.who) }}", personal: true }
+      room: { type: string, title: Room, kind: place-room, when: "record.status == 'open'", default: "{{ or(nodes.check.output.fields.room, nodes.read.output.room in pluck(nodes.rooms.output, 'id') ? nodes.read.output.room : '') }}" }
+      at: { type: string, title: Begins, format: datetime, default: "{{ or(nodes.check.output.fields.at, nodes.read.output.at) }}" }
+      until: { type: string, title: "Ends, with clearing up", format: datetime, default: "{{ or(nodes.check.output.fields.until, nodes.read.output.until) }}" }
+      people: { type: number, title: People expected, min: 0, default: "{{ or(nodes.check.output.fields.people, nodes.read.output.people) }}" }
+      roles: { type: string, title: "Who has to serve (one task on each line)", format: multiline, default: "{{ nodes.check.output.fields.roles }}" }
+      note: { type: string, title: What has to be set up, format: multiline, default: "{{ or(nodes.check.output.fields.note, nodes.read.output.note) }}" }
+      before: { type: string, title: "What has to be ready before (one on each line: papers, a talk, music)", format: multiline, default: "{{ nodes.check.output.fields.before }}" }
+      reply: { type: string, title: Your reply, format: multiline, default: "{{ or(nodes.check.output.fields.reply, nodes.read.output.reply) }}", personal: true }
+    options:
+      - { id: book, label: "Book it, I reply", requires: [title, type, room, at, until] }
+      - { id: "no", label: "Book nothing, I reply", recommended: true }
+  book:
+    type: flow
+    flow: place-book
+    inputs:
+      title: "{{ nodes.check.output.fields.title }}"
+      type: "{{ nodes.check.output.fields.type }}"
+      room: "{{ nodes.check.output.fields.room }}"
+      at: "{{ nodes.check.output.fields.at }}"
+      until: "{{ nodes.check.output.fields.until }}"
+      who: "{{ or(nodes.check.output.fields.who, '') }}"
+      contact: "{{ inputs.contact }}"
+      people: "{{ nodes.check.output.fields.people }}"
+      roles: "{{ or(nodes.check.output.fields.roles, '') }}"
+      note: "{{ or(nodes.check.output.fields.note, '') }}"
+  before:
+    type: record
+    action: create
+    kind: task
+    for_each: { items: "split(or(nodes.check.output.fields.before, ''), '\n')", when: "trim(item) != ''", max_parallel: 1 }
+    fields: { title: "{{ trim(item) }}", due: "{{ max(today(), date(add_days(nodes.check.output.fields.at, -7))) }}" }
+    body: "For {{ nodes.book.output.booking }} {{ nodes.check.output.fields.title }}, {{ day(nodes.check.output.fields.at) }}"
+edges:
+  - rooms -> read -> check
+  - { from: check, to: book, when: "output.choice == 'book'" }
+  - { from: book, to: check, when: "!output.booking", loop: { max: 20 } }
+  - { from: book, to: before, when: "output.booking" }
+outputs:
+  booking: nodes.book.output.booking

@@ -1,0 +1,45 @@
+version: 1
+cases:
+  - name: free, right after another
+    inputs: { title: Party, room: ROOM-1, at: "2027-03-20T22:00", until: "2027-03-20T23:30", people: 100, type: guest }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Concert, status: confirmed, room: ROOM-1, at: "2027-03-20T18:00", until: "2027-03-20T22:00", who: Ruth, contact: 555 0101, people: 60 } ]
+    expect:
+      path: [room, taken, check, make]
+      outputs: { booking: PBKG-2, problem: "" }
+      records: { place-booking: [ { id: PBKG-2, status: confirmed, room: ROOM-1, type: guest } ] }
+  - name: one minute too early
+    inputs: { title: Party, room: ROOM-1, at: "2027-03-20T21:59", until: "2027-03-20T23:30" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Concert, status: confirmed, room: ROOM-1, at: "2027-03-20T18:00", until: "2027-03-20T22:00", who: Ruth, contact: 555 0101, people: 60 } ]
+    expect:
+      skipped: [make, move]
+      outputs: { booking: null, problem: "Great hall is taken: PBKG-1 Concert, 20 Mar 2027, 18:00 to 20 Mar 2027, 22:00" }
+  - name: moved within its own time
+    inputs: { booking: PBKG-1, title: Concert, room: ROOM-1, at: "2027-03-20T19:00", until: "2027-03-20T22:30" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: [ { title: Concert, status: confirmed, room: ROOM-1, at: "2027-03-20T18:00", until: "2027-03-20T22:00", who: Ruth, contact: 555 0101, people: 60 } ]
+    expect:
+      outputs: { booking: PBKG-1 }
+      records: { place-booking: [ { id: PBKG-1, at: "2027-03-20T19:00", who: Ruth, people: 60 } ] }
+  - name: too many people
+    inputs: { title: Party, room: ROOM-2, at: "2027-03-20T19:00", until: "2027-03-20T22:30", people: 21 }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: []
+    expect: { outputs: { booking: null, problem: Small room takes 20 people } }
+  - name: closed
+    inputs: { title: Party, room: ROOM-3, at: "2027-03-20T19:00", until: "2027-03-20T22:30" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: []
+    expect: { outputs: { problem: Cellar cannot be booked } }
+  - name: it ends before it begins
+    inputs: { title: Party, room: ROOM-1, at: "2027-03-20T19:00", until: "2027-03-20T18:30" }
+    records:
+      place-room: [ { title: Great hall, status: open, seats: 100 }, { title: Small room, status: open, seats: 20 }, { title: Cellar, status: closed } ]
+      place-booking: []
+    expect: { outputs: { problem: it ends before it begins } }

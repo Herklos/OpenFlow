@@ -1,0 +1,17 @@
+version: 1
+title: Collections that are not in the bank
+description: Each Monday, ask about every collection that is not in the bank three days after it was counted, or whose two counts differ.
+triggers:
+  # A question nobody has answered yet does not hold back the next Monday; the called flow is not started twice.
+  - { type: schedule, cron: "0 9 * * 1", while_waiting: start }
+nodes:
+  open: { type: record, action: find, kind: place-collection, where: "record.status != 'banked' && record.on <= add_days(today(), -3)", sort: "on", limit: 500 }
+  each:
+    type: flow
+    flow: place-banked
+    for_each: { items: nodes.open.output, once: "item.id + ' ' + today()", max_parallel: 100, on_error: continue }
+    inputs: { collection: "{{ item.id }}" }
+edges:
+  - { from: open, to: each, when: "len(output) > 0" }
+outputs:
+  open: len(nodes.open.output)

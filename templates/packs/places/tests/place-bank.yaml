@@ -1,0 +1,11 @@
+version: 1
+cases:
+  - name: counted a while ago
+    now: 2027-03-29T09:00
+    records: { place-collection: [ { title: a, status: counted, "on": "2027-03-21" }, { title: b, status: counted, "on": "2027-03-28" }, { title: c, status: banked, "on": "2027-03-14" }, { title: d, status: differs, "on": "2027-03-07" } ] }
+    expect:
+      path: [open, each]
+      outputs: { open: 2 }
+  - name: all in the bank
+    records: { place-collection: [] }
+    expect: { skipped: [each] }

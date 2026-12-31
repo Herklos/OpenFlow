@@ -1,0 +1,55 @@
+version: 1
+title: One date of a regular use
+description: Book the room for one date, four weeks ahead. When it is taken, you are asked for another time or whether the date is left out.
+inputs:
+  regular: { type: string, title: Regular use, kind: place-regular, when: "record.status == 'running'", required: true }
+  "on": { type: string, title: Day, format: date, required: true }
+triggers:
+  - { type: occurrence, kind: place-regular, before: 28d, inputs: { regular: "{{ record.id }}", "on": "{{ occurrence }}" } }
+nodes:
+  get: { type: record, action: get, kind: place-regular, record: "{{ inputs.regular }}", required: true }
+  have: { type: record, action: find, kind: place-booking, where: "record.date_of == inputs.regular + ' ' + inputs.on", limit: 1 }
+  # A use that ends after midnight ends on the next day.
+  time:
+    type: set
+    values:
+      at: "{{ inputs.on }}T{{ slice(nodes.get.output.fields.first, 11, 16) }}"
+      until: "{{ nodes.get.output.fields.ends <= slice(nodes.get.output.fields.first, 11, 16) ? add_days(inputs.on, 1) : inputs.on }}T{{ nodes.get.output.fields.ends }}"
+  book:
+    type: flow
+    flow: place-book
+    inputs:
+      title: "{{ nodes.get.output.title }}"
+      type: "{{ or(nodes.get.output.fields.type, 'own') }}"
+      room: "{{ or(nodes.ask.output.fields.room, nodes.get.output.fields.room) }}"
+      at: "{{ or(nodes.ask.output.fields.at, nodes.time.output.at) }}"
+      until: "{{ or(nodes.ask.output.fields.until, nodes.time.output.until) }}"
+      who: "{{ or(nodes.get.output.fields.who, '') }}"
+      contact: "{{ or(nodes.get.output.fields.contact, '') }}"
+      roles: "{{ or(nodes.get.output.fields.roles, '') }}"
+      note: "{{ or(nodes.get.output.fields.note, '') }}"
+      regular: "{{ inputs.regular }}"
+      date_of: "{{ inputs.regular }} {{ inputs.on }}"
+  ask:
+    type: human
+    due: 7d
+    prompt: |
+      {{ nodes.get.output.title }} on {{ day(inputs.on) }} has no room: {{ nodes.book.output.problem }}.
+      Who asked for it: {{ or(nodes.get.output.fields.who, 'ourselves') }} {{ nodes.get.output.fields.contact }}
+    fields:
+      room: { type: string, title: Room, kind: place-room, when: "record.status == 'open'", default: "{{ or(nodes.ask.output.fields.room, nodes.get.output.fields.room) }}" }
+      at: { type: string, title: Begins, format: datetime, default: "{{ or(nodes.ask.output.fields.at, nodes.time.output.at) }}" }
+      until: { type: string, title: "Ends, with clearing up", format: datetime, default: "{{ or(nodes.ask.output.fields.until, nodes.time.output.until) }}" }
+    options:
+      - { id: other, label: "Book this instead: I tell them", requires: [room, at, until] }
+      - { id: out, label: "This date is left out: I tell them", recommended: true }
+  out: { type: record, action: note, kind: place-regular, record: "{{ inputs.regular }}", text: "{{ day(inputs.on) }} was left out: {{ nodes.book.output.problem }}" }
+edges:
+  - get -> have
+  - { from: have, to: time, when: "len(output) == 0 && nodes.get.output.status == 'running'" }
+  - time -> book
+  - { from: book, to: ask, when: "!output.booking" }
+  - { from: ask, to: book, when: "output.choice == 'other'", loop: { max: 20 } }
+  - { from: ask, to: out, when: "output.choice == 'out'" }
+outputs:
+  booking: nodes.book.output.booking
