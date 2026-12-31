@@ -95,6 +95,7 @@ export function AgentForm({ bound, lookups }: { bound: Bound; lookups: Lookups }
         <ChoiceSetting bound={bound} path={["session"]} label="Later visits" fallback="new" options={[{ value: "new", label: "Start a new session" }, { value: "continue", label: "Continue the first session" }]} />
         <CommonSettings bound={bound} refs={refs} />
         <OutputFiles bound={bound} />
+        <TextSetting bound={bound} path={["finish_after"]} label="Ask for the answer after" placeholder="15m" hint="After this much work the agent is told to answer with what it has. Shorter than the time limit." />
         <WorkerMore bound={bound} />
         {isRaw(bound.get(["options"])) ? <p className="of-ed-hint">This step passes extra options to the provider. Edit them in the YAML tab.</p> : null}
       </More>
