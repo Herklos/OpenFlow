@@ -33,3 +33,19 @@ cases:
     expect:
       skipped: [save, approve]
       records: { project-hours: [] }
+  - name: approved hours are counted at once, and the owner hears that the budget is used up
+    follow: [project-budget]
+    inputs: { project: PROJ-1, hours: 8, person: Bo }
+    records: { project: [ { title: Roof, owner: Ann, budget_hours: 8 } ] }
+    nodes: { approve: { choice: approve } }
+    flows: { project-budget: { tell: { choice: seen } } }
+    expect:
+      runs: { project-budget: 1 }
+      records:
+        project-hours: [ { id: HRS-1, status: approved } ]
+        project-report: [ { title: "Roof: 80 % of 8 h used", status: kept }, { title: "Roof: 100 % of 8 h used", status: kept } ]
+  - name: refused hours are not counted
+    follow: [project-budget]
+    inputs: { project: PROJ-1, hours: 8 }
+    records: { project: [ { title: Roof, budget_hours: 8 } ] }
+    expect: { runs: { project-budget: 0 } }

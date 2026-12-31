@@ -11,7 +11,7 @@ import { scrubbed, type Needle } from "./match.ts"
 export const FORGOTTEN = "(forgotten)"
 
 /** Keys that hold ids, counts, times, names the flow gave, and money. Every other key is dropped. */
-const KEPT = ["id", "flow", "trigger", "parent", "cause", "via", "node", "visit", "index", "attempt", "status", "choice", "by", "rule", "model", "usage", "exit_code",
+const KEPT = ["id", "flow", "trigger", "parent", "cause", "via", "node", "visit", "index", "attempt", "status", "choice", "by", "rule", "model", "usage", "called", "exit_code",
   "reason", "spent", "day", "reset", "forced", "all", "edges", "loop", "run", "until", "connection", "tool", "ok", "order", "needs", "off", "exhausted", "skipped", "picking", "now", "providers", "suspended"]
 
 type Data = Record<string, unknown>

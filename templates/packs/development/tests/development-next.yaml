@@ -80,3 +80,48 @@ cases:
           TASK-3 Too early: it needs TASK-1 done first.
   - name: an empty list
     expect: { skipped: [ask, build], outputs: { message: There is no open task } }
+  # From here on the triggers act: the list goes on by itself.
+  - name: ten tasks that need each other in turn are all built, each after the one before
+    follow: [development-stopped]
+    records:
+      task:
+        - { title: First, done_when: x }
+        - { title: Second, needs: [TASK-1], done_when: x }
+        - { title: Third, needs: [TASK-2], done_when: x }
+        - { title: Fourth, needs: [TASK-3], done_when: x }
+        - { title: Fifth, needs: [TASK-4], done_when: x }
+        - { title: Sixth, needs: [TASK-5], done_when: x }
+        - { title: Seventh, needs: [TASK-6], done_when: x }
+        - { title: Eighth, needs: [TASK-7], done_when: x }
+        - { title: Ninth, needs: [TASK-8], done_when: x }
+        - { title: Tenth, needs: [TASK-9], done_when: x }
+    nodes: &built
+      ask: { choice: start }
+      build: { run: true }
+      build.build: { output: { approved: true, merged: true, branch: flow/r-1/prepare, commit: abc123 } }
+    expect:
+      runs: { development-next: 11, development-stopped: 0 }
+      records: { task: [ { id: TASK-1, status: done }, { id: TASK-5, status: done }, { id: TASK-9, status: done }, { id: TASK-10, status: done } ] }
+  - name: work that is rejected starts nothing, and the tasks that need it stay
+    follow: [development-stopped]
+    records: { task: [ { title: First, done_when: x }, { title: Second, needs: [TASK-1], done_when: x } ] }
+    nodes:
+      ask: { choice: start }
+      build: { run: true }
+      build.build: { output: { approved: false, merged: false, branch: flow/r-1/prepare, commit: abc123 } }
+    expect:
+      runs: { development-next: 1, development-stopped: 0 }
+      records: { task: [ { id: TASK-1, status: blocked }, { id: TASK-2, status: open } ] }
+  - name: the person stops after the first task
+    records: { task: [ { title: First, done_when: x }, { title: Second, done_when: x } ] }
+    follow: []
+    nodes: *built
+    flows: { development-next: { ask: { choice: none } } }
+    expect:
+      runs: { development-next: 2 }
+      records: { task: [ { id: TASK-1, status: done }, { id: TASK-2, status: open } ] }
+  - name: a task that development-task has built asks for the next one, and one that was done before does not
+    records: { task: [ { title: First, status: done, result: "Built by development-task: merged branch b, commit c" }, { title: Second, status: doing, done_when: x }, { title: Third, done_when: x } ] }
+    change: { task: { id: TASK-2, status: done, result: "Built by development-task: merged branch d, commit e" } }
+    nodes: { ask: { choice: none } }
+    expect: { runs: { development-next: 1 } }

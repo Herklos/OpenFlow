@@ -536,6 +536,8 @@ openflow test triage         # also lists the edges no case took
 openflow eval                # compare models and prompts on your own cases (paid)
 ```
 
+A case with `follow` goes on into the flows that triggers start, so one record can be followed from its first flow to its last ([Testing a flow](docs/flows/testing.md)).
+
 Before a flow that sends or pays runs for the first time, try it on today's data:
 
 ```sh

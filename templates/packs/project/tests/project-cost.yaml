@@ -14,3 +14,11 @@ cases:
     records: { project: [ { title: Roof } ], project-cost: [] }
     expect:
       records: { project-cost: [ { amount: 400, currency: CHF, status: refused } ] }
+  - name: approved costs are counted at once
+    follow: [project-budget]
+    inputs: { project: PROJ-1, what: Tiles, amount: 850 }
+    records: { project: [ { title: Roof, budget: 1000 } ] }
+    nodes: { approve: { choice: approve } }
+    expect:
+      runs: { project-budget: 1 }
+      records: { project-report: [ { title: "Roof: 80 % of 1,000.00 EUR used" } ] }

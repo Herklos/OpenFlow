@@ -105,8 +105,8 @@ export const status: Command = (context, argv) => {
   const run = findRun(root, args.args[0]!)
   if (args.flag("json")) {
     const tree = new Set(treeOf(root, run.id).map((r) => r.id))
-    const usage_total = createRunIndex(root).list().find((s) => s.id === run.id)?.usage_total ?? run.usage
-    context.out(JSON.stringify({ run, usage_total, needs: readNeeds(root).filter((n) => tree.has(n.run)) }, null, 2))
+    const own = createRunIndex(root).list().find((s) => s.id === run.id)
+    context.out(JSON.stringify({ run, usage_total: own?.usage_total ?? run.usage, ...(own?.chain ? { chain: own.chain } : {}), needs: readNeeds(root).filter((n) => tree.has(n.run)) }, null, 2))
     return 0
   }
   context.out(`${run.id}  ${run.flow}  ${run.status}${run.title ? `  ${oneLine(run.title)}` : ""}`)
@@ -119,6 +119,8 @@ export const status: Command = (context, argv) => {
   const own = summaries.find((s) => s.id === run.id)
   const total = [took(run.first_started_at ?? run.started_at, run.ended_at), spent([own?.usage_total ?? run.usage, ...Object.values(run.nodes).flatMap((n) => soFar(root, run.id, n))])].filter(Boolean).join("  ")
   if (total) context.out(`  took ${total}`)
+  if (run.cause) context.out(`  set off by ${run.cause.run}`)
+  if (own?.chain) context.out(`  set off ${own.chain.runs} more ${own.chain.runs === 1 ? "run" : "runs"}${spent([own.chain.usage]) ? `, with this one  ${spent([own.chain.usage])}` : ""}`)
   for (const node of Object.values(run.nodes)) {
     const items = node.items ? `  ${itemCount(node.items)}` : ""
     const error = node.error ? `  ${oneLine(node.error.message, 500)}` : ""

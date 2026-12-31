@@ -25,7 +25,7 @@ export const TRIGGER_KEYS = {
   record: ["type", "kind", "on", "when", "inputs"],
 }
 type Root = "run" | "git" | "file" | "request" | "item" | "result" | "inputs" | "record" | "occurrence"
-const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"], item: [], result: [], inputs: [], record: [], occurrence: [] }
+const SEES: Record<Root, string[]> = { run: ["id", "flow", "status", "inputs", "outputs", "error", "cost_usd"], git: ["branch", "before", "after"], file: ["path", "name"], request: ["body", "query"], item: [], result: [], inputs: [], record: [], occurrence: [] }
 const BRANCH = /^(?![-/.])(?!.*(\.\.|\/\/|@\{))[^\s~^:?*[\\]+(?<![/.])$/
 
 /** An expression of an event trigger sees one name only. */

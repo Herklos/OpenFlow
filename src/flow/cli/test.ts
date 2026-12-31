@@ -16,7 +16,7 @@ function printCase(context: Context, test: CaseResult) {
     context.out(`        ${what}: expected ${show(expected)}, got ${show(actual)}`)
   }
   if (test.error) context.out(`        the run failed${test.error.node ? ` at "${test.error.node}"` : ""}: ${oneLine(test.error.message)}`)
-  context.out(`        path: ${test.path || "no node started"}`)
+  context.out(`        path: ${test.path.replaceAll("\n", `\n${" ".repeat(14)}`) || "no node started"}`)
 }
 
 function print(context: Context, result: FlowResult) {

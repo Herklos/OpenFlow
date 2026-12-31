@@ -37,9 +37,40 @@ A step is for one visit (every attempt and every `for_each` item of that visit g
 
 `expect.status` is `succeeded` when not given. `visits` counts node starts. `path` is an ordered subsequence of the node starts. `skipped` names nodes that did not run: skipped, or never reached. `outputs` compares the run's outputs, one key at a time. `records: { invoice: [ { id: INV-1, status: paid } ] }` looks at the records after the run: each entry must be part of a record of its own (`id`, `title`, `status`, `body` or a field), other records may be there too, and `[]` means none of that kind. A case that expects records runs its record nodes without a step for real. A failed case prints the path taken and the first difference; the exit code is 1.
 
-A mistake in a test file is printed with its line and column. The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project; a record node that runs for real works on the records of that copy. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless.
+A mistake in a test file is printed with its line and column. The parser, the scheduler, the fold and the engine are the real ones. Prompts, `run` strings, environment variables and subflow inputs are rendered under a stub, and an error there fails the case even if an edge handles it; `independent_of` is checked as in a run. Each case runs in a temporary git repository holding a copy of `.flows/`, so nothing is written to the project; a record node that runs for real works on the records of that copy. A case with `{run: true}` gets a copy of the whole project instead: the script runs in that copy (sandboxed as in a run, and free to reach whatever `sandbox: false` lets it reach), with 60 seconds of real time for the case. The nodes of a subflow that runs for real take steps under `parent.child`. A case that starts more than 300 nodes is stopped as endless (1500 with `follow`).
 
 When every case of a file runs, a coverage line names the nodes and edges none of them took.
+
+An `{output}` step of an agent or a subflow takes `cost_usd: 0.4`: what it is said to have cost, for a flow that reads `nodes.<id>.cost_usd` or `run.cost_usd`. Without it a step costs nothing.
+
+### Following a record through several flows
+
+A case is about one run, and no trigger acts in it. With `follow` it goes on into the runs that triggers start, until nothing is started any more:
+
+```yaml
+# .flows/tests/article-write.yaml
+version: 1
+cases:
+  - name: from an idea to a sent article
+    change: { article: { title: Spring, status: idea } }
+    follow: [article-check, article-send]
+    nodes: { write: { output: { text: Hello } } }
+    flows:
+      article-check: [ { judge: { output: { ok: false } } }, { judge: { output: { ok: true } } } ]
+      article-send: { ask: { choice: send } }
+      article-write: { write: { output: { text: Better } } }
+    expect:
+      runs: { article-write: 2, article-check: 2, article-send: 1 }
+      records: { article: [ { id: ART-1, status: sent } ] }
+```
+
+- `follow` names the flows whose `flow` and `record` triggers act, beside those of this flow. `follow: []` is this flow alone. A run of another flow that its triggers would start is not started, and the case does not say so. Schedules, `occurrence`, files, git, mail, web calls and polls never act in a test.
+- `flows` gives the steps for the runs of those flows, by flow name: one map for all of its runs, or a list with one map for each run after another, where the last one repeats. The name of this flow stands for its later runs. A run without steps gets the default answers.
+- `change` stands in place of `inputs`. A person makes a record, or changes the one named by `id`, and a record trigger of this flow has to start it. A change that starts nothing fails the case, so `when` and the trigger's `inputs` are tested too. `follow: []` goes without saying.
+- `expect.runs` says how many runs of a flow succeeded, or how each ended: `{ article-check: [failed, succeeded] }`. Runs of a flow that is not named there must all succeed. The rest of `expect` but `records` is about the first run; `records` are looked at when everything has ended.
+- What stops a chain on a host fails the case: inputs of a trigger that do not fit, a refused start, a flow that goes round for the same record (see [Chains](triggers.md#chains)). A start that `one_at_a_time` with `else: skip` leaves out does not.
+
+Triggers look when no run can move on by itself, and before a question is answered; a host looks every second. A `wait` with `for: record` does not see the record a followed run writes: give it a step. A failed case prints the path of each run on a line of its own.
 
 ## A dry run
 

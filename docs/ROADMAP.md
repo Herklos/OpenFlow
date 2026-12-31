@@ -178,7 +178,9 @@ Found by the same work and still open:
 | Two tasks built side by side add a line to the same place of the changelog or a list. The second merge is undone and its run ends as failed, though the work was accepted | Five of nine tasks were merged by hand |
 | The commit step takes a worktree with a merge in progress, conflict marks included, and the check passes on documents | Only the reviewer saw the marks |
 | Every task merges with a merge commit, and each round is a commit | A history in one line is made by hand |
-| A flow cannot read what a run cost, and `openflow test` starts no triggers | A line of flows cannot stop itself at a price, and can only be tried with a host |
+| No limit applies to a line of flows as a whole: a flow reads what its own run cost, and a trigger can hand that on one run at a time | A long line is held by the daily caps only |
+| In a flow test that follows a record, a `wait` with `for: record` does not see what the followed runs write, and schedules do not act | Such a step is given its answer, or tried with a host |
+| On a narrow screen the page of a run shows the cost of what it set off, but not the list of those runs | The list is read on a wide screen or with `openflow status` |
 | `build-task` gives the same outputs for work that was rejected and work that got stuck, and a called flow that fails gives only its error | The `development` pack says "rejected, or stuck" on the task, and works out the branch from the id of the run |
 | A pack can not say that it needs a flow | `development` needs `build-task`, and says so in its description and in an error of `validate` |
 | A flow test can not change a record between a question and its answer | What happens to an answer that comes too late is tried with a host |

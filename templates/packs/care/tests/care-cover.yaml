@@ -21,3 +21,12 @@ cases:
     records: { care-person: [ { name: Edith Lind, status: active } ], care-visit: [ { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00" }, { title: Karl Moe, person: CPRS-1, at: "2027-03-02T10:00", carer: Ilse } ] }
     expect:
       skipped: [now, set, cancel]
+  - name: a new visit without a carer is asked about once, and watched
+    follow: [care-visit-watch]
+    records: { care-person: [ { name: Edith Lind, status: active } ] }
+    change: { care-visit: { title: Edith Lind, person: CPRS-1, at: "2027-03-02T08:00" } }
+    nodes: { who: { choice: goes, fields: { carer: Ilse, at: "2027-03-02T09:00" } } }
+    flows: { care-visit-watch: { hour: { output: { arrived: false } }, there: { output: { arrived: true, record: { status: there } } } } }
+    expect:
+      runs: { care-cover: 1, care-visit-watch: 1 }
+      records: { care-visit: [ { carer: Ilse, status: planned } ] }
