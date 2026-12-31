@@ -40,22 +40,17 @@ function Against({ screen, title }: { screen: Metrics; title: (flow: string) => 
   return (
     <section className="of-chart" aria-labelledby={id}>
       <header><h2 id={id}>Against the {plural(screen.days, "day")} before</h2></header>
-      <div className="of-table" tabIndex={0} role="group" aria-labelledby={id}>
-        <table>
-          <thead><tr><th scope="col">Flow</th><th scope="col">Figure</th><th scope="col">Verdict</th><th scope="col">Value</th><th scope="col">Held by</th></tr></thead>
-          <tbody>
-            {rows.map(({ flow, pair }) => (
-              <tr key={`${flow} ${pair.name}`}>
-                <th scope="row">{flow ? <Link href={flowHref(flow)} className="of-link">{title(flow)}</Link> : "All runs"}</th>
-                <td>{pair.name}</td>
-                <td>{pair.verdict}</td>
-                <td>{pair.value}</td>
-                <td>{pair.guard}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="of-list of-against">
+        {rows.map(({ flow, pair }) => (
+          <li key={`${flow} ${pair.name}`}>
+            <span className="what">
+              {flow ? <Link href={flowHref(flow)} className="of-link">{title(flow)}</Link> : <b>All runs</b>}
+              <span>{pair.name}: <b>{pair.verdict}</b></span>
+            </span>
+            <span className="of-note">{pair.value}. {pair.guard}.</span>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
