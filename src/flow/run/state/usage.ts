@@ -1,6 +1,7 @@
 // What an attempt has used while it works, kept beside its log: a host that dies, or a cancelled attempt, has spent it all the same.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { writeSafely } from "../../disk/write.ts"
 import type { Usage } from "../../types.ts"
 import type { Outcome } from "../exec/outcome.ts"
 import { nodeDir } from "../journal.ts"
@@ -11,12 +12,7 @@ export type Used = { usage: Usage; model?: string; /** The provider's session, a
 const file = (root: string, run: string, at: Position) => join(nodeDir(root, run, at.node, at.visit, at.index), "usage.json")
 
 export function writeUsed(root: string, run: string, at: Position, used: Used): void {
-  const path = file(root, run, at)
-  try {
-    mkdirSync(join(path, ".."), { recursive: true })
-    writeFileSync(`${path}.tmp`, JSON.stringify({ attempt: at.attempt, ...used }))
-    renameSync(`${path}.tmp`, path)
-  } catch { /* the figure at the end of the attempt still counts */ }
+  try { writeSafely(file(root, run, at), JSON.stringify({ attempt: at.attempt, ...used })) } catch { /* the figure at the end of the attempt still counts */ }
 }
 
 export function readUsed(root: string, run: string, at: Position): Used | undefined {

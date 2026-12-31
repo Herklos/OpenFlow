@@ -1,7 +1,8 @@
 // Saving flow and domain files, validating them, and owner gestures handed to the host.
-import { createHash, randomBytes } from "node:crypto"
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { writeSafely } from "../disk/write.ts"
 import { commitWarnings, problemsOf } from "../def/auto/warnings.ts"
 import { checkInputs, loadConfig, loadFlow, loadFlows, parseDomain } from "../def/index.ts"
 import { RECORD_ID } from "../records/fields.ts"
@@ -68,11 +69,7 @@ function unchanged(root: string, path: string, folder: "flows" | "domains", base
 
 /** Written beside the file and renamed over it, so a reader never sees half of it. */
 export function replace(path: string, name: string, source: string): void {
-  const temp = join(dirname(path), `.${name}.${randomBytes(6).toString("hex")}.tmp`)
-  try {
-    writeFileSync(temp, source, { flag: "wx" })
-    renameSync(temp, path)
-  } finally { rmSync(temp, { force: true }) }
+  writeSafely(path, source)
 }
 
 export function saveFlow(root: string, name: string, body: Record<string, unknown>): Reply {

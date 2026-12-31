@@ -1,6 +1,7 @@
 // Files that a service sent back, kept where `artifacts` keeps its files, so they are listed, served and copied like them.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { extname, join } from "node:path"
+import { writeSafely } from "../../disk/write.ts"
 import { maskBytes } from "../../connect/mask.ts"
 import { isObject } from "../../def/expr-eval.ts"
 import type { Artifact, Json } from "../../types.ts"
@@ -22,9 +23,8 @@ export function namedFile(disposition: string | null): string | undefined {
 export function keepFile(at: Place, name: string, type: string, bytes: Buffer): Kept {
   const folder = `files/${at.node.id}/${at.index === undefined ? at.visit : `${at.visit}.${at.index}`}`
   const path = `${folder}/${name}`
-  mkdirSync(join(runDir(at.root, at.run), folder), { recursive: true })
   const content = maskBytes(bytes)
-  writeFileSync(join(runDir(at.root, at.run), path), content)
+  writeSafely(join(runDir(at.root, at.run), path), content)
   const known = mimeOf(name)
   const artifact: Artifact = { name, path, size: content.length, type: known === "application/octet-stream" ? type : known, visit: at.visit, ...(at.index === undefined ? {} : { index: at.index }) }
   return { value: { name, path, size: content.length, type }, artifact }

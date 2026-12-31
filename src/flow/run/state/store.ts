@@ -1,6 +1,7 @@
 // What a flow keeps between runs: .flows/state/flows/<flow>.json. Only the host writes it, one write at a time.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
+import { writeSafely } from "../../disk/write.ts"
 import type { Json } from "../../types.ts"
 
 export const DONE_MAX = 5000
@@ -26,11 +27,7 @@ export function readKept(root: string, flow: string): Kept {
 }
 
 function write(root: string, flow: string, kept: Kept) {
-  const path = file(root, flow)
-  mkdirSync(join(path, ".."), { recursive: true })
-  const temp = `${path}.${process.pid}.tmp`
-  writeFileSync(temp, JSON.stringify(kept, null, 2))
-  renameSync(temp, path)
+  writeSafely(file(root, flow), JSON.stringify(kept, null, 2))
 }
 
 export function saveValues(root: string, flow: string, values: Record<string, Json>) {

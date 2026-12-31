@@ -1,7 +1,8 @@
 // The paired phones, under .flows/state/phone/: agents and scripts can neither read nor change it. It holds hashes and public keys, and the key that signs notifications.
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto"
-import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
+import { writeSafely } from "../disk/write.ts"
 import { acquireLock, LockHeld } from "../../lock.ts"
 import { phoneDir } from "./place.ts"
 import { generatePairCode, normalizePairCode } from "../../web/remote/pairing.ts"
@@ -78,9 +79,7 @@ export function changePhones<T>(root: string, change: (state: PhoneState) => T):
   try {
     const state = readPhones(root)
     const result = change(state)
-    const temp = `${fileOf(root)}.${process.pid}.tmp`
-    writeFileSync(temp, JSON.stringify(state, null, 2), { mode: 0o600 })
-    renameSync(temp, fileOf(root))
+    writeSafely(fileOf(root), JSON.stringify(state, null, 2), { mode: 0o600 })
     return result
   } finally { lock.release() }
 }

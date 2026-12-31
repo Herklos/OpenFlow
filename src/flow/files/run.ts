@@ -1,9 +1,10 @@
 // `file` nodes. The host runs them itself, at once. What an append or a move is about to do is noted in the node's
 // folder first, so that a node run again after a crash does not do it twice.
 import { isUtf8 } from "node:buffer"
-import { createHash, randomBytes } from "node:crypto"
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync } from "node:fs"
 import { basename, dirname, join, relative, sep } from "node:path"
+import { writeSafely } from "../disk/write.ts"
 import { filesToSend } from "../attach/send.ts"
 import { isObject } from "../def/expr-eval.ts"
 import { evaluate, renderTemplate, validateOutput } from "../def/index.ts"
@@ -56,12 +57,7 @@ export function read(path: string, name: string): string {
 
 /** Written beside the target and renamed over it: a reader never sees half a file. */
 export function replace(path: string, text: string | Buffer) {
-  mkdirSync(dirname(path), { recursive: true })
-  const temp = join(dirname(path), `.${randomBytes(6).toString("hex")}.tmp`)
-  try {
-    writeFileSync(temp, text, { flag: "wx", mode: existsSync(path) ? statSync(path).mode : 0o666 })
-    renameSync(temp, path)
-  } finally { rmSync(temp, { force: true }) }
+  writeSafely(path, text, { mode: existsSync(path) ? statSync(path).mode : 0o666 })
 }
 
 const markerPath = (job: FileJob, visit: number) => join(nodeDir(job.root, job.run, job.node.id, visit, job.index), "file.json")

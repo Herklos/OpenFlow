@@ -1,5 +1,6 @@
 // The history of a record: .flows/records/<kind>/<id>.log.jsonl, one JSON line per entry, only ever appended to.
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readSync, writeSync } from "node:fs"
+import { settle } from "../disk/write.ts"
 import { isObject, equal } from "../def/expr-eval.ts"
 import type { Json } from "../types.ts"
 import type { Source } from "./format.ts"
@@ -43,6 +44,7 @@ export function appendLog(root: string, kind: string, id: string, entry: LogEntr
     const torn = size > 0 && readSync(fd, last, 0, 1, size - 1) === 1 && last[0] !== 10
     const data = Buffer.from(torn ? `\n${line}` : line)
     if (writeSync(fd, data) !== data.length) throw new Error(`${logFile(kind, id)} was not written whole`)
+    settle(fd)
   } finally {
     closeSync(fd)
   }

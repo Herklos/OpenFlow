@@ -1,7 +1,7 @@
 // Changing records. The caller holds .flows/.lock, so ids are not taken twice and no update is lost.
-import { randomBytes } from "node:crypto"
-import { linkSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { rmSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { writeSafely } from "../disk/write.ts"
 import { didYouMean } from "../def/check.ts"
 import { equal } from "../def/expr-eval.ts"
 import { add as sumOf } from "../def/functions/add.ts"
@@ -89,19 +89,7 @@ function asGiven(writer: Writer, def: KindDef, values: Values): Values {
 /** Written beside the target first, so a reader never sees half a file. */
 export function publishFile(path: string, text: string, replace: boolean): boolean {
   if (Buffer.byteLength(text) > MAX_RECORD_BYTES) throw bad("the record would be larger than 1 MB")
-  mkdirSync(dirname(path), { recursive: true })
-  const temp = join(dirname(path), `.${randomBytes(6).toString("hex")}.tmp`)
-  writeFileSync(temp, text, { flag: "wx" })
-  try {
-    if (replace) renameSync(temp, path)
-    else linkSync(temp, path)
-    return true
-  } catch (error) {
-    if (!replace && (error as NodeJS.ErrnoException).code === "EEXIST") return false
-    throw error
-  } finally {
-    rmSync(temp, { force: true })
-  }
+  return writeSafely(path, text, { replace })
 }
 
 /** After the record, so a crash loses an entry and never a change. A log that cannot be written does not undo it. */
