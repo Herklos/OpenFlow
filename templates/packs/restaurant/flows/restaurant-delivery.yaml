@@ -29,9 +29,9 @@ nodes:
     add: { quantity: "{{ nodes.ask.output.choice == 'arrived' ? nodes.ask.output.fields.came : null }}" }
     fields:
       status: stocked
-      ordered: "{{ null }}"
-      asked_on: "{{ null }}"
-      chased_on: "{{ null }}"
+      ordered: ""
+      asked_on: ""
+      chased_on: ""
 edges:
   - stock -> ask -> again
   - { from: again, to: later, when: "output && nodes.ask.output.choice == 'later'" }

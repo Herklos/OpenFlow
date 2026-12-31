@@ -3,12 +3,12 @@ cases:
   - name: a late delivery arrives and is added
     now: 2027-03-09T07:00
     inputs: { item: KSTK-1 }
-    records: { kitchen-stock: [ { title: Flour, quantity: 2, lowest: 5, status: on-order, ordered: 20, ordered_on: "2027-03-01" } ] }
+    records: { kitchen-stock: [ { title: Flour, quantity: 2, lowest: 5, status: on-order, ordered: 20, ordered_on: "2027-03-01", asked_on: "2027-03-01", chased_on: "2027-03-08" } ] }
     nodes:
       ask: { choice: arrived, fields: { came: 18 } }
     expect:
       path: [stock, ask, again, receive]
-      records: { kitchen-stock: [ { id: KSTK-1, status: stocked, quantity: 20 } ] }
+      records: { kitchen-stock: [ { id: KSTK-1, status: stocked, quantity: 20, ordered: null, asked_on: null, chased_on: null } ] }
   - name: an order that will not come puts it back to be ordered
     now: 2027-03-09T07:00
     inputs: { item: KSTK-1 }
