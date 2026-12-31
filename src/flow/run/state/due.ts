@@ -70,5 +70,7 @@ export const isLate = (request: HumanRequest, now = Date.now()) => !!request.due
 export function askedLine(request: HumanRequest, now = Date.now()): string {
   const due = request.due ? `due ${timeText(new Date(request.due)).slice(0, 16).replace("T", " ")}${isLate(request, now) ? " (late)" : ""}` : ""
   const then = request.on_due ? `then ${request.on_due}` : ""
-  return [request.assignee ? `for ${request.assignee}` : "", request.except ? `not ${request.except}` : "", due, due ? then : ""].filter(Boolean).join(", ")
+  // "owner" is no name of `people`, so it keeps nobody out; a value that was empty leaves a comma.
+  const kept = [...new Set((request.except ?? "").split(",").map((name) => name.trim()))].filter((name) => name && name !== "owner")
+  return [request.assignee ? `for ${request.assignee}` : "", kept.length ? `not ${kept.join(", ")}` : "", due, due ? then : ""].filter(Boolean).join(", ")
 }

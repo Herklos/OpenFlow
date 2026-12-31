@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { CALENDAR } from "../../../src/flow/calendar/work.ts"
-import { asked, upTo } from "../../../src/flow/run/state/due.ts"
+import { asked, askedLine, upTo } from "../../../src/flow/run/state/due.ts"
 import { ZONE } from "../../../src/flow/time/zone.ts"
 import { readEvents } from "../../../src/flow/run/index.ts"
 import { project, send, start } from "../run/helpers.ts"
@@ -90,4 +90,11 @@ test("`4wh` is pinned to the run, for a due date, a reminder and `up_to`, over a
   assert.equal(request.due, "2026-03-10T10:00:00.000Z")
   assert.equal(request.remind, "2026-03-06T16:00:00.000Z")
   assert.equal(upTo({ up_to: "2wh" } as never, scope, new Date("2026-03-07T09:00:00Z")), "2026-03-10T10:00:00.000Z")
+})
+
+test("the line of a question names those it keeps out, and not the owner or an empty name", () => {
+  const line = (except: string) => askedLine({ prompt: "ok?", options: [], fields: {}, since: "2026-01-01T00:00:00Z", kind: "human", except })
+  assert.equal(line("ana, "), "not ana")
+  assert.equal(line("ana, ana, ben"), "not ana, ben")
+  assert.equal(line("owner, "), "")
 })

@@ -12,7 +12,7 @@ nodes:
     due: 4h
     on_due: keep
     prompt: |
-      An alert opened {{ inputs.incident }}: {{ nodes.get.output.title }} {{ nodes.get.output.fields.source }}
+      An alert opened {{ inputs.incident }}: {{ nodes.get.output.title }}{{ nodes.get.output.fields.source && !contains(lower(nodes.get.output.title), lower(nodes.get.output.fields.source)) ? ' (' + nodes.get.output.fields.source + ')' : '' }}
       {{ nodes.get.output.body }}
 
       It is {{ nodes.get.output.fields.severity }}, alerts so far: {{ nodes.get.output.fields.seen }}. How bad is it? sev1: down or data exposed; sev2: a main function broken; sev3: degraded, there is a way round; sev4: minor. If personal data may be exposed, tell whoever handles data protection now: legal deadlines can be short.
