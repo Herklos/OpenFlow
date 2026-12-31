@@ -33,20 +33,21 @@ describe("the built-in packs", { concurrency: availableParallelism() }, () => {
     })
   }
 
-  test("they sit beside the software templates, and a mock run reaches its question", (t) => {
+  // Not `p.cli`: that holds the event loop for as long as it takes to add every pack, and the tests beside this one run out of time.
+  test("they sit beside the software templates, and a mock run reaches its question", async (t) => {
     const p = project(t)
-    assert.equal(p.cli("init", "--provider", "mock").code, 0)
+    assert.equal((await p.start("init", "--provider", "mock")).code, 0)
     for (const name of names) {
-      const added = p.cli("add", name, "--yes")
+      const added = await p.start("add", name, "--yes")
       assert.equal(added.code, 0, added.out + added.err)
     }
-    const valid = p.cli("validate")
+    const valid = await p.start("validate")
     assert.equal(valid.code, 0, valid.out)
     p.write("inbox/invoices/a.txt", "an invoice")
     for (const args of [["invoice-intake", "path=inbox/invoices/a.txt"], ["ticket-triage", "message=help"]]) {
-      const run = p.cli("run", ...args)
+      const run = await p.start("run", ...args)
       assert.equal(run.code, 3, run.out + run.err)
     }
-    assert.equal(p.cli("run", "monthly-summary").code, 0)
+    assert.equal((await p.start("run", "monthly-summary")).code, 0)
   })
 })
