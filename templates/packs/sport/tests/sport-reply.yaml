@@ -1,0 +1,24 @@
+version: 1
+cases:
+  - name: kept, and one of the squad is lost
+    inputs: { match: MTCH-1, text: "Lena can not, Eva can" }
+    records:
+      sport-team: [ { title: Women 1, least: 2, most: 3 } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1, licence_until: "2028-06-30" }, { name: Maja Lind, team: TEAM-1, status: paused }, { name: Ida Moe, team: TEAM-1, licence_until: "2027-09-03" }, { name: Nora Berg }, { name: Eva Dahl, team: TEAM-1 } ]
+      sport-match: [ { title: Women 1 - Harbour, status: picked, team: TEAM-1, at: "2027-09-04T15:00", squad: [PLYR-1] } ]
+      sport-answer: [ { title: a, match: MTCH-1, player: PLYR-1, of: "MTCH-1 PLYR-1", status: "yes" }, { title: b, match: MTCH-1, player: PLYR-5, of: "MTCH-1 PLYR-5" } ]
+    nodes:
+      read: { output: { answers: [ { player: PLYR-1, answer: "no" }, { player: PLYR-5, answer: "yes" } ] } }
+      check: { choice: keep, fields: { answers: [ { player: PLYR-1, answer: "no", note: "" }, { player: PLYR-5, answer: "yes", note: late }, { player: PLYR-9, answer: "yes", note: "" } ] } }
+    expect:
+      path: [match, answers, players, read, check, keep, gone, lost]
+      outputs: { kept: 2 }
+      records: { sport-answer: [ { id: SANS-1, status: "no" }, { id: SANS-2, status: "yes", note: late } ] }
+  - name: nothing is kept
+    inputs: { match: MTCH-1, text: hello }
+    records:
+      sport-team: [ { title: Women 1, least: 2, most: 3 } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1, licence_until: "2028-06-30" }, { name: Maja Lind, team: TEAM-1, status: paused }, { name: Ida Moe, team: TEAM-1, licence_until: "2027-09-03" }, { name: Nora Berg }, { name: Eva Dahl, team: TEAM-1 } ]
+      sport-match: [ { title: a, status: asked, team: TEAM-1, at: "2027-09-04T15:00" } ]
+      sport-answer: []
+    expect: { skipped: [keep, lost] }

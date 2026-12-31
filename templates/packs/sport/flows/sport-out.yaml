@@ -1,0 +1,32 @@
+version: 1
+title: A player must not play
+description: Take a player out until somebody clears them, also out of the squads that are picked. Those matches ask for a squad again. Write no diagnosis here.
+inputs:
+  player: { type: string, title: Player, kind: sport-player, when: "record.status != 'left'", required: true }
+  why: { type: string, title: Why, enum: [injury, head injury, suspension, other], required: true }
+  until: { type: string, title: Ask me again on, format: date, description: Empty is in a week }
+nodes:
+  # A suspension does not hide an injury to the head.
+  player: { type: record, action: get, kind: sport-player, record: "{{ inputs.player }}", required: true }
+  pause:
+    type: record
+    action: update
+    kind: sport-player
+    record: "{{ inputs.player }}"
+    fields:
+      status: paused
+      why: "{{ nodes.player.output.status == 'paused' && nodes.player.output.fields.why == 'head injury' ? 'head injury' : inputs.why }}"
+      pause_until: "{{ or(inputs.until, add_days(today(), 7)) }}"
+  matches: { type: record, action: find, kind: sport-match, where: "record.status == 'picked' && record.at >= slice(now(), 0, 16) && inputs.player in or(record.squad, [])", limit: 100 }
+  free:
+    type: record
+    action: update
+    kind: sport-match
+    for_each: { items: nodes.matches.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { status: asked, squad: "{{ difference(item.fields.squad, [inputs.player]) }}" }
+edges:
+  - player -> pause -> matches
+  - { from: matches, to: free, when: "len(output) > 0" }
+outputs:
+  matches: len(nodes.matches.output)

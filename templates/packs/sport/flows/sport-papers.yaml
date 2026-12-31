@@ -1,0 +1,26 @@
+version: 1
+title: Licences, and players who come back
+description: Each morning, ask about players whose day to come back is here, and about licences that run out within a month, once for each date.
+inputs:
+  days: { type: number, title: Days ahead for licences, default: 30, min: 1 }
+triggers:
+  # A question nobody has answered yet does not hold back the next day; `once` leaves it out there.
+  - { type: schedule, cron: "0 8 * * *", while_waiting: start }
+nodes:
+  licences: { type: record, action: find, kind: sport-player, where: "record.status != 'left' && record.licence_until && record.licence_until <= add_days(today(), inputs.days)", sort: licence_until, limit: 2000 }
+  licence:
+    type: flow
+    flow: sport-licence
+    for_each: { items: nodes.licences.output, once: "item.id + ' ' + item.fields.licence_until", max_parallel: 100, on_error: continue }
+    inputs: { player: "{{ item.id }}", until: "{{ item.fields.licence_until }}" }
+  paused: { type: record, action: find, kind: sport-player, where: "record.status == 'paused' && (!record.pause_until || record.pause_until <= today())", sort: pause_until, limit: 500 }
+  back:
+    type: flow
+    flow: sport-return
+    for_each: { items: nodes.paused.output, once: "item.id + ' ' + or(item.fields.pause_until, slice(today(), 0, 7))", max_parallel: 100, on_error: continue }
+    inputs: { player: "{{ item.id }}" }
+edges:
+  - { from: licences, to: licence, when: "len(output) > 0" }
+  - { from: paused, to: back, when: "len(output) > 0" }
+outputs:
+  found: len(nodes.licences.output) + len(nodes.paused.output)

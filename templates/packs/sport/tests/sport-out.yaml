@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: out of the squad that is picked
+    now: 2027-09-02T12:00
+    inputs: { player: PLYR-1, why: injury, until: "2027-10-01" }
+    records:
+      sport-team: [ { title: Women 1, least: 2, most: 3 } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1, licence_until: "2028-06-30" }, { name: Maja Lind, team: TEAM-1, status: paused }, { name: Ida Moe, team: TEAM-1, licence_until: "2027-09-03" }, { name: Nora Berg }, { name: Eva Dahl, team: TEAM-1 } ]
+      sport-match: [ { title: a, status: picked, team: TEAM-1, at: "2027-09-04T15:00", squad: [PLYR-1, PLYR-5] }, { title: over, status: picked, team: TEAM-1, at: "2027-08-04T15:00", squad: [PLYR-1] } ]
+    expect:
+      records:
+        sport-player: [ { id: PLYR-1, status: paused, why: injury, pause_until: "2027-10-01" } ]
+        sport-match: [ { id: MTCH-1, status: asked, squad: [PLYR-5] }, { id: MTCH-2, status: picked } ]
+  - name: a suspension does not hide a head injury
+    inputs: { player: PLYR-1, why: suspension }
+    records:
+      sport-player: [ { name: Lena Voss, status: paused, why: head injury } ]
+      sport-match: []
+    expect:
+      skipped: [free]
+      records: { sport-player: [ { id: PLYR-1, why: head injury } ] }

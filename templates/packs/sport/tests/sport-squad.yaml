@@ -1,0 +1,36 @@
+version: 1
+cases:
+  - name: who must not play and who has no licence is refused, too many and too few are asked about
+    inputs: { match: MTCH-1 }
+    records:
+      sport-team: [ { title: Women 1, least: 2, most: 3 } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1, licence_until: "2028-06-30" }, { name: Maja Lind, team: TEAM-1, status: paused }, { name: Ida Moe, team: TEAM-1, licence_until: "2027-09-03" }, { name: Nora Berg }, { name: Eva Dahl, team: TEAM-1 } ]
+      sport-match: [ { title: Women 1 - Harbour, status: asked, team: TEAM-1, at: "2027-09-04T15:00" } ]
+      sport-answer: [ { title: a, match: MTCH-1, player: PLYR-1, status: "yes" }, { title: b, match: MTCH-1, player: PLYR-5, status: open } ]
+    nodes:
+      ask: [ { choice: pick, fields: { squad: "PLYR-1, PLYR-2" } }, { choice: pick, fields: { squad: "PLYR-1, PLYR-3" } }, { choice: pick, fields: { squad: "PLYR-1,PLYR-4,PLYR-5,PLYR-6" } }, { choice: pick, fields: { squad: plyr-1 } }, { choice: pick, fields: { squad: "plyr-1; PLYR-4" } } ]
+      few: { choice: again }
+    expect:
+      visits: { ask: 5, few: 1, save: 1 }
+      outputs: { sheet: out/sport/MTCH-1.md }
+      records: { sport-match: [ { id: MTCH-1, status: picked, squad: [PLYR-1, PLYR-4] } ] }
+  - name: played with too few
+    inputs: { match: MTCH-1 }
+    records:
+      sport-team: [ { title: Women 1, least: 2, most: 3 } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1, licence_until: "2028-06-30" }, { name: Maja Lind, team: TEAM-1, status: paused }, { name: Ida Moe, team: TEAM-1, licence_until: "2027-09-03" }, { name: Nora Berg }, { name: Eva Dahl, team: TEAM-1 } ]
+      sport-match: [ { title: Women 1 - Harbour, status: asked, team: TEAM-1, at: "2027-09-04T15:00" } ]
+      sport-answer: [ { title: a, match: MTCH-1, player: PLYR-1, status: "yes" }, { title: b, match: MTCH-1, player: PLYR-5, status: open } ]
+    nodes: { ask: { choice: pick, fields: { squad: PLYR-1 } }, few: { choice: keep } }
+    expect: { records: { sport-match: [ { id: MTCH-1, status: picked, squad: [PLYR-1] } ] } }
+  - name: no match
+    inputs: { match: MTCH-1 }
+    records:
+      sport-team: [ { title: Women 1, least: 2, most: 3 } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1, licence_until: "2028-06-30" }, { name: Maja Lind, team: TEAM-1, status: paused }, { name: Ida Moe, team: TEAM-1, licence_until: "2027-09-03" }, { name: Nora Berg }, { name: Eva Dahl, team: TEAM-1 } ]
+      sport-match: [ { title: Women 1 - Harbour, status: asked, team: TEAM-1, at: "2027-09-04T15:00" } ]
+      sport-answer: [ { title: a, match: MTCH-1, player: PLYR-1, status: "yes" }, { title: b, match: MTCH-1, player: PLYR-5, status: open } ]
+    nodes: { ask: { choice: cancel, fields: { reason: The pitch is under water } } }
+    expect:
+      skipped: [save, sheet]
+      records: { sport-match: [ { id: MTCH-1, status: cancelled, reason: The pitch is under water } ] }

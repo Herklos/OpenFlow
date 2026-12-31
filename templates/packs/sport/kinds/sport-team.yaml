@@ -1,0 +1,12 @@
+# openflow record new sport-team title="Women 1" coach="Coach name, phone" least=11 most=18
+version: 1
+title: Teams
+prefix: TEAM
+statuses:
+  - { id: active }
+  - { id: ended, done: true }
+fields:
+  coach: { type: string, title: Coach and how to reach them, personal: true }
+  least: { type: number, title: Players needed, min: 1 }
+  most: { type: number, title: Players allowed on the sheet, min: 1 }
+  group: { type: string, title: Where the team is written to }

@@ -1,0 +1,21 @@
+version: 1
+cases:
+  - name: every player who may play gets an open answer
+    inputs: { match: MTCH-1 }
+    records:
+      sport-team: [ { title: Women 1 } ]
+      sport-match: [ { title: Women 1 - Harbour, status: planned, team: TEAM-1, at: "2027-09-04T15:00" } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1 }, { name: Maja Lind, team: TEAM-1, status: paused }, { name: Ida Moe, team: TEAM-1 } ]
+      sport-answer: [ { title: before it was moved, status: "yes", match: MTCH-1, player: PLYR-1, note: late, of: "MTCH-1 PLYR-1" } ]
+    nodes: { ask: { choice: sent } }
+    expect:
+      path: [match, team, players, ask, now, open, asked]
+      records:
+        sport-match: [ { id: MTCH-1, status: asked } ]
+        sport-answer: [ { id: SANS-1, status: open, player: PLYR-1, note: "" }, { id: SANS-2, status: open, player: PLYR-3 } ]
+  - name: not yet
+    inputs: { match: MTCH-1 }
+    records: { sport-team: [ { title: Women 1 } ], sport-match: [ { title: a, team: TEAM-1, at: "2027-09-04T15:00" } ], sport-player: [], sport-answer: [] }
+    expect:
+      skipped: [now, open, asked]
+      records: { sport-match: [ { id: MTCH-1, status: planned } ] }

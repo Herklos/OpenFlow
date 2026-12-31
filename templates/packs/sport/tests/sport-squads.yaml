@@ -1,0 +1,13 @@
+version: 1
+cases:
+  - name: asked, and soon
+    now: 2027-09-02T10:00
+    records:
+      sport-team: [ { title: Women 1 } ]
+      sport-match: [ { title: a, status: asked, team: TEAM-1, at: "2027-09-04T15:00" }, { title: b, status: planned, team: TEAM-1, at: "2027-09-04T15:00" }, { title: c, status: asked, team: TEAM-1, at: "2027-09-14T15:00" } ]
+    expect:
+      path: [matches, each]
+      outputs: { matches: 1 }
+  - name: none
+    records: { sport-match: [] }
+    expect: { skipped: [each] }

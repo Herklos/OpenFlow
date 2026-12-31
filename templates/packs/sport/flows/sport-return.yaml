@@ -1,0 +1,38 @@
+version: 1
+title: May this player play again
+description: Ask whether a player who must not play is cleared, and by whom. Until then no squad takes them.
+inputs:
+  player: { type: string, title: Player, kind: sport-player, when: "record.status == 'paused'", required: true }
+one_at_a_time: { key: "{{ inputs.player }}", else: skip }
+nodes:
+  player: { type: record, action: get, kind: sport-player, record: "{{ inputs.player }}", required: true }
+  ask:
+    type: human
+    prompt: |
+      {{ nodes.player.output.title }} must not play: {{ or(nodes.player.output.fields.why, 'no reason on the record') }}. {{ or(nodes.player.output.fields.contact, 'No number on the record') }}
+      {{ nodes.player.output.fields.why == 'head injury' ? 'A HEAD INJURY. Feeling well is not enough: keep to the waiting time and the medical clearance your federation asks for.' : '' }}
+    fields:
+      cleared_by: { type: string, title: "Who cleared them, and what you saw (no diagnosis)", personal: true }
+      until: { type: string, title: Ask me again on, format: date, default: "{{ add_days(today(), 7) }}" }
+    options:
+      - { id: play, label: "Cleared: may play", requires: [cleared_by] }
+      - { id: longer, label: "Not yet: ask me on that day", requires: [until], recommended: true }
+      - { id: left, label: Has left the team }
+  # A player who was hurt again, or cleared by somebody else, while this was open is left as they are.
+  now: { type: record, action: get, kind: sport-player, record: "{{ inputs.player }}", required: true }
+  save:
+    type: record
+    action: update
+    kind: sport-player
+    record: "{{ inputs.player }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'play' ? 'available' : nodes.ask.output.choice == 'left' ? 'left' : null }}"
+      why: "{{ nodes.ask.output.choice == 'longer' ? null : '' }}"
+      pause_until: "{{ nodes.ask.output.choice == 'longer' ? nodes.ask.output.fields.until : '' }}"
+  note: { type: record, action: note, kind: sport-player, record: "{{ inputs.player }}", text: "Cleared after {{ or(nodes.player.output.fields.why, 'a pause') }}: {{ nodes.ask.output.fields.cleared_by }}" }
+edges:
+  - player -> ask -> now
+  - { from: now, to: save, when: "output.status == 'paused' && output.fields.why == nodes.player.output.fields.why && output.fields.pause_until == nodes.player.output.fields.pause_until" }
+  - { from: save, to: note, when: "nodes.ask.output.choice == 'play'" }
+outputs:
+  choice: nodes.ask.output.choice

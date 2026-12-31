@@ -1,0 +1,27 @@
+version: 1
+cases:
+  - name: new, moved, played and unknown
+    inputs: { file: inbox/sport/autumn.csv }
+    records:
+      sport-team: [ { title: Women 1 } ]
+      sport-player: [ { name: Lena Voss, team: TEAM-1 } ]
+      sport-match:
+        - { title: old, status: picked, team: TEAM-1, at: "2027-09-04T15:00", ref: "101", squad: [PLYR-1] }
+        - { title: done, status: played, team: TEAM-1, at: "2027-08-01T15:00", ref: "100", score: "1:0" }
+        - { title: same, status: asked, team: TEAM-1, at: "2027-09-18T15:00", ref: "103" }
+    nodes:
+      rows: { output: [ { ref: "101", team: TEAM-1, at: "2027-09-05T11:00", opponent: Harbour, place: Hill, home: false }, { ref: "102", team: TEAM-1, at: "2027-09-11T15:00", opponent: Mill, place: Home, home: true }, { ref: "100", team: TEAM-1, at: "2027-08-01T16:00", opponent: Lake, place: x, home: true }, { ref: "103", team: TEAM-1, at: "2027-09-18T15:00", opponent: Lake, place: New hall, home: true }, { ref: "104", team: TEAM-9, at: "2027-09-18T15:00", opponent: Lake, place: x, home: true } ] }
+      check: { choice: take, fields: { matches: [ { ref: "101", team: TEAM-1, at: "2027-09-05T11:00", opponent: Harbour, place: Hill, home: false }, { ref: "102", team: TEAM-1, at: "2027-09-11T15:00", opponent: Mill, place: Home, home: true }, { ref: "100", team: TEAM-1, at: "2027-08-01T16:00", opponent: Lake, place: x, home: true }, { ref: "103", team: TEAM-1, at: "2027-09-18T15:00", opponent: Lake, place: New hall, home: true }, { ref: "104", team: TEAM-9, at: "2027-09-18T15:00", opponent: Lake, place: x, home: true } ] } }
+    expect:
+      outputs: { matches: 4 }
+      records:
+        sport-match:
+          - { id: MTCH-1, status: planned, title: Women 1 - Harbour, at: "2027-09-05T11:00", squad: [] }
+          - { id: MTCH-2, status: played, score: "1:0" }
+          - { id: MTCH-3, status: asked, place: New hall }
+          - { id: MTCH-4, status: planned, ref: "102", home: true }
+  - name: nothing is taken
+    inputs: { file: inbox/sport/autumn.csv }
+    records: { sport-team: [], sport-match: [] }
+    nodes: { rows: { output: [] } }
+    expect: { skipped: [save] }

@@ -1,0 +1,48 @@
+version: 1
+title: Ask who can play
+description: Shows a message for the players of one match. You send it, and each player gets an open answer.
+inputs:
+  match: { type: string, title: Match, kind: sport-match, when: "record.status == 'planned'", required: true }
+one_at_a_time: { key: "{{ inputs.match }}", else: skip }
+nodes:
+  match: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
+  team: { type: record, action: get, kind: sport-team, record: "{{ nodes.match.output.fields.team }}", required: true }
+  players: { type: record, action: find, kind: sport-player, where: "record.team == nodes.team.output.id && record.status != 'left'", sort: name, limit: 200 }
+  ask:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.match.output.title }}, {{ format_date(nodes.match.output.fields.at, 'EEEE d MMMM [at] HH:mm') }}, {{ or(nodes.match.output.fields.place, 'no place yet') }}
+      Write to: {{ or(nodes.team.output.fields.group, 'the players below') }}
+
+      {{ or(lines(where(nodes.players.output, 'status', 'available'), '- {title}, {fields.contact|no phone}'), 'No player of this team may play') }}
+
+      Must not play, and is not asked:
+      {{ or(lines(where(nodes.players.output, 'status', 'paused'), '- {title}'), 'nobody') }}
+    fields:
+      message:
+        type: string
+        title: Message
+        format: multiline
+        default: |
+          {{ nodes.match.output.title }}, {{ format_date(nodes.match.output.fields.at, 'EEEE d MMMM [at] HH:mm') }}, {{ or(nodes.match.output.fields.place, 'place to follow') }}. Can you play? Please answer yes or no.
+    options:
+      - { id: sent, label: I sent it }
+      - { id: later, label: "Not yet: ask me tomorrow", recommended: true }
+  # A match that was moved or cancelled meanwhile is left alone.
+  now: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
+  open:
+    type: record
+    action: create
+    kind: sport-answer
+    key: of
+    for_each: { items: "where(nodes.players.output, 'status', 'available')", max_parallel: 1 }
+    fields: { title: "{{ item.title }}, {{ nodes.match.output.title }}", status: open, match: "{{ inputs.match }}", player: "{{ item.id }}", note: "", of: "{{ inputs.match }} {{ item.id }}" }
+  asked: { type: record, action: update, kind: sport-match, record: "{{ inputs.match }}", fields: { status: asked } }
+edges:
+  - match -> team -> players -> ask
+  - { from: ask, to: now, when: "output.choice == 'sent'" }
+  - { from: now, to: open, when: "output.status == 'planned' && output.fields.at == nodes.match.output.fields.at" }
+  - open -> asked
+outputs:
+  choice: nodes.ask.output.choice

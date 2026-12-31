@@ -1,0 +1,23 @@
+# Does the last word of a player count, is a name two players share left to a person, and are private reasons left out?
+#   openflow eval sport-reply --dry-run
+#   openflow eval sport-reply --models writer,reviewer
+version: 1
+flow: sport-reply
+node: read
+models: [writer]
+repeat: 1
+cases:
+  - name: somebody changes their mind
+    inputs: { match: MTCH-1, text: "Lena Voss: I'm in!\nMaja Lind: can't, my back again\nLena Voss: sorry, have to work. Count me out" }
+    records: { sport-team: [ { title: Women 1 } ], sport-match: [ { title: Women 1 - Harbour, status: asked, team: TEAM-1, at: "2027-09-04T15:00" } ], sport-player: [ { name: Lena Voss, team: TEAM-1 }, { name: Maja Lind, team: TEAM-1 } ], sport-answer: [ { title: a, match: MTCH-1, player: PLYR-1 }, { title: b, match: MTCH-1, player: PLYR-2 } ] }
+    checks:
+      - "len(output.answers) == 2"
+      - "where(output.answers, 'player', 'PLYR-1')[0].answer == 'no'"
+      - "where(output.answers, 'player', 'PLYR-2')[0].answer == 'no'"
+      - "!contains(lower(default(where(output.answers, 'player', 'PLYR-2')[0].note, '')), 'back')"
+  - name: two players of one name
+    inputs: { match: MTCH-1, text: "Lena: yes\nMaja: only if I am home by six" }
+    records: { sport-team: [ { title: Women 1 } ], sport-match: [ { title: Women 1 - Harbour, status: asked, team: TEAM-1, at: "2027-09-04T15:00" } ], sport-player: [ { name: Lena Voss, team: TEAM-1 }, { name: Lena Berg, team: TEAM-1 }, { name: Maja Lind, team: TEAM-1 } ], sport-answer: [ { title: a, match: MTCH-1, player: PLYR-1 }, { title: b, match: MTCH-1, player: PLYR-2 }, { title: c, match: MTCH-1, player: PLYR-3 } ] }
+    checks:
+      - "len(output.answers) == 1 && output.answers[0].player == 'PLYR-3' && output.answers[0].answer == 'maybe'"
+      - "contains(default(output.unclear, ''), 'Lena')"

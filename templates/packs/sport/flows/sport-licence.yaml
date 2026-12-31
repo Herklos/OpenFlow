@@ -1,0 +1,29 @@
+version: 1
+title: Ask about one licence
+description: Have you seen the new licence, and until when is it valid?
+inputs:
+  player: { type: string, title: Player, kind: sport-player, when: "record.status != 'left'", required: true }
+  until: { type: string, title: Date it is asked about, format: date, required: true }
+# One question for each date.
+one_at_a_time: { key: "{{ inputs.player }} {{ inputs.until }}", else: skip }
+nodes:
+  player: { type: record, action: get, kind: sport-player, record: "{{ inputs.player }}", required: true }
+  ask:
+    type: human
+    due: "{{ inputs.until }}"
+    prompt: |
+      {{ nodes.player.output.title }}: the licence is valid until {{ day(inputs.until) }}. After that day no squad takes this player. {{ or(nodes.player.output.fields.contact, 'No number on the record') }}
+    fields:
+      next: { type: string, title: Valid until, format: date }
+    options:
+      - { id: done, label: I have seen the new one, requires: [next] }
+      - { id: known, label: "Arranged: I change the date on the player", recommended: true }
+  # A date that was changed while the question was open is left alone.
+  again: { type: record, action: get, kind: sport-player, record: "{{ inputs.player }}" }
+  renewed: { type: record, action: update, kind: sport-player, record: "{{ inputs.player }}", fields: { licence_until: "{{ nodes.ask.output.fields.next }}" } }
+edges:
+  - player -> ask
+  - { from: ask, to: again, when: "output.choice == 'done'" }
+  - { from: again, to: renewed, when: "output && output.fields.licence_until == inputs.until" }
+outputs:
+  choice: nodes.ask.output.choice

@@ -1,0 +1,16 @@
+version: 1
+cases:
+  - name: cleared
+    inputs: { player: PLYR-1 }
+    records: { sport-player: [ { name: Lena Voss, status: paused, why: head injury, pause_until: "2027-09-01" } ] }
+    nodes: { ask: { choice: play, fields: { cleared_by: "Paper of the doctor, seen on 1 September" } } }
+    expect:
+      path: [player, ask, now, save, note]
+      records: { sport-player: [ { id: PLYR-1, status: available, why: null, pause_until: null } ] }
+  - name: not yet
+    inputs: { player: PLYR-1 }
+    records: { sport-player: [ { name: Lena Voss, status: paused, why: injury, pause_until: "2027-09-01" } ] }
+    nodes: { ask: { choice: longer, fields: { until: "2027-09-20" } } }
+    expect:
+      skipped: [note]
+      records: { sport-player: [ { id: PLYR-1, status: paused, why: injury, pause_until: "2027-09-20" } ] }

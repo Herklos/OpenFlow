@@ -1,0 +1,63 @@
+version: 1
+title: Result of a match
+description: The score, who was hurt and who is suspended. Those players must not play until somebody clears them.
+inputs:
+  match: { type: string, title: Match, kind: sport-match, when: "record.status != 'played' && record.status != 'cancelled'", required: true }
+one_at_a_time: { key: "{{ inputs.match }}", else: skip }
+nodes:
+  match: { type: record, action: get, kind: sport-match, record: "{{ inputs.match }}", required: true }
+  squad: { type: record, action: find, kind: sport-player, where: "record.id in or(nodes.match.output.fields.squad, [])", sort: name, limit: 200 }
+  ask:
+    type: human
+    due: 1d
+    prompt: |
+      {{ nodes.check.output.unknown ? 'NOT SAVED. No player has the id ' + nodes.check.output.unknown : '' }}
+      {{ nodes.match.output.title }}, {{ format_date(nodes.match.output.fields.at, 'EEEE d MMMM [at] HH:mm') }}. How did it end?
+
+      {{ or(lines(nodes.squad.output, '- {id} {title}'), 'No squad on the record') }}
+    fields:
+      score: { type: string, title: Score }
+      report: { type: string, title: What happened, format: multiline, personal: true }
+      head: { type: string, title: "Hit on the head or dazed, also when in doubt (ids with a comma between)" }
+      hurt: { type: string, title: "Hurt in another way (ids)" }
+      suspended: { type: string, title: "Sent off or suspended (ids)" }
+      at: { type: string, title: New date, format: datetime }
+      reason: { type: string, title: Why it was not played }
+    options:
+      - { id: played, label: It was played, requires: [score] }
+      - { id: moved, label: It is played later, requires: [at] }
+      - { id: cancelled, label: It is not played, requires: [reason] }
+      - { id: later, label: "Not now: ask me tomorrow", recommended: true }
+  ids:
+    type: set
+    values:
+      head: "{{ difference(unique(split(replace(upper(or(nodes.ask.output.fields.head, '')), ' ', ''), ',')), ['']) }}"
+      hurt: "{{ difference(unique(split(replace(upper(or(nodes.ask.output.fields.hurt, '')), ' ', ''), ',')), ['']) }}"
+      suspended: "{{ difference(unique(split(replace(upper(or(nodes.ask.output.fields.suspended, '')), ' ', ''), ',')), ['']) }}"
+  players: { type: record, action: find, kind: sport-player, where: "record.id in concat(nodes.ids.output.head, nodes.ids.output.hurt, nodes.ids.output.suspended)", limit: 200 }
+  check: { type: set, values: { unknown: "{{ join(difference(concat(nodes.ids.output.head, nodes.ids.output.hurt, nodes.ids.output.suspended), pluck(nodes.players.output, 'id')), ', ') }}" } }
+  save:
+    type: record
+    action: update
+    kind: sport-match
+    record: "{{ inputs.match }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'moved' ? 'planned' : nodes.ask.output.choice }}"
+      score: "{{ nodes.ask.output.choice == 'played' ? nodes.ask.output.fields.score : null }}"
+      report: "{{ or(nodes.ask.output.fields.report, null) }}"
+      at: "{{ nodes.ask.output.choice == 'moved' ? nodes.ask.output.fields.at : null }}"
+      squad: "{{ nodes.ask.output.choice == 'moved' ? [] : null }}"
+      reason: "{{ nodes.ask.output.choice == 'cancelled' ? nodes.ask.output.fields.reason : null }}"
+  # One after another, the head last: whoever is named twice stays out for the gravest reason.
+  suspended: { type: flow, flow: sport-out, for_each: { items: nodes.ids.output.suspended, max_parallel: 1 }, inputs: { player: "{{ item }}", why: suspension } }
+  hurt: { type: flow, flow: sport-out, for_each: { items: nodes.ids.output.hurt, max_parallel: 1 }, inputs: { player: "{{ item }}", why: injury } }
+  head: { type: flow, flow: sport-out, for_each: { items: nodes.ids.output.head, max_parallel: 1 }, inputs: { player: "{{ item }}", why: head injury } }
+edges:
+  - match -> squad -> ask
+  - { from: ask, to: ids, when: "output.choice != 'later'" }
+  - ids -> players -> check
+  - { from: check, to: ask, when: output.unknown, loop: { max: 20 } }
+  - { from: check, to: save, when: "!output.unknown" }
+  - save -> suspended -> hurt -> head
+outputs:
+  choice: nodes.ask.output.choice

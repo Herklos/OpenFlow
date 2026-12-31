@@ -1,0 +1,47 @@
+version: 1
+title: Take in fixtures
+description: Read a CSV from inbox/sport/ with the columns ref, team, at, opponent, place and home. You check the rows. A match already there is changed by its number, and one with a new date is asked about anew.
+inputs:
+  file: { type: string, title: Fixtures CSV, required: true, description: "Such as inbox/sport/autumn.csv. team is a record id such as TEAM-1, at is 2027-09-04T15:00" }
+triggers:
+  - { type: files, paths: ["inbox/sport/*.csv"], inputs: { file: "{{ file.path }}" } }
+nodes:
+  rows: { type: file, action: read, path: "{{ inputs.file }}", format: csv, columns: { ref: string, team: string, at: datetime, opponent: string, place: string, home: boolean } }
+  teams: { type: record, action: find, kind: sport-team, where: "record.status == 'active'", limit: 500 }
+  have: { type: record, action: find, kind: sport-match, where: "record.ref && record.ref in pluck(nodes.rows.output, 'ref')", limit: 2000 }
+  check:
+    type: human
+    prompt: |
+      {{ inputs.file }}: {{ len(nodes.rows.output) }} matches, {{ len(nodes.have.output) }} of them are there already and will be changed.
+      {{ len(difference(unique(pluck(nodes.rows.output, 'team')), pluck(nodes.teams.output, 'id'))) ? 'NO SUCH TEAM, these rows are left out: ' + join(difference(unique(pluck(nodes.rows.output, 'team')), pluck(nodes.teams.output, 'id')), ', ') : '' }}
+      A row without a number (ref) or a time is left out too.
+
+      Teams:
+      {{ or(lines(nodes.teams.output, '- {id} {title}'), 'none on record') }}
+    fields:
+      matches: { type: table, title: Matches, columns: { ref: string, team: string, at: datetime, opponent: string, place: string, home: boolean }, default: "{{ nodes.rows.output }}" }
+    options:
+      - { id: take, label: Take these in, requires: [matches] }
+      - { id: drop, label: Change nothing, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: sport-match
+    key: ref
+    for_each: { items: nodes.check.output.fields.matches, max_parallel: 1, when: "item.ref && item.at && item.team in pluck(nodes.teams.output, 'id')" }
+    fields:
+      title: "{{ where(nodes.teams.output, 'id', item.team)[0].title }} - {{ or(item.opponent, '?') }}"
+      # A new date, or a new match: the players are asked for that day. A match that was played stays as it is.
+      status: "{{ where(nodes.have.output, 'fields.ref', item.ref)[0].status == 'played' || where(nodes.have.output, 'fields.ref', item.ref)[0].fields.at == item.at ? null : 'planned' }}"
+      squad: "{{ where(nodes.have.output, 'fields.ref', item.ref)[0].status == 'played' || where(nodes.have.output, 'fields.ref', item.ref)[0].fields.at == item.at ? null : [] }}"
+      team: "{{ item.team }}"
+      opponent: "{{ item.opponent }}"
+      at: "{{ item.at }}"
+      place: "{{ item.place }}"
+      home: "{{ item.home }}"
+      ref: "{{ item.ref }}"
+edges:
+  - rows -> teams -> have -> check
+  - { from: check, to: save, when: "output.choice == 'take'" }
+outputs:
+  matches: count(nodes.save.output, 'kind', 'sport-match')
