@@ -1,0 +1,30 @@
+version: 1
+cases:
+  - name: a risk that grew keeps its owner and gets a new day
+    inputs: { risk: RISK-1 }
+    records: { project: [ { title: Roof } ], project-risk: [ { title: Rain, project: PROJ-1, likelihood: low, effect: high, owner: Bo, look_on: "2027-03-01" } ] }
+    nodes: { ask: { choice: open, fields: { likelihood: high, look_on: 2027-03-15 } } }
+    expect:
+      path: [risk, project, ask, again, update]
+      records: { project-risk: [ { id: RISK-1, status: open, likelihood: high, effect: high, owner: Bo, look_on: 2027-03-15 } ] }
+  - name: a risk that happened is closed as such
+    inputs: { risk: RISK-1 }
+    records: { project: [ { title: Roof } ], project-risk: [ { title: Rain, project: PROJ-1, look_on: "2027-03-01" } ] }
+    nodes: { ask: { choice: happened } }
+    expect:
+      records: { project-risk: [ { id: RISK-1, status: happened, look_on: 2027-03-01 } ] }
+  - name: nothing changes when it is left
+    inputs: { risk: RISK-1 }
+    records: { project: [ { title: Roof } ], project-risk: [ { title: Rain, project: PROJ-1 } ] }
+    expect:
+      skipped: [again, update]
+  - name: a risk that was closed while the question was open stays closed
+    inputs: { risk: RISK-1 }
+    records: { project: [ { title: Roof } ], project-risk: [ { title: Rain, project: PROJ-1, look_on: "2027-03-01" } ] }
+    nodes:
+      ask: { choice: open, fields: { look_on: 2027-03-15 } }
+      again: { output: { id: RISK-1, status: closed, fields: {} } }
+    expect:
+      path: [ask, again]
+      skipped: [update]
+      records: { project-risk: [ { id: RISK-1, status: open, look_on: 2027-03-01 } ] }

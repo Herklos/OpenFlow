@@ -1,0 +1,57 @@
+version: 1
+title: What is late or coming due
+description: Each working day, ask about tasks past their date, milestones due within a week that still have open tasks, and risks to look at again. Each is asked about once for its date, not every day. Projects on hold or closed are left alone.
+triggers:
+  # A question nobody has answered yet does not hold back the next morning.
+  - { type: schedule, cron: "0 8 * * 1-5", while_waiting: start }
+nodes:
+  resting: { type: record, action: find, kind: project, where: "record.status == 'on_hold' || record.status == 'closed' || record.status == 'dropped'", limit: 10000 }
+  late:
+    type: record
+    action: find
+    kind: task
+    where: "record.status != 'done' && record.status != 'dropped' && record.due && record.due < today() && !(record.project in pluck(nodes.resting.output, 'id'))"
+    sort: due
+    limit: 1000
+  open: { type: record, action: find, kind: task, where: "record.status != 'done' && record.status != 'dropped' && record.milestone", limit: 10000 }
+  near:
+    type: record
+    action: find
+    kind: milestone
+    where: "record.status != 'reached' && record.status != 'dropped' && record.due && record.due <= add_days(today(), 7) && record.id in pluck(nodes.open.output, 'fields.milestone') && !(record.project in pluck(nodes.resting.output, 'id'))"
+    sort: due
+    limit: 1000
+  risks:
+    type: record
+    action: find
+    kind: project-risk
+    where: "record.status == 'open' && record.look_on && record.look_on <= today() && !(record.project in pluck(nodes.resting.output, 'id'))"
+    sort: look_on
+    limit: 1000
+  # `once` leaves out what was answered for this date. While a question is still open, the called flow is not
+  # started again for the same record and date (one_at_a_time, else: skip). The date is given along, because a
+  # skipped start counts as finished for `once`: without it, a date changed meanwhile would never be asked about.
+  ask_task:
+    type: flow
+    flow: project-late-task
+    for_each: { items: nodes.late.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.due" }
+    inputs: { task: "{{ item.id }}", due: "{{ item.fields.due }}" }
+  ask_milestone:
+    type: flow
+    flow: project-near-milestone
+    for_each: { items: nodes.near.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.due" }
+    inputs: { milestone: "{{ item.id }}", due: "{{ item.fields.due }}" }
+  ask_risk:
+    type: flow
+    flow: project-risk
+    for_each: { items: nodes.risks.output, max_parallel: 100, on_error: continue, once: "item.id + ' ' + item.fields.look_on" }
+    inputs: { risk: "{{ item.id }}", look_on: "{{ item.fields.look_on }}" }
+edges:
+  - resting -> late -> open -> near -> risks
+  - risks -> ask_task
+  - risks -> ask_milestone
+  - risks -> ask_risk
+outputs:
+  tasks: len(nodes.late.output)
+  milestones: len(nodes.near.output)
+  risks: len(nodes.risks.output)

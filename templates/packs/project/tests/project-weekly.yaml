@@ -1,0 +1,10 @@
+version: 1
+cases:
+  - name: each active project gets its own question
+    records: { project: [ { title: Roof, status: active }, { title: Garden, status: active }, { title: Attic, status: on_hold }, { title: Cellar, status: closed } ] }
+    expect:
+      path: [projects, status]
+      outputs: { projects: 2 }
+  - name: no active project, no status
+    expect:
+      outputs: { projects: 0 }

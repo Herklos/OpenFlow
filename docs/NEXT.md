@@ -13,8 +13,7 @@ The parts that are built next, in this order. `docs/ROADMAP.md` has the whole pl
 
 | | Part | What it covers | Done when |
 | --- | --- | --- | --- |
-| 1 | Before the packs | The records for a project, a milestone and a task that packs share are built, and the `product` pack makes a milestone and tasks from a quarter's plan. Left: a second pack that uses them, which will be the project management pack (2). The three faults that chained flows met are fixed | Two packs use the shared records |
-| 2 | Project management pack | Weekly status, actions with an owner, risks, timesheets, budget against actual | The weekly status is written from the records, and hours count against the budget of the project |
-| 3 | More fields | Energy producers, sport, museums, religious and cultural places | One pack at a time, as in `docs/PACKS.md` |
+| 1 | Schedules that wait for people | `while_waiting: start` lets the next run of a schedule start while the last one only waits for an answer. The `project` pack uses it. Left: the other packs whose schedule asks a person, where one open question still holds back every later run | Each of them uses the key, or says why the next run has to wait |
+| 2 | More fields | Energy producers, sport, museums, religious and cultural places | One pack at a time, as in `docs/PACKS.md` |
 
 Later, or waiting for something else: a flow drafted from a description in the page (W10 in `docs/WEB-NEXT.md`, needs a paid model), comments between people, and what makes 1.0.

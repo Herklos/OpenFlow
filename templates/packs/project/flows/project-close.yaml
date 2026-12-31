@@ -1,0 +1,107 @@
+version: 1
+title: Close a project
+description: Close a project once no task is open, or say what happens to the rest. The last figures and what was learned are kept as a report.
+inputs:
+  project: { type: string, title: Project, kind: project, when: "record.status != 'closed' && record.status != 'dropped'", required: true }
+one_at_a_time: "{{ inputs.project }}"
+nodes:
+  project: { type: record, action: get, kind: project, record: "{{ inputs.project }}", required: true }
+  milestones: { type: record, action: find, kind: milestone, where: "record.project == inputs.project && record.status != 'dropped'", sort: due, limit: 10000 }
+  open:
+    type: record
+    action: find
+    kind: task
+    where: "(record.project == inputs.project || !record.project && record.milestone in pluck(nodes.milestones.output, 'id')) && record.status != 'done' && record.status != 'dropped'"
+    sort: due
+    limit: 10000
+  budget: { type: flow, flow: project-budget, inputs: { project: "{{ inputs.project }}", tell: false } }
+  ask:
+    type: human
+    assignee: "{{ nodes.project.output.fields.owner }}"
+    prompt: |
+      Close {{ inputs.project }} {{ nodes.project.output.title }}?
+
+      {{ nodes.budget.output.text }}
+
+      {{ len(nodes.open.output) ? 'OPEN TASKS: ' + len(nodes.open.output) + '. Say what happens to them, or finish or change some first and close it again.' : 'No task is open.' }}
+      {{ lines(nodes.open.output, '- {id} {title} ({fields.owner|no owner})') }}
+      Milestones that are not reached are marked dropped, and open risks closed.
+    fields:
+      learned: { type: string, title: What was learned, format: multiline }
+      move_to: { type: string, title: Move the open tasks to, kind: project, when: "record.id != inputs.project && record.status != 'closed' && record.status != 'dropped'" }
+      why: { type: string, title: Why the open tasks are dropped }
+    options:
+      - { id: close, label: Close it, requires: [learned], when: "len(nodes.open.output) == 0" }
+      - { id: move, label: Move the open tasks and close it, requires: [learned, move_to], when: "len(nodes.open.output) > 0" }
+      - { id: drop, label: Drop the open tasks and close it, requires: [learned, why], when: "len(nodes.open.output) > 0" }
+      - { id: stay, label: Leave it open, recommended: true }
+  # A task that was added while the question waited was not decided on: it is asked again.
+  now:
+    type: record
+    action: find
+    kind: task
+    where: "(record.project == inputs.project || !record.project && record.milestone in pluck(nodes.milestones.output, 'id')) && record.status != 'done' && record.status != 'dropped'"
+    limit: 10000
+  rest:
+    type: record
+    action: update
+    kind: task
+    for_each: { items: nodes.now.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'drop' ? 'dropped' : null }}"
+      result: "{{ nodes.ask.output.choice == 'drop' ? 'Dropped when ' + inputs.project + ' closed: ' + nodes.ask.output.fields.why : null }}"
+      project: "{{ nodes.ask.output.choice == 'move' ? nodes.ask.output.fields.move_to : null }}"
+      milestone: "{{ nodes.ask.output.choice == 'move' ? '' : null }}"
+  # Read again, since things move while a question waits: a milestone may be reached and hours approved by now.
+  final: { type: flow, flow: project-budget, inputs: { project: "{{ inputs.project }}", tell: false } }
+  unreached: { type: record, action: find, kind: milestone, where: "record.project == inputs.project && record.status != 'reached' && record.status != 'dropped'", limit: 10000 }
+  left:
+    type: record
+    action: update
+    kind: milestone
+    for_each: { items: nodes.unreached.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { status: dropped }
+  risks: { type: record, action: find, kind: project-risk, where: "record.project == inputs.project && record.status == 'open'", limit: 10000 }
+  over:
+    type: record
+    action: update
+    kind: project-risk
+    for_each: { items: nodes.risks.output, max_parallel: 1 }
+    record: "{{ item.id }}"
+    fields: { status: closed }
+  report:
+    type: record
+    action: create
+    kind: project-report
+    fields:
+      title: "{{ nodes.project.output.title }}: closing report"
+      about: "{{ inputs.project }} closed {{ today() }}"
+      type: closing
+      status: kept
+      project: "{{ inputs.project }}"
+      day: "{{ today() }}"
+    body: |
+      ## Figures
+
+      {{ nodes.final.output.text }}
+
+      ## What was learned
+
+      {{ nodes.ask.output.fields.learned }}
+
+      ## Tasks that were open
+
+      {{ len(nodes.now.output) ? (nodes.ask.output.choice == 'move' ? 'Moved to ' + nodes.ask.output.fields.move_to + ':' : 'Dropped, ' + nodes.ask.output.fields.why + ':') : 'None.' }}
+      {{ lines(nodes.now.output, '- {id} {title}') }}
+  closed: { type: record, action: update, kind: project, record: "{{ inputs.project }}", fields: { status: closed } }
+edges:
+  - project -> milestones -> open -> budget -> ask
+  - { from: ask, to: now, when: "output.choice != 'stay'" }
+  - { from: now, to: rest, when: "!len(difference(pluck(output, 'id'), pluck(nodes.open.output, 'id')))" }
+  - { from: now, to: open, when: "len(difference(pluck(output, 'id'), pluck(nodes.open.output, 'id')))", loop: { max: 5 } }
+  - rest -> final -> unreached -> left -> risks -> over -> report -> closed
+outputs:
+  choice: nodes.ask.output.choice
+  report: nodes.report.output.id

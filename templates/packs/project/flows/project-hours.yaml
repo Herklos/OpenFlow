@@ -1,0 +1,62 @@
+version: 1
+title: File hours
+description: File the hours somebody worked on a project. They count against its budget once the owner of the project approves them. Nobody approves their own.
+inputs:
+  project: { type: string, title: Project, kind: project, when: "record.status != 'closed' && record.status != 'dropped'", required: true }
+  hours: { type: number, title: Hours, unit: h, min: 0.1, required: true }
+  date: { type: string, title: Day, format: date, default: "", description: Empty is today }
+  task: { type: string, title: Task, kind: task, when: "!record.project || record.project == inputs.project", default: "" }
+  person: { type: string, title: Who worked, default: "", description: "Empty is you" }
+  note: { type: string, title: On what, default: "" }
+nodes:
+  task: { type: record, action: get, kind: task, record: "{{ inputs.task }}" }
+  wrong:
+    type: human
+    prompt: |
+      {{ inputs.task }} {{ nodes.task.output.title }} belongs to {{ nodes.task.output.fields.project }}, not to {{ inputs.project }}. Where do these {{ inputs.hours }} hours go?
+    options:
+      - { id: other, label: "To the project of the task" }
+      - { id: without, label: "To the project given, without the task" }
+      - { id: stop, label: File nothing, recommended: true }
+  save:
+    type: record
+    action: create
+    kind: project-hours
+    join: any
+    fields:
+      title: "{{ or(inputs.note, nodes.task.output.title, 'Hours') }}"
+      project: "{{ nodes.wrong.output.choice == 'other' ? nodes.task.output.fields.project : inputs.project }}"
+      task: "{{ nodes.wrong.output.choice == 'without' ? null : inputs.task }}"
+      person: "{{ or(inputs.person, run.by) }}"
+      date: "{{ or(inputs.date, today()) }}"
+      hours: "{{ inputs.hours }}"
+  project: { type: record, action: get, kind: project, record: "{{ nodes.save.output.fields.project }}", required: true }
+  approve:
+    type: human
+    assignee: "{{ nodes.project.output.fields.owner }}"
+    except: "{{ inputs.person ? inputs.person + ', ' : '' }}{{ run.by }}"
+    prompt: |
+      {{ nodes.save.output.id }}: {{ or(nodes.save.output.fields.person, 'somebody') }} worked {{ inputs.hours }} h on {{ nodes.project.output.title }} on {{ day(nodes.save.output.fields.date) }}: {{ nodes.save.output.title }}.
+      Do they count?
+    fields:
+      why: { type: string, title: Why not }
+    options:
+      - { id: approve, label: Approve }
+      - { id: refuse, label: Do not count them, recommended: true }
+  decided:
+    type: record
+    action: update
+    kind: project-hours
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: "{{ nodes.approve.output.choice == 'approve' ? 'approved' : 'refused' }}"
+      approved_by: "{{ nodes.approve.output.choice == 'approve' ? nodes.approve.output.by : null }}"
+      why: "{{ nodes.approve.output.fields.why }}"
+edges:
+  - { from: task, to: wrong, when: "output.fields.project && output.fields.project != inputs.project" }
+  - { from: task, to: save, when: "!output.fields.project || output.fields.project == inputs.project" }
+  - { from: wrong, to: save, when: "output.choice != 'stop'" }
+  - save -> project -> approve -> decided
+outputs:
+  hours: nodes.save.output.id
+  decision: nodes.approve.output.choice

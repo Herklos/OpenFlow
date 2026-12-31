@@ -1,0 +1,38 @@
+version: 1
+cases:
+  - name: a milestone is reached
+    now: 2027-03-10T08:00
+    inputs: { milestone: MIL-1 }
+    records: { project: [ { title: Roof, owner: Ann } ], milestone: [ { title: Permit, project: PROJ-1, due: "2027-03-12" } ], task: [ { title: Fetch it, milestone: MIL-1 } ] }
+    nodes: { ask: { choice: reached } }
+    expect:
+      path: [milestone, project, tasks, ask, again, update, log]
+      records: { milestone: [ { id: MIL-1, status: reached, reached_on: 2027-03-10 } ], task: [ { id: TASK-1, status: open } ] }
+  - name: it gets a new date with a reason
+    inputs: { milestone: MIL-1 }
+    records: { milestone: [ { title: Permit, due: "2027-03-12" } ] }
+    nodes: { ask: { choice: moved, fields: { due: 2027-04-12, why: The city is slow } } }
+    expect:
+      records: { milestone: [ { id: MIL-1, status: planned, due: 2027-04-12, reached_on: '' } ] }
+  - name: what blocks it is noted and its date stays
+    inputs: { milestone: MIL-1 }
+    records: { milestone: [ { title: Permit, due: "2027-03-12" } ] }
+    nodes: { ask: { choice: blocked, fields: { why: No answer from the city } } }
+    expect:
+      path: [ask, again, update, log]
+      records: { milestone: [ { id: MIL-1, status: planned, due: 2027-03-12 } ] }
+  - name: nothing changes when it is left
+    inputs: { milestone: MIL-1 }
+    records: { milestone: [ { title: Permit, due: "2027-03-12" } ] }
+    expect:
+      skipped: [again, update, log]
+  - name: a milestone that was reached while the question was open stays reached
+    inputs: { milestone: MIL-1 }
+    records: { milestone: [ { title: Permit, due: "2027-03-12" } ] }
+    nodes:
+      ask: { choice: moved, fields: { due: 2027-04-12, why: The city is slow } }
+      again: { output: { id: MIL-1, status: reached, fields: {} } }
+    expect:
+      path: [ask, again]
+      skipped: [update, log]
+      records: { milestone: [ { id: MIL-1, status: planned, due: 2027-03-12 } ] }

@@ -1,0 +1,59 @@
+version: 1
+cases:
+  - name: with no open task it closes, and the figures and what was learned are kept
+    now: 2027-06-30T09:00
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, status: active, budget_hours: 10 } ]
+      task: [ { title: Order tiles, project: PROJ-1, status: done } ]
+      milestone: [ { title: Roof on, project: PROJ-1, status: reached }, { title: Party, project: PROJ-1 } ]
+      project-risk: [ { title: Rain, project: PROJ-1 } ]
+      project-hours: [ { title: x, project: PROJ-1, hours: 9, status: approved } ]
+      project-report: []
+    nodes:
+      budget: { run: true }
+      final: { run: true }
+      ask: { choice: close, fields: { learned: Order tiles earlier } }
+    expect:
+      path: [project, milestones, open, budget, ask, now, rest, final, unreached, left, risks, over, report, closed]
+      outputs: { choice: close, report: PREP-1 }
+      records:
+        project: [ { id: PROJ-1, status: closed } ]
+        milestone: [ { id: MIL-1, status: reached }, { id: MIL-2, status: dropped } ]
+        project-risk: [ { id: RISK-1, status: closed } ]
+        project-report: [ { type: closing, project: PROJ-1, status: kept, body: "## Figures\n\n- Hours: 9 h used of 10 h (90 %), 1 h left.\n- Money: nothing used, no budget in money.\n- Milestones: 1 of 2 reached (50 %).\n\n## What was learned\n\nOrder tiles earlier\n\n## Tasks that were open\n\nNone." } ]
+  - name: open tasks move to another project and leave the old milestone
+    inputs: { project: PROJ-1 }
+    records:
+      project: [ { title: Roof, status: active }, { title: Garden, status: active } ]
+      milestone: [ { title: Roof on, project: PROJ-1 } ]
+      task: [ { title: Sweep, project: PROJ-1, milestone: MIL-1, status: doing }, { title: Paint, milestone: MIL-1 }, { title: Plant, project: PROJ-2 } ]
+    nodes:
+      ask: { choice: move, fields: { learned: Little, move_to: PROJ-2 } }
+    expect:
+      records:
+        task: [ { id: TASK-1, project: PROJ-2, milestone: '', status: doing }, { id: TASK-2, project: PROJ-2, milestone: '' }, { id: TASK-3, project: PROJ-2, status: open } ]
+        project: [ { id: PROJ-1, status: closed }, { id: PROJ-2, status: active } ]
+  - name: open tasks are dropped with the reason
+    inputs: { project: PROJ-1 }
+    records: { project: [ { title: Roof, status: active } ], task: [ { title: Sweep, project: PROJ-1 } ] }
+    nodes:
+      ask: { choice: drop, fields: { learned: Little, why: Nobody needs it } }
+    expect:
+      records: { task: [ { id: TASK-1, status: dropped, result: "Dropped when PROJ-1 closed: Nobody needs it" } ], project: [ { id: PROJ-1, status: closed } ] }
+  - name: a task that appears while the question waits is asked about
+    inputs: { project: PROJ-1 }
+    records: { project: [ { title: Roof, status: active } ], task: [ { title: Sweep, project: PROJ-1 } ] }
+    nodes:
+      open: [ { output: [] }, { output: [ { id: TASK-1, title: Sweep, status: open, fields: { project: PROJ-1 } } ] } ]
+      ask: [ { choice: close, fields: { learned: Little } }, { choice: stay } ]
+    expect:
+      visits: { ask: 2 }
+      skipped: [rest, report, closed]
+      records: { project: [ { id: PROJ-1, status: active } ], task: [ { id: TASK-1, status: open } ] }
+  - name: it stays open unless a person says otherwise
+    inputs: { project: PROJ-1 }
+    records: { project: [ { title: Roof, status: active } ] }
+    expect:
+      skipped: [now, closed]
+      records: { project: [ { id: PROJ-1, status: active } ] }

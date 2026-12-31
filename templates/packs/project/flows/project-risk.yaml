@@ -1,0 +1,50 @@
+version: 1
+title: Look at a risk again
+description: On the day set for it, say whether a risk grew, what is done about it and when to look again. To add a risk, make a record of the kind Risks.
+inputs:
+  risk: { type: string, title: Risk, kind: project-risk, when: "record.status == 'open'", required: true }
+  look_on: { type: string, title: Day it is asked about, format: date, default: "", description: Filled in by the daily reminder. Leave it empty }
+# One question for each date: a date changed while the old question is open is asked about too.
+one_at_a_time: { key: "{{ inputs.risk }} {{ inputs.look_on }}", else: skip }
+nodes:
+  risk: { type: record, action: get, kind: project-risk, record: "{{ inputs.risk }}", required: true }
+  project: { type: record, action: get, kind: project, record: "{{ nodes.risk.output.fields.project }}" }
+  ask:
+    type: human
+    assignee: "{{ or(nodes.risk.output.fields.owner, nodes.project.output.fields.owner) }}"
+    prompt: |
+      {{ inputs.risk }} {{ nodes.risk.output.title }} ({{ nodes.project.output.title }}){{ nodes.risk.output.fields.look_on ? ', to look at again on ' + day(nodes.risk.output.fields.look_on) : '' }}.
+      Likelihood {{ nodes.risk.output.fields.likelihood }}, effect {{ nodes.risk.output.fields.effect }}.
+      Is that still so?
+    fields:
+      likelihood: { type: string, enum: [low, medium, high], default: "{{ nodes.risk.output.fields.likelihood }}" }
+      effect: { type: string, enum: [low, medium, high], default: "{{ nodes.risk.output.fields.effect }}" }
+      response: { type: string, title: What is done about it, format: multiline, default: "{{ nodes.risk.output.fields.response }}" }
+      owner: { type: string, title: Owner, default: "{{ nodes.risk.output.fields.owner }}" }
+      look_on: { type: string, title: Look at it again on, format: date }
+    options:
+      - { id: open, label: Still a risk, requires: [look_on] }
+      - { id: happened, label: It happened }
+      - { id: closed, label: No longer a risk }
+      - { id: later, label: Leave it as it is, recommended: true }
+  # One that was closed while the question was open, by hand or by the answer for a newer date, is left alone.
+  again: { type: record, action: get, kind: project-risk, record: "{{ inputs.risk }}" }
+  # Only what the person changed is written, not what the question showed when it was asked.
+  update:
+    type: record
+    action: update
+    kind: project-risk
+    record: "{{ inputs.risk }}"
+    fields:
+      status: "{{ nodes.ask.output.choice }}"
+      likelihood: "{{ nodes.ask.output.fields.likelihood != nodes.risk.output.fields.likelihood ? nodes.ask.output.fields.likelihood : null }}"
+      effect: "{{ nodes.ask.output.fields.effect != nodes.risk.output.fields.effect ? nodes.ask.output.fields.effect : null }}"
+      response: "{{ nodes.ask.output.fields.response != nodes.risk.output.fields.response ? nodes.ask.output.fields.response : null }}"
+      owner: "{{ nodes.ask.output.fields.owner != nodes.risk.output.fields.owner ? nodes.ask.output.fields.owner : null }}"
+      look_on: "{{ nodes.ask.output.choice == 'open' ? nodes.ask.output.fields.look_on : null }}"
+edges:
+  - risk -> project -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status == 'open'" }
+outputs:
+  choice: nodes.ask.output.choice

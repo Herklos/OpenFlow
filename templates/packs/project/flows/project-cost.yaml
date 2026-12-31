@@ -1,0 +1,51 @@
+version: 1
+title: File a cost
+description: File money spent on a project, in the currency it was spent in. It counts against the budget once the owner of the project approves it. Nothing is paid by this flow.
+inputs:
+  project: { type: string, title: Project, kind: project, when: "record.status != 'closed' && record.status != 'dropped'", required: true }
+  what: { type: string, title: What for, required: true }
+  amount: { type: number, title: Amount, required: true, description: A credit is below zero }
+  currency: { type: string, title: Currency, default: "", description: "Such as USD. Empty is the currency of the project" }
+  date: { type: string, title: Day, format: date, default: "", description: Empty is today }
+  file: { type: string, title: Receipt, default: "", description: "A file of the project, such as inbox/receipts/paint.pdf" }
+nodes:
+  project: { type: record, action: get, kind: project, record: "{{ inputs.project }}", required: true }
+  save:
+    type: record
+    action: create
+    kind: project-cost
+    fields:
+      title: "{{ inputs.what }}"
+      project: "{{ inputs.project }}"
+      amount: "{{ inputs.amount }}"
+      currency: "{{ or(inputs.currency, nodes.project.output.fields.currency, 'EUR') }}"
+      date: "{{ or(inputs.date, today()) }}"
+      person: "{{ run.by }}"
+      file: "{{ inputs.file }}"
+  approve:
+    type: human
+    assignee: "{{ nodes.project.output.fields.owner }}"
+    except: "{{ run.by }}"
+    show: ["{{ inputs.file }}"]
+    prompt: |
+      {{ nodes.save.output.id }}: {{ money(inputs.amount, nodes.save.output.fields.currency) }} for {{ inputs.what }}, on {{ nodes.project.output.title }}, {{ day(nodes.save.output.fields.date) }}.
+      Does it count against the budget? Nothing is paid by this.
+    fields:
+      why: { type: string, title: Why not }
+    options:
+      - { id: approve, label: Approve }
+      - { id: refuse, label: Do not count it, recommended: true }
+  decided:
+    type: record
+    action: update
+    kind: project-cost
+    record: "{{ nodes.save.output.id }}"
+    fields:
+      status: "{{ nodes.approve.output.choice == 'approve' ? 'approved' : 'refused' }}"
+      approved_by: "{{ nodes.approve.output.choice == 'approve' ? nodes.approve.output.by : null }}"
+      why: "{{ nodes.approve.output.fields.why }}"
+edges:
+  - project -> save -> approve -> decided
+outputs:
+  cost: nodes.save.output.id
+  decision: nodes.approve.output.choice

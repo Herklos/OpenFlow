@@ -1,0 +1,78 @@
+version: 1
+title: Actions from a meeting
+description: Find who does what until when in the notes of a meeting. An owner or a date the notes do not give is left empty and named. A person corrects the list before the tasks are made.
+inputs:
+  project: { type: string, title: Project, kind: project, when: "record.status != 'closed' && record.status != 'dropped'", required: true }
+  notes: { type: string, title: Notes, format: multiline, default: "" }
+  path: { type: string, title: Or a file with the notes, default: "", description: "A file of the project, such as inbox/meetings/monday.docx" }
+  held_on: { type: string, title: Day of the meeting, format: date, default: "", description: Empty is today }
+nodes:
+  project: { type: record, action: get, kind: project, record: "{{ inputs.project }}", required: true }
+  doc: { type: file, action: read, path: "{{ inputs.path }}", required: false }
+  text:
+    type: set
+    values:
+      notes: "{{ trim(inputs.notes + '\n' + (nodes.doc.output ? doc_text(nodes.doc.output, '') : '')) }}"
+      held_on: "{{ or(inputs.held_on, today()) }}"
+      unread: "{{ inputs.path && !(nodes.doc.output && trim(doc_text(nodes.doc.output, ''))) }}"
+  read:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: project-actions.md
+    output:
+      type: object
+      required: [actions]
+      properties:
+        actions:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title: { type: string }
+              owner: { type: string }
+              due: { type: string, format: date }
+              due_words: { type: string }
+              unclear: { type: string }
+  # An owner whose name is not in the notes, or a date without its words, was not said: it is taken out here.
+  rows:
+    type: set
+    for_each: { items: nodes.read.output.actions }
+    values:
+      title: "{{ item.title }}"
+      owner: "{{ item.owner && contains(lower(nodes.text.output.notes), lower(item.owner)) ? item.owner : '' }}"
+      due: "{{ item.due && item.due_words && contains(lower(nodes.text.output.notes), lower(item.due_words)) ? item.due : '' }}"
+      unclear: "{{ item.unclear }}"
+  check:
+    type: human
+    show: ["{{ inputs.path }}"]
+    prompt: |
+      {{ len(nodes.rows.output) }} actions for {{ nodes.project.output.title }}, from the meeting of {{ day(nodes.text.output.held_on) }}.
+      {{ nodes.text.output.unread ? 'THE FILE COULD NOT BE READ as text: ' + inputs.path + '. Add its actions yourself.' : '' }}
+      {{ len(where(nodes.rows.output, 'owner', '')) ? 'NO CLEAR OWNER:\n' + lines(where(nodes.rows.output, 'owner', ''), '- {title} {unclear}') : '' }}
+      {{ len(where(nodes.rows.output, 'due', '')) ? 'NO CLEAR DATE:\n' + lines(where(nodes.rows.output, 'due', ''), '- {title} {unclear}') : '' }}
+      Fill in what you know. What you leave empty stays empty on the task.
+    fields:
+      tasks: { type: table, title: Tasks, columns: { title: { type: string, required: true }, owner: string, due: date, unclear: { type: string, title: Not clear } }, default: "{{ nodes.rows.output }}" }
+    options:
+      - { id: make, label: Make these tasks, requires: [tasks] }
+      - { id: drop, label: Make none, recommended: true }
+  tasks:
+    type: record
+    action: create
+    kind: task
+    for_each: { items: nodes.check.output.fields.tasks, max_parallel: 1 }
+    fields:
+      title: "{{ item.title }}"
+      project: "{{ inputs.project }}"
+      owner: "{{ item.owner }}"
+      due: "{{ item.due }}"
+    body: |
+      From the meeting of {{ nodes.text.output.held_on }}.
+      {{ item.unclear && (!item.owner || !item.due) ? 'Not clear: ' + item.unclear : '' }}
+edges:
+  - project -> doc -> text -> read -> rows -> check
+  - { from: check, to: tasks, when: "output.choice == 'make'" }
+outputs:
+  tasks: "pluck(nodes.tasks.output, 'id')"

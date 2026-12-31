@@ -1,0 +1,16 @@
+# Something that may go wrong in a project. `look_on` is the day somebody is asked about it again.
+version: 1
+title: Risks
+prefix: RISK
+statuses:
+  - { id: open }
+  - { id: happened, title: It happened, done: true }
+  - { id: closed, title: No longer a risk, done: true }
+fields:
+  project: { type: link, kind: project, required: true }
+  likelihood: { type: string, enum: [low, medium, high], default: medium }
+  effect: { type: string, enum: [low, medium, high], default: medium }
+  response: { type: string, title: What is done about it, format: multiline }
+  owner: { type: string }
+  look_on: { type: string, title: Look at it again on, format: date, deadline: true }
+  told_level: { type: number, title: "Likelihood times effect in the last status (1 to 9)", description: Written by the weekly status to see which risks grew }

@@ -1,0 +1,53 @@
+version: 1
+title: Ask about one milestone
+description: Is it reached, does it get a new date, or what holds it up? Its open tasks are shown beside the question.
+inputs:
+  milestone: { type: string, title: Milestone, kind: milestone, when: "record.status != 'reached' && record.status != 'dropped'", required: true }
+  due: { type: string, title: Date it is asked about, format: date, default: "", description: Filled in by the daily reminder. Leave it empty }
+# One question for each date: a date changed while the old question is open is asked about too.
+one_at_a_time: { key: "{{ inputs.milestone }} {{ inputs.due }}", else: skip }
+nodes:
+  milestone: { type: record, action: get, kind: milestone, record: "{{ inputs.milestone }}", required: true }
+  project: { type: record, action: get, kind: project, record: "{{ nodes.milestone.output.fields.project }}" }
+  tasks: { type: record, action: find, kind: task, where: "record.milestone == inputs.milestone && record.status != 'done' && record.status != 'dropped'", sort: due, limit: 1000 }
+  ask:
+    type: human
+    assignee: "{{ or(nodes.milestone.output.fields.owner, nodes.project.output.fields.owner) }}"
+    prompt: |
+      {{ inputs.milestone }} {{ nodes.milestone.output.title }}{{ nodes.project.output ? ' (' + nodes.project.output.title + ')' : '' }}{{ nodes.milestone.output.fields.due ? ', due ' + day(nodes.milestone.output.fields.due) : '' }}{{ nodes.milestone.output.fields.due < today() ? ': LATE' : '' }}.
+      Still open: {{ len(nodes.tasks.output) }}
+      {{ lines(nodes.tasks.output, '- {id} {title} ({fields.owner|NO OWNER}, due {fields.due:date|no date})') }}
+    fields:
+      reached_on: { type: string, title: Reached on, format: date, default: "{{ today() }}" }
+      due: { type: string, title: New date, format: date }
+      why: { type: string, title: "Why it moves, or what blocks it" }
+    options:
+      - { id: reached, label: It is reached }
+      - { id: moved, label: Give it a new date, requires: [due, why] }
+      - { id: blocked, label: Something blocks it, requires: [why] }
+      - { id: later, label: Leave it as it is, recommended: true }
+  # One that was closed while the question was open, by hand or by the answer for a newer date, is left alone.
+  again: { type: record, action: get, kind: milestone, record: "{{ inputs.milestone }}" }
+  update:
+    type: record
+    action: update
+    kind: milestone
+    record: "{{ inputs.milestone }}"
+    fields:
+      status: "{{ nodes.ask.output.choice == 'reached' ? 'reached' : null }}"
+      reached_on: "{{ nodes.ask.output.choice == 'reached' ? or(nodes.ask.output.fields.reached_on, today()) : null }}"
+      due: "{{ nodes.ask.output.choice == 'moved' ? nodes.ask.output.fields.due : null }}"
+  # A milestone has no status for "blocked": what holds it up is kept in its history.
+  log:
+    type: record
+    action: note
+    kind: milestone
+    record: "{{ inputs.milestone }}"
+    text: "{{ nodes.ask.output.choice == 'moved' ? 'Moved from ' + or(nodes.again.output.fields.due, 'no date') + ' to ' + nodes.ask.output.fields.due + ': ' + nodes.ask.output.fields.why : nodes.ask.output.choice == 'blocked' ? 'Blocked: ' + nodes.ask.output.fields.why : 'Reached' }}"
+edges:
+  - milestone -> project -> tasks -> ask
+  - { from: ask, to: again, when: "output.choice != 'later'" }
+  - { from: again, to: update, when: "output && output.status != 'reached' && output.status != 'dropped'" }
+  - update -> log
+outputs:
+  choice: nodes.ask.output.choice

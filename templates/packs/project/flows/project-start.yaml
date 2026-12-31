@@ -1,0 +1,121 @@
+version: 1
+title: Start a project
+description: Propose milestones, first tasks and first risks from a brief, or fill them in yourself. A person corrects the plan, and only then are the records made.
+inputs:
+  title: { type: string, title: Name of the project, required: true }
+  brief: { type: string, title: Brief, format: multiline, default: "", description: "What it is for, until when, with what budget. Leave it empty to fill in the plan yourself" }
+nodes:
+  begin: { type: set, values: { brief: "{{ trim(inputs.brief) }}" } }
+  draft:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: project-plan.md
+    output:
+      type: object
+      required: [milestones, tasks, risks]
+      properties:
+        goal: { type: string, format: multiline }
+        starts: { type: string, format: date }
+        ends: { type: string, format: date }
+        budget: { type: number }
+        currency: { type: string }
+        budget_hours: { type: number }
+        milestones:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties: { title: { type: string }, due: { type: string, format: date }, done_when: { type: string } }
+        tasks:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties: { title: { type: string }, milestone: { type: string }, owner: { type: string }, due: { type: string, format: date }, estimate: { type: number } }
+        risks:
+          type: array
+          items:
+            type: object
+            required: [title, likelihood, effect]
+            properties: { title: { type: string }, likelihood: { type: string, enum: [low, medium, high] }, effect: { type: string, enum: [low, medium, high] }, response: { type: string } }
+  check:
+    type: human
+    prompt: |
+      Plan for {{ inputs.title }}. Correct what is wrong, add what is missing and take out what you do not want.
+      {{ nodes.begin.output.brief ? 'It was proposed from your brief. What the brief does not say is left empty.' : 'There is no brief, so the plan is yours to fill in.' }}
+      A task names its milestone by the title. A risk without a date is looked at in two weeks; one without an owner goes to the owner of the project.
+    fields:
+      goal: { type: string, title: What it is for, format: multiline, default: "{{ nodes.draft.output.goal }}" }
+      owner: { type: string, title: Owner, default: "{{ run.by }}" }
+      starts: { type: string, title: Starts, format: date, default: "{{ or(nodes.draft.output.starts, today()) }}" }
+      ends: { type: string, title: Ends, format: date, default: "{{ nodes.draft.output.ends }}" }
+      budget: { type: number, title: Budget in money, min: 0, default: "{{ nodes.draft.output.budget }}" }
+      currency: { type: string, title: "Currency (empty is EUR)", default: "{{ nodes.draft.output.currency }}" }
+      budget_hours: { type: number, title: Budget in hours, unit: h, min: 0, default: "{{ nodes.draft.output.budget_hours }}" }
+      milestones: { type: table, title: Milestones, columns: { title: { type: string, required: true }, due: date, done_when: { type: string, title: True once it is reached } }, default: "{{ nodes.draft.output.milestones }}" }
+      tasks: { type: table, title: First tasks, columns: { title: { type: string, required: true }, milestone: string, owner: string, due: date, estimate: { type: number, unit: h } }, default: "{{ nodes.draft.output.tasks }}" }
+      risks: { type: table, title: First risks, columns: { title: { type: string, required: true }, likelihood: { type: string, enum: [low, medium, high] }, effect: { type: string, enum: [low, medium, high] }, response: { type: string, title: What is done about it }, owner: string, look_on: { type: date, title: Look at it again on } }, default: "{{ nodes.draft.output.risks }}" }
+    options:
+      - { id: start, label: Start the project, requires: [owner] }
+      - { id: discard, label: Discard, recommended: true }
+  project:
+    type: record
+    action: create
+    kind: project
+    fields:
+      title: "{{ inputs.title }}"
+      status: active
+      goal: "{{ nodes.check.output.fields.goal }}"
+      owner: "{{ nodes.check.output.fields.owner }}"
+      starts: "{{ nodes.check.output.fields.starts }}"
+      ends: "{{ nodes.check.output.fields.ends }}"
+      budget: "{{ nodes.check.output.fields.budget }}"
+      currency: "{{ nodes.check.output.fields.currency }}"
+      budget_hours: "{{ nodes.check.output.fields.budget_hours }}"
+    body: "{{ inputs.brief }}"
+  milestones:
+    type: record
+    action: create
+    kind: milestone
+    for_each: { items: nodes.check.output.fields.milestones, max_parallel: 1 }
+    fields:
+      title: "{{ item.title }}"
+      project: "{{ nodes.project.output.id }}"
+      owner: "{{ nodes.check.output.fields.owner }}"
+      due: "{{ item.due }}"
+      done_when: "{{ item.done_when }}"
+  tasks:
+    type: record
+    action: create
+    kind: task
+    for_each: { items: nodes.check.output.fields.tasks, max_parallel: 1 }
+    fields:
+      title: "{{ item.title }}"
+      project: "{{ nodes.project.output.id }}"
+      milestone: "{{ first(where(nodes.milestones.output, 'title', item.milestone)).id }}"
+      owner: "{{ item.owner }}"
+      due: "{{ item.due }}"
+      estimate: "{{ item.estimate }}"
+    body: "{{ item.milestone && !len(where(nodes.milestones.output, 'title', item.milestone)) ? 'The plan names a milestone that was not made: ' + item.milestone : '' }}"
+  risks:
+    type: record
+    action: create
+    kind: project-risk
+    for_each: { items: nodes.check.output.fields.risks, max_parallel: 1 }
+    fields:
+      title: "{{ item.title }}"
+      project: "{{ nodes.project.output.id }}"
+      likelihood: "{{ or(item.likelihood, 'medium') }}"
+      effect: "{{ or(item.effect, 'medium') }}"
+      response: "{{ item.response }}"
+      owner: "{{ or(item.owner, nodes.check.output.fields.owner) }}"
+      look_on: "{{ or(item.look_on, add_days(today(), 14)) }}"
+edges:
+  - { from: begin, to: draft, when: output.brief }
+  - { from: begin, to: check, when: "!output.brief" }
+  - draft -> check
+  - { from: check, to: project, when: "output.choice == 'start'" }
+  - project -> milestones -> tasks -> risks
+outputs:
+  project: nodes.project.output.id
