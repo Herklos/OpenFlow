@@ -1,0 +1,50 @@
+version: 1
+cases:
+  - name: a new alert opens an incident
+    now: 2026-03-09T08:00
+    records: { incident: [] }
+    inputs: { title: "Disk 91% full on db-1" }
+    expect:
+      path: [known, there, open]
+      outputs: { incident: INC-1, outcome: opened, seen: 1 }
+      records: { incident: [ { id: INC-1, status: open, severity: sev3, alert: disk full on db-1, seen: 1 } ] }
+  - name: the same in other numbers joins it, raises its severity and keeps its text
+    now: 2026-03-09T08:05
+    records: { incident: [ { title: "Disk 91% full on db-1", alert: disk full on db-1, severity: sev3, seen: 1 } ] }
+    inputs: { title: "Disk 94% full on db-1", severity: sev1 }
+    expect:
+      path: [there, join, said]
+      outputs: { incident: INC-1, outcome: repeated, seen: 2 }
+      records: { incident: [ { id: INC-1, title: "Disk 91% full on db-1", severity: sev1, seen: 2 } ] }
+  - name: a better severity does not lower it, a mitigated one is open again, and the same text makes no note
+    records: { incident: [ { title: Site down, alert: site down, severity: sev2, seen: 3, status: mitigated } ] }
+    inputs: { title: Site down, severity: sev4 }
+    expect:
+      skipped: [said]
+      records: { incident: [ { id: INC-1, status: open, severity: sev2, seen: 4 } ] }
+  - name: another host is another incident
+    records: { incident: [ { title: "Disk 91% full on db-1", alert: disk full on db-1, seen: 1 } ] }
+    inputs: { title: "Disk 91% full on db-2" }
+    expect:
+      path: [open]
+      outputs: { incident: INC-2, outcome: opened }
+  - name: after it was closed the next alert opens a new one
+    records: { incident: [ { title: Site down, alert: site down, seen: 2, status: closed } ] }
+    inputs: { title: Site down }
+    expect:
+      outputs: { incident: INC-2, outcome: opened }
+      records: { incident: [ { id: INC-1, status: closed, seen: 2 }, { id: INC-2, status: open, seen: 1 } ] }
+  - name: resolved closes it
+    now: 2026-03-09T09:00
+    records: { incident: [ { title: Site down, alert: site down, seen: 2 } ] }
+    inputs: { title: Site down, state: resolved, at: "2026-03-09T08:50" }
+    expect:
+      path: [there, close, closed]
+      outputs: { incident: INC-1, outcome: resolved, seen: 2 }
+      records: { incident: [ { id: INC-1, status: closed, resolved: "2026-03-09T08:50" } ] }
+  - name: resolved a second time does nothing
+    records: { incident: [ { title: Site down, alert: site down, status: closed } ] }
+    inputs: { title: Site down, state: resolved }
+    expect:
+      skipped: [open, join, close]
+      outputs: { incident: null, outcome: unknown }

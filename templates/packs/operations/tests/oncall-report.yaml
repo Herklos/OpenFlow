@@ -3,11 +3,11 @@ cases:
   - name: a week with an incident is written up
     now: 2026-03-09T08:00
     records:
-      incident: [ { title: Outage, severity: sev1 } ]
+      incident: [ { title: Outage, severity: sev1, seen: 7 }, { title: Old, severity: sev3 } ]
     nodes:
       write: { output: { text: "# Handover" } }
     expect:
-      path: [since, incidents, changes, figures, write]
+      path: [since, incidents, changes, noisy, figures, write]
       outputs: { report: "# Handover" }
   - name: a quiet week ends quietly
     expect:

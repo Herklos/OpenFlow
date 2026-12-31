@@ -1,0 +1,70 @@
+version: 1
+title: Take in an alert
+description: An alert opens an incident, a repeat joins it, and resolved closes it. No model and no question. An alert is known by its own key, else by what source and title say without dates and numbers; to change that, edit `known` and `one_at_a_time` together.
+inputs:
+  title: { type: string, title: What the alert says, required: true }
+  text: { type: string, title: Details, format: multiline, default: "" }
+  source: { type: string, title: Tool or host, default: "" }
+  key: { type: string, title: Its own id, default: "", description: "Only one that stays the same for the same problem" }
+  state: { type: string, title: State, enum: [firing, resolved], default: firing }
+  severity: { type: string, title: Severity, enum: ["", sev1, sev2, sev3, sev4], default: "" }
+  asset: { type: string, title: Asset, kind: it-asset, default: "" }
+  at: { type: string, title: When it started or ended, format: datetime, default: "" }
+# A burst of one alert is taken in one after the other, so that it makes one incident.
+one_at_a_time: "{{ lower(trim(or(inputs.key, gist(inputs.source + ' ' + inputs.title), inputs.title))) }}"
+# To let a tool send alerts itself, name a secret under `secrets:` in config.yaml (say `alerts`), set it, and add:
+# triggers:
+#   - { type: webhook, secret: alerts, inputs: { title: "{{ request.body.title }}", text: "{{ request.body.text }}", source: "{{ request.body.source }}", key: "{{ request.body.key }}", state: "{{ request.body.state }}", severity: "{{ request.body.severity }}" } }
+# The tool then posts to /hook/ops-alert of `openflow up` (see docs/flows/triggers.md). For another form,
+# such as Alertmanager's, save the body as a file in inbox/alerts/ for ops-alert-file.
+nodes:
+  known:
+    type: set
+    values: { alert: "{{ lower(trim(or(inputs.key, gist(inputs.source + ' ' + inputs.title), inputs.title))) }}" }
+  there: { type: record, action: find, kind: incident, where: "record.status != 'closed' && record.alert == nodes.known.output.alert", limit: 1 }
+  open:
+    type: record
+    action: create
+    kind: incident
+    key: alert
+    where: "record.status != 'closed'"
+    fields:
+      title: "{{ inputs.title }}"
+      alert: "{{ nodes.known.output.alert }}"
+      source: "{{ inputs.source }}"
+      severity: "{{ or(inputs.severity, 'sev3') }}"
+      asset: "{{ or(inputs.asset, null) }}"
+      started: "{{ or(inputs.at, now()) }}"
+      seen: 1
+      last_seen: "{{ now() }}"
+    body: "{{ inputs.text }}"
+  # A repeat only raises the severity, and wakes an incident that was mitigated.
+  join:
+    type: record
+    action: update
+    kind: incident
+    record: "{{ nodes.there.output[0].id }}"
+    add: { seen: 1 }
+    fields:
+      last_seen: "{{ now() }}"
+      severity: "{{ inputs.severity && (!nodes.there.output[0].fields.severity || inputs.severity < nodes.there.output[0].fields.severity) ? inputs.severity : null }}"
+      status: "{{ nodes.there.output[0].status == 'mitigated' ? 'open' : null }}"
+  said: { type: record, action: note, kind: incident, record: "{{ nodes.there.output[0].id }}", text: "{{ slice(or(inputs.text, inputs.title), 0, 9000) }}" }
+  close:
+    type: record
+    action: update
+    kind: incident
+    record: "{{ nodes.there.output[0].id }}"
+    fields: { status: closed, resolved: "{{ or(inputs.at, now()) }}" }
+  closed: { type: record, action: note, kind: incident, record: "{{ nodes.there.output[0].id }}", text: "Closed: the alert is resolved." }
+edges:
+  - known -> there
+  - { from: there, to: open, when: "inputs.state == 'firing' && len(output) == 0" }
+  - { from: there, to: join, when: "inputs.state == 'firing' && len(output) > 0" }
+  - { from: join, to: said, when: "trim(or(inputs.text, inputs.title)) != trim(or(nodes.there.output[0].body, nodes.there.output[0].title))" }
+  - { from: there, to: close, when: "inputs.state == 'resolved' && len(output) > 0" }
+  - close -> closed
+outputs:
+  incident: or(nodes.open.output.id, nodes.there.output[0].id)
+  outcome: "inputs.state == 'resolved' ? (len(nodes.there.output) ? 'resolved' : 'unknown') : (len(nodes.there.output) ? 'repeated' : 'opened')"
+  seen: or(nodes.join.output.fields.seen, nodes.open.output.fields.seen, nodes.there.output[0].fields.seen)

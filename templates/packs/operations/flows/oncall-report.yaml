@@ -1,6 +1,6 @@
 version: 1
 title: On-call report
-description: Each Monday, a page on the incidents and changes of the last days and what is still open. Nothing is written when there was nothing, and nothing is sent.
+description: Each Monday, a page on the incidents and changes of the last days, the alerts behind them and what is still open. Nothing is written when there was nothing, and nothing is sent.
 inputs:
   days: { type: number, title: Days back, default: 7 }
 triggers:
@@ -21,10 +21,13 @@ nodes:
     kind: change-request
     where: "record.status == 'approved' || record.status == 'proposed' || record.updated_at >= nodes.since.output.day"
     limit: 500
+  noisy: { type: record, action: find, kind: incident, where: "(record.status != 'closed' || record.updated_at >= nodes.since.output.day) && record.seen > 0", sort: -seen, limit: 3 }
   figures:
     type: set
     values:
       incidents_total: "{{ len(nodes.incidents.output) }}"
+      alerts: "{{ sum(pluck(nodes.incidents.output, 'fields.seen')) }}"
+      noisiest: "{{ lines(nodes.noisy.output, '- {id} {title}: {fields.seen} alerts') }}"
       sev1_or_2: "{{ count(nodes.incidents.output, 'fields.severity', 'sev1') + count(nodes.incidents.output, 'fields.severity', 'sev2') }}"
       still_open: "{{ count(nodes.incidents.output, 'status', 'open') }}"
       rolled_back: "{{ count(nodes.changes.output, 'status', 'rolled_back') }}"
@@ -35,7 +38,7 @@ nodes:
     model: writer
     prompt_file: operations-oncall.md
 edges:
-  - since -> incidents -> changes -> figures
+  - since -> incidents -> changes -> noisy -> figures
   - { from: figures, to: write, when: "nodes.figures.output.incidents_total > 0 || len(nodes.changes.output) > 0" }
 outputs:
   report: nodes.write.output.text

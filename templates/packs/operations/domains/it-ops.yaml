@@ -2,10 +2,10 @@ version: 1
 title: IT operations
 description: Assets, changes and incidents. A person decides on every change, severity and review. Nothing here touches a system.
 color: "#b45309"
-flows: [change-approval, ops-incident, oncall-report, ops-reviews, ops-review-asset, ops-review-date, ops-repeats]
+flows: [change-approval, ops-incident, oncall-report, ops-reviews, ops-review-asset, ops-review-date, ops-repeats, ops-alert, ops-alert-file, ops-alert-incident]
 screens:
   - { id: home, type: dashboard, blocks: [ { screen: needs, width: half }, { screen: windows, width: half }, { screen: incidents }, { screen: monthly } ] }
-  - { id: incidents, type: records, title: Incidents, kind: incident, view: board }
+  - { id: incidents, type: records, title: Incidents, kind: incident, view: board, columns: [severity, seen, source, asset] }
   - { id: monthly, type: figures, title: Incidents by month, kind: incident, figures: [ { title: Incidents }, { title: Not closed, where: "record.status != 'closed'" }, { title: Sev1 and sev2, where: "record.severity == 'sev1' || record.severity == 'sev2'" } ], by: { field: started, every: month } }
   - { id: changes, type: records, title: Changes, kind: change-request, view: board }
   - { id: windows, type: records, title: Change calendar, kind: change-request, view: calendar, date_field: window }
@@ -14,5 +14,6 @@ screens:
   - { id: review-records, type: records, title: Reviews by date, kind: asset-review, view: table, columns: [status, asset, due, done_on, result] }
   - { id: propose, type: form, title: Propose a change, flow: change-approval, submit: Assess it }
   - { id: report, type: form, title: Report an incident, flow: ops-incident, submit: Report it }
+  - { id: alert, type: form, title: Enter an alert, flow: ops-alert, submit: Take it in }
   - { id: needs, type: needs }
   - { id: handover, type: documents, title: On-call reports, flows: [oncall-report], value: nodes.write.output.text, name: nodes.since.output.day, format: markdown }

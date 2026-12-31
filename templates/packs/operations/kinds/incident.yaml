@@ -14,3 +14,8 @@ fields:
   impact: { type: string, format: multiline }
   cause: { type: string, format: multiline }
   followups: { type: string, title: Follow ups, format: multiline }
+  source: { type: string }
+  seen: { type: number, title: Alerts, default: 0 }
+  last_seen: { type: string, format: datetime }
+  # What the alert that opened it is known by: a repeat is told by this.
+  alert: { type: string }

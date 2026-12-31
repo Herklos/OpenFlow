@@ -1,0 +1,50 @@
+version: 1
+cases:
+  - name: a serious one gets its review once it is closed
+    inputs: { incident: INC-1 }
+    records: { incident: [ { title: Site down, alert: site down, severity: sev3, seen: 2, body: No answer } ] }
+    nodes:
+      severity: { choice: sev1 }
+      review: { output: { text: "# Review" } }
+    expect:
+      path: [get, severity, now, save, wait, close, review, keep]
+      records: { incident: [ { id: INC-1, severity: sev1, status: open, body: "No answer\n\n# Review" } ] }
+  - name: a minor one ends
+    inputs: { incident: INC-1 }
+    records: { incident: [ { title: Slow page, alert: slow page } ] }
+    nodes:
+      severity: { choice: sev4 }
+    expect:
+      skipped: [wait]
+      records: { incident: [ { id: INC-1, severity: sev4 } ] }
+  - name: not an incident closes it
+    inputs: { incident: INC-1 }
+    records: { incident: [ { title: Test alert, alert: test alert } ] }
+    nodes:
+      severity: { choice: none }
+    expect:
+      skipped: [wait]
+      records: { incident: [ { id: INC-1, status: closed, cause: Not an incident } ] }
+  - name: nobody answers and it is left as it is, waiting for its close since it is a sev2
+    inputs: { incident: INC-1 }
+    records: { incident: [ { title: Errors, alert: errors, severity: sev2 } ] }
+    nodes:
+      severity: { due: true }
+      wait: { output: { arrived: false } }
+    expect:
+      path: [severity, now, wait]
+      skipped: [save, review]
+  - name: closed meanwhile, only the severity changes
+    inputs: { incident: INC-1 }
+    records: { incident: [ { title: Blip, alert: blip, status: closed } ] }
+    nodes:
+      severity: { choice: sev3 }
+    expect:
+      records: { incident: [ { id: INC-1, status: closed, severity: sev3 } ] }
+  - name: closed meanwhile, not an incident writes nothing
+    inputs: { incident: INC-1 }
+    records: { incident: [ { title: Blip, alert: blip, status: closed } ] }
+    nodes:
+      severity: { choice: none }
+    expect:
+      skipped: [save]

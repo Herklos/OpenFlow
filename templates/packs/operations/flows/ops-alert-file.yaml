@@ -1,0 +1,46 @@
+version: 1
+title: Take in alerts from a file
+description: Put alerts as JSON files in inbox/alerts/. A file is one alert, a list of them, or what Prometheus Alertmanager sends; each goes to ops-alert in the order of the file.
+inputs:
+  path: { type: string, title: Alert file, required: true }
+triggers:
+  - { type: files, paths: ["inbox/alerts/*.json"], inputs: { path: "{{ file.path }}" } }
+nodes:
+  read: { type: file, action: read, path: "{{ inputs.path }}", format: json }
+  alerts:
+    type: set
+    values:
+      list: "{{ starts_with(json(nodes.read.output), '[') ? nodes.read.output : starts_with(json(nodes.read.output.alerts), '[') ? nodes.read.output.alerts : [nodes.read.output] }}"
+  each:
+    type: flow
+    flow: ops-alert
+    for_each: { items: nodes.alerts.output.list, max_parallel: 1, on_error: continue, allow_failed: true }
+    inputs:
+      title: "{{ or(item.title, item.annotations.summary, item.labels.alertname) }}"
+      text: "{{ or(item.text, item.annotations.description, item.annotations.message) }}"
+      source: "{{ or(item.source, item.labels.instance, item.labels.host, item.labels.service, item.labels.job) }}"
+      key: "{{ or(item.key, item.fingerprint) }}"
+      state: "{{ lower(or(item.state, item.status, 'firing')) }}"
+      # A word that is none of these leaves the severity to the incident.
+      severity: "{{ lower(or(item.severity, item.labels.severity)) in ['critical', 'sev1'] ? 'sev1' : lower(or(item.severity, item.labels.severity)) == 'sev2' ? 'sev2' : lower(or(item.severity, item.labels.severity)) in ['warning', 'sev3'] ? 'sev3' : lower(or(item.severity, item.labels.severity)) in ['info', 'sev4'] ? 'sev4' : null }}"
+      asset: "{{ item.asset }}"
+      # Alertmanager gives a firing alert an end in the year 1.
+      at: "{{ or(item.at, lower(or(item.state, item.status)) == 'resolved' ? item.endsAt : item.startsAt) }}"
+  bad:
+    type: human
+    prompt: |
+      Not taken in from {{ inputs.path }}: {{ len(nodes.each.failed) }} of its alerts. The others were. Mend them and put them in a new file.
+      {{ lines(nodes.each.failed, '- {name}: {error.message}') }}
+    options:
+      - { id: ok, label: Noted, recommended: true }
+  unreadable:
+    type: human
+    prompt: |
+      {{ inputs.path }} could not be read as alerts, so none was taken in.
+      {{ nodes.read.error.message }}
+    options:
+      - { id: ok, label: Noted, recommended: true }
+edges:
+  - read -> alerts -> each
+  - { from: each, to: bad, when: "len(nodes.each.failed) > 0" }
+  - { from: read, to: unreadable, on: failure }

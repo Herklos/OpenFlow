@@ -1,0 +1,63 @@
+version: 1
+title: Look at an incident an alert opened
+description: A person says how bad it is, or that it is not an incident. A sev1 or sev2 gets a review drafted once it is closed, within 14 days.
+inputs:
+  incident: { type: string, title: Incident, kind: incident, required: true }
+triggers:
+  - { type: record, kind: incident, on: created, when: record.alert, inputs: { incident: "{{ record.id }}" } }
+nodes:
+  get: { type: record, action: get, kind: incident, record: "{{ inputs.incident }}", required: true }
+  severity:
+    type: human
+    due: 4h
+    on_due: keep
+    prompt: |
+      An alert opened {{ inputs.incident }}: {{ nodes.get.output.title }} {{ nodes.get.output.fields.source }}
+      {{ nodes.get.output.body }}
+
+      It is {{ nodes.get.output.fields.severity }}, alerts so far: {{ nodes.get.output.fields.seen }}. How bad is it? sev1: down or data exposed; sev2: a main function broken; sev3: degraded, there is a way round; sev4: minor. If personal data may be exposed, tell whoever handles data protection now: legal deadlines can be short.
+    options:
+      - { id: sev1, label: sev1 }
+      - { id: sev2, label: sev2 }
+      - { id: sev3, label: sev3 }
+      - { id: sev4, label: sev4 }
+      - { id: none, label: Not an incident }
+      - { id: keep, label: Leave it as it is, recommended: true }
+  # It may have been closed while the question waited; then nothing here changes its status.
+  now: { type: record, action: get, kind: incident, record: "{{ inputs.incident }}", required: true }
+  save:
+    type: record
+    action: update
+    kind: incident
+    record: "{{ inputs.incident }}"
+    fields:
+      severity: "{{ nodes.severity.output.choice == 'none' ? null : nodes.severity.output.choice }}"
+      status: "{{ nodes.severity.output.choice == 'none' ? 'closed' : null }}"
+      cause: "{{ nodes.severity.output.choice == 'none' ? 'Not an incident' : null }}"
+  wait:
+    type: wait
+    join: any
+    for: { record: { kind: incident, id: "{{ inputs.incident }}", when: record.status == 'closed' } }
+    up_to: 14d
+  # Named as in ops-incident, since the prompt of the review reads `nodes.close.output`.
+  close: { type: record, action: get, kind: incident, record: "{{ inputs.incident }}", required: true }
+  review:
+    type: agent
+    access: none
+    model: writer
+    prompt_file: operations-review.md
+  keep:
+    type: record
+    action: update
+    kind: incident
+    record: "{{ inputs.incident }}"
+    body: "{{ nodes.close.output.body }}\n\n{{ nodes.review.output.text }}"
+edges:
+  - get -> severity -> now
+  - { from: now, to: save, when: "nodes.severity.output.choice != 'keep' && (nodes.severity.output.choice != 'none' || output.status != 'closed')" }
+  - { from: now, to: wait, when: "nodes.severity.output.choice == 'keep' && output.fields.severity in ['sev1', 'sev2']" }
+  - { from: save, to: wait, when: "nodes.severity.output.choice in ['sev1', 'sev2']" }
+  - { from: wait, to: close, when: output.arrived }
+  - close -> review -> keep
+outputs:
+  choice: nodes.severity.output.choice
