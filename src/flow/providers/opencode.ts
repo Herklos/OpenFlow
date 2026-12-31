@@ -156,7 +156,7 @@ export class OpencodeProvider implements AgentProvider {
         // A continued session has the token of an attempt that is over.
         if (request.gateway) await call(target, "PATCH", `/api/session/${enc(session)}`, { metadata: metadata(request) }, stop)
         // The list may name other files than it did when the session was made.
-        if (request.reads || request.toolless) await call(target, "PATCH", `/api/session/${enc(session)}`, { permissions: rules(request, !!this.opts.env.OPENFLOW_DRY) }, stop)
+        if (request.reads || request.toolless !== undefined) await call(target, "PATCH", `/api/session/${enc(session)}`, { permissions: rules(request, !!this.opts.env.OPENFLOW_DRY) }, stop)
       } else session = await this.create(target, request, model, stop)
       if (Object.keys(request.env).length) await this.environment(target, session, request.env, stop)
       onEvent({ kind: "status", text: "session", session })

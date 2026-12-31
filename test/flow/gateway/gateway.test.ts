@@ -203,3 +203,18 @@ test("write: ask: an answer sent before a question was asked does not allow it",
   p.fake.release("work")
   await engine.idle(run)
 })
+
+test("told to finish, the agent is refused further tools", slow, async () => {
+  const p = granted("finish_after: 1s, connections: [notes]")
+  const engine = await p.engine()
+  const run = await start(engine, "demo")
+  await until(() => p.fake.calls.length === 2)
+  const gateway = await held(p.fake)
+  const late = await tool(gateway, "notes_echo", { text: "more" })
+  assert.equal(late.failed, true)
+  assert.match(late.text, /time for this step is nearly up/)
+  assert.deepEqual(p.received(), [])
+  p.fake.release("work", "done")
+  await engine.idle(run)
+  assert.equal(engine.get(run)!.status, "succeeded")
+})

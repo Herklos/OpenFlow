@@ -39,7 +39,7 @@ export function idleGuard(ms: number | undefined, signal: AbortSignal) {
   }
 }
 
-function spoken(ms: number): string {
+export function spoken(ms: number): string {
   for (const [size, unit] of [[3_600_000, "h"], [60_000, "m"], [1000, "s"]] as const) if (ms >= size && ms % size === 0) return `${ms / size}${unit}`
   return `${ms}ms`
 }

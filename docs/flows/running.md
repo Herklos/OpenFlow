@@ -58,6 +58,16 @@ merge:  { type: script, cwd: "{{ nodes.page.worktree.checkout }}", run: "git mer
 
 `idle_timeout: 10m` on an `agent` or `script` node ends an attempt that has given no output, and no event from its provider, for that long: it fails with `idle` and is retried like any failure.
 
+### Time nearly up
+
+An attempt that reaches its `timeout` fails, and what it had found is lost and paid for again by the next one. `finish_after: 15m` on an `agent` node, shorter than `timeout`, asks for the answer before that:
+
+- When the attempt has worked that long, the call at work is stopped and the same session is continued, in the same attempt: time is nearly up, use no more tools, answer now with what you have, say what you did not get to. With `output`, the contract follows, and the usual repair turn still applies. The log says `[status] told to finish after 15m`.
+- It is not a failure, a retry or a strike against the provider, and it happens once in an attempt. What both calls used counts. `timeout` and `idle_timeout` still hold, and a tool question a person is being asked is time for neither. Each attempt, each item of `for_each` and each proposal counts from its own start.
+- A write through a connection that is under way ends first, and no further tool of a connection is called. For opencode the session also gets every tool refused; other providers have only the words. Anything else the agent was doing is stopped where it was.
+- It needs a session that is known by then. opencode has one from the start. A `command` provider names its session in its result, so it can be asked only where the attempt goes on in an earlier session (`session: continue`, or after a cap); otherwise the step just goes on. `validate` warns when the command has no `{session}`. A command that is stopped reports no cost for that call.
+- `chat` nodes do not take it.
+
 ### Artifacts
 
 `artifacts: ["out/*.pdf"]` on an `agent` or `script` node copies what matches into `.flows/runs/<id>/files/<node>/<visit>[.<item>]/` when an attempt succeeds. Globs are relative to the folder the node works in (its `cwd`, its worktree, else the project) and take templates, whose values match only themselves. Nothing outside that folder is read and links are not followed. A file is at most 20 MB and a run keeps at most 100 MB: past that the node fails with `artifacts`, saying which file. `nodes.<id>.artifacts` lists them as `{name, path, size, type, visit, index?}`; `path` is under the run's folder, so a script reads `.flows/runs/{{ run.id }}/` followed by it. Pruning a run removes its files. Under `for_each` the items work in one folder, so `validate` warns when no part of a path (or of `cwd`) depends on `item` or `index`, unless each item has its own worktree.

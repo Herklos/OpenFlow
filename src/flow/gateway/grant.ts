@@ -35,6 +35,8 @@ export type Grant = {
   readonly listed: boolean
   /** A write has left. */
   readonly wrote: boolean
+  /** No tool is called from here on. Resolves once the writes under way have ended. */
+  finish(): Promise<void>
   close(): Promise<void>
 }
 export type GrantOptions = { root: string; config: FlowsConfig; grants: ConnectionGrant[]; limit?: number; signal: AbortSignal; hooks: GrantHooks }
@@ -59,6 +61,9 @@ export async function openGrant({ root, config, grants, limit = MAX_CALLS, signa
   let calls = 0
   let listed = false
   let wrote = false
+  let finishing = false
+  let writing = 0
+  const written: (() => void)[] = []
   let queue: Promise<unknown> = Promise.resolve()
 
   async function run(tool: Offered, args: Record<string, Json>, gone: AbortSignal): Promise<{ text: string; failed: boolean }> {
@@ -70,12 +75,14 @@ export async function openGrant({ root, config, grants, limit = MAX_CALLS, signa
     }
     const no = (why: string) => done(true, why, `refused: ${why}`)
     if (++calls > limit) return no(`this step may make ${limit} tool calls, and they are used up. Finish with what you have.`)
+    if (finishing) return no("the time for this step is nearly up: it uses no more tools. Answer with what you have.")
     if (tool.write && tool.policy === "refuse") return no(`${tool.name} writes, and this step may only read. It was not called.`)
     if (tool.write && hooks.withheld) {
       hooks.withheld({ connection: tool.connection, tool: tool.tool, arguments: maskData(args) })
       return done(false, "This is a dry run: the call was written down and not made, so there is no result. Go on as if it had worked.", "not made, this is a dry run")
     }
     const release = hooks.busy?.()
+    if (tool.write) writing++
     try {
       if (tool.write && tool.policy === "ask") {
         // One question at a time: the person answers each with its own arguments.
@@ -99,6 +106,7 @@ export async function openGrant({ root, config, grants, limit = MAX_CALLS, signa
       return done(true, `The call failed: ${why}`, `failed: ${why}`)
     } finally {
       release?.()
+      if (tool.write && !--writing) for (const resolve of written.splice(0)) resolve()
     }
   }
 
@@ -119,6 +127,10 @@ export async function openGrant({ root, config, grants, limit = MAX_CALLS, signa
     url: server.url, token, names: tools.map((t) => t.name),
     get listed() { return listed },
     get wrote() { return wrote },
+    finish() {
+      finishing = true
+      return writing ? new Promise<void>((resolve) => written.push(resolve)) : Promise.resolve()
+    },
     async close() {
       over.abort()
       await server.close()

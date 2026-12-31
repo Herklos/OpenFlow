@@ -95,6 +95,8 @@ export type AgentNode = NodeBase & RoleUse & {
   type: "agent"
   /** The most one attempt may cost. */
   max_cost_usd?: number
+  /** After this much work the call at work is stopped, and the same session is asked for its answer. Once an attempt. */
+  finish_after_ms?: number
   /** Templates naming files of the project or kept files of an earlier step, sent with the prompt. */
   attach?: string[]
   /** `attach: { unsupported: skip }`. */

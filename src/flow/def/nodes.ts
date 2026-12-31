@@ -9,7 +9,7 @@ import { FILE_KEYS, parseFileNode } from "../files/parse.ts"
 import { knowledgeUses, parseSearchNode, SEARCH_KEYS } from "../knowledge/node.ts"
 import type { FlowNode, FlowsConfig, Json, NodeBase } from "../types.ts"
 import { saved, timing, waiting } from "./auto/timing.ts"
-import { amount } from "./config.ts"
+import { resumes, amount } from "./config.ts"
 import { at, didYouMean, duration, knownKeys, readFlowFile, Reader, resolveFlowFile } from "./check.ts"
 import { isObject } from "./expr-eval.ts"
 import { checkExpression, checkTemplate, type RefContext } from "./refs.ts"
@@ -29,7 +29,7 @@ const BASE = ["id", "type", "title", "description", "join", "retry", "timeout", 
 /** Keys of the nodes that run something: agent and script. */
 const WORK = ["artifacts", "idle_timeout", "idle_timeout_ms"]
 export const NODE_KEYS: Record<NodeType, string[]> = {
-  agent: [...BASE, ...WORK, "provider", "model", "effort", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", ...TREE_KEYS, "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls", "role", "proposals", "attach", "max_cost_usd"],
+  agent: [...BASE, ...WORK, "finish_after", "finish_after_ms", "provider", "model", "effort", "fallback_models", "agent", "system", "system_file", "prompt", "prompt_file", "skills", "knowledge", "output", ...TREE_KEYS, "access", "independent_of", "session", "env", "options", "connections", "max_tool_calls", "role", "proposals", "attach", "max_cost_usd"],
   script: [...BASE, ...WORK, "run", "file", "args", "shell", "cwd", ...TREE_KEYS, "env", "stdin", "output_as", "output", "ok_codes", "sandbox"],
   human: [...BASE, "prompt", "prompt_file", "options", "fields", "show", "uncertain", "assignee", "except", "due", "remind", "on_due", "phone"],
   flow: [...BASE, "flow", "inputs"],
@@ -44,7 +44,7 @@ export const NODE_KEYS: Record<NodeType, string[]> = {
 }
 
 /** Keys that replace each other: a default for one must not collide with the node's own other. */
-const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until", "for"], ["idle_timeout", "idle_timeout_ms"], ["isolation", "worktree_of"], ["worktree", "worktree_of"]]
+const RIVALS = [["prompt", "prompt_file"], ["system", "system_file"], ["run", "file"], ["timeout", "timeout_ms"], ["duration", "duration_ms", "until", "for"], ["idle_timeout", "idle_timeout_ms"], ["finish_after", "finish_after_ms"], ["isolation", "worktree_of"], ["worktree", "worktree_of"]]
 
 export function withDefaults(node: Record<string, Json>, defaults: Record<string, Json>): Record<string, Json> {
   const type = node.type
@@ -108,6 +108,15 @@ function artifactGlobs(ctx: NodeContext, path: string, globs: string[] | undefin
     if (problem) ctx.problems.error(at(path, i), problem)
   })
   return globs
+}
+
+function finishAfter(ctx: NodeContext, reader: Reader, provider: string, timeout: number | undefined): number | undefined {
+  const ms = duration(reader, "finish_after")
+  if (ms === undefined) return
+  const path = at(reader.path, reader.get("finish_after") === undefined ? "finish_after_ms" : "finish_after")
+  if (timeout !== undefined && ms >= timeout) ctx.problems.error(path, "must be shorter than `timeout`")
+  else if (Object.hasOwn(ctx.config.providers, provider) && !resumes(ctx.config, provider)) ctx.problems.warn(path, `does nothing here: provider "${provider}" cannot continue a session (its command has no {session})`)
+  return ms
 }
 
 export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json>): FlowNode | undefined {
@@ -212,6 +221,7 @@ export function parseNode(ctx: NodeContext, id: string, raw: Record<string, Json
       output: schema(),
       worktree_of: reader.string("worktree_of"),
       access: parseAccess(ctx, reader, provider, item),
+      finish_after_ms: finishAfter(ctx, reader, provider, base.timeout_ms),
     })
     return set(node, { proposals: parseProposals(ctx, reader, node, item) })
   }

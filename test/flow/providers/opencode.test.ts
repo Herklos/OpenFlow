@@ -136,3 +136,10 @@ test("effort is sent as the variant of the model", async (t) => {
   await provider.run(request(root, { model: "p/m", effort: "low" }), () => {}, never)
   assert.deepEqual(seen.find((s) => s.path === "/api/session")!.body.model, { providerID: "p", id: "m", variant: "low" })
 })
+
+test("a session once shut to tools gets them back when it is continued and the request says so", async (t) => {
+  const { root, provider, seen } = await fake(t, { idle: { outcome: "succeeded" } })
+  await provider.run(request(root, { toolless: false, session: "ses_1" }), () => {}, never)
+  const rules = seen.find((s) => s.method === "PATCH")!.body.permissions
+  assert.ok(!rules.some((r: { action: string; resource: string }) => r.action === "*" && r.resource === "*"), JSON.stringify(rules))
+})
