@@ -172,6 +172,7 @@ function commit() {
 }
 
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+const look = (path) => { try { return lstatSync(path) } catch { return undefined } }
 const nameOf = (link) => { try { return readlinkSync(link) } catch { return "" } }
 const run = (...args) => exec("git", args, process.cwd())
 const holds = (...args) => run(...args).code === 0
@@ -222,9 +223,12 @@ function merge() {
     if (!clean()) endCutOff(dir, commit, open)
     else {
       if (open) refuse(`a merge of ${commit} is open in the checkout: undo it with 'git merge --abort', then retry`)
+      const top = git(["rev-parse", "--show-toplevel"]).trim()
       for (const path of git(["diff", "--name-only", "--no-renames", "--diff-filter=A", "-z", `HEAD...${commit}`]).split("\0").filter(Boolean)) {
-        const top = git(["rev-parse", "--show-toplevel"]).trim()
-        if (existsSync(join(top, path)) && !holds("-C", top, "ls-files", "--error-unmatch", "--", `:(literal)${path}`)) refuse(`${path} is in the checkout and not in git, and the commit brings a file of that name: move yours away and retry`)
+        for (let at = path; at !== "."; at = dirname(at)) {
+          const there = look(join(top, at))
+          if (there && (at === path || !there.isDirectory()) && !holds("-C", top, "ls-files", "--error-unmatch", "--", `:(literal)${at}`)) refuse(`${at} is in the checkout and not in git, and the commit brings ${path}: move yours away and retry`)
+        }
       }
       const done = run("-c", "merge.autoStash=false", "-c", `branch.${base}.mergeOptions=`, "merge", "--no-ff", "--commit", "--no-squash", "--no-edit", commit)
       if (done.code !== 0 && !has()) {

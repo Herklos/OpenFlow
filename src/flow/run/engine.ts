@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { maskData } from "../connect/mask.ts"
 import type { Gesture, RunState } from "../types.ts"
 import type { NeedItem } from "../web/contract.ts"
-import { act, finishRun } from "./act.ts"
+import { act, finishRun, letGo } from "./act.ts"
 import { finishAttempt } from "./launch.ts"
 import { Budgets } from "./budget.ts"
 import { fail, messageOf, overBudget, type Outcome } from "./exec/outcome.ts"
@@ -140,7 +140,7 @@ export class Engine {
     await Promise.race([Promise.allSettled([...this.jobs.keys()]), new Promise((r) => { limit = setTimeout(r, (this.options.killGraceMs ?? 2000) + 3000) })])
     clearTimeout(limit)
     for (const late of this.jobs.values()) late()
-    for (const live of this.runs.values()) live.journal.close()
+    for (const live of this.runs.values()) letGo(this.options.root, live, !!this.unwinding.get(live.id))
     this.runs.clear()
     for (const waiter of this.waiters.splice(0)) waiter.resolve()
   }
@@ -359,7 +359,7 @@ export class Engine {
     for (const [id, live] of this.runs) {
       // An attempt that is still stopping has yet to say what it spent.
       if (!TERMINAL.has(live.fold.run.status) || this.unwinding.get(id)) continue
-      live.journal.close()
+      letGo(this.options.root, live, false)
       this.runs.delete(id)
     }
   }

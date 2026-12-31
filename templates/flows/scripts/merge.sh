@@ -22,7 +22,8 @@ until [ ! -d "$lock" ] && ln -sn "$me" "$lock" 2>/dev/null; do
   sleep 1
 done
 trap 'if [ "$(readlink "$lock" 2>/dev/null)" = "$me" ]; then rm -f "$lock"; fi' EXIT
-trap 'exit 1' INT TERM
+# Stopped in the middle: OpenFlow gives the lock back once the run is over, or lets it end what it began.
+trap '[ -z "${OPENFLOW_RUN:-}" ] || trap - EXIT; exit 1' INT TERM
 
 # Another git at work here ends within seconds. One that was killed leaves its lock, and maybe files it wrote halfway.
 tries=0
@@ -131,8 +132,10 @@ if [ "${CATCH_UP:-}" = true ] && [ "$(git rev-parse --verify --quiet "$ours^2" |
   # A commit came in at the last moment. Ours is taken back, theirs stays, and both are checked together. Only while ours
   # is the last one: update-ref looks.
   theirs=$(git rev-parse "$ours^1")
-  git update-ref -m "take back the merge of $COMMIT" HEAD "$theirs" "$ours" && git read-tree -m -u "$ours" "$theirs" ||
+  git update-ref -m "take back the merge of $COMMIT" HEAD "$theirs" "$ours" ||
     no "$BASE got a commit during the merge, and both were never checked together: run the check on $BASE"
+  git update-index -q --refresh >/dev/null 2>&1 || :
+  git read-tree -m -u "$ours" "$theirs" || no "$BASE got a commit during the merge, so the merge was taken back, but its files are still staged: undo them with 'git reset --merge', then retry"
   echo "$BASE moved on during the merge: both have to be checked together first" >&2
   echo "$theirs"
   exit 5

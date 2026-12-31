@@ -8,7 +8,6 @@ import { renderTemplate, validateOutput } from "../../def/index.ts"
 import { noteWork } from "../../providers/leftover.ts"
 import type { FlowsConfig, Json, ScriptNode } from "../../types.ts"
 import { nodeDir } from "../journal.ts"
-import { freeMergeLock } from "../merge-lock.ts"
 import { parseAnswer } from "../../connect/answer.ts"
 import { byteMask, mask, maskCut } from "../../connect/mask.ts"
 import { privatePaths, secretStates, standInSecrets } from "../../connect/secrets.ts"
@@ -153,7 +152,7 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
       kill("SIGTERM")
       hard = setTimeout(() => kill("SIGKILL"), job.killGraceMs)
     }
-    const end = (outcome: Outcome, cut = false) => {
+    const end = (outcome: Outcome) => {
       if (finished) return
       finished = true
       clearTimeout(linger)
@@ -161,7 +160,6 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
       forget()
       guard.done()
       if (guard.signal.aborted) kill("SIGKILL")
-      if (guard.signal.aborted || cut) freeMergeLock(cwd, job.run, job.node.id)
       guard.signal.removeEventListener("abort", stop)
       for (const one of [out, err]) log.write(one.flush())
       log.end(() => done(guard.failed(outcome)))
@@ -183,7 +181,7 @@ export function runScript(job: ScriptJob, signal: AbortSignal): Promise<Outcome>
         child.stderr.destroy()
       }, job.killGraceMs)
     })
-    child.on("close", (code, sig) => end(judge(job.node, code, sig, stdout, stderr), code === null))
+    child.on("close", (code, sig) => end(judge(job.node, code, sig, stdout, stderr)))
   })
 }
 

@@ -5,12 +5,11 @@ import { execFileSync } from "node:child_process"
 import { readlinkSync, rmSync } from "node:fs"
 import { resolve } from "node:path"
 
-/** Call it only when nothing of the run (or of that node of it) is at work any more. */
-export function freeMergeLock(dir: string, run: string, node?: string): void {
+/** Call it only when the run is over and nothing of it is at work: one that goes on needs its lock to end what it began. */
+export function freeMergeLock(dir: string, run: string): void {
   try {
     const common = execFileSync("git", ["rev-parse", "--git-common-dir"], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
     const lock = resolve(dir, common, "openflow-merge.lock")
-    const held = readlinkSync(lock)
-    if (node === undefined ? held.startsWith(`${run}.`) : held === `${run}.${node}`) rmSync(lock, { force: true })
+    if (readlinkSync(lock).startsWith(`${run}.`)) rmSync(lock, { force: true })
   } catch { /* no repository, or no such lock */ }
 }

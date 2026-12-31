@@ -168,6 +168,22 @@ for (const kind of Object.keys(KINDS) as Kind[]) describe(`${kind}, a merge`, { 
     assert.equal(p.read(fileOf(kind)), "my own\n")
   })
 
+  test("does not put a folder in the place of an ignored file", () => {
+    const [mine, brings] = kind === "merge.sh" ? ["dd", "dd/x.txt"] : [".flows/skills/dd", ".flows/skills/dd/SKILL.md"]
+    const p = repo()
+    p.git("checkout", "-qb", "work")
+    p.write(brings!, "theirs\n")
+    p.git("add", "-A")
+    p.git("commit", "-qm", "work")
+    const env = { BASE: "main", COMMIT: p.git("rev-parse", "HEAD") }
+    p.git("checkout", "-q", "main")
+    rmSync(join(p.root, mine!), { recursive: true, force: true })
+    p.write(".git/info/exclude", `${mine}\n`)
+    p.write(mine!, "my own\n")
+    assert.match(merge(kind, p, env).err, /move yours away/)
+    assert.equal(p.read(mine!), "my own\n")
+  })
+
   test("says what a git that was cut off left behind, and does not call it a conflict", () => {
     const { p, env } = ready(kind)
     p.write(".git/index.lock", "")
@@ -228,9 +244,26 @@ test("a run that is cancelled in the middle of a merge does not keep the lock fr
     await until(() => free(p))
     await flow.engine.close()
   }
+  // A host that is stopped comes back, and so does the run: its lock stays, or another merge would meet its files.
+  const { p: again, env } = ready("merge.sh")
+  const hook = slowHook(again)
+  again.write(".flows/flows/just-merge.yaml", `version: 1\nnodes:\n  merge: { type: script, file: merge.sh, on_interrupt: rerun, sandbox: false, env: { BASE: main, COMMIT: ${env.COMMIT} } }\n`)
+  const before = await open(again)
+  const begun = await before.engine.apply({ type: "start", flow: "just-merge", inputs: {} })
+  assert.ok(begun.ok)
+  await until(hook.runs)
+  await before.engine.close()
+  assert.equal(readlinkSync(lockOf(again)), `${begun.run}.merge`)
+  hook.off()
+  const after = await open(again)
+  await after.engine.idle(begun.run!)
+  assert.equal(after.engine.get(begun.run!)!.status, "succeeded")
+  assert.ok(inBase(again, env.COMMIT) && free(again))
+  await after.engine.close()
+
   // After a crash of the host nothing of the run is at work, and a person gives it up.
   const p = repo()
-  p.write(".flows/flows/just-ask.yaml", "version: 1\nnodes:\n  ask: { type: human, prompt: Go on?, options: [ { id: yes } ] }\n")
+  p.write(".flows/flows/just-ask.yaml", "version: 1\nnodes:\n  ask: { type: human, prompt: Go on?, options: [ { id: yes } ] }\n  then: { type: script, run: ':' }\nedges: [ ask -> then ]\n")
   const flow = await open(p)
   const [one, two] = [await flow.engine.apply({ type: "start", flow: "just-ask", inputs: {} }), await flow.engine.apply({ type: "start", flow: "just-ask", inputs: {} })]
   assert.ok(one.ok && two.ok)
@@ -239,7 +272,7 @@ test("a run that is cancelled in the middle of a merge does not keep the lock fr
   await flow.engine.apply({ type: "cancel", run: two.run! })
   assert.ok(!free(p), "not that of another run")
   await flow.engine.apply({ type: "cancel", run: one.run! })
-  assert.ok(free(p))
+  await until(() => free(p))
 })
 
 test("merge.sh: the lock of an earlier OpenFlow is a folder, and holds too", async () => {

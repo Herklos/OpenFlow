@@ -11,7 +11,7 @@ import { childOutcome } from "./exec/flow.ts"
 import { peopleFields } from "../people/may.ts"
 import { checkFields, interruptedRequest } from "./exec/human.ts"
 import { fail, messageOf } from "./exec/outcome.ts"
-import { unitKey } from "./fold.ts"
+import { TERMINAL, unitKey } from "./fold.ts"
 import { matchKept } from "./items/kept.ts"
 import { itemLabel, itemName } from "./items/label.ts"
 import type { Kept } from "./items/remember.ts"
@@ -35,10 +35,15 @@ export function finishRun(host: Host, live: Live, status: "succeeded" | "failed"
   }
   const note = status === "succeeded" ? endNote(live.fold) : undefined
   host.emit(live, "run_finished", { status, outputs, error, ...(note ? { note } : {}), ...(by === undefined ? {} : { by }) })
-  // A step still at work sees to it when it has stopped.
-  if (status === "succeeded" || live.jobs.size || host.options.stub) return
-  const places = Object.values(live.fold.run.nodes).flatMap((node) => node.worktree?.checkout ?? [])
-  for (const dir of new Set([host.options.root, ...places])) freeMergeLock(dir, live.id)
+}
+
+/** The engine holds the run no longer. `at_work`: something of it could not be stopped in time. */
+export function letGo(root: string, live: Live, at_work: boolean) {
+  live.journal.close()
+  const { run } = live.fold
+  if (at_work || !TERMINAL.has(run.status) || !run.def.nodes.some((node) => node.type === "script")) return
+  const places = Object.values(run.nodes).flatMap((node) => node.worktree?.checkout ?? [])
+  for (const dir of new Set([root, ...places])) freeMergeLock(dir, live.id)
 }
 
 /** Keys and needs are read once, here, and journaled as indices. Throws on a bad list. */
