@@ -14,6 +14,7 @@ import { withChanged } from "../attach/web.ts"
 import { rulesPayload } from "../rules/web.ts"
 import { list as suspendedProviders } from "../run/suspend/index.ts"
 import { flowCosts } from "../stats/cost.ts"
+import { flowDurations } from "../stats/duration.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
 import { domainDetail, domainSummary, ownerOf, resolveScreen, screenData, type ScreenData, type ScreenQuery } from "../screens/index.ts"
 import type { LoadedFlow } from "../types.ts"
@@ -52,6 +53,7 @@ export const flowPath = (root: string, name: string) => join(root, ".flows", "fl
 export function summaries(ctx: Pick<ReadContext, "root" | "runs">): FlowSummary[] {
   const runs = ctx.runs.list()
   const costs = flowCosts(runs)
+  const durations = flowDurations(ctx.root, runs)
   return loadFlows(ctx.root, loadConfig(ctx.root).config).map((flow: LoadedFlow) => {
     const own = runs.filter((r) => r.flow === flow.name)
     return {
@@ -69,6 +71,7 @@ export function summaries(ctx: Pick<ReadContext, "root" | "runs">): FlowSummary[
       },
       last: own[0],
       ...(costs.has(flow.name) ? { cost: costs.get(flow.name) } : {}),
+      ...(durations.has(flow.name) ? { duration: durations.get(flow.name) } : {}),
     }
   })
 }

@@ -1,18 +1,24 @@
 // `openflow stats`: the figures as aligned tables.
 import { usd } from "../limits/price.ts"
+import { timeWords } from "../stats/duration.ts"
 import { DEFAULT_DAYS, MAX_DAYS, projectStats } from "../stats/index.ts"
+import type { StatsPair } from "../web/contract.ts"
 import { CliError, oneLine, parse, projectRoot, whole, USAGE, type Command } from "./common.ts"
 
-const duration = (ms: number | null) => {
-  if (ms === null) return "-"
-  if (ms < 1000) return `${Math.round(ms)}ms`
-  const s = Math.round(ms / 1000)
-  if (s < 60) return `${s}s`
-  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`
-  return s < 86_400 ? `${Math.floor(s / 3600)}h ${Math.floor(s / 60) % 60}m` : `${Math.floor(s / 86_400)}d ${Math.floor(s / 3600) % 24}h`
-}
+const duration = (ms: number | null) => (ms === null ? "-" : ms < 1000 ? `${Math.round(ms)}ms` : timeWords(ms))
 const percent = (rate: number | null) => (rate === null ? "-" : `${Math.round(rate * 100)}%`)
 const cost = (n: number) => usd(n, n && n < 1 ? 4 : 2)
+
+const FIGURES: Record<StatsPair["figure"], [string, (n: number) => string]> = {
+  median_ms: ["median time", duration], cost_per_success_usd: ["cost per succeeded run", cost], runs: ["runs", String],
+}
+const GUARDS: Record<StatsPair["guard"], string> = { first_pass_rate: "first pass", success_rate: "success" }
+
+/** `median time 2m 0s, was 3m 0s; first pass 80%, was 90%: not a gain yet`. */
+function said({ figure, now, before, guard, guard_now, guard_before, verdict }: StatsPair): string {
+  const [name, write] = FIGURES[figure]
+  return `${name} ${write(now)}, was ${write(before)}; ${GUARDS[guard]} ${percent(guard_now)}, was ${percent(guard_before)}: ${verdict}`
+}
 
 /** Text columns to the left, figures to the right. */
 function table(head: string[], rows: string[][], text = 1): string[] {
@@ -42,6 +48,8 @@ export const stats: Command = (context, argv) => {
   print("flows", table(["flow", "runs", "ok", "failed", "cancelled", "active", "success", "median", "p90", "waiting", "tokens in/out", "cost", "loops", "first pass"],
     rows.map((r) => [r.flow, `${r.runs}`, `${r.succeeded}`, `${r.failed}`, `${r.cancelled}`, `${r.active}`, percent(r.success_rate), duration(r.median_ms), duration(r.p90_ms),
       duration(r.waiting_ms), `${r.input_tokens}/${r.output_tokens}`, cost(r.cost_usd), `${r.loop_rounds}`, percent(r.first_pass_rate)])))
+  const pairs = rows.flatMap((r) => (r.pairs ?? []).map((pair) => `${r.flow}: ${said(pair)}`))
+  if (pairs.length) print(`against the ${days} days before`, pairs)
   if (found.nodes.length) {
     print("nodes", table(["flow", "node", "runs", "visits", "attempts", "failed", "median", "p90", "waiting", "cost"],
       found.nodes.map((n) => [n.flow, n.node, `${n.runs}`, `${n.visits}`, `${n.attempts}`, `${n.failed_attempts}`, duration(n.median_ms), duration(n.p90_ms), duration(n.waiting_ms), cost(n.cost_usd)]), 2))

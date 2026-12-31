@@ -160,6 +160,19 @@ export function byKind(items: ConnectorItem[]): { kind: ConnectorKind; items: Co
 export const percent = (rate: number | null): string => (rate === null ? "None yet" : `${Math.round(rate * 100)}%`)
 export const money = (usd: number): string => `$${usd.toFixed(usd !== 0 && usd < 1 ? 3 : 2)}`
 
+type Pair = NonNullable<Extract<ScreenPayload, { type: "metrics" }>["pairs"]>[number]
+const PAIR_FIGURES: Record<Pair["figure"], [string, (n: number) => string]> = {
+  median_ms: ["Median duration", duration], cost_per_success_usd: ["Cost per succeeded run", money], runs: ["Runs", String],
+}
+const PAIR_GUARDS: Record<Pair["guard"], string> = { first_pass_rate: "First pass", success_rate: "Success rate" }
+const VERDICTS: Record<Pair["verdict"], string> = { better: "Better", "not a gain yet": "Not a gain yet", worse: "Worse", same: "Same" }
+
+/** A figure and its guard in words, each as it is now and as it was. */
+export function pairText({ figure, now, before, guard, guard_now, guard_before, verdict }: Pair) {
+  const [name, write] = PAIR_FIGURES[figure]
+  return { name, value: `${write(now)}, was ${write(before)}`, guard: `${PAIR_GUARDS[guard]} ${percent(guard_now)}, was ${percent(guard_before)}`, verdict: VERDICTS[verdict] }
+}
+
 export type Day = Extract<ScreenPayload, { type: "metrics" }>["per_day"][number]
 export const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
 export function dayText(day: Day): string {

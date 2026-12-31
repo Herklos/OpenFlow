@@ -1,6 +1,7 @@
 // The figures, from run facts. Pure. docs/flows/operating.md "Statistics" says how each is computed.
-import type { StatsModel, StatsNode, StatsPayload, StatsRow, StatsUsage } from "../web/contract.ts"
+import type { StatsCompared, StatsModel, StatsNode, StatsPayload, StatsPeriod, StatsRow, StatsUsage } from "../web/contract.ts"
 import type { AttemptFact, RunFacts } from "./digest.ts"
+import { pairsOf } from "./pairs.ts"
 
 export const DAY_MS = 86_400_000
 
@@ -52,22 +53,47 @@ function row(runs: RunFacts[], trees: RunFacts[], now: number): StatsRow {
   }
 }
 
-export function computeStats(all: RunFacts[], query: StatsQuery): StatsPayload {
+/** How runs that started other runs are followed down to them. */
+function treesOf(all: RunFacts[]): (runs: RunFacts[]) => RunFacts[] {
   const children = new Map(group(all.filter((r) => r.parent), (r) => r.parent!))
   const tree = (run: RunFacts): RunFacts[] => [run, ...(children.get(run.id) ?? []).flatMap(tree)]
+  // Selected flows that call each other must not count a child twice.
+  return (runs) => [...new Set(runs.flatMap(tree))]
+}
+
+const period = ({ runs, succeeded, success_rate, first_pass_rate, median_ms, waiting_ms, cost_usd, loop_rounds }: StatsRow): StatsPeriod =>
+  ({ runs, succeeded, success_rate, first_pass_rate, median_ms, waiting_ms, cost_usd, loop_rounds })
+
+/** The figures of these runs and their subflows; undefined when there are none. */
+export function periodOf(all: RunFacts[], ids: ReadonlySet<string>, now: number): StatsPeriod | undefined {
+  const runs = all.filter((r) => ids.has(r.id))
+  return runs.length ? period(row(runs, treesOf(all)(runs), now)) : undefined
+}
+
+function compared(now: StatsRow, before: StatsRow | undefined): StatsCompared {
+  if (!before) return now
+  const pairs = pairsOf(now, before)
+  return { ...now, previous: period(before), ...(pairs.length ? { pairs } : {}) }
+}
+
+export function computeStats(all: RunFacts[], query: StatsQuery): StatsPayload {
+  const unique = treesOf(all)
   const byId = new Map(all.map((r) => [r.id, r]))
   // A child run belongs to the window of the run that started it all.
   const top = (run: RunFacts): RunFacts => (run.parent && byId.has(run.parent) ? top(byId.get(run.parent)!) : run)
   const since = query.now - query.days * DAY_MS
-  const inWindow = all.filter((r) => top(r).created >= since)
-  const selected = inWindow.filter((r) => (query.flows ? query.flows.includes(r.flow) : !r.parent))
-  // Selected flows that call each other must not count a child twice.
-  const unique = (runs: RunFacts[]) => [...new Set(runs.flatMap(tree))]
-  const everything = unique(selected)
-
+  const windowOf = (from: number, to: number) => {
+    const within = all.filter((r) => { const at = top(r).created; return at >= from && at < to })
+    const selected = within.filter((r) => (query.flows ? query.flows.includes(r.flow) : !r.parent))
+    const everything = unique(selected)
+    const rows = new Map(group(query.flows ? selected : everything, (r) => r.flow).map(([flow, runs]) => [flow, row(runs, unique(runs), query.now)]))
+    return { everything, rows, total: selected.length ? row(selected, everything, query.now) : undefined, selected }
+  }
+  const { everything, rows, selected } = windowOf(since, Infinity)
+  const before = windowOf(since - query.days * DAY_MS, since)
   const wanted = query.flows ? everything.filter((r) => query.flows!.includes(r.flow)) : everything
-  const flows = group(query.flows ? selected : everything, (r) => r.flow)
-    .map(([flow, runs]) => ({ flow, ...row(runs, unique(runs), query.now) }))
+  const flows = [...rows]
+    .map(([flow, found]) => ({ flow, ...compared(found, before.rows.get(flow)) }))
     .sort((a, b) => a.flow.localeCompare(b.flow))
 
   const nodes: StatsNode[] = group(wanted.flatMap((r) => Object.entries(r.visits).map(([node, v]) => ({ run: r, node, ...v }))), (x) => `${x.run.flow}\n${x.node}`)
@@ -90,5 +116,5 @@ export function computeStats(all: RunFacts[], query: StatsQuery): StatsPayload {
     }))
     .sort((a, b) => b.cost_usd - a.cost_usd || a.model.localeCompare(b.model))
 
-  return { days: query.days, since: new Date(since).toISOString(), total: row(selected, everything, query.now), flows, nodes, models }
+  return { days: query.days, since: new Date(since).toISOString(), total: compared(row(selected, everything, query.now), before.total), flows, nodes, models }
 }
