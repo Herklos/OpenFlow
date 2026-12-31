@@ -264,7 +264,8 @@ test("the agents pill stays a control under 820", { skip: chromeBrowserSkip(find
   const page = await openChrome(browser)
   try {
     await page.send("Page.navigate", { url: `http://127.0.0.1:${web.port}/legacy#t=${web.token}&screen=home` })
-    assert.equal(await page.until(`document.querySelector("[data-slot='agents'] button")`), true)
+    // Until the first event of the server arrives, the button says that the page is offline.
+    assert.equal(await page.until(`document.querySelector("[data-slot='agents'] button")?.getAttribute("aria-label") === "No board server"`), true)
     for (const width of [390, 360]) {
       await page.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: true })
       const probe = await page.read(`(() => {
