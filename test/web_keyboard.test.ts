@@ -211,8 +211,8 @@ test("? sheet, j/k focus and the hint follow the keyboard spec", { skip: chromeB
     await page.read(key("Escape"))
 
     await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: true })
-    await page.read(`sessionStorage.setItem("ob-coarse", "1"); location.hash = "#domain=engineering&dscreen=board"; location.reload(); true`)
-    await ready(page, `document.querySelector("h1")?.textContent?.includes("Board")`)
+    await page.read(`sessionStorage.setItem("ob-coarse", "1"); location.hash = "#domain=engineering&dscreen=board"; window.__obReloadGuard = 1; location.reload(); true`)
+    await ready(page, `!window.__obReloadGuard && document.querySelector("h1")?.textContent?.includes("Board")`)
     await page.read(`sessionStorage.removeItem("openboard-list-hint"); true`)
     await page.read(key("?"))
     await page.read(key("j"))
@@ -223,8 +223,8 @@ test("? sheet, j/k focus and the hint follow the keyboard spec", { skip: chromeB
     assert.equal(coarseMore.includes("Keyboard shortcuts"), false)
 
     await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false })
-    await page.read(`sessionStorage.removeItem("ob-coarse"); location.hash = "#screen=home"; location.reload(); true`)
-    await ready(page, `location.pathname === "/home" && document.querySelector("h1")?.textContent?.includes("Home")`)
+    await page.read(`sessionStorage.removeItem("ob-coarse"); location.hash = "#screen=home"; window.__obReloadGuard = 1; location.reload(); true`)
+    await ready(page, `!window.__obReloadGuard && location.pathname === "/home" && document.querySelector("h1")?.textContent?.includes("Home")`)
     await page.read(`document.querySelector("[aria-label='More']")?.click(); true`)
     const fineMore = String(await page.read(`[...document.querySelectorAll("[role='menuitemradio']")].map((node) => (node.textContent || "").trim()).join("|")`) ?? "")
     assert.equal(fineMore, "Activity|Stats|Settings")
